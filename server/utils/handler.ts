@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs'
 import type { H3Event } from 'h3'
 import type { z } from 'zod'
 import { authorize } from '../contracts/authorize'
@@ -31,7 +32,7 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
         actor,
         params: contract.params ? contract.params.parse(getRouterParams(event, { decode: true })) : undefined,
         query: contract.query ? contract.query.parse(getQuery(event)) : undefined,
-        body: contract.body ? contract.body.parse(await readBody(event)) : undefined,
+        body: contract.body && !contract.multipart ? contract.body.parse(await readBody(event)) : undefined,
         key: contract.idempotencyKey ? getHeader(event, 'idempotency-key') ?? undefined : undefined,
       } as ApiContext<C>
       return await fn(ctx)
@@ -46,4 +47,17 @@ export function sendFile(event: H3Event, body: string, type: string, filename: s
   setHeader(event, 'Content-Type', type)
   setHeader(event, 'Content-Disposition', `attachment; filename="${filename}"`)
   return body
+}
+
+/** Stream a stored file as an attachment: never inline, never cached, sandboxed even if a browser tried to render it. */
+export function sendStoredFile(event: H3Event, f: { path: string, name: string, type: string, size: number }) {
+  const ascii = f.name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
+  setHeaders(event, {
+    'Content-Type': f.type,
+    'Content-Length': String(f.size),
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+    'Cache-Control': 'private, no-store',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+  })
+  return sendStream(event, createReadStream(f.path))
 }

@@ -1,6 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
 import { sql } from 'drizzle-orm'
-import { boolean, check, index, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, index, integer, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects } from './work'
@@ -45,3 +45,48 @@ export const projectUpdates = pgTable('project_updates', {
   check('project_updates_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
   check('project_updates_published_has_author', sql`${t.status} = 'draft' or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`),
 ])
+
+/** Deliverables of a project (v0.3.0, OR-7). Archived, never deleted. */
+export const deliverables = pgTable('deliverables', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  title: text('title').notNull(),
+  /** Internal description; the portal shows only the title and published versions. */
+  description: text('description'),
+  archivedAt: ts('archived_at'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [index('deliverables_project').on(t.projectId)])
+
+/** Numbered versions: draft → published → withdrawn. A published version is immutable. */
+export const deliverableVersions = pgTable('deliverable_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  deliverableId: uuid('deliverable_id').notNull().references(() => deliverables.id),
+  number: integer('number').notNull(),
+  /** Markdown note for the client, published with the version. */
+  note: text('note'),
+  status: text('status', { enum: ['draft', 'published', 'withdrawn'] }).notNull().default('draft'),
+  authorId: text('author_id').notNull().references(() => user.id),
+  publishedAt: ts('published_at'),
+  publishedBy: text('published_by').references(() => user.id),
+  withdrawnAt: ts('withdrawn_at'),
+  withdrawnBy: text('withdrawn_by').references(() => user.id),
+  ...stamps(),
+}, t => [
+  unique('deliverable_versions_number').on(t.deliverableId, t.number),
+  check('deliverable_versions_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
+])
+
+/** Uploaded files: bytes on the private volume under a generated key, never served statically. */
+export const files = pgTable('files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  storageKey: text('storage_key').notNull().unique(),
+  originalName: text('original_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  ownerType: text('owner_type', { enum: ['deliverable_version'] }).notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [index('files_owner').on(t.ownerType, t.ownerId)])

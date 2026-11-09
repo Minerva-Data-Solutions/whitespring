@@ -347,7 +347,11 @@
     "invalid_project": "Algun projecte no és d'aquest client o no el pots veure.",
     "portal_not_allowed": "Només els projectes d'àrees d'empresa amb client poden tenir portal.",
     "not_draft": "Només es poden editar o publicar esborranys.",
-    "not_published": "Només es poden retirar actualitzacions publicades."
+    "not_published": "Només es poden retirar actualitzacions publicades.",
+    "file_too_large": "El fitxer supera els 50 MB.",
+    "file_type_not_allowed": "Aquest tipus de fitxer no està permès (PDF, imatges, ofimàtica, ZIP o text).",
+    "version_empty": "Una versió necessita un fitxer o una nota.",
+    "deliverable_archived": "El lliurable està arxivat."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -517,7 +521,11 @@
     "done": "Fet",
     "back": "Projectes",
     "updates": "Actualitzacions",
-    "noUpdates": "Encara no hi ha cap actualització."
+    "noUpdates": "Encara no hi ha cap actualització.",
+    "deliverables": "Lliurables",
+    "noDeliverables": "Encara no hi ha cap lliurable publicat.",
+    "latest": "Última",
+    "download": "Descarrega"
   },
   "portalCard": {
     "title": "Portal del client",
@@ -562,5 +570,18 @@
       "published": "Publicada",
       "withdrawn": "Retirada"
     }
+  },
+  "deliverables": {
+    "tab": "Lliurables",
+    "new": "Nou lliurable",
+    "description": "Descripció interna (el client no la veu)",
+    "help": "Cada versió és un esborrany fins que algú amb permís de publicació la publica. Publicar una versió no en publica cap altra.",
+    "file": "Fitxer (fins a 50 MB)",
+    "note": "Nota per al client",
+    "newVersion": "Puja una versió",
+    "uploading": "Pujant…",
+    "archived": "Arxivat",
+    "empty": "Encara no hi ha cap lliurable.",
+    "portalOff": "El portal d'aquest projecte està desactivat: les versions publicades no es veuran fins que l'activis."
   }
 }

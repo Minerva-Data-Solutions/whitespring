@@ -26,7 +26,9 @@ export interface Contract {
   body?: z.ZodType
   response?: z.ZodType
   /** Non-JSON success body. */
-  produces?: 'text/csv' | 'text/calendar'
+  produces?: 'text/csv' | 'text/calendar' | 'application/octet-stream'
+  /** `body` is sent as multipart/form-data (file uploads); the handler reads the parts itself. */
+  multipart?: boolean
   idempotencyKey?: boolean
   /** Domain error codes this route may return besides the common ones. */
   errors?: string[]
@@ -138,10 +140,20 @@ export const routes = {
   publishUpdate: op({ method: 'post', path: '/updates/{id}/publish', tag: 'Publishing', auth: 'any', summary: 'Publish a draft update to the portal (author and date recorded, audited)', params: P.id, body: z.object({ version: z.number().int().positive() }), response: Resource('ProjectUpdate'), errors: ['forbidden', 'stale', 'not_draft'] }),
   withdrawUpdate: op({ method: 'post', path: '/updates/{id}/withdraw', tag: 'Publishing', auth: 'any', summary: 'Withdraw a published update: gone from the portal at the next read (audited)', params: P.id, body: z.object({ version: z.number().int().positive() }), response: Resource('ProjectUpdate'), errors: ['forbidden', 'stale', 'not_published'] }),
 
+  listDeliverables: op({ method: 'get', path: '/projects/{id}/deliverables', tag: 'Deliverables', auth: 'any', summary: 'Deliverables of a project with every version (internal)', params: P.id, response: List('Deliverable') }),
+  createDeliverable: op({ method: 'post', path: '/projects/{id}/deliverables', tag: 'Deliverables', auth: 'any', summary: 'Create a deliverable (private; versions are published one by one)', params: P.id, body: z.object({ title: text(200), description: optText(5000) }), response: Resource('Deliverable') }),
+  updateDeliverable: op({ method: 'patch', path: '/deliverables/{id}', tag: 'Deliverables', auth: 'any', summary: 'Rename, describe or (un)archive a deliverable; archived ones leave the portal', params: P.id, body: z.object({ title: text(200), description: optText(5000), archived: z.boolean() }).partial(), response: Resource('Deliverable') }),
+  addVersion: op({ method: 'post', path: '/deliverables/{id}/versions', tag: 'Deliverables', auth: 'any', multipart: true, summary: 'Upload a new draft version: a file (≤ 50 MB; PDF, images, office/ZIP, text; type checked by content) and/or a Markdown note', params: P.id, body: z.object({ file: z.string().meta({ format: 'binary' }).optional(), note: z.string().max(5000).optional() }), response: Resource('DeliverableVersion'), errors: ['file_too_large', 'file_type_not_allowed', 'version_empty', 'deliverable_archived'] }),
+  publishVersion: op({ method: 'post', path: '/deliverable-versions/{id}/publish', tag: 'Deliverables', auth: 'any', summary: 'Publish a draft version to the portal (only that version; audited)', params: P.id, response: Resource('DeliverableVersion'), errors: ['forbidden', 'not_draft'] }),
+  withdrawVersion: op({ method: 'post', path: '/deliverable-versions/{id}/withdraw', tag: 'Deliverables', auth: 'any', summary: 'Withdraw a published version: the portal loses it and its file at the next request', params: P.id, response: Resource('DeliverableVersion'), errors: ['forbidden', 'not_published'] }),
+  downloadFile: op({ method: 'get', path: '/files/{id}', tag: 'Deliverables', auth: 'any', produces: 'application/octet-stream', summary: 'Download a file of a deliverable version of a visible project (internal)', params: P.id }),
+
   // ---- portal (client users only)
   portalProjects: op({ method: 'get', path: '/portal/projects', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Projects shared with me (published information only)', response: z.array(PortalProject) }),
   portalProject: op({ method: 'get', path: '/portal/projects/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One shared project with its shared milestones; 404 for anything not shared with me', params: P.id, response: PortalProject.extend({ milestones: z.array(z.object({ id, title: z.string(), dueDate: z.string().nullable(), done: z.boolean() })) }).meta({ id: 'PortalProjectDetail' }) }),
   portalUpdates: op({ method: 'get', path: '/portal/projects/{id}/updates', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Published updates of a project shared with me, newest first (sanitised HTML)', params: P.id, response: z.array(z.object({ id, title: z.string().nullable(), bodyHtml: z.string().meta({ description: 'Rendered from Markdown on the server: no raw HTML, images or scripts' }), publishedAt: z.iso.datetime() })) }),
+  portalDeliverables: op({ method: 'get', path: '/portal/projects/{id}/deliverables', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Deliverables with their published versions (newest first)', params: P.id, response: z.array(z.object({ id, title: z.string(), versions: z.array(z.object({ id, number: z.number().int(), noteHtml: z.string().nullable(), publishedAt: z.iso.datetime(), file: z.object({ name: z.string(), size: z.number().int(), type: z.string() }).nullable() })) })) }),
+  portalVersionFile: op({ method: 'get', path: '/portal/deliverable-versions/{id}/file', tag: 'Portal', auth: 'any', audience: 'portal', produces: 'application/octet-stream', summary: 'Download the file of a published version shared with me; 404 otherwise', params: P.id }),
   portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
 
   // ---- installation

@@ -7,6 +7,8 @@ const [{ data: p, error }, { data: updates }] = await Promise.all([
   useFetch(`/api/v1/portal/projects/${pid}`),
   useFetch(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
 ])
+const { data: deliverables } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
+const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 useHead({ title: () => p.value?.name ?? t('portal.title') })
 </script>
 
@@ -23,6 +25,28 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         <div class="card-body p-4 gap-1">
           <p class="whitespace-pre-line">{{ p.objective ?? t('portal.noInfo') }}</p>
           <p v-if="p.publishedAt" class="text-xs opacity-60">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
+        </div>
+      </section>
+      <section class="card bg-base-100 border border-base-300" aria-labelledby="h-del">
+        <div class="card-body p-4 gap-3">
+          <h2 id="h-del" class="card-title text-base">{{ t('portal.deliverables') }}</h2>
+          <p v-if="!deliverables.length" class="text-sm opacity-70">{{ t('portal.noDeliverables') }}</p>
+          <div v-for="d in deliverables" :key="d.id">
+            <h3 class="font-medium">{{ d.title }}</h3>
+            <ul class="flex flex-col gap-2 mt-1">
+              <li v-for="(v, i) in d.versions" :key="v.id" class="text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono">v{{ v.number }}</span>
+                  <span v-if="i === 0" class="badge badge-sm badge-primary">{{ t('portal.latest') }}</span>
+                  <a v-if="v.file" :href="`/api/v1/portal/deliverable-versions/${v.id}/file`" class="link">{{ t('portal.download') }} {{ v.file.name }}</a>
+                  <span v-if="v.file" class="opacity-60">{{ kb(v.file.size) }}</span>
+                  <span class="text-xs opacity-60">{{ String(v.publishedAt).slice(0, 10) }}</span>
+                </div>
+                <!-- Rendered and sanitised on the server (services/markdown.ts). -->
+                <div v-if="v.noteHtml" class="mt-1 [&_a]:link" v-html="v.noteHtml" />
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
       <section class="card bg-base-100 border border-base-300" aria-labelledby="h-up">

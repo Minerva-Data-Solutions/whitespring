@@ -46,7 +46,7 @@ function operation(name: string, c: Contract): ZodOpenApiOperationObject {
       ...(c.query ? { query: c.query } : {}),
       ...(c.idempotencyKey ? { header: z.object({ 'idempotency-key': z.string().max(200).optional() }) } : {}),
     },
-    ...(c.body ? { requestBody: { required: true, content: { 'application/json': { schema: c.body } } } } : {}),
+    ...(c.body ? { requestBody: { required: true, content: { [c.multipart ? 'multipart/form-data' : 'application/json']: { schema: c.body } } } } : {}),
     responses: {
       '200': success,
       '400': errorResponse('Invalid input or domain rule (see `data.code`)'),
