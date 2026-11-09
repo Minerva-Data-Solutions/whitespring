@@ -76,6 +76,9 @@ Whatever the proxy: set `APP_URL=https://<domain>` (cookies become `Secure`, CSR
 3. Dokploy: Domains → `app`, port 3000, HTTPS on, certificate `letsencrypt`; `APP_URL=https://<domain>`; deploy.
 4. Check: `https://<domain>/health` → 200, then `/ready` → 200.
 
+If Traefik is installed on the server **after** the first deploy (Dokploy server setup), redeploy the service once: Dokploy
+attaches Traefik to the isolated network only at deploy time. Symptom: valid certificate, but HTTPS requests hang.
+
 `.app` is on the browsers' HSTS preload list: it only works over HTTPS, so the certificate must be valid from day one.
 
 ### Without Dokploy: Caddy

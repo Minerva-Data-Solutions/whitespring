@@ -74,7 +74,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Còpia de la BD (Compose → `db`) | Diària a les 03:00, se'n conserven 14. Manual provada: `whitespring/db/…sql.gz` (7,8 kB) al bucket |
 | Còpia de fitxers (`app_files`) | Diària a les 03:30, se'n conserven 14, sense aturar l'app |
 | Domini | `whitespring.app` al servei `app` (port 3000, HTTPS, Let's Encrypt). `APP_URL=https://whitespring.app` i redesplegat: `app` healthy, BD conservada. El domini de prova `sslip.io` s'ha eliminat |
-| Accés públic | **Pendent**: `whitespring.app` encara no té DNS, i Vaporeon filtra els ports 80/443 des de fora. Passos a [deployment.md](deployment.md#checklist-for-a-new-domain-eg-whitespringapp) |
+| Accés públic | **Actiu**: `https://whitespring.app` (certificat de Let's Encrypt fins al 7/2/2027); HTTP→HTTPS 301; `/health` i `/ready` = 200. Calia instal·lar Traefik a Vaporeon i redesplegar perquè Traefik s'unís a la xarxa aïllada |
 | Caddy fora de Dokploy | `compose.caddy.yaml` provat en local: HTTPS 200, redirecció 308, HSTS |
 | Primer administrador | Pendent: `node dist/bootstrap.mjs` al terminal del contenidor `app` quan sigui accessible |
 
