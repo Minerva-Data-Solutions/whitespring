@@ -17,7 +17,7 @@ export async function createInvitation(actor: Actor, input: { email?: string | n
     tokenHash, email: input.email?.trim().toLowerCase() || null, role: input.role,
     expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
   }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
-  await audit(getDb(), actor.userId, 'invitation.create', 'invitation', inv!.id, { role: input.role })
+  await audit(getDb(), actor, 'invitation.create', 'invitation', inv!.id, { role: input.role })
   return { id: inv!.id, token, expiresAt: inv!.expiresAt }
 }
 
@@ -33,7 +33,7 @@ export async function revokeInvitation(actor: Actor, id: string) {
   requireAdmin(actor)
   const rows = await getDb().update(invitations).set({ revokedAt: new Date() })
     .where(and(eq(invitations.id, id), isNull(invitations.usedAt), isNull(invitations.revokedAt))).returning({ id: invitations.id })
-  if (rows.length) await audit(getDb(), actor.userId, 'invitation.revoke', 'invitation', id)
+  if (rows.length) await audit(getDb(), actor, 'invitation.revoke', 'invitation', id)
 }
 
 async function adminExists() {

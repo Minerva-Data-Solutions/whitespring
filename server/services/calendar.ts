@@ -71,14 +71,14 @@ export async function rotateFeed(actor: Actor) {
   await getDb().transaction(async (tx) => {
     await tx.update(calendarFeeds).set({ revokedAt: new Date() }).where(and(eq(calendarFeeds.userId, actor.userId), isNull(calendarFeeds.revokedAt)))
     await tx.insert(calendarFeeds).values({ userId: actor.userId, tokenHash })
-    await audit(tx, actor.userId, 'calendar_feed.rotate', 'user', actor.userId)
+    await audit(tx, actor, 'calendar_feed.rotate', 'user', actor.userId)
   })
   return { token }
 }
 
 export async function revokeFeed(actor: Actor) {
   await getDb().update(calendarFeeds).set({ revokedAt: new Date() }).where(and(eq(calendarFeeds.userId, actor.userId), isNull(calendarFeeds.revokedAt)))
-  await audit(getDb(), actor.userId, 'calendar_feed.revoke', 'user', actor.userId)
+  await audit(getDb(), actor, 'calendar_feed.revoke', 'user', actor.userId)
 }
 
 export async function feedStatus(actor: Actor) {

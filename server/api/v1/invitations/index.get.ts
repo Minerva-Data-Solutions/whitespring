@@ -1,4 +1,4 @@
-import { requireActor } from '../../../services/access/actor'
+import { routes } from '../../../contracts/routes'
 import { listPendingInvitations } from '../../../services/invitations'
 
-export default defineEventHandler(async event => listPendingInvitations(await requireActor(event)))
+export default defineApi(routes.listInvitations, ({ actor }) => listPendingInvitations(actor!))

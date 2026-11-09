@@ -8,7 +8,10 @@ const id = String(route.params.id)
 const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`)
 const { data: tasks, refresh: refreshTasks } = await useFetch('/api/v1/tasks', { query: { projectId: id } })
 const { data: summary, refresh: refreshSummary } = await useFetch(`/api/v1/projects/${id}/summary`)
-const { data: users } = await useFetch('/api/v1/users')
+// Agents can be task assignees and members, never project owners.
+const { data: users } = await useFetch('/api/v1/users', { query: { kind: 'all' } })
+const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
+const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
 const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'summary' | 'details'>('project.tab', 'tasks')
@@ -153,7 +156,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <div class="card-body p-3 grid gap-2 sm:grid-cols-6 items-end">
           <label class="form-control sm:col-span-2"><span class="label text-xs">{{ t('tasks.new') }}</span><input v-model="newTask.title" required maxlength="300" class="input input-sm w-full"></label>
           <label class="form-control"><span class="label text-xs">{{ t('tasks.assignee') }}</span>
-            <select v-model="newTask.assigneeId" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option></select>
+            <select v-model="newTask.assigneeId" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
           </label>
           <label class="form-control"><span class="label text-xs">{{ t('tasks.milestone') }}</span>
             <select v-model="newTask.milestoneId" class="select select-sm w-full"><option value="">—</option><option v-for="m in project.milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
@@ -190,7 +193,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
               </td>
               <td>
                 <select class="select select-xs w-36" :value="task.assigneeId ?? ''" :aria-label="`${t('tasks.assignee')}: ${task.title}`" @change="patchTask(task, { assigneeId: ($event.target as HTMLSelectElement).value || null })">
-                  <option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+                  <option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option>
                 </select>
               </td>
               <td><input type="date" class="input input-xs w-36" :value="task.dueDate ?? ''" :aria-label="`${t('common.dueDate')}: ${task.title}`" @change="patchTask(task, { dueDate: ($event.target as HTMLInputElement).value || null })"></td>
@@ -272,7 +275,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <select v-model="details.status" class="select select-sm w-full"><option v-for="s in ['draft', 'active', 'on_hold', 'completed', 'archived']" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option></select>
           </label>
           <label class="form-control"><span class="label text-sm">{{ t('common.owner') }}</span>
-            <select v-model="details.ownerId" class="select select-sm w-full"><option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option></select>
+            <select v-model="details.ownerId" class="select select-sm w-full"><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option></select>
           </label>
           <label class="form-control"><span class="label text-sm">{{ t('common.startDate') }}</span><input v-model="details.startDate" type="date" class="input input-sm w-full"></label>
           <label class="form-control"><span class="label text-sm">{{ t('common.dueDate') }}</span><input v-model="details.dueDate" type="date" class="input input-sm w-full"></label>
@@ -295,7 +298,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <template v-else>
             <ul><li v-for="m in project.members" :key="m.userId" class="py-1 flex items-center gap-2"><span class="flex-1">{{ m.name }}</span><button class="btn btn-ghost btn-xs" @click="setMember(m.userId, false)">{{ t('common.remove') }}</button></li></ul>
             <form class="flex gap-2 mt-2" @submit.prevent="newMember && setMember(newMember, true)">
-              <select v-model="newMember" class="select select-sm flex-1" :aria-label="t('projects.addMember')"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option></select>
+              <select v-model="newMember" class="select select-sm flex-1" :aria-label="t('projects.addMember')"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-sm">{{ t('projects.addMember') }}</button>
             </form>
           </template>

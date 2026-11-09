@@ -10,7 +10,7 @@ C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-dec
 
 | Decisió | Estat | Gist |
 |---|---|---|
-| [Talls de versió](../product/plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md) | CONFIRMAT | v0.1.0 nucli intern en ús diari (+ Dokploy, còpies, ICS); v0.2.0 economia + portal |
+| [Talls de versió](../product/plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md) | CONFIRMAT | v0.1.0 nucli intern en ús diari (+ Dokploy, còpies, ICS); economia + portal passen a v0.3.0 (v0.2.0 = accés per API) |
 | [Versions i runtime](../product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md) | INICIAL | versions fixades; Bun per compilar, Node 26 LTS en producció |
 | [Better Auth](../product/plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md) | INICIAL | sense plugins (`admin` exposa la suplantació d'usuaris); comptes, invitacions i bootstrap propis |
 | [Estructura del repositori](../product/plans/primer-llancament/decisions/04-estructura-del-repositori.md) | CONFIRMAT | app única; api prima → serveis de domini → database |
@@ -20,6 +20,17 @@ C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-dec
 | [Dokploy amb Compose](../product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md) | INICIAL | Compose portable, one-shot `migrate`, named volumes |
 | [Feed ICS](../product/plans/primer-llancament/decisions/09-feed-ics-de-subscripcio-al-mvp.md) | CONFIRMAT | feed només de blocs (Google); sessions només descàrrega |
 | [Idioma](../product/plans/primer-llancament/decisions/10-idioma-de-la-documentacio-i-del-codi.md) | CONFIRMAT | codi en anglès; UI i docs en català; README i deployment en anglès |
+
+## Accés per API i agents (mapa [acces-api](../product/plans/acces-api/map.md), v0.2.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Cicle de vida dels tokens](../product/plans/acces-api/decisions/01-cicle-de-vida-dels-tokens.md) | CONFIRMAT | 90 dies per defecte, 1–365; sense caducitat només per a agents; desactivar revoca; un token no gestiona tokens |
+| [Abast dels tokens](../product/plans/acces-api/decisions/02-abast-dels-tokens.md) | CONFIRMAT | `read` / `write`, mai més que el propietari; administració només amb sessió |
+| [Comptes de servei per a agents](../product/plans/acces-api/decisions/03-comptes-de-servei-per-a-agents.md) | CONFIRMAT | `user.kind = 'agent'`, només token, gestionat per l'admin; opera i pot ser responsable de tasques; no imputa hores |
+| [Plugin apiKey de Better Auth](../product/plans/acces-api/decisions/04-encaix-del-plugin-apikey-de-better-auth.md) | INICIAL | taula pròpia `api_tokens`; el plugin exposa massa superfície |
+| [Generació de l'OpenAPI](../product/plans/acces-api/decisions/05-generacio-de-l-openapi.md) | INICIAL | `zod-openapi` 6.0.2; un contracte per ruta a `server/contracts/routes.ts` que valida i documenta |
+| [Publicació de la documentació](../product/plans/acces-api/decisions/06-publicacio-de-la-documentacio-de-l-api.md) | CONFIRMAT | `/api/v1/openapi.json` i `/api/docs` públics, només contracte |
 
 ## ADR
 
@@ -41,11 +52,10 @@ Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de ped
 
 ### C17 — Integrabilitat obligatòria (CONFIRMAT pel propietari, 2026-11-09)
 
-Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el mateix contracte, permisos i auditoria que la UI. La UI és un client de `/api/v1`. Normes de treball a [AGENTS.md](../AGENTS.md#integrabilitat-api-i-agents-must). Forats pendents: tokens d'API amb abast i especificació OpenAPI.
+Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el mateix contracte, permisos i auditoria que la UI. La UI és un client de `/api/v1`. Normes de treball a [AGENTS.md](../AGENTS.md#integrabilitat-api-i-agents-must). Tokens, agents i OpenAPI: v0.2.0 (taula anterior).
 
 ## Pendents
 
 - Llicència de codi obert — PENDENT del propietari; abans de publicar el repositori.
-- Tokens d'API per a persones i agents, i especificació OpenAPI de `/api/v1` — necessaris per a C17; per planificar.
 - Repositori, domini, servidor i credencials de Dokploy.
 - Proveïdor d'identitat compartit i API de Minervaly; capacitats reals d'Akaunting.

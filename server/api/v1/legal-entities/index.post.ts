@@ -1,4 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { saveLegalEntity } from '../../../services/settings'
 
-
-export default defineActorHandler(async (event, actor) => saveLegalEntity(actor, await readValidatedBody(event, LegalEntityBody.parse)))
+export default defineApi(routes.createLegalEntity, ({ actor, body }) => saveLegalEntity(actor!, body))

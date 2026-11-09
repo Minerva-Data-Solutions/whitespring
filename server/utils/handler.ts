@@ -1,9 +1,45 @@
 import type { H3Event } from 'h3'
+import type { z } from 'zod'
+import { authorize } from '../contracts/authorize'
+import type { Contract } from '../contracts/routes'
 import { requireActor, type Actor } from '../services/access/actor'
+import { asValidationError } from '../services/validation'
 
-/** Thin authenticated handler: resolve the canonical actor, then delegate to a service. */
-export function defineActorHandler<T>(fn: (event: H3Event, actor: Actor) => Promise<T> | T) {
-  return defineEventHandler(async event => fn(event, await requireActor(event)))
+type Out<T> = T extends z.ZodType ? z.output<T> : undefined
+export interface ApiContext<C extends Contract> {
+  event: H3Event
+  actor: C['auth'] extends 'public' ? undefined : Actor
+  params: Out<C['params']>
+  query: Out<C['query']>
+  body: Out<C['body']>
+  /** `Idempotency-Key` header, when the contract accepts one. */
+  key: string | undefined
+}
+
+/**
+ * One /api/v1 handler per contract (server/contracts/routes.ts): resolves the actor (session or API token), refuses
+ * tokens on session-only routes, validates params, query and body with the contract's schemas, and maps Zod failures to
+ * 400 `validation_error`. The same contract produces the OpenAPI document.
+ */
+export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: ApiContext<C>) => R | Promise<R>) {
+  return defineEventHandler(async (event): Promise<Awaited<R>> => {
+    try {
+      const actor = contract.auth === 'public' ? undefined : await requireActor(event)
+      authorize(contract, actor)
+      const ctx = {
+        event,
+        actor,
+        params: contract.params ? contract.params.parse(getRouterParams(event, { decode: true })) : undefined,
+        query: contract.query ? contract.query.parse(getQuery(event)) : undefined,
+        body: contract.body ? contract.body.parse(await readBody(event)) : undefined,
+        key: contract.idempotencyKey ? getHeader(event, 'idempotency-key') ?? undefined : undefined,
+      } as ApiContext<C>
+      return await fn(ctx)
+    }
+    catch (err) {
+      throw asValidationError(err)
+    }
+  })
 }
 
 export function sendFile(event: H3Event, body: string, type: string, filename: string) {

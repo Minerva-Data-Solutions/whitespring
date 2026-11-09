@@ -1,3 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { listUsers } from '../../../services/users'
 
-export default defineActorHandler((_e, actor) => listUsers(actor))
+export default defineApi(routes.listUsers, ({ actor, query }) => listUsers(actor!, query))

@@ -1,6 +1,7 @@
+import { routes } from '../../../contracts/routes'
 import { deleteBlock } from '../../../services/planning'
 
-export default defineActorHandler(async (event, actor) => {
-  await deleteBlock(actor, id.parse(getRouterParam(event, 'id')))
+export default defineApi(routes.deleteBlock, async ({ actor, params }) => {
+  await deleteBlock(actor!, params.id)
   return { ok: true }
 })

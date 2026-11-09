@@ -50,9 +50,11 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - **Operació sense UI.** Instal·lació, migracions, primer administrador i còpies es fan per CLI o API no interactiva (`whitespring-bootstrap`, `migrate`, Dokploy).
 - **Definició de fet** per a cada slice: endpoint(s) a `/api/v1` amb validació Zod, proves de servei del comportament, documentació del contracte i el mateix camí fent-lo servir des de la UI.
 
-**Forats coneguts (per planificar abans de créixer):**
-- L'autenticació només és per sessió de navegador (cookie). Falten **tokens d'API per a persones i agents**, amb abast, caducitat, revocació i auditoria.
-- Falta una **especificació OpenAPI** publicada de `/api/v1` (avui el contracte és el codi i `server/utils/schemas.ts`).
+**Com s'hi encaixa (v0.2.0):**
+- Cada ruta de `/api/v1` té **un contracte** a `server/contracts/routes.ts` (mètode, ruta, auth, esquemes Zod, errors) i el handler és `defineApi(routes.X, …)`. Una prova falla si un fitxer de `server/api/v1` no té contracte. L'OpenAPI pública (`/api/v1/openapi.json`, `/api/docs`) surt dels mateixos contractes.
+- Autenticació: sessió de navegador **o** `Authorization: Bearer ws_…` (tokens personals i d'agent, `api_tokens`). `auth: 'session'` al contracte = ruta d'administració que cap token pot fer servir (`server/contracts/authorize.ts`); un token `read` només fa GET.
+- Agents: `user.kind = 'agent'`. Si una ruta nova crea propietat d'una persona (propietari, hores, blocs), passa `personOnly` a `requireInternalUser` o `requirePerson(actor)`.
+- Pendent: esquemes de resposta detallats (avui moltes respostes es documenten com a objecte obert) i límits de peticions per token.
 
 ## Stack
 
@@ -66,6 +68,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | DaisyUI 5 + Tailwind 4 (`@tailwindcss/vite`) | INICIAL (regla `nuxt-best-practices`) |
 | Un recurs Compose portable a Dokploy, servei one-shot `migrate` | INICIAL ([tiquet 08](product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md)) |
 | Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |
+| `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
 
@@ -96,7 +99,8 @@ CONFIRMAT ([tiquet 10](product/plans/primer-llancament/decisions/10-idioma-de-la
 
 App Nuxt única a l'arrel (CONFIRMAT, [tiquet 04](product/plans/primer-llancament/decisions/04-estructura-del-repositori.md)):
 
-- `server/api/v1/<recurs>/` — endpoints prims (sessió, validació, autorització, projecció).
+- `server/contracts/routes.ts` — contracte de cada ruta de `/api/v1` (valida i documenta); `server/contracts/openapi.ts` el publica.
+- `server/api/v1/<recurs>/` — endpoints prims amb `defineApi` (actor, validació pel contracte, delegació al servei).
 - `server/services/<domini>/` — regles de negoci i permisos; cap endpoint ni pàgina consulta la BD directament.
 - `server/database/` — `getDb()`, `schema/<domini>.ts`, `migrations/`.
 

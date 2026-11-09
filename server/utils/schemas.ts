@@ -9,9 +9,13 @@ export const minutes = z.number().int().min(0).max(10_000_000)
 export const text = (max = 200) => z.string().trim().min(1).max(max)
 export const optText = (max = 5000) => z.string().trim().max(max).nullish()
 export const version = z.object({ version: z.number().int().positive() })
-export const csvList = <T extends string>(values: readonly [T, ...T[]]) =>
-  z.string().optional().transform(s => (s ? s.split(',').filter(Boolean) : undefined)).pipe(z.array(z.enum(values)).optional())
-export const idempotencyKey = (event: import('h3').H3Event) => getHeader(event, 'idempotency-key') ?? undefined
+/** Comma-separated enum filter (`?status=a,b`). The regex both validates and documents the allowed values. */
+export const csvList = <T extends string>(values: readonly [T, ...T[]]) => {
+  const one = values.join('|')
+  return z.string().regex(new RegExp(`^(${one})(,(${one}))*$`))
+    .meta({ description: `Comma-separated list of: ${values.join(', ')}` })
+    .optional().transform(s => (s ? (s.split(',') as T[]) : undefined))
+}
 
 export const LegalEntityBody = z.object({
   name: text(), taxId: optText(50), country: z.string().regex(/^[A-Z]{2}$/).nullish(),

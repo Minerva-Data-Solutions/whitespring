@@ -1,3 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { listAreas } from '../../../services/areas'
 
-export default defineActorHandler((_e, actor) => listAreas(actor))
+export default defineApi(routes.listAreas, ({ actor }) => listAreas(actor!))

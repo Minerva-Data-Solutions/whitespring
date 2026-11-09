@@ -1,3 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { getTimer } from '../../../services/time'
 
-export default defineActorHandler((_e, actor) => getTimer(actor))
+export default defineApi(routes.getTimer, ({ actor }) => getTimer(actor!))

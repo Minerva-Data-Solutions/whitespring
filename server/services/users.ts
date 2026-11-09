@@ -2,18 +2,23 @@ import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { internalMemberships, session, user } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
+import { revokeAllTokens } from './access/tokens'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 
-/** Internal people. Admin gets emails, flags and status; members get names for pickers. */
-export async function listUsers(actor: Actor) {
+/**
+ * Internal users. People by default; `kind: 'agent' | 'all'` includes agents (e.g. task assignee pickers). Admin gets
+ * emails, flags and status; members get names for pickers.
+ */
+export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | 'all' } = {}) {
+  const kind = f.kind ?? 'person'
   const rows = await getDb().select({
-    id: user.id, name: user.name, email: user.email, role: user.role, banned: user.banned,
+    id: user.id, name: user.name, email: user.email, role: user.role, kind: user.kind, banned: user.banned,
     canViewFinance: internalMemberships.canViewFinance, canPublish: internalMemberships.canPublish, canEditOthersTime: internalMemberships.canEditOthersTime,
   }).from(user).leftJoin(internalMemberships, eq(internalMemberships.userId, user.id))
-    .where(inArray(user.role, ['admin', 'member'])).orderBy(asc(user.name))
-  if (actor.role === 'admin') return rows
-  return rows.filter(r => !r.banned).map(r => ({ id: r.id, name: r.name }))
+    .where(and(inArray(user.role, ['admin', 'member']), kind === 'all' ? undefined : eq(user.kind, kind))).orderBy(asc(user.name))
+  if (actor.role === 'admin') return rows.map(r => (r.kind === 'agent' ? { ...r, email: null } : r))
+  return rows.filter(r => !r.banned).map(r => ({ id: r.id, name: r.name, kind: r.kind }))
 }
 
 async function otherActiveAdmins(db: DbOrTx, exceptId: string) {
@@ -31,13 +36,17 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
     // One lock for every role/status change: two concurrent demotions cannot both see "another admin remains".
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('whitespring.admins'))`)
     const [u] = await tx.select().from(user).where(eq(user.id, id))
-    if (!u || (u.role !== 'admin' && u.role !== 'member')) notFound()
+    // Agents are managed through services/agents.ts (never admin).
+    if (!u || (u.role !== 'admin' && u.role !== 'member') || u.kind !== 'person') notFound()
     const losesAdmin = u!.role === 'admin' && (patch.role === 'member' || patch.active === false)
     if (losesAdmin && await otherActiveAdmins(tx, id) === 0) fail(409, 'last_admin')
     if (patch.role || patch.active !== undefined) {
       await tx.update(user).set({ ...(patch.role ? { role: patch.role } : {}), ...(patch.active === undefined ? {} : { banned: !patch.active }), updatedAt: new Date() }).where(eq(user.id, id))
     }
-    if (patch.active === false) await tx.delete(session).where(eq(session.userId, id))
+    if (patch.active === false) {
+      await tx.delete(session).where(eq(session.userId, id))
+      await revokeAllTokens(tx, id, actor.userId)
+    }
     // A member promoted to admin gets the admin defaults (docs/permissions.md) unless the request sets them.
     const promoted = u!.role === 'member' && patch.role === 'admin'
     const flags = {
@@ -47,6 +56,6 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
     }
     const set = Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== undefined))
     if (Object.keys(set).length) await tx.update(internalMemberships).set({ ...set, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
-    await audit(tx, actor.userId, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })
+    await audit(tx, actor, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })
   })
 }

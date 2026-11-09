@@ -1,5 +1,4 @@
-import { z } from 'zod'
+import { routes } from '../../../contracts/routes'
 import { listBlocks } from '../../../services/planning'
 
-const Q = z.object({ from: instant, to: instant, userId: z.string().optional() })
-export default defineActorHandler(async (event, actor) => listBlocks(actor, await getValidatedQuery(event, Q.parse)))
+export default defineApi(routes.listBlocks, ({ actor, query }) => listBlocks(actor!, query))

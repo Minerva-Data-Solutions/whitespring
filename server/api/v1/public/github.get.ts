@@ -1,6 +1,8 @@
+import { routes } from '../../../contracts/routes'
+
 // Star count for the landing's GitHub button. Fetched server-side and cached for an hour, so visitors' browsers never
 // call GitHub. A private or missing repository simply yields `stars: null`.
-export default defineCachedEventHandler(async () => {
+const stars = defineCachedFunction(async () => {
   const repo = useRuntimeConfig().public.githubRepo
   if (!repo) return { url: null, stars: null }
   const url = `https://github.com/${repo}`
@@ -15,3 +17,5 @@ export default defineCachedEventHandler(async () => {
     return { url, stars: null }
   }
 }, { maxAge: 3600, name: 'github-stars', getKey: () => 'repo' })
+
+export default defineApi(routes.githubStars, () => stars())

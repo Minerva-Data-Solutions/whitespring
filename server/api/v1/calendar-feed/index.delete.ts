@@ -1,6 +1,7 @@
+import { routes } from '../../../contracts/routes'
 import { revokeFeed } from '../../../services/calendar'
 
-export default defineActorHandler(async (_e, actor) => {
-  await revokeFeed(actor)
+export default defineApi(routes.revokeFeed, async ({ actor }) => {
+  await revokeFeed(actor!)
   return { ok: true }
 })

@@ -6,4 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 
 ### Added
 
-- Accés per API i agents: tokens personals, comptes de servei i especificació OpenAPI (en planificació, [mapa](../plans/acces-api/map.md)).
+- Tokens d'API personals (`read` / `write`, 1–365 dies) a Configuració → API i a `/api/v1/me/tokens`; autenticació `Authorization: Bearer`.
+- Agents (comptes de servei) gestionats per l'administració: creació amb el primer token en una sola ordre, permisos sensibles explícits, desactivació que revoca els tokens.
+- Contracte únic per ruta (`server/contracts/routes.ts`) i OpenAPI 3.1 pública a `/api/v1/openapi.json` i `/api/docs`.
+- Errors de validació amb codi estable `validation_error` i camps afectats.
+- `audit_events.token_id`: rastre del token a cada acció feta per API.
+
+### Changed
+
+- `GET /api/v1/users` retorna `kind` i, per defecte, només persones (`?kind=agent|all` per incloure agents).
+- Un identificador mal format a la ruta respon 400 `validation_error` en lloc de 500.
+- Els filtres guardats al navegador s'apliquen després de la hidratació (sense desajustos de render).

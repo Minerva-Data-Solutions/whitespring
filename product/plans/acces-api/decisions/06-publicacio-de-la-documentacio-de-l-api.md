@@ -12,11 +12,11 @@ grilling
 
 ## Status
 
-open
+closed
 
 ## Claimed by
 
-none
+Claude (sessió 2026-11-09)
 
 ## Blocked by
 
@@ -29,4 +29,9 @@ none
 
 ## Answer
 
-<!-- filled on resolution -->
+CONFIRMAT pel propietari (2026-11-09).
+
+- `/api/v1/openapi.json` i una pàgina de consulta `/api/docs` són **públiques a cada instal·lació**, sense sessió.
+- Només descriuen el contracte (rutes, esquemes, errors, autenticació); mai dades, ni noms, ni configuració de la instal·lació. El `servers[0].url` és la `APP_URL` de la instal·lació.
+- La pàgina es renderitza al servidor a partir de l'OpenAPI, sense CDN ni scripts externs (telemetria desactivada).
+- Coherent amb la llicència pendent: descriure una API no la llicencia.

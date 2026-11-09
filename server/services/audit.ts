@@ -1,7 +1,13 @@
 import type { DbOrTx } from '../database'
 import { auditEvents } from '../database/schema'
+import type { Actor } from './access/actor'
 
-/** Append-only business trace. `changes` must already be redacted (no tokens, no private text). */
-export async function audit(db: DbOrTx, actorId: string | null, action: string, resourceType: string, resourceId: string, changes?: Record<string, unknown>) {
-  await db.insert(auditEvents).values({ actorId, action, resourceType, resourceId, changes: changes ?? null })
+/**
+ * Append-only business trace. Pass the actor so actions made with an API token record `token_id`.
+ * `changes` must already be redacted (no tokens, no private text).
+ */
+export async function audit(db: DbOrTx, actor: Actor | string | null, action: string, resourceType: string, resourceId: string, changes?: Record<string, unknown>) {
+  const actorId = typeof actor === 'string' || actor === null ? actor : actor.userId
+  const tokenId = typeof actor === 'object' && actor ? actor.tokenId ?? null : null
+  await db.insert(auditEvents).values({ actorId, tokenId, action, resourceType, resourceId, changes: changes ?? null })
 }

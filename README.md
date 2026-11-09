@@ -3,7 +3,7 @@
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.1.0 (released 2026-11-09)** — internal core. API tokens and OpenAPI come in v0.2.0; client portal and operating economics in v0.3.0.
+> Status: **v0.1.0 (released 2026-11-09)** — internal core. v0.2.0 (unreleased) adds API tokens, agent accounts and OpenAPI; client portal and operating economics come in v0.3.0.
 > Licence: **not chosen yet** — do not redistribute until a licence is added.
 
 ## Quick start (Docker Compose)
@@ -20,6 +20,26 @@ There are no default credentials and no public sign-up.
 
 Production (Dokploy, TLS, backups, upgrades, recovery): [docs/deployment.md](docs/deployment.md).
 Without Dokploy, `compose.caddy.yaml` adds Caddy with automatic HTTPS (set `DOMAIN` and `APP_URL=https://…`).
+
+## API and agents
+
+Everything the web UI does goes through `/api/v1`, so scripts, integrations and AI agents can do it too, with the same
+permissions and audit trail.
+
+1. **Settings → API → Create a token** (read-only or read-write, 30–365 days). The secret is shown once.
+2. Call the API with it:
+
+   ```bash
+   curl -H "Authorization: Bearer ws_…" https://your-host/api/v1/tasks?status=pending,ready
+   ```
+
+3. Contract: `GET /api/v1/openapi.json` (OpenAPI 3.1) or the readable reference at `/api/docs`. Errors carry a stable
+   `data.code`; versioned resources take `version` (409 `stale`); timer and bulk commands accept `Idempotency-Key`.
+
+A token never has more permissions than its owner, cannot manage tokens, people or settings, and stops working when
+revoked or when its owner is deactivated. Admins can create **agents** (service accounts) under Settings → API → Agents:
+an agent has its own name in the audit log, only authenticates with tokens, works where it is added as a member, can be
+assigned tasks and never tracks time. Details (ca): [docs/permissions.md](docs/permissions.md#tokens-dapi).
 
 ## Development
 
@@ -42,7 +62,8 @@ bun scripts/demo-seed.ts --admin=you@example.test   # fictional demo data (dev o
 
 | Path | Holds |
 |---|---|
-| `server/api/v1/` | Thin HTTP handlers: auth, validation, delegation |
+| `server/contracts/` | One contract per `/api/v1` route (Zod schemas, auth, errors) → validation and OpenAPI |
+| `server/api/v1/` | Thin HTTP handlers (`defineApi`): actor, validation by contract, delegation |
 | `server/services/` | Domain rules and permissions (`access/scope.ts` decides what each person can see) |
 | `server/database/` | Drizzle schema and versioned migrations |
 | `app/` | Nuxt UI (Catalan via `i18n/locales/ca.json`) |
@@ -58,3 +79,4 @@ bun scripts/demo-seed.ts --admin=you@example.test   # fictional demo data (dev o
 - [docs/decisions.md](docs/decisions.md) — decision index (ca)
 - [docs/verification.md](docs/verification.md) — acceptance criteria and evidence (ca)
 - [product/specs/nucli-intern.md](product/specs/nucli-intern.md) — v0.1.0 spec (ca)
+- [product/specs/acces-api.md](product/specs/acces-api.md) — v0.2.0 spec: API tokens, agents, OpenAPI (ca)

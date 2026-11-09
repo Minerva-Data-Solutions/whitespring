@@ -5,12 +5,14 @@ const me = useMe()
 const settings = useSettings()
 const toasts = useToasts()
 const isAdmin = computed(() => me.value?.role === 'admin')
-const tabs = computed(() => (isAdmin.value ? ['general', 'areas', 'people', 'entities', 'calendar', 'integrations'] : ['areas', 'calendar', 'integrations']) as string[])
+const tabs = computed(() => (isAdmin.value ? ['general', 'areas', 'people', 'entities', 'calendar', 'api', 'integrations'] : ['areas', 'calendar', 'api', 'integrations']) as string[])
 const tab = usePersistedRef('settings.tab', 'calendar')
-if (!tabs.value.includes(tab.value)) tab.value = 'calendar'
+watch(tab, v => { if (!tabs.value.includes(v)) tab.value = 'calendar' }, { immediate: true })
 
 const { data: areas, refresh: refreshAreas } = await useFetch('/api/v1/areas')
-const { data: users, refresh: refreshUsers } = await useFetch<{ id: string, name: string, email?: string, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users')
+const { data: users, refresh: refreshUsers } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
+const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
+const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 const { data: integrations } = await useFetch('/api/v1/integrations')
 const { data: feed, refresh: refreshFeed } = await useFetch('/api/v1/calendar-feed')
 const { data: invitations, refresh: refreshInvites } = await useFetch('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] })
@@ -86,7 +88,7 @@ async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); toasts.success(t('common.copied')) }
   catch (e) { console.error('[settings] clipboard failed', e) }
 }
-const tabLabel: Record<string, string> = { general: 'settings.general', areas: 'settings.areas', people: 'settings.people', entities: 'settings.entities', calendar: 'settings.calendar', integrations: 'settings.integrations' }
+const tabLabel: Record<string, string> = { general: 'settings.general', areas: 'settings.areas', people: 'settings.people', entities: 'settings.entities', calendar: 'settings.calendar', api: 'settings.api', integrations: 'settings.integrations' }
 </script>
 
 <template>
@@ -127,7 +129,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
             <span class="opacity-70">{{ t('settings.members') }}:</span>
             <span v-for="m in a.members" :key="m.userId" class="badge gap-1">{{ m.name }}<button v-if="isAdmin" class="text-xs" :aria-label="`${t('common.remove')} ${m.name}`" @click="setAreaMember(a.id, m.userId, false)">✕</button></span>
             <form v-if="isAdmin" class="flex gap-1" @submit.prevent="addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
-              <select v-model="addTo[a.id]" class="select select-xs w-auto" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ u.name }}</option></select>
+              <select v-model="addTo[a.id]" class="select select-xs w-auto" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-xs">{{ t('common.add') }}</button>
             </form>
           </div>
@@ -164,7 +166,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
         <table class="table table-sm">
           <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('settings.inviteRole') }}</th><th>{{ t('settings.finance') }}</th><th>{{ t('settings.publish') }}</th><th>{{ t('settings.editTime') }}</th><th>{{ t('common.status') }}</th></tr></thead>
           <tbody>
-            <tr v-for="u in users" :key="u.id" :class="{ 'opacity-60': u.banned }">
+            <tr v-for="u in people" :key="u.id" :class="{ 'opacity-60': u.banned }">
               <td><div class="font-medium">{{ u.name }}</div><div class="text-xs opacity-70">{{ u.email }}</div></td>
               <td><select :value="u.role" class="select select-xs" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="patchUser(u.id, { role: ($event.target as HTMLSelectElement).value })"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select></td>
               <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: ($event.target as HTMLInputElement).checked })"></td>
@@ -214,6 +216,23 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
             <a href="/api/v1/exports/planned-blocks.ics" class="btn btn-sm">{{ t('settings.downloadPlan') }}</a>
             <a href="/api/v1/exports/time-entries.ics" class="btn btn-sm">{{ t('settings.downloadTime') }}</a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="tab === 'api'" class="flex flex-col gap-3">
+      <div class="card bg-base-100 border border-base-300">
+        <div class="card-body p-4 gap-2">
+          <h2 class="font-semibold">{{ t('api.myTokens') }}</h2>
+          <p class="text-sm">{{ t('api.help') }} <a href="/api/docs" class="link">{{ t('api.docs') }}</a></p>
+          <ApiTokens base="/api/v1/me/tokens" />
+        </div>
+      </div>
+      <div v-if="isAdmin" class="card bg-base-100 border border-base-300">
+        <div class="card-body p-4 gap-2">
+          <h2 class="font-semibold">{{ t('api.agents') }}</h2>
+          <p class="text-sm">{{ t('api.agentsHelp') }}</p>
+          <ApiAgents />
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 
@@ -71,9 +71,26 @@ export const invitations = pgTable('invitations', {
   uniqueIndex('invitations_one_pending_bootstrap').on(sql`(true)`).where(sql`created_by IS NULL AND used_at IS NULL AND revoked_at IS NULL`),
 ])
 
+// Personal and agent API tokens. Never deleted: revoking sets revoked_at (acces-api tickets 01, 02, 04).
+export const apiTokens = pgTable('api_tokens', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull().unique(),
+  tokenHash: text('token_hash').notNull().unique(),
+  scope: text('scope', { enum: ['read', 'write'] }).notNull(),
+  expiresAt: ts('expires_at'),
+  lastUsedAt: ts('last_used_at'),
+  revokedAt: ts('revoked_at'),
+  revokedBy: text('revoked_by').references(() => user.id),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, (t) => [index('api_tokens_user').on(t.userId)])
+
 export const auditEvents = pgTable('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   actorId: text('actor_id').references(() => user.id),
+  tokenId: uuid('token_id').references(() => apiTokens.id),
   action: text('action').notNull(),
   resourceType: text('resource_type').notNull(),
   resourceId: text('resource_id').notNull(),

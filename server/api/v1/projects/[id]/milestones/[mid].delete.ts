@@ -1,6 +1,7 @@
+import { routes } from '../../../../../contracts/routes'
 import { deleteMilestone } from '../../../../../services/projects'
 
-export default defineActorHandler(async (event, actor) => {
-  await deleteMilestone(actor, id.parse(getRouterParam(event, 'id')), id.parse(getRouterParam(event, 'mid')))
+export default defineApi(routes.deleteMilestone, async ({ actor, params }) => {
+  await deleteMilestone(actor!, params.id, params.mid)
   return { ok: true }
 })

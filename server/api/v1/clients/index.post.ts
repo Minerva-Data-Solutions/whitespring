@@ -1,3 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { saveClient } from '../../../services/clients'
 
-export default defineActorHandler(async (event, actor) => saveClient(actor, await readValidatedBody(event, ClientBody.parse)))
+export default defineApi(routes.createClient, ({ actor, body }) => saveClient(actor!, body))

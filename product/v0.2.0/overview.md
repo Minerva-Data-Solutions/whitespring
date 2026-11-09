@@ -8,4 +8,4 @@
 
 | Feature | Mapa | Brief | Spec |
 |---|---|---|---|
-| `acces-api` | [mapa](../plans/acces-api/map.md) | pendent (fase B) | pendent (fase B) |
+| `acces-api` | [mapa](../plans/acces-api/map.md) | [brief](../features/acces-api.md) | [spec](../specs/acces-api.md) |

@@ -4,7 +4,7 @@ import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx, type Tx } from '../database'
 import { projects, tasks, timeEntries } from '../database/schema'
 import { fromZoned, secondsByLocalDay } from '../../shared/utils/tz'
-import { requireInternalUser, type Actor } from './access/actor'
+import { requireInternalUser, requirePerson, type Actor } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
@@ -72,6 +72,7 @@ async function closeOpen(tx: Tx, userId: string) {
  * loser gets the current state (same task) or 409 timer_running (another task — the UI offers switch).
  */
 export async function startTimer(actor: Actor, taskId: string, key?: string) {
+  requirePerson(actor)
   return onceByKey(actor.userId, key, 'timer.start', async (tx) => {
     await requireVisibleTask(actor, taskId, tx)
     try {
@@ -90,6 +91,7 @@ export async function startTimer(actor: Actor, taskId: string, key?: string) {
 
 /** Stop (and pause) closes the open session at server time. Stopping with nothing open is a no-op, so duplicates never add time. */
 export async function stopTimer(actor: Actor, key?: string) {
+  requirePerson(actor)
   return onceByKey(actor.userId, key, 'timer.stop', async (tx) => {
     const closed = await closeOpen(tx, actor.userId)
     if (!closed) return { stopped: null }
@@ -100,6 +102,7 @@ export async function stopTimer(actor: Actor, key?: string) {
 
 /** Close the current session and open one on another task in one transaction, at the same instant: no gap, no overlap. */
 export async function switchTimer(actor: Actor, taskId: string, key?: string) {
+  requirePerson(actor)
   return onceByKey(actor.userId, key, 'timer.switch', async (tx) => {
     await requireVisibleTask(actor, taskId, tx)
     const current = await openEntry(tx, actor)
@@ -181,6 +184,7 @@ export interface ManualEntryInput { userId?: string, taskId: string, startedAt: 
 export async function createEntry(actor: Actor, input: ManualEntryInput) {
   const userId = input.userId ?? actor.userId
   const forOther = userId !== actor.userId
+  if (!forOther) requirePerson(actor)
   if (forOther && !actor.canEditOthersTime) fail(403, 'forbidden')
   if (forOther && !input.reason?.trim()) fail(400, 'reason_required')
   assertInterval(input.startedAt, input.endedAt)
@@ -188,7 +192,7 @@ export async function createEntry(actor: Actor, input: ManualEntryInput) {
   return db.transaction(async (tx) => {
     await requireVisibleTask(actor, input.taskId, tx)
     await assertTaskForPerson(tx, input.taskId, userId)
-    if (forOther) await requireInternalUser(tx, userId, { allowInactive: true })
+    if (forOther) await requireInternalUser(tx, userId, { allowInactive: true, personOnly: true })
     let id: string
     try {
       id = await tx.transaction(async sp => (await sp.insert(timeEntries).values({
@@ -200,7 +204,7 @@ export async function createEntry(actor: Actor, input: ManualEntryInput) {
       if (pgCode(err) === '23P01') return overlapError(tx, actor, userId, input.startedAt, input.endedAt)
       throw err
     }
-    await audit(tx, actor.userId, 'time.create', 'time_entry', id, {
+    await audit(tx, actor, 'time.create', 'time_entry', id, {
       userId, start: input.startedAt.toISOString(), end: input.endedAt.toISOString(), ...(forOther ? { reason: input.reason } : {}),
     })
     const [e] = await withTask(tx, actor).where(eq(timeEntries.id, id))
@@ -233,7 +237,7 @@ export async function updateEntry(actor: Actor, id: string, patch: EntryPatch) {
       if (pgCode(err) === '23P01') return overlapError(tx, actor, before.userId, start, end, id)
       throw err
     }
-    await audit(tx, actor.userId, forOther ? 'time.edit_other' : 'time.edit', 'time_entry', id, {
+    await audit(tx, actor, forOther ? 'time.edit_other' : 'time.edit', 'time_entry', id, {
       userId: before.userId,
       before: { taskId: before.taskId, start: before.startedAt.toISOString(), end: before.endedAt?.toISOString() ?? null },
       after: { taskId: patch.taskId ?? before.taskId, start: start.toISOString(), end: end?.toISOString() ?? null },
@@ -250,7 +254,7 @@ export async function deleteEntry(actor: Actor, id: string, reason?: string) {
     const forOther = before.userId !== actor.userId
     if (forOther && !reason?.trim()) fail(400, 'reason_required')
     await tx.delete(timeEntries).where(eq(timeEntries.id, id))
-    await audit(tx, actor.userId, forOther ? 'time.delete_other' : 'time.delete', 'time_entry', id, {
+    await audit(tx, actor, forOther ? 'time.delete_other' : 'time.delete', 'time_entry', id, {
       userId: before.userId, start: before.startedAt.toISOString(), end: before.endedAt?.toISOString() ?? null, ...(forOther ? { reason } : {}),
     })
   })

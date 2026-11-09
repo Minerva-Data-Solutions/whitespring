@@ -1,0 +1,181 @@
+// The /api/v1 contract: one entry per route. Handlers validate with these schemas (defineApi) and the OpenAPI document
+// is built from the same entries (acces-api ticket 05). A test fails if a file in server/api/v1 has no entry here.
+import { z } from 'zod'
+import { TokenInput } from '../services/access/tokens'
+import { AgentInput, AgentPatch } from '../services/agents'
+import {
+  BlockBody, ClientBody, ContactBody, ExternalRefBody, LegalEntityBody, MilestoneBody, ProjectBody, TaskBody,
+  csvList, dateOnly, id, instant, minutes, money, optText, text, version,
+} from '../utils/schemas'
+
+export type Auth = 'public' | 'any' | 'session'
+export interface Contract {
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete'
+  /** OpenAPI path under /api/v1, e.g. `/tasks/{id}`. */
+  path: string
+  summary: string
+  tag: string
+  /** `public` no auth · `any` session or API token · `session` browser session only (tokens get 403 token_not_allowed). */
+  auth: Auth
+  adminOnly?: boolean
+  params?: z.ZodObject
+  query?: z.ZodObject
+  body?: z.ZodType
+  response?: z.ZodType
+  /** Non-JSON success body. */
+  produces?: 'text/csv' | 'text/calendar'
+  idempotencyKey?: boolean
+  /** Domain error codes this route may return besides the common ones. */
+  errors?: string[]
+}
+const op = <const C extends Contract>(c: C) => c
+
+// ---- shared shapes
+const P = {
+  id: z.object({ id }),
+  userId: z.object({ id: z.string().min(1) }),
+  areaMember: z.object({ id, userId: z.string().min(1) }),
+  contact: z.object({ id, contactId: id }),
+  milestone: z.object({ id, mid: id }),
+  userToken: z.object({ id: z.string().min(1), tokenId: id }),
+}
+const Ok = z.object({ ok: z.literal(true) }).meta({ id: 'Ok' })
+/** Projection whose fields are described in docs/; kept open so additive fields never break clients. */
+const resources = new Map<string, z.ZodType>()
+const Resource = (name: string) => {
+  if (!resources.has(name)) resources.set(name, z.looseObject({ id: z.string() }).meta({ id: name }))
+  return resources.get(name)!
+}
+const List = (name: string) => z.array(Resource(name))
+const Timer = z.looseObject({}).meta({ id: 'Timer' })
+
+const Scope = z.enum(['read', 'write'])
+const ApiToken = z.object({
+  id, name: z.string(), prefix: z.string(), scope: Scope, expiresAt: z.iso.datetime().nullable(), lastUsedAt: z.iso.datetime().nullable(),
+  revokedAt: z.iso.datetime().nullable(), createdAt: z.iso.datetime(),
+}).meta({ id: 'ApiToken' })
+const NewApiToken = ApiToken.extend({ token: z.string().meta({ description: 'The secret. Returned once; store it now.' }) }).meta({ id: 'NewApiToken' })
+const Agent = z.object({
+  id: z.string(), name: z.string(), kind: z.literal('agent'), banned: z.boolean().nullable(), createdAt: z.iso.datetime(),
+  canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
+}).meta({ id: 'Agent' })
+const NewAgent = ApiToken.extend({
+  agent: z.object({ id: z.string(), name: z.string(), kind: z.literal('agent') }),
+  token: z.string().nullable().meta({ description: 'First token secret, returned once. `null` on an Idempotency-Key replay.' }),
+}).meta({ id: 'NewAgent' })
+const Me = z.object({
+  id: z.string(), name: z.string(), email: z.string(), role: z.enum(['admin', 'member']), kind: z.enum(['person', 'agent']),
+  canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
+}).meta({ id: 'Me' })
+const TaskId = z.object({ taskId: id })
+
+const Status = {
+  project: ['draft', 'active', 'on_hold', 'completed', 'archived'] as const,
+  task: ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const,
+}
+
+export const routes = {
+  // ---- identity and access
+  me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', summary: 'Current actor (person or agent) and its permissions', response: Me }),
+  listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
+  createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
+  revokeOwnToken: op({ method: 'delete', path: '/me/tokens/{id}', tag: 'Access', auth: 'session', summary: 'Revoke one of my tokens (idempotent)', params: P.id, response: Ok }),
+  listUsers: op({ method: 'get', path: '/users', tag: 'Access', auth: 'any', summary: 'Internal people (and agents with kind=agent|all)', query: z.object({ kind: z.enum(['person', 'agent', 'all']).optional() }), response: List('User') }),
+  updateUser: op({ method: 'patch', path: '/users/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Change a person\'s role, flags or status', params: P.userId, body: z.object({ role: z.enum(['admin', 'member']), canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(), active: z.boolean() }).partial(), response: Ok, errors: ['last_admin'] }),
+  listUserTokens: op({ method: 'get', path: '/users/{id}/tokens', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Tokens of a person or agent (metadata only)', params: P.userId, response: z.array(ApiToken) }),
+  issueAgentToken: op({ method: 'post', path: '/users/{id}/tokens', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Issue another token for an agent (expiry optional)', params: P.userId, body: TokenInput, response: NewApiToken, errors: ['not_agent', 'agent_inactive'] }),
+  revokeUserToken: op({ method: 'delete', path: '/users/{id}/tokens/{tokenId}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Revoke a person\'s or agent\'s token (audited)', params: P.userToken, response: Ok }),
+  listAgents: op({ method: 'get', path: '/agents', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Agent (service) accounts', response: z.array(Agent) }),
+  createAgent: op({ method: 'post', path: '/agents', tag: 'Access', auth: 'session', adminOnly: true, idempotencyKey: true, summary: 'Create an agent and its first token in one call', body: AgentInput, response: NewAgent }),
+  updateAgent: op({ method: 'patch', path: '/agents/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Rename, (de)activate or set an agent\'s flags; deactivating revokes its tokens', params: P.userId, body: AgentPatch, response: Ok }),
+  listInvitations: op({ method: 'get', path: '/invitations', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Pending invitations', response: List('Invitation') }),
+  createInvitation: op({ method: 'post', path: '/invitations', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Invite an internal person (link shown once)', body: z.object({ email: z.email().nullish(), role: z.enum(['admin', 'member']) }), response: z.looseObject({ id, token: z.string() }) }),
+  revokeInvitation: op({ method: 'delete', path: '/invitations/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Revoke a pending invitation', params: P.id, response: Ok }),
+  peekInvitation: op({ method: 'post', path: '/invitations/peek', tag: 'Access', auth: 'public', summary: 'Check an invitation token before accepting (rate limited)', body: z.object({ token: z.string().min(10).max(200) }), response: z.looseObject({}), errors: ['invitation_invalid', 'rate_limited'] }),
+  acceptInvitation: op({ method: 'post', path: '/invitations/accept', tag: 'Access', auth: 'public', summary: 'Accept an invitation and create the account (rate limited)', body: z.object({ token: z.string().min(10).max(200), name: z.string().trim().min(1).max(120), email: z.email().optional(), password: z.string().min(10).max(128) }), response: z.object({ email: z.string() }), errors: ['invitation_invalid', 'email_required', 'weak_password', 'rate_limited'] }),
+
+  // ---- installation
+  getSettings: op({ method: 'get', path: '/settings', tag: 'Settings', auth: 'any', summary: 'Installation settings', response: Resource('Settings') }),
+  updateSettings: op({ method: 'patch', path: '/settings', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Change installation settings', body: z.object({
+    companyName: text(), brandName: text(), logoUrl: z.url({ protocol: /^https?$/ }).nullable(),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), locale: z.enum(['ca']), currency: z.string().regex(/^[A-Z]{3}$/),
+    timezone: z.string().refine((tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false } }).meta({ description: 'IANA time zone' }),
+    longSessionMinutes: z.number().int().min(30).max(24 * 60),
+  }).partial(), response: Resource('Settings') }),
+  publicSettings: op({ method: 'get', path: '/settings/public', tag: 'Settings', auth: 'public', summary: 'Brand name, logo and colour for the login page', response: z.looseObject({}) }),
+  githubStars: op({ method: 'get', path: '/public/github', tag: 'Settings', auth: 'public', summary: 'Source repository link and star count (cached)', response: z.object({ url: z.string().nullable(), stars: z.number().nullable() }) }),
+  integrations: op({ method: 'get', path: '/integrations', tag: 'Settings', auth: 'any', summary: 'Honest status of optional integrations', response: z.array(z.object({ key: z.string(), status: z.string() })) }),
+  listLegalEntities: op({ method: 'get', path: '/legal-entities', tag: 'Settings', auth: 'any', adminOnly: true, summary: 'Billing legal entities', response: List('LegalEntity') }),
+  createLegalEntity: op({ method: 'post', path: '/legal-entities', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Add a billing legal entity', body: LegalEntityBody, response: Resource('LegalEntity') }),
+  updateLegalEntity: op({ method: 'put', path: '/legal-entities/{id}', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Replace a billing legal entity', params: P.id, body: LegalEntityBody, response: Resource('LegalEntity') }),
+  openapi: op({ method: 'get', path: '/openapi.json', tag: 'Settings', auth: 'public', summary: 'This OpenAPI document', response: z.looseObject({}) }),
+
+  // ---- areas
+  listAreas: op({ method: 'get', path: '/areas', tag: 'Areas', auth: 'any', summary: 'Areas the actor may see (admin: names and members of business areas)', response: List('Area') }),
+  createArea: op({ method: 'post', path: '/areas', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Create a business area', body: z.object({ name: text(), visibility: z.enum(['members', 'all_internal']).default('members') }), response: Resource('Area') }),
+  updateArea: op({ method: 'patch', path: '/areas/{id}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Rename, change visibility or (un)archive an area', params: P.id, body: z.object({ name: text(), visibility: z.enum(['members', 'all_internal']), archived: z.boolean() }).partial(), response: Resource('Area') }),
+  addAreaMember: op({ method: 'put', path: '/areas/{id}/members/{userId}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Add a person or agent to a business area (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
+  removeAreaMember: op({ method: 'delete', path: '/areas/{id}/members/{userId}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Remove a member from a business area', params: P.areaMember, response: Ok }),
+
+  // ---- clients
+  listClients: op({ method: 'get', path: '/clients', tag: 'Clients', auth: 'any', summary: 'Client accounts', query: z.object({ q: z.string().max(100).optional(), status: z.enum(['active', 'inactive']).optional() }), response: List('Client') }),
+  createClient: op({ method: 'post', path: '/clients', tag: 'Clients', auth: 'any', summary: 'Create a client account', body: ClientBody, response: Resource('Client') }),
+  getClient: op({ method: 'get', path: '/clients/{id}', tag: 'Clients', auth: 'any', summary: 'Client with contacts and external links', params: P.id, response: Resource('Client') }),
+  updateClient: op({ method: 'put', path: '/clients/{id}', tag: 'Clients', auth: 'any', summary: 'Replace a client account', params: P.id, body: ClientBody, response: Resource('Client') }),
+  createContact: op({ method: 'post', path: '/clients/{id}/contacts', tag: 'Clients', auth: 'any', summary: 'Add a contact (not a user)', params: P.id, body: ContactBody, response: Resource('Contact') }),
+  updateContact: op({ method: 'put', path: '/clients/{id}/contacts/{contactId}', tag: 'Clients', auth: 'any', summary: 'Replace a contact', params: P.contact, body: ContactBody, response: Resource('Contact') }),
+  deleteContact: op({ method: 'delete', path: '/clients/{id}/contacts/{contactId}', tag: 'Clients', auth: 'any', summary: 'Delete a contact', params: P.contact, response: Ok }),
+  addClientRef: op({ method: 'post', path: '/clients/{id}/external-refs', tag: 'Clients', auth: 'any', summary: 'Link a client to an external tool (URL only)', params: P.id, body: ExternalRefBody, response: Resource('ExternalRef'), errors: ['invalid_url'] }),
+  removeExternalRef: op({ method: 'delete', path: '/external-refs/{id}', tag: 'Clients', auth: 'any', summary: 'Remove an external link', params: P.id, response: Ok }),
+
+  // ---- projects
+  listProjects: op({ method: 'get', path: '/projects', tag: 'Projects', auth: 'any', summary: 'Visible projects', query: z.object({ status: csvList(Status.project), areaId: id.optional(), clientId: id.optional(), q: z.string().max(100).optional() }), response: List('Project') }),
+  createProject: op({ method: 'post', path: '/projects', tag: 'Projects', auth: 'any', summary: 'Create a project (initial budget = revision 1); owner must be a person', body: ProjectBody, response: Resource('Project'), errors: ['invalid_area', 'area_archived', 'invalid_user', 'finance_forbidden'] }),
+  getProject: op({ method: 'get', path: '/projects/{id}', tag: 'Projects', auth: 'any', summary: 'Project with members, milestones and links (amounts only with finance permission)', params: P.id, response: Resource('Project') }),
+  updateProject: op({ method: 'patch', path: '/projects/{id}', tag: 'Projects', auth: 'any', summary: 'Edit a project (optimistic `version`)', params: P.id, body: ProjectBody.omit({ agreedAmount: true, budgetMinutes: true }).partial().extend(version.shape), response: Resource('Project'), errors: ['stale', 'invalid_user', 'currency_locked'] }),
+  setBudget: op({ method: 'patch', path: '/projects/{id}/budget', tag: 'Projects', auth: 'any', summary: 'Set the initial budget while it has no revisions (finance permission)', params: P.id, body: z.object({ agreedAmount: money.nullable(), budgetMinutes: minutes.nullable() }).partial().extend(version.shape), response: Ok, errors: ['stale', 'finance_forbidden', 'budget_has_revisions'] }),
+  projectSummary: op({ method: 'get', path: '/projects/{id}/summary', tag: 'Projects', auth: 'any', summary: 'Hours vs budget: closed, running, consumption, deviation, forecast (unknown ≠ 0)', params: P.id, response: z.looseObject({}).meta({ id: 'HoursSummary' }) }),
+  addProjectRef: op({ method: 'post', path: '/projects/{id}/external-refs', tag: 'Projects', auth: 'any', summary: 'Link a project to an external tool (URL only)', params: P.id, body: ExternalRefBody, response: Resource('ExternalRef'), errors: ['invalid_url'] }),
+  addProjectMember: op({ method: 'put', path: '/projects/{id}/members/{userId}', tag: 'Projects', auth: 'any', summary: 'Add a person or agent to a project (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
+  removeProjectMember: op({ method: 'delete', path: '/projects/{id}/members/{userId}', tag: 'Projects', auth: 'any', summary: 'Remove a project member', params: P.areaMember, response: Ok }),
+  createMilestone: op({ method: 'post', path: '/projects/{id}/milestones', tag: 'Projects', auth: 'any', summary: 'Add a milestone', params: P.id, body: MilestoneBody, response: Resource('Milestone') }),
+  updateMilestone: op({ method: 'put', path: '/projects/{id}/milestones/{mid}', tag: 'Projects', auth: 'any', summary: 'Replace a milestone', params: P.milestone, body: MilestoneBody, response: Resource('Milestone') }),
+  deleteMilestone: op({ method: 'delete', path: '/projects/{id}/milestones/{mid}', tag: 'Projects', auth: 'any', summary: 'Delete a milestone', params: P.milestone, response: Ok }),
+
+  // ---- tasks
+  listTasks: op({ method: 'get', path: '/tasks', tag: 'Tasks', auth: 'any', summary: 'Visible tasks', query: z.object({ projectId: id.optional(), assigneeId: z.string().optional(), q: z.string().max(100).optional(), dueBefore: dateOnly.optional(), status: csvList(Status.task) }), response: List('Task') }),
+  createTask: op({ method: 'post', path: '/projects/{id}/tasks', tag: 'Tasks', auth: 'any', summary: 'Create a task (assignee may be a person or an agent)', params: P.id, body: TaskBody, response: Resource('Task'), errors: ['invalid_relation', 'invalid_user'] }),
+  createTasksFromLines: op({ method: 'post', path: '/projects/{id}/tasks/bulk', tag: 'Tasks', auth: 'any', idempotencyKey: true, summary: 'Paste a list: one pending task per non-empty line', params: P.id, body: z.object({ lines: z.array(z.string().max(1000)).min(1).max(500) }), response: List('Task'), errors: ['empty_list'] }),
+  getTask: op({ method: 'get', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'One task', params: P.id, response: Resource('Task') }),
+  updateTask: op({ method: 'patch', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'Edit a task (optimistic `version`); never changes time entries', params: P.id, body: TaskBody.partial().extend(version.shape), response: Resource('Task'), errors: ['stale', 'invalid_relation', 'invalid_user'] }),
+
+  // ---- planning
+  listBlocks: op({ method: 'get', path: '/planned-blocks', tag: 'Planning', auth: 'any', summary: 'Planned blocks in [from, to) for the actor or another visible person', query: z.object({ from: instant, to: instant, userId: z.string().optional() }), response: List('PlannedBlock') }),
+  createBlock: op({ method: 'post', path: '/planned-blocks', tag: 'Planning', auth: 'any', summary: 'Plan a block for a person (agents may plan, never own blocks); overlaps are allowed and reported', body: BlockBody, response: Resource('PlannedBlock'), errors: ['invalid_interval', 'block_too_long', 'invalid_user'] }),
+  updateBlock: op({ method: 'patch', path: '/planned-blocks/{id}', tag: 'Planning', auth: 'any', summary: 'Move or resize a block (optimistic `version`)', params: P.id, body: BlockBody.partial().extend(version.shape), response: Resource('PlannedBlock'), errors: ['stale', 'invalid_interval', 'block_too_long', 'invalid_user'] }),
+  deleteBlock: op({ method: 'delete', path: '/planned-blocks/{id}', tag: 'Planning', auth: 'any', summary: 'Delete a block', params: P.id, response: Ok }),
+
+  // ---- time (people only: agents get 403 agent_not_allowed for their own time)
+  getTimer: op({ method: 'get', path: '/timer', tag: 'Time', auth: 'any', summary: 'Open session (server clock) and last task', response: Timer }),
+  startTimer: op({ method: 'post', path: '/timer/start', tag: 'Time', auth: 'any', idempotencyKey: true, summary: 'Start the timer on a task', body: TaskId, response: Timer, errors: ['timer_running', 'agent_not_allowed'] }),
+  stopTimer: op({ method: 'post', path: '/timer/stop', tag: 'Time', auth: 'any', idempotencyKey: true, summary: 'Stop (= pause) the open session', response: Timer, errors: ['agent_not_allowed'] }),
+  switchTimer: op({ method: 'post', path: '/timer/switch', tag: 'Time', auth: 'any', idempotencyKey: true, summary: 'Close the open session and start another task atomically', body: TaskId, response: Timer, errors: ['agent_not_allowed'] }),
+  listEntries: op({ method: 'get', path: '/time-entries', tag: 'Time', auth: 'any', summary: 'Time entries visible to the actor', query: z.object({ userId: z.string().optional(), from: instant.optional(), to: instant.optional(), projectId: id.optional(), needsReview: z.enum(['true', 'false']).optional().transform(v => v === 'true') }), response: List('TimeEntry') }),
+  createEntry: op({ method: 'post', path: '/time-entries', tag: 'Time', auth: 'any', summary: 'Add a manual entry (someone else\'s needs permission + reason, audited)', body: z.object({ userId: z.string().optional(), taskId: id, startedAt: instant, endedAt: instant, note: optText(2000), billable: z.boolean().optional(), reason: z.string().trim().max(500).optional() }), response: Resource('TimeEntry'), errors: ['overlap', 'overlap_hidden', 'invalid_interval', 'future_interval', 'reason_required', 'invalid_user', 'agent_not_allowed'] }),
+  updateEntry: op({ method: 'patch', path: '/time-entries/{id}', tag: 'Time', auth: 'any', summary: 'Correct an entry (someone else\'s needs permission + reason, audited)', params: P.id, body: z.object({ taskId: id, startedAt: instant, endedAt: instant.nullable(), note: optText(2000), billable: z.boolean(), reason: z.string().trim().max(500) }).partial(), response: Resource('TimeEntry'), errors: ['overlap', 'overlap_hidden', 'invalid_interval', 'future_interval', 'reason_required', 'use_stop'] }),
+  deleteEntry: op({ method: 'delete', path: '/time-entries/{id}', tag: 'Time', auth: 'any', summary: 'Delete an entry (someone else\'s needs permission + reason, audited)', params: P.id, query: z.object({ reason: z.string().max(500).optional() }), response: Ok, errors: ['reason_required'] }),
+  dailyTotals: op({ method: 'get', path: '/time-entries/totals', tag: 'Time', auth: 'any', summary: 'Closed seconds per local day in [fromDate, toDate)', query: z.object({ fromDate: dateOnly, toDate: dateOnly, userId: z.string().optional() }), response: z.looseObject({}) }),
+  today: op({ method: 'get', path: '/today', tag: 'Time', auth: 'any', summary: 'Today: blocks, upcoming due dates, blocked tasks and timer', response: z.looseObject({}).meta({ id: 'Today' }) }),
+
+  // ---- exports and calendar
+  exportProjects: op({ method: 'get', path: '/exports/projects.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible projects as CSV (amounts only with finance permission)' }),
+  exportTasks: op({ method: 'get', path: '/exports/tasks.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible tasks as CSV', query: z.object({ projectId: id.optional() }) }),
+  exportEntries: op({ method: 'get', path: '/exports/time-entries.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible time entries as CSV', query: z.object({ userId: z.string().optional(), from: instant.optional(), to: instant.optional(), projectId: id.optional() }) }),
+  exportBlocksIcs: op({ method: 'get', path: '/exports/planned-blocks.ics', tag: 'Exports', auth: 'any', produces: 'text/calendar', summary: 'My planned blocks as an ICS download' }),
+  exportEntriesIcs: op({ method: 'get', path: '/exports/time-entries.ics', tag: 'Exports', auth: 'any', produces: 'text/calendar', summary: 'My time entries as an ICS download' }),
+  feedStatus: op({ method: 'get', path: '/calendar-feed', tag: 'Exports', auth: 'any', summary: 'Whether my planning subscription URL is active', response: z.looseObject({}) }),
+  rotateFeed: op({ method: 'post', path: '/calendar-feed', tag: 'Exports', auth: 'session', summary: 'Create or replace my planning subscription URL (shown once)', response: z.object({ url: z.string() }) }),
+  revokeFeed: op({ method: 'delete', path: '/calendar-feed', tag: 'Exports', auth: 'session', summary: 'Revoke my planning subscription URL', response: Ok }),
+} satisfies Record<string, Contract>
+
+export type Routes = typeof routes

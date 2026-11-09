@@ -39,7 +39,7 @@ export async function createArea(actor: Actor, input: { name: string, visibility
   return getDb().transaction(async (tx) => {
     const [a] = await tx.insert(workAreas).values({ name: input.name, kind: 'business', visibility: input.visibility }).returning()
     await tx.insert(workAreaMembers).values({ areaId: a!.id, userId: actor.userId })
-    await audit(tx, actor.userId, 'area.create', 'area', a!.id, { visibility: input.visibility })
+    await audit(tx, actor, 'area.create', 'area', a!.id, { visibility: input.visibility })
     return a!
   })
 }
@@ -51,7 +51,7 @@ export async function updateArea(actor: Actor, id: string, patch: { name?: strin
   const [a] = await getDb().update(workAreas)
     .set({ ...rest, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }), updatedAt: new Date() })
     .where(eq(workAreas.id, id)).returning()
-  await audit(getDb(), actor.userId, archived ? 'area.archive' : 'area.update', 'area', id, { fields: Object.keys(patch) })
+  await audit(getDb(), actor, archived ? 'area.archive' : 'area.update', 'area', id, { fields: Object.keys(patch) })
   return a!
 }
 
@@ -67,5 +67,5 @@ export async function setAreaMember(actor: Actor, areaId: string, userId: string
   else {
     await db.delete(workAreaMembers).where(and(eq(workAreaMembers.areaId, areaId), eq(workAreaMembers.userId, userId)))
   }
-  await audit(db, actor.userId, member ? 'area.member_add' : 'area.member_remove', 'area', areaId, { userId })
+  await audit(db, actor, member ? 'area.member_add' : 'area.member_remove', 'area', areaId, { userId })
 }

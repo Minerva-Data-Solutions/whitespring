@@ -1,7 +1,4 @@
+import { routes } from '../../../contracts/routes'
 import { updateBlock } from '../../../services/planning'
 
-const Body = BlockBody.partial().extend(version.shape)
-export default defineActorHandler(async (event, actor) => {
-  const { version: v, ...patch } = await readValidatedBody(event, Body.parse)
-  return updateBlock(actor, id.parse(getRouterParam(event, 'id')), v, patch)
-})
+export default defineApi(routes.updateBlock, ({ actor, params, body: { version, ...patch } }) => updateBlock(actor!, params.id, version, patch))

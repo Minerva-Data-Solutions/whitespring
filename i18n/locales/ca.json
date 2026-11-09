@@ -295,7 +295,8 @@
       "export_only": "Només exportació i subscripció ICS. No hi ha sincronització amb cap calendari.",
       "not_configured": "No configurat."
     },
-    "csv": "Exportacions CSV"
+    "csv": "Exportacions CSV",
+    "api": "API"
   },
   "errors": {
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
@@ -328,7 +329,15 @@
     "idempotency_key_reused": "Petició repetida. Recarrega la pàgina.",
     "admin_exists": "Ja hi ha administració.",
     "currency_locked": "No es pot canviar la moneda d'un projecte que ja té imports.",
-    "overlap_hidden": "Se solapa amb una altra sessió d'aquesta persona."
+    "overlap_hidden": "Se solapa amb una altra sessió d'aquesta persona.",
+    "validation_error": "Revisa els camps: algun valor no és vàlid.",
+    "invalid_token": "El token no és vàlid, ha caducat o s'ha revocat.",
+    "insufficient_scope": "Aquest token només és de lectura.",
+    "token_not_allowed": "Aquesta acció només es pot fer amb una sessió iniciada, no amb un token.",
+    "agent_not_allowed": "Un agent no pot fer aquesta acció.",
+    "not_agent": "Aquest compte no és un agent.",
+    "expiry_required": "Els tokens personals han de tenir caducitat.",
+    "agent_inactive": "L'agent està desactivat."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -369,5 +378,33 @@
     "footer": "Operacions per a empreses de serveis, al teu servidor.",
     "hoursAlt": "Resum d'hores d'un projecte: hores tancades, en curs, pressupostades, consum i desviació.",
     "liveBadge": "Captura real de l’app"
+  },
+  "api": {
+    "myTokens": "Els meus tokens d'API",
+    "help": "Un token permet que una eina o un model (per exemple Codex) faci servir Whitespring en nom teu, amb els mateixos permisos que tu i mai més. No pot gestionar tokens, persones ni la configuració.",
+    "docs": "Documentació de l'API",
+    "newToken": "Crea un token",
+    "token": "Token",
+    "tokenName": "Nom",
+    "tokenNameHint": "p. ex. Codex al portàtil",
+    "scope": "Abast",
+    "scopeRead": "Només lectura",
+    "scopeWrite": "Lectura i escriptura",
+    "expiry": "Caducitat",
+    "days": "{n} dies",
+    "never": "Sense caducitat",
+    "lastUsed": "Últim ús",
+    "live": "Actiu",
+    "expired": "Caducat",
+    "revoked": "Revocat",
+    "noTokens": "Encara no hi ha cap token.",
+    "secretOnce": "Copia aquest token ara: no es tornarà a mostrar. Tracta'l com una contrasenya.",
+    "agent": "agent",
+    "agents": "Agents",
+    "agentsHelp": "Un agent és un compte per a automatismes, amb nom propi a l'auditoria. Només entra amb token. Afegeix-lo a àrees i projectes com a qualsevol membre; pot ser responsable de tasques, però no registra hores. Desactivar-lo talla tots els seus tokens a l'instant.",
+    "agentNameHint": "p. ex. Bot de triatge",
+    "newAgent": "Crea l'agent",
+    "noAgents": "Encara no hi ha cap agent.",
+    "tokens": "Tokens"
   }
 }

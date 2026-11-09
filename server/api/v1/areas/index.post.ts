@@ -1,5 +1,4 @@
-import { z } from 'zod'
+import { routes } from '../../../contracts/routes'
 import { createArea } from '../../../services/areas'
 
-const Body = z.object({ name: text(), visibility: z.enum(['members', 'all_internal']).default('members') })
-export default defineActorHandler(async (event, actor) => createArea(actor, await readValidatedBody(event, Body.parse)))
+export default defineApi(routes.createArea, ({ actor, body }) => createArea(actor!, body))

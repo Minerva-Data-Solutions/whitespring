@@ -1,4 +1,4 @@
+import { routes } from '../../../../contracts/routes'
 import { addExternalRef } from '../../../../services/projects'
 
-export default defineActorHandler(async (event, actor) =>
-  addExternalRef(actor, 'client', id.parse(getRouterParam(event, 'id')), await readValidatedBody(event, ExternalRefBody.parse)))
+export default defineApi(routes.addClientRef, ({ actor, params, body }) => addExternalRef(actor!, 'client', params.id, body))

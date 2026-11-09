@@ -23,7 +23,7 @@ export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
 export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   requireAdmin(actor)
   const [s] = await getDb().update(instanceSettings).set({ ...patch, updatedAt: new Date() }).where(eq(instanceSettings.id, 1)).returning()
-  await audit(getDb(), actor.userId, 'settings.update', 'settings', '1', { fields: Object.keys(patch) })
+  await audit(getDb(), actor, 'settings.update', 'settings', '1', { fields: Object.keys(patch) })
   return s!
 }
 

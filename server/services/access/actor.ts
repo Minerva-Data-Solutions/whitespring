@@ -1,58 +1,95 @@
 import { and, eq } from 'drizzle-orm'
-import type { H3Event } from 'h3'
+import { getHeader, type H3Event } from 'h3'
 import { getDb, type DbOrTx } from '../../database'
 import { internalMemberships, user, workAreas } from '../../database/schema'
 import { getAuth } from '../auth'
 import { fail } from '../errors'
+import { resolveToken, type TokenScope } from './tokens'
 
 export type Role = 'admin' | 'member'
+export type Kind = 'person' | 'agent'
 export interface Actor {
   userId: string
   role: Role
+  /** `agent` = service account (acces-api ticket 03): token-only, never admin, does not track time. */
+  kind: Kind
   canViewFinance: boolean
   canPublish: boolean
   canEditOthersTime: boolean
+  /** Set when the request was authenticated with an API token instead of a browser session. */
+  tokenId?: string
+  scope?: TokenScope
 }
 
-/** Every internal user has a membership row and exactly one personal area. Idempotent. */
-export async function ensureInternalProfile(db: DbOrTx, userId: string, role: Role) {
+/** Every internal user has a membership row; people (never agents) have exactly one personal area. Idempotent. */
+export async function ensureInternalProfile(db: DbOrTx, userId: string, role: Role, kind: Kind = 'person') {
   const isAdmin = role === 'admin'
   await db.insert(internalMemberships)
     .values({ userId, canViewFinance: isAdmin, canPublish: isAdmin, canEditOthersTime: isAdmin })
     .onConflictDoNothing()
-  await db.insert(workAreas).values({ name: 'Personal', kind: 'personal', ownerUserId: userId }).onConflictDoNothing()
+  if (kind === 'person') await db.insert(workAreas).values({ name: 'Personal', kind: 'personal', ownerUserId: userId }).onConflictDoNothing()
 }
 
 /** Canonical actor from the database. Never trusts role or flags sent by the browser. */
 export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<Actor> {
-  const [u] = await db.select({ role: user.role, banned: user.banned }).from(user).where(eq(user.id, userId))
+  const [u] = await db.select({ role: user.role, banned: user.banned, kind: user.kind }).from(user).where(eq(user.id, userId))
   if (!u || u.banned) fail(401, 'unauthenticated')
   if (u.role !== 'admin' && u.role !== 'member') fail(403, 'forbidden')
   const role = u.role as Role
+  const kind = u.kind as Kind
   let [m] = await db.select().from(internalMemberships).where(eq(internalMemberships.userId, userId))
   if (!m) {
-    await ensureInternalProfile(db, userId, role)
+    await ensureInternalProfile(db, userId, role, kind)
     ;[m] = await db.select().from(internalMemberships).where(eq(internalMemberships.userId, userId))
   }
-  return { userId, role, canViewFinance: m!.canViewFinance, canPublish: m!.canPublish, canEditOthersTime: m!.canEditOthersTime }
+  return { userId, role, kind, canViewFinance: m!.canViewFinance, canPublish: m!.canPublish, canEditOthersTime: m!.canEditOthersTime }
 }
 
+/**
+ * Actor for an `Authorization: Bearer` request: a live token and the owner's current permissions read from the database
+ * (a token never holds more than its owner). Scope and session-only routes are checked per contract (authorize.ts).
+ */
+export async function actorFromBearer(authorization: string): Promise<Actor> {
+  const t = await resolveToken(authorization.replace(/^bearer\s+/i, '').trim())
+  const actor = await loadActor(t.userId).catch(() => fail(401, 'invalid_token'))
+  return { ...actor, tokenId: t.tokenId, scope: t.scope }
+}
+
+export const hasBearer = (authorization: string | undefined): authorization is string => /^bearer\s/i.test(authorization ?? '')
+
+/** Session cookie or API token. A Bearer header never falls back to the cookie. */
 export async function requireActor(event: H3Event): Promise<Actor> {
   if (event.context.actor) return event.context.actor as Actor
-  const session = await getAuth().api.getSession({ headers: event.headers })
-  if (!session) fail(401, 'unauthenticated')
-  const actor = await loadActor(session.user.id)
+  const authorization = getHeader(event, 'authorization')
+  let actor: Actor
+  if (hasBearer(authorization)) {
+    actor = await actorFromBearer(authorization)
+  }
+  else {
+    const session = await getAuth().api.getSession({ headers: event.headers })
+    if (!session) fail(401, 'unauthenticated')
+    actor = await loadActor(session!.user.id)
+    // Agents never hold browser sessions.
+    if (actor.kind !== 'person') fail(401, 'unauthenticated')
+  }
   event.context.actor = actor
   return actor
 }
 
 /**
  * The user must be an internal person (admin or member). Deactivated people are refused unless `allowInactive`
- * (e.g. correcting the past hours of someone who left).
+ * (e.g. correcting the past hours of someone who left). `personOnly` refuses agents: they never own projects, blocks
+ * or time entries (acces-api ticket 03); they can be task assignees and area or project members.
  */
-export async function requireInternalUser(db: DbOrTx, userId: string, opts: { allowInactive?: boolean } = {}) {
-  const [u] = await db.select({ role: user.role, banned: user.banned }).from(user).where(eq(user.id, userId))
+export async function requireInternalUser(db: DbOrTx, userId: string, opts: { allowInactive?: boolean, personOnly?: boolean } = {}) {
+  const [u] = await db.select({ role: user.role, banned: user.banned, kind: user.kind }).from(user).where(eq(user.id, userId))
   if (!u || (u.role !== 'admin' && u.role !== 'member') || (u.banned && !opts.allowInactive)) fail(400, 'invalid_user')
+  if (opts.personOnly && u!.kind !== 'person') fail(400, 'invalid_user')
+}
+
+/** People only: agents do not track time. */
+export function requirePerson(actor: Actor) {
+  if (actor.kind !== 'person') fail(403, 'agent_not_allowed')
 }
 
 export function requireAdmin(actor: Actor) {

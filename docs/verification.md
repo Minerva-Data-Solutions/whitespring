@@ -2,6 +2,40 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.2.0 — accés per API i agents (2026-11-09, no publicada)
+
+Spec: [acces-api](../product/specs/acces-api.md). Proves a `tests/api-access.test.ts`.
+
+| Prova | Ordre | Resultat |
+|---|---|---|
+| Proves de comportament (totes) | `bun run test` | **108/108** en verd (8 fitxers) |
+| Tipus | `bun run typecheck` | Sense errors |
+| Compilació de producció | `bun run build` | Correcta; cap token ni secret al bundle |
+| Tokens per HTTP | `curl` contra `nuxt dev` | Token de lectura: `GET` 200, `POST` 403 `insufficient_scope`; `/me/tokens` amb token 403 `token_not_allowed`; token desconegut 401 `invalid_token`; cos invàlid 400 `validation_error` amb camps |
+| CSRF | `curl` | `Bearer` amb `Origin` aliè passa el CSRF; cookie amb `Origin` aliè → 403 |
+| Agents per HTTP | `curl` | `POST /agents` retorna agent + token; repetir amb la mateixa `Idempotency-Key` → mateix agent, `token: null` |
+| Totes les rutes de lectura amb token | `curl` (20 rutes, CSV i ICS inclosos) | 200; `status=bogus` → 400; id mal format → 400 (abans 500) |
+| OpenAPI | `GET /api/v1/openapi.json` | OpenAPI 3.1.0, 57 rutes, 79 operacions, `operationId` únics; `/api/docs` 200 sense scripts (CSP `default-src 'none'`) |
+| UI (navegador) | Configuració → API | Crear token (es mostra un cop), llistar, revocar; secció d'agents per a l'admin; selector de responsable de projecte sense agents; participants amb l'etiqueta «agent» |
+
+| Comportament | Prova |
+|---|---|
+| B1 un token veu exactament el que veu el propietari | `api-access` B1 |
+| B2 secret un sol cop; només hash i prefix | B2 |
+| B3 caducat, revocat, desconegut o mal format → 401 | B3 |
+| B4 desactivar revoca; reactivar no recupera | B4 |
+| B5 `read` no muta | B5 |
+| B6 rutes de sessió refusen qualsevol token | B6 |
+| B7 caducitat 1–365 dies, mai nul per a persones | B7 |
+| B8 cadascú els seus; l'admin revoca, auditat | B8 |
+| B9 `audit_events.token_id` | B9 |
+| B10 CSRF amb `Bearer` | `curl` (taula superior) |
+| B11–B16 agents | `api-access` OR-3 |
+| B17 `validation_error` | `api-access` B17 + `curl` |
+| B18–B20 OpenAPI i cobertura de rutes | `api-access` OR-4 + navegador |
+
+No verificat encara: desplegament a Dokploy de la v0.2.0 (la migració `0003_api_access` és additiva: taula nova, columnes amb valor per defecte, cap esborrat).
+
 ## Execució del 2026-11-09 (v0.1.0, no publicada)
 
 | Prova | Ordre | Resultat |

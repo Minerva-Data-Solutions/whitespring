@@ -1,11 +1,7 @@
-import { z } from 'zod'
+import { routes } from '../../../contracts/routes'
 import { updateUser } from '../../../services/users'
 
-const Body = z.object({
-  role: z.enum(['admin', 'member']), canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(), active: z.boolean(),
-}).partial()
-
-export default defineActorHandler(async (event, actor) => {
-  await updateUser(actor, getRouterParam(event, 'id')!, await readValidatedBody(event, Body.parse))
+export default defineApi(routes.updateUser, async ({ actor, params, body }) => {
+  await updateUser(actor!, params.id, body)
   return { ok: true }
 })

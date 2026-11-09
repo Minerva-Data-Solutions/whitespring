@@ -1,6 +1,7 @@
+import { routes } from '../../../../../contracts/routes'
 import { setAreaMember } from '../../../../../services/areas'
 
-export default defineActorHandler(async (event, actor) => {
-  await setAreaMember(actor, id.parse(getRouterParam(event, 'id')), getRouterParam(event, 'userId')!, true)
+export default defineApi(routes.addAreaMember, async ({ actor, params }) => {
+  await setAreaMember(actor!, params.id, params.userId, true)
   return { ok: true }
 })

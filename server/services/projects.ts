@@ -112,7 +112,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
   return getDb().transaction(async (tx) => {
     await assertAreaUsable(actor, tx, input.areaId)
     const ownerId = input.ownerId ?? actor.userId
-    await requireInternalUser(tx, ownerId)
+    await requireInternalUser(tx, ownerId, { personOnly: true })
     try {
       const [p] = await tx.insert(projects).values({
         areaId: input.areaId, clientId: input.clientId ?? null, legalEntityId: input.legalEntityId ?? null,
@@ -125,7 +125,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
         projectId: p!.id, revision: 1, agreedAmount: input.agreedAmount ?? null, budgetMinutes: input.budgetMinutes ?? null,
         effectiveDate: input.startDate ?? civilDate(settings.timezone), reason: 'initial', createdBy: actor.userId,
       })
-      await audit(tx, actor.userId, 'project.create', 'project', p!.id)
+      await audit(tx, actor, 'project.create', 'project', p!.id)
       return p!
     }
     catch (err) {
@@ -154,7 +154,7 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       // A project moved into a personal area keeps no participants.
       if (target!.kind === 'personal') await tx.delete(projectMembers).where(eq(projectMembers.projectId, id))
     }
-    if (patch.ownerId) await requireInternalUser(tx, patch.ownerId)
+    if (patch.ownerId) await requireInternalUser(tx, patch.ownerId, { personOnly: true })
     try {
       const [p] = await tx.update(projects).set({ ...patch, version: sql`${projects.version} + 1`, updatedAt: new Date() })
         .where(and(eq(projects.id, id), eq(projects.version, version))).returning()
@@ -181,7 +181,7 @@ export async function setInitialBudget(actor: Actor, id: string, version: number
     if (revs.length !== 1) fail(409, 'budget_has_revisions')
     const before = revs[0]!
     await tx.update(budgetRevisions).set({ ...input, updatedAt: new Date() }).where(eq(budgetRevisions.id, before.id))
-    await audit(tx, actor.userId, 'budget.update', 'project', id, {
+    await audit(tx, actor, 'budget.update', 'project', id, {
       budgetMinutes: [before.budgetMinutes, input.budgetMinutes ?? before.budgetMinutes],
       agreedAmountChanged: input.agreedAmount !== undefined,
     })
@@ -200,7 +200,7 @@ export async function setProjectMember(actor: Actor, projectId: string, userId: 
   else {
     await db.delete(projectMembers).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
   }
-  await audit(db, actor.userId, member ? 'project.member_add' : 'project.member_remove', 'project', projectId, { userId })
+  await audit(db, actor, member ? 'project.member_add' : 'project.member_remove', 'project', projectId, { userId })
 }
 
 export interface MilestoneInput { title: string, dueDate?: string | null, status?: 'open' | 'done', position?: number }

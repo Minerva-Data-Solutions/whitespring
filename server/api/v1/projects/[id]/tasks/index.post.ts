@@ -1,4 +1,4 @@
+import { routes } from '../../../../../contracts/routes'
 import { createTask } from '../../../../../services/tasks'
 
-export default defineActorHandler(async (event, actor) =>
-  createTask(actor, id.parse(getRouterParam(event, 'id')), await readValidatedBody(event, TaskBody.parse)))
+export default defineApi(routes.createTask, ({ actor, params, body }) => createTask(actor!, params.id, body))

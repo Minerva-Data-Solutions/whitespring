@@ -33,7 +33,7 @@ export async function saveClient(actor: Actor, input: ClientInput, id?: string) 
   const db = getDb()
   if (!id) {
     const [c] = await db.insert(clientAccounts).values(input).returning()
-    await audit(db, actor.userId, 'client.create', 'client', c!.id)
+    await audit(db, actor, 'client.create', 'client', c!.id)
     return c!
   }
   const [c] = await db.update(clientAccounts).set({ ...input, updatedAt: new Date() }).where(eq(clientAccounts.id, id)).returning()

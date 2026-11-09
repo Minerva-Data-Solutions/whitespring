@@ -1,7 +1,4 @@
-import { z } from 'zod'
+import { routes } from '../../../contracts/routes'
 import { switchTimer } from '../../../services/time'
 
-export default defineActorHandler(async (event, actor) => {
-  const { taskId } = await readValidatedBody(event, z.object({ taskId: id }).parse)
-  return switchTimer(actor, taskId, idempotencyKey(event))
-})
+export default defineApi(routes.switchTimer, ({ actor, body, key }) => switchTimer(actor!, body.taskId, key))

@@ -1,6 +1,7 @@
+import { routes } from '../../../../../contracts/routes'
 import { setProjectMember } from '../../../../../services/projects'
 
-export default defineActorHandler(async (event, actor) => {
-  await setProjectMember(actor, id.parse(getRouterParam(event, 'id')), getRouterParam(event, 'userId')!, true)
+export default defineApi(routes.addProjectMember, async ({ actor, params }) => {
+  await setProjectMember(actor!, params.id, params.userId, true)
   return { ok: true }
 })

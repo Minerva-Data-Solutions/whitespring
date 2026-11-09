@@ -1,3 +1,4 @@
+import { routes } from '../../../../contracts/routes'
 import { projectHoursSummary } from '../../../../services/reports'
 
-export default defineActorHandler((event, actor) => projectHoursSummary(actor, id.parse(getRouterParam(event, 'id'))))
+export default defineApi(routes.projectSummary, ({ actor, params }) => projectHoursSummary(actor!, params.id))

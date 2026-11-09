@@ -1,6 +1,6 @@
-# Permisos i privacitat (v0.1.0)
+# Permisos i privacitat
 
-Vigent per a la v0.1.0. Font de les decisions: [visibilitat de l'admin](../product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md), [macro prompt §5](../product/source/macro-prompt-v0.1.md).
+Vigent des de la v0.2.0 (accés per API i agents, pendent de publicar). Fonts: [visibilitat de l'admin](../product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md), [macro prompt §5](../product/source/macro-prompt-v0.1.md), [mapa acces-api](../product/plans/acces-api/map.md).
 
 ## Principi
 
@@ -21,6 +21,8 @@ L'administració **no és especial** pel que fa al contingut.
 | Acció | Administració | Membre intern |
 |---|---|---|
 | Configuració, marca, entitats de facturació | Sí | No |
+| Crear i revocar tokens d'API propis | Sí | Sí |
+| Crear i gestionar agents i els seus tokens; revocar tokens d'altri | Sí (auditat) | No |
 | Convidar persones, canviar funció i permisos, desactivar | Sí (auditat; sempre ha de quedar una administració activa) | No |
 | Veure nom i membres de totes les àrees d'empresa | Sí | Només les seves |
 | Gestionar membres d'una àrea d'empresa, inclosa la pròpia incorporació | Sí (auditat i visible als membres) | No |
@@ -52,6 +54,37 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 - No s'utilitza el plugin `admin` de Better Auth perquè exposa la suplantació d'usuaris (`impersonate-user`), que trencaria la privacitat de l'àrea personal.
 - CSRF: les mutacions de `/api/v1` rebutgen `Origin` aliè i `Sec-Fetch-Site: cross-site`. Better Auth protegeix `/api/auth`.
 - Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions i feed ICS (en memòria, vàlid per a una sola rèplica).
+
+## Tokens d'API
+
+Decisions: [cicle de vida](../product/plans/acces-api/decisions/01-cicle-de-vida-dels-tokens.md), [abast](../product/plans/acces-api/decisions/02-abast-dels-tokens.md).
+
+- Una petició amb `Authorization: Bearer ws_…` actua com el propietari del token, amb els permisos que aquest tingui **en aquell moment** (es llegeixen de la BD a cada petició). Un token mai pot més que el seu propietari.
+- Abast `read`: només `GET`/`HEAD` (una mutació → 403 `insufficient_scope`). Abast `write`: tot el que pot el propietari.
+- Rutes només amb sessió de navegador, per a qualsevol token (403 `token_not_allowed`): gestionar tokens (`/me/tokens`, `/users/:id/tokens`), agents (`/agents`), invitacions, i canviar persones, configuració, entitats de facturació i la URL del feed de calendari. Un token filtrat no pot crear-ne d'altres ni perpetuar-se.
+- El secret es mostra un sol cop. A la BD només hi ha el hash SHA-256 i un prefix visible (`ws_xxxxxxxx`). Mai surt als llistats, als logs ni a l'auditoria.
+- Caducitat: tokens personals d'1 a 365 dies (90 per defecte), sempre amb caducitat. Tokens d'agent: també poden no caducar.
+- Cadascú llista i revoca els seus. L'administració pot llistar (sense el secret) i revocar els de qualsevol persona o agent; queda auditat.
+- Desactivar una persona o un agent revoca tots els seus tokens. Reactivar-lo no els recupera.
+- Una petició amb `Bearer` no fa servir mai la cookie (si el token és invàlid → 401 `invalid_token`) i no passa per la comprovació CSRF, perquè el navegador no l'envia sol.
+- Cada acció feta amb token desa `audit_events.token_id`.
+
+## Agents
+
+Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de-servei-per-a-agents.md).
+
+| | Agent |
+|---|---|
+| Qui el crea, reanomena, desactiva i en gestiona els tokens | Només l'administració (amb sessió) |
+| Com entra | Només amb token; no té contrasenya ni sessió de navegador |
+| Àrea personal | No en té |
+| Pot ser administració | Mai (restricció de BD) |
+| Accés al contingut | Igual que un membre: membre d'àrees d'empresa o participant de projectes |
+| Responsable de tasques | Sí |
+| Responsable de projecte, propietari de blocs, temporitzador i hores pròpies | No (`invalid_user` / `agent_not_allowed`) |
+| Planificar blocs o editar hores d'una persona | Amb les mateixes regles i permisos que una persona |
+| Imports, publicació, edita hores alienes | Desactivats per defecte; l'administració els activa un per un (auditat) |
+| Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
 
 ## Feed de calendari
 

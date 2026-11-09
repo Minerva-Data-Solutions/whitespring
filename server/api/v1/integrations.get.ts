@@ -1,5 +1,7 @@
-// Honest integration status (A17). Nothing here is a working connector in v0.1.0.
-export default defineActorHandler(() => [
+import { routes } from '../../contracts/routes'
+
+// Honest integration status (A17). Nothing here is a working connector.
+export default defineApi(routes.integrations, () => [
   { key: 'email', status: 'not_available' },
   { key: 'calendar', status: 'export_only' },
   { key: 'akaunting', status: 'not_configured' },

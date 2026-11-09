@@ -1,7 +1,4 @@
-import { z } from 'zod'
+import { routes } from '../../../contracts/routes'
 import { tasksCsv } from '../../../services/exports'
 
-export default defineActorHandler(async (event, actor) => {
-  const { projectId } = await getValidatedQuery(event, z.object({ projectId: id.optional() }).parse)
-  return sendFile(event, await tasksCsv(actor, projectId), 'text/csv; charset=utf-8', 'tasks.csv')
-})
+export default defineApi(routes.exportTasks, async ({ event, actor, query }) => sendFile(event, await tasksCsv(actor!, query.projectId), 'text/csv; charset=utf-8', 'tasks.csv'))

@@ -59,7 +59,8 @@ export async function createBlock(actor: Actor, input: BlockInput) {
   const db = getDb()
   await requireVisibleTask(actor, input.taskId)
   const userId = input.userId ?? actor.userId
-  if (userId !== actor.userId) await requireInternalUser(db, userId)
+  // Blocks belong to people; an agent may plan a person's week but never owns blocks.
+  if (userId !== actor.userId || actor.kind !== 'person') await requireInternalUser(db, userId, { personOnly: true })
   await assertTaskForPerson(db, input.taskId, userId)
   const { timezone } = await getSettings()
   const [b] = await db.insert(plannedBlocks).values({
@@ -78,7 +79,7 @@ export async function updateBlock(actor: Actor, id: string, version: number, pat
   const db = getDb()
   const current = await requireBlock(actor, id, db)
   if (patch.taskId) await requireVisibleTask(actor, patch.taskId)
-  if (patch.userId && patch.userId !== current.userId) await requireInternalUser(db, patch.userId)
+  if (patch.userId && patch.userId !== current.userId) await requireInternalUser(db, patch.userId, { personOnly: true })
   if (patch.taskId || patch.userId) await assertTaskForPerson(db, patch.taskId ?? current.taskId, patch.userId ?? current.userId)
   assertRange(patch.startsAt ?? current.startsAt, patch.endsAt ?? current.endsAt)
   const [b] = await db.update(plannedBlocks).set({ ...patch, version: sql`${plannedBlocks.version} + 1`, updatedAt: new Date() })

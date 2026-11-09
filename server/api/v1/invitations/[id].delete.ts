@@ -1,7 +1,7 @@
-import { requireActor } from '../../../services/access/actor'
+import { routes } from '../../../contracts/routes'
 import { revokeInvitation } from '../../../services/invitations'
 
-export default defineEventHandler(async (event) => {
-  await revokeInvitation(await requireActor(event), getRouterParam(event, 'id')!)
+export default defineApi(routes.revokeInvitation, async ({ actor, params }) => {
+  await revokeInvitation(actor!, params.id)
   return { ok: true }
 })
