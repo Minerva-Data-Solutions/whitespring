@@ -1,16 +1,17 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { invitations, user } from '../database/schema'
-import { ensureInternalProfile, requireAdmin, type Actor, type Role } from './access/actor'
+import { clientAccounts, invitations, user } from '../database/schema'
+import { ensureInternalProfile, requireAdmin, type Actor, type InternalRole } from './access/actor'
 import { audit } from './audit'
 import { createAccount } from './auth'
+import { grantFromInvitation } from './client-access'
 import { fail, pgCode } from './errors'
 import { hashToken, newToken } from './tokens'
 
 const DAY = 24 * 60 * 60 * 1000
 
 /** Admin invites an internal member. The raw token is returned once and never stored. */
-export async function createInvitation(actor: Actor, input: { email?: string | null, role: Role }) {
+export async function createInvitation(actor: Actor, input: { email?: string | null, role: InternalRole }) {
   requireAdmin(actor)
   const { token, tokenHash } = newToken()
   const [inv] = await getDb().insert(invitations).values({
@@ -25,14 +26,14 @@ export async function listPendingInvitations(actor: Actor) {
   requireAdmin(actor)
   return getDb().select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt, createdAt: invitations.createdAt })
     .from(invitations)
-    .where(and(isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
+    .where(and(eq(invitations.scope, 'internal'), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
     .orderBy(desc(invitations.createdAt))
 }
 
 export async function revokeInvitation(actor: Actor, id: string) {
   requireAdmin(actor)
   const rows = await getDb().update(invitations).set({ revokedAt: new Date() })
-    .where(and(eq(invitations.id, id), isNull(invitations.usedAt), isNull(invitations.revokedAt))).returning({ id: invitations.id })
+    .where(and(eq(invitations.id, id), eq(invitations.scope, 'internal'), isNull(invitations.usedAt), isNull(invitations.revokedAt))).returning({ id: invitations.id })
   if (rows.length) await audit(getDb(), actor, 'invitation.revoke', 'invitation', id)
 }
 
@@ -62,8 +63,8 @@ export async function createBootstrapInvitation(opts: { replace?: boolean, email
 
 /** Public view of a token before accepting. Same answer for unknown, used, revoked and expired. */
 export async function peekInvitation(token: string) {
-  const [inv] = await getDb().select({ email: invitations.email, role: invitations.role })
-    .from(invitations)
+  const [inv] = await getDb().select({ email: invitations.email, role: invitations.role, clientName: clientAccounts.name })
+    .from(invitations).leftJoin(clientAccounts, eq(clientAccounts.id, invitations.clientAccountId))
     .where(and(eq(invitations.tokenHash, hashToken(token)), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
   if (!inv) fail(400, 'invitation_invalid')
   return inv
@@ -97,7 +98,12 @@ export async function acceptInvitation(input: { token: string, name: string, ema
     userId = created.userId
     await db.transaction(async (tx) => {
       await tx.update(invitations).set({ usedBy: userId }).where(eq(invitations.id, inv.id))
-      await ensureInternalProfile(tx, userId!, inv.role)
+      if (inv.scope === 'client') {
+        // The grant was fixed when inviting; it is created atomically with the account (P17).
+        await grantFromInvitation(tx, userId!, inv)
+        return
+      }
+      await ensureInternalProfile(tx, userId!, inv.role as InternalRole)
       await audit(tx, userId!, inv.createdBy ? 'invitation.accept' : 'bootstrap.admin_created', 'user', userId!, { role: inv.role })
     })
   }

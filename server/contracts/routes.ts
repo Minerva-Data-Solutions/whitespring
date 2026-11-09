@@ -18,6 +18,8 @@ export interface Contract {
   /** `public` no auth · `any` session or API token · `session` browser session only (tokens get 403 token_not_allowed). */
   auth: Auth
   adminOnly?: boolean
+  /** Who may call it: internal people (default), client users (`portal`) or both (`all`). */
+  audience?: 'internal' | 'portal' | 'all'
   params?: z.ZodObject
   query?: z.ZodObject
   body?: z.ZodType
@@ -64,7 +66,7 @@ const NewAgent = ApiToken.extend({
   token: z.string().nullable().meta({ description: 'First token secret, returned once. `null` on an Idempotency-Key replay.' }),
 }).meta({ id: 'NewAgent' })
 const Me = z.object({
-  id: z.string(), name: z.string(), email: z.string(), role: z.enum(['admin', 'member']), kind: z.enum(['person', 'agent']),
+  id: z.string(), name: z.string(), email: z.string(), role: z.enum(['admin', 'member', 'client']), kind: z.enum(['person', 'agent']),
   canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
@@ -95,7 +97,7 @@ const Status = {
 
 export const routes = {
   // ---- identity and access
-  me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', summary: 'Current actor (person or agent) and its permissions', response: Me }),
+  me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
   revokeOwnToken: op({ method: 'delete', path: '/me/tokens/{id}', tag: 'Access', auth: 'session', summary: 'Revoke one of my tokens (idempotent)', params: P.id, response: Ok }),
@@ -112,6 +114,16 @@ export const routes = {
   revokeInvitation: op({ method: 'delete', path: '/invitations/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Revoke a pending invitation', params: P.id, response: Ok }),
   peekInvitation: op({ method: 'post', path: '/invitations/peek', tag: 'Access', auth: 'public', summary: 'Check an invitation token before accepting (rate limited)', body: z.object({ token: z.string().min(10).max(200) }), response: z.looseObject({}), errors: ['invitation_invalid', 'rate_limited'] }),
   acceptInvitation: op({ method: 'post', path: '/invitations/accept', tag: 'Access', auth: 'public', summary: 'Accept an invitation and create the account (rate limited)', body: z.object({ token: z.string().min(10).max(200), name: z.string().trim().min(1).max(120), email: z.email().optional(), password: z.string().min(10).max(128) }), response: z.object({ email: z.string() }), errors: ['invitation_invalid', 'email_required', 'weak_password', 'rate_limited'] }),
+
+  // ---- client access (publish permission)
+  listClientAccess: op({ method: 'get', path: '/clients/{id}/access', tag: 'Client access', auth: 'any', summary: 'People with portal access to this client (active and revoked) and pending invitations', params: P.id, response: z.looseObject({ users: z.array(z.looseObject({})), invitations: z.array(z.looseObject({})) }), errors: ['forbidden'] }),
+  inviteClientUser: op({ method: 'post', path: '/clients/{id}/access/invitations', tag: 'Client access', auth: 'session', summary: 'Invite a client user to the portal: whole account or listed projects (link shown once)', params: P.id, body: z.object({ email: z.email().nullish(), allProjects: z.boolean(), projectIds: z.array(id).max(200).optional() }), response: z.object({ id, token: z.string(), expiresAt: z.iso.datetime() }), errors: ['forbidden', 'projects_required', 'invalid_project'] }),
+  revokeClientInvitation: op({ method: 'delete', path: '/clients/{id}/access/invitations/{invitationId}', tag: 'Client access', auth: 'session', summary: 'Revoke a pending client invitation', params: z.object({ id, invitationId: id }), response: Ok, errors: ['forbidden'] }),
+  setClientAccess: op({ method: 'put', path: '/clients/{id}/access/{userId}', tag: 'Client access', auth: 'session', summary: 'Change the scope of a client user\'s access (also re-grants a revoked one); audited', params: z.object({ id, userId: z.string().min(1) }), body: z.object({ allProjects: z.boolean(), projectIds: z.array(id).max(200).optional() }), response: Ok, errors: ['forbidden', 'projects_required', 'invalid_project'] }),
+  revokeClientAccess: op({ method: 'delete', path: '/clients/{id}/access/{userId}', tag: 'Client access', auth: 'session', summary: 'Revoke a client user\'s access: sessions closed, next request fails, history kept', params: z.object({ id, userId: z.string().min(1) }), response: Ok, errors: ['forbidden'] }),
+
+  // ---- portal (client users only)
+  portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
 
   // ---- installation
   getSettings: op({ method: 'get', path: '/settings', tag: 'Settings', auth: 'any', summary: 'Installation settings', response: Resource('Settings') }),

@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from '../database'
 import * as schema from '../database/schema'
 
@@ -30,10 +30,16 @@ function build() {
     databaseHooks: {
       session: {
         create: {
-          // Deactivated users cannot open new sessions.
+          // Deactivated users, agents (token-only) and client users without an active grant cannot open sessions.
           before: async (s) => {
-            const [u] = await getDb().select({ banned: schema.user.banned }).from(schema.user).where(eq(schema.user.id, s.userId))
-            return u?.banned ? false : undefined
+            const [u] = await getDb().select({ banned: schema.user.banned, kind: schema.user.kind, role: schema.user.role }).from(schema.user).where(eq(schema.user.id, s.userId))
+            if (!u || u.banned || u.kind === 'agent') return false
+            if (u.role === 'client') {
+              const [a] = await getDb().select({ id: schema.clientAccess.id }).from(schema.clientAccess)
+                .where(and(eq(schema.clientAccess.userId, s.userId), isNull(schema.clientAccess.revokedAt)))
+              if (!a) return false
+            }
+            return undefined
           },
         },
       },
@@ -47,7 +53,7 @@ export function getAuth() {
 }
 
 /** Creates a credential account the same way Better Auth's admin createUser does, without exposing an HTTP endpoint. */
-export async function createAccount(input: { email: string, name: string, password: string, role: 'admin' | 'member' }) {
+export async function createAccount(input: { email: string, name: string, password: string, role: 'admin' | 'member' | 'client' }) {
   const ctx = await getAuth().$context
   if (input.password.length < 10 || input.password.length > 128) return { error: 'weak_password' as const }
   const email = input.email.trim().toLowerCase()

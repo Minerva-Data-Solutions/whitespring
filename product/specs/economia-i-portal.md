@@ -27,6 +27,9 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-2): l'activitat d'àrees personals no es valora mai ni compta a cap impacte (no se'n revela l'existència). Els agents no tenen tarifa.
 - INICIAL (OR-2): els costos directes no s'esborren: es retiren (`deleted_at`, auditat) i deixen de sumar. Un projecte amb costos directes no pot canviar de moneda. Imports en cèntims enters (`shared/utils/money.ts`), arrodoniment a l'alça a partir de mig cèntim.
 - INICIAL (OR-3): el cost operatiu és treball valorat + costos directes coneguts; amb sessions sense valorar el resum diu «incomplet», en dona el motiu i el nombre, i el marge es calcula amb la part coneguda, etiquetat com a límit superior. La tarifa efectiva divideix l'import vigent per totes les hores tancades (també les no valorades). El resum general només inclou projectes d'àrees d'empresa i suma per moneda, sense conversió. Tenir permís d'imports no obre cap projecte: la visibilitat continua aplicant (404).
+- INICIAL (OR-4): gestionar l'accés de client (convidar, canviar l'abast, revocar, tornar a donar) demana el permís «Publicació» (l'administració el té per defecte) i una sessió de navegador: cap token ni agent pot exposar dades a un client. Llistar els accessos admet token.
+- INICIAL (OR-4): cada contracte declara `audience` (`internal` per defecte, `portal`, `all`). Un usuari de client només arriba a rutes `portal` i `all` (`/me`); la resta → 403 `forbidden`, abans de validar res. Les persones internes no fan servir rutes `portal`. A més, `scope.ts` no dona cap àrea ni projecte a un usuari de client (defensa en profunditat).
+- INICIAL (OR-4): revocar conserva el compte i l'historial, tanca les sessions i impedeix obrir-ne de noves (hook de sessió de Better Auth); la petició següent respon 401. Tornar a donar accés reutilitza el mateix compte. Els agents tampoc poden obrir sessions de navegador.
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -157,7 +160,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** v0.1.0
 - **Done means:** un client convidat entra només al portal i perd l'accés a la següent petició després de revocar-lo.
 - **Checklist:**
-  - [ ] P17, P18, P4 (revocació)
+  - [x] P17, P18, P4 (revocació)
 
 ### OR-5 — Portal: projectes i seguiment
 

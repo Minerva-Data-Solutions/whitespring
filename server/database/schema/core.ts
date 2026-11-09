@@ -1,7 +1,9 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
 import { boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './auth'
+import { clientAccounts } from './work'
 import { stamps, ts } from './columns'
 
 
@@ -58,8 +60,11 @@ export const invitations = pgTable('invitations', {
   id: uuid('id').primaryKey().defaultRandom(),
   tokenHash: text('token_hash').notNull().unique(),
   email: text('email'),
-  scope: text('scope', { enum: ['internal'] }).notNull().default('internal'),
-  role: text('role', { enum: ['admin', 'member'] }).notNull(),
+  scope: text('scope', { enum: ['internal', 'client'] }).notNull().default('internal'),
+  role: text('role', { enum: ['admin', 'member', 'client'] }).notNull(),
+  /** Client invitations (v0.3.0): the account and the projects granted on acceptance (null = all projects). */
+  clientAccountId: uuid('client_account_id').references((): AnyPgColumn => clientAccounts.id),
+  projectIds: uuid('project_ids').array(),
   expiresAt: ts('expires_at').notNull(),
   usedAt: ts('used_at'),
   usedBy: text('used_by').references(() => user.id),
@@ -69,6 +74,7 @@ export const invitations = pgTable('invitations', {
 }, (t) => [
   // At most one pending bootstrap invitation (created_by IS NULL = created by the bootstrap CLI).
   uniqueIndex('invitations_one_pending_bootstrap').on(sql`(true)`).where(sql`created_by IS NULL AND used_at IS NULL AND revoked_at IS NULL`),
+  check('invitations_client_scope', sql`(scope = 'client') = (role = 'client') AND (scope = 'client') = (client_account_id IS NOT NULL)`),
 ])
 
 // Personal and agent API tokens. Never deleted: revoking sets revoked_at (acces-api tickets 01, 02, 04).

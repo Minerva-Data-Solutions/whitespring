@@ -5,6 +5,8 @@ import type { Actor } from './actor'
 
 /** Areas whose CONTENT the actor sees: own personal area, business areas open to all, or business areas they belong to. Admin is not special. */
 export function visibleAreaIds(actor: Actor): SQL {
+  // Client users never see internal content; the portal has its own projections (services/portal).
+  if (actor.role === 'client') return sql`select ${workAreas.id} from ${workAreas} where false`
   return sql`select ${workAreas.id} from ${workAreas} where
     (${workAreas.kind} = 'personal' and ${workAreas.ownerUserId} = ${actor.userId})
     or (${workAreas.kind} = 'business' and (${workAreas.visibility} = 'all_internal'
@@ -16,6 +18,7 @@ export function visibleAreaIds(actor: Actor): SQL {
  * Participation never opens a personal area, even if stale rows survive a move.
  */
 export function projectVisible(actor: Actor): SQL {
+  if (actor.role === 'client') return sql`false`
   return sql`(${projects.areaId} in (${visibleAreaIds(actor)})
     or (exists (select 1 from ${projectMembers} where ${projectMembers.projectId} = ${projects.id} and ${projectMembers.userId} = ${actor.userId})
       and exists (select 1 from ${workAreas} where ${workAreas.id} = ${projects.areaId} and ${workAreas.kind} = 'business')))`

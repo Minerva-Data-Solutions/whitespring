@@ -1,4 +1,5 @@
-// UX only: the server enforces every permission. Loads the canonical user and settings once.
+// UX only: the server enforces every permission. Loads the canonical user (and, for internal people, settings) once,
+// and keeps each audience on its side: client users in /portal, internal people out of it.
 export default defineNuxtRouteMiddleware(async (to) => {
   const isPublic = to.path === '/' || to.path === '/login' || to.path.startsWith('/invite/')
   const me = useMe()
@@ -7,13 +8,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!me.value) {
     const api = useRequestFetch()
     try {
-      const [m, s] = await Promise.all([api<Me>('/api/v1/me'), api<Settings>('/api/v1/settings')])
-      me.value = m
-      settings.value = s
+      me.value = await api<Me>('/api/v1/me')
+      if (me.value.role !== 'client') settings.value = await api<Settings>('/api/v1/settings')
     }
     catch (e) {
       console.error('[auth] session check failed', errorCode(e))
       return navigateTo('/login')
     }
   }
+  const inPortal = to.path === '/portal' || to.path.startsWith('/portal/')
+  if (me.value.role === 'client' && !inPortal) return navigateTo('/portal')
+  if (me.value.role !== 'client' && inPortal) return navigateTo('/today')
 })

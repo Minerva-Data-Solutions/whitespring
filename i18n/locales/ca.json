@@ -83,7 +83,8 @@
     "inviteAdmin": "Crearàs el compte d'administració d'aquesta instal·lació.",
     "inviteAccept": "Crea el compte",
     "passwordHint": "Com a mínim 10 caràcters.",
-    "created": "Compte creat. Ja pots entrar."
+    "created": "Compte creat. Ja pots entrar.",
+    "inviteClient": "T'han convidat al portal de client de {client}. Hi veuràs els projectes que l'equip comparteixi amb tu."
   },
   "timer": {
     "idle": "Cap temporitzador en marxa",
@@ -341,7 +342,9 @@
     "agent_inactive": "L'agent està desactivat.",
     "rate_overlap": "Aquest període se solapa amb un altre de la mateixa persona (o de la tarifa general).",
     "retroactive_reason_required": "Aquest canvi afecta hores ja treballades: cal un motiu.",
-    "currency_mismatch": "L'import ha de ser en la moneda del projecte."
+    "currency_mismatch": "L'import ha de ser en la moneda del projecte.",
+    "projects_required": "Tria com a mínim un projecte o dona accés a tots.",
+    "invalid_project": "Algun projecte no és d'aquest client o no el pots veure."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -481,5 +484,26 @@
     "incompleteLabel": "Incomplet",
     "someIncomplete": "Algun projecte té cost incomplet.",
     "unknownAmounts": "Un projecte sense import acordat. | {n} projectes sense import acordat."
+  },
+  "access": {
+    "title": "Accés al portal",
+    "help": "Les persones del client entren al portal amb una invitació. Hi veuen només el que es publica dels projectes que els concedeixes, mai tasques, hores, imports ni notes internes.",
+    "invite": "Convida al portal",
+    "allProjects": "Tots els projectes del client",
+    "someProjects": "Només aquests projectes",
+    "linkHelp": "No s'ha enviat cap correu. Copia aquest enllaç i fes-lo arribar a la persona del client. Només es mostra ara i caduca en 7 dies.",
+    "noUsers": "Ningú del client té accés encara.",
+    "pending": "Invitacions pendents",
+    "revoked": "Accés revocat",
+    "revoke": "Revoca l'accés",
+    "regrant": "Torna a donar accés",
+    "projectsCount": "{n} projectes",
+    "save": "Desa l'abast"
+  },
+  "portal": {
+    "title": "Portal",
+    "welcome": "Hola, {name}",
+    "account": "Accés de {client}",
+    "soon": "Aquí veuràs els projectes que l'equip comparteixi amb tu, les actualitzacions i els lliurables."
   }
 }

@@ -90,6 +90,12 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 | Imports, publicació, edita hores alienes | Desactivats per defecte; l'administració els activa un per un (auditat) |
 | Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
 
+## Usuaris de client (v0.3.0)
+
+- Entren per invitació d'un sol ús creada des de la fitxa del client (permís «Publicació», amb sessió). La invitació fixa l'abast: tot el compte o projectes concrets del client, d'àrees d'empresa i visibles per a qui convida.
+- Només arriben a rutes del portal (`/api/v1/portal/*`) i a `/api/v1/me`. Qualsevol altra ruta respon 403, encara que en coneguin l'URL; les pàgines internes els porten a `/portal`. No poden crear tokens.
+- Revocar l'accés conserva el compte i l'historial, tanca les sessions i impedeix entrar fins que se'ls torni a donar accés (auditat).
+
 ## Feed de calendari
 
 La URL del feed és una credencial de lectura que només veu els blocs propis entre −14 i +60 dies. Es pot regenerar (invalida l'anterior) i revocar. Un token desconegut, revocat o d'una persona desactivada respon igual (404).

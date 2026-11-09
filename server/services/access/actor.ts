@@ -1,12 +1,14 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { getHeader, type H3Event } from 'h3'
 import { getDb, type DbOrTx } from '../../database'
-import { internalMemberships, user, workAreas } from '../../database/schema'
+import { clientAccess, internalMemberships, user, workAreas } from '../../database/schema'
 import { getAuth } from '../auth'
 import { fail } from '../errors'
 import { resolveToken, type TokenScope } from './tokens'
 
-export type Role = 'admin' | 'member'
+/** Internal people are `admin` or `member`; `client` users only reach the portal (v0.3.0). */
+export type Role = 'admin' | 'member' | 'client'
+export type InternalRole = 'admin' | 'member'
 export type Kind = 'person' | 'agent'
 export interface Actor {
   userId: string
@@ -22,7 +24,7 @@ export interface Actor {
 }
 
 /** Every internal user has a membership row; people (never agents) have exactly one personal area. Idempotent. */
-export async function ensureInternalProfile(db: DbOrTx, userId: string, role: Role, kind: Kind = 'person') {
+export async function ensureInternalProfile(db: DbOrTx, userId: string, role: InternalRole, kind: Kind = 'person') {
   const isAdmin = role === 'admin'
   await db.insert(internalMemberships)
     .values({ userId, canViewFinance: isAdmin, canPublish: isAdmin, canEditOthersTime: isAdmin })
@@ -34,8 +36,14 @@ export async function ensureInternalProfile(db: DbOrTx, userId: string, role: Ro
 export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<Actor> {
   const [u] = await db.select({ role: user.role, banned: user.banned, kind: user.kind }).from(user).where(eq(user.id, userId))
   if (!u || u.banned) fail(401, 'unauthenticated')
+  if (u.role === 'client') {
+    // A client user exists only through an active grant: revoking it cuts the very next request.
+    const [a] = await db.select({ id: clientAccess.id }).from(clientAccess).where(and(eq(clientAccess.userId, userId), isNull(clientAccess.revokedAt)))
+    if (!a) fail(401, 'unauthenticated')
+    return { userId, role: 'client', kind: 'person', canViewFinance: false, canPublish: false, canEditOthersTime: false }
+  }
   if (u.role !== 'admin' && u.role !== 'member') fail(403, 'forbidden')
-  const role = u.role as Role
+  const role = u.role as InternalRole
   const kind = u.kind as Kind
   let [m] = await db.select().from(internalMemberships).where(eq(internalMemberships.userId, userId))
   if (!m) {

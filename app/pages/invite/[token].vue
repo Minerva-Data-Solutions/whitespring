@@ -4,7 +4,7 @@ const { t } = useI18n()
 useHead({ title: t('auth.inviteTitle') })
 const route = useRoute()
 const token = String(route.params.token)
-const { data: inv, error: invalid } = await useFetch<{ email: string | null, role: string }>('/api/v1/invitations/peek', { method: 'POST', body: { token } })
+const { data: inv, error: invalid } = await useFetch<{ email: string | null, role: string, clientName?: string | null }>('/api/v1/invitations/peek', { method: 'POST', body: { token } })
 const name = ref('')
 const email = ref('')
 const password = ref('')
@@ -31,6 +31,7 @@ async function submit() {
   <form v-else class="flex flex-col gap-3" @submit.prevent="submit">
     <h1 class="text-lg font-semibold">{{ t('auth.inviteTitle') }}</h1>
     <p v-if="inv?.role === 'admin'" class="text-sm">{{ t('auth.inviteAdmin') }}</p>
+    <p v-else-if="inv?.role === 'client'" class="text-sm">{{ t('auth.inviteClient', { client: inv.clientName }) }}</p>
     <label class="floating-label">
       <span>{{ t('common.name') }}</span>
       <input v-model="name" required maxlength="120" autocomplete="name" class="input w-full" :placeholder="t('common.name')">

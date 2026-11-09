@@ -2,6 +2,7 @@
 const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
+const me = useMe()
 const id = String(route.params.id)
 const { data: client, refresh, error } = await useFetch(`/api/v1/clients/${id}`)
 useHead({ title: () => client.value?.name ?? t('clients.title') })
@@ -84,6 +85,7 @@ async function removeContact(cid: string) {
         </div>
       </section>
       <ExternalLinks resource="clients" :resource-id="id" :links="client.externalRefs" @changed="refresh" />
+      <ClientAccess v-if="me?.canPublish" :client-id="id" :projects="client.projects" />
     </div>
   </div>
 </template>
