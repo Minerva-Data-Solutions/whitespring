@@ -2,7 +2,11 @@
 definePageMeta({ layout: 'portal' })
 const { t } = useI18n()
 const route = useRoute()
-const { data: p, error } = await useFetch(`/api/v1/portal/projects/${String(route.params.id)}`)
+const pid = String(route.params.id)
+const [{ data: p, error }, { data: updates }] = await Promise.all([
+  useFetch(`/api/v1/portal/projects/${pid}`),
+  useFetch(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
+])
 useHead({ title: () => p.value?.name ?? t('portal.title') })
 </script>
 
@@ -19,6 +23,18 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         <div class="card-body p-4 gap-1">
           <p class="whitespace-pre-line">{{ p.objective ?? t('portal.noInfo') }}</p>
           <p v-if="p.publishedAt" class="text-xs opacity-60">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
+        </div>
+      </section>
+      <section class="card bg-base-100 border border-base-300" aria-labelledby="h-up">
+        <div class="card-body p-4 gap-3">
+          <h2 id="h-up" class="card-title text-base">{{ t('portal.updates') }}</h2>
+          <p v-if="!updates.length" class="text-sm opacity-70">{{ t('portal.noUpdates') }}</p>
+          <article v-for="u in updates" :key="u.id" class="border-b border-base-200 pb-3 last:border-0">
+            <h3 v-if="u.title" class="font-medium">{{ u.title }}</h3>
+            <p class="text-xs opacity-60">{{ String(u.publishedAt).slice(0, 10) }}</p>
+            <!-- Rendered and sanitised on the server (services/markdown.ts): no raw HTML, images or scripts. -->
+            <div class="prose-sm mt-1 [&_a]:link" v-html="u.bodyHtml" />
+          </article>
         </div>
       </section>
       <section class="card bg-base-100 border border-base-300" aria-labelledby="h-ms">

@@ -227,3 +227,69 @@ describe('portal boundary', () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------------
+// OR-6 published project updates (P4 withdrawal, P5 updates, P20)
+import { renderMarkdown } from '../server/services/markdown'
+import { portalUpdates } from '../server/services/portal'
+import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
+
+describe('OR-6 project updates', () => {
+  async function ready() {
+    const s = await setup()
+    const p = await getProject(s.admin, s.web.id)
+    await setProjectPortal(s.admin, s.web.id, { version: p.version, enabled: true })
+    const { client } = await invited(s.admin, s.acme.id, { allProjects: true })
+    return { ...s, client }
+  }
+
+  it('P5 a new update is private until published; publishing records author and date and publishes nothing else', async () => {
+    const { admin, ana, web, client } = await ready()
+    const a = await createUpdate(ana, web.id, { title: 'Week 45', body: 'Design **approved**.' }) // any internal member can draft
+    const b = await createUpdate(admin, web.id, { body: 'Second draft' })
+    expect(await portalUpdates(client, web.id)).toEqual([])
+    await expectFail(publishUpdate(ana, a.id, a.version), 403, 'forbidden') // publishing needs the permission
+    await publishUpdate(admin, a.id, a.version)
+    const visible = await portalUpdates(client, web.id)
+    expect(visible).toEqual([{ id: a.id, title: 'Week 45', bodyHtml: '<p>Design <strong>approved</strong>.</p>\n', publishedAt: expect.any(Date) }])
+    const internal = await listUpdates(admin, web.id)
+    expect(internal.find(u => u.id === a.id)).toMatchObject({ status: 'published', authorName: 'Ana', publishedByName: 'Admin' })
+    expect(internal.find(u => u.id === b.id)).toMatchObject({ status: 'draft', publishedAt: null })
+    // Published text is immutable.
+    await expectFail(editUpdate(admin, a.id, { version: a.version + 1, body: 'changed' }), 409, 'not_draft')
+  })
+
+  it('P4 withdrawing removes the update from the portal at the next read, with no trace in lists or counters', async () => {
+    const { admin, web, client } = await ready()
+    const u = await createUpdate(admin, web.id, { title: 'SECRET-TITLE', body: 'x' })
+    const pub = await publishUpdate(admin, u.id, u.version)
+    expect(await portalUpdates(client, web.id)).toHaveLength(1)
+    await withdrawUpdate(admin, u.id, pub.version)
+    expect(await portalUpdates(client, web.id)).toEqual([])
+    expect(JSON.stringify(await portalProject(client, web.id))).not.toContain('SECRET-TITLE')
+    const actions = (await getDb().select().from(auditEvents).where(eq(auditEvents.resourceId, u.id))).map(e => e.action)
+    expect(actions).toEqual(['update.publish', 'update.withdraw'])
+  })
+
+  it('updates of a project the client cannot see answer 404', async () => {
+    const { admin, foreign, client } = await ready()
+    const pf = await getProject(admin, foreign.id)
+    await setProjectPortal(admin, foreign.id, { version: pf.version, enabled: true })
+    const u = await createUpdate(admin, foreign.id, { body: 'Other client' })
+    await publishUpdate(admin, u.id, u.version)
+    await expectFail(portalUpdates(client, foreign.id), 404, 'not_found')
+  })
+
+  it('P20 Markdown is rendered without raw HTML, scripts, event handlers, javascript: links or remote images', () => {
+    const html = renderMarkdown([
+      '<script>alert(1)</script>',
+      '<img src=x onerror=alert(1)>',
+      '[click](javascript:alert(1))',
+      '![tracker](https://evil.example/pixel.png)',
+      '[ok](https://example.com)',
+    ].join('\n\n'))
+    expect(html).not.toMatch(/<script|<img|<[^>]*\son\w+=|href="javascript:/i) // escaped text like &lt;img onerror&gt; is inert
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('<a href="https://example.com" rel="noopener noreferrer nofollow" target="_blank">ok</a>')
+  })
+})

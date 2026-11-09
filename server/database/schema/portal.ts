@@ -1,5 +1,6 @@
 // Client portal access (v0.3.0). A client user belongs to one client account (MVP). Revoking keeps the row.
-import { boolean, index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, index, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects } from './work'
@@ -23,3 +24,24 @@ export const clientProjectAccess = pgTable('client_project_access', {
   projectId: uuid('project_id').notNull().references(() => projects.id),
   ...stamps(),
 }, t => [primaryKey({ columns: [t.clientAccessId, t.projectId] })])
+
+/** Project updates for the client (v0.3.0, OR-6): draft → published → withdrawn. Published text is immutable. */
+export const projectUpdates = pgTable('project_updates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  title: text('title'),
+  /** Markdown. Rendered and sanitised on the server for the portal. */
+  body: text('body').notNull(),
+  status: text('status', { enum: ['draft', 'published', 'withdrawn'] }).notNull().default('draft'),
+  authorId: text('author_id').notNull().references(() => user.id),
+  publishedAt: ts('published_at'),
+  publishedBy: text('published_by').references(() => user.id),
+  withdrawnAt: ts('withdrawn_at'),
+  withdrawnBy: text('withdrawn_by').references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('project_updates_project').on(t.projectId),
+  check('project_updates_status', sql`${t.status} in ('draft', 'published', 'withdrawn')`),
+  check('project_updates_published_has_author', sql`${t.status} = 'draft' or (${t.publishedAt} is not null and ${t.publishedBy} is not null)`),
+])

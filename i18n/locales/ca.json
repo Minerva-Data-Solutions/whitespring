@@ -345,7 +345,9 @@
     "currency_mismatch": "L'import ha de ser en la moneda del projecte.",
     "projects_required": "Tria com a mínim un projecte o dona accés a tots.",
     "invalid_project": "Algun projecte no és d'aquest client o no el pots veure.",
-    "portal_not_allowed": "Només els projectes d'àrees d'empresa amb client poden tenir portal."
+    "portal_not_allowed": "Només els projectes d'àrees d'empresa amb client poden tenir portal.",
+    "not_draft": "Només es poden editar o publicar esborranys.",
+    "not_published": "Només es poden retirar actualitzacions publicades."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -513,7 +515,9 @@
     "milestones": "Fites",
     "noMilestones": "Cap fita compartida.",
     "done": "Fet",
-    "back": "Projectes"
+    "back": "Projectes",
+    "updates": "Actualitzacions",
+    "noUpdates": "Encara no hi ha cap actualització."
   },
   "portalCard": {
     "title": "Portal del client",
@@ -538,5 +542,25 @@
     "on_hold": "En pausa",
     "in_review": "En revisió",
     "delivered": "Lliurat"
+  },
+  "updates": {
+    "tab": "Actualitzacions",
+    "new": "Nova actualització",
+    "editDraft": "Edita l'esborrany",
+    "title": "Títol",
+    "body": "Text",
+    "markdown": "Admet Markdown bàsic: **negreta**, *cursiva*, llistes i enllaços. Res es publica fins que algú amb permís de publicació ho fa.",
+    "saveDraft": "Desa l'esborrany",
+    "untitled": "Sense títol",
+    "withdraw": "Retira",
+    "by": "{name}, {date}",
+    "withdrawnOn": "retirada el {date}",
+    "empty": "Encara no hi ha cap actualització.",
+    "portalOff": "El portal d'aquest projecte està desactivat: les actualitzacions publicades no es veuran fins que l'activis.",
+    "status": {
+      "draft": "Esborrany",
+      "published": "Publicada",
+      "withdrawn": "Retirada"
+    }
   }
 }

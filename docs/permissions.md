@@ -98,7 +98,7 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 
 ### Què veu el portal
 
-Només projectes del seu compte amb el portal activat, d'àrees d'empresa i, si l'accés és restringit, concedits. De cada projecte: nom, objectiu i estat **publicats** (amb data) i les fites compartides (títol, data, fet). Res més: ni tasques, hores, imports, costos, notes, responsables, identificadors interns ni esborranys. Un projecte no concedit, desactivat o d'un altre client respon igual que un d'inexistent (404). Tot passa per `server/services/portal.ts` (una prova comprova que les rutes del portal no en fan servir cap altre).
+Només projectes del seu compte amb el portal activat, d'àrees d'empresa i, si l'accés és restringit, concedits. De cada projecte: nom, objectiu i estat **publicats** (amb data) i les fites compartides (títol, data, fet). Res més: ni tasques, hores, imports, costos, notes, responsables, identificadors interns ni esborranys. Un projecte no concedit, desactivat o d'un altre client respon igual que un d'inexistent (404). Les actualitzacions arriben al portal només publicades (renderitzades i sanititzades al servidor); retirar-ne una l'elimina a la lectura següent, sense rastre ni comptadors. Tot passa per `server/services/portal.ts` (una prova comprova que les rutes del portal no en fan servir cap altre).
 
 ## Feed de calendari
 

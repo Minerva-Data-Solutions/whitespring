@@ -32,6 +32,7 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-4): revocar conserva el compte i l'historial, tanca les sessions i impedeix obrir-ne de noves (hook de sessió de Better Auth); la petició següent respon 401. Tornar a donar accés reutilitza el mateix compte. Els agents tampoc poden obrir sessions de navegador.
 - INICIAL (OR-5): l'objectiu i l'estat per al client tenen esborrany (`client_objective`, `client_status`) i còpia publicada (`published_*` amb autor i data); el portal només llegeix la publicada. L'estat per al client és independent de l'estat intern: `planned`, `in_progress`, `on_hold`, `in_review`, `delivered`. Compartir una fita és un acte de publicació (permís «Publicació», auditat). El portal mostra el nom del projecte però no dates internes, responsable ni descripció.
 - INICIAL (OR-5): activar el portal, publicar i compartir fites admeten token (un agent amb permís «Publicació» pot fer-ho); donar accés a persones del client continua sent només amb sessió. Si un projecte canvia de client o d'àrea, el portal ho aplica en llegir (cap estat a sincronitzar).
+- INICIAL (OR-6): qualsevol persona interna que veu el projecte pot redactar actualitzacions; publicar i retirar demana «Publicació». El text publicat és immutable (per corregir-lo: retirar i publicar-ne una de nova); una retirada no es torna a publicar. Markdown amb `markdown-it` 15.0.3 (MIT, fixat): HTML cru escapat, imatges desactivades (cap rastrejador remot), només enllaços `http(s)`/`mailto` amb `rel="noopener noreferrer nofollow"`; es renderitza al servidor i el portal rep `bodyHtml`.
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -180,7 +181,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-5
 - **Done means:** una actualització és invisible al portal fins a publicar-la i desapareix en retirar-la.
 - **Checklist:**
-  - [ ] P4 (retirada), P5 (actualitzacions), P20
+  - [x] P4 (retirada), P5 (actualitzacions), P20
 
 ### OR-7 — Lliurables, versions i fitxers
 

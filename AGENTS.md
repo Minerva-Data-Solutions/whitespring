@@ -68,6 +68,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | DaisyUI 5 + Tailwind 4 (`@tailwindcss/vite`) | INICIAL (regla `nuxt-best-practices`) |
 | Un recurs Compose portable a Dokploy, servei one-shot `migrate` | INICIAL ([tiquet 08](product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md)) |
 | Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |
+| `markdown-it` 15.0.3 per al Markdown del portal (HTML cru i imatges desactivats) | INICIAL (spec `economia-i-portal`, OR-6) |
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.

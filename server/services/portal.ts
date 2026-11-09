@@ -1,11 +1,12 @@
 // The ONLY read path of the client portal (v0.3.0). Every response is an explicit projection built here: never a
 // database row, never an internal field (tasks, hours, amounts, costs, notes, internal ids, drafts). Anything the
 // client may not see answers the same 404 as something that does not exist.
-import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccess, clientProjectAccess, milestones, projects, workAreas } from '../database/schema'
+import { clientAccess, clientProjectAccess, milestones, projectUpdates, projects, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
 import { fail, notFound } from './errors'
+import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
 async function grantOf(actor: Actor) {
@@ -45,3 +46,15 @@ export async function portalProject(actor: Actor, projectId: string) {
   return { ...p!, milestones: ms }
 }
 
+
+/** Published updates of a project shared with me, newest first. Drafts and withdrawn ones do not exist here. */
+export async function portalUpdates(actor: Actor, projectId: string) {
+  const a = await grantOf(actor)
+  const db = getDb()
+  const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), portalVisible(a)))
+  if (!p) notFound()
+  const rows = await db.select({ id: projectUpdates.id, title: projectUpdates.title, body: projectUpdates.body, publishedAt: projectUpdates.publishedAt })
+    .from(projectUpdates).where(and(eq(projectUpdates.projectId, projectId), eq(projectUpdates.status, 'published')))
+    .orderBy(desc(projectUpdates.publishedAt))
+  return rows.map(r => ({ id: r.id, title: r.title, bodyHtml: renderMarkdown(r.body), publishedAt: r.publishedAt! }))
+}
