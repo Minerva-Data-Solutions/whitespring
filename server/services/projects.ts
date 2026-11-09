@@ -1,7 +1,7 @@
-import { and, asc, eq, ilike, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  budgetRevisions, clientAccounts, externalRefs, legalEntities, milestones, projectMembers, projects, user, workAreas,
+  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectMembers, projects, user, workAreas,
 } from '../database/schema'
 import type { PROJECT_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
@@ -146,7 +146,9 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       if (!actor.canViewFinance) fail(403, 'finance_forbidden')
       const [priced] = await tx.select({ id: budgetRevisions.id }).from(budgetRevisions)
         .where(and(eq(budgetRevisions.projectId, id), sql`${budgetRevisions.agreedAmount} is not null`)).limit(1)
-      if (priced) fail(409, 'currency_locked')
+      const [costed] = await tx.select({ id: directCosts.id }).from(directCosts)
+        .where(and(eq(directCosts.projectId, id), isNull(directCosts.deletedAt))).limit(1)
+      if (priced || costed) fail(409, 'currency_locked')
     }
     if (patch.areaId && patch.areaId !== current.areaId) {
       await assertAreaUsable(actor, tx, patch.areaId)

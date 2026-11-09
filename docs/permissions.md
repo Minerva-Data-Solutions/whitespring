@@ -32,6 +32,7 @@ L'administració **no és especial** pel que fa al contingut.
 | Crear projectes | A àrees on té contingut visible | Igual |
 | Veure i introduir l'import acordat | Amb permís «Imports» | Amb permís «Imports» |
 | Revisar el pressupost (nova revisió amb motiu; l'inicial es conserva) | Amb permís «Imports» (auditat) | Amb permís «Imports» (auditat) |
+| Tarifes internes (veure, crear, corregir) i costos directes (veure, afegir, retirar) | Amb permís «Imports»; les correccions que canvien hores treballades demanen motiu i queden auditades | Igual |
 | Veure l'historial de revisions | Hores, data i autor; import i motiu només amb «Imports» | Igual |
 | Registrar hores pròpies | Sí | Sí |
 | Crear, editar o eliminar hores d'una altra persona | Amb permís «Edita hores alienes»: motiu obligatori, auditat, i només en projectes que veu | Igual |

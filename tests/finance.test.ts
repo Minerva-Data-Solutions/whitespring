@@ -106,3 +106,136 @@ describe('OR-1 budget revisions (P9)', () => {
     expect(rev.revision).toBe(2)
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------------
+// OR-2 cost rates and direct costs (P10, P11, P16, P23)
+import { costRates } from '../server/database/schema'
+import { addDirectCost, createRate, deleteDirectCost, listDirectCosts, listRates, rateImpact, resolveSessionCosts, updateRate } from '../server/services/rates'
+import { updateProject } from '../server/services/projects'
+import { costCents, fromCents, toCents } from '../shared/utils/money'
+
+describe('money arithmetic', () => {
+  it('uses integer cents, never floats, rounding half up', () => {
+    expect(toCents('45.10')).toBe(4510n)
+    expect(toCents('7')).toBe(700n)
+    expect(fromCents(4510n)).toBe('45.10')
+    expect(fromCents(-5n)).toBe('-0.05')
+    expect(costCents(4510n, 3600)).toBe(4510n)
+    expect(costCents(1000n, 60)).toBe(17n) // 16.67 → 17
+    expect(costCents(1n, 1800)).toBe(1n) // 0.5 → 1
+    expect(costCents(3333n, 1)).toBe(1n) // 0.925 → 1
+  })
+})
+
+describe('OR-2 cost rates and direct costs', () => {
+  // Sessions are dated by their local start date in the installation time zone (Europe/Andorra by default).
+  async function workedOn(actor: Awaited<ReturnType<typeof makeUser>>, taskId: string, isoStart: string, hours: number) {
+    const start = new Date(isoStart)
+    return createEntry(actor, { taskId, startedAt: start, endedAt: new Date(start.getTime() + hours * 3600_000) })
+  }
+  async function costs() {
+    const rows = await getDb().select().from(costRates)
+    return rows
+  }
+
+  it('P10 a new period from a date without sessions after it changes no past cost and closes the previous one', async () => {
+    const { admin, project } = await setup()
+    const task = await createTask(admin, project.id, { title: 'Build' })
+    await createRate(admin, { userId: admin.userId, hourlyAmount: '40.00', currency: 'EUR', validFrom: '2026-01-01' })
+    const e = await workedOn(admin, task.id, '2026-10-05T08:00:00Z', 2)
+    const before = await resolveSessionCosts([e.id])
+    expect(before.get(e.id)).toMatchObject({ cents: 8000n, currency: 'EUR', general: false })
+
+    const impact = await rateImpact(admin, { userId: admin.userId, hourlyAmount: '50.00', currency: 'EUR', validFrom: '2026-11-01' })
+    expect(impact.sessions).toBe(0)
+    await createRate(admin, { userId: admin.userId, hourlyAmount: '50.00', currency: 'EUR', validFrom: '2026-11-01' })
+    expect((await resolveSessionCosts([e.id])).get(e.id)!.cents).toBe(8000n)
+    const periods = (await listRates(admin)).filter(r => r.userId === admin.userId).map(r => [r.validFrom, r.validTo, r.hourlyAmount])
+    expect(periods).toEqual([['2026-01-01', '2026-10-31', '40.00'], ['2026-11-01', null, '50.00']])
+  })
+
+  it('P11 a change that touches worked sessions needs a reason, shows its impact first and is audited', async () => {
+    const { admin, ana, project } = await setup()
+    const task = await createTask(admin, project.id, { title: 'Build' })
+    const rate = await createRate(admin, { userId: admin.userId, hourlyAmount: '40.00', currency: 'EUR', validFrom: '2026-01-01' })
+    await workedOn(admin, task.id, '2026-10-05T08:00:00Z', 2)
+    await workedOn(admin, task.id, '2026-10-06T08:00:00Z', 1)
+
+    const impact = await rateImpact(admin, { id: rate.id, hourlyAmount: '45.00' })
+    expect(impact).toMatchObject({ sessions: 2, seconds: 3 * 3600, before: { EUR: '120.00' }, after: { EUR: '135.00' } })
+
+    await expectFail(updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00' }), 409, 'retroactive_reason_required')
+    await expectFail(updateRate(ana, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'x' }), 403, 'finance_forbidden')
+    await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Rate agreed in January, entered late' })
+
+    const [e] = await getDb().select().from(auditEvents).where(eq(auditEvents.action, 'cost_rate.retroactive_correction'))
+    expect(e!.changes).toMatchObject({ sessions: 2, before: { EUR: '120.00' }, after: { EUR: '135.00' }, reason: 'Rate agreed in January, entered late' })
+
+    // A backdated new period is also retroactive.
+    await expectFail(createRate(admin, { userId: admin.userId, hourlyAmount: '60.00', currency: 'EUR', validFrom: '2026-10-06' }), 409, 'retroactive_reason_required')
+  })
+
+  it('P16 overlapping periods of the same person are refused by the database; people and general rates are separate', async () => {
+    const { admin, ana } = await setup()
+    await createRate(admin, { userId: ana.userId, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01', validTo: '2026-06-30' })
+    await createRate(admin, { userId: null, hourlyAmount: '35.00', currency: 'EUR', validFrom: '2026-01-01' }) // general: fine
+    await createRate(admin, { userId: admin.userId, hourlyAmount: '50.00', currency: 'EUR', validFrom: '2026-01-01' }) // other person: fine
+    await expectFail(createRate(admin, { userId: ana.userId, hourlyAmount: '31.00', currency: 'EUR', validFrom: '2026-03-01', validTo: '2026-04-01' }), 409, 'rate_overlap')
+    await expectFail(createRate(admin, { userId: null, hourlyAmount: '36.00', currency: 'EUR', validFrom: '2026-02-01', validTo: '2026-02-10' }), 409, 'rate_overlap')
+    // Even bypassing the service, the exclusion constraint holds.
+    await expect(getDb().insert(costRates).values({ userId: ana.userId, hourlyAmount: '1.00', currency: 'EUR', validFrom: '2026-05-01', validTo: '2026-05-02', createdBy: admin.userId })).rejects.toThrow()
+    expect((await costs()).length).toBe(3)
+  })
+
+  it('without a personal rate the general one applies (labelled); without any, the cost is unknown, never 0', async () => {
+    const { admin, ana, project } = await setup()
+    const task = await createTask(admin, project.id, { title: 'Build' })
+    const unknown = await workedOn(ana, task.id, '2026-10-05T08:00:00Z', 1)
+    expect((await resolveSessionCosts([unknown.id])).get(unknown.id)).toMatchObject({ cents: null, reason: 'no_rate' })
+    // Valuing sessions that were unknown is also a retroactive change.
+    await expectFail(createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' }), 409, 'retroactive_reason_required')
+    await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01', reason: 'First general rate' })
+    expect((await resolveSessionCosts([unknown.id])).get(unknown.id)).toMatchObject({ cents: 3000n, general: true })
+    await createRate(admin, { userId: ana.userId, hourlyAmount: '25.00', currency: 'USD', validFrom: '2026-01-01', reason: 'Contractor billed in USD' })
+    expect((await resolveSessionCosts([unknown.id])).get(unknown.id)).toMatchObject({ cents: null, reason: 'currency_mismatch' })
+  })
+
+  it('agents cannot hold rates; only finance people manage them', async () => {
+    const { admin, ana } = await setup()
+    const { createAgent } = await import('../server/services/agents')
+    const { agent } = await createAgent(admin, { name: 'Bot', scope: 'read', expiresInDays: 1 })
+    await expectFail(createRate(admin, { userId: agent.id, hourlyAmount: '1.00', currency: 'EUR', validFrom: '2026-01-01' }), 400, 'invalid_user')
+    await expectFail(createRate(ana, { userId: null, hourlyAmount: '1.00', currency: 'EUR', validFrom: '2026-01-01' }), 403, 'finance_forbidden')
+    await expectFail(listRates(ana), 403, 'finance_forbidden')
+  })
+
+  it('P23 direct costs are in the project currency, need the finance permission and lock the currency', async () => {
+    const { admin, ana, project } = await setup()
+    const c = await addDirectCost(admin, project.id, { description: 'Stock photos', amount: '120.50', currency: 'EUR', incurredOn: '2026-10-10' })
+    await expectFail(addDirectCost(admin, project.id, { description: 'Hosting', amount: '10.00', currency: 'USD', incurredOn: '2026-10-10' }), 400, 'currency_mismatch')
+    await expectFail(addDirectCost(ana, project.id, { description: 'x', amount: '1.00', currency: 'EUR', incurredOn: '2026-10-10' }), 403, 'finance_forbidden')
+    await expectFail(listDirectCosts(ana, project.id), 403, 'finance_forbidden')
+    expect((await listDirectCosts(admin, project.id)).map(x => [x.description, x.amount])).toEqual([['Stock photos', '120.50']])
+
+    // A project with costs cannot silently change currency.
+    const p = await getProject(admin, project.id)
+    await expectFail(updateProject(admin, project.id, p.version, { currency: 'USD' }), 409, 'currency_locked')
+
+    await deleteDirectCost(admin, project.id, c.id)
+    expect(await listDirectCosts(admin, project.id)).toEqual([])
+    const trail = await getDb().select().from(auditEvents).where(eq(auditEvents.resourceId, project.id))
+    expect(trail.map(e => e.action)).toEqual(expect.arrayContaining(['direct_cost.create', 'direct_cost.delete']))
+  })
+
+  it('personal-area activity never enters costs or impact counts', async () => {
+    const { admin } = await setup()
+    const { listAreas } = await import('../server/services/areas')
+    const personal = (await listAreas(admin)).find(a => a.kind === 'personal')!
+    const own = await createProject(admin, { areaId: personal.id, name: 'Private' })
+    const task = await createTask(admin, own.id, { title: 'Me' })
+    const e = await workedOn(admin, task.id, '2026-10-05T08:00:00Z', 1)
+    await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-11-01' })
+    expect((await rateImpact(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01', validTo: '2026-10-31' })).sessions).toBe(0)
+    expect((await resolveSessionCosts([e.id])).get(e.id)).toMatchObject({ cents: null, reason: 'personal' })
+  })
+})

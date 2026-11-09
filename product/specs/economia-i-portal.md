@@ -22,6 +22,10 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 
 - INICIAL: revisar el pressupost exigeix el permís «Imports», també per canviar només les hores (una revisió arrossega l'import vigent). Sense aquest permís, l'historial mostra hores, data i autor, però no l'import ni el motiu (el motiu és text lliure i pot contenir imports).
 - INICIAL: els camps que no s'envien a una revisió es copien de la vigent; `null` vol dir desconegut. La data d'efecte per defecte és avui a la zona de la instal·lació.
+- INICIAL (OR-2): un període de tarifa sense final tanca el període obert anterior del mateix àmbit (persona o general) el dia abans; un període amb final mai parteix un altre període (seria un forat): si se solapa → 409 `rate_overlap`. `valid_to` és inclusiu.
+- INICIAL (OR-2): tota creació o correcció es compara amb les sessions tancades afectades. Si alguna canvia de valor (també de «sense valorar» a valorada), és una correcció retroactiva: 409 `retroactive_reason_required` amb l'impacte fins que s'envia un motiu; el motiu i l'impacte queden a l'auditoria. `POST /cost-rates/impact` en fa la previsualització.
+- INICIAL (OR-2): l'activitat d'àrees personals no es valora mai ni compta a cap impacte (no se'n revela l'existència). Els agents no tenen tarifa.
+- INICIAL (OR-2): els costos directes no s'esborren: es retiren (`deleted_at`, auditat) i deixen de sumar. Un projecte amb costos directes no pot canviar de moneda. Imports en cèntims enters (`shared/utils/money.ts`), arrodoniment a l'alça a partir de mig cèntim.
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -134,7 +138,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-1
 - **Done means:** canviar una tarifa actual no altera cap cost històric i la correcció retroactiva queda auditada amb el seu impacte.
 - **Checklist:**
-  - [ ] P10, P11, P16, P23
+  - [x] P10, P11, P16, P23
 
 ### OR-3 — Resum econòmic
 

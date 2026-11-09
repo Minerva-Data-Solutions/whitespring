@@ -268,6 +268,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </div>
       </form>
+      <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <section class="card bg-base-100 border border-base-300">
         <div class="card-body p-4">

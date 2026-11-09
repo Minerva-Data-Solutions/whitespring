@@ -7,6 +7,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Tiquet | Prova | Resultat |
 |---|---|---|
 | OR-1 revisions de pressupost (P9) | `tests/finance.test.ts` (5 proves) + navegador (revisar a Edita → historial; Hores → desviació respecte de l'inicial) | En verd; suite completa 113/113, tipus nets |
+| OR-2 tarifes i costos directes (P10, P11, P16, P23) | `tests/finance.test.ts` (8 proves més: aritmètica en cèntims, períodes, correcció retroactiva, exclusió a la BD, tarifa general i moneda, agents, costos directes, àrea personal) + navegador (tarifa general retroactiva amb motiu; cost directe al projecte) | En verd; suite completa 121/121, tipus nets |
 
 ## v0.2.0 — accés per API i agents (publicada 2026-11-09)
 

@@ -68,6 +68,12 @@ const Me = z.object({
   canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
+const RateCreate = z.object({
+  userId: z.string().min(1).nullable().meta({ description: 'Person; null = the general rate' }),
+  hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly,
+  validTo: dateOnly.nullable().optional().meta({ description: 'Inclusive; omitted or null = open-ended' }),
+})
+const RatePatch = z.object({ hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly, validTo: dateOnly.nullable() }).partial()
 
 const Status = {
   project: ['draft', 'active', 'on_hold', 'completed', 'archived'] as const,
@@ -149,6 +155,15 @@ export const routes = {
   createMilestone: op({ method: 'post', path: '/projects/{id}/milestones', tag: 'Projects', auth: 'any', summary: 'Add a milestone', params: P.id, body: MilestoneBody, response: Resource('Milestone') }),
   updateMilestone: op({ method: 'put', path: '/projects/{id}/milestones/{mid}', tag: 'Projects', auth: 'any', summary: 'Replace a milestone', params: P.milestone, body: MilestoneBody, response: Resource('Milestone') }),
   deleteMilestone: op({ method: 'delete', path: '/projects/{id}/milestones/{mid}', tag: 'Projects', auth: 'any', summary: 'Delete a milestone', params: P.milestone, response: Ok }),
+
+  // ---- economics (finance permission)
+  listRates: op({ method: 'get', path: '/cost-rates', tag: 'Economics', auth: 'any', summary: 'Internal cost rate periods (general first, then per person)', response: List('CostRate'), errors: ['finance_forbidden'] }),
+  createRate: op({ method: 'post', path: '/cost-rates', tag: 'Economics', auth: 'any', idempotencyKey: true, summary: 'Open a rate period. An open-ended period closes the previous open one; if worked sessions change value a reason is required (retroactive correction, audited)', body: RateCreate.extend({ reason: z.string().trim().max(500).optional() }), response: Resource('CostRate'), errors: ['finance_forbidden', 'rate_overlap', 'retroactive_reason_required', 'invalid_user'] }),
+  updateRate: op({ method: 'patch', path: '/cost-rates/{id}', tag: 'Economics', auth: 'any', summary: 'Correct a rate period (optimistic `version`); changing worked sessions needs a reason', params: P.id, body: RatePatch.extend({ version: z.number().int().positive(), reason: z.string().trim().max(500).optional() }), response: Resource('CostRate'), errors: ['finance_forbidden', 'stale', 'rate_overlap', 'retroactive_reason_required', 'invalid_interval'] }),
+  rateImpact: op({ method: 'post', path: '/cost-rates/impact', tag: 'Economics', auth: 'any', summary: 'Preview which worked sessions and how much cost a rate change would alter (no write)', body: z.union([RateCreate, RatePatch.extend({ id })]), response: z.object({ sessions: z.number().int(), seconds: z.number().int(), before: z.record(z.string(), z.string()), after: z.record(z.string(), z.string()), unknownBefore: z.number().int(), unknownAfter: z.number().int() }).meta({ id: 'RateImpact' }), errors: ['finance_forbidden', 'rate_overlap'] }),
+  listDirectCosts: op({ method: 'get', path: '/projects/{id}/direct-costs', tag: 'Economics', auth: 'any', summary: 'Direct costs of a project', params: P.id, response: List('DirectCost'), errors: ['finance_forbidden'] }),
+  addDirectCost: op({ method: 'post', path: '/projects/{id}/direct-costs', tag: 'Economics', auth: 'any', idempotencyKey: true, summary: 'Add a direct cost in the project currency (audited)', params: P.id, body: z.object({ description: text(300), amount: money, currency: z.string().regex(/^[A-Z]{3}$/), incurredOn: dateOnly }), response: Resource('DirectCost'), errors: ['finance_forbidden', 'currency_mismatch'] }),
+  deleteDirectCost: op({ method: 'delete', path: '/projects/{id}/direct-costs/{costId}', tag: 'Economics', auth: 'any', summary: 'Withdraw a mistaken direct cost (kept for audit, excluded from sums)', params: z.object({ id, costId: id }), response: Ok, errors: ['finance_forbidden'] }),
 
   // ---- tasks
   listTasks: op({ method: 'get', path: '/tasks', tag: 'Tasks', auth: 'any', summary: 'Visible tasks', query: z.object({ projectId: id.optional(), assigneeId: z.string().optional(), q: z.string().max(100).optional(), dueBefore: dateOnly.optional(), status: csvList(Status.task) }), response: List('Task') }),

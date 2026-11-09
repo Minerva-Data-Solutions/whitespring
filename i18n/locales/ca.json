@@ -337,7 +337,10 @@
     "agent_not_allowed": "Un agent no pot fer aquesta acció.",
     "not_agent": "Aquest compte no és un agent.",
     "expiry_required": "Els tokens personals han de tenir caducitat.",
-    "agent_inactive": "L'agent està desactivat."
+    "agent_inactive": "L'agent està desactivat.",
+    "rate_overlap": "Aquest període se solapa amb un altre de la mateixa persona (o de la tarifa general).",
+    "retroactive_reason_required": "Aquest canvi afecta hores ja treballades: cal un motiu.",
+    "currency_mismatch": "L'import ha de ser en la moneda del projecte."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -420,5 +423,34 @@
     "effectiveDate": "Vigent des del",
     "reason": "Motiu",
     "saveRevision": "Desa la revisió"
+  },
+  "rates": {
+    "tab": "Tarifes",
+    "title": "Tarifes internes",
+    "help": "El cost d'una sessió es calcula amb la tarifa vigent el dia que va començar: la de la persona o, si no en té, la general (es marca al resum). Sense cap tarifa, el cost queda incomplet, mai 0. Canviar una tarifa és obrir un període nou.",
+    "empty": "Encara no hi ha cap tarifa.",
+    "general": "Tarifa general",
+    "between": "del {from} al {to}",
+    "since": "des del {from}",
+    "correct": "Corregeix",
+    "newTitle": "Nou període",
+    "newHelp": "Si el període no té final, tanca el període obert anterior de la mateixa persona el dia abans.",
+    "correctTitle": "Corregeix un període",
+    "correctHelp": "Si la correcció canvia el valor d'hores ja treballades, es demanarà un motiu i quedarà registrada.",
+    "hourly": "Import per hora",
+    "from": "Des del",
+    "to": "Fins al",
+    "retroactive": "Aquest canvi afecta una sessió ja treballada ({hours}). És una correcció retroactiva. | Aquest canvi afecta {n} sessions ja treballades ({hours}). És una correcció retroactiva.",
+    "impactBefore": "Cost abans",
+    "impactAfter": "Cost després",
+    "unknown": "una sense valorar | {n} sense valorar",
+    "confirmCorrection": "Confirma la correcció",
+    "currency": "Moneda"
+  },
+  "costs": {
+    "title": "Costos directes",
+    "empty": "Cap cost directe.",
+    "withdraw": "Retira",
+    "amount": "Import"
   }
 }
