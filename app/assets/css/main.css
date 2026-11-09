@@ -107,3 +107,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* Project tones: planning blocks are tinted per project so a week reads at a glance. Muted, brand-compatible hues. */
+.tone { --tone: var(--color-base-content); background: color-mix(in oklab, var(--tone) 14%, var(--color-base-100)); border-left-color: var(--tone); }
+.tone-0 { --tone: #4d5575; }
+.tone-1 { --tone: #d9603f; }
+.tone-2 { --tone: #5c8a68; }
+.tone-3 { --tone: #c08a2a; }
+.tone-4 { --tone: #84577f; }
+.tone-5 { --tone: #3d8790; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="whitespring"]) .tone { background: color-mix(in oklab, var(--tone) 28%, var(--color-base-100)); }
+  :root:not([data-theme="whitespring"]) .tone-0 { --tone: #8f98bd; }
+  :root:not([data-theme="whitespring"]) .tone-1 { --tone: #e8795b; }
+  :root:not([data-theme="whitespring"]) .tone-2 { --tone: #85b391; }
+  :root:not([data-theme="whitespring"]) .tone-3 { --tone: #dcab52; }
+  :root:not([data-theme="whitespring"]) .tone-4 { --tone: #b585ad; }
+  :root:not([data-theme="whitespring"]) .tone-5 { --tone: #6fb3bb; }
+}

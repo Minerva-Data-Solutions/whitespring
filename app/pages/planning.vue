@@ -1,5 +1,5 @@
 <script setup lang="ts">
-interface Block { id: string, userId: string, taskId: string, taskTitle: string | null, projectName: string | null, startsAt: string, endsAt: string, note: string | null, version: number, hasOverlap?: boolean }
+interface Block { id: string, userId: string, taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: string, endsAt: string, note: string | null, version: number, hasOverlap?: boolean }
 
 const { t, locale } = useI18n()
 useHead({ title: t('planning.title') })
@@ -15,6 +15,7 @@ const { data: users } = await useFetch('/api/v1/users')
 const { data: blocks, refresh } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 
 const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
+const toneOf = computed(() => projectTones((blocks.value ?? []).map(b => b.projectId)))
 const placed = computed(() => (blocks.value ?? []).map((b) => {
   const s = toZoned(b.startsAt, tz.value)
   const e = toZoned(b.endsAt, tz.value)
@@ -27,7 +28,7 @@ const placed = computed(() => (blocks.value ?? []).map((b) => {
 const grid = ref<HTMLElement>()
 const scroller = ref<HTMLElement>()
 const drag = ref<{ id: string, mode: 'move' | 'resize', x: number, y: number, dMin: number, dDay: number, moved: boolean } | null>(null)
-onMounted(() => scroller.value?.scrollTo({ top: 7 * 60 * PX }))
+onMounted(() => scroller.value?.scrollTo({ top: 8 * 60 * PX }))
 
 function onDown(ev: PointerEvent, b: { id: string }, mode: 'move' | 'resize') {
   if (ev.button !== 0) return
@@ -117,7 +118,7 @@ async function remove() {
             <div />
             <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'text-primary font-bold': d === todayInTz(tz) }">{{ dayLabel(d) }}</div>
           </div>
-          <div ref="scroller" class="h-[60vh] overflow-y-auto">
+          <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
               <div class="relative text-[10px] opacity-60">
                 <div v-for="h in 24" :key="h" class="absolute right-1" :style="{ top: `${(h - 1) * 60 * PX}px` }">{{ hhmm((h - 1) * 60) }}</div>
@@ -126,8 +127,8 @@ async function remove() {
                 <div v-for="d in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" @click="onGridClick($event, d)" />
                 <button
                   v-for="b in placed" :key="b.id" data-block type="button"
-                  class="absolute flex flex-col items-stretch justify-start rounded-md bg-primary/12 border-l-4 border-primary text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
-                  :class="{ 'ring-2 ring-warning': b.overlap, 'opacity-70': drag?.id === b.id }"
+                  class="absolute flex flex-col items-stretch justify-start rounded-md border-l-4 text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
+                  :class="[toneOf(b.projectId), { 'ring-2 ring-warning': b.overlap, 'opacity-70': drag?.id === b.id }]"
                   :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc(${view(b).day} * 100% / 7 + 2px)`, width: 'calc(100% / 7 - 6px)' }"
                   :aria-label="`${b.taskTitle ?? t('common.hidden')}, ${b.projectName ?? ''}, ${hhmm(b.start)}–${hhmm(b.end % 1440)}${b.overlap ? `, ${t('planning.overlapBadge')}` : ''}`"
                   @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @keydown.enter.prevent="openEdit(b)"

@@ -1,7 +1,7 @@
 export interface Entry { id: string, taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startedAt: string, endedAt: string | null, durationSeconds: number | null, needsReview: boolean, userId: string, note: string | null, billable: boolean, source: string }
 interface TimerState { current: Entry | null, last: Entry | null, longRunning: boolean, serverNow: string }
 
-const key = () => crypto.randomUUID()
+const key = newKey
 
 /** Global timer. Elapsed time is drawn from server timestamps (skew-corrected); the server is never pinged per second. */
 export function useTimer() {

@@ -12,7 +12,7 @@ hours against budget and calendar exports. One installation per operating compan
 cp .env.example .env            # fill APP_URL, BETTER_AUTH_SECRET, POSTGRES_PASSWORD
 cp compose.override.example.yaml compose.override.yaml   # local only: exposes 127.0.0.1:3000
 docker compose up -d --wait
-docker compose exec app node dist/bootstrap.mjs          # prints a one-hour link to create the first admin
+docker compose exec app whitespring-bootstrap          # prints a one-hour link to create the first admin
 ```
 
 Open the printed link, create the administrator, sign in, then invite people from **Configuració → Persones**.

@@ -366,6 +366,8 @@
     "s2d": "Accés per invitació. Sense registre públic ni contrasenyes per defecte.",
     "s3t": "Treballa",
     "s3d": "Planifica, inicia el temporitzador i segueix la desviació de cada projecte.",
-    "footer": "Operacions per a empreses de serveis, al teu servidor."
+    "footer": "Operacions per a empreses de serveis, al teu servidor.",
+    "hoursAlt": "Resum d'hores d'un projecte: hores tancades, en curs, pressupostades, consum i desviació.",
+    "liveBadge": "Captura real de l’app"
   }
 }

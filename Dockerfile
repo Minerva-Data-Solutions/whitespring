@@ -18,7 +18,9 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/server/database/migrations ./migrations
-RUN mkdir -p /data/files && chown node:node /data/files
+RUN mkdir -p /data/files && chown node:node /data/files \
+ && printf '#!/bin/sh\nexec node /app/dist/bootstrap.mjs "$@"\n' > /usr/local/bin/whitespring-bootstrap \
+ && chmod 755 /usr/local/bin/whitespring-bootstrap
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

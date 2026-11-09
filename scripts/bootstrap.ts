@@ -1,5 +1,6 @@
 // First-admin bootstrap. Prints a one-hour, single-use admin invitation link; refuses once an admin exists.
-// Usage: node dist/bootstrap.mjs [--email=admin@example.com] [--replace]
+// Usage (in the image, any folder): whitespring-bootstrap [--email=admin@example.com] [--replace]
+// Same as: node /app/dist/bootstrap.mjs …
 // With --email the link only accepts that address; the password is always chosen by the person in the browser.
 import { closeDb } from '../server/database'
 import { createBootstrapInvitation } from '../server/services/invitations'

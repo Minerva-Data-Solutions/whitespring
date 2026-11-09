@@ -30,11 +30,11 @@ External telemetry is off (Nuxt and Better Auth). No outbound service is require
 ```bash
 cp .env.example .env    # fill in the three required values
 docker compose up -d --wait
-docker compose exec app node dist/bootstrap.mjs
+docker compose exec app whitespring-bootstrap
 ```
 
 `bootstrap` prints a link valid for one hour that creates the **first administrator**. It refuses to run once an
-administrator exists. If the link expired: `node dist/bootstrap.mjs --replace`. There is no default password.
+administrator exists. If the link expired: `whitespring-bootstrap --replace`. There is no default password.
 
 Without SMTP (v0.1.0 has no email sending) invitations are delivered by copying the link shown once to the admin.
 
@@ -47,7 +47,7 @@ Without SMTP (v0.1.0 has no email sending) invitations are delivered by copying 
    change it**: it renames volumes, and a renamed volume looks like an empty database.
 4. **Domains**: add the domain on service `app`, port `3000`, HTTPS with Let's Encrypt. Dokploy injects the Traefik
    labels at deploy time. Point the DNS A record at the server first.
-5. Deploy. Then open the Dokploy terminal on the `app` container and run `node dist/bootstrap.mjs`.
+5. Deploy. Then open the Dokploy terminal on the `app` container and run `whitespring-bootstrap`.
 6. Health: `GET /health` (process alive) and `GET /ready` (database reachable and all bundled migrations applied;
    503 otherwise, no details).
 

@@ -73,12 +73,21 @@ const steps = [1, 2, 3].map(n => ({ title: `landing.s${n}t`, body: `landing.s${n
       </section>
 
       <!-- Product preview: real screenshots of the app (fictional demo data, scripts/demo-seed.ts), light and dark. -->
-      <section class="px-4 pb-24">
-        <figure class="mx-auto max-w-6xl rounded-[1.25rem] border border-base-300 bg-base-300/40 p-2 sm:p-3">
+      <section class="px-4 pb-32">
+        <figure class="relative mx-auto max-w-6xl rounded-[1.25rem] border border-base-300 bg-base-300/40 p-2 sm:p-3">
+          <figcaption class="sr-only">{{ t('landing.mockAlt') }}</figcaption>
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="/landing/app-planning-dark.png">
-            <img src="/landing/app-planning-light.png" width="2880" height="1800" :alt="t('landing.mockAlt')" class="block h-auto w-full rounded-2xl border border-base-300" fetchpriority="high">
+            <img src="/landing/app-planning-light.png" width="2880" height="1640" alt="" class="block h-auto w-full rounded-2xl border border-base-300" fetchpriority="high">
           </picture>
+          <!-- second real capture floating over the first: a project's hours against its budget -->
+          <picture class="absolute -bottom-14 -right-3 hidden w-[44%] md:block lg:-right-8">
+            <source media="(prefers-color-scheme: dark)" srcset="/landing/app-hours-dark.png">
+            <img src="/landing/app-hours-light.png" width="1720" height="656" :alt="t('landing.hoursAlt')" loading="lazy" class="block h-auto w-full rounded-xl border border-base-300 shadow-[0_24px_60px_-20px_rgba(52,47,43,0.35)]">
+          </picture>
+          <span class="absolute -top-4 left-6 hidden items-center gap-2 rounded-full border border-base-300 bg-base-100 px-3 py-1.5 text-xs font-medium shadow-sm md:inline-flex">
+            <span class="size-2 rounded-full bg-accent" aria-hidden="true" />{{ t('landing.liveBadge') }}
+          </span>
         </figure>
       </section>
 

@@ -64,7 +64,7 @@ Comandes (detall a [README.md](README.md)):
 | Desenvolupament (llegeix `.env`) | `bun run dev` |
 | Nova migració des de l'esquema | `bun run db:generate` |
 | Aplicar migracions | `bun run db:migrate` |
-| Primer admin (enllaç d'1 h) | `bun run bootstrap` · a la imatge: `node dist/bootstrap.mjs` |
+| Primer admin (enllaç d'1 h) | `bun run bootstrap` · a la imatge: `whitespring-bootstrap` |
 | Instal·lació completa | `docker compose up -d --wait` |
 
 Restriccions que Drizzle no expressa (`EXCLUDE`, FK compostes amb `SET NULL (col)`) van a `server/database/migrations/0001_constraints.sql` o a una migració `--custom` nova.

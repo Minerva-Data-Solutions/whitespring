@@ -43,13 +43,13 @@ async function setStatus(task: { id: string, version: number }, status: string) 
 }
 
 const paste = ref('')
-const pasteKey = ref(crypto.randomUUID())
+const pasteKey = ref(newKey())
 const pasteLines = computed(() => taskTitlesFromLines(paste.value))
 async function createFromPaste() {
   try {
     await $fetch(`/api/v1/projects/${id}/tasks/bulk`, { method: 'POST', body: { lines: paste.value.split('\n') }, headers: { 'Idempotency-Key': pasteKey.value } })
     paste.value = ''
-    pasteKey.value = crypto.randomUUID()
+    pasteKey.value = newKey()
     await refreshTasks()
   }
   catch (e) { toasts.error(e) }
