@@ -13,7 +13,8 @@
     "planning": "Planificació",
     "time": "Temps",
     "settings": "Configuració",
-    "signOut": "Tanca la sessió"
+    "signOut": "Tanca la sessió",
+    "finance": "Resum econòmic"
   },
   "common": {
     "save": "Desa",
@@ -452,5 +453,33 @@
     "empty": "Cap cost directe.",
     "withdraw": "Retira",
     "amount": "Import"
+  },
+  "finance": {
+    "title": "Resum econòmic",
+    "tab": "Economia",
+    "overviewHelp": "Projectes d'empresa que veus. Imports nets d'impostos; els totals se sumen per moneda, sense conversió. El marge és una estimació operativa, no comptabilitat.",
+    "agreed": "Import acordat",
+    "operatingCost": "Cost operatiu",
+    "known": "conegut",
+    "labour": "Treball",
+    "direct": "Directes",
+    "margin": "Marge estimat",
+    "estimate": "Estimació operativa, no comptabilitat.",
+    "marginIncomplete": "Calculat només amb el cost conegut: el real serà més baix.",
+    "effectiveRate": "Tarifa efectiva",
+    "generalRate": "Hores valorades amb tarifa general",
+    "open": "En curs",
+    "openNote": "una sessió oberta, no comptada fins que es tanqui | {n} sessions obertes, no comptades fins que es tanquin",
+    "incomplete": "Cost incomplet: una sessió ({hours}) sense valorar. | Cost incomplet: {n} sessions ({hours}) sense valorar.",
+    "reason": {
+      "no_rate": "Sense tarifa per a la persona ni general",
+      "currency_mismatch": "Tarifa en una altra moneda",
+      "personal": "Activitat d'àrea personal"
+    },
+    "note": "Cost per sessió amb la tarifa vigent el dia d'inici. Sense dades, «desconegut», mai 0.",
+    "completeLabel": "Complet",
+    "incompleteLabel": "Incomplet",
+    "someIncomplete": "Algun projecte té cost incomplet.",
+    "unknownAmounts": "Un projecte sense import acordat. | {n} projectes sense import acordat."
   }
 }

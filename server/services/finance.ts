@@ -1,0 +1,121 @@
+// Operating economics summary (v0.3.0, P12–P15). Honest numbers: unknown costs are reported as unknown with a reason
+// (never 0), open sessions are provisional and stay out, no division by zero, margin is labelled an estimate.
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { getDb } from '../database'
+import { budgetRevisions, costRates, directCosts, projects, tasks, timeEntries, workAreas } from '../database/schema'
+import { fromCents, toCents } from '../../shared/utils/money'
+import type { Actor } from './access/actor'
+import { projectVisible } from './access/scope'
+import { notFound } from './errors'
+import { requireFinance, sessionsQuery, toSession, valueSession } from './rates'
+import { getSettings } from './settings'
+
+export interface ProjectFinance {
+  id: string
+  name: string
+  currency: string
+  personal: boolean
+  agreedAmount: string | null
+  initialAgreedAmount: string | null
+  closedSeconds: number
+  openSessions: number
+  labour: { cost: string, valuedSeconds: number, generalRateSeconds: number, unknown: { sessions: number, seconds: number, reasons: Record<string, number> } }
+  directCosts: string
+  /** Labour + direct costs that are known. With `complete: false` some labour is missing: treat as a lower bound. */
+  operatingCost: string
+  complete: boolean
+  /** Agreed amount − known operating cost. Null when the agreed amount is unknown. An estimate, not accounting. */
+  margin: string | null
+  /** Agreed amount / closed hours; null without amount or without closed hours. */
+  effectiveHourlyRate: string | null
+}
+
+async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
+  if (!projectIds.length) return []
+  const db = getDb()
+  const [{ timezone }, rates, rows, sessions, open, costs, budgets] = await Promise.all([
+    getSettings(db),
+    db.select().from(costRates),
+    db.select({ id: projects.id, name: projects.name, currency: projects.currency, areaKind: workAreas.kind }).from(projects)
+      .innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(inArray(projects.id, projectIds)).orderBy(asc(projects.name)),
+    sessionsQuery(db).where(and(inArray(tasks.projectId, projectIds), isNotNull(timeEntries.endedAt))),
+    db.select({ projectId: tasks.projectId, n: sql<number>`count(*)::int` }).from(timeEntries).innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+      .where(and(inArray(tasks.projectId, projectIds), isNull(timeEntries.endedAt))).groupBy(tasks.projectId),
+    db.select({ projectId: directCosts.projectId, amount: directCosts.amount }).from(directCosts)
+      .where(and(inArray(directCosts.projectId, projectIds), isNull(directCosts.deletedAt))),
+    db.select({ projectId: budgetRevisions.projectId, revision: budgetRevisions.revision, agreedAmount: budgetRevisions.agreedAmount })
+      .from(budgetRevisions).where(inArray(budgetRevisions.projectId, projectIds)).orderBy(asc(budgetRevisions.revision)),
+  ])
+  const valued = sessions.map(toSession(timezone))
+
+  return rows.map((p) => {
+    let labour = 0n
+    let closedSeconds = 0
+    let valuedSeconds = 0
+    let generalRateSeconds = 0
+    const unknown = { sessions: 0, seconds: 0, reasons: {} as Record<string, number> }
+    for (const s of valued.filter(x => x.projectId === p.id)) {
+      closedSeconds += s.seconds ?? 0
+      const v = valueSession(s, rates)
+      if (v.cents == null) {
+        unknown.sessions++
+        unknown.seconds += s.seconds ?? 0
+        unknown.reasons[v.reason] = (unknown.reasons[v.reason] ?? 0) + 1
+        continue
+      }
+      labour += v.cents
+      valuedSeconds += s.seconds ?? 0
+      if (v.general) generalRateSeconds += s.seconds ?? 0
+    }
+    const direct = costs.filter(c => c.projectId === p.id).reduce((sum, c) => sum + toCents(c.amount), 0n)
+    const revs = budgets.filter(b => b.projectId === p.id)
+    const agreed = revs.at(-1)?.agreedAmount ?? null
+    const operating = labour + direct
+    const effective = agreed != null && closedSeconds > 0 ? (toCents(agreed) * 3600n * 2n + BigInt(closedSeconds)) / (BigInt(closedSeconds) * 2n) : null
+    return {
+      id: p.id, name: p.name, currency: p.currency, personal: p.areaKind === 'personal',
+      agreedAmount: agreed, initialAgreedAmount: revs[0]?.agreedAmount ?? null,
+      closedSeconds, openSessions: open.find(o => o.projectId === p.id)?.n ?? 0,
+      labour: { cost: fromCents(labour), valuedSeconds, generalRateSeconds, unknown },
+      directCosts: fromCents(direct),
+      operatingCost: fromCents(operating),
+      complete: unknown.sessions === 0,
+      margin: agreed == null ? null : fromCents(toCents(agreed) - operating),
+      effectiveHourlyRate: effective == null ? null : fromCents(effective),
+    }
+  })
+}
+
+/** Finance summary of one visible project. Finance permission required; visibility still applies (404). */
+export async function projectFinance(actor: Actor, projectId: string) {
+  requireFinance(actor)
+  const [p] = await getDb().select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(actor)))
+  if (!p) notFound()
+  return (await summarise([projectId]))[0]!
+}
+
+/** Every visible business project, plus totals per currency (no conversion). */
+export async function financeOverview(actor: Actor) {
+  requireFinance(actor)
+  const ids = (await getDb().select({ id: projects.id }).from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId))
+    .where(and(projectVisible(actor), eq(workAreas.kind, 'business')))).map(r => r.id)
+  const list = await summarise(ids)
+  const byCurrency = new Map<string, { agreed: bigint, cost: bigint, margin: bigint, complete: boolean, unknownAmounts: number }>()
+  for (const p of list) {
+    const t = byCurrency.get(p.currency) ?? { agreed: 0n, cost: 0n, margin: 0n, complete: true, unknownAmounts: 0 }
+    if (p.agreedAmount == null) t.unknownAmounts++
+    else {
+      t.agreed += toCents(p.agreedAmount)
+      t.margin += toCents(p.margin!)
+    }
+    t.cost += toCents(p.operatingCost)
+    t.complete &&= p.complete
+    byCurrency.set(p.currency, t)
+  }
+  return {
+    projects: list,
+    totals: [...byCurrency].map(([currency, t]) => ({
+      currency, agreedAmount: fromCents(t.agreed), operatingCost: fromCents(t.cost), margin: fromCents(t.margin), complete: t.complete, unknownAmounts: t.unknownAmounts,
+    })),
+  }
+}

@@ -20,9 +20,9 @@ export type SessionValue =
   | { cents: bigint, currency: string, general: boolean, rateId: string }
   | { cents: null, reason: 'no_rate' | 'currency_mismatch' | 'personal' | 'open' }
 
-interface Session { id: string, userId: string, seconds: number | null, date: string, currency: string, personal: boolean }
+export interface Session { id: string, projectId: string, userId: string, seconds: number | null, date: string, currency: string, personal: boolean }
 
-function requireFinance(actor: Actor) {
+export function requireFinance(actor: Actor) {
   if (!actor.canViewFinance) fail(403, 'finance_forbidden')
 }
 
@@ -41,16 +41,16 @@ export function valueSession(s: Session, rates: (RateFields & { id: string })[])
 
 const sessionColumns = {
   id: timeEntries.id, userId: timeEntries.userId, seconds: timeEntries.durationSeconds, startedAt: timeEntries.startedAt,
-  currency: projects.currency, areaKind: workAreas.kind,
+  currency: projects.currency, areaKind: workAreas.kind, projectId: tasks.projectId,
 }
-function sessionsQuery(db: DbOrTx) {
+export function sessionsQuery(db: DbOrTx) {
   return db.select(sessionColumns).from(timeEntries)
     .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(workAreas, eq(workAreas.id, projects.areaId))
 }
-const toSession = (tz: string) => (r: Awaited<ReturnType<ReturnType<typeof sessionsQuery>['where']>>[number]): Session => ({
-  id: r.id, userId: r.userId, seconds: r.seconds, date: civilDate(tz, r.startedAt), currency: r.currency, personal: r.areaKind === 'personal',
+export const toSession = (tz: string) => (r: Awaited<ReturnType<ReturnType<typeof sessionsQuery>['where']>>[number]): Session => ({
+  id: r.id, projectId: r.projectId, userId: r.userId, seconds: r.seconds, date: civilDate(tz, r.startedAt), currency: r.currency, personal: r.areaKind === 'personal',
 })
 
 /** Values of the given sessions under the current rates (used by summaries and tests). */

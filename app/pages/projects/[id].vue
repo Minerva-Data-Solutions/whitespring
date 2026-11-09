@@ -14,7 +14,11 @@ const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? []
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
-const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'summary' | 'details'>('project.tab', 'tasks')
+const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'summary' | 'finance' | 'details'>('project.tab', 'tasks')
+type ProjectTab = 'tasks' | 'board' | 'milestones' | 'summary' | 'finance' | 'details'
+const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'details'])
+watch(tab, (v) => { if (!tabs.value.includes(v)) tab.value = 'tasks' }, { immediate: true })
+const { data: finance, refresh: refreshFinance } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const statuses = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
 const showClosed = usePersistedRef('project.showClosed', false)
 const visibleTasks = computed(() => (tasks.value ?? []).filter(x => showClosed.value || (x.status !== 'done' && x.status !== 'cancelled')))
@@ -104,7 +108,7 @@ async function saveDetails() {
   await Promise.all([refresh(), refreshSummary()])
 }
 
-const reloadAll = () => Promise.all([refresh(), refreshSummary()])
+const reloadAll = () => Promise.all([refresh(), refreshSummary(), ...(me.value?.canViewFinance ? [refreshFinance()] : [])])
 
 const newMember = ref('')
 async function setMember(userId: string, member: boolean) {
@@ -129,8 +133,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
     </div>
 
     <div role="tablist" class="tabs tabs-border">
-      <button v-for="k in (['tasks', 'board', 'milestones', 'summary', 'details'] as const)" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" @click="tab = k">
-        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), summary: t('projects.summary'), details: t('common.edit') }[k] }}
+      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" @click="tab = k">
+        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
       </button>
     </div>
 
@@ -251,6 +255,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
     </section>
 
     <!-- Details -->
+    <FinanceSummary v-else-if="tab === 'finance' && finance" :f="finance" />
+
     <div v-else-if="tab === 'details'" class="grid gap-4 lg:grid-cols-2">
       <form class="card bg-base-100 border border-base-300" @submit.prevent="saveDetails">
         <div class="card-body p-4 grid sm:grid-cols-2 gap-2">

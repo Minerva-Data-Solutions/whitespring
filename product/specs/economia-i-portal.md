@@ -26,6 +26,7 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-2): tota creació o correcció es compara amb les sessions tancades afectades. Si alguna canvia de valor (també de «sense valorar» a valorada), és una correcció retroactiva: 409 `retroactive_reason_required` amb l'impacte fins que s'envia un motiu; el motiu i l'impacte queden a l'auditoria. `POST /cost-rates/impact` en fa la previsualització.
 - INICIAL (OR-2): l'activitat d'àrees personals no es valora mai ni compta a cap impacte (no se'n revela l'existència). Els agents no tenen tarifa.
 - INICIAL (OR-2): els costos directes no s'esborren: es retiren (`deleted_at`, auditat) i deixen de sumar. Un projecte amb costos directes no pot canviar de moneda. Imports en cèntims enters (`shared/utils/money.ts`), arrodoniment a l'alça a partir de mig cèntim.
+- INICIAL (OR-3): el cost operatiu és treball valorat + costos directes coneguts; amb sessions sense valorar el resum diu «incomplet», en dona el motiu i el nombre, i el marge es calcula amb la part coneguda, etiquetat com a límit superior. La tarifa efectiva divideix l'import vigent per totes les hores tancades (també les no valorades). El resum general només inclou projectes d'àrees d'empresa i suma per moneda, sense conversió. Tenir permís d'imports no obre cap projecte: la visibilitat continua aplicant (404).
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -147,7 +148,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-2
 - **Done means:** el resum distingeix complet / incomplet, tarifa general, tancat / obert, i cap usuari sense permís hi accedeix per cap via.
 - **Checklist:**
-  - [ ] P12–P15
+  - [x] P12–P15
 
 ### OR-4 — Accés de client
 

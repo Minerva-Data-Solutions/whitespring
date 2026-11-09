@@ -73,6 +73,19 @@ const RateCreate = z.object({
   hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly,
   validTo: dateOnly.nullable().optional().meta({ description: 'Inclusive; omitted or null = open-ended' }),
 })
+const Money = z.string().regex(/^-?\d+\.\d{2}$/).meta({ description: 'Decimal string, 2 decimals' })
+const ProjectFinance = z.object({
+  id, name: z.string(), currency: z.string(), personal: z.boolean(),
+  agreedAmount: Money.nullable(), initialAgreedAmount: Money.nullable(),
+  closedSeconds: z.number().int(), openSessions: z.number().int().meta({ description: 'Running sessions: provisional, never costed' }),
+  labour: z.object({
+    cost: Money, valuedSeconds: z.number().int(), generalRateSeconds: z.number().int().meta({ description: 'Valued with the general rate' }),
+    unknown: z.object({ sessions: z.number().int(), seconds: z.number().int(), reasons: z.record(z.string(), z.number().int()).meta({ description: 'no_rate | currency_mismatch | personal' }) }),
+  }),
+  directCosts: Money, operatingCost: Money.meta({ description: 'Known labour + direct costs; a lower bound when complete=false' }),
+  complete: z.boolean(), margin: Money.nullable().meta({ description: 'Agreed − known operating cost (estimate); null without agreed amount' }),
+  effectiveHourlyRate: Money.nullable(),
+}).meta({ id: 'ProjectFinance' })
 const RatePatch = z.object({ hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly, validTo: dateOnly.nullable() }).partial()
 
 const Status = {
@@ -161,6 +174,8 @@ export const routes = {
   createRate: op({ method: 'post', path: '/cost-rates', tag: 'Economics', auth: 'any', idempotencyKey: true, summary: 'Open a rate period. An open-ended period closes the previous open one; if worked sessions change value a reason is required (retroactive correction, audited)', body: RateCreate.extend({ reason: z.string().trim().max(500).optional() }), response: Resource('CostRate'), errors: ['finance_forbidden', 'rate_overlap', 'retroactive_reason_required', 'invalid_user'] }),
   updateRate: op({ method: 'patch', path: '/cost-rates/{id}', tag: 'Economics', auth: 'any', summary: 'Correct a rate period (optimistic `version`); changing worked sessions needs a reason', params: P.id, body: RatePatch.extend({ version: z.number().int().positive(), reason: z.string().trim().max(500).optional() }), response: Resource('CostRate'), errors: ['finance_forbidden', 'stale', 'rate_overlap', 'retroactive_reason_required', 'invalid_interval'] }),
   rateImpact: op({ method: 'post', path: '/cost-rates/impact', tag: 'Economics', auth: 'any', summary: 'Preview which worked sessions and how much cost a rate change would alter (no write)', body: z.union([RateCreate, RatePatch.extend({ id })]), response: z.object({ sessions: z.number().int(), seconds: z.number().int(), before: z.record(z.string(), z.string()), after: z.record(z.string(), z.string()), unknownBefore: z.number().int(), unknownAfter: z.number().int() }).meta({ id: 'RateImpact' }), errors: ['finance_forbidden', 'rate_overlap'] }),
+  projectFinance: op({ method: 'get', path: '/projects/{id}/finance-summary', tag: 'Economics', auth: 'any', summary: 'Cost, margin and effective rate of a project; unknown costs reported with reasons, never 0', params: P.id, response: ProjectFinance, errors: ['finance_forbidden'] }),
+  financeOverview: op({ method: 'get', path: '/finance/summary', tag: 'Economics', auth: 'any', summary: 'Finance summary of every visible business project, with totals per currency (no conversion)', response: z.object({ projects: z.array(ProjectFinance), totals: z.array(z.object({ currency: z.string(), agreedAmount: Money, operatingCost: Money, margin: Money, complete: z.boolean(), unknownAmounts: z.number().int() })) }), errors: ['finance_forbidden'] }),
   listDirectCosts: op({ method: 'get', path: '/projects/{id}/direct-costs', tag: 'Economics', auth: 'any', summary: 'Direct costs of a project', params: P.id, response: List('DirectCost'), errors: ['finance_forbidden'] }),
   addDirectCost: op({ method: 'post', path: '/projects/{id}/direct-costs', tag: 'Economics', auth: 'any', idempotencyKey: true, summary: 'Add a direct cost in the project currency (audited)', params: P.id, body: z.object({ description: text(300), amount: money, currency: z.string().regex(/^[A-Z]{3}$/), incurredOn: dateOnly }), response: Resource('DirectCost'), errors: ['finance_forbidden', 'currency_mismatch'] }),
   deleteDirectCost: op({ method: 'delete', path: '/projects/{id}/direct-costs/{costId}', tag: 'Economics', auth: 'any', summary: 'Withdraw a mistaken direct cost (kept for audit, excluded from sums)', params: z.object({ id, costId: id }), response: Ok, errors: ['finance_forbidden'] }),

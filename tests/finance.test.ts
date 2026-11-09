@@ -239,3 +239,91 @@ describe('OR-2 cost rates and direct costs', () => {
     expect((await resolveSessionCosts([e.id])).get(e.id)).toMatchObject({ cents: null, reason: 'personal' })
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------------
+// OR-3 finance summary (P12–P15)
+import { financeOverview, projectFinance } from '../server/services/finance'
+import { projectsCsv } from '../server/services/exports'
+import { startTimer } from '../server/services/time'
+
+describe('OR-3 finance summary', () => {
+  async function worked(actor: Awaited<ReturnType<typeof makeUser>>, taskId: string, isoStart: string, hours: number) {
+    const start = new Date(isoStart)
+    return createEntry(actor, { taskId, startedAt: start, endedAt: new Date(start.getTime() + hours * 3600_000) })
+  }
+
+  it('P12 + P14 complete case: labour at personal and general rates, direct costs, margin and effective rate', async () => {
+    const { admin, ana, project } = await setup() // agreed 1000.00 EUR, 10 h budget
+    await createRate(admin, { userId: admin.userId, hourlyAmount: '50.00', currency: 'EUR', validFrom: '2026-01-01' })
+    await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
+    const task = await createTask(admin, project.id, { title: 'Build' })
+    await worked(admin, task.id, '2026-10-05T08:00:00Z', 4) // 200.00
+    await worked(ana, task.id, '2026-10-05T08:00:00Z', 2) // general: 60.00
+    await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-10-06' })
+
+    const f = await projectFinance(admin, project.id)
+    expect(f).toMatchObject({
+      currency: 'EUR',
+      agreedAmount: '1000.00', initialAgreedAmount: '1000.00',
+      closedSeconds: 6 * 3600,
+      labour: { cost: '260.00', valuedSeconds: 6 * 3600, generalRateSeconds: 2 * 3600, unknown: { sessions: 0, seconds: 0, reasons: {} } },
+      directCosts: '40.00',
+      operatingCost: '300.00',
+      complete: true,
+      margin: '700.00',
+      effectiveHourlyRate: '166.67', // 1000 / 6 h
+      openSessions: 0,
+    })
+  })
+
+  it('P12 incomplete case: unknown sessions are reported with reasons, never as 0; P13 open sessions stay out', async () => {
+    const { admin, ana, project } = await setup()
+    await createRate(admin, { userId: ana.userId, hourlyAmount: '20.00', currency: 'USD', validFrom: '2026-01-01' })
+    const task = await createTask(admin, project.id, { title: 'Build' })
+    await worked(admin, task.id, '2026-10-05T08:00:00Z', 1) // no rate at all
+    await worked(ana, task.id, '2026-10-05T08:00:00Z', 1) // USD rate on an EUR project
+    await startTimer(ana, task.id) // open: provisional, not costed
+
+    const f = await projectFinance(admin, project.id)
+    expect(f.complete).toBe(false)
+    expect(f.labour).toMatchObject({ cost: '0.00', valuedSeconds: 0, unknown: { sessions: 2, seconds: 7200, reasons: { no_rate: 1, currency_mismatch: 1 } } })
+    expect(f.operatingCost).toBe('0.00') // known part only, flagged incomplete
+    expect(f.margin).toBe('1000.00') // agreed − known cost, flagged incomplete
+    expect(f.openSessions).toBe(1)
+    expect(f.closedSeconds).toBe(7200)
+  })
+
+  it('P14 unknown amount → margin and effective rate unknown; no hours → no effective rate, no division by zero', async () => {
+    const { admin, area } = await setup()
+    const noAmount = await createProject(admin, { areaId: area.id, name: 'Internal' })
+    const f = await projectFinance(admin, noAmount.id)
+    expect(f).toMatchObject({ agreedAmount: null, margin: null, effectiveHourlyRate: null, closedSeconds: 0, complete: true, operatingCost: '0.00' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Fresh', agreedAmount: '500.00' })
+    expect((await projectFinance(admin, p.id)).effectiveHourlyRate).toBeNull()
+  })
+
+  it('P15 nobody without the finance permission reaches costs, rates or margins by any route', async () => {
+    const { admin, ana, project } = await setup()
+    await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
+    await expectFail(projectFinance(ana, project.id), 403, 'finance_forbidden')
+    await expectFail(financeOverview(ana), 403, 'finance_forbidden')
+    const csv = await projectsCsv(ana)
+    expect(csv).not.toMatch(/agreed|cost|margin|rate|1000/i)
+    const outsider = await makeUser('member', 'Out')
+    await getDb().update(internalMemberships).set({ canViewFinance: true }).where(eq(internalMemberships.userId, outsider.userId))
+    await expectFail(projectFinance(await loadActor(outsider.userId), project.id), 404, 'not_found') // finance ≠ visibility
+  })
+
+  it('the overview lists visible business projects with totals per currency', async () => {
+    const { admin, area, project } = await setup()
+    const usd = await createProject(admin, { areaId: area.id, name: 'US client', currency: 'USD', agreedAmount: '200.00' })
+    const o = await financeOverview(admin)
+    expect(o.projects.map(p => p.name).sort()).toEqual(['US client', 'Web'])
+    expect(o.totals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'EUR', agreedAmount: '1000.00', operatingCost: '0.00', complete: true }),
+      expect.objectContaining({ currency: 'USD', agreedAmount: '200.00' }),
+    ]))
+    expect(o.projects.find(p => p.id === usd.id)!.margin).toBe('200.00')
+    void project
+  })
+})
