@@ -25,5 +25,6 @@ async function signOut() {
     <main id="main" class="flex-1 p-4 sm:p-6 max-w-5xl w-full mx-auto">
       <slot />
     </main>
+    <ToastStack />
   </div>
 </template>

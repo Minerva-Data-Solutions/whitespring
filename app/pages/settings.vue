@@ -219,6 +219,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
           <div class="flex flex-wrap gap-2">
             <a href="/api/v1/exports/planned-blocks.ics" class="btn btn-sm">{{ t('settings.downloadPlan') }}</a>
             <a href="/api/v1/exports/time-entries.ics" class="btn btn-sm">{{ t('settings.downloadTime') }}</a>
+            <a href="/api/v1/exports/data.json" class="btn btn-sm">{{ t('settings.downloadAll') }}</a>
           </div>
         </div>
       </div>

@@ -287,7 +287,7 @@
     "downloads": "Descàrregues",
     "downloadPlan": "Blocs planificats (.ics)",
     "downloadTime": "Sessions reals (.ics)",
-    "downloadsHelp": "Fitxers separats: la planificació i el temps real no es barregen.",
+    "downloadsHelp": "Fitxers separats: la planificació i el temps real no es barregen. L'exportació JSON conté tot el que pots veure, documentat i llegible sense Whitespring; els fitxers hi surten com a referència.",
     "integration": {
       "email": "Correu (SMTP)",
       "calendar": "Calendari",
@@ -298,7 +298,8 @@
       "not_configured": "No configurat."
     },
     "csv": "Exportacions CSV",
-    "api": "API"
+    "api": "API",
+    "downloadAll": "Totes les meves dades (JSON)"
   },
   "errors": {
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
@@ -351,7 +352,8 @@
     "file_too_large": "El fitxer supera els 50 MB.",
     "file_type_not_allowed": "Aquest tipus de fitxer no està permès (PDF, imatges, ofimàtica, ZIP o text).",
     "version_empty": "Una versió necessita un fitxer o una nota.",
-    "deliverable_archived": "El lliurable està arxivat."
+    "deliverable_archived": "El lliurable està arxivat.",
+    "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters)."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -594,5 +596,11 @@
     "send": "Envia",
     "internalHelp": "Només l'equip intern. Mai arriba al portal.",
     "clientHelp": "Conversa amb el client: el que s'hi escriu es veu al portal."
+  },
+  "errorPage": {
+    "notFound": "No s'ha trobat o no hi tens accés.",
+    "generic": "Alguna cosa no ha anat bé. Torna-ho a provar en una estona.",
+    "back": "Torna a l'inici",
+    "signIn": "Torna a entrar"
   }
 }

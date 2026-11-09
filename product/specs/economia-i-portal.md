@@ -36,6 +36,8 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-7): la pujada és `multipart/form-data` a `POST /deliverables/:id/versions` (part `file` opcional i `note` en Markdown); una versió necessita fitxer o nota. Tipus per contingut: PDF, PNG/JPEG/GIF/WebP, ZIP i ofimàtica (OOXML/ODF pel nom dins d'un ZIP), text UTF-8 sense bytes nuls; la resta → 400 `file_type_not_allowed`; > 50 MB → 413. Clau d'emmagatzematge aleatòria (32 hex) a `FILES_DIR/<2>/<clau>`; el nom original només és metadada. Descàrregues sempre `attachment`, `no-store` i CSP `sandbox`. El portal no exposa cap id de fitxer: es descarrega per id de versió publicada. La descripció del lliurable és interna; al portal només hi ha el títol i les versions publicades. Arxivar un lliurable el treu del portal.
 - Pendent (OR-7): una pujada sense `Content-Length` es llegeix sencera a memòria abans de comprovar la mida; per a fitxers grans o molts usuaris caldrà streaming amb límit.
 - INICIAL (OR-8): comentaris només sobre lliurables. Són només d'afegir: un disparador de BD refusa qualsevol `UPDATE`, així l'audiència (i el text) no canvien mai. Escriure al fil del client des de dins demana «Publicació»; el fil intern és obert a qui veu el projecte. El client comenta només lliurables no arxivats, amb alguna versió publicada, de projectes que veu; al portal veu els autors pel nom (mai per id) i si són de l'equip.
+- INICIAL (OR-9): `GET /api/v1/exports/data.json` es construeix només amb els serveis amb àmbit de les vistes (mai consultes pròpies a la BD, excepte les metadades dels fitxers dels lliurables visibles); inclou un text `about` que documenta unitats i relacions; els fitxers hi surten com a `storagePath` dins del volum + SHA-256 (els bytes viatgen amb la còpia del volum). Sense tokens, contrasenyes, invitacions, sessions ni auditoria. Si una part falla, falla tota l'exportació (mai una exportació incompleta en silenci). Els usuaris de client no poden exportar.
+- INICIAL (OR-9): una prova garanteix que tot `data.code` que el servidor pot retornar té missatge en català; la sessió caducada o l'accés revocat porten a l'inici de sessió; pàgina d'error pròpia en català sense detalls interns; el portal mostra avisos.
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -211,7 +213,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-3, OR-8
 - **Done means:** l'exportació es llegeix sense l'app i cap error del portal revela existència de recursos aliens.
 - **Checklist:**
-  - [ ] P21, P2
+  - [x] P21, P2
 
 ### OR-10 — Restauració en net i verificació del llançament
 

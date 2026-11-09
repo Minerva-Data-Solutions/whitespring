@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
 
 ### Added
 
+- Exportació portable (OR-9): `GET /api/v1/exports/data.json` amb tot el que l'actor veu, documentada i amb referències a fitxers (camí al volum i SHA-256); enllaç a Configuració → Calendari → Descàrregues.
 - Comentaris sobre lliurables (OR-8): fils «equip» i «client» separats, només d'afegir (disparador de BD), Markdown sanititzat al portal; `/api/v1/deliverables/:id/comments` i `/api/v1/portal/deliverables/:id/comments`.
 - Lliurables, versions i fitxers (OR-7): pujada multipart amb validació per contingut i límit de 50 MB, emmagatzematge privat a `FILES_DIR` amb clau generada i SHA-256, versions esborrany → publicada → retirada (auditades), descàrrega interna (`/api/v1/files/:id`) i del portal (`/api/v1/portal/deliverable-versions/:id/file`) sempre com a adjunt; pestanya Lliurables i secció al portal.
 - Actualitzacions per al client (OR-6): esborrany → publicada → retirada amb autor, data i auditoria (`/api/v1/projects/:id/updates`, `/api/v1/updates/:id/publish|withdraw`), Markdown renderitzat i sanititzat al servidor; pestanya Actualitzacions al projecte i secció al portal (`GET /api/v1/portal/projects/:id/updates`).
@@ -16,3 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
 - Revisions de pressupost (OR-1): `POST/GET /api/v1/projects/:id/budget-revisions` amb motiu obligatori, `version` i `Idempotency-Key`; historial a la fitxa del projecte; el resum d'hores afegeix la desviació respecte del pressupost inicial (`initialDeviationSeconds`, `revisions`).
 
 - [Economia i portal](../features/economia-i-portal.md): revisions de pressupost, tarifes per períodes, costos i resum econòmic; portal de client amb actualitzacions, lliurables versionats i comentaris; exportació portable i restauració en net.
+
+### Fixed
+
+- Sessió caducada o accés revocat: la UI torna a l'inici de sessió en lloc de quedar-se amb errors.
+- Pàgina d'error pròpia en català; el portal ara mostra avisos d'error.
+- Tots els codis d'error tenen missatge en català (comprovat per prova).
