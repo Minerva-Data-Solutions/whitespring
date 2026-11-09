@@ -1,0 +1,57 @@
+---
+description: Design auth and billing as one coherent, server-backed system.
+alwaysApply: false
+---
+# Auth And Billing Architecture
+
+When implementing authentication or billing, prefer a single coherent architecture over ad hoc flows. In this repo, `apps/web` is the reference implementation, but new work can adapt the same principles to different products and stacks.
+
+- Keep one server-owned auth entrypoint. Auth configuration should live in one shared module and be reused everywhere instead of being recreated in routes, middleware, or components.
+- Keep one shared client auth instance. Frontend code should import the shared client rather than creating local clients with drifting configuration.
+- Mirror server user fields on the client. If auth stores additional fields like `role`, `organizationId`, `locale`, plan, or tenant context, expose and type them consistently across server validation, client session access, and persistence layers.
+- Always enforce authorization on the server. Client middleware is only for UX and navigation; protected API routes must validate the session server-side and re-fetch the canonical user record before performing work.
+- Prefer organization-aware or tenant-aware auth models when billing, permissions, or shared resources depend on a workspace, team, or organization.
+- Create users through the auth provider first, then enrich the user record with app-specific fields such as role, organization, locale, trial state, or billing identifiers.
+- Keep auth secrets, base URLs, webhook secrets, and billing API keys in runtime config with environment-variable fallbacks. Public client values should be separated from server-only secrets.
+- Treat billing as an entitlement system, not just a payment button. A successful checkout should update the app's source of truth for plan access, limits, and subscription status.
+- Prefer a billing integration that persists subscription state and supports webhook-driven access changes. Grant and revoke handlers should update internal entitlements immediately.
+- Pass enough metadata during checkout to reconcile billing events back to the correct internal entity, usually a user, organization, or workspace.
+- Keep product-to-plan mapping in a dedicated service so business limits and feature access are not scattered across UI code, webhooks, and API handlers.
+- Store plan limits and usage in first-class application data structures. UI pages should read those values from server endpoints rather than infer them from payment-provider state.
+- Gate billing management actions to the correct authorization level, such as owner or admin, and avoid exposing upgrade or portal flows to users who cannot manage billing.
+- Provide a stable auth route surface for sign-in, sign-out, session lookup, and provider callbacks so the rest of the app integrates against one consistent interface.
+- Keep the database ready for auth and billing state. Auth tables, user extension fields, customer identifiers, subscription records, and plan metadata should all have explicit storage.
+- Use the current `apps/web` Better Auth + Creem setup as the default reference in this repo when there is no strong reason to diverge.
+
+## Recommended Shape
+
+- Server auth module: singleton auth instance, adapter, providers/plugins, additional user fields, shared env loading.
+- Client auth module: one exported client, mirrored user fields, billing client/plugin integration if needed.
+- Server validation utilities: `validateUser`, role checks, tenant checks, and reusable authorization helpers.
+- Auth route handler: one catch-all endpoint or equivalent framework-native entrypoint wired to the auth instance.
+- Billing service layer: product mapping, entitlement updates, plan-limit application, revoke-to-free behavior.
+- Billing UI: checkout and portal actions call the shared auth or billing client and redirect from returned URLs.
+
+```ts
+const auth = betterAuth({
+    secret,
+    url,
+    database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification } }),
+    plugins: [
+        creem({
+            apiKey,
+            webhookSecret,
+            persistSubscriptions: true,
+            defaultSuccessUrl: "/settings/billing",
+            onGrantAccess: async (ctx) => {
+                await applyEntitlements(ctx.metadata, ctx.product?.id)
+            },
+            onRevokeAccess: async (ctx) => {
+                await revokeEntitlements(ctx.metadata)
+            },
+        }),
+    ],
+})
+```
+
+Avoid duplicate auth clients, auth decisions made only in the frontend, billing logic scattered across components, or payment-provider state being treated as the only entitlement source of truth.

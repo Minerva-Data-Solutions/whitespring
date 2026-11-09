@@ -1,0 +1,9 @@
+node_modules
+.output
+.nuxt
+.data
+dist
+.env
+compose.override.yaml
+*.log
+.DS_Store

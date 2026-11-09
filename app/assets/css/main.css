@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@plugin "daisyui" {
+  themes: false;
+}
+
+/*
+ * Whitespring default look: calm, editorial-technical. Warm stone neutrals, graphite ink, one restrained action
+ * colour (configurable per installation via Settings → primary colour) and a coral accent used sparingly.
+ * Soft borders instead of shadows; no added tracking.
+ */
+@plugin "daisyui/theme" {
+  name: "whitespring";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #fbf8f2;
+  --color-base-200: #f2ece0;
+  --color-base-300: #e3dbcb;
+  --color-base-content: #342f2b;
+  --color-primary: #4d5575;
+  --color-primary-content: #f8f5ef;
+  --color-secondary: #6b6259;
+  --color-secondary-content: #f8f5ef;
+  --color-accent: #e56343;
+  --color-accent-content: #342f2b;
+  --color-neutral: #342f2b;
+  --color-neutral-content: #f2ece0;
+  --color-info: #5b7a99;
+  --color-info-content: #f8f5ef;
+  --color-success: #4f7a5a;
+  --color-success-content: #f8f5ef;
+  --color-warning: #c98a2b;
+  --color-warning-content: #2b241c;
+  --color-error: #b8483a;
+  --color-error-content: #fbf8f2;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "whitespring-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #24211e;
+  --color-base-200: #1b1917;
+  --color-base-300: #37322d;
+  --color-base-content: #ede6d9;
+  --color-primary: #8f98bd;
+  --color-primary-content: #1b1917;
+  --color-secondary: #a89e92;
+  --color-secondary-content: #1b1917;
+  --color-accent: #e56343;
+  --color-accent-content: #1b1917;
+  --color-neutral: #ede6d9;
+  --color-neutral-content: #1b1917;
+  --color-info: #8fa9c4;
+  --color-info-content: #1b1917;
+  --color-success: #87b08f;
+  --color-success-content: #1b1917;
+  --color-warning: #e0a94f;
+  --color-warning-content: #1b1917;
+  --color-error: #e07a6b;
+  --color-error-content: #1b1917;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Installation brand colour (Settings → primary colour) drives actions in light mode. Dark mode keeps a lighter tint for contrast. */
+:root:not([data-theme="whitespring-dark"]) {
+  --color-primary: var(--brand, #4d5575);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-primary: #8f98bd;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

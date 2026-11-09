@@ -1,0 +1,128 @@
+---
+description: Cybersecurity standards for the full Minerva Stack
+alwaysApply: true
+---
+
+# Cybersecurity Standards
+
+Follow these standards across the entire stack: Nuxt 4, Bun/Hono worker, FastAPI ML server, Drizzle ORM, PostgreSQL, Redis, Qdrant, RustFS (S3 object storage), BullMQ, and LangGraph agents. Align with GDPR, OWASP, NIST CSF, and secure cloud practices.
+
+## Data & Privacy (GDPR)
+
+- Minimize personal data collection; use pseudonymization where possible.
+- Never log raw PII (emails, names, document content). Use structured logs with IDs only.
+- Apply data retention policies; purge embeddings and chunks when documents are deleted.
+- For multi-tenant data: always scope queries by `workspaceId`; never return cross-tenant data.
+
+```typescript
+// ❌ BAD
+console.log('User:', user.email);
+
+// ✅ GOOD
+logger.info('User action', { userId: user.id, action: 'login' });
+```
+
+## OWASP Top 10
+
+- **Injection**: Use Drizzle parameterized queries; never string-concatenate SQL. Use Pydantic in FastAPI.
+- **Auth**: Use `better-auth` tokens; never store passwords in plaintext. Prefer bcrypt/argon2. Validate JWT/session on every protected route via `Depends()`.
+- **XSS**: Use Vue's built-in escaping. Sanitize any `v-html` content. Set `Content-Security-Policy` headers in `nuxt.config`.
+- **CSRF**: Use CSRF tokens for state-changing requests. Validate on the server side.
+- **Sensitive data**: Encrypt at rest. Use HTTPS in transit. Never log tokens, API keys, or object-storage credentials.
+- **SSRF**: Validate and allowlist URLs before passing to Puppeteer or any fetch call. Never proxy arbitrary user-supplied URLs.
+
+```python
+# ❌ BAD
+cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")
+
+# ✅ GOOD
+await conn.fetch("SELECT * FROM users WHERE id = $1", user_id)
+```
+
+## NIST Cybersecurity Framework
+
+- **Identify**: Document data flows (Postgres → Qdrant → object storage → Redis). Use Drizzle migrations for schema versioning.
+- **Protect**: Apply least privilege to DB users, object-storage buckets, and Redis ACLs. Rotate credentials regularly.
+- **Detect**: Log security-relevant events (auth failures, rate limits, agent errors) as structured JSON for audit trails.
+- **Respond**: Define error handling for auth failures, rate limits, and validation errors. Never expose stack traces to clients.
+- **Recover**: Implement backup for PostgreSQL. Use idempotent Drizzle migrations. Persist LangGraph checkpoints in Postgres for agent recovery.
+
+## Nuxt 4 / Vue (apps/web)
+
+- Use `useRuntimeConfig()` for all env vars; never use `import.meta.env` for secrets in client-side code.
+- Never expose secrets in client bundles; server-only vars go in `runtimeConfig.private`.
+- Use `useFetch` / `$fetch` with `credentials: 'include'` only when explicitly required.
+- Set security headers in `nuxt.config`: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`.
+- Use `httpOnly` and `secure` flags for all cookies.
+- Sanitize all `v-html` bindings (TipTap/Editor.js output) with DOMPurify before rendering.
+- Scope all Pinia stores: never put sensitive tokens or PII in persistent state.
+
+## Bun/Hono Worker (apps/worker)
+
+- Validate all incoming BullMQ job payloads before processing; reject jobs with missing or invalid fields.
+- Never log document content, embeddings, or user data in JSONL trace files.
+- Scope all agent runs by `userId` and `workspaceId`; enforce in every DB query within the archiver pipeline.
+- Rate-limit job submission at the queue level; reject jobs beyond per-workspace quotas.
+- Handle HITL pauses securely: store intermediate state in Postgres checkpoints, not in-memory.
+- Sanitize file paths and object-storage keys derived from user input; prevent path traversal.
+
+## FastAPI ML Server (apps/ml-server)
+
+- Authenticate every request with the `x-minervaly-api-key` header; reject missing or invalid keys with `401`.
+- Use Pydantic for all request/response models; reject unknown fields with `extra = 'forbid'`.
+- Set `openapi_url = None` in production.
+- Rate-limit all endpoints with `slowapi` or equivalent.
+- Validate and limit document sizes before passing to `docling`/OCR to prevent resource exhaustion.
+- Return minimal error details to clients; log full errors server-side only.
+
+```python
+# ❌ BAD - exposes internal error
+raise HTTPException(status_code=500, detail=str(e))
+
+# ✅ GOOD
+logger.error("Embedding failed", exc_info=True)
+raise HTTPException(status_code=500, detail="Internal server error")
+```
+
+## Drizzle ORM / PostgreSQL
+
+- Use prepared statements; Drizzle does this by default.
+- Apply row-level security or application-level `workspaceId` checks for all multi-tenant queries.
+- Use migrations; never alter schema directly in production.
+- Grant DB users only the minimum required privileges (no `SUPERUSER`).
+- Use `pg` connection pooling; set `max` connections and statement timeouts.
+
+## Redis (BullMQ / Pub-Sub)
+
+- Always use password authentication (`requirepass`); never expose Redis to public networks.
+- Use Redis ACLs to restrict BullMQ queues and pub/sub channels per service.
+- Never store sensitive data (tokens, PII) in queue job payloads; use opaque references (IDs).
+- Set `maxmemory` and eviction policies to prevent OOM crashes from queue buildup.
+
+## Qdrant (Vector DB)
+
+- Restrict Qdrant to the internal network; never expose gRPC/HTTP ports publicly.
+- Namespace collections by workspace; never query across collections belonging to different tenants.
+- Validate vector dimensions before upserting to prevent malformed data.
+
+## Object Storage (RustFS / S3)
+
+- Use per-workspace bucket policies; never grant public read access to document buckets.
+- Generate short-lived pre-signed URLs for client-facing file access; never expose permanent credentials.
+- Validate file types and sizes before uploading; reject unexpected MIME types.
+- Sanitize object keys derived from user input to prevent path traversal or overwrite attacks.
+
+## LangChain / LangGraph Agents
+
+- Validate and sanitize all user inputs before injecting into prompts; prevent prompt injection.
+- Never include raw document content in agent logs; reference by document ID only.
+- Store checkpoints in Postgres (`@langchain/langgraph-checkpoint-postgres`); never in Redis without TTL.
+- Set timeouts on all LLM calls; handle failures gracefully without leaking model details to users.
+- Scope memory retrieval strictly by `userId` and `workspaceId` in every agent node.
+
+## Secrets Management
+
+- Store all secrets (DB URLs, API keys, object-storage credentials, Redis passwords) in environment variables or a secrets vault.
+- Never commit `.env` files, credentials, or API keys to the repository.
+- Rotate credentials on a schedule; use IAM roles / managed identities in production cloud environments.
+- Use separate credentials for development, staging, and production environments.

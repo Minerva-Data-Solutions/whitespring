@@ -1,0 +1,56 @@
+---
+description: Project infrastructure standards for Docker-first development, Docker Compose-based testing, and Dokploy deployments.
+alwaysApply: true
+---
+
+# Project Infrastructure Rule
+
+This project is Docker-first.
+
+Always assume:
+
+- every service runs in Docker
+- every deployable app has a `Dockerfile`
+- local orchestration and test orchestration live in Docker Compose
+- test suites and test dependencies run inside containers, not as ad hoc host processes
+- deployment is done through Dokploy
+
+## Core Expectations
+
+- Build services with `Dockerfile`s.
+- Orchestrate app dependencies with `docker-compose.yaml`.
+- Keep databases, queues, storage, and test-only dependencies inside Compose services.
+- Prefer the same container topology in development, testing, and deployment.
+- Do not design workflows that depend on manually installed local infrastructure.
+
+## Development Model
+
+- The application code may run with Bun and Nuxt, but infrastructure is always containerized.
+- If a new service is introduced, define its container story from the start.
+- If a feature needs Redis, Postgres, RustFS (object storage), Qdrant, workers, or ML services, wire them through Docker Compose.
+- Keep persistent container data in mounted volumes when needed.
+- Use env files and runtime environment variables, never hardcoded secrets.
+
+## Testing Model
+
+- Test suites must be runnable with Docker Compose.
+- Test databases and supporting services must be isolated container services.
+- Avoid test setups that require developers to boot infra manually outside Compose.
+- Prefer deterministic container-based setups over machine-specific scripts.
+
+## Deployment Model
+
+- Deploy services as Docker images.
+- Assume Dokploy is the deployment platform for app and service containers.
+- Keep Dockerfiles production-ready.
+- Prefer infrastructure decisions that map cleanly to Dokploy service configuration.
+
+## Implementation Expectations
+
+When generating project infrastructure:
+
+- create or update `Dockerfile`s for deployable services
+- create or update `docker-compose.yaml` for local and testing orchestration
+- keep service dependencies explicit
+- keep environment configuration externalized
+- design with Dokploy deployment in mind from the beginning

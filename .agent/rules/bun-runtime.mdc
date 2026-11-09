@@ -1,0 +1,11 @@
+---
+description: Use Bun as the package manager and script runner for this repo
+alwaysApply: true
+---
+
+# Bun
+
+- Install dependencies with `bun install`, not `npm install` / `pnpm install`.
+- Run CLI tools with `bunx` (e.g. `bunx nuxi typecheck`, `bunx playwright test`), not `npx`.
+- Prefer `bun run <script>` for package.json scripts.
+- When proposing shell commands for this project, default to Bun unless a tool explicitly requires another runtime.

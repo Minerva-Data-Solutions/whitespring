@@ -1,0 +1,119 @@
+# Deployment
+
+Whitespring runs as three Compose services from one `compose.yaml`:
+
+| Service | Image | Role |
+|---|---|---|
+| `db` | `postgres:18.6-trixie` | Business data. Never published to the host or the internet. Volume `db_data` → `/var/lib/postgresql` (PG 18 layout). |
+| `migrate` | Whitespring image | One-shot: applies pending versioned migrations, then exits 0. Never seeds, never drops. |
+| `app` | Whitespring image | Nuxt/Nitro server on port 3000 (Node 26, non-root user `node`). Files volume `app_files` → `/data/files`. Starts only after `migrate` succeeds. |
+
+The same file works with plain `docker compose up` and as a Dokploy **Docker Compose** resource. It contains no
+Traefik labels, no `dokploy-network`, no `container_name` and no published DB port.
+
+## Configuration
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `APP_URL` | yes | Public origin users open, e.g. `https://ops.example.com`. Used for cookies (`Secure` when https), CSRF origin checks and invitation / feed links. |
+| `BETTER_AUTH_SECRET` | yes | 32+ random characters (`openssl rand -base64 32`). Rotating it signs everyone out. |
+| `POSTGRES_PASSWORD` | yes | Database password. |
+| `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
+| `WHITESPRING_IMAGE` | no | Use a prebuilt image tag instead of building on the server. |
+
+Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
+External telemetry is off (Nuxt and Better Auth). No outbound service is required.
+
+## First install
+
+```bash
+cp .env.example .env    # fill in the three required values
+docker compose up -d --wait
+docker compose exec app node dist/bootstrap.mjs
+```
+
+`bootstrap` prints a link valid for one hour that creates the **first administrator**. It refuses to run once an
+administrator exists. If the link expired: `node dist/bootstrap.mjs --replace`. There is no default password.
+
+Without SMTP (v0.1.0 has no email sending) invitations are delivered by copying the link shown once to the admin.
+
+## Dokploy
+
+1. Create a project → **Compose** service → source: this repository, compose path `./compose.yaml`.
+2. **Environment**: set `APP_URL`, `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`. Dokploy writes them to `.env` next to the
+   compose file; `compose.yaml` reads them with `${VAR}`.
+3. **Advanced → Isolated Deployments: on.** Decide the *isolated volumes* option **before the first deploy and never
+   change it**: it renames volumes, and a renamed volume looks like an empty database.
+4. **Domains**: add the domain on service `app`, port `3000`, HTTPS with Let's Encrypt. Dokploy injects the Traefik
+   labels at deploy time. Point the DNS A record at the server first.
+5. Deploy. Then open the Dokploy terminal on the `app` container and run `node dist/bootstrap.mjs`.
+6. Health: `GET /health` (process alive) and `GET /ready` (database reachable and all bundled migrations applied;
+   503 otherwise, no details).
+
+Dokploy builds the image on the server (`up -d --build`). On small servers, build in CI instead and set `WHITESPRING_IMAGE`.
+
+Not verified yet against a real Dokploy server: whether Dokploy encrypts stored environment variables (treat Dokploy
+access as access to the secrets), and the exact behaviour of the volume-backup “turn off container” option.
+
+## Deploys, failed migrations and rollback
+
+Every deploy is `docker compose up -d`: `migrate` runs again (a no-op when nothing is pending), then `app` is recreated.
+There is **a short outage on each deploy** (no rolling update for Compose).
+
+**Verified behaviour (2026-11-09):** if `migrate` fails during a deploy that changes `app`, Compose removes the old
+`app` container and leaves the new one in `Created`. **The app is down** until a deploy succeeds. Migrations run in one
+transaction, so a failed migration leaves the schema as it was. To recover:
+
+1. Read the error: `docker compose logs migrate`.
+2. Either fix and redeploy, or roll back to the previous image/commit and redeploy (its `migrate` is a no-op), which
+   brings `app` back.
+
+Migration policy: expand/contract only (add columns/tables first, remove in a later release), so the previous image
+can run against the new schema during rollback.
+
+## Backups
+
+Back up the database **and** the files volume in the same window.
+
+**Database (Dokploy):** Backups → add a *Compose* backup for service `db`, database `whitespring`, an S3 destination,
+a schedule and retention. Dokploy runs `pg_dump -Fc` inside the container.
+
+**Database (plain Compose):**
+
+```bash
+docker compose exec -T db pg_dump -Fc -U whitespring whitespring > whitespring-$(date +%F).dump
+```
+
+**Files:** Dokploy *Volume Backups* on `app_files` (named volume), or:
+
+```bash
+docker run --rm -v <project>_app_files:/v -v "$PWD":/b debian:trixie-slim tar czf /b/files-$(date +%F).tgz -C /v .
+```
+
+## Restore into a clean installation
+
+Verified locally on 2026-11-09 (data, files, migration journal and bootstrap state survived):
+
+```bash
+docker compose -p <new> up -d --wait db
+docker compose -p <new> exec -T db pg_restore -U whitespring -d whitespring --no-owner --clean --if-exists < backup.dump
+docker volume create <new>_app_files
+docker run --rm -v <new>_app_files:/v -v "$PWD":/b debian:trixie-slim sh -c 'tar xzf /b/files.tgz -C /v && chown -R 1000:1000 /v'
+docker compose -p <new> up -d --wait            # migrate is a no-op, app starts
+```
+
+Use the same `BETTER_AUTH_SECRET` to keep sessions valid (otherwise everyone signs in again; no data is lost).
+Test a restore on a fresh environment **before** putting client data in an installation.
+
+## Upgrades
+
+1. Back up (above).
+2. Read the release notes in `product/<version>/changelog.md`.
+3. Deploy the new image/commit. `migrate` applies new migrations; `app` waits for it.
+4. Check `/ready`. If it fails, follow *failed migrations and rollback*.
+
+## Data retention
+
+Projects are archived (status `archived`), people are deactivated, areas are archived; history is kept. Deactivating a
+person closes their sessions and keeps their time entries and personal area intact. Hard deletion of a whole installation
+is `docker compose down -v` and is irreversible.

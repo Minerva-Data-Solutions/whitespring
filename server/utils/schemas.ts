@@ -1,0 +1,45 @@
+import { z } from 'zod'
+
+// Shared request schemas. Dates without time stay strings (YYYY-MM-DD); instants are ISO strings parsed to Date.
+export const id = z.uuid()
+export const dateOnly = z.iso.date()
+export const instant = z.iso.datetime({ offset: true }).transform(s => new Date(s))
+export const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
+export const minutes = z.number().int().min(0).max(10_000_000)
+export const text = (max = 200) => z.string().trim().min(1).max(max)
+export const optText = (max = 5000) => z.string().trim().max(max).nullish()
+export const version = z.object({ version: z.number().int().positive() })
+export const csvList = <T extends string>(values: readonly [T, ...T[]]) =>
+  z.string().optional().transform(s => (s ? s.split(',').filter(Boolean) : undefined)).pipe(z.array(z.enum(values)).optional())
+export const idempotencyKey = (event: import('h3').H3Event) => getHeader(event, 'idempotency-key') ?? undefined
+
+export const LegalEntityBody = z.object({
+  name: text(), taxId: optText(50), country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  currency: z.string().regex(/^[A-Z]{3}$/), active: z.boolean().default(true),
+})
+
+export const ClientBody = z.object({
+  name: text(), legalName: optText(200), taxId: optText(50), email: z.email().nullish(), phone: optText(50),
+  locale: z.string().min(2).max(10).default('ca'), status: z.enum(['active', 'inactive']).default('active'), notes: optText(),
+})
+
+export const ContactBody = z.object({ name: text(), email: z.email().nullish(), phone: optText(50), role: optText(100) })
+
+export const ExternalRefBody = z.object({ provider: z.enum(['notion', 'akaunting', 'other']), label: optText(200), url: z.url({ protocol: /^https?$/ }) })
+
+export const ProjectBody = z.object({
+  areaId: id, clientId: id.nullish(), legalEntityId: id.nullish(), name: text(), description: optText(),
+  status: z.enum(['draft', 'active', 'on_hold', 'completed', 'archived']).optional(), ownerId: z.string().optional(),
+  startDate: dateOnly.nullish(), dueDate: dateOnly.nullish(), currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  estimatedRemainingMinutes: minutes.nullish(), agreedAmount: money.nullish(), budgetMinutes: minutes.nullish(),
+})
+
+export const MilestoneBody = z.object({ title: text(), dueDate: dateOnly.nullish(), status: z.enum(['open', 'done']).optional(), position: z.number().int().optional() })
+
+export const TaskBody = z.object({
+  title: text(300), description: optText(), status: z.enum(['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled']).optional(),
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), assigneeId: z.string().nullish(), milestoneId: id.nullish(),
+  parentId: id.nullish(), estimateMinutes: minutes.nullish(), dueDate: dateOnly.nullish(),
+})
+
+export const BlockBody = z.object({ taskId: id, startsAt: instant, endsAt: instant, note: optText(1000), userId: z.string().optional() })

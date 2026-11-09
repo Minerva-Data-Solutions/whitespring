@@ -1,0 +1,43 @@
+<script setup lang="ts">
+definePageMeta({ layout: 'auth' })
+const { t } = useI18n()
+useHead({ title: t('auth.title') })
+const route = useRoute()
+const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
+const password = ref('')
+const error = ref('')
+const busy = ref(false)
+const me = useMe()
+
+async function submit() {
+  busy.value = true
+  error.value = ''
+  try {
+    await $fetch('/api/auth/sign-in/email', { method: 'POST', body: { email: email.value, password: password.value } })
+    me.value = null
+    await navigateTo('/')
+  }
+  catch (e) {
+    console.error('[login] sign-in failed', errorCode(e))
+    error.value = (e as { statusCode?: number }).statusCode === 429 ? t('errors.rate_limited') : t('auth.invalid')
+  }
+  finally { busy.value = false }
+}
+</script>
+
+<template>
+  <form class="flex flex-col gap-3" @submit.prevent="submit">
+    <h1 class="text-lg font-semibold">{{ t('auth.title') }}</h1>
+    <label class="floating-label">
+      <span>{{ t('common.email') }}</span>
+      <input v-model="email" type="email" autocomplete="username" required class="input w-full" :placeholder="t('common.email')">
+    </label>
+    <label class="floating-label">
+      <span>{{ t('auth.password') }}</span>
+      <input v-model="password" type="password" autocomplete="current-password" required class="input w-full" :placeholder="t('auth.password')">
+    </label>
+    <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
+    <button class="btn btn-primary" :disabled="busy">{{ t('auth.signIn') }}</button>
+    <p class="text-xs opacity-70">{{ t('auth.noSignup') }}</p>
+  </form>
+</template>

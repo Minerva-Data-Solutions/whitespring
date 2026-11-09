@@ -1,0 +1,1 @@
+ALTER TABLE "instance_settings" ALTER COLUMN "primary_color" SET DEFAULT '#4d5575';

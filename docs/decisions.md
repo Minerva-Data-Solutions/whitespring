@@ -1,0 +1,42 @@
+# Decisions
+
+Índex de decisions vigents. El detall i el debat viuen a cada tiquet; aquí només gist + enllaç. Estats: CONFIRMAT · INICIAL · PENDENT · FUTUR · SUBSTITUÏT.
+
+## Confirmades a l'especificació d'arrencada
+
+C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-decisions-confirmades): nom i marca, codi obert, Minerva com a configuració, Nuxt + TS + Nitro + PostgreSQL, monòlit modular amb Compose, una instal·lació per empresa, àrees i clients amb portal, abast del primer llançament, comptabilitat i agents després, Akaunting es manté, Notion Calendar es manté, Dokploy, desplegador futur, Minervaly separat, intern i portal com a superfícies d'una app, activitat empresarial / docència / personal.
+
+## Primer llançament (mapa [primer-llancament](../product/plans/primer-llancament/map.md))
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Talls de versió](../product/plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md) | CONFIRMAT | v0.1.0 nucli intern en ús diari (+ Dokploy, còpies, ICS); v0.2.0 economia + portal |
+| [Versions i runtime](../product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md) | INICIAL | versions fixades; Bun per compilar, Node 26 LTS en producció |
+| [Better Auth](../product/plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md) | INICIAL | sense plugins (`admin` exposa la suplantació d'usuaris); comptes, invitacions i bootstrap propis |
+| [Estructura del repositori](../product/plans/primer-llancament/decisions/04-estructura-del-repositori.md) | CONFIRMAT | app única; api prima → serveis de domini → database |
+| [Visibilitat de l'admin](../product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md) | CONFIRMAT | gestiona àrees d'empresa sense contingut; àrea personal invisible |
+| [Tarifes i cost històric](../product/plans/primer-llancament/decisions/06-politica-de-tarifes-internes-i-cost-historic.md) | CONFIRMAT | períodes de vigència; correcció retroactiva explícita; import net |
+| [Importació pilot](../product/plans/primer-llancament/decisions/07-importacio-de-dades-pilot.md) | CONFIRMAT | sense importador; entrada manual àgil |
+| [Dokploy amb Compose](../product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md) | INICIAL | Compose portable, one-shot `migrate`, named volumes |
+| [Feed ICS](../product/plans/primer-llancament/decisions/09-feed-ics-de-subscripcio-al-mvp.md) | CONFIRMAT | feed només de blocs (Google); sessions només descàrrega |
+| [Idioma](../product/plans/primer-llancament/decisions/10-idioma-de-la-documentacio-i-del-codi.md) | CONFIRMAT | codi en anglès; UI i docs en català; README i deployment en anglès |
+
+## ADR
+
+### ADR-1 — Persistència: Drizzle ORM (INICIAL)
+
+Una sola eina TypeScript amb migracions versionades i transaccions PostgreSQL reals. Drizzle: esquema en TS com a font de veritat, SQL explícit (restriccions d'exclusió, índexs parcials, `numeric`, `timestamptz`), migracions generades i revisables, adaptador oficial de Better Auth, Apache-2.0. Prisma descartat per menys control sobre restriccions avançades i un motor extern. Restriccions crítiques (exclusió `tstzrange`, índexs parcials) s'escriuen en SQL a la migració si Drizzle no les expressa.
+
+### ADR-2 — Límit del futur desplegador (FUTUR)
+
+El MVP no té accés al socket de Docker, claus SSH, execució de comandes ni credencials d'altres sistemes, ni taules o pantalles de desplegament. Punt d'extensió quan es especifiqui: un adaptador a `server/services/deploy` sobre l'API de Dokploy (verificada llavors), amb permisos i auditoria propis, separat del portal i de qualsevol agent. Requereix especificació pròpia.
+
+### ADR-3 — Errors d'API (INICIAL)
+
+Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc de `{ error: { code, message } }` de la spec: menys codi propi i el mateix contracte estable (`data.code`). La UI tradueix `errors.<code>`. Un recurs no visible respon 404, mai 403.
+
+## Pendents
+
+- Llicència de codi obert — PENDENT del propietari; abans de publicar el repositori.
+- Repositori, domini, servidor i credencials de Dokploy.
+- Proveïdor d'identitat compartit i API de Minervaly; capacitats reals d'Akaunting.

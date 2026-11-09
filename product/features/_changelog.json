@@ -1,0 +1,14 @@
+{
+  "v0.2.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Economia operativa i portal de client",
+    "features": ["economia-i-portal"]
+  },
+  "v0.1.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Nucli intern en ús diari",
+    "features": ["nucli-intern"]
+  }
+}

@@ -1,0 +1,115 @@
+// Clients, projects, milestones, tasks and external references.
+import { char, date, foreignKey, integer, numeric, pgTable, primaryKey, text, unique, uuid, boolean, index } from 'drizzle-orm/pg-core'
+import { user } from './auth'
+import { stamps } from './columns'
+import { legalEntities, workAreas } from './core'
+
+
+export const clientAccounts = pgTable('client_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  legalName: text('legal_name'),
+  taxId: text('tax_id'),
+  email: text('email'),
+  phone: text('phone'),
+  locale: text('locale').notNull().default('ca'),
+  status: text('status', { enum: ['active', 'inactive'] }).notNull().default('active'),
+  notes: text('notes'),
+  ...stamps(),
+})
+
+export const clientContacts = pgTable('client_contacts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  clientId: uuid('client_id').notNull().references(() => clientAccounts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  email: text('email'),
+  phone: text('phone'),
+  role: text('role'),
+  ...stamps(),
+})
+
+export const PROJECT_STATUSES = ['draft', 'active', 'on_hold', 'completed', 'archived'] as const
+
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  areaId: uuid('area_id').notNull().references(() => workAreas.id),
+  clientId: uuid('client_id').references(() => clientAccounts.id),
+  legalEntityId: uuid('legal_entity_id').references(() => legalEntities.id),
+  name: text('name').notNull(),
+  description: text('description'),
+  status: text('status', { enum: PROJECT_STATUSES }).notNull().default('draft'),
+  ownerId: text('owner_id').notNull().references(() => user.id),
+  startDate: date('start_date', { mode: 'string' }),
+  dueDate: date('due_date', { mode: 'string' }),
+  currency: char('currency', { length: 3 }).notNull(),
+  contractType: text('contract_type', { enum: ['fixed_price'] }).notNull().default('fixed_price'),
+  estimatedRemainingMinutes: integer('estimated_remaining_minutes'),
+  portalEnabled: boolean('portal_enabled').notNull().default(false),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, (t) => [index('projects_area_idx').on(t.areaId)])
+
+export const budgetRevisions = pgTable('budget_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  agreedAmount: numeric('agreed_amount', { precision: 14, scale: 2 }),
+  budgetMinutes: integer('budget_minutes'),
+  effectiveDate: date('effective_date', { mode: 'string' }).notNull(),
+  reason: text('reason'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, (t) => [unique('budget_revisions_project_revision').on(t.projectId, t.revision)])
+
+export const projectMembers = pgTable('project_members', {
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  ...stamps(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.userId] })])
+
+export const milestones = pgTable('milestones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  dueDate: date('due_date', { mode: 'string' }),
+  status: text('status', { enum: ['open', 'done'] }).notNull().default('open'),
+  position: integer('position').notNull().default(0),
+  ...stamps(),
+}, (t) => [unique('milestones_id_project').on(t.id, t.projectId)])
+
+export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
+export const TASK_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const
+
+export const tasks = pgTable('tasks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  milestoneId: uuid('milestone_id'),
+  parentId: uuid('parent_id'),
+  title: text('title').notNull(),
+  description: text('description'),
+  status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
+  priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('normal'),
+  assigneeId: text('assignee_id').references(() => user.id),
+  estimateMinutes: integer('estimate_minutes'),
+  dueDate: date('due_date', { mode: 'string' }),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, (t) => [
+  unique('tasks_id_project').on(t.id, t.projectId),
+  // Milestone and parent must belong to the same project (composite FKs).
+  // Composite FK (milestone_id, project_id) → milestones ON DELETE SET NULL (milestone_id) lives in the custom migration.
+  foreignKey({ columns: [t.parentId, t.projectId], foreignColumns: [t.id, t.projectId] }),
+  index('tasks_project_idx').on(t.projectId),
+  index('tasks_assignee_idx').on(t.assigneeId),
+])
+
+export const externalRefs = pgTable('external_refs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  resourceType: text('resource_type', { enum: ['project', 'client'] }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  provider: text('provider', { enum: ['notion', 'akaunting', 'other'] }).notNull(),
+  label: text('label'),
+  url: text('url').notNull(),
+  ...stamps(),
+}, (t) => [index('external_refs_resource_idx').on(t.resourceType, t.resourceId)])
+

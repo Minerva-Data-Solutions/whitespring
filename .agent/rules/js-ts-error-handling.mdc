@@ -1,0 +1,115 @@
+---
+description: try/catch + mandatory console.error (location, context, err) for all throwable JS/TS/Vue
+globs: *.vue,*.ts,*.js
+alwaysApply: false
+---
+# Error handling (JavaScript, TypeScript, Vue)
+
+**Scope:** this rule applies only when editing `.ts`, `.tsx`, `.js`, `.jsx`, or `.vue` files (see `globs`).
+
+Any code path that can throw must be handled: `async` work (`await`), network calls, `JSON.parse` / parsing, filesystem, and business logic that throws.
+
+## Mandatory: `console.error` in every `catch`
+
+Every `catch` block **must** call `console.error` before any other action (return, `throw`, `createError`, toast, `fail()`, etc.). No exceptions for API routes, services, composables, or Vue handlers.
+
+**Required order inside `catch`:**
+
+1. `console.error` with the format below.
+2. Map to HTTP / UI / domain errors (`createError`, `AssessmentSubmissionError`, toast, etc.).
+3. Rethrow or return only if still needed after step 2.
+
+Translating an error into a safe client response **does not** replace logging. If the user must not see internal details, log the full `err` on the server and return a generic message separately.
+
+## Shape
+
+1. Wrap the risky block in `try { ... } catch (err) { ... }`.
+2. In `catch`, use **`console.error`** everywhere (browser **and** server):
+   - **First argument (string):** the **file or route** + a **short label** for the operation (e.g. `[server/api/v1/foo.post.ts] POST handler` or `[app/pages/x.vue] onSubmit`).
+   - **Second (optional):** a **plain object** with context (ids, step, `statusCode`, `code`—no secrets, no passwords, no tokens).
+   - **Third:** the **caught value** so the full error is printed.
+
+```typescript
+} catch (err) {
+  console.error("[server/services/foo.service.ts] doThing failed", { userId, thingId }, err);
+  throw err;
+}
+```
+
+```typescript
+} catch (err) {
+  console.error("[server/api/v1/foo.post.ts] POST handler", { code: error.code }, err);
+  throw createError({ statusCode: 500, statusMessage: "..." });
+}
+```
+
+If you rethrow, handle user-facing errors (`createError`, toast, etc.) **after** logging with the same pattern.
+
+## Nuxt server API routes (`server/api/**`)
+
+`defineEventHandler` handlers that use `try/catch` **must** log in `catch` even when:
+
+- the error is a known domain type (e.g. `AssessmentSubmissionError`);
+- you only call `createError` and never rethrow the raw error;
+- the response body is already sanitized.
+
+Use the route file path in the label, e.g. `[server/api/v1/assessment-submissions/index.post.ts] POST handler`.
+
+**Minervaly: `toHttpError` is the route's log.** In this repo, routes end their `catch` with
+`throw toHttpError(error, '[api/v1/…/route.post.ts] POST handler', context?)`
+(`apps/web/server/utils/http-error.ts`). That call **is** the mandatory
+`console.error(location, context, err)`: it logs first, then maps the error. Do not add a second
+`console.error` before it. It also keeps internals out of responses: only `DomainError`s and HTTP
+errors carry their message to the client; anything else answers a generic 500.
+
+```typescript
+} catch (error) {
+  throw toHttpError(error, '[api/v1/workspaces/index.post.ts] POST handler', { workspaceId })
+}
+```
+
+**Invalid (missing log):**
+
+```typescript
+} catch (error) {
+  if (error instanceof DomainError) {
+    throw createError({ statusCode: error.statusCode, ... });
+  }
+  throw createError({ statusCode: 500, ... });
+}
+```
+
+**Required:**
+
+```typescript
+} catch (err) {
+  const context =
+    err instanceof DomainError
+      ? { statusCode: err.statusCode, code: err.code }
+      : {};
+  console.error("[server/api/v1/example/index.post.ts] POST handler", context, err);
+  // then createError / mapping
+}
+```
+
+## Services (`server/services/**`)
+
+- Log in `catch` before `fail()`, wrapping in a domain error, or rethrowing.
+- Do not rely on the API layer as the only place that logs; services that catch (e.g. email/SMTP) must log there too.
+- Prefer logging once at the layer that **owns** the failure; if both service and route catch, both must log unless the inner catch always rethrows after logging.
+
+## What to avoid
+
+- Empty `catch` blocks.
+- `catch` that only `throw createError(...)` or `return` with **no** `console.error`.
+- `catch` that only rethrows with no `console.error`.
+- Logs without file/route + operation name.
+- Catches that do not pass the caught value as the **third** `console.error` argument.
+- Assuming structured HTTP errors are enough for observability—they are not.
+
+## Review checklist (before finishing a change)
+
+- [ ] Every new or touched `catch` calls `console.error("[path] label", context?, err)`.
+- [ ] API `defineEventHandler` `catch` logs before every `createError` (in Minervaly: ends with `throw toHttpError(error, '[route] label', context?)`).
+- [ ] No secrets in the context object.
+- [ ] User-facing messages stay generic; full detail stays in `console.error` + server logs.

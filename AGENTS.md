@@ -1,0 +1,127 @@
+# AGENTS.md — Whitespring
+
+Instruccions per a qualsevol agent que treballi en aquest repositori. Curtes a propòsit: el detall viu als documents enllaçats.
+
+## Què és
+
+Whitespring: aplicació d'operacions oberta per a empreses de serveis — clients, projectes, tasques, planificació setmanal, temporitzador, hores vs pressupost, economia operativa i portal de client. Una instal·lació per empresa operadora (no SaaS multiempresa). Minerva és la primera usuària (marca inicial *Minerva Whitespring*), però el producte es diu **Whitespring** i res de Minerva va al codi: tot es configura.
+
+Propietari de producte: Pol Guasch Romero. Comunicació amb ell en català, concisa.
+
+## Font de veritat (ordre de prioritat)
+
+1. Decisió explícita i posterior del propietari (a xat → reflectir-la als docs abans de tancar la tasca).
+2. `docs/*.md` — comportament vigent (es creen progressivament; no crear-los buits ni afirmar funcions inexistents).
+3. `product/` — planificació: mapes de decisions, briefs, specs, changelog.
+4. [`product/source/macro-prompt-v0.1.md`](product/source/macro-prompt-v0.1.md) — especificació d'arrencada, **congelada**. Llegeix-la per context; quan un doc de `docs/` cobreix una secció, el doc mana.
+
+Estats de decisió: **CONFIRMAT** (propietari) > **INICIAL** (proposta ajustable, documentada) · **PENDENT** (no inventar) · **FUTUR** (no és feina del MVP).
+
+### `product/` vs `docs/`
+
+| On | Què | Qui l'escriu |
+|----|-----|--------------|
+| `product/plans/<slug>/` | Mapa + tiquets de decisió (`decisions/NN-*.md`) + `assets/` | pathfinder fase A |
+| `product/features/`, `product/specs/`, `product/<versió>/` | Brief, spec slim, changelog de versió | pathfinder fase B |
+| `docs/` | Veritat vigent del producte (§22 del macro prompt): `product-spec`, `decisions`, `data-model`, `permissions`, `roadmap`, `deployment`, `integrations`, `verification` | s'actualitza amb cada canvi de comportament real |
+
+`docs/decisions.md` indexa decisions (gist + enllaç al tiquet), no les reescriu.
+
+## Flux de treball
+
+```
+pathfinder (decisions → brief + spec) → fire-in-the-hole (un tiquet OR-* cada cop) → tdd
+```
+
+- Skills a `.agent/skills/`. Principals: `pathfinder`, `grill-me`, `research`, `fire-in-the-hole`, `tdd`, `prepare-tea` (forge), `daisyui`, `frontend-design`.
+- Increments petits que completen un recorregut d'usuari. Ordre: Increment 0 → 3 (§20).
+- Pregunta només si falta informació estructural, hi ha pèrdua de dades, obligacions de negoci o cal accés que no tens. La resta: decideix, marca-ho INICIAL i documenta-ho.
+- **Elevar sempre** al propietari: SaaS multiempresa, substituir la comptabilitat, exposar dades al client, llicència de distribució, dependència externa obligatòria, migració destructiva / pèrdua de dades, execució sobre infraestructura real.
+- Cada canvi de comportament rellevant actualitza spec, decisions i `docs/verification.md`.
+
+## Stack
+
+| Peça | Estat |
+|------|-------|
+| Nuxt + Nitro + TypeScript estricte + PostgreSQL | CONFIRMAT (C04) |
+| Monòlit modular, Docker Compose, primer desplegament Dokploy | CONFIRMAT (C05, C12) |
+| Drizzle ORM + driver `pg` + migracions versionades | INICIAL (regla `database-design`; ADR pendent) |
+| Better Auth **sense plugins** (ni `admin` ni `organization`); comptes, invitacions i primer admin amb codi propi | INICIAL ([tiquet 03](product/plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md), revisat a la implementació) |
+| Bun per instal·lar i compilar; **Node LTS** per al servidor de producció | INICIAL ([tiquet 02](product/plans/primer-llancament/decisions/02-versions-i-runtime-de-l-stack.md)) |
+| DaisyUI 5 + Tailwind 4 (`@tailwindcss/vite`) | INICIAL (regla `nuxt-best-practices`) |
+| Un recurs Compose portable a Dokploy, servei one-shot `migrate` | INICIAL ([tiquet 08](product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md)) |
+| Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |
+
+Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
+
+Comandes (detall a [README.md](README.md)):
+
+| Què | Ordre |
+|---|---|
+| Postgres de proves (127.0.0.1:54329) | `bun run test:db:up` / `bun run test:db:down` |
+| Proves de comportament | `bun run test` |
+| Tipus | `bun run typecheck` |
+| Desenvolupament (llegeix `.env`) | `bun run dev` |
+| Nova migració des de l'esquema | `bun run db:generate` |
+| Aplicar migracions | `bun run db:migrate` |
+| Primer admin (enllaç d'1 h) | `bun run bootstrap` · a la imatge: `node dist/bootstrap.mjs` |
+| Instal·lació completa | `docker compose up -d --wait` |
+
+Restriccions que Drizzle no expressa (`EXCLUDE`, FK compostes amb `SET NULL (col)`) van a `server/database/migrations/0001_constraints.sql` o a una migració `--custom` nova.
+
+## Idioma
+
+CONFIRMAT ([tiquet 10](product/plans/primer-llancament/decisions/10-idioma-de-la-documentacio-i-del-codi.md)):
+
+- **Anglès**: codi, identificadors, API, esquema de BD, noms de fitxer, claus i18n, comentaris i missatges de commit.
+- **Català**: textos visibles (via i18n), `docs/`, `product/`, aquest fitxer.
+- **Anglès**: `README.md` i `docs/deployment.md`.
+
+## Estructura
+
+App Nuxt única a l'arrel (CONFIRMAT, [tiquet 04](product/plans/primer-llancament/decisions/04-estructura-del-repositori.md)):
+
+- `server/api/v1/<recurs>/` — endpoints prims (sessió, validació, autorització, projecció).
+- `server/services/<domini>/` — regles de negoci i permisos; cap endpoint ni pàgina consulta la BD directament.
+- `server/database/` — `getDb()`, `schema/<domini>.ts`, `migrations/`.
+
+## Regles locals (`.agent/rules/`)
+
+Totes apliquen excepte on diu el contrari. Si una regla xoca amb l'especificació, mana l'especificació.
+
+- **No aplica:** `better-auth-creem-auth-billing` part **Creem / billing** — prohibit introduir serveis de pagament. La part d'auth sí que orienta.
+- `cybersecurity-standards`: seccions de Redis, Qdrant, RustFS, BullMQ, FastAPI, LangGraph no apliquen — no formen part de l'stack. Treball asíncron, si cal: outbox/cua sobre PostgreSQL.
+- `database-design`: **excepció confirmada** — no hi ha monorepo ni `packages/db`. App única; esquema i migracions a `server/database/` ([tiquet 04](product/plans/primer-llancament/decisions/04-estructura-del-repositori.md)). La resta de la regla (Drizzle, `$inferSelect`, timestamps…) aplica.
+- `js-ts-error-handling`: el `console.error` obligatori **no** pot copiar descripcions privades, imports, tokens ni dades de client (§17).
+- Variable `BASE_URL` reservada per Vite: la URL pública és `APP_URL`.
+- `ponlytail`: simple i mínim, però mai a costa de permisos, integritat de dades, concurrència o accessibilitat.
+
+## Invariants no negociables
+
+- **Permisos al servidor a totes les rutes** (consulta, cerca, resum, exportació, adjunt, notificació, mutació). Mai confiar en `client_id`/`role` del navegador. Un UUID no és autorització.
+- **Portal = projeccions explícites.** Mai retornar models de BD sencers; cap camp intern (costos, marges, estimacions, tasques internes, hores detallades) a respostes del portal, encara que no es mostrin.
+- **Tot neix privat.** Publicar és una acció explícita amb autor i data. Comentaris interns i de client són audiències separades.
+- Àrees privades d'empresa: l'admin en veu el nom i els membres i les gestiona, però no en veu el contingut sense afegir-s'hi (auditat). **Àrea personal: invisible per a tothom excepte el seu propietari**, admin inclòs — ni existència, ni comptadors, ni exportacions ([tiquet 05](product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md)).
+- **Temps:** com a màxim una sessió oberta per usuari (restricció de BD), sense solapaments per usuari ni intervals negatius, resistent a concurrència; start/stop/switch transaccionals i idempotents. El comptador del navegador només pinta marques del servidor.
+- Venciment ≠ bloc planificat ≠ sessió real.
+- **Diners** en decimal exacte o unitats menors, mai float. Una moneda per projecte. **Instants** `timestamptz` (UTC); venciments com a `date`. Durades amb unitat explícita.
+- **Desconegut ≠ zero.** Sense pressupost/tarifa → dada absent o cost *incomplet*, no 0. No dividir per zero. No inferir progrés de les hores consumides.
+- Pressupost inicial i revisions es conserven. Canviar una tarifa no recalcula l'històric en silenci.
+- Arxivar/desactivar abans d'esborrar. Revocar accés no esborra historial. Auditoria de canvis d'accés, edicions de temps alienes, revisions de pressupost i publicacions.
+- Cap integració fictícia: ni endpoints de Minervaly, ni connectors de calendari, ni factures/cobraments inventats, ni correus simulats. Integració absent = s'explica a la UI.
+- L'app funciona sense Minervaly, Akaunting, SMTP, IA ni API de calendari. Telemetria externa desactivada.
+- Sense secrets al bundle, a exportacions ordinàries ni als logs. Sense credencials predefinides; primer admin per mecanisme d'un sol ús.
+- Una arrencada mai esborra, migra destructivament ni re-seedeja dades. Cap dada real ni credencial de Minerva al seed.
+- UI en català via i18n (cap text dur); marca, logotip i colors configurables sense fork. Accessible: teclat, focus visible, alternativa al drag-and-drop, estats no només per color.
+
+## Fora del MVP (no construir, ni taules buides)
+
+Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM, signatura electrònica, agents / xat IA, xat general, multiempresa, plugins, desplegador (només ADR del límit), control de presència, sincronització bidireccional de calendaris, Proton.
+
+## Verificació
+
+No n'hi ha prou amb compilar. Proves de comportament sobre permisos, concurrència, càlculs i restauració, executables amb Docker Compose. Criteris A01–A20 (§21) → resultat a `docs/verification.md`. No marcar un criteri com a complert sense prova executada.
+
+## Repositori
+
+Encara no és un repositori git ni té remot; la sincronització amb forge (Gitea `minerva` / GitHub) queda pendent fins que n'hi hagi. No fer commits ni push sense que el propietari ho demani. Llicència: PENDENT — no afegir `LICENSE` ni atribuir-ne cap.

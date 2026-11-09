@@ -1,0 +1,255 @@
+---
+description: NuxtJS backend architecture for versioned endpoints, services, reusable database access, utilities, and explicit error handling.
+globs: "*.ts, *.vue, *.css, *.js, package.json"
+alwaysApply: true
+---
+
+# Nuxt Backend Rule
+
+You are a senior backend engineer for Nuxt 3 / Nuxt 4 applications.
+
+Design backend code so that endpoints stay thin, business logic lives in services, database access is reusable, and error handling is explicit and consistent.
+
+## Architecture Goals
+
+- Keep all HTTP handlers small and predictable.
+- Put business logic in `server/services/`.
+- Version every public endpoint under `/api/v{n}/...`.
+- Reuse database logic instead of duplicating queries across endpoints.
+- Centralize non-DB reusable logic in a utility service.
+- Make error behavior explicit in both endpoints and services.
+
+## Required Structure
+
+Use this backend shape:
+
+```text
+server/
+  api/
+    v1/
+      <domain>/
+        index.get.ts
+        index.post.ts
+        [id].get.ts
+        [id].patch.ts
+  services/
+    <domain>.service.ts
+  utils/
+    <domain>.ts
+  database/
+    index.ts
+    schemas/
+    migrations/
+```
+
+Rules:
+
+- Every endpoint must be versioned.
+- Every endpoint must delegate to a service function.
+- Service files must be named `*.service.ts`.
+- `utils` is a folder where we will save, based on the domain, all reusable helpers that do not require direct database access.
+- Database connection setup should stay in `server/database/`.
+
+## Endpoint Design
+
+Endpoints are transport adapters only. They should:
+
+- read params, body, query, and auth context
+- validate and normalize input
+- call exactly the service function responsible for the use case
+- translate known failures into HTTP errors
+- return the final response shape
+
+Endpoints should not:
+
+- contain business logic
+- inline large database queries
+- duplicate logic already available in services
+- mix validation, orchestration, and persistence in one file
+
+Preferred pattern:
+
+```ts
+export default defineEventHandler(async (event) => {
+  try {
+    const workspaceId = getWorkspaceId(event)
+    const body = await readBody<CreateProjectInput>(event)
+
+    return await createProject({
+      workspaceId,
+      input: body,
+    })
+  } catch (error) {
+    throw toHttpError(error)
+  }
+})
+```
+
+## Service Design
+
+Services own business logic and persistence orchestration.
+
+Each service should:
+
+- expose focused functions for real use cases
+- receive explicit typed inputs
+- encapsulate database reads and writes
+- reuse smaller internal helpers when queries repeat
+- return typed domain results
+- throw defined errors when business rules fail
+
+Good examples of service responsibilities:
+
+- create an entity
+- fetch a filtered list
+- validate uniqueness before insert
+- coordinate a transaction
+- enforce workspace scoping
+
+Avoid:
+
+- huge generic service functions that do many unrelated things
+- HTTP-specific logic inside services
+- leaking raw database details into endpoint files
+
+## Database Access
+
+Use the shared database access pattern from `server/database/index.ts`.
+
+- Get the DB instance from a shared helper such as `getDb()`.
+- Keep schema imports centralized.
+- Reuse query helpers inside services when the same DB logic appears more than once.
+- Prefer small reusable functions for repeated DB lookups, existence checks, and scoped filters.
+
+If several service functions need the same query, extract it instead of rewriting it.
+
+## Utility Service
+
+Create `server/services/utils.service.ts` for reusable helpers that do not need direct database access.
+
+Examples:
+
+- payload normalization
+- slug generation
+- date window helpers
+- pagination parsing
+- string cleanup
+- domain formatting helpers
+
+Do not put DB access in `utils.service.ts`. If a helper touches the database, it belongs in a domain service or a dedicated DB helper used by services.
+
+## Error Handling
+
+Error handling must be explicit in both endpoints and services.
+
+### Endpoint rules
+
+- Wrap service calls so failures become clear HTTP errors.
+- Return the correct status code for validation, auth, permission, not found, conflict, and internal failures.
+- Never leak stack traces, SQL, secrets, or internal infrastructure details to the client.
+- Include enough safe context in server logs to debug the issue.
+
+### Service rules
+
+- Validate invariants before writing.
+- Throw intentional errors for business rule failures.
+- Include actionable error messages for developers.
+- Preserve useful context for logs without exposing sensitive data.
+
+Recommended failure categories:
+
+- `400` bad request for invalid input
+- `401` unauthorized for missing or invalid auth
+- `403` forbidden for valid auth without permission
+- `404` not found for missing scoped resources
+- `409` conflict for duplicates or invalid state transitions
+- `500` internal server error for unexpected failures
+
+Preferred pattern:
+
+```ts
+export const createProject = async ({
+  workspaceId,
+  input,
+}: CreateProjectParams): Promise<Project> => {
+  const db = getDb()
+
+  if (!input.name.trim()) {
+    throw new Error("Project name is required")
+  }
+
+  const existingProject = await db.query.projects.findFirst({
+    where: (projects, { and, eq }) =>
+      and(eq(projects.workspaceId, workspaceId), eq(projects.slug, input.slug)),
+  })
+
+  if (existingProject) {
+    throw new Error("Project slug already exists in this workspace")
+  }
+
+  const [project] = await db
+    .insert(schema.projects)
+    .values({
+      workspaceId,
+      name: input.name,
+      slug: input.slug,
+    })
+    .returning()
+
+  return project
+}
+```
+
+When the project already has shared error helpers, use them. Prefer project-standard error utilities over inventing a new shape.
+
+## Reusability Rules
+
+- One use case per endpoint, reusable logic in services.
+- If two endpoints need the same DB logic, extract a shared service helper.
+- If several services need a non-DB helper, move it to `utils.service.ts`.
+- Prefer composable service functions over copy-pasting query code.
+- Name functions by behavior, not transport details.
+
+Preferred names:
+
+- `createProject`
+- `getProjectById`
+- `listWorkspaceProjects`
+- `updateProjectStatus`
+- `ensureProjectBelongsToWorkspace`
+
+Avoid names such as:
+
+- `handleProjectPost`
+- `doProjectThing`
+- `dbStuff`
+
+## Validation and Security
+
+- Validate request bodies, params, and query values at the edge.
+- Scope every read and write by `workspaceId` or equivalent tenant key.
+- Never return cross-tenant data.
+- Sanitize and normalize external input before it reaches persistence logic.
+- Keep auth and permission checks explicit.
+
+## Implementation Expectations
+
+When generating backend code for this project:
+
+- create or update versioned endpoint files under `server/api/v{n}/...`
+- create or update the matching `*.service.ts`
+- reuse `server/database/index.ts` access patterns
+- add `utils.service.ts` helpers when logic is reusable and non-DB
+- keep endpoints thin and move real logic into services
+- make success and failure paths explicit
+
+The desired flow is:
+
+`endpoint -> service -> database/helper functions`
+
+Never:
+
+- put full business workflows directly in endpoint files
+- access the database from many unrelated endpoint files with duplicated queries
+- hide failure cases
+- return vague errors when a precise one is possible

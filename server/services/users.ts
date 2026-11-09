@@ -1,0 +1,46 @@
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
+import { getDb, type DbOrTx } from '../database'
+import { internalMemberships, session, user } from '../database/schema'
+import { requireAdmin, type Actor } from './access/actor'
+import { audit } from './audit'
+import { fail, notFound } from './errors'
+
+/** Internal people. Admin gets emails, flags and status; members get names for pickers. */
+export async function listUsers(actor: Actor) {
+  const rows = await getDb().select({
+    id: user.id, name: user.name, email: user.email, role: user.role, banned: user.banned,
+    canViewFinance: internalMemberships.canViewFinance, canPublish: internalMemberships.canPublish, canEditOthersTime: internalMemberships.canEditOthersTime,
+  }).from(user).leftJoin(internalMemberships, eq(internalMemberships.userId, user.id))
+    .where(inArray(user.role, ['admin', 'member'])).orderBy(asc(user.name))
+  if (actor.role === 'admin') return rows
+  return rows.filter(r => !r.banned).map(r => ({ id: r.id, name: r.name }))
+}
+
+async function otherActiveAdmins(db: DbOrTx, exceptId: string) {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(user)
+    .where(and(eq(user.role, 'admin'), ne(user.id, exceptId), sql`coalesce(${user.banned}, false) = false`))
+  return r?.n ?? 0
+}
+
+export interface UserPatch { role?: 'admin' | 'member', canViewFinance?: boolean, canPublish?: boolean, canEditOthersTime?: boolean, active?: boolean }
+
+export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
+  requireAdmin(actor)
+  const db = getDb()
+  await db.transaction(async (tx) => {
+    // One lock for every role/status change: two concurrent demotions cannot both see "another admin remains".
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('whitespring.admins'))`)
+    const [u] = await tx.select().from(user).where(eq(user.id, id))
+    if (!u || (u.role !== 'admin' && u.role !== 'member')) notFound()
+    const losesAdmin = u!.role === 'admin' && (patch.role === 'member' || patch.active === false)
+    if (losesAdmin && await otherActiveAdmins(tx, id) === 0) fail(409, 'last_admin')
+    if (patch.role || patch.active !== undefined) {
+      await tx.update(user).set({ ...(patch.role ? { role: patch.role } : {}), ...(patch.active === undefined ? {} : { banned: !patch.active }), updatedAt: new Date() }).where(eq(user.id, id))
+    }
+    if (patch.active === false) await tx.delete(session).where(eq(session.userId, id))
+    const flags = { canViewFinance: patch.canViewFinance, canPublish: patch.canPublish, canEditOthersTime: patch.canEditOthersTime }
+    const set = Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== undefined))
+    if (Object.keys(set).length) await tx.update(internalMemberships).set({ ...set, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
+    await audit(tx, actor.userId, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })
+  })
+}

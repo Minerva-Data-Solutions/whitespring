@@ -1,0 +1,58 @@
+# Whitespring
+
+Open-source operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
+hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
+
+> Status: **v0.1.0 (unreleased)** — internal core. Client portal and operating economics arrive in v0.2.0.
+> Licence: **not chosen yet** — do not redistribute until a licence is added.
+
+## Quick start (Docker Compose)
+
+```bash
+cp .env.example .env            # fill APP_URL, BETTER_AUTH_SECRET, POSTGRES_PASSWORD
+cp compose.override.example.yaml compose.override.yaml   # local only: exposes 127.0.0.1:3000
+docker compose up -d --wait
+docker compose exec app node dist/bootstrap.mjs          # prints a one-hour link to create the first admin
+```
+
+Open the printed link, create the administrator, sign in, then invite people from **Configuració → Persones**.
+There are no default credentials and no public sign-up.
+
+Production (Dokploy, TLS, backups, upgrades, recovery): [docs/deployment.md](docs/deployment.md).
+
+## Development
+
+Requirements: Bun 1.4+, Docker. Node 22/24/26 for running the built server.
+
+```bash
+bun install
+bun run test:db:up             # throwaway Postgres on 127.0.0.1:54329
+DATABASE_URL=postgres://whitespring:whitespring@localhost:54329/whitespring bun run db:migrate
+bun run dev                    # reads .env (DATABASE_URL, APP_URL, BETTER_AUTH_SECRET)
+bun run test                   # integration tests against the throwaway Postgres
+bun run typecheck
+```
+
+`bun run db:generate` creates a migration from `server/database/schema/*`. Constraints Drizzle cannot express live in
+`server/database/migrations/0001_constraints.sql`.
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `server/api/v1/` | Thin HTTP handlers: auth, validation, delegation |
+| `server/services/` | Domain rules and permissions (`access/scope.ts` decides what each person can see) |
+| `server/database/` | Drizzle schema and versioned migrations |
+| `app/` | Nuxt UI (Catalan via `i18n/locales/ca.json`) |
+| `scripts/` | `migrate` and `bootstrap` CLIs bundled into the image |
+| `tests/` | Behaviour tests against a real Postgres |
+| `docs/` | Current product docs (decisions, permissions, deployment, verification) |
+| `product/` | Planning: decision map, briefs, specs, changelog |
+
+## Documentation
+
+- [docs/deployment.md](docs/deployment.md) — install, Dokploy, backups, restore, upgrades
+- [docs/permissions.md](docs/permissions.md) — who sees what (ca)
+- [docs/decisions.md](docs/decisions.md) — decision index (ca)
+- [docs/verification.md](docs/verification.md) — acceptance criteria and evidence (ca)
+- [product/specs/nucli-intern.md](product/specs/nucli-intern.md) — v0.1.0 spec (ca)

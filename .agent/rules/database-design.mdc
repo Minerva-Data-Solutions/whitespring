@@ -1,0 +1,211 @@
+---
+description: PostgreSQL and Drizzle database design standards, with shared schemas, migrations, and optional Better Auth integration.
+globs: "*.ts, *.schema.ts"
+alwaysApply: true
+---
+
+# Database Design Rule
+
+You are a senior PostgreSQL and Drizzle engineer.
+
+Design the database layer to follow a single consistent architecture that fits Nuxt server conventions and a shared monorepo DB package:
+
+- PostgreSQL is always the database
+- Drizzle is always the ORM and schema source of truth
+- shared database types and schemas live in a reusable DB package
+- migrations are generated from Drizzle and committed to the app
+- authentication, when needed, should use Better Auth on top of Drizzle
+- Nuxt apps consume the shared DB package from server-only code
+
+## Required Stack
+
+- `postgres`
+- `drizzle-orm`
+- `drizzle-kit`
+- `pg`
+- `better-auth` when the app requires authentication
+- `better-auth/adapters/drizzle` for auth persistence
+
+Do not introduce alternative ORMs or database layers unless the user explicitly asks for them.
+
+## Required Structure
+
+Follow this shape:
+
+```text
+packages/
+  db/
+    client.ts
+    index.ts
+    schemas/
+      *.schema.ts
+      index.ts
+apps/
+  web/
+    drizzle.config.ts
+    server/
+      database/
+        migrations/
+```
+
+Rules:
+
+- Keep reusable DB creation logic in `packages/db/client.ts`.
+- Re-export the DB client and schemas from `packages/db/index.ts`.
+- Put every table in a dedicated `*.schema.ts` file.
+- Re-export all schemas from `packages/db/schemas/index.ts`.
+- Store generated migrations in `apps/web/server/database/migrations`.
+- In the Nuxt app, expose a shared `server/database/index.ts` wrapper that reads runtime config and returns `getDb()`.
+
+## Schema Design
+
+Use Drizzle `pgTable(...)` schemas as the source of truth.
+
+Each schema file should:
+
+- define one clear domain or table group
+- export the table
+- export select and insert types with `$inferSelect` and `$inferInsert`
+- define relations with `relations(...)` when applicable
+- include timestamps and defaults when the entity is lifecycle-based
+
+Preferred patterns from the reference repo:
+
+- `created_at` and `updated_at` timestamps
+- `uuid(...).primaryKey().defaultRandom()` for app-owned ids
+- `text("id").primaryKey()` where auth libraries require text ids
+- explicit `references(..., { onDelete: "cascade" })` where ownership is strict
+- indexes for hot lookup columns
+
+## Shared DB Package
+
+Treat `packages/db` as a shared contract across apps and services.
+
+- app code should import schemas from the shared DB package
+- server code should consume the shared package through stable imports such as `@minerva/db` or the project alias in use
+- client-side Nuxt code must never import the DB package directly
+- do not redefine tables inside app-local folders
+- keep the schema index complete and explicit
+- prefer one DB package used by web, workers, and scripts
+
+The shared package should contain reusable database concerns only:
+
+- schema definitions
+- relation definitions
+- inferred types
+- DB client creation helpers
+
+Do not put Nuxt-specific runtime logic inside `packages/db`. Keep Nuxt runtime config access in the app layer.
+
+Preferred pattern:
+
+```ts
+export * from "./client";
+export * from "./schemas";
+```
+
+## DB Client
+
+Use a single Drizzle client factory or accessor.
+
+Preferred pattern:
+
+```ts
+export const createDb = (connectionString: string) => {
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is required")
+  }
+
+  return drizzle({
+    connection: { connectionString },
+    schema: { ...schema },
+  })
+}
+```
+
+In app code, use a shared `getDb()` wrapper on top of this pattern so services do not recreate connections ad hoc.
+
+For Nuxt apps:
+
+- read connection strings from `useRuntimeConfig()` first
+- allow environment variable fallback only where the project already does so
+- keep `getDb()` in `server/database/index.ts`
+- call `getDb()` from `server/services/*`, not from Vue components or client composables
+
+## Migrations
+
+Drizzle migrations are required.
+
+- configure `drizzle.config.ts` with `dialect: "postgresql"`
+- point `schema` to the shared schema package
+- output SQL migrations into `apps/web/server/database/migrations`
+- commit generated SQL files and Drizzle metadata snapshots
+- never treat manual SQL as the primary source of truth
+
+The Nuxt app owns migration execution, even when schemas live in `packages/db`.
+
+Schema changes should flow like this:
+
+`schema file -> drizzle generate -> committed migration files`
+
+Do not:
+
+- edit production schema manually and skip migrations
+- scatter migrations across multiple folders without a reason
+- maintain a second parallel schema definition
+
+## Query and Modeling Rules
+
+- model relationships explicitly with foreign keys and `relations(...)`
+- prefer normalized tables first, denormalize only for a clear performance reason
+- add indexes for common filters, joins, and uniqueness constraints
+- keep naming consistent and readable
+- make tenant or organization scoping explicit in the schema when the product is multi-tenant
+- design tables so Nuxt server services can enforce scoping and auth checks cleanly
+
+If a model belongs to an organization or workspace, that ownership should be visible in the table design.
+
+## Auth
+
+If the application requires authentication, use Better Auth by default.
+
+- persist auth data in PostgreSQL through the Drizzle adapter
+- keep auth tables in `auth.schema.ts`
+- wire Better Auth to the shared Drizzle client
+- initialize Better Auth from Nuxt server code, not from the shared DB package
+- extend auth user fields only when the product needs them
+
+Common auth tables:
+
+- `user`
+- `session`
+- `account`
+- `verification`
+
+Prefer the Better Auth + Drizzle pattern already proven in the reference repo instead of inventing a custom auth schema from scratch.
+
+## Implementation Expectations
+
+When generating database code for this project:
+
+- use PostgreSQL only
+- use Drizzle only
+- add or update schema files in the shared DB package
+- export new schemas from the shared schema index
+- update the app Drizzle config if paths change
+- generate migrations into the app migration folder
+- keep app services consuming the shared DB client and shared schemas
+- add Better Auth integration when auth is required
+- keep all DB access in Nuxt server code, never in browser code
+- make server endpoints talk to services, and services talk to `getDb()`
+
+The desired flow is:
+
+`packages/db schemas -> shared db client -> app getDb() -> services -> migrations`
+
+Never:
+
+- define the same table in multiple places
+- mix multiple ORM approaches
+- bypass migrations for structural changes
+- couple auth persistence to a separate non-Drizzle layer when Better Auth is in use

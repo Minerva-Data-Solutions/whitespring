@@ -1,0 +1,5 @@
+# Local only: copy to compose.override.yaml to reach the app at http://localhost:3000 without a proxy.
+services:
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"

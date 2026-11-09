@@ -1,0 +1,102 @@
+import { and, asc, eq, ilike, inArray, lte, sql } from 'drizzle-orm'
+import { getDb, type DbOrTx } from '../database'
+import { projects, tasks, user } from '../database/schema'
+import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
+import { requireInternalUser, type Actor } from './access/actor'
+import { visibleProjectIds } from './access/scope'
+import { fail, notFound, pgCode } from './errors'
+import { onceByKey } from './idempotency'
+import { taskTitlesFromLines } from '../../shared/utils/task-lines'
+import { requireVisibleProject } from './projects'
+
+type Status = typeof TASK_STATUSES[number]
+type Priority = typeof TASK_PRIORITIES[number]
+
+export const OPEN_STATUSES: Status[] = ['pending', 'ready', 'in_progress', 'blocked', 'in_review']
+
+/** Loads a task the actor can see (through its project), or 404. */
+export async function requireVisibleTask(actor: Actor, id: string, db: DbOrTx = getDb()) {
+  const [t] = await db.select().from(tasks).where(and(eq(tasks.id, id), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`))
+  return t ?? notFound()
+}
+
+export interface TaskFilter { projectId?: string, assigneeId?: string, status?: Status[], q?: string, dueBefore?: string, limit?: number | 'all' }
+
+export async function listTasks(actor: Actor, f: TaskFilter = {}) {
+  return getDb().select({
+    id: tasks.id, title: tasks.title, status: tasks.status, priority: tasks.priority, dueDate: tasks.dueDate,
+    estimateMinutes: tasks.estimateMinutes, assigneeId: tasks.assigneeId, assigneeName: user.name,
+    projectId: tasks.projectId, projectName: projects.name, milestoneId: tasks.milestoneId, parentId: tasks.parentId, version: tasks.version,
+  }).from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .leftJoin(user, eq(user.id, tasks.assigneeId))
+    .where(and(
+      sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
+      f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
+      f.assigneeId ? eq(tasks.assigneeId, f.assigneeId) : undefined,
+      f.status?.length ? inArray(tasks.status, f.status) : undefined,
+      f.q ? ilike(tasks.title, `%${f.q}%`) : undefined,
+      f.dueBefore ? lte(tasks.dueDate, f.dueBefore) : undefined,
+    ))
+    .orderBy(sql`${tasks.dueDate} asc nulls last`, asc(tasks.title), asc(tasks.id))
+    .limit(f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? 500, 1000))
+}
+
+export async function getTask(actor: Actor, id: string) {
+  const t = await requireVisibleTask(actor, id)
+  const [p] = await getDb().select({ name: projects.name }).from(projects).where(eq(projects.id, t.projectId))
+  return { ...t, projectName: p!.name }
+}
+
+export interface TaskInput {
+  title: string
+  description?: string | null
+  status?: Status
+  priority?: Priority
+  assigneeId?: string | null
+  milestoneId?: string | null
+  parentId?: string | null
+  estimateMinutes?: number | null
+  dueDate?: string | null
+}
+
+/** Milestone and parent must belong to the same project: enforced by composite foreign keys, reported as 400. */
+function mapRelationError(err: unknown): never {
+  if (pgCode(err) === '23503') fail(400, 'invalid_relation')
+  throw err
+}
+
+export async function createTask(actor: Actor, projectId: string, input: TaskInput) {
+  const db = getDb()
+  await requireVisibleProject(actor, projectId)
+  if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
+  try {
+    return (await db.insert(tasks).values({ ...input, projectId }).returning())[0]!
+  }
+  catch (err) { return mapRelationError(err) }
+}
+
+/** Paste-a-list: one pending task per non-empty line. Idempotent per key so a resubmitted form never duplicates. */
+export async function createTasksFromLines(actor: Actor, projectId: string, lines: string[], key?: string) {
+  await requireVisibleProject(actor, projectId)
+  const titles = taskTitlesFromLines(lines)
+  if (!titles.length) fail(400, 'empty_list')
+  return onceByKey(actor.userId, key, `tasks.bulk:${projectId}`, async (tx) => {
+    const rows = await tx.insert(tasks).values(titles.map(title => ({ projectId, title }))).returning({ id: tasks.id, title: tasks.title })
+    return rows
+  })
+}
+
+/** Status changes never create or alter time entries. Optimistic concurrency via `version`. */
+export async function updateTask(actor: Actor, id: string, version: number, patch: Partial<TaskInput>) {
+  const db = getDb()
+  const current = await requireVisibleTask(actor, id)
+  if (patch.assigneeId) await requireInternalUser(db, patch.assigneeId)
+  try {
+    const [t] = await db.update(tasks).set({ ...patch, version: sql`${tasks.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
+    if (!t) fail(409, 'stale', { current })
+    return t!
+  }
+  catch (err) { return mapRelationError(err) }
+}

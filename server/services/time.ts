@@ -1,0 +1,241 @@
+// Time entries. Invariants live in the database: one open entry per user (partial unique index), no overlaps per
+// user (EXCLUDE gist on tstzrange), end > start (CHECK). This module maps their violations to user-facing errors.
+import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { getDb, type DbOrTx, type Tx } from '../database'
+import { projects, tasks, timeEntries } from '../database/schema'
+import { requireInternalUser, type Actor } from './access/actor'
+import { visibleTaskIds } from './access/scope'
+import { audit } from './audit'
+import { fail, notFound, pgCode } from './errors'
+import { onceByKey } from './idempotency'
+import { getSettings } from './settings'
+import { requireVisibleTask } from './tasks'
+
+/**
+ * Entry projection for an actor. Names of tasks/projects the actor can no longer see are redacted (null), even on
+ * their own entries: the hours stay, the private names do not leak after access is revoked.
+ */
+function entryView(actor: Actor) {
+  const visible = sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`
+  return {
+    id: timeEntries.id, userId: timeEntries.userId, taskId: timeEntries.taskId,
+    taskTitle: sql<string | null>`case when ${visible} then ${tasks.title} end`,
+    projectId: sql<string | null>`case when ${visible} then ${tasks.projectId} end`,
+    projectName: sql<string | null>`case when ${visible} then ${projects.name} end`,
+    startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt,
+    durationSeconds: timeEntries.durationSeconds, source: timeEntries.source, billable: timeEntries.billable,
+    note: timeEntries.note, needsReview: timeEntries.needsReview,
+  }
+}
+
+function withTask(db: DbOrTx, actor: Actor) {
+  return db.select(entryView(actor)).from(timeEntries)
+    .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+}
+
+async function openEntry(db: DbOrTx, actor: Actor) {
+  const [e] = await withTask(db, actor).where(and(eq(timeEntries.userId, actor.userId), isNull(timeEntries.endedAt)))
+  return e ?? null
+}
+
+/** Current timer state. The browser renders elapsed time from `startedAt` and `serverNow`; nothing ticks server-side. */
+export async function getTimer(actor: Actor) {
+  const db = getDb()
+  const [current, [last], settings, clock] = await Promise.all([
+    openEntry(db, actor),
+    withTask(db, actor).where(and(eq(timeEntries.userId, actor.userId), isNotNull(timeEntries.endedAt))).orderBy(desc(timeEntries.endedAt)).limit(1),
+    getSettings(),
+    db.execute<{ now: Date }>(sql`select now() as now`),
+  ])
+  // Same clock that stamped started_at, so elapsed time never goes negative because of host/DB skew.
+  const serverNow = new Date(clock.rows[0]!.now)
+  const longRunning = !!current && serverNow.getTime() - current.startedAt.getTime() > settings.longSessionMinutes * 60_000
+  return { current, last: last ?? null, longRunning, serverNow }
+}
+
+async function insertOpen(tx: Tx, userId: string, taskId: string) {
+  // Savepoint: a constraint violation must not abort the outer transaction.
+  return tx.transaction(async sp => (await sp.insert(timeEntries)
+    .values({ userId, taskId, startedAt: sql`now()`, source: 'timer' }).returning({ id: timeEntries.id }))[0]!)
+}
+
+async function closeOpen(tx: Tx, userId: string) {
+  const { longSessionMinutes } = await getSettings(tx)
+  const [closed] = await tx.update(timeEntries)
+    .set({ endedAt: sql`now()`, needsReview: sql`now() - ${timeEntries.startedAt} > make_interval(mins => ${longSessionMinutes})`, updatedAt: new Date() })
+    .where(and(eq(timeEntries.userId, userId), isNull(timeEntries.endedAt)))
+    .returning({ id: timeEntries.id })
+  return closed ?? null
+}
+
+/**
+ * Start a session. Concurrent or repeated starts never open two sessions: the unique index serializes them and the
+ * loser gets the current state (same task) or 409 timer_running (another task — the UI offers switch).
+ */
+export async function startTimer(actor: Actor, taskId: string, key?: string) {
+  return onceByKey(actor.userId, key, 'timer.start', async (tx) => {
+    await requireVisibleTask(actor, taskId, tx)
+    try {
+      await insertOpen(tx, actor.userId, taskId)
+    }
+    catch (err) {
+      const code = pgCode(err)
+      if (code !== '23505' && code !== '23P01') throw err
+      const current = await openEntry(tx, actor)
+      if (current?.taskId === taskId) return current
+      fail(409, current ? 'timer_running' : 'overlap', { current })
+    }
+    return (await openEntry(tx, actor))!
+  })
+}
+
+/** Stop (and pause) closes the open session at server time. Stopping with nothing open is a no-op, so duplicates never add time. */
+export async function stopTimer(actor: Actor, key?: string) {
+  return onceByKey(actor.userId, key, 'timer.stop', async (tx) => {
+    const closed = await closeOpen(tx, actor.userId)
+    if (!closed) return { stopped: null }
+    const [e] = await withTask(tx, actor).where(eq(timeEntries.id, closed.id))
+    return { stopped: e! }
+  })
+}
+
+/** Close the current session and open one on another task in one transaction, at the same instant: no gap, no overlap. */
+export async function switchTimer(actor: Actor, taskId: string, key?: string) {
+  return onceByKey(actor.userId, key, 'timer.switch', async (tx) => {
+    await requireVisibleTask(actor, taskId, tx)
+    const current = await openEntry(tx, actor)
+    if (current?.taskId === taskId) return current
+    await closeOpen(tx, actor.userId)
+    try {
+      await insertOpen(tx, actor.userId, taskId)
+    }
+    catch (err) {
+      if (pgCode(err) === '23505' || pgCode(err) === '23P01') fail(409, 'overlap')
+      throw err
+    }
+    return (await openEntry(tx, actor))!
+  })
+}
+
+export interface EntryFilter { userId?: string, from?: Date, to?: Date, projectId?: string, needsReview?: boolean, limit?: number | 'all' }
+
+/** Own entries always (names redacted if no longer visible); other people's only on tasks the actor can see. */
+export async function listEntries(actor: Actor, f: EntryFilter = {}) {
+  const targetUser = f.userId ?? actor.userId
+  return withTask(getDb(), actor).where(and(
+    eq(timeEntries.userId, targetUser),
+    targetUser === actor.userId ? undefined : sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`,
+    f.from ? or(isNull(timeEntries.endedAt), gte(timeEntries.endedAt, f.from)) : undefined,
+    f.to ? lt(timeEntries.startedAt, f.to) : undefined,
+    f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
+    f.needsReview ? eq(timeEntries.needsReview, true) : undefined,
+  )).orderBy(desc(timeEntries.startedAt), desc(timeEntries.id)).limit(f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? 500, 2000))
+}
+
+/** Locks the row (FOR UPDATE): a concurrent stop or edit waits, so validation runs on the state that gets written. */
+async function requireEditableEntry(actor: Actor, id: string, db: DbOrTx) {
+  const [e] = await db.select().from(timeEntries).where(and(
+    eq(timeEntries.id, id),
+    or(eq(timeEntries.userId, actor.userId), sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`),
+  )).for('update')
+  if (!e) notFound()
+  if (e!.userId !== actor.userId && !actor.canEditOthersTime) notFound()
+  return e!
+}
+
+/** 409 with the conflicting sessions the actor may see; hidden ones (e.g. someone's personal area) are never described. */
+async function overlapError(db: DbOrTx, actor: Actor, userId: string, start: Date, end: Date | null, exceptId?: string): Promise<never> {
+  const conflicts = await db.select({ id: timeEntries.id, startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt }).from(timeEntries)
+    .where(and(
+      eq(timeEntries.userId, userId),
+      or(eq(timeEntries.userId, actor.userId), sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`),
+      exceptId ? sql`${timeEntries.id} <> ${exceptId}` : undefined,
+      sql`tstzrange(${timeEntries.startedAt}, coalesce(${timeEntries.endedAt}, 'infinity'::timestamptz), '[)') && tstzrange(${start.toISOString()}::timestamptz, coalesce(${end?.toISOString() ?? null}::timestamptz, 'infinity'::timestamptz), '[)')`,
+    ))
+  fail(409, 'overlap', { conflicts })
+}
+
+function assertInterval(start: Date, end: Date | null) {
+  if (Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) fail(400, 'invalid_interval')
+  if (end && end <= start) fail(400, 'invalid_interval')
+  const limit = Date.now() + 60_000
+  if (start.getTime() > limit || (end && end.getTime() > limit)) fail(400, 'future_interval')
+}
+
+export interface ManualEntryInput { userId?: string, taskId: string, startedAt: Date, endedAt: Date, note?: string | null, billable?: boolean, reason?: string }
+
+/** Manual entry. Other people's time needs the permission and a reason, and is audited. */
+export async function createEntry(actor: Actor, input: ManualEntryInput) {
+  const userId = input.userId ?? actor.userId
+  const forOther = userId !== actor.userId
+  if (forOther && !actor.canEditOthersTime) fail(403, 'forbidden')
+  if (forOther && !input.reason?.trim()) fail(400, 'reason_required')
+  assertInterval(input.startedAt, input.endedAt)
+  const db = getDb()
+  return db.transaction(async (tx) => {
+    await requireVisibleTask(actor, input.taskId, tx)
+    if (forOther) await requireInternalUser(tx, userId, { allowInactive: true })
+    let id: string
+    try {
+      id = await tx.transaction(async sp => (await sp.insert(timeEntries).values({
+        userId, taskId: input.taskId, startedAt: input.startedAt, endedAt: input.endedAt, source: 'manual',
+        note: input.note ?? null, billable: input.billable ?? true,
+      }).returning({ id: timeEntries.id }))[0]!.id)
+    }
+    catch (err) {
+      if (pgCode(err) === '23P01') return overlapError(tx, actor, userId, input.startedAt, input.endedAt)
+      throw err
+    }
+    await audit(tx, actor.userId, 'time.create', 'time_entry', id, {
+      userId, start: input.startedAt.toISOString(), end: input.endedAt.toISOString(), ...(forOther ? { reason: input.reason } : {}),
+    })
+    const [e] = await withTask(tx, actor).where(eq(timeEntries.id, id))
+    return e!
+  })
+}
+
+export interface EntryPatch { taskId?: string, startedAt?: Date, endedAt?: Date | null, note?: string | null, billable?: boolean, reason?: string }
+
+/** Correction of a session. Clears the review flag. Never silently trims: overlaps come back as 409 with the conflicts. */
+export async function updateEntry(actor: Actor, id: string, patch: EntryPatch) {
+  return getDb().transaction(async (tx) => {
+    const before = await requireEditableEntry(actor, id, tx)
+    const forOther = before.userId !== actor.userId
+    if (forOther && !patch.reason?.trim()) fail(400, 'reason_required')
+    if (patch.taskId) await requireVisibleTask(actor, patch.taskId, tx)
+    const start = patch.startedAt ?? before.startedAt
+    const end = patch.endedAt === undefined ? before.endedAt : patch.endedAt
+    if (before.endedAt && end === null) fail(400, 'invalid_interval')
+    if (!before.endedAt && patch.endedAt) fail(400, 'use_stop')
+    assertInterval(start, end)
+    const { reason: _reason, ...fields } = patch
+    try {
+      await tx.transaction(sp => sp.update(timeEntries).set({ ...fields, needsReview: false, updatedAt: new Date() }).where(eq(timeEntries.id, id)))
+    }
+    catch (err) {
+      if (pgCode(err) === '23P01') return overlapError(tx, actor, before.userId, start, end, id)
+      throw err
+    }
+    await audit(tx, actor.userId, forOther ? 'time.edit_other' : 'time.edit', 'time_entry', id, {
+      userId: before.userId,
+      before: { taskId: before.taskId, start: before.startedAt.toISOString(), end: before.endedAt?.toISOString() ?? null },
+      after: { taskId: patch.taskId ?? before.taskId, start: start.toISOString(), end: end?.toISOString() ?? null },
+      ...(forOther ? { reason: patch.reason } : {}),
+    })
+    const [e] = await withTask(tx, actor).where(eq(timeEntries.id, id))
+    return e!
+  })
+}
+
+export async function deleteEntry(actor: Actor, id: string, reason?: string) {
+  await getDb().transaction(async (tx) => {
+    const before = await requireEditableEntry(actor, id, tx)
+    const forOther = before.userId !== actor.userId
+    if (forOther && !reason?.trim()) fail(400, 'reason_required')
+    await tx.delete(timeEntries).where(eq(timeEntries.id, id))
+    await audit(tx, actor.userId, forOther ? 'time.delete_other' : 'time.delete', 'time_entry', id, {
+      userId: before.userId, start: before.startedAt.toISOString(), end: before.endedAt?.toISOString() ?? null, ...(forOther ? { reason } : {}),
+    })
+  })
+}

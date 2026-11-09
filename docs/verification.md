@@ -1,0 +1,70 @@
+# Verificació
+
+Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
+
+## Execució del 2026-11-09 (v0.1.0, no publicada)
+
+| Prova | Ordre | Resultat |
+|---|---|---|
+| Proves de comportament contra PostgreSQL 18.6 real | `bun run test:db:up && bun run test` | **77/77** en verd (7 fitxers) |
+| Tipus (app + servidor, TS estricte) | `bun run typecheck` | Sense errors |
+| Imatge de producció | `docker build .` | Correcta (Bun 1.4.4 → Node 26.13.0, usuari `node`) |
+| Instal·lació neta amb Compose | `docker compose up -d --wait` | `migrate` surt amb 0, `app` healthy, `/ready` = 200 |
+| Persistència | `down` + `up` | Dades conservades (l'estat del bootstrap sobreviu) |
+| Còpia i restauració en instal·lació neta | `pg_dump -Fc` + `tar` del volum → projecte nou | Dades, fitxer, diari de migracions i estat del bootstrap restaurats; `/ready` = 200 |
+| Migració fallida en desplegar | `migrate` forçat a sortir amb 1 | `app` queda aturada (vegeu [deployment](deployment.md#deploys-failed-migrations-and-rollback)) |
+| CSRF, sessió i registre | `curl` contra `nuxt dev` | `Origin` aliè → 403; `Sec-Fetch-Site: cross-site` → 403; sense sessió → 401; `/api/auth/sign-up/email` → 404 |
+| Capçaleres | `curl -I` | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` |
+| Bundle del navegador | `grep` a `.output/public` | Cap rastre de `BETTER_AUTH_SECRET`, `DATABASE_URL`, `drizzle` ni `pg` |
+| Recorregut a la UI (navegador) | bootstrap → entrar → client → projecte → tasques per llista → temporitzador → planificació (arrossegar) → temps → invitació | Funciona; arrossegar desa el bloc; amplada mòbil (375 px) usable |
+
+## Revisió externa (nasty judge, Codex `gpt-6-astra`, 2026-11-09)
+
+11 defectes trobats i corregits, cadascun amb una prova a `tests/review-findings.test.ts` o `tests/time-math.test.ts`:
+
+| # | Sev. | Defecte | Correcció |
+|---|---|---|---|
+| 1 | alta | Els participants veien un projecte mogut a una àrea personal | L'excepció de participant només val en àrees d'empresa; moure un projecte a una àrea personal n'esborra els participants |
+| 2 | alta | Qui perdia l'accés veia noms actualitzats a les seves hores, als blocs, al CSV i a l'ICS | Projecció amb noms ocults (`null` → «(sense accés)»); les hores es conserven |
+| 3 | alta | Els 409 de solapament revelaven sessions i blocs personals d'altri | Només es detallen conflictes visibles; la resta, error genèric |
+| 4 | alta | `stop` demanava una segona connexió dins la transacció: risc de bloquejar el pool | `getSettings(tx)` |
+| 5 | alta | Dues desactivacions simultànies podien deixar la instal·lació sense administració | Bloqueig consultiu dins la transacció |
+| 6 | mitja | Una correcció concurrent amb `stop` podia reobrir la sessió | `SELECT … FOR UPDATE` |
+| 7 | mitja | Editar només la nota reescrivia els instants (segons, dies, hora repetida del canvi d'horari) | Només s'envien els camps modificats; data final explícita |
+| 8 | mitja | Arrossegar un bloc nocturn l'escurçava | La durada surt dels instants desats |
+| 9 | mitja | Les sessions de diumenge a dilluns es comptaven a les dues setmanes | Totals partits a mitjanit local i retallats a la setmana |
+| 10 | mitja | Les exportacions es tallaven a 1.000 tasques / 2.000 sessions | Les exportacions no tenen límit i l'ordre és estable |
+| 11 | mitja | Algú sense permís d'imports podia canviar la moneda | Cal permís d'imports, i la moneda queda bloquejada si ja hi ha un import |
+
+## Criteris d'acceptació
+
+| ID | Estat | Evidència |
+|---|---|---|
+| A01 | **Complert (local)** | Compose net + bootstrap d'un sol ús (`tests/access.test.ts`) + persistència. Falta a Dokploy (OR-12). |
+| A02 | Complert | Marca i dades configurables sense codi (`tests/areas.test.ts › branding`); res de Minerva al codi. |
+| A03 | Complert | `tests/work.test.ts` (client + projecte amb pressupost + fita + tasca; relacions creuades → 400). |
+| A04 | Complert | Projectes personals i àrees privades invisibles en llistes, per ID, a la fitxa de client, a CSV, a blocs i a Avui (`work`, `planning`). |
+| A05 | Complert | `tests/planning.test.ts › a task has several blocks…`. |
+| A06 | Complert | Estat recuperat del servidor (`time.test.ts`); la UI el refresca en carregar i en tornar a la pestanya. |
+| A07 | Complert | Starts concurrents → 1 sessió; stop duplicat no suma; switch sense forat ni solapament (`time.test.ts`). |
+| A08 | Complert | Intervals negatius rebutjats; solapaments rebutjats també en concurrència (restricció `EXCLUDE`). |
+| A09 | Complert | Sessió que travessa mitjanit i canvi d'hora del 25/10/2026 a Europe/Andorra (`time.test.ts`). |
+| A10 | Parcial (hores) | Tancat vs provisional, sense pressupost → desconegut, sense dividir per zero (`planning.test.ts`). Pressupost revisat i costos: v0.2.0. |
+| A11 | v0.2.0 | Tarifes no implementades. |
+| A12–A15 | v0.2.0 | Portal no implementat. |
+| A16 | Complert | ICS de blocs i de sessions separats, UID estable, plegat i escapat RFC 5545; la UI parla de «subscripció», no de «sincronització». |
+| A17 | Complert | Funciona sense SMTP, Akaunting, Minervaly ni API de calendari; Configuració → Integracions ho diu. |
+| A18 | Complert localment | Restauració en instal·lació neta (taula de dalt). La prova formal amb dades de client queda per a la v0.2.0. |
+| A19 | Parcial | Formulari alternatiu a l'arrossegament, accessible amb teclat (Retorn en un bloc); UI usable a 375 px. Sense auditoria d'accessibilitat automatitzada. |
+| A20 | Complert (v0.1) | Imports ocults sense permís a API, CSV i ICS (`work`, `planning`); secrets fora del bundle; logs sense descripcions. |
+
+## Comportaments (spec `nucli-intern`) sense prova automàtica
+
+- B24 (tot el drag-and-drop amb teclat): verificat a mà.
+- B31 (textos de la UI): revisió manual de `i18n/locales/ca.json`.
+- B36 (marca en directe): servei provat; el canvi de color a la UI s'ha comprovat a mà.
+- B39 (còpia a Dokploy): pendent d'accés al servidor.
+
+## Pendent per tancar la v0.1.0
+
+- OR-12 a la infraestructura real: desplegar a Dokploy, programar còpies i restaurar-ne una. Requereix l'acord del propietari i accés.

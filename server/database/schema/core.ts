@@ -1,0 +1,82 @@
+// Installation, people, areas, invitations and audit.
+import { sql } from 'drizzle-orm'
+import { boolean, char, check, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { user } from './auth'
+import { stamps, ts } from './columns'
+
+
+export const instanceSettings = pgTable('instance_settings', {
+  id: integer('id').primaryKey().default(1),
+  companyName: text('company_name').notNull().default('Whitespring'),
+  brandName: text('brand_name').notNull().default('Whitespring'),
+  logoUrl: text('logo_url'),
+  primaryColor: text('primary_color').notNull().default('#4d5575'),
+  locale: text('locale').notNull().default('ca'),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'),
+  timezone: text('timezone').notNull().default('Europe/Andorra'),
+  longSessionMinutes: integer('long_session_minutes').notNull().default(600),
+  ...stamps(),
+}, () => [check('instance_settings_singleton', sql`id = 1`)])
+
+export const legalEntities = pgTable('legal_entities', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  taxId: text('tax_id'),
+  country: char('country', { length: 2 }),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'),
+  active: boolean('active').notNull().default(true),
+  ...stamps(),
+})
+
+export const internalMemberships = pgTable('internal_memberships', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  canViewFinance: boolean('can_view_finance').notNull().default(false),
+  canPublish: boolean('can_publish').notNull().default(false),
+  canEditOthersTime: boolean('can_edit_others_time').notNull().default(false),
+  ...stamps(),
+})
+
+export const workAreas = pgTable('work_areas', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['business', 'personal'] }).notNull(),
+  ownerUserId: text('owner_user_id').references(() => user.id),
+  visibility: text('visibility', { enum: ['members', 'all_internal'] }).notNull().default('members'),
+  archivedAt: ts('archived_at'),
+  ...stamps(),
+}, (t) => [
+  uniqueIndex('work_areas_one_personal_per_user').on(t.ownerUserId).where(sql`kind = 'personal'`),
+])
+
+export const workAreaMembers = pgTable('work_area_members', {
+  areaId: uuid('area_id').notNull().references(() => workAreas.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  ...stamps(),
+}, (t) => [primaryKey({ columns: [t.areaId, t.userId] })])
+
+export const invitations = pgTable('invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tokenHash: text('token_hash').notNull().unique(),
+  email: text('email'),
+  scope: text('scope', { enum: ['internal'] }).notNull().default('internal'),
+  role: text('role', { enum: ['admin', 'member'] }).notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  usedAt: ts('used_at'),
+  usedBy: text('used_by').references(() => user.id),
+  revokedAt: ts('revoked_at'),
+  createdBy: text('created_by').references(() => user.id),
+  ...stamps(),
+}, (t) => [
+  // At most one pending bootstrap invitation (created_by IS NULL = created by the bootstrap CLI).
+  uniqueIndex('invitations_one_pending_bootstrap').on(sql`(true)`).where(sql`created_by IS NULL AND used_at IS NULL AND revoked_at IS NULL`),
+])
+
+export const auditEvents = pgTable('audit_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  actorId: text('actor_id').references(() => user.id),
+  action: text('action').notNull(),
+  resourceType: text('resource_type').notNull(),
+  resourceId: text('resource_id').notNull(),
+  changes: jsonb('changes'),
+  at: ts('at').notNull().defaultNow(),
+})
