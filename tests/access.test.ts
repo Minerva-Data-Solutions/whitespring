@@ -21,6 +21,12 @@ describe('first admin bootstrap (B17)', () => {
     await expectFail(acceptInvitation({ token, name: 'Again', email: 'x@example.test', password: 'a-long-password' }), 400, 'invitation_invalid')
   })
 
+  it('a bootstrap link bound to an email only accepts that email', async () => {
+    const { token } = await createBootstrapInvitation({ email: 'Owner@Example.test' })
+    const { email } = await acceptInvitation({ token, name: 'Owner', email: 'someone-else@example.test', password: 'a-long-password' })
+    expect(email).toBe('owner@example.test')
+  })
+
   it('allows only one pending bootstrap link unless replaced', async () => {
     const first = await createBootstrapInvitation()
     await expectFail(createBootstrapInvitation(), 409, 'bootstrap_pending')

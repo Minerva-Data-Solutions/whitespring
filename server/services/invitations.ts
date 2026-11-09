@@ -42,7 +42,7 @@ async function adminExists() {
 }
 
 /** First-admin bootstrap: a one-hour admin invitation, only while no admin exists. At most one pending (DB index). */
-export async function createBootstrapInvitation(opts: { replace?: boolean } = {}) {
+export async function createBootstrapInvitation(opts: { replace?: boolean, email?: string } = {}) {
   if (await adminExists()) fail(409, 'admin_exists')
   const db = getDb()
   if (opts.replace) {
@@ -51,7 +51,7 @@ export async function createBootstrapInvitation(opts: { replace?: boolean } = {}
   }
   const { token, tokenHash } = newToken()
   try {
-    await db.insert(invitations).values({ tokenHash, role: 'admin', expiresAt: new Date(Date.now() + 60 * 60 * 1000), createdBy: null })
+    await db.insert(invitations).values({ tokenHash, role: 'admin', email: opts.email?.trim().toLowerCase() || null, expiresAt: new Date(Date.now() + 60 * 60 * 1000), createdBy: null })
   }
   catch (err) {
     if (pgCode(err) === '23505') fail(409, 'bootstrap_pending')

@@ -15,7 +15,7 @@ async function submit() {
   try {
     await $fetch('/api/auth/sign-in/email', { method: 'POST', body: { email: email.value, password: password.value } })
     me.value = null
-    await navigateTo('/')
+    await navigateTo('/today')
   }
   catch (e) {
     console.error('[login] sign-in failed', errorCode(e))

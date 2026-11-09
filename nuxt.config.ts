@@ -14,6 +14,10 @@ export default defineNuxtConfig({
     strategy: 'no_prefix',
     locales: [{ code: 'ca', name: 'Català', file: 'ca.json' }],
   },
+  runtimeConfig: {
+    // Public source repository shown on the landing (owner/name). Empty hides the GitHub button. Env: NUXT_PUBLIC_GITHUB_REPO
+    public: { githubRepo: 'Minerva-Data-Solutions/whitespring' },
+  },
   app: {
     head: { htmlAttrs: { lang: 'ca' }, meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }] },
   },

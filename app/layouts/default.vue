@@ -7,7 +7,7 @@ const drawer = ref(false)
 watch(() => route.fullPath, () => (drawer.value = false))
 
 const nav = computed(() => [
-  { to: '/', label: t('nav.today') },
+  { to: '/today', label: t('nav.today') },
   { to: '/clients', label: t('nav.clients') },
   { to: '/projects', label: t('nav.projects') },
   { to: '/tasks', label: t('nav.tasks') },
@@ -47,7 +47,7 @@ async function signOut() {
         <nav :aria-label="t('app.menu')">
           <ul class="menu w-full gap-0.5">
             <li v-for="item in nav" :key="item.to">
-              <NuxtLink :to="item.to" :class="{ 'menu-active': item.to === '/' ? route.path === '/' : route.path.startsWith(item.to) }">
+              <NuxtLink :to="item.to" :class="{ 'menu-active': route.path.startsWith(item.to) }">
                 {{ item.label }}
               </NuxtLink>
             </li>

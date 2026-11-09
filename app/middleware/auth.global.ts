@@ -1,6 +1,6 @@
 // UX only: the server enforces every permission. Loads the canonical user and settings once.
 export default defineNuxtRouteMiddleware(async (to) => {
-  const isPublic = to.path === '/login' || to.path.startsWith('/invite/')
+  const isPublic = to.path === '/' || to.path === '/login' || to.path.startsWith('/invite/')
   const me = useMe()
   const settings = useSettings()
   if (isPublic) return
