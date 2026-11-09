@@ -1,4 +1,4 @@
-// Wall-clock ↔ instant conversion in an IANA zone with Intl only (DST-correct).
+// Wall-clock ↔ instant conversion in an IANA zone with Intl only (DST-correct). Shared by the UI and the server.
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>()
 function parts(d: Date, tz: string) {
@@ -77,4 +77,21 @@ export function formatDuration(seconds: number | null | undefined) {
 export function formatClock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds))
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Seconds per local day inside [fromDate, toDate), splitting sessions at local midnight. Open sessions are excluded. */
+export function secondsByLocalDay(entries: { startedAt: string | Date, endedAt: string | Date | null }[], fromDate: string, toDate: string, tz: string) {
+  const out = new Map<string, number>()
+  for (const e of entries) {
+    if (!e.endedAt) continue
+    let cursor = new Date(e.startedAt).getTime()
+    const end = new Date(e.endedAt).getTime()
+    while (cursor < end) {
+      const day = toZoned(new Date(cursor), tz).date
+      const next = Math.min(end, fromZoned(addDays(day, 1), 0, tz).getTime())
+      if (day >= fromDate && day < toDate) out.set(day, (out.get(day) ?? 0) + (next - cursor) / 1000)
+      cursor = next
+    }
+  }
+  return out
 }

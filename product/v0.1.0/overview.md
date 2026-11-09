@@ -1,4 +1,4 @@
-# v0.1.0 — Nucli intern en ús diari
+# v0.1.0 — Nucli intern en ús diari (publicada el 2026-11-09)
 
 **Tema:** el propietari substitueix la seva eina de tasques i temps per Whitespring, desplegat i amb còpies.
 

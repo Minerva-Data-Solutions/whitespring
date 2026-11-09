@@ -1,5 +1,5 @@
 // Pure time calculations used by the Time and Planning pages (tested in tests/time-math.test.ts).
-import { addDays, fromZoned, hhmm, parseHhmm, toZoned, zonedCandidates } from './tz'
+import { addDays, fromZoned, hhmm, parseHhmm, toZoned, zonedCandidates } from '../../shared/utils/tz'
 
 export interface EntryForm { date: string, start: string, endDate: string, end: string }
 
@@ -40,23 +40,6 @@ function pick(date: string, time: string, tz: string, fold: 0 | 1 = 0) {
 /** True when the wall-clock time happens twice (DST fall-back), so the form must ask which one. */
 export function isAmbiguous(date: string, time: string, tz: string) {
   return !!date && !!time && zonedCandidates(date, parseHhmm(time), tz).length > 1
-}
-
-/** Seconds per local day inside [fromDate, toDate), splitting sessions at local midnight. Open sessions are excluded. */
-export function secondsByLocalDay(entries: { startedAt: string | Date, endedAt: string | Date | null }[], fromDate: string, toDate: string, tz: string) {
-  const out = new Map<string, number>()
-  for (const e of entries) {
-    if (!e.endedAt) continue
-    let cursor = new Date(e.startedAt).getTime()
-    const end = new Date(e.endedAt).getTime()
-    while (cursor < end) {
-      const day = toZoned(new Date(cursor), tz).date
-      const next = Math.min(end, fromZoned(addDays(day, 1), 0, tz).getTime())
-      if (day >= fromDate && day < toDate) out.set(day, (out.get(day) ?? 0) + (next - cursor) / 1000)
-      cursor = next
-    }
-  }
-  return out
 }
 
 /**

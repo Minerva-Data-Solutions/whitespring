@@ -1,7 +1,7 @@
 // Fictional demo data for development, screenshots and demos. Never run against a real installation.
 // Usage: DATABASE_URL=… bun scripts/demo-seed.ts --admin=you@example.test
 import { eq } from 'drizzle-orm'
-import { addDays, fromZoned, mondayOf, toZoned } from '../app/utils/tz'
+import { addDays, fromZoned, mondayOf, toZoned } from '../shared/utils/tz'
 import { closeDb, getDb } from '../server/database'
 import { user } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'

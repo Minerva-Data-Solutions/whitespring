@@ -272,7 +272,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-1…OR-11 · **requereix l'acord del propietari i accés a Dokploy**
 - **Done means:** Whitespring corre a Dokploy amb TLS, hi ha almenys una còpia restaurada amb èxit, i el propietari hi registra hores reals.
 - **Checklist:**
-  - [ ] B39
-  - [ ] decidir `isolatedDeploymentsVolume` abans del primer deploy
-  - [ ] comprovar xifratge de variables i l'opció «Turn off container»
+  - [x] B39 (còpia de Dokploy restaurada en net)
+  - [x] decidir `isolatedDeploymentsVolume` abans del primer deploy (desactivat)
+  - [ ] comprovar xifratge de variables i l'opció «Turn off container» (no verificat; les còpies de fitxers no aturen l'app)
   - [ ] registrar com a projecte intern les hores de construir Whitespring (§19)

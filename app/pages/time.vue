@@ -14,7 +14,7 @@ const { data: users } = await useFetch('/api/v1/users')
 const { data: entries, refresh } = await useFetch<Entry[]>('/api/v1/time-entries', {
   query: computed(() => ({ ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined })),
 })
-watch(() => timer.state.value?.current?.id, () => refresh())
+watch(() => timer.state.value?.current?.id, () => { refresh(); refreshTotals() })
 const forOther = computed(() => !!who.value && who.value !== me.value?.id)
 
 const byDay = computed(() => {
@@ -26,9 +26,12 @@ const byDay = computed(() => {
   return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a))
 })
 const seconds = (e: Entry) => e.durationSeconds ?? (Date.now() - new Date(e.startedAt).getTime()) / 1000
-// Totals split at local midnight and clipped to the week, so a session crossing Sunday→Monday is never counted twice.
-const dailyTotals = computed(() => secondsByLocalDay(entries.value ?? [], weekStart.value, addDays(weekStart.value, 7), tz.value))
-const closedTotal = computed(() => [...dailyTotals.value.values()].reduce((a, b) => a + b, 0))
+// Totals come from the API (split at local midnight, clipped to the week) — the same numbers an agent gets.
+const { data: totals, refresh: refreshTotals } = await useFetch('/api/v1/time-entries/totals', {
+  query: computed(() => ({ fromDate: weekStart.value, toDate: addDays(weekStart.value, 7), userId: who.value || undefined })),
+})
+const dailyTotals = computed(() => new Map((totals.value?.days ?? []).map(d => [d.date, d.seconds])))
+const closedTotal = computed(() => totals.value?.totalSeconds ?? 0)
 const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const time = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
 
@@ -75,7 +78,7 @@ async function submit() {
     if (form.id) await $fetch(`/api/v1/time-entries/${form.id}`, { method: 'PATCH', body })
     else await $fetch('/api/v1/time-entries', { method: 'POST', body: { ...body, ...(forOther.value ? { userId: who.value } : {}) } })
     dialog.value?.close()
-    await refresh()
+    await Promise.all([refresh(), refreshTotals()])
   }
   catch (e) {
     const conflicts = (e as { data?: { data?: { conflicts?: { startedAt: string, endedAt: string | null }[] } } }).data?.data?.conflicts
@@ -89,7 +92,7 @@ async function submit() {
 async function remove(e: Entry) {
   if (!confirm(t('common.confirmDelete'))) return
   const reason = e.userId !== me.value?.id ? prompt(t('time.reason')) ?? '' : ''
-  try { await $fetch(`/api/v1/time-entries/${e.id}`, { method: 'DELETE', query: reason ? { reason } : {} }); await refresh() }
+  try { await $fetch(`/api/v1/time-entries/${e.id}`, { method: 'DELETE', query: reason ? { reason } : {} }); await Promise.all([refresh(), refreshTotals()]) }
   catch (err) { toasts.error(err) }
 }
 const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchParams({ ...range.value, ...(who.value ? { userId: who.value } : {}) })}`)

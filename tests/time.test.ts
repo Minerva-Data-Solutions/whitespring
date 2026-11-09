@@ -6,7 +6,7 @@ import { createArea, listAreas, setAreaMember } from '../server/services/areas'
 import { createProject } from '../server/services/projects'
 import { updateSettings } from '../server/services/settings'
 import { createTask, updateTask } from '../server/services/tasks'
-import { createEntry, deleteEntry, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
+import { createEntry, dailyTotals, deleteEntry, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { updateUser } from '../server/services/users'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -201,5 +201,18 @@ describe('former colleagues', () => {
     await updateUser(admin, ana.userId, { active: false })
     await createEntry(admin, { userId: ana.userId, taskId: t1.id, startedAt: at('2026-11-02T11:00:00Z'), endedAt: at('2026-11-02T12:00:00Z'), reason: 'missing' })
     await updateEntry(admin, e.id, { note: 'checked', reason: 'audit' })
+  })
+})
+
+describe('daily totals via the API service (C17)', () => {
+  it('splits at local midnight, clips to the range and respects visibility', async () => {
+    const { ana, t1 } = await setup()
+    // Sunday 8 Nov 23:00 → Monday 9 Nov 01:00 Europe/Andorra
+    await createEntry(ana, { taskId: t1.id, startedAt: at('2026-11-08T22:00:00Z'), endedAt: at('2026-11-09T00:00:00Z') })
+    const lastWeek = await dailyTotals(ana, { fromDate: '2026-11-02', toDate: '2026-11-09' })
+    expect(lastWeek).toMatchObject({ timezone: 'Europe/Andorra', days: [{ date: '2026-11-08', seconds: 3600 }], totalSeconds: 3600 })
+    expect((await dailyTotals(ana, { fromDate: '2026-11-09', toDate: '2026-11-16' })).days).toEqual([{ date: '2026-11-09', seconds: 3600 }])
+    const outsider = await makeUser('member')
+    expect((await dailyTotals(outsider, { fromDate: '2026-11-02', toDate: '2026-11-16', userId: ana.userId })).totalSeconds).toBe(0)
   })
 })

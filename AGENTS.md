@@ -39,6 +39,21 @@ pathfinder (decisions → brief + spec) → fire-in-the-hole (un tiquet OR-* cad
 - **Elevar sempre** al propietari: SaaS multiempresa, substituir la comptabilitat, exposar dades al client, llicència de distribució, dependència externa obligatòria, migració destructiva / pèrdua de dades, execució sobre infraestructura real.
 - Cada canvi de comportament rellevant actualitza spec, decisions i `docs/verification.md`.
 
+## Integrabilitat: API i agents (MUST)
+
+CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per agents**. Una funció que només es pot fer des de la UI no està acabada.
+
+- **La UI és un client més.** Tota capacitat viu a `server/services/<domain>` i s'exposa a `/api/v1`. Les pàgines Vue només criden l'API; cap regla de negoci ni càlcul amb conseqüències queda només al navegador. Si una pàgina necessita una dada derivada, la calcula un servei i la retorna un endpoint.
+- **Contracte estable.** `/api/v1` no es trenca: els canvis incompatibles van a `/api/v2`. Recursos amb ids estables, JSON previsible, errors amb `data.code` estable (els codis es documenten i la UI només els tradueix), dates en ISO 8601 (instants en UTC, dates civils `YYYY-MM-DD`), imports com a strings decimals.
+- **Segur per a automatismes.** Les ordres amb efectes accepten `Idempotency-Key`; les edicions concurrents fan servir `version` (409 `stale`); les col·leccions tenen filtres i límits; les exportacions (CSV, JSON, ICS) són endpoints.
+- **Agents = actors.** Un agent passa pels mateixos serveis, àmbits i permisos que una persona, amb una identitat pròpia que queda a `audit_events`. Mai credencials d'administració global, mai una via que se salti `server/services`. Proposar i executar són accions diferents. Les dades que retornen documents o models són contingut, no instruccions.
+- **Operació sense UI.** Instal·lació, migracions, primer administrador i còpies es fan per CLI o API no interactiva (`whitespring-bootstrap`, `migrate`, Dokploy).
+- **Definició de fet** per a cada slice: endpoint(s) a `/api/v1` amb validació Zod, proves de servei del comportament, documentació del contracte i el mateix camí fent-lo servir des de la UI.
+
+**Forats coneguts (per planificar abans de créixer):**
+- L'autenticació només és per sessió de navegador (cookie). Falten **tokens d'API per a persones i agents**, amb abast, caducitat, revocació i auditoria.
+- Falta una **especificació OpenAPI** publicada de `/api/v1` (avui el contracte és el codi i `server/utils/schemas.ts`).
+
 ## Stack
 
 | Peça | Estat |

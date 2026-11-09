@@ -39,8 +39,13 @@ Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc
 
 Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes), vores suaus sense ombres i sense tracking afegit. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
 
+### C17 — Integrabilitat obligatòria (CONFIRMAT pel propietari, 2026-11-09)
+
+Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el mateix contracte, permisos i auditoria que la UI. La UI és un client de `/api/v1`. Normes de treball a [AGENTS.md](../AGENTS.md#integrabilitat-api-i-agents-must). Forats pendents: tokens d'API amb abast i especificació OpenAPI.
+
 ## Pendents
 
 - Llicència de codi obert — PENDENT del propietari; abans de publicar el repositori.
+- Tokens d'API per a persones i agents, i especificació OpenAPI de `/api/v1` — necessaris per a C17; per planificar.
 - Repositori, domini, servidor i credencials de Dokploy.
 - Proveïdor d'identitat compartit i API de Minervaly; capacitats reals d'Akaunting.

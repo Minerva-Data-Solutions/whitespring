@@ -3,12 +3,16 @@
     "status": "unreleased",
     "date": null,
     "theme": "Economia operativa i portal de client",
-    "features": ["economia-i-portal"]
+    "features": [
+      "economia-i-portal"
+    ]
   },
   "v0.1.0": {
-    "status": "unreleased",
-    "date": null,
+    "status": "released",
+    "date": "2026-11-09",
     "theme": "Nucli intern en ús diari",
-    "features": ["nucli-intern"]
+    "features": [
+      "nucli-intern"
+    ]
   }
 }

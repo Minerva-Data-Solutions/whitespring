@@ -3,6 +3,7 @@
 import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx, type Tx } from '../database'
 import { projects, tasks, timeEntries } from '../database/schema'
+import { fromZoned, secondsByLocalDay } from '../../shared/utils/tz'
 import { requireInternalUser, type Actor } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { audit } from './audit'
@@ -113,6 +114,20 @@ export async function switchTimer(actor: Actor, taskId: string, key?: string) {
     }
     return (await openEntry(tx, actor))!
   })
+}
+
+/**
+ * Closed hours per local day between two civil dates (inclusive start, exclusive end), split at local midnight in the
+ * installation time zone. Same visibility as listEntries. Open sessions are not counted.
+ */
+export async function dailyTotals(actor: Actor, f: { fromDate: string, toDate: string, userId?: string }) {
+  const { timezone } = await getSettings()
+  const entries = await listEntries(actor, {
+    userId: f.userId, from: fromZoned(f.fromDate, 0, timezone), to: fromZoned(f.toDate, 0, timezone), limit: 'all',
+  })
+  const byDay = secondsByLocalDay(entries, f.fromDate, f.toDate, timezone)
+  const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, seconds]) => ({ date, seconds: Math.round(seconds) }))
+  return { timezone, days, totalSeconds: days.reduce((a, d) => a + d.seconds, 0) }
 }
 
 export interface EntryFilter { userId?: string, from?: Date, to?: Date, projectId?: string, needsReview?: boolean, limit?: number | 'all' }

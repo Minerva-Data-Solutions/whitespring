@@ -6,7 +6,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 
 | Prova | Ordre | Resultat |
 |---|---|---|
-| Proves de comportament contra PostgreSQL 18.6 real | `bun run test:db:up && bun run test` | **86/86** en verd (7 fitxers) |
+| Proves de comportament contra PostgreSQL 18.6 real | `bun run test:db:up && bun run test` | **87/87** en verd (7 fitxers) |
 | Tipus (app + servidor, TS estricte) | `bun run typecheck` | Sense errors |
 | Imatge de producció | `docker build .` | Correcta (Bun 1.4.4 → Node 26.13.0, usuari `node`) |
 | Instal·lació neta amb Compose | `docker compose up -d --wait` | `migrate` surt amb 0, `app` healthy, `/ready` = 200 |
@@ -80,7 +80,7 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 - B24 (tot el drag-and-drop amb teclat): verificat a mà.
 - B31 (textos de la UI): revisió manual de `i18n/locales/ca.json`.
 - B36 (marca en directe): servei provat; el canvi de color a la UI s'ha comprovat a mà.
-- B39 (còpia a Dokploy): pendent d'accés al servidor.
+- B39 (còpia a Dokploy): **fet**. Còpia manual de Dokploy (`2026-11-09T18-18-41-735Z.sql.gz`) baixada i restaurada en una instal·lació neta: 3 migracions, 24 taules, configuració i invitació; `/ready` = 200.
 
 ## Desplegament a Dokploy (2026-11-09)
 
@@ -97,4 +97,4 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 
 ## Pendent per tancar la v0.1.0
 
-- OR-12 a la infraestructura real: desplegar a Dokploy, programar còpies i restaurar-ne una. Requereix l'acord del propietari i accés.
+- Res de bloquejant. Pendent del propietari: decidir la llicència abans de publicar el repositori.

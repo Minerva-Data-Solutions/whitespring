@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { entryFormFields, entryInstants, isAmbiguous, movedBlock, NonexistentTimeError, secondsByLocalDay } from '../app/utils/time-math'
+import { entryFormFields, entryInstants, isAmbiguous, movedBlock, NonexistentTimeError } from '../app/utils/time-math'
+import { secondsByLocalDay } from '../shared/utils/tz'
 
 const tz = 'Europe/Andorra'
 
