@@ -42,6 +42,7 @@ async function signOut() {
       <aside class="bg-base-100 border-r border-base-300 w-60 min-h-full flex flex-col">
         <div class="px-4 h-14 flex items-center gap-2 font-semibold tracking-tight">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
+          <BrandMark v-else class="size-7" />
           <span class="truncate">{{ settings?.brandName ?? 'Whitespring' }}</span>
         </div>
         <nav :aria-label="t('app.menu')">

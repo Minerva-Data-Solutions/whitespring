@@ -11,6 +11,11 @@ import { fail, notFound, pgCode } from './errors'
 import { getSettings } from './settings'
 
 type Status = typeof PROJECT_STATUSES[number]
+
+/** Today's date (YYYY-MM-DD) in `timeZone`, not in UTC. */
+export function civilDate(timeZone: string, at = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+}
 type Budget = { agreedAmount: string | null, budgetMinutes: number | null, revision: number, effectiveDate: string }
 
 /** Agreed amounts are financial data: only actors with the finance permission ever receive them. */
@@ -118,7 +123,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
       // Revision 1 is the initial budget. Unknown stays NULL, never 0.
       await tx.insert(budgetRevisions).values({
         projectId: p!.id, revision: 1, agreedAmount: input.agreedAmount ?? null, budgetMinutes: input.budgetMinutes ?? null,
-        effectiveDate: input.startDate ?? new Date().toISOString().slice(0, 10), reason: 'initial', createdBy: actor.userId,
+        effectiveDate: input.startDate ?? civilDate(settings.timezone), reason: 'initial', createdBy: actor.userId,
       })
       await audit(tx, actor.userId, 'project.create', 'project', p!.id)
       return p!
@@ -164,10 +169,14 @@ export async function updateProject(actor: Actor, id: string, version: number, p
 }
 
 /** v0.1.0: the initial budget can be corrected while it is the only revision. Audited; revisions UI arrives in v0.2.0. */
-export async function setInitialBudget(actor: Actor, id: string, input: { agreedAmount?: string | null, budgetMinutes?: number | null }) {
+export async function setInitialBudget(actor: Actor, id: string, version: number, input: { agreedAmount?: string | null, budgetMinutes?: number | null }) {
   if (input.agreedAmount !== undefined && !actor.canViewFinance) fail(403, 'finance_forbidden')
   return getDb().transaction(async (tx) => {
     await requireVisibleProject(actor, id, tx)
+    // Same optimistic version as the project: a stale tab gets 409 instead of restoring old budget values.
+    const [bumped] = await tx.update(projects).set({ version: sql`${projects.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(projects.id, id), eq(projects.version, version))).returning({ id: projects.id })
+    if (!bumped) fail(409, 'stale')
     const revs = await tx.select().from(budgetRevisions).where(eq(budgetRevisions.projectId, id)).orderBy(desc(budgetRevisions.revision))
     if (revs.length !== 1) fail(409, 'budget_has_revisions')
     const before = revs[0]!

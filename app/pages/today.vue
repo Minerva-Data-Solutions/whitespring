@@ -19,7 +19,7 @@ const time = (iso: string | Date) => hhmm(toZoned(iso, tz.value).minutes)
           <ul v-else class="divide-y divide-base-200">
             <li v-for="b in data.blocks" :key="b.id" class="py-2 flex items-center gap-3">
               <span class="font-mono text-sm tabular-nums w-28 shrink-0">{{ time(b.startsAt) }}–{{ time(b.endsAt) }}</span>
-              <StartButton v-if="b.projectId" :task-id="b.taskId" :label="b.taskTitle ?? undefined" />
+              <StartButton v-if="b.projectId && b.taskId" :task-id="b.taskId" :label="b.taskTitle ?? undefined" />
               <div class="min-w-0">
                 <div class="truncate font-medium" :class="{ 'italic opacity-70': !b.taskTitle }">{{ b.taskTitle ?? $t('common.hidden') }}</div>
                 <NuxtLink v-if="b.projectId" :to="`/projects/${b.projectId}`" class="text-xs opacity-70 link link-hover">{{ b.projectName }}</NuxtLink>

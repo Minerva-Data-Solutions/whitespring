@@ -12,36 +12,6 @@ const stars = computed(() => (gh.value?.stars == null ? null : new Intl.NumberFo
 const features = [1, 2, 3, 4].map(n => ({ title: `landing.f${n}t`, body: `landing.f${n}d`, n }))
 const steps = [1, 2, 3].map(n => ({ title: `landing.s${n}t`, body: `landing.s${n}d`, n }))
 
-// Static, fictional data for the product preview.
-const kpis = [
-  { label: 'landing.mock.k1', value: '32,3 h', delta: '+12 %', up: true },
-  { label: 'landing.mock.k2', value: '7', delta: '+1', up: true },
-  { label: 'landing.mock.k3', value: '64 %', delta: '+6 %', up: true },
-  { label: 'landing.mock.k4', value: '2', delta: '−3', up: false },
-]
-const weeks = [
-  { name: 'Setmana 45', on: [0, 2, 3, 8, 9, 10, 12, 16, 17, 22, 23, 24, 29] },
-  { name: 'Setmana 46', on: [1, 2, 3, 4, 7, 9, 10, 11, 15, 16, 17, 18, 22, 24, 25, 30] },
-  { name: 'Setmana 47', on: [0, 1, 2, 3, 7, 8, 9, 10, 14, 15, 16, 21, 22, 23, 28, 29] },
-]
-const days = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg']
-const status = [
-  { key: 'active', n: 7, of: 12, cls: 'bg-primary' },
-  { key: 'hold', n: 2, of: 12, cls: 'bg-accent' },
-  { key: 'draft', n: 2, of: 12, cls: 'bg-neutral' },
-  { key: 'done', n: 1, of: 12, cls: 'bg-secondary' },
-]
-const ring = computed(() => {
-  const C = 2 * Math.PI * 42
-  let offset = 0
-  return [['var(--color-primary)', 7], ['var(--color-accent)', 2], ['var(--color-neutral)', 2], ['var(--color-secondary)', 1]].map(([color, n]) => {
-    const len = (Number(n) / 12) * C
-    const seg = { color: String(color), dash: `${len - 3} ${C - len + 3}`, offset: -offset }
-    offset += len
-    return seg
-  })
-})
-const sideItems = ['nav.today', 'nav.clients', 'nav.projects', 'nav.tasks', 'nav.planning', 'nav.time', 'nav.settings']
 </script>
 
 <template>
@@ -102,86 +72,13 @@ const sideItems = ['nav.today', 'nav.clients', 'nav.projects', 'nav.tasks', 'nav
         </div>
       </section>
 
-      <!-- product preview (static mock, fictional data) -->
+      <!-- Product preview: real screenshots of the app (fictional demo data, scripts/demo-seed.ts), light and dark. -->
       <section class="px-4 pb-24">
         <figure class="mx-auto max-w-6xl rounded-[1.25rem] border border-base-300 bg-base-300/40 p-2 sm:p-3">
-          <figcaption class="sr-only">{{ t('landing.mockAlt') }}</figcaption>
-          <div class="flex overflow-hidden rounded-2xl border border-base-300 bg-base-100 text-left text-[11px] sm:text-xs" aria-hidden="true">
-            <aside class="hidden w-44 shrink-0 border-r border-base-300 p-3 md:block">
-              <div class="mb-4 flex items-center gap-2 font-semibold"><BrandMark class="size-6 rounded-md" />{{ brand }}</div>
-              <ul class="space-y-1">
-                <li v-for="(s, i) in sideItems" :key="s" class="rounded-md px-2 py-1.5" :class="i === 0 ? 'bg-base-200 font-medium' : 'opacity-60'">{{ t(s) }}</li>
-              </ul>
-            </aside>
-            <div class="min-w-0 flex-1 bg-base-200/40">
-              <div class="flex items-center gap-3 border-b border-base-300 bg-base-100 px-4 py-2.5">
-                <span class="font-semibold">{{ t('landing.mock.overview') }}</span>
-                <span class="ml-auto hidden rounded-full bg-base-200 px-3 py-1 opacity-60 sm:block">{{ t('common.search') }}…</span>
-                <span class="flex items-center gap-1.5 rounded-full bg-accent/90 px-2.5 py-1 font-medium text-accent-content"><span class="size-1.5 rounded-full bg-accent-content" />1:24:07</span>
-              </div>
-              <div class="space-y-3 p-3 sm:p-4">
-                <div class="flex items-end justify-between">
-                  <div><div class="text-base font-semibold sm:text-lg">{{ t('landing.mock.hello') }}</div><div class="opacity-60">{{ t('landing.mock.date') }}</div></div>
-                  <span class="rounded-lg border border-base-300 bg-base-100 px-2.5 py-1.5">{{ t('landing.mock.export') }}</span>
-                </div>
-                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <div v-for="k in kpis" :key="k.label" class="rounded-xl border border-base-300 bg-base-100 p-3">
-                    <div class="font-medium">{{ t(k.label) }}</div>
-                    <div class="mt-3 flex items-baseline gap-2"><span class="text-xl font-semibold tracking-tight sm:text-2xl">{{ k.value }}</span><span class="rounded px-1 text-[10px]" :class="k.up ? 'bg-success/15 text-success' : 'bg-error/15 text-error'">{{ k.delta }}</span></div>
-                    <div class="mt-1 opacity-50">{{ t('landing.mock.vs') }}</div>
-                  </div>
-                </div>
-                <div class="grid gap-3 lg:grid-cols-5">
-                  <div class="rounded-xl border border-base-300 bg-base-100 p-3 lg:col-span-3">
-                    <div class="flex justify-between"><span class="font-medium">{{ t('landing.mock.planning') }}</span><span class="rounded-md border border-base-300 px-2 py-0.5">{{ t('landing.mock.week') }}</span></div>
-                    <div class="my-3 text-2xl font-semibold tracking-tight">38 h</div>
-                    <div class="grid grid-cols-3 gap-3">
-                      <div v-for="w in weeks" :key="w.name">
-                        <div class="mb-2 opacity-60">{{ w.name }}</div>
-                        <div class="grid grid-cols-7 gap-1">
-                          <span v-for="i in 35" :key="i" class="aspect-square rounded-full" :class="w.on.includes(i - 1) ? 'bg-primary' : 'bg-base-200'" />
-                        </div>
-                        <div class="mt-1 grid grid-cols-7 text-[9px] opacity-50"><span v-for="d in days" :key="d" class="text-center">{{ d }}</span></div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="rounded-xl border border-base-300 bg-base-100 p-3 lg:col-span-2">
-                    <div class="font-medium">{{ t('landing.mock.status') }}</div>
-                    <div class="mt-3 flex items-center gap-4">
-                      <svg viewBox="0 0 100 100" class="size-28 shrink-0 -rotate-90">
-                        <circle v-for="(s, i) in ring" :key="i" cx="50" cy="50" r="42" fill="none" :stroke="s.color" stroke-width="10" :stroke-dasharray="s.dash" :stroke-dashoffset="s.offset" stroke-linecap="round" />
-                      </svg>
-                      <ul class="flex-1 space-y-2.5">
-                        <li v-for="s in status" :key="s.key">
-                          <div class="flex justify-between"><span>{{ t(`landing.mock.${s.key}`) }}</span><span class="font-semibold">{{ s.n }}</span></div>
-                          <div class="mt-1 h-1.5 rounded-full bg-base-200"><div class="h-full rounded-full" :class="s.cls" :style="{ width: `${(s.n / s.of) * 100}%` }" /></div>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-                <div class="grid gap-3 md:grid-cols-3">
-                  <div class="rounded-xl border border-base-300 bg-base-100 p-3">
-                    <div class="font-medium">{{ t('landing.mock.tasks') }}</div>
-                    <div class="mt-2 rounded-lg border border-base-300 p-2"><div class="font-medium">Disseny visual</div><div class="flex justify-between opacity-60"><span>Web corporativa</span><span>18/12</span></div></div>
-                    <div class="mt-2 rounded-lg border border-base-300 p-2"><div class="font-medium">Revisió amb client</div><div class="flex justify-between opacity-60"><span>Web corporativa</span><span>20/12</span></div></div>
-                  </div>
-                  <div class="rounded-xl border border-base-300 bg-base-100 p-3">
-                    <div class="flex justify-between"><span class="font-medium">{{ t('landing.mock.activity') }}</span><span class="opacity-60">{{ t('landing.mock.viewAll') }}</span></div>
-                    <div class="mt-2 rounded-lg bg-base-200 p-2">{{ t('landing.mock.a1') }}<div class="opacity-50">09:42</div></div>
-                    <div class="mt-2 rounded-lg bg-base-200 p-2">{{ t('landing.mock.a2') }}<div class="opacity-50">09:15</div></div>
-                  </div>
-                  <div class="rounded-xl border border-base-300 bg-base-100 p-3">
-                    <div class="font-medium">{{ t('landing.mock.due') }}</div>
-                    <div class="mt-2 grid grid-cols-7 gap-1 text-center">
-                      <span v-for="d in days" :key="d" class="opacity-50">{{ d }}</span>
-                      <span v-for="n in [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]" :key="n" class="rounded-md py-1" :class="n === 18 ? 'bg-neutral text-neutral-content' : n === 9 ? 'border border-base-300' : ''">{{ n }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="/landing/app-planning-dark.png">
+            <img src="/landing/app-planning-light.png" width="2880" height="1800" :alt="t('landing.mockAlt')" class="block h-auto w-full rounded-2xl border border-base-300" fetchpriority="high">
+          </picture>
         </figure>
       </section>
 

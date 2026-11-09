@@ -84,7 +84,7 @@ describe('hours summary (A10 hours, B25–B27)', () => {
     const q = await createProject(admin, { areaId: area.id, name: 'No budget' })
     const s = await projectHoursSummary(ana, q.id)
     expect([s.budgetMinutes, s.consumption, s.deviationSeconds]).toEqual([null, null, null])
-    await setInitialBudget(admin, p.id, { budgetMinutes: 0 })
+    await setInitialBudget(admin, p.id, p.version, { budgetMinutes: 0 })
     expect((await projectHoursSummary(ana, p.id)).consumption).toBeNull()
   })
 

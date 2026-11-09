@@ -8,7 +8,8 @@ import { createArea, listAreas, setAreaMember } from '../server/services/areas'
 import { feedIcs, rotateFeed, timeEntriesIcs } from '../server/services/calendar'
 import { tasksCsv, timeEntriesCsv } from '../server/services/exports'
 import { createBlock, listBlocks } from '../server/services/planning'
-import { createProject, getProject, listProjects, setProjectMember, updateProject } from '../server/services/projects'
+import { civilDate, createProject, getProject, listProjects, setInitialBudget, setProjectMember, updateProject } from '../server/services/projects'
+import { listLegalEntities, saveLegalEntity } from '../server/services/settings'
 import { createTask } from '../server/services/tasks'
 import { createEntry, getTimer, listEntries, startTimer, stopTimer, updateEntry } from '../server/services/time'
 import { updateUser } from '../server/services/users'
@@ -155,5 +156,65 @@ describe('#11 currency cannot relabel existing amounts', () => {
     await updateProject(admin, free.id, free.version, { currency: 'USD' })
     const priced = await createProject(admin, { areaId: area.id, name: 'Priced', agreedAmount: '10000.00' })
     await expectFail(updateProject(admin, priced.id, priced.version, { currency: 'JPY' }), 409, 'currency_locked')
+  })
+})
+
+// ---- Review 2 (nasty judge, gpt-5.6-sol, 2026-11-09)
+
+describe('review 2 #1: personal tasks never carry someone else\'s time or blocks', () => {
+  it('admin cannot log time or plan blocks for a member on the admin\'s personal task', async () => {
+    const { admin, ana } = await team()
+    const pp = await createProject(admin, { areaId: await personalOf(admin.userId), name: 'Mine' })
+    const pt = await createTask(admin, pp.id, { title: 'Private' })
+    await expectFail(createEntry(admin, { userId: ana.userId, taskId: pt.id, startedAt: at('2026-11-02T09:00:00Z'), endedAt: at('2026-11-02T10:00:00Z'), note: 'secret', reason: 'x' }), 400, 'personal_area_private')
+    await expectFail(createBlock(admin, { userId: ana.userId, taskId: pt.id, startsAt: at('2026-11-20T09:00:00Z'), endsAt: at('2026-11-20T10:00:00Z') }), 400, 'personal_area_private')
+    // the owner still uses their own personal task
+    await createEntry(admin, { taskId: pt.id, startedAt: at('2026-11-02T09:00:00Z'), endedAt: at('2026-11-02T10:00:00Z') })
+  })
+
+  it('a hidden task id is redacted together with its labels', async () => {
+    const { admin, ana, area } = await team()
+    const p = await createProject(admin, { areaId: area.id, name: 'Shared' })
+    const t = await createTask(admin, p.id, { title: 'T' })
+    await createEntry(ana, { taskId: t.id, startedAt: at('2026-11-02T09:00:00Z'), endedAt: at('2026-11-02T10:00:00Z') })
+    await setAreaMember(admin, area.id, ana.userId, false)
+    expect((await listEntries(ana))[0]).toMatchObject({ taskId: null, taskTitle: null })
+  })
+})
+
+describe('review 2 #2: billing entities are admin-only', () => {
+  it('members cannot list legal entities', async () => {
+    const { admin, ana } = await team()
+    await saveLegalEntity(admin, { name: 'Minerva SL', taxId: 'L-123', country: 'AD', currency: 'EUR', active: true })
+    await expectFail(listLegalEntities(ana), 403)
+    expect(await listLegalEntities(admin)).toHaveLength(1)
+  })
+})
+
+describe('review 2 #4: the initial budget cannot be overwritten by a stale tab', () => {
+  it('a budget edit with an old project version gets 409', async () => {
+    const { admin, area } = await team()
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', budgetMinutes: 60, agreedAmount: '100.00' })
+    await setInitialBudget(admin, p.id, p.version, { agreedAmount: '200.00' })
+    await expectFail(setInitialBudget(admin, p.id, p.version, { budgetMinutes: 90, agreedAmount: '100.00' }), 409, 'stale')
+    expect((await getProject(admin, p.id)).budget.initial).toMatchObject({ agreedAmount: '200.00', budgetMinutes: 60 })
+  })
+})
+
+describe('review 2 #6: the initial effective date is the civil date of the installation', () => {
+  it('00:30 in Andorra is still that day, not the previous UTC day', () => {
+    expect(civilDate('Europe/Andorra', at('2026-11-09T23:30:00Z'))).toBe('2026-11-10')
+    expect(civilDate('UTC', at('2026-11-09T23:30:00Z'))).toBe('2026-11-09')
+  })
+})
+
+describe('review 2 #9: promoting a member to admin applies the admin defaults', () => {
+  it('flags become true unless the request sets them', async () => {
+    const { admin, ana } = await team()
+    await updateUser(admin, ana.userId, { role: 'admin' })
+    expect(await loadActor(ana.userId)).toMatchObject({ role: 'admin', canViewFinance: true, canPublish: true, canEditOthersTime: true })
+    const bo = await makeUser('member', 'Bo')
+    await updateUser(admin, bo.userId, { role: 'admin', canViewFinance: false })
+    expect((await loadActor(bo.userId)).canViewFinance).toBe(false)
   })
 })

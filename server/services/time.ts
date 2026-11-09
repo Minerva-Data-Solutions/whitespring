@@ -9,7 +9,7 @@ import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
-import { requireVisibleTask } from './tasks'
+import { assertTaskForPerson, requireVisibleTask } from './tasks'
 
 /**
  * Entry projection for an actor. Names of tasks/projects the actor can no longer see are redacted (null), even on
@@ -17,7 +17,7 @@ import { requireVisibleTask } from './tasks'
  */
 function entryView(actor: Actor) {
   return {
-    id: timeEntries.id, userId: timeEntries.userId, taskId: timeEntries.taskId,
+    id: timeEntries.id, userId: timeEntries.userId,
     ...taskLabels(actor, timeEntries.taskId),
     startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt,
     durationSeconds: timeEntries.durationSeconds, source: timeEntries.source, billable: timeEntries.billable,
@@ -172,6 +172,7 @@ export async function createEntry(actor: Actor, input: ManualEntryInput) {
   const db = getDb()
   return db.transaction(async (tx) => {
     await requireVisibleTask(actor, input.taskId, tx)
+    await assertTaskForPerson(tx, input.taskId, userId)
     if (forOther) await requireInternalUser(tx, userId, { allowInactive: true })
     let id: string
     try {
@@ -200,7 +201,10 @@ export async function updateEntry(actor: Actor, id: string, patch: EntryPatch) {
     const before = await requireEditableEntry(actor, id, tx)
     const forOther = before.userId !== actor.userId
     if (forOther && !patch.reason?.trim()) fail(400, 'reason_required')
-    if (patch.taskId) await requireVisibleTask(actor, patch.taskId, tx)
+    if (patch.taskId) {
+      await requireVisibleTask(actor, patch.taskId, tx)
+      await assertTaskForPerson(tx, patch.taskId, before.userId)
+    }
     const start = patch.startedAt ?? before.startedAt
     const end = patch.endedAt === undefined ? before.endedAt : patch.endedAt
     if (before.endedAt && end === null) fail(400, 'invalid_interval')

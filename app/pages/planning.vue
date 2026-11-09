@@ -126,7 +126,7 @@ async function remove() {
                 <div v-for="d in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" @click="onGridClick($event, d)" />
                 <button
                   v-for="b in placed" :key="b.id" data-block type="button"
-                  class="absolute rounded-md bg-primary/15 border-l-4 border-primary text-left text-xs p-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
+                  class="absolute flex flex-col items-stretch justify-start rounded-md bg-primary/12 border-l-4 border-primary text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
                   :class="{ 'ring-2 ring-warning': b.overlap, 'opacity-70': drag?.id === b.id }"
                   :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc(${view(b).day} * 100% / 7 + 2px)`, width: 'calc(100% / 7 - 6px)' }"
                   :aria-label="`${b.taskTitle ?? t('common.hidden')}, ${b.projectName ?? ''}, ${hhmm(b.start)}–${hhmm(b.end % 1440)}${b.overlap ? `, ${t('planning.overlapBadge')}` : ''}`"
@@ -134,7 +134,7 @@ async function remove() {
                 >
                   <div class="font-semibold truncate" :class="{ 'italic opacity-70': !b.taskTitle }">{{ b.taskTitle ?? t('common.hidden') }}</div>
                   <div class="truncate opacity-70">{{ b.projectName }}</div>
-                  <div class="opacity-70">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
+                  <div v-if="b.end - b.start >= 75 || b.overlap" class="opacity-70">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
                   <span class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
               </div>

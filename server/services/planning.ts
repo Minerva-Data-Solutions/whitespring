@@ -6,12 +6,12 @@ import { requireInternalUser, type Actor } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { fail, notFound } from './errors'
 import { getSettings } from './settings'
-import { requireVisibleTask } from './tasks'
+import { assertTaskForPerson, requireVisibleTask } from './tasks'
 
 /** Block projection for an actor; task/project names are redacted when the actor can no longer see the task. */
 function blockView(actor: Actor) {
   return {
-    id: plannedBlocks.id, userId: plannedBlocks.userId, userName: user.name, taskId: plannedBlocks.taskId,
+    id: plannedBlocks.id, userId: plannedBlocks.userId, userName: user.name,
     ...taskLabels(actor, plannedBlocks.taskId),
     startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt,
     displayTz: plannedBlocks.displayTz, note: plannedBlocks.note, version: plannedBlocks.version,
@@ -60,6 +60,7 @@ export async function createBlock(actor: Actor, input: BlockInput) {
   await requireVisibleTask(actor, input.taskId)
   const userId = input.userId ?? actor.userId
   if (userId !== actor.userId) await requireInternalUser(db, userId)
+  await assertTaskForPerson(db, input.taskId, userId)
   const { timezone } = await getSettings()
   const [b] = await db.insert(plannedBlocks).values({
     userId, taskId: input.taskId, startsAt: input.startsAt, endsAt: input.endsAt, note: input.note ?? null, displayTz: timezone,
@@ -78,6 +79,7 @@ export async function updateBlock(actor: Actor, id: string, version: number, pat
   const current = await requireBlock(actor, id, db)
   if (patch.taskId) await requireVisibleTask(actor, patch.taskId)
   if (patch.userId && patch.userId !== current.userId) await requireInternalUser(db, patch.userId)
+  if (patch.taskId || patch.userId) await assertTaskForPerson(db, patch.taskId ?? current.taskId, patch.userId ?? current.userId)
   assertRange(patch.startsAt ?? current.startsAt, patch.endsAt ?? current.endsAt)
   const [b] = await db.update(plannedBlocks).set({ ...patch, version: sql`${plannedBlocks.version} + 1`, updatedAt: new Date() })
     .where(and(eq(plannedBlocks.id, id), eq(plannedBlocks.version, version))).returning({ id: plannedBlocks.id })

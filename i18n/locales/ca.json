@@ -226,7 +226,11 @@
     "timer": "temporitzador",
     "ofPerson": "Hores de",
     "export": "Exporta CSV",
-    "endDate": "Data final"
+    "endDate": "Data final",
+    "nonexistent": "Aquesta hora no existeix aquell dia pel canvi d'horari. Tria una hora vàlida.",
+    "repeatedHour": "Les {time} passen dues vegades aquell dia (canvi d'horari). Quina?",
+    "summerTime": "La primera (horari d’estiu)",
+    "winterTime": "La segona (horari d’hivern)"
   },
   "settings": {
     "title": "Configuració",
@@ -331,7 +335,7 @@
     "nav": {
       "features": "Funcions",
       "how": "Com funciona",
-      "open": "Codi obert",
+      "open": "Codi font",
       "login": "Entra",
       "app": "Obre l'app"
     },
@@ -342,7 +346,7 @@
     "ctaPrimary": "Entra a Whitespring",
     "ctaCode": "Veure el codi",
     "stars": "estrelles a GitHub",
-    "mockAlt": "Vista de l'aplicació: resum de la setmana, planificació, estat dels projectes i tasques.",
+    "mockAlt": "Captura de Whitespring: planificació setmanal amb blocs per tasca i el temporitzador en marxa.",
     "benefits": "Funcions",
     "headA": "Decisions més clares",
     "headB": "comencen amb hores reals",
@@ -353,8 +357,8 @@
     "f2d": "Arrossega blocs per tasca i subscriu-los des de Google Calendar o Notion Calendar. Moure un bloc no toca venciments ni hores.",
     "f3t": "Pressupost d'hores sense ficció",
     "f3d": "Hores tancades, en curs, consum i desviació. Si no hi ha pressupost, diu «desconegut», no 0.",
-    "f4t": "Privat, autoallotjat i obert",
-    "f4d": "Àrees privades i una àrea personal que ningú més veu. S'instal·la amb Docker Compose al teu servidor.",
+    "f4t": "Privat i autoallotjat",
+    "f4d": "Àrees privades i una àrea personal que ningú més veu. S'instal·la amb Docker Compose al teu servidor i les dades es queden allà.",
     "how": "Com funciona",
     "s1t": "Instal·la",
     "s1d": "docker compose up i un enllaç d'un sol ús per crear l'administració.",
@@ -362,31 +366,6 @@
     "s2d": "Accés per invitació. Sense registre públic ni contrasenyes per defecte.",
     "s3t": "Treballa",
     "s3d": "Planifica, inicia el temporitzador i segueix la desviació de cada projecte.",
-    "footer": "Codi obert per a empreses de serveis.",
-    "mock": {
-      "overview": "Resum",
-      "hello": "Bon dia, Pol",
-      "date": "Dilluns, 9 de novembre de 2026",
-      "export": "Exporta CSV",
-      "k1": "Hores aquesta setmana",
-      "k2": "Projectes actius",
-      "k3": "Consum del pressupost",
-      "k4": "Sessions per revisar",
-      "vs": "Respecte de la setmana passada",
-      "planning": "Planificació",
-      "week": "Aquesta setmana",
-      "status": "Estat dels projectes",
-      "total": "Total",
-      "active": "Actius",
-      "hold": "En espera",
-      "draft": "Esborrany",
-      "done": "Completats",
-      "tasks": "Les teves tasques",
-      "activity": "Activitat recent",
-      "due": "Venciments",
-      "a1": "Sessió registrada a «Disseny visual»",
-      "a2": "Bloc mogut a dimecres 10:00",
-      "viewAll": "Veure-ho tot"
-    }
+    "footer": "Operacions per a empreses de serveis, al teu servidor."
   }
 }

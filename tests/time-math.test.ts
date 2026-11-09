@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryFormFields, entryInstants, movedBlock, secondsByLocalDay } from '../app/utils/time-math'
+import { entryFormFields, entryInstants, isAmbiguous, movedBlock, NonexistentTimeError, secondsByLocalDay } from '../app/utils/time-math'
 
 const tz = 'Europe/Andorra'
 
@@ -47,5 +47,19 @@ describe('#9 weekly and daily totals split sessions at local midnight', () => {
 
   it('ignores open sessions', () => {
     expect(secondsByLocalDay([{ startedAt: '2026-11-15T10:00:00Z', endedAt: null }], '2026-11-09', '2026-11-16', tz).size).toBe(0)
+  })
+})
+
+describe('review 2 #5: DST gaps and repeated hours are never resolved silently', () => {
+  it('a nonexistent spring-forward time is rejected', () => {
+    // 2026-03-29 02:30 does not exist in Europe/Andorra
+    expect(() => entryInstants({ date: '2026-03-29', start: '02:30', endDate: '2026-03-29', end: '04:00' }, null, tz, false)).toThrow(NonexistentTimeError)
+  })
+  it('a repeated fall-back time is detected and each occurrence can be chosen', () => {
+    expect(isAmbiguous('2026-10-25', '02:30', tz)).toBe(true)
+    expect(isAmbiguous('2026-10-25', '04:30', tz)).toBe(false)
+    const form = { date: '2026-10-25', start: '02:30', endDate: '2026-10-25', end: '04:00' }
+    expect(entryInstants(form, null, tz, false, { start: 0 }).startedAt).toBe('2026-10-25T00:30:00.000Z')
+    expect(entryInstants(form, null, tz, false, { start: 1 }).startedAt).toBe('2026-10-25T01:30:00.000Z')
   })
 })

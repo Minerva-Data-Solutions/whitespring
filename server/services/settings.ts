@@ -27,7 +27,8 @@ export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   return s!
 }
 
-export async function listLegalEntities() {
+export async function listLegalEntities(actor: Actor) {
+  requireAdmin(actor)
   return getDb().select().from(legalEntities).orderBy(asc(legalEntities.name))
 }
 

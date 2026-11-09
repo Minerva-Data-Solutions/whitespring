@@ -6,7 +6,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 
 | Prova | Ordre | Resultat |
 |---|---|---|
-| Proves de comportament contra PostgreSQL 18.6 real | `bun run test:db:up && bun run test` | **77/77** en verd (7 fitxers) |
+| Proves de comportament contra PostgreSQL 18.6 real | `bun run test:db:up && bun run test` | **86/86** en verd (7 fitxers) |
 | Tipus (app + servidor, TS estricte) | `bun run typecheck` | Sense errors |
 | Imatge de producció | `docker build .` | Correcta (Bun 1.4.4 → Node 26.13.0, usuari `node`) |
 | Instal·lació neta amb Compose | `docker compose up -d --wait` | `migrate` surt amb 0, `app` healthy, `/ready` = 200 |
@@ -35,6 +35,23 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | 9 | mitja | Les sessions de diumenge a dilluns es comptaven a les dues setmanes | Totals partits a mitjanit local i retallats a la setmana |
 | 10 | mitja | Les exportacions es tallaven a 1.000 tasques / 2.000 sessions | Les exportacions no tenen límit i l'ordre és estable |
 | 11 | mitja | Algú sense permís d'imports podia canviar la moneda | Cal permís d'imports, i la moneda queda bloquejada si ja hi ha un import |
+
+## Segona revisió externa (nasty judge, Codex `gpt-5.6-sol`, 2026-11-09)
+
+Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves, totes corregides; les proves són a `tests/review-findings.test.ts` («review 2») i a `tests/time-math.test.ts`:
+
+| # | Sev. | Defecte | Correcció |
+|---|---|---|---|
+| 1 | alta | Hores o blocs per a una altra persona en una tasca personal li filtraven la nota i l'id de la tasca | Les tasques personals només admeten hores i blocs del propietari; l'id de la tasca també s'oculta amb els noms |
+| 2 | alta | Els membres podien llegir les entitats de facturació (NIF) | Només l'administració |
+| 3 | mitja | Acceptar una invitació no era atòmic | Compensació: s'esborra l'usuari creat a mitges i l'enllaç torna a ser vàlid (sense prova automàtica: cal simular una fallada de BD) |
+| 4 | mitja | Dues correccions del pressupost inicial es trepitjaven | Usa la `version` del projecte; una pestanya antiga rep 409 |
+| 5 | mitja | Les hores inexistents o repetides pel canvi d'horari es resolien en silenci | Les hores inexistents es rebutgen; les repetides demanen quina de les dues |
+| 6 | mitja | La data de la revisió inicial es calculava en UTC | Data del dia a la zona de la instal·lació |
+| 7 | mitja | El repositori de GitHub de Minerva era el valor per defecte del producte | Buit per defecte; es configura per instal·lació amb `NUXT_PUBLIC_GITHUB_REPO` |
+| 8 | mitja | `WHITESPRING_IMAGE` no evitava reconstruir la imatge al servidor | `compose.image.yaml` treu el `build` i usa una imatge fixada |
+| 9 | baixa | Promocionar a administració no aplicava els permisos per defecte | S'apliquen si la petició no els fixa |
+| 10 | baixa | La landing deia «codi obert» sense llicència | S'ha retirat fins que hi hagi llicència |
 
 ## Criteris d'acceptació
 

@@ -1,6 +1,6 @@
 # Whitespring
 
-Open-source operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
+Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
 > Status: **v0.1.0 (unreleased)** — internal core. Client portal and operating economics arrive in v0.2.0.
@@ -32,6 +32,7 @@ DATABASE_URL=postgres://whitespring:whitespring@localhost:54329/whitespring bun 
 bun run dev                    # reads .env (DATABASE_URL, APP_URL, BETTER_AUTH_SECRET)
 bun run test                   # integration tests against the throwaway Postgres
 bun run typecheck
+bun scripts/demo-seed.ts --admin=you@example.test   # fictional demo data (dev only)
 ```
 
 `bun run db:generate` creates a migration from `server/database/schema/*`. Constraints Drizzle cannot express live in

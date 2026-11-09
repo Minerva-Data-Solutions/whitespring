@@ -31,6 +31,21 @@ export function fromZoned(date: string, minutes: number, tz: string) {
   return new Date(guess - offset(new Date(first), tz))
 }
 
+/**
+ * Every instant whose wall-clock time in `tz` is `date` + `minutes`: none in a DST gap (spring forward),
+ * two in a DST overlap (fall back, earlier first), one otherwise.
+ */
+export function zonedCandidates(date: string, minutes: number, tz: string): Date[] {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  const wall = Date.UTC(y, m - 1, d, 0, minutes)
+  const offsets = new Set([offset(new Date(wall - 86_400_000), tz), offset(new Date(wall + 86_400_000), tz), offset(new Date(wall), tz)])
+  const hits = [...offsets].map(o => wall - o).filter((t) => {
+    const z = toZoned(new Date(t), tz)
+    return z.date === date && z.minutes === minutes
+  })
+  return [...new Set(hits)].sort((a, b) => a - b).map(t => new Date(t))
+}
+
 export function addDays(date: string, n: number) {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)

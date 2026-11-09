@@ -90,15 +90,23 @@ export async function acceptInvitation(input: { token: string, name: string, ema
     await release()
     fail(400, 'email_required')
   }
-  const created = await createAccount({ email, name: input.name, password: input.password, role: inv.role })
-  if ('error' in created) {
-    await release()
-    fail(400, created.error === 'email_taken' ? 'invitation_invalid' : created.error!)
+  let userId: string | undefined
+  try {
+    const created = await createAccount({ email, name: input.name, password: input.password, role: inv.role })
+    if ('error' in created) fail(400, created.error === 'email_taken' ? 'invitation_invalid' : created.error!)
+    userId = created.userId
+    await db.transaction(async (tx) => {
+      await tx.update(invitations).set({ usedBy: userId }).where(eq(invitations.id, inv.id))
+      await ensureInternalProfile(tx, userId!, inv.role)
+      await audit(tx, userId!, inv.createdBy ? 'invitation.accept' : 'bootstrap.admin_created', 'user', userId!, { role: inv.role })
+    })
   }
-  await db.transaction(async (tx) => {
-    await tx.update(invitations).set({ usedBy: created.userId }).where(eq(invitations.id, inv.id))
-    await ensureInternalProfile(tx, created.userId, inv.role)
-    await audit(tx, created.userId, inv.createdBy ? 'invitation.accept' : 'bootstrap.admin_created', 'user', created.userId, { role: inv.role })
-  })
-  return { userId: created.userId, email }
+  catch (err) {
+    // Compensate: no half-created user, and the link stays usable.
+    console.error('[invitations] acceptance failed; rolling back', (err as { data?: { code?: string } }).data?.code ?? (err instanceof Error ? err.message : err))
+    if (userId) await db.delete(user).where(eq(user.id, userId))
+    await release()
+    throw err
+  }
+  return { userId, email }
 }

@@ -1,7 +1,10 @@
 // Pure time calculations used by the Time and Planning pages (tested in tests/time-math.test.ts).
-import { addDays, fromZoned, hhmm, parseHhmm, toZoned } from './tz'
+import { addDays, fromZoned, hhmm, parseHhmm, toZoned, zonedCandidates } from './tz'
 
 export interface EntryForm { date: string, start: string, endDate: string, end: string }
+
+/** Which occurrence of a repeated (DST fall-back) wall-clock time: 0 = first (summer time), 1 = second. */
+export interface Folds { start?: 0 | 1, end?: 0 | 1 }
 
 /** Wall-clock fields for an existing session, as the form shows them. */
 export function entryFormFields(startedAt: string | Date, endedAt: string | Date | null, tz: string): EntryForm {
@@ -14,15 +17,29 @@ export function entryFormFields(startedAt: string | Date, endedAt: string | Date
  * Instants to send for a session form. Fields the user did not touch are NOT re-derived from wall-clock time, so editing
  * only a note keeps seconds, multi-day ends and DST-ambiguous instants exactly as stored.
  */
-export function entryInstants(form: EntryForm, original: EntryForm | null, tz: string, open: boolean) {
+export function entryInstants(form: EntryForm, original: EntryForm | null, tz: string, open: boolean, folds: Folds = {}) {
   const out: { startedAt?: string, endedAt?: string } = {}
   if (!original || form.date !== original.date || form.start !== original.start) {
-    out.startedAt = fromZoned(form.date, parseHhmm(form.start), tz).toISOString()
+    out.startedAt = pick(form.date, form.start, tz, folds.start)
   }
   if (!open && (!original || form.endDate !== original.endDate || form.end !== original.end)) {
-    out.endedAt = fromZoned(form.endDate, parseHhmm(form.end), tz).toISOString()
+    out.endedAt = pick(form.endDate, form.end, tz, folds.end)
   }
   return out
+}
+
+/** Thrown for a wall-clock time that does not exist (DST spring-forward gap). Never shifted silently. */
+export class NonexistentTimeError extends Error {}
+
+function pick(date: string, time: string, tz: string, fold: 0 | 1 = 0) {
+  const c = zonedCandidates(date, parseHhmm(time), tz)
+  if (!c.length) throw new NonexistentTimeError(`${date} ${time}`)
+  return (c[fold] ?? c[0]!).toISOString()
+}
+
+/** True when the wall-clock time happens twice (DST fall-back), so the form must ask which one. */
+export function isAmbiguous(date: string, time: string, tz: string) {
+  return !!date && !!time && zonedCandidates(date, parseHhmm(time), tz).length > 1
 }
 
 /** Seconds per local day inside [fromDate, toDate), splitting sessions at local midnight. Open sessions are excluded. */

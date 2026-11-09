@@ -111,7 +111,7 @@ async function saveBudget() {
   try {
     await $fetch(`/api/v1/projects/${id}/budget`, {
       method: 'PATCH',
-      body: { budgetMinutes: budget.hours === '' ? null : Math.round(Number(budget.hours) * 60), ...(me.value?.canViewFinance ? { agreedAmount: budget.amount || null } : {}) },
+      body: { version: project.value!.version, budgetMinutes: budget.hours === '' ? null : Math.round(Number(budget.hours) * 60), ...(me.value?.canViewFinance ? { agreedAmount: budget.amount || null } : {}) },
     })
     toasts.success(t('common.saved'))
   }

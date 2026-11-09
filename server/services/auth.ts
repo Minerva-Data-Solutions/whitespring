@@ -54,6 +54,14 @@ export async function createAccount(input: { email: string, name: string, passwo
   if (await ctx.internalAdapter.findUserByEmail(email)) return { error: 'email_taken' as const }
   const created = await ctx.internalAdapter.createUser({ email, name: input.name.trim(), role: input.role, emailVerified: true }, { method: 'admin' })
   if (!created) return { error: 'create_failed' as const }
-  await ctx.internalAdapter.linkAccount({ providerId: 'credential', accountId: created.id, userId: created.id, password: await ctx.password.hash(input.password) })
+  try {
+    await ctx.internalAdapter.linkAccount({ providerId: 'credential', accountId: created.id, userId: created.id, password: await ctx.password.hash(input.password) })
+  }
+  catch (err) {
+    // Never leave a user without credentials behind: it would block the email forever.
+    console.error('[auth] linking credentials failed; removing the half-created user', err instanceof Error ? err.message : err)
+    await getDb().delete(schema.user).where(eq(schema.user.id, created.id))
+    throw err
+  }
   return { userId: created.id }
 }

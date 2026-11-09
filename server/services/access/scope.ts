@@ -26,12 +26,13 @@ export function visibleProjectIds(actor: Actor): SQL {
 }
 
 /**
- * Task and project labels for a row pointing at `taskId`, redacted (null) when the actor can no longer see that task.
+ * Task id and labels for a row pointing at `taskId`, all redacted (null) when the actor can no longer see that task.
  * Callers must join `tasks` and `projects`.
  */
 export function taskLabels(actor: Actor, taskId: SQLWrapper) {
   const visible = sql`${taskId} in (${visibleTaskIds(actor)})`
   return {
+    taskId: sql<string | null>`case when ${visible} then ${taskId} end`,
     taskTitle: sql<string | null>`case when ${visible} then ${tasks.title} end`,
     projectId: sql<string | null>`case when ${visible} then ${tasks.projectId} end`,
     projectName: sql<string | null>`case when ${visible} then ${projects.name} end`,

@@ -1,0 +1,12 @@
+# Run a prebuilt, pinned image instead of building on the host (e.g. CI-built, audited image):
+#   docker compose -f compose.yaml -f compose.image.yaml up -d --wait
+# Set WHITESPRING_IMAGE to an immutable reference, ideally a digest: registry.example.com/whitespring@sha256:…
+services:
+  migrate:
+    build: !reset null
+    image: ${WHITESPRING_IMAGE:?set WHITESPRING_IMAGE to a pinned image}
+    pull_policy: always
+  app:
+    build: !reset null
+    image: ${WHITESPRING_IMAGE:?set WHITESPRING_IMAGE to a pinned image}
+    pull_policy: always

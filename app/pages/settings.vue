@@ -14,7 +14,7 @@ const { data: users, refresh: refreshUsers } = await useFetch<{ id: string, name
 const { data: integrations } = await useFetch('/api/v1/integrations')
 const { data: feed, refresh: refreshFeed } = await useFetch('/api/v1/calendar-feed')
 const { data: invitations, refresh: refreshInvites } = await useFetch('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] })
-const { data: entities, refresh: refreshEntities } = await useFetch('/api/v1/legal-entities')
+const { data: entities, refresh: refreshEntities } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
 const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600 })

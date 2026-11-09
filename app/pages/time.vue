@@ -38,10 +38,15 @@ const form = reactive({ id: '', open: false, taskId: '', date: '', start: '09:00
 // Wall-clock fields as first shown: untouched fields are not re-derived (keeps seconds, multi-day ends, DST instants).
 const original = ref<EntryForm | null>(null)
 const originalTask = ref('')
+// Repeated DST hour: which occurrence (0 = summer time, 1 = winter time). Asked only when the time is ambiguous.
+const folds = reactive<{ start: 0 | 1, end: 0 | 1 }>({ start: 0, end: 0 })
+const startAmbiguous = computed(() => isAmbiguous(form.date, form.start, tz.value))
+const endAmbiguous = computed(() => !form.open && isAmbiguous(form.endDate, form.end, tz.value))
 function openNew() {
   const today = todayInTz(tz.value)
   Object.assign(form, { id: '', open: false, taskId: '', date: today, start: '09:00', endDate: today, end: '10:00', note: '', billable: true, reason: '' })
   original.value = null
+  Object.assign(folds, { start: 0, end: 0 })
   originalTask.value = ''
   dialog.value?.showModal()
 }
@@ -49,12 +54,18 @@ function openEdit(e: Entry) {
   const fields = entryFormFields(e.startedAt, e.endedAt, tz.value)
   Object.assign(form, { id: e.id, open: !e.endedAt, taskId: e.taskId, ...fields, note: e.note ?? '', billable: e.billable, reason: '' })
   original.value = { ...fields }
+  Object.assign(folds, { start: 0, end: 0 })
   originalTask.value = e.taskId
   dialog.value?.showModal()
 }
 watch(() => form.date, (d, prev) => { if (!form.id && form.endDate === prev) form.endDate = d })
 async function submit() {
-  const instants = entryInstants(form, original.value, tz.value, form.open)
+  let instants: ReturnType<typeof entryInstants>
+  try { instants = entryInstants(form, original.value, tz.value, form.open, folds) }
+  catch (e) {
+    if (e instanceof NonexistentTimeError) return toasts.error(t('time.nonexistent'))
+    throw e
+  }
   const body = {
     // Unchanged task is not resent: it may be a task the person can no longer see.
     ...(form.id && form.taskId === originalTask.value ? {} : { taskId: form.taskId }), ...instants,
@@ -127,10 +138,16 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
           <label class="form-control"><span class="label text-sm">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label text-sm">{{ t('time.start') }}</span><input v-model="form.start" type="time" required class="input input-sm w-full"></label>
         </div>
+        <label v-if="startAmbiguous" class="form-control"><span class="label text-sm">{{ t('time.repeatedHour', { time: form.start }) }}</span>
+          <select v-model.number="folds.start" class="select select-sm w-full"><option :value="0">{{ t('time.summerTime') }}</option><option :value="1">{{ t('time.winterTime') }}</option></select>
+        </label>
         <div v-if="!form.open" class="grid grid-cols-3 gap-2">
           <label class="form-control"><span class="label text-sm">{{ t('time.endDate') }}</span><input v-model="form.endDate" type="date" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label text-sm">{{ t('time.end') }}</span><input v-model="form.end" type="time" required class="input input-sm w-full"></label>
         </div>
+        <label v-if="endAmbiguous" class="form-control"><span class="label text-sm">{{ t('time.repeatedHour', { time: form.end }) }}</span>
+          <select v-model.number="folds.end" class="select select-sm w-full"><option :value="0">{{ t('time.summerTime') }}</option><option :value="1">{{ t('time.winterTime') }}</option></select>
+        </label>
         <label class="form-control"><span class="label text-sm">{{ t('common.notes') }}</span><input v-model="form.note" maxlength="2000" class="input input-sm w-full"></label>
         <label class="label cursor-pointer gap-2 w-fit text-sm"><input v-model="form.billable" type="checkbox" class="checkbox checkbox-sm">{{ t('time.billable') }}</label>
         <label v-if="forOther" class="form-control"><span class="label text-sm">{{ t('time.reason') }}</span><input v-model="form.reason" required maxlength="500" class="input input-sm w-full" aria-describedby="reason-help"><span id="reason-help" class="text-xs opacity-70">{{ t('time.reasonHelp') }}</span></label>

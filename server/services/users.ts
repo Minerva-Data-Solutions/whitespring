@@ -38,7 +38,13 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
       await tx.update(user).set({ ...(patch.role ? { role: patch.role } : {}), ...(patch.active === undefined ? {} : { banned: !patch.active }), updatedAt: new Date() }).where(eq(user.id, id))
     }
     if (patch.active === false) await tx.delete(session).where(eq(session.userId, id))
-    const flags = { canViewFinance: patch.canViewFinance, canPublish: patch.canPublish, canEditOthersTime: patch.canEditOthersTime }
+    // A member promoted to admin gets the admin defaults (docs/permissions.md) unless the request sets them.
+    const promoted = u!.role === 'member' && patch.role === 'admin'
+    const flags = {
+      canViewFinance: patch.canViewFinance ?? (promoted ? true : undefined),
+      canPublish: patch.canPublish ?? (promoted ? true : undefined),
+      canEditOthersTime: patch.canEditOthersTime ?? (promoted ? true : undefined),
+    }
     const set = Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== undefined))
     if (Object.keys(set).length) await tx.update(internalMemberships).set({ ...set, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
     await audit(tx, actor.userId, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })

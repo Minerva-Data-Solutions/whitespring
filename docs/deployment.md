@@ -19,7 +19,8 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `BETTER_AUTH_SECRET` | yes | 32+ random characters (`openssl rand -base64 32`). Rotating it signs everyone out. |
 | `POSTGRES_PASSWORD` | yes | Database password. |
 | `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
-| `WHITESPRING_IMAGE` | no | Use a prebuilt image tag instead of building on the server. |
+| `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
+| `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
 External telemetry is off (Nuxt and Better Auth). No outbound service is required.
@@ -50,7 +51,9 @@ Without SMTP (v0.1.0 has no email sending) invitations are delivered by copying 
 6. Health: `GET /health` (process alive) and `GET /ready` (database reachable and all bundled migrations applied;
    503 otherwise, no details).
 
-Dokploy builds the image on the server (`up -d --build`). On small servers, build in CI instead and set `WHITESPRING_IMAGE`.
+Dokploy builds the image on the server (`up -d --build`). To run a CI-built image instead, set `WHITESPRING_IMAGE` (a digest)
+and a custom command `compose -p <appName> -f compose.yaml -f compose.image.yaml up -d --remove-orphans`: the override
+removes `build`, so the host cannot silently rebuild from the checkout.
 
 Not verified yet against a real Dokploy server: whether Dokploy encrypts stored environment variables (treat Dokploy
 access as access to the secrets), and the exact behaviour of the volume-backup “turn off container” option.

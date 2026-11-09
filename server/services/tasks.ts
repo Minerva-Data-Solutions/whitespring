@@ -1,6 +1,6 @@
 import { and, asc, eq, ilike, inArray, lte, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { projects, tasks, user } from '../database/schema'
+import { projects, tasks, user, workAreas } from '../database/schema'
 import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
@@ -18,6 +18,15 @@ export const OPEN_STATUSES: Status[] = ['pending', 'ready', 'in_progress', 'bloc
 export async function requireVisibleTask(actor: Actor, id: string, db: DbOrTx = getDb()) {
   const [t] = await db.select().from(tasks).where(and(eq(tasks.id, id), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`))
   return t ?? notFound()
+}
+
+/** A task in a personal area only ever holds its owner's time entries and planned blocks. */
+export async function assertTaskForPerson(db: DbOrTx, taskId: string, userId: string) {
+  const [row] = await db.select({ kind: workAreas.kind, owner: workAreas.ownerUserId }).from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(workAreas, eq(workAreas.id, projects.areaId))
+    .where(eq(tasks.id, taskId))
+  if (row?.kind === 'personal' && row.owner !== userId) fail(400, 'personal_area_private')
 }
 
 export interface TaskFilter { projectId?: string, assigneeId?: string, status?: Status[], q?: string, dueBefore?: string, limit?: number | 'all' }

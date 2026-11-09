@@ -92,7 +92,7 @@ describe('projects (A03, A04, B11, B14, B15)', () => {
     const p = await createProject(admin, { areaId: area.id, name: 'Web', budgetMinutes: 60 })
     await updateProject(admin, p.id, p.version, { name: 'Web v2' })
     await expectFail(updateProject(admin, p.id, p.version, { name: 'old tab' }), 409, 'stale')
-    await setInitialBudget(admin, p.id, { budgetMinutes: 120 })
+    await setInitialBudget(admin, p.id, (await getProject(admin, p.id)).version, { budgetMinutes: 120 })
     expect((await getProject(admin, p.id)).budget.initial).toMatchObject({ budgetMinutes: 120 })
   })
 })
