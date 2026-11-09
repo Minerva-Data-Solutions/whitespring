@@ -4,7 +4,7 @@ import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx, type Tx } from '../database'
 import { projects, tasks, timeEntries } from '../database/schema'
 import { requireInternalUser, type Actor } from './access/actor'
-import { visibleTaskIds } from './access/scope'
+import { taskLabels, visibleTaskIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
@@ -16,12 +16,9 @@ import { requireVisibleTask } from './tasks'
  * their own entries: the hours stay, the private names do not leak after access is revoked.
  */
 function entryView(actor: Actor) {
-  const visible = sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`
   return {
     id: timeEntries.id, userId: timeEntries.userId, taskId: timeEntries.taskId,
-    taskTitle: sql<string | null>`case when ${visible} then ${tasks.title} end`,
-    projectId: sql<string | null>`case when ${visible} then ${tasks.projectId} end`,
-    projectName: sql<string | null>`case when ${visible} then ${projects.name} end`,
+    ...taskLabels(actor, timeEntries.taskId),
     startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt,
     durationSeconds: timeEntries.durationSeconds, source: timeEntries.source, billable: timeEntries.billable,
     note: timeEntries.note, needsReview: timeEntries.needsReview,

@@ -9,10 +9,8 @@ const toasts = useToasts()
 const PX = 0.8 // px per minute (48 px per hour)
 const SNAP = 15
 
-const weekStart = useState('planning.week', () => mondayOf(todayInTz(tz.value)))
+const { weekStart, days, range } = useWeekRange('planning')
 const who = usePersistedRef('planning.who', '')
-const days = computed(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart.value, i)))
-const range = computed(() => ({ from: fromZoned(weekStart.value, 0, tz.value).toISOString(), to: fromZoned(addDays(weekStart.value, 7), 0, tz.value).toISOString() }))
 const { data: users } = await useFetch('/api/v1/users')
 const { data: blocks, refresh } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 
@@ -107,15 +105,7 @@ async function remove() {
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center gap-2">
       <h1 class="text-2xl font-semibold mr-auto">{{ t('planning.title') }}</h1>
-      <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto" :aria-label="t('planning.whose')">
-        <option value="">{{ me?.name }}</option>
-        <option v-for="u in users?.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
-      </select>
-      <div class="join">
-        <button class="btn btn-sm join-item" :aria-label="t('common.previous')" @click="weekStart = addDays(weekStart, -7)">‹</button>
-        <button class="btn btn-sm join-item" @click="weekStart = mondayOf(todayInTz(tz))">{{ t('common.thisWeek') }}</button>
-        <button class="btn btn-sm join-item" :aria-label="t('common.next')" @click="weekStart = addDays(weekStart, 7)">›</button>
-      </div>
+      <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
       <button class="btn btn-primary btn-sm" @click="openNew()">{{ t('planning.newBlock') }}</button>
     </div>
     <p class="text-xs opacity-70">{{ t('planning.keyboardHint') }} {{ t('planning.dueUnchanged') }}</p>

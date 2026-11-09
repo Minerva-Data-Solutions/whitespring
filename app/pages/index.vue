@@ -57,9 +57,7 @@ const sideItems = ['nav.today', 'nav.clients', 'nav.projects', 'nav.tasks', 'nav
     <header class="relative z-10 px-4 pt-4">
       <nav class="mx-auto flex max-w-6xl items-center gap-4 rounded-full border border-base-300 bg-base-100 py-2 pl-5 pr-2" :aria-label="t('app.menu')">
         <NuxtLink to="/" class="flex items-center gap-2 font-semibold tracking-tight text-lg">
-          <span class="grid size-8 place-items-center rounded-lg bg-neutral text-neutral-content" aria-hidden="true">
-            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7l3.5 10L12 9l4.5 8L20 7" /></svg>
-          </span>
+          <BrandMark class="size-8" />
           {{ brand }}
         </NuxtLink>
         <div class="mx-auto hidden gap-7 text-sm md:flex">
@@ -110,7 +108,7 @@ const sideItems = ['nav.today', 'nav.clients', 'nav.projects', 'nav.tasks', 'nav
           <figcaption class="sr-only">{{ t('landing.mockAlt') }}</figcaption>
           <div class="flex overflow-hidden rounded-2xl border border-base-300 bg-base-100 text-left text-[11px] sm:text-xs" aria-hidden="true">
             <aside class="hidden w-44 shrink-0 border-r border-base-300 p-3 md:block">
-              <div class="mb-4 flex items-center gap-2 font-semibold"><span class="grid size-6 place-items-center rounded-md bg-neutral text-neutral-content"><svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7l3.5 10L12 9l4.5 8L20 7" /></svg></span>{{ brand }}</div>
+              <div class="mb-4 flex items-center gap-2 font-semibold"><BrandMark class="size-6 rounded-md" />{{ brand }}</div>
               <ul class="space-y-1">
                 <li v-for="(s, i) in sideItems" :key="s" class="rounded-md px-2 py-1.5" :class="i === 0 ? 'bg-base-200 font-medium' : 'opacity-60'">{{ t(s) }}</li>
               </ul>

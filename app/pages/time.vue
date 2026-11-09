@@ -7,10 +7,9 @@ const tz = useTz()
 const me = useMe()
 const toasts = useToasts()
 const timer = useTimer()
-const weekStart = useState('time.week', () => mondayOf(todayInTz(tz.value)))
+const { weekStart, range } = useWeekRange('time')
 const who = usePersistedRef('time.who', '')
 const onlyReview = usePersistedRef('time.review', false)
-const range = computed(() => ({ from: fromZoned(weekStart.value, 0, tz.value).toISOString(), to: fromZoned(addDays(weekStart.value, 7), 0, tz.value).toISOString() }))
 const { data: users } = await useFetch('/api/v1/users')
 const { data: entries, refresh } = await useFetch<Entry[]>('/api/v1/time-entries', {
   query: computed(() => ({ ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined })),
@@ -89,15 +88,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center gap-2">
       <h1 class="text-2xl font-semibold mr-auto">{{ t('time.title') }}</h1>
-      <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto" :aria-label="t('time.ofPerson')">
-        <option value="">{{ me?.name }}</option>
-        <option v-for="u in users?.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
-      </select>
-      <div class="join">
-        <button class="btn btn-sm join-item" :aria-label="t('common.previous')" @click="weekStart = addDays(weekStart, -7)">‹</button>
-        <button class="btn btn-sm join-item" @click="weekStart = mondayOf(todayInTz(tz))">{{ t('common.thisWeek') }}</button>
-        <button class="btn btn-sm join-item" :aria-label="t('common.next')" @click="weekStart = addDays(weekStart, 7)">›</button>
-      </div>
+      <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('time.ofPerson')" />
       <a :href="csvUrl" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
       <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-primary btn-sm" @click="openNew">{{ t('time.add') }}</button>
     </div>

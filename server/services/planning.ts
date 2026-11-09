@@ -3,19 +3,16 @@ import { and, asc, eq, gt, lt, ne, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { plannedBlocks, projects, tasks, user } from '../database/schema'
 import { requireInternalUser, type Actor } from './access/actor'
-import { visibleTaskIds } from './access/scope'
+import { taskLabels, visibleTaskIds } from './access/scope'
 import { fail, notFound } from './errors'
 import { getSettings } from './settings'
 import { requireVisibleTask } from './tasks'
 
 /** Block projection for an actor; task/project names are redacted when the actor can no longer see the task. */
 function blockView(actor: Actor) {
-  const visible = sql`${plannedBlocks.taskId} in (${visibleTaskIds(actor)})`
   return {
     id: plannedBlocks.id, userId: plannedBlocks.userId, userName: user.name, taskId: plannedBlocks.taskId,
-    taskTitle: sql<string | null>`case when ${visible} then ${tasks.title} end`,
-    projectId: sql<string | null>`case when ${visible} then ${tasks.projectId} end`,
-    projectName: sql<string | null>`case when ${visible} then ${projects.name} end`,
+    ...taskLabels(actor, plannedBlocks.taskId),
     startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt,
     displayTz: plannedBlocks.displayTz, note: plannedBlocks.note, version: plannedBlocks.version,
   }

@@ -1,5 +1,5 @@
 // Single owner of "what can this actor see". Every list, search, summary and export filters through these.
-import { sql, type SQL } from 'drizzle-orm'
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { projectMembers, projects, tasks, workAreaMembers, workAreas } from '../../database/schema'
 import type { Actor } from './actor'
 
@@ -23,6 +23,19 @@ export function projectVisible(actor: Actor): SQL {
 
 export function visibleProjectIds(actor: Actor): SQL {
   return sql`select ${projects.id} from ${projects} where ${projectVisible(actor)}`
+}
+
+/**
+ * Task and project labels for a row pointing at `taskId`, redacted (null) when the actor can no longer see that task.
+ * Callers must join `tasks` and `projects`.
+ */
+export function taskLabels(actor: Actor, taskId: SQLWrapper) {
+  const visible = sql`${taskId} in (${visibleTaskIds(actor)})`
+  return {
+    taskTitle: sql<string | null>`case when ${visible} then ${tasks.title} end`,
+    projectId: sql<string | null>`case when ${visible} then ${tasks.projectId} end`,
+    projectName: sql<string | null>`case when ${visible} then ${projects.name} end`,
+  }
 }
 
 export function visibleTaskIds(actor: Actor): SQL {
