@@ -1,6 +1,6 @@
 # Permisos i privacitat
 
-Vigent des de la v0.2.0 (accés per API i agents, pendent de publicar). Fonts: [visibilitat de l'admin](../product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md), [macro prompt §5](../product/source/macro-prompt-v0.1.md), [mapa acces-api](../product/plans/acces-api/map.md).
+Vigent des de la v0.2.0 (accés per API i agents). Fonts: [visibilitat de l'admin](../product/plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md), [macro prompt §5](../product/source/macro-prompt-v0.1.md), [mapa acces-api](../product/plans/acces-api/map.md).
 
 ## Principi
 

@@ -1,8 +1,8 @@
 # Changelog — v0.2.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (en planificació).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-09).
 
-## [Unreleased]
+## [0.2.0] — 2026-11-09
 
 ### Added
 
@@ -17,3 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 - `GET /api/v1/users` retorna `kind` i, per defecte, només persones (`?kind=agent|all` per incloure agents).
 - Un identificador mal format a la ruta respon 400 `validation_error` en lloc de 500.
 - Els filtres guardats al navegador s'apliquen després de la hidratació (sense desajustos de render).
+
+### Security
+
+- Un token mai té més permisos que el seu propietari; els tokens no poden gestionar tokens, persones, agents, invitacions ni configuració.
+- Secrets mostrats un sol cop i desats només com a hash; desactivar el propietari revoca tots els seus tokens.
+- `/api/docs` sense scripts (CSP `default-src 'none'`); l'OpenAPI no conté dades de la instal·lació.

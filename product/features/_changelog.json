@@ -8,8 +8,8 @@
     ]
   },
   "v0.2.0": {
-    "status": "unreleased",
-    "date": null,
+    "status": "released",
+    "date": "2026-11-09",
     "theme": "Accés per API i agents",
     "features": [
       "acces-api"
