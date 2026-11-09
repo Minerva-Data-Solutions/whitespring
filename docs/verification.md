@@ -17,6 +17,10 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | OR-3 resum econòmic (P12–P15) | `tests/finance.test.ts` (5 proves més: cas complet, cas incomplet amb motius i sessió oberta, import desconegut i sense hores, cap via sense permís, resum per moneda) + navegador (pàgina Resum econòmic i pestanya Economia: 105.00 de treball + 89.90 directes) | En verd; suite completa 126/126, tipus nets |
 | OR-2 tarifes i costos directes (P10, P11, P16, P23) | `tests/finance.test.ts` (8 proves més: aritmètica en cèntims, períodes, correcció retroactiva, exclusió a la BD, tarifa general i moneda, agents, costos directes, àrea personal) + navegador (tarifa general retroactiva amb motiu; cost directe al projecte) | En verd; suite completa 121/121, tipus nets |
 
+### Simulacre amb una còpia real de Dokploy (2026-11-09, v0.3.0)
+
+Còpia manual de la base de dades de producció des de Dokploy (`2026-11-09T21-54-41-073Z.sql.gz`, format `pg_dump -Fc` comprimit) baixada i restaurada en una instal·lació Compose neta i local: `pg_restore` sortida 0, `migrate` «up to date» (10 migracions), 34 taules, `/ready` 200. L'exportació JSON llegida amb el mateix token a producció i a la còpia restaurada és **idèntica**. Producció encara no té fitxers pujats: la part de volum es repetirà quan n'hi hagi. Instal·lació i còpia esborrades després.
+
 ### OR-10 — restauració en una instal·lació neta (2026-11-09, local)
 
 Imatge de producció (`docker compose build`), dues instal·lacions Compose d'usar i llençar amb el mateix `APP_URL` i secret:
@@ -139,7 +143,7 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 | A15 | Complert | Lliurables, versions i actualitzacions neixen privats; publicar una versió no en publica cap altra; comentaris només d'afegir amb disparador de BD (cap canvi d'audiència, ni per SQL) (`deliverables`). |
 | A16 | Complert | ICS de blocs i de sessions separats, UID estable, plegat i escapat RFC 5545; la UI parla de «subscripció», no de «sincronització». |
 | A17 | Complert | Funciona sense SMTP, Akaunting, Minervaly ni API de calendari; Configuració → Integracions ho diu. |
-| A18 | Complert (local) | OR-10: instal·lació A amb dades de la v0.3.0 creades per API (economia, portal, lliurable amb fitxer, accés de client, comentaris) → `pg_dump -Fc` + `tar` del volum → instal·lació neta B seguint `docs/deployment.md` → 18 vistes idèntiques (vegeu la secció OR-10). Amb una còpia real de Dokploy, només la v0.1.0 (B39). |
+| A18 | Complert (local) | OR-10: instal·lació A amb dades de la v0.3.0 creades per API (economia, portal, lliurable amb fitxer, accés de client, comentaris) → `pg_dump -Fc` + `tar` del volum → instal·lació neta B seguint `docs/deployment.md` → 18 vistes idèntiques (vegeu la secció OR-10). Amb una còpia real de Dokploy de la v0.3.0: BD idèntica (simulacre de dalt); fitxers, quan n'hi hagi a producció. |
 | A19 | Parcial | Formulari alternatiu a l'arrossegament, accessible amb teclat (Retorn en un bloc); UI usable a 375 px. Sense auditoria d'accessibilitat automatitzada. |
 | A20 | Complert | Imports, tarifes, costos i marges només amb permís (API, CSV, JSON, resum; `finance › P15`, `export`); tokens només com a hash i mai a llistats ni auditoria (`api-access`); fitxers només per gestors autoritzats, com a adjunt i `sandbox`; secrets fora del bundle; logs sense descripcions. |
 

@@ -142,6 +142,10 @@ docker run --rm -v <new>_app_files:/v -v "$PWD":/b debian:trixie-slim sh -c 'tar
 docker compose -p <new> up -d --wait            # migrate is a no-op, app starts
 ```
 
+Dokploy database backups are `pg_dump -Fc` files compressed with gzip: restore them with
+`gunzip -c backup.sql.gz | docker compose -p <new> exec -T db pg_restore -U whitespring -d whitespring --no-owner --clean --if-exists`
+(verified with a real v0.3.0 backup on 2026-11-09; API tokens keep working after a restore, sessions need the same secret).
+
 Use the same `BETTER_AUTH_SECRET` to keep sessions valid (otherwise everyone signs in again; no data is lost).
 Test a restore on a fresh environment **before** putting client data in an installation.
 

@@ -50,12 +50,23 @@ Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc
 
 Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes), vores suaus sense ombres i sense tracking afegit. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
 
+### C18 — Llicència Apache-2.0 (CONFIRMAT pel propietari, 2026-11-09)
+
+Whitespring es distribueix sota Apache-2.0 (`LICENSE`, `NOTICE`): permissiva, amb concessió explícita de patents. Concreta C02 (codi obert). Les dependències noves han de tenir llicències compatibles (MIT, BSD, ISC, Apache-2.0; OFL per a tipus de lletra).
+
+### C19 — Ús real intern des de la v0.3.0 (CONFIRMAT pel propietari, 2026-11-09)
+
+L'equip de Minerva fa servir la instal·lació de producció amb dades reals internes des d'ara. El portal de client s'obrirà quan hi hagi un client pilot concret (decisió pròpia en aquell moment). Implica: còpies diàries actives, prova de restauració amb una còpia real i cap dada de prova a producció.
+
+### C20 — v0.4.0: agents i MCP (CONFIRMAT pel propietari, 2026-11-09)
+
+La versió següent fa que Codex i altres models puguin operar Whitespring de manera autònoma: servidor MCP sobre la mateixa API i tokens, límits de peticions per token i esquemes de resposta complets a l'OpenAPI. Mapa: [agents-mcp](../product/plans/agents-mcp/map.md).
+
 ### C17 — Integrabilitat obligatòria (CONFIRMAT pel propietari, 2026-11-09)
 
 Tota capacitat de Whitespring ha de ser operable per API i per agents, amb el mateix contracte, permisos i auditoria que la UI. La UI és un client de `/api/v1`. Normes de treball a [AGENTS.md](../AGENTS.md#integrabilitat-api-i-agents-must). Tokens, agents i OpenAPI: v0.2.0 (taula anterior).
 
 ## Pendents
 
-- Llicència de codi obert — PENDENT del propietari; abans de publicar el repositori.
 - Repositori, domini, servidor i credencials de Dokploy.
 - Proveïdor d'identitat compartit i API de Minervaly; capacitats reals d'Akaunting.
