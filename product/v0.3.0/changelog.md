@@ -1,8 +1,8 @@
 # Changelog — v0.3.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-09).
 
-## [Unreleased]
+## [0.3.0] — 2026-11-09
 
 ### Added
 
@@ -16,10 +16,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
 - Tarifes internes per períodes i costos directes (OR-2): `/api/v1/cost-rates` (llistar, crear, corregir, `impact`) amb restricció de BD contra solapaments i correcció retroactiva amb previsualització, motiu i auditoria; `/api/v1/projects/:id/direct-costs` en la moneda del projecte; pestanya Configuració → Tarifes i targeta de costos a la fitxa del projecte.
 - Revisions de pressupost (OR-1): `POST/GET /api/v1/projects/:id/budget-revisions` amb motiu obligatori, `version` i `Idempotency-Key`; historial a la fitxa del projecte; el resum d'hores afegeix la desviació respecte del pressupost inicial (`initialDeviationSeconds`, `revisions`).
 
-- [Economia i portal](../features/economia-i-portal.md): revisions de pressupost, tarifes per períodes, costos i resum econòmic; portal de client amb actualitzacions, lliurables versionats i comentaris; exportació portable i restauració en net.
 
 ### Fixed
 
 - Sessió caducada o accés revocat: la UI torna a l'inici de sessió en lloc de quedar-se amb errors.
 - Pàgina d'error pròpia en català; el portal ara mostra avisos d'error.
 - Tots els codis d'error tenen missatge en català (comprovat per prova).
+
+### Verified
+
+- Restauració de BD + volum de fitxers en una instal·lació neta amb dades de la v0.3.0: 18 vistes idèntiques (A18, P22). Criteris A01–A20 a [verification.md](../../docs/verification.md); A19 continua parcial (sense auditoria d'accessibilitat automatitzada).
+
+### Notes
+
+- Migracions noves `0004`–`0009`, totes additives (taules i columnes noves; `0009` afegeix un disparador que fa els comentaris només d'afegir).
+- Dependència nova: `markdown-it` 15.0.3 (MIT).
+- Al registre de git, el segon commit etiquetat «or-5» conté l'OR-6 (actualitzacions).

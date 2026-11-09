@@ -1,7 +1,7 @@
 {
   "v0.3.0": {
-    "status": "unreleased",
-    "date": null,
+    "status": "released",
+    "date": "2026-11-09",
     "theme": "Economia operativa i portal de client",
     "features": [
       "economia-i-portal"

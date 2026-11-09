@@ -222,5 +222,5 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-9 · **execució sobre infraestructura real amb acord del propietari**
 - **Done means:** una còpia restaurada en una instal·lació neta passa P22, i tots els criteris A01–A20 tenen una prova executada documentada.
 - **Checklist:**
-  - [ ] P22
+  - [x] P22 (local; amb una còpia de Dokploy de la v0.3.0, quan es desplegui)
   - [ ] llicència decidida abans de publicar el repositori (pendent del propietari)

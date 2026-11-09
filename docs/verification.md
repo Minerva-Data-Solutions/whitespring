@@ -2,11 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.3.0 — economia i portal (en curs)
+## v0.3.0 — economia i portal (publicada 2026-11-09)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
 | OR-1 revisions de pressupost (P9) | `tests/finance.test.ts` (5 proves) + navegador (revisar a Edita → historial; Hores → desviació respecte de l'inicial) | En verd; suite completa 113/113, tipus nets |
+| OR-10 restauració en net (P22) i A01–A20 | Restauració Compose → instal·lació neta (secció OR-10) + taula de criteris actualitzada | P22 complert en local; A19 continua parcial |
 | OR-9 exportació portable i errors (P21, P2) | `tests/export.test.ts` (5 proves: contingut visible i res més, només JSON pla, imports només amb permís, el client no exporta, cada codi d'error té missatge català) + `curl` i navegador: exportació com a admin (adjunt JSON, el SHA-256 del fitxer coincideix amb el volum), client → 403, ruta inexistent → pàgina 404 en català | En verd; suite completa 158/158, tipus nets |
 | OR-8 comentaris (P6, P20) | `tests/deliverables.test.ts` (4 proves més: separació d'audiències, immutabilitat també per SQL, el client no comenta el que no veu, sanitització) + `curl` i navegador: el client comenta, l'equip escriu al fil intern i respon al del client; el client rep només el seu fil i cap text intern | En verd; suite completa 153/153, tipus nets |
 | OR-7 lliurables, versions i fitxers (P2, P5, P7, P19) | `tests/deliverables.test.ts` (7 proves: tipus per contingut, privat fins a publicar, una versió no en publica cap altra, descàrrega només publicada i retirada, 404 per a client aliè, clau generada, SHA-256, límit i tipus refusats, immutabilitat, descàrrega interna per visibilitat) + `curl` i navegador: pujada multipart amb token, un `.exe` amb nom `.pdf` → 400, capçaleres d'adjunt/`no-store`/`sandbox`, publicar a la UI, el client descarrega els mateixos bytes i no veu la descripció interna | En verd; suite completa 149/149, tipus nets |
@@ -15,6 +16,22 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | OR-4 accés de client (P17, P18, P4) | `tests/portal.test.ts` (6 proves) + `curl` i navegador: invitar des de la fitxa del client → acceptar → el client només veu `/portal` i `/me` (rutes internes 403, pàgines internes → `/portal`); revocar → la sessió respon 401 i no pot tornar a entrar; tornar a donar accés → entra | En verd; suite completa 132/132, tipus nets |
 | OR-3 resum econòmic (P12–P15) | `tests/finance.test.ts` (5 proves més: cas complet, cas incomplet amb motius i sessió oberta, import desconegut i sense hores, cap via sense permís, resum per moneda) + navegador (pàgina Resum econòmic i pestanya Economia: 105.00 de treball + 89.90 directes) | En verd; suite completa 126/126, tipus nets |
 | OR-2 tarifes i costos directes (P10, P11, P16, P23) | `tests/finance.test.ts` (8 proves més: aritmètica en cèntims, períodes, correcció retroactiva, exclusió a la BD, tarifa general i moneda, agents, costos directes, àrea personal) + navegador (tarifa general retroactiva amb motiu; cost directe al projecte) | En verd; suite completa 121/121, tipus nets |
+
+### OR-10 — restauració en una instal·lació neta (2026-11-09, local)
+
+Imatge de producció (`docker compose build`), dues instal·lacions Compose d'usar i llençar amb el mateix `APP_URL` i secret:
+
+1. **A**: `up --wait` → `/ready` 200 → `whitespring-bootstrap` → dades creades només per `/api/v1` (`scratchpad`, script `api.py seed`): admin, una membre sense accés a l'àrea, client amb contacte, projecte amb pressupost revisat, tarifa general, hores, cost directe, portal publicat, fita compartida, actualització publicada i una d'esborrany, lliurable amb v1 publicada (PDF) i v2 esborrany, usuària de client per invitació, comentari del client i un d'intern.
+2. Còpia segons `docs/deployment.md`: `pg_dump -Fc` (94 KB) + `tar` del volum `app_files` (2 fitxers); A aturada.
+3. **B** neta: `up --wait db` → `pg_restore --clean --if-exists` (sortida 0) → volum nou amb el `tar` i `chown 1000` → `up --wait`: `migrate` «up to date», `app` healthy, `/ready` 200.
+4. Mateixes 18 lectures a A i B com a admin, membre i clienta (`api.py snapshot`): **cap diferència**. Inclou: la membre no veu el projecte (llista buida, per id 404), la clienta rep 403 a rutes internes, resum econòmic 170.00 / marge 2230.00, revisions 1 i 2, portal amb objectiu, fita i actualització publicats, només la v1, el SHA-256 del PDF descarregat pel portal idèntic, comentaris per audiència, i cap text intern ni esborrany al portal.
+
+| Comprovació | Resultat |
+|---|---|
+| Inici de sessió amb les contrasenyes d'abans (Better Auth) | Correcte a B |
+| Relacions, permisos i àmbits | Idèntics (P22) |
+| Versions publicades i esborranys | v1 publicada / v2 esborrany a totes dues |
+| Fitxer al volum restaurat | Es baixa pel portal amb el mateix SHA-256 |
 
 ## v0.2.0 — accés per API i agents (publicada 2026-11-09)
 
@@ -105,7 +122,7 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 
 | ID | Estat | Evidència |
 |---|---|---|
-| A01 | **Complert (local)** | Compose net + bootstrap d'un sol ús (`tests/access.test.ts`) + persistència. Falta a Dokploy (OR-12). |
+| A01 | Complert | Compose net + bootstrap d'un sol ús (`tests/access.test.ts`) + persistència; desplegat a Dokploy (secció «Desplegament a Dokploy»). Repetit a l'OR-10 amb la imatge de la v0.3.0. |
 | A02 | Complert | Marca i dades configurables sense codi (`tests/areas.test.ts › branding`); res de Minerva al codi. |
 | A03 | Complert | `tests/work.test.ts` (client + projecte amb pressupost + fita + tasca; relacions creuades → 400). |
 | A04 | Complert | Projectes personals i àrees privades invisibles en llistes, per ID, a la fitxa de client, a CSV, a blocs i a Avui (`work`, `planning`). |
@@ -114,14 +131,17 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 | A07 | Complert | Starts concurrents → 1 sessió; stop duplicat no suma; switch sense forat ni solapament (`time.test.ts`). |
 | A08 | Complert | Intervals negatius rebutjats; solapaments rebutjats també en concurrència (restricció `EXCLUDE`). |
 | A09 | Complert | Sessió que travessa mitjanit i canvi d'hora del 25/10/2026 a Europe/Andorra (`time.test.ts`). |
-| A10 | Parcial (hores) | Tancat vs provisional, sense pressupost → desconegut, sense dividir per zero (`planning.test.ts`). Pressupost revisat i costos: v0.3.0. |
-| A11 | v0.3.0 | Tarifes no implementades. |
-| A12–A15 | v0.3.0 | Portal no implementat. |
+| A10 | Complert | Hores tancades vs provisionals (`planning`); pressupost inicial i revisat amb desviació respecte de tots dos (`finance › OR-1`); cost complet / incomplet amb motius, sessions obertes fora, sense import → desconegut, sense hores → sense tarifa efectiva (`finance › OR-3`). |
+| A11 | Complert | Un període nou no canvia cap cost passat; tot canvi que toca hores treballades és una correcció retroactiva amb previsualització, motiu i auditoria; períodes sense solapar a la BD (`finance › OR-2`). |
+| A12 | Complert | Només projectes del compte, amb portal activat i concedits; versions publicades; id d'un altre client → mateix 404 per consultar, comentar i descarregar (`portal › OR-5`, `deliverables › OR-7/OR-8`). |
+| A13 | Complert | Projeccions explícites comprovades sobre el JSON (claus exactes, cap text intern, cap id intern) (`portal › P3`, `deliverables › P5`, comentaris); una prova impedeix que les rutes del portal facin servir altres serveis de lectura. |
+| A14 | Complert | Revocar accés → la sessió respon 401 i no pot tornar a entrar (`portal › P4` + `curl`); retirar una actualització o una versió → desapareix i el fitxer deixa de baixar-se, sense rastre en noms ni comptadors (`portal › OR-6`, `deliverables › P7`). |
+| A15 | Complert | Lliurables, versions i actualitzacions neixen privats; publicar una versió no en publica cap altra; comentaris només d'afegir amb disparador de BD (cap canvi d'audiència, ni per SQL) (`deliverables`). |
 | A16 | Complert | ICS de blocs i de sessions separats, UID estable, plegat i escapat RFC 5545; la UI parla de «subscripció», no de «sincronització». |
 | A17 | Complert | Funciona sense SMTP, Akaunting, Minervaly ni API de calendari; Configuració → Integracions ho diu. |
-| A18 | Complert localment | Restauració en instal·lació neta (taula de dalt). La prova formal amb dades de client queda per a la v0.3.0. |
+| A18 | Complert (local) | OR-10: instal·lació A amb dades de la v0.3.0 creades per API (economia, portal, lliurable amb fitxer, accés de client, comentaris) → `pg_dump -Fc` + `tar` del volum → instal·lació neta B seguint `docs/deployment.md` → 18 vistes idèntiques (vegeu la secció OR-10). Amb una còpia real de Dokploy, només la v0.1.0 (B39). |
 | A19 | Parcial | Formulari alternatiu a l'arrossegament, accessible amb teclat (Retorn en un bloc); UI usable a 375 px. Sense auditoria d'accessibilitat automatitzada. |
-| A20 | Complert (v0.1) | Imports ocults sense permís a API, CSV i ICS (`work`, `planning`); secrets fora del bundle; logs sense descripcions. |
+| A20 | Complert | Imports, tarifes, costos i marges només amb permís (API, CSV, JSON, resum; `finance › P15`, `export`); tokens només com a hash i mai a llistats ni auditoria (`api-access`); fitxers només per gestors autoritzats, com a adjunt i `sandbox`; secrets fora del bundle; logs sense descripcions. |
 
 ## Comportaments (spec `nucli-intern`) sense prova automàtica
 

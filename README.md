@@ -3,7 +3,7 @@
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.2.0 (released 2026-11-09)** — internal core plus API tokens, agent accounts and OpenAPI. Client portal and operating economics come in v0.3.0.
+> Status: **v0.3.0 (released 2026-11-09)** — internal core, API tokens and agents, operating economics (budget revisions, cost rates, finance summary) and a client portal (published follow-up, updates, versioned deliverables, comments), plus a portable JSON export.
 > Licence: **not chosen yet** — do not redistribute until a licence is added.
 
 ## Quick start (Docker Compose)

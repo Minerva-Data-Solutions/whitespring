@@ -131,7 +131,8 @@ docker run --rm -v <project>_app_files:/v -v "$PWD":/b debian:trixie-slim tar cz
 
 ## Restore into a clean installation
 
-Verified locally on 2026-11-09 (data, files, migration journal and bootstrap state survived):
+Verified locally on 2026-11-09 for v0.1.0 (data, files, migration journal and bootstrap state survived) and again for
+v0.3.0 (OR-10: economics, client portal, published deliverable files, client access and comments identical after restore):
 
 ```bash
 docker compose -p <new> up -d --wait db
