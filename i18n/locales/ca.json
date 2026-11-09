@@ -344,7 +344,8 @@
     "retroactive_reason_required": "Aquest canvi afecta hores ja treballades: cal un motiu.",
     "currency_mismatch": "L'import ha de ser en la moneda del projecte.",
     "projects_required": "Tria com a mínim un projecte o dona accés a tots.",
-    "invalid_project": "Algun projecte no és d'aquest client o no el pots veure."
+    "invalid_project": "Algun projecte no és d'aquest client o no el pots veure.",
+    "portal_not_allowed": "Només els projectes d'àrees d'empresa amb client poden tenir portal."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -504,6 +505,38 @@
     "title": "Portal",
     "welcome": "Hola, {name}",
     "account": "Accés de {client}",
-    "soon": "Aquí veuràs els projectes que l'equip comparteixi amb tu, les actualitzacions i els lliurables."
+    "soon": "Aquí veuràs els projectes que l'equip comparteixi amb tu, les actualitzacions i els lliurables.",
+    "projects": "Els teus projectes",
+    "noProjects": "Encara no hi ha cap projecte compartit amb tu.",
+    "noInfo": "L'equip encara no ha publicat informació d'aquest projecte.",
+    "updated": "Actualitzat el {date}",
+    "milestones": "Fites",
+    "noMilestones": "Cap fita compartida.",
+    "done": "Fet",
+    "back": "Projectes"
+  },
+  "portalCard": {
+    "title": "Portal del client",
+    "on": "Activat",
+    "off": "Desactivat",
+    "enable": "Activa el portal",
+    "disable": "Desactiva el portal",
+    "notEligible": "Només els projectes d'àrees d'empresa amb client poden tenir portal.",
+    "help": "El client només veu el que publiques aquí i les fites que comparteixes. Res intern (tasques, hores, imports, notes) hi arriba mai.",
+    "objective": "Objectiu per al client",
+    "status": "Estat per al client",
+    "saveDraft": "Desa l'esborrany",
+    "publish": "Publica",
+    "publishedBy": "Publicat el {date} per {name}",
+    "neverPublished": "Encara no s'ha publicat res.",
+    "pending": "hi ha canvis sense publicar",
+    "shared": "Al portal"
+  },
+  "portalStatus": {
+    "planned": "Planificat",
+    "in_progress": "En curs",
+    "on_hold": "En pausa",
+    "in_review": "En revisió",
+    "delivered": "Lliurat"
   }
 }

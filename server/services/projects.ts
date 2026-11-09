@@ -77,8 +77,13 @@ export async function getProject(actor: Actor, id: string) {
     budgets(db, [id]),
   ])
   const b = revs.get(id)
+  const [publisher] = p.publishedBy ? await db.select({ name: user.name }).from(user).where(eq(user.id, p.publishedBy)) : []
   return {
-    ...p, area: area!, client: client ?? null, legalEntity: entity ?? null, milestones: ms, members, externalRefs: refs,
+    ...p, area: area!,
+    portal: {
+      enabled: p.portalEnabled, clientObjective: p.clientObjective, clientStatus: p.clientStatus,
+      published: p.publishedAt ? { objective: p.publishedObjective, status: p.publishedStatus, at: p.publishedAt, byName: publisher?.name ?? null } : null,
+    }, client: client ?? null, legalEntity: entity ?? null, milestones: ms, members, externalRefs: refs,
     budget: { initial: budgetView(actor, b?.initial), current: budgetView(actor, b?.current) },
   }
 }

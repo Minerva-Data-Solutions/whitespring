@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
 
 ### Added
 
+- Portal: projectes i seguiment (OR-5): activació per projecte, objectiu i estat per al client amb esborrany i publicació explícita, fites compartides (`/api/v1/projects/:id/portal`, `/portal/publish`, `/milestones/:mid/sharing`); `GET /api/v1/portal/projects` i `/portal/projects/:id` amb projeccions explícites; pàgines del portal amb la llista i el seguiment.
 - Accés de client (OR-4): rol `client`, invitacions de client amb abast fix (tot el compte o projectes), concessions revocables (`/api/v1/clients/:id/access`), targeta «Accés al portal» a la fitxa del client i portal mínim a `/portal` (`GET /api/v1/portal/me`). Cada contracte declara `audience`.
 - Resum econòmic (OR-3): `GET /api/v1/projects/:id/finance-summary` i `GET /api/v1/finance/summary` amb cost de treball i directe, marge estimat, tarifa efectiva, hores amb tarifa general i cost incomplet amb motius; pestanya Economia al projecte i pàgina «Resum econòmic» a la navegació, només amb permís d'imports.
 - Tarifes internes per períodes i costos directes (OR-2): `/api/v1/cost-rates` (llistar, crear, corregir, `impact`) amb restricció de BD contra solapaments i correcció retroactiva amb previsualització, motiu i auditoria; `/api/v1/projects/:id/direct-costs` en la moneda del projecte; pestanya Configuració → Tarifes i targeta de costos a la fitxa del projecte.

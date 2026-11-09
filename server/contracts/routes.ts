@@ -1,6 +1,7 @@
 // The /api/v1 contract: one entry per route. Handlers validate with these schemas (defineApi) and the OpenAPI document
 // is built from the same entries (acces-api ticket 05). A test fails if a file in server/api/v1 has no entry here.
 import { z } from 'zod'
+import { CLIENT_STATUSES } from '../database/schema/work'
 import { TokenInput } from '../services/access/tokens'
 import { AgentInput, AgentPatch } from '../services/agents'
 import {
@@ -88,6 +89,10 @@ const ProjectFinance = z.object({
   complete: z.boolean(), margin: Money.nullable().meta({ description: 'Agreed − known operating cost (estimate); null without agreed amount' }),
   effectiveHourlyRate: Money.nullable(),
 }).meta({ id: 'ProjectFinance' })
+const PortalProject = z.object({
+  id, name: z.string(), objective: z.string().nullable().meta({ description: 'Published objective; null until published' }),
+  status: z.enum(CLIENT_STATUSES).nullable(), publishedAt: z.iso.datetime().nullable(),
+}).meta({ id: 'PortalProject' })
 const RatePatch = z.object({ hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly, validTo: dateOnly.nullable() }).partial()
 
 const Status = {
@@ -122,7 +127,14 @@ export const routes = {
   setClientAccess: op({ method: 'put', path: '/clients/{id}/access/{userId}', tag: 'Client access', auth: 'session', summary: 'Change the scope of a client user\'s access (also re-grants a revoked one); audited', params: z.object({ id, userId: z.string().min(1) }), body: z.object({ allProjects: z.boolean(), projectIds: z.array(id).max(200).optional() }), response: Ok, errors: ['forbidden', 'projects_required', 'invalid_project'] }),
   revokeClientAccess: op({ method: 'delete', path: '/clients/{id}/access/{userId}', tag: 'Client access', auth: 'session', summary: 'Revoke a client user\'s access: sessions closed, next request fails, history kept', params: z.object({ id, userId: z.string().min(1) }), response: Ok, errors: ['forbidden'] }),
 
+  // ---- publishing to the portal (publish permission)
+  setProjectPortal: op({ method: 'patch', path: '/projects/{id}/portal', tag: 'Publishing', auth: 'any', summary: 'Enable/disable the portal for a client project and edit the client-facing drafts (private until published)', params: P.id, body: z.object({ version: z.number().int().positive(), enabled: z.boolean().optional(), clientObjective: optText(2000), clientStatus: z.enum(CLIENT_STATUSES).nullish() }), response: z.object({ version: z.number().int(), portalEnabled: z.boolean() }), errors: ['forbidden', 'stale', 'portal_not_allowed'] }),
+  publishProjectInfo: op({ method: 'post', path: '/projects/{id}/portal/publish', tag: 'Publishing', auth: 'any', summary: 'Publish the current objective and client status to the portal (author and date recorded)', params: P.id, body: z.object({ version: z.number().int().positive() }), response: z.object({ version: z.number().int(), publishedAt: z.iso.datetime() }), errors: ['forbidden', 'stale'] }),
+  setMilestoneSharing: op({ method: 'put', path: '/projects/{id}/milestones/{mid}/sharing', tag: 'Publishing', auth: 'any', summary: 'Share (or stop sharing) a milestone with the client portal; audited', params: P.milestone, body: z.object({ shared: z.boolean() }), response: Ok, errors: ['forbidden'] }),
+
   // ---- portal (client users only)
+  portalProjects: op({ method: 'get', path: '/portal/projects', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Projects shared with me (published information only)', response: z.array(PortalProject) }),
+  portalProject: op({ method: 'get', path: '/portal/projects/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One shared project with its shared milestones; 404 for anything not shared with me', params: P.id, response: PortalProject.extend({ milestones: z.array(z.object({ id, title: z.string(), dueDate: z.string().nullable(), done: z.boolean() })) }).meta({ id: 'PortalProjectDetail' }) }),
   portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
 
   // ---- installation

@@ -1,7 +1,7 @@
 // Clients, projects, milestones, tasks and external references.
 import { char, date, foreignKey, integer, numeric, pgTable, primaryKey, text, unique, uuid, boolean, index } from 'drizzle-orm/pg-core'
 import { user } from './auth'
-import { stamps } from './columns'
+import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
 
 
@@ -30,6 +30,9 @@ export const clientContacts = pgTable('client_contacts', {
 
 export const PROJECT_STATUSES = ['draft', 'active', 'on_hold', 'completed', 'archived'] as const
 
+/** Status as told to the client; independent from the internal project status. */
+export const CLIENT_STATUSES = ['planned', 'in_progress', 'on_hold', 'in_review', 'delivered'] as const
+
 export const projects = pgTable('projects', {
   id: uuid('id').primaryKey().defaultRandom(),
   areaId: uuid('area_id').notNull().references(() => workAreas.id),
@@ -45,6 +48,13 @@ export const projects = pgTable('projects', {
   contractType: text('contract_type', { enum: ['fixed_price'] }).notNull().default('fixed_price'),
   estimatedRemainingMinutes: integer('estimated_remaining_minutes'),
   portalEnabled: boolean('portal_enabled').notNull().default(false),
+  // Client-facing follow-up (v0.3.0). Drafts are private; the portal only reads the published copy (author + date).
+  clientObjective: text('client_objective'),
+  clientStatus: text('client_status', { enum: CLIENT_STATUSES }),
+  publishedObjective: text('published_objective'),
+  publishedStatus: text('published_status', { enum: CLIENT_STATUSES }),
+  publishedAt: ts('published_at'),
+  publishedBy: text('published_by').references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [index('projects_area_idx').on(t.areaId)])
@@ -74,6 +84,8 @@ export const milestones = pgTable('milestones', {
   dueDate: date('due_date', { mode: 'string' }),
   status: text('status', { enum: ['open', 'done'] }).notNull().default('open'),
   position: integer('position').notNull().default(0),
+  /** Shown in the client portal. Sharing is a publication act (publish permission, audited). */
+  sharedWithClient: boolean('shared_with_client').notNull().default(false),
   ...stamps(),
 }, (t) => [unique('milestones_id_project').on(t.id, t.projectId)])
 

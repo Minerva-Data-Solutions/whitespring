@@ -96,6 +96,10 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 - Només arriben a rutes del portal (`/api/v1/portal/*`) i a `/api/v1/me`. Qualsevol altra ruta respon 403, encara que en coneguin l'URL; les pàgines internes els porten a `/portal`. No poden crear tokens.
 - Revocar l'accés conserva el compte i l'historial, tanca les sessions i impedeix entrar fins que se'ls torni a donar accés (auditat).
 
+### Què veu el portal
+
+Només projectes del seu compte amb el portal activat, d'àrees d'empresa i, si l'accés és restringit, concedits. De cada projecte: nom, objectiu i estat **publicats** (amb data) i les fites compartides (títol, data, fet). Res més: ni tasques, hores, imports, costos, notes, responsables, identificadors interns ni esborranys. Un projecte no concedit, desactivat o d'un altre client respon igual que un d'inexistent (404). Tot passa per `server/services/portal.ts` (una prova comprova que les rutes del portal no en fan servir cap altre).
+
 ## Feed de calendari
 
 La URL del feed és una credencial de lectura que només veu els blocs propis entre −14 i +60 dies. Es pot regenerar (invalida l'anterior) i revocar. Un token desconegut, revocat o d'una persona desactivada respon igual (404).

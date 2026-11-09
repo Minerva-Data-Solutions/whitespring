@@ -108,6 +108,11 @@ async function saveDetails() {
   await Promise.all([refresh(), refreshSummary()])
 }
 
+async function shareMilestone(mid: string, shared: boolean) {
+  try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}/sharing`, { method: 'PUT', body: { shared } }) }
+  catch (e) { toasts.error(e) }
+  await refresh()
+}
 const reloadAll = () => Promise.all([refresh(), refreshSummary(), ...(me.value?.canViewFinance ? [refreshFinance()] : [])])
 
 const newMember = ref('')
@@ -215,6 +220,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <input type="checkbox" class="checkbox checkbox-sm" :checked="m.status === 'done'" :aria-label="m.title" @change="toggleMilestone(m)">
             <span class="flex-1" :class="{ 'line-through opacity-60': m.status === 'done' }">{{ m.title }}</span>
             <span class="font-mono text-xs">{{ m.dueDate ?? '—' }}</span>
+            <label v-if="me?.canPublish" class="flex items-center gap-1 text-xs"><input type="checkbox" class="toggle toggle-xs" :checked="m.sharedWithClient" @change="shareMilestone(m.id, ($event.target as HTMLInputElement).checked)">{{ t('portalCard.shared') }}</label>
+            <span v-else-if="m.sharedWithClient" class="badge badge-xs">{{ t('portalCard.shared') }}</span>
             <button class="btn btn-ghost btn-xs" @click="removeMilestone(m.id)">{{ t('common.delete') }}</button>
           </li>
         </ul>
@@ -274,6 +281,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </div>
       </form>
+      <ProjectPortalCard v-if="me?.canPublish" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
       <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <section class="card bg-base-100 border border-base-300">

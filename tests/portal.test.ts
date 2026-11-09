@@ -117,3 +117,113 @@ describe('OR-4 client access', () => {
     await expectFail(peekInvitation(token), 400, 'invitation_invalid')
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------------
+// OR-5 portal: projects and follow-up (P1–P3, P8)
+import { portalProject, portalProjects } from '../server/services/portal'
+import { publishProjectInfo, setMilestoneSharing, setProjectPortal } from '../server/services/publishing'
+import { getProject, saveMilestone } from '../server/services/projects'
+import { createTask } from '../server/services/tasks'
+import { createEntry } from '../server/services/time'
+
+describe('OR-5 portal projects', () => {
+  async function published() {
+    const s = await setup()
+    const { admin, web, app } = s
+    // Internal-only material that must never reach the portal.
+    await createTask(admin, web.id, { title: 'INTERNAL-TASK fix the logo', estimateMinutes: 120 })
+    const task = await createTask(admin, web.id, { title: 'Build' })
+    const past = new Date(Date.now() - 5 * 3600_000)
+    await createEntry(admin, { taskId: task.id, startedAt: past, endedAt: new Date(past.getTime() + 3600_000), note: 'INTERNAL-NOTE' })
+    const shared = await saveMilestone(admin, web.id, { title: 'Design approved', dueDate: '2026-12-01' })
+    await saveMilestone(admin, web.id, { title: 'INTERNAL-MILESTONE' })
+    await setMilestoneSharing(admin, web.id, shared.id, true)
+    let p = await getProject(admin, web.id)
+    await setProjectPortal(admin, web.id, { version: p.version, enabled: true, clientObjective: 'A faster, clearer website', clientStatus: 'in_progress' })
+    p = await getProject(admin, web.id)
+    await publishProjectInfo(admin, web.id, p.version)
+    p = await getProject(admin, app.id)
+    await setProjectPortal(admin, app.id, { version: p.version, enabled: true, clientObjective: 'DRAFT-OBJECTIVE not published yet' })
+    return { ...s, shared }
+  }
+
+  it('P1 a client sees only portal-enabled projects of its account, and only the granted ones when restricted', async () => {
+    const { admin, acme, web, app, foreign } = await published()
+    const pf = await getProject(admin, foreign.id)
+    await setProjectPortal(admin, foreign.id, { version: pf.version, enabled: true })
+    const all = (await invited(admin, acme.id, { allProjects: true })).client
+    expect((await portalProjects(all)).map(p => p.name).sort()).toEqual(['Acme app', 'Acme web'])
+    const some = (await invited(admin, acme.id, { allProjects: false, projectIds: [web.id] }, 'dani@acme.test')).client
+    expect((await portalProjects(some)).map(p => p.id)).toEqual([web.id])
+    await expectFail(portalProject(some, app.id), 404, 'not_found')
+  })
+
+  it('P2 another client project, a disabled one and a made-up id all answer the same 404', async () => {
+    const { admin, acme, app, foreign } = await published()
+    const { client } = await invited(admin, acme.id, { allProjects: true })
+    const pf = await getProject(admin, foreign.id)
+    await setProjectPortal(admin, foreign.id, { version: pf.version, enabled: true })
+    await expectFail(portalProject(client, foreign.id), 404, 'not_found')
+    await expectFail(portalProject(client, '00000000-0000-4000-8000-000000000000'), 404, 'not_found')
+    const pa = await getProject(admin, app.id)
+    await setProjectPortal(admin, app.id, { version: pa.version, enabled: false })
+    await expectFail(portalProject(client, app.id), 404, 'not_found')
+  })
+
+  it('P3 portal responses carry only explicit projections: no tasks, hours, amounts, internal ids, notes or drafts', async () => {
+    const { admin, acme, web, app, shared } = await published()
+    const { client } = await invited(admin, acme.id, { allProjects: true })
+    const list = await portalProjects(client)
+    const detail = await portalProject(client, web.id)
+    const draftOnly = await portalProject(client, app.id)
+    for (const p of list) expect(Object.keys(p).sort()).toEqual(['id', 'name', 'objective', 'publishedAt', 'status'])
+    expect(Object.keys(detail).sort()).toEqual(['id', 'milestones', 'name', 'objective', 'publishedAt', 'status'])
+    expect(detail).toMatchObject({ objective: 'A faster, clearer website', status: 'in_progress', milestones: [{ id: shared.id, title: 'Design approved', dueDate: '2026-12-01', done: false }] })
+    expect(Object.keys(detail.milestones[0]!).sort()).toEqual(['done', 'dueDate', 'id', 'title'])
+    expect(draftOnly).toMatchObject({ objective: null, status: null, publishedAt: null, milestones: [] })
+    const text = JSON.stringify({ list, detail, draftOnly })
+    for (const leak of ['INTERNAL-TASK', 'INTERNAL-NOTE', 'INTERNAL-MILESTONE', 'DRAFT-OBJECTIVE', '1000', admin.userId, 'agreed', 'budget', 'estimate', 'ownerId', 'areaId', 'currency', 'version'])
+      expect(text, leak).not.toContain(leak)
+  })
+
+  it('P8 a personal-area project or one without client cannot enable the portal; publishing needs the publish permission', async () => {
+    const { admin, ana, area, acme, web } = await setup()
+    const { listAreas } = await import('../server/services/areas')
+    const personal = (await listAreas(admin)).find(a => a.kind === 'personal')!
+    const mine = await createProject(admin, { areaId: personal.id, name: 'Mine', clientId: acme.id })
+    await expectFail(setProjectPortal(admin, mine.id, { version: mine.version, enabled: true }), 400, 'portal_not_allowed')
+    const internal = await createProject(admin, { areaId: area.id, name: 'No client' })
+    await expectFail(setProjectPortal(admin, internal.id, { version: internal.version, enabled: true }), 400, 'portal_not_allowed')
+    const p = await getProject(admin, web.id)
+    await expectFail(setProjectPortal(ana, web.id, { version: p.version, enabled: true }), 403, 'forbidden')
+    await expectFail(publishProjectInfo(ana, web.id, p.version), 403, 'forbidden')
+    // Moving an enabled project to another client hides it from the first client at read time.
+  })
+
+  it('publishing is explicit, records author and date, and later draft edits stay private until republished', async () => {
+    const { admin, acme, web } = await published()
+    const { client } = await invited(admin, acme.id, { allProjects: true })
+    let p = await getProject(admin, web.id)
+    expect(p.portal).toMatchObject({ enabled: true, published: { objective: 'A faster, clearer website', byName: 'Admin' } })
+    await setProjectPortal(admin, web.id, { version: p.version, clientObjective: 'NEW-DRAFT' })
+    expect((await portalProject(client, web.id)).objective).toBe('A faster, clearer website')
+    p = await getProject(admin, web.id)
+    await publishProjectInfo(admin, web.id, p.version)
+    expect((await portalProject(client, web.id)).objective).toBe('NEW-DRAFT')
+    const actions = (await getDb().select().from(auditEvents).where(eq(auditEvents.resourceId, web.id))).map(e => e.action)
+    expect(actions).toEqual(expect.arrayContaining(['portal.enable', 'portal.publish_info', 'portal.milestone_share']))
+  })
+})
+
+describe('portal boundary', () => {
+  it('handlers under /api/v1/portal only import the portal read services', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const dir = join(__dirname, '../server/api/v1/portal')
+    const walk = (d: string): string[] => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]))
+    for (const f of walk(dir)) {
+      const services = [...readFileSync(f, 'utf8').matchAll(/from '[./]*services\/([\w/-]+)'/g)].map(m => m[1])
+      expect(services.every(s => s === 'portal' || s === 'client-access'), f).toBe(true)
+    }
+  })
+})

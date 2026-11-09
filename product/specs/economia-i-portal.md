@@ -30,6 +30,8 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-4): gestionar l'accés de client (convidar, canviar l'abast, revocar, tornar a donar) demana el permís «Publicació» (l'administració el té per defecte) i una sessió de navegador: cap token ni agent pot exposar dades a un client. Llistar els accessos admet token.
 - INICIAL (OR-4): cada contracte declara `audience` (`internal` per defecte, `portal`, `all`). Un usuari de client només arriba a rutes `portal` i `all` (`/me`); la resta → 403 `forbidden`, abans de validar res. Les persones internes no fan servir rutes `portal`. A més, `scope.ts` no dona cap àrea ni projecte a un usuari de client (defensa en profunditat).
 - INICIAL (OR-4): revocar conserva el compte i l'historial, tanca les sessions i impedeix obrir-ne de noves (hook de sessió de Better Auth); la petició següent respon 401. Tornar a donar accés reutilitza el mateix compte. Els agents tampoc poden obrir sessions de navegador.
+- INICIAL (OR-5): l'objectiu i l'estat per al client tenen esborrany (`client_objective`, `client_status`) i còpia publicada (`published_*` amb autor i data); el portal només llegeix la publicada. L'estat per al client és independent de l'estat intern: `planned`, `in_progress`, `on_hold`, `in_review`, `delivered`. Compartir una fita és un acte de publicació (permís «Publicació», auditat). El portal mostra el nom del projecte però no dates internes, responsable ni descripció.
+- INICIAL (OR-5): activar el portal, publicar i compartir fites admeten token (un agent amb permís «Publicació» pot fer-ho); donar accés a persones del client continua sent només amb sessió. Si un projecte canvia de client o d'àrea, el portal ho aplica en llegir (cap estat a sincronitzar).
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -169,7 +171,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-4
 - **Done means:** un usuari de client veu només els seus projectes publicats i cap resposta conté camps interns.
 - **Checklist:**
-  - [ ] P1–P3, P8
+  - [x] P1–P3, P8
 
 ### OR-6 — Actualitzacions publicades
 
