@@ -4,7 +4,7 @@
 
 **Dins:** increments 0 + 1 · Dokploy + còpia restaurada · descàrrega ICS + feed de blocs · entrada ràpida de tasques.
 
-**Fora:** economia (tarifes, costos, marge), portal i usuaris de client, lliurables i fitxers → v0.2.0. Importador CSV i §3.1 del macro prompt → fora del primer llançament.
+**Fora:** economia (tarifes, costos, marge), portal i usuaris de client, lliurables i fitxers → v0.3.0. Importador CSV i §3.1 del macro prompt → fora del primer llançament.
 
 | Feature | Brief | Spec |
 |---|---|---|

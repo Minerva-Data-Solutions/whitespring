@@ -46,7 +46,7 @@ Substitueix l'eina actual de tasques i temps del propietari: pot planificar una 
 ## Constraints
 
 - Una instal·lació = una empresa operadora. Permisos al servidor a totes les rutes, inclosos resums i exportacions; àmbit d'àrea i projecte sempre aplicat per consulta.
-- Imports només visibles amb permís financer, encara que l'economia completa sigui a v0.2.0.
+- Imports només visibles amb permís financer, encara que l'economia completa sigui a v0.3.0.
 - Auditoria: canvis d'accés i pertinença, edicions d'hores alienes, canvis de pressupost, bootstrap.
 - Sense secrets al bundle ni als logs; telemetria desactivada; cap dada de Minerva al seed.
 - UI en català via i18n, accessible amb teclat, adaptable a mòbil.

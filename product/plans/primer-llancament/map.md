@@ -7,7 +7,7 @@ Briefs + specs slim (v0.1.0 i v0.2.0), sense decisions obertes, del primer llan�
 ## Notes
 
 - Font: [macro prompt v0.1](../../source/macro-prompt-v0.1.md) (congelat). Les decisions CONFIRMAT (C01–C16), els valors inicials (§2.2) i les invariants ja són al macro prompt i a [AGENTS.md](../../../AGENTS.md): **no es re-tiqueten**. Aquest mapa només conté el que encara és obert o s'ha de verificar.
-- Slug del mapa: `primer-llancament` (mapa compartit). Versions: **v0.1.0 `nucli-intern`** i **v0.2.0 `economia-i-portal`** — fase B en genera dos briefs/specs.
+- Slug del mapa: `primer-llancament` (mapa compartit). Versions: **v0.1.0 `nucli-intern`** (publicada) i **v0.3.0 `economia-i-portal`** (abans v0.2.0; la v0.2.0 és ara [acces-api](../acces-api/map.md)).
 - Forge: sense repo git ni remot → només bessó local. Quan hi hagi repo: Gitea `minerva` (prepare-tea) + GitHub si `origin` ho és; etiquetes `pathfinder:*`.
 - Skills: grill-me (grilling), research (research), daisyui / frontend-design (UI), tdd + fire-in-the-hole (després de la fase B).
 - Pla, no fer: aquest mapa no produeix codi.

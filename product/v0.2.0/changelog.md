@@ -1,9 +1,9 @@
 # Changelog — v0.2.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (en planificació).
 
 ## [Unreleased]
 
 ### Added
 
-- [Economia i portal](../features/economia-i-portal.md): revisions de pressupost, tarifes per períodes, costos i resum econòmic; portal de client amb actualitzacions, lliurables versionats i comentaris; exportació portable i restauració en net.
+- Accés per API i agents: tokens personals, comptes de servei i especificació OpenAPI (en planificació, [mapa](../plans/acces-api/map.md)).

@@ -66,12 +66,12 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 | A07 | Complert | Starts concurrents → 1 sessió; stop duplicat no suma; switch sense forat ni solapament (`time.test.ts`). |
 | A08 | Complert | Intervals negatius rebutjats; solapaments rebutjats també en concurrència (restricció `EXCLUDE`). |
 | A09 | Complert | Sessió que travessa mitjanit i canvi d'hora del 25/10/2026 a Europe/Andorra (`time.test.ts`). |
-| A10 | Parcial (hores) | Tancat vs provisional, sense pressupost → desconegut, sense dividir per zero (`planning.test.ts`). Pressupost revisat i costos: v0.2.0. |
-| A11 | v0.2.0 | Tarifes no implementades. |
-| A12–A15 | v0.2.0 | Portal no implementat. |
+| A10 | Parcial (hores) | Tancat vs provisional, sense pressupost → desconegut, sense dividir per zero (`planning.test.ts`). Pressupost revisat i costos: v0.3.0. |
+| A11 | v0.3.0 | Tarifes no implementades. |
+| A12–A15 | v0.3.0 | Portal no implementat. |
 | A16 | Complert | ICS de blocs i de sessions separats, UID estable, plegat i escapat RFC 5545; la UI parla de «subscripció», no de «sincronització». |
 | A17 | Complert | Funciona sense SMTP, Akaunting, Minervaly ni API de calendari; Configuració → Integracions ho diu. |
-| A18 | Complert localment | Restauració en instal·lació neta (taula de dalt). La prova formal amb dades de client queda per a la v0.2.0. |
+| A18 | Complert localment | Restauració en instal·lació neta (taula de dalt). La prova formal amb dades de client queda per a la v0.3.0. |
 | A19 | Parcial | Formulari alternatiu a l'arrossegament, accessible amb teclat (Retorn en un bloc); UI usable a 375 px. Sense auditoria d'accessibilitat automatitzada. |
 | A20 | Complert (v0.1) | Imports ocults sense permís a API, CSV i ICS (`work`, `planning`); secrets fora del bundle; logs sense descripcions. |
 

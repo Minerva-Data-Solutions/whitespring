@@ -1,11 +1,11 @@
-# v0.2.0 — Economia operativa i portal de client
+# v0.2.0 — Accés per API i agents
 
-**Tema:** la instal·lació queda apta per a un client pilot i tanca els criteris A01–A20 del primer llançament.
+**Tema:** tot el que fa la UI es pot fer sense navegador, amb la mateixa seguretat (decisió C17).
 
-**Dins:** increment 2 · exportació JSON · gestió d'errors · restauració en instal·lació neta · friccions.
+**Dins:** tokens personals, comptes de servei per a agents, especificació OpenAPI de `/api/v1`.
 
-**Fora:** acceptació formal de lliurables, peticions de suport, hores publicades al client, alertes, facturació per hores, multimoneda, importador CSV, §3.1 del macro prompt.
+**Fora:** servidor MCP, OAuth per a tercers, webhooks (vegeu el [mapa](../plans/acces-api/map.md)). Economia i portal → v0.3.0.
 
-| Feature | Brief | Spec |
-|---|---|---|
-| `economia-i-portal` | [brief](../features/economia-i-portal.md) | [spec](../specs/economia-i-portal.md) |
+| Feature | Mapa | Brief | Spec |
+|---|---|---|---|
+| `acces-api` | [mapa](../plans/acces-api/map.md) | pendent (fase B) | pendent (fase B) |

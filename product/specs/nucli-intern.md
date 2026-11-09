@@ -5,7 +5,7 @@
 **v0.1.0** · brief [features/nucli-intern.md](../features/nucli-intern.md) · mapa [primer-llancament](../plans/primer-llancament/map.md).
 
 Dins: increments 0 + 1 del macro prompt, desplegament a Dokploy amb còpies, ICS (descàrrega + feed de blocs), entrada ràpida de tasques.
-Fora (v0.2.0): revisions de pressupost a la UI, tarifes i costos, portal i usuaris de client, lliurables, fitxers, comentaris, exportació JSON portable, prova de restauració en entorn net (A18).
+Fora (v0.3.0): revisions de pressupost a la UI, tarifes i costos, portal i usuaris de client, lliurables, fitxers, comentaris, exportació JSON portable, prova de restauració en entorn net (A18).
 Fora del primer llançament: tot el §3.1 del macro prompt i l'importador CSV.
 
 ## Decisions locked
@@ -15,7 +15,7 @@ Fora del primer llançament: tot el §3.1 del macro prompt i l'importador CSV.
 - [Better Auth](../plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md) — plugin `admin`, sense `organization`; invitacions i bootstrap propis.
 - [Estructura](../plans/primer-llancament/decisions/04-estructura-del-repositori.md) — app única; `server/api/v1` → `server/services/<domain>` → `server/database`.
 - [Visibilitat admin](../plans/primer-llancament/decisions/05-visibilitat-de-l-administrador-sobre-arees-privades.md) — gestiona àrees d'empresa sense veure'n contingut; àrea personal invisible.
-- [Tarifes](../plans/primer-llancament/decisions/06-politica-de-tarifes-internes-i-cost-historic.md) — aquí només afecta: import acordat **net**; tarifes a v0.2.0.
+- [Tarifes](../plans/primer-llancament/decisions/06-politica-de-tarifes-internes-i-cost-historic.md) — aquí només afecta: import acordat **net**; tarifes a v0.3.0.
 - [Importació](../plans/primer-llancament/decisions/07-importacio-de-dades-pilot.md) — sense importador; «enganxa una llista».
 - [Dokploy](../plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md) — Compose portable, servei one-shot `migrate`.
 - [Feed ICS](../plans/primer-llancament/decisions/09-feed-ics-de-subscripcio-al-mvp.md) — feed només de blocs; sessions només descàrrega.
@@ -29,7 +29,7 @@ INICIAL fixades en aquesta spec (ajustables documentant-ho): visibilitat d'àrea
 - `pause` = `POST /timer/stop`; reprendre = `start` sobre la darrera tasca (`GET /timer` retorna `last`). No hi ha `/timer/pause`.
 - Errors amb el format de Nitro (`data.code`) — ADR-3 a `docs/decisions.md`.
 - Sense SMTP a la v0.1.0: la invitació sempre es lliura copiant l'enllaç; Integracions ho diu.
-- Logotip per URL (no hi ha pujada de fitxers fins a la v0.2.0).
+- Logotip per URL (no hi ha pujada de fitxers fins a la v0.3.0).
 - Bootstrap = invitació d'administració d'1 h creada per CLI (`node dist/bootstrap.mjs`), no un formulari amb contrasenya al terminal.
 
 ## User stories & flows
@@ -77,7 +77,7 @@ INICIAL, a partir del §6. Totes les taules: `id uuid` (excepte taules de Better
 
 | Taula | Camps clau | Invariants |
 |---|---|---|
-| Better Auth: `user`, `session`, `account`, `verification`, `rate_limit` | `user.role` ∈ `admin`, `member` (`client` a v0.2.0); `banned` | registre desactivat |
+| Better Auth: `user`, `session`, `account`, `verification`, `rate_limit` | `user.role` ∈ `admin`, `member` (`client` a v0.3.0); `banned` | registre desactivat |
 | `invitations` | `token_hash`, `email`, `scope` (`internal`), `role`, `expires_at`, `used_at`, `revoked_at`, `created_by` | ús únic per `UPDATE … WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > now()` |
 | `instance_settings` | fila única: nom, marca, logotip, colors, `locale`, `currency`, `timezone`, `week_start`, `long_session_minutes` | — |
 | `legal_entities` | nom, dades fiscals, país, moneda, `active` | — |

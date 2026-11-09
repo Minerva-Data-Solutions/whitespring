@@ -2,14 +2,14 @@
 
 ## Version & scope
 
-**v0.2.0** · brief [features/economia-i-portal.md](../features/economia-i-portal.md) · mapa [primer-llancament](../plans/primer-llancament/map.md) · parteix de [nucli-intern](nucli-intern.md).
+**v0.3.0** · brief [features/economia-i-portal.md](../features/economia-i-portal.md) · mapa [primer-llancament](../plans/primer-llancament/map.md) · parteix de [nucli-intern](nucli-intern.md).
 
 Dins: increment 2 + exportació JSON, gestió d'errors, prova de restauració en net i friccions de l'increment 3.
 Fora: acceptació formal de lliurables, peticions de suport, hores publicades al client, alertes, facturació per hores, multimoneda, importador CSV, tot el §3.1.
 
 ## Decisions locked
 
-- [Talls de versió](../plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md) — v0.2.0 = economia + portal + restauració en net; apte per a client pilot.
+- [Talls de versió](../plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md) — v0.3.0 = economia + portal + restauració en net; apte per a client pilot.
 - [Tarifes i cost històric](../plans/primer-llancament/decisions/06-politica-de-tarifes-internes-i-cost-historic.md) — períodes de vigència, correcció retroactiva explícita, tarifa general etiquetada, sense tarifa → incomplet, import net.
 - [Better Auth](../plans/primer-llancament/decisions/03-encaix-de-better-auth-amb-acces-per-invitacio.md) — invitacions pròpies amb abast `client` + `client_account_id`; rol `client`.
 - [Dokploy](../plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md) — còpia de BD + volum `app_files`; restauració de volum.

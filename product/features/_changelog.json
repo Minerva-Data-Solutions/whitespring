@@ -1,10 +1,18 @@
 {
-  "v0.2.0": {
+  "v0.3.0": {
     "status": "unreleased",
     "date": null,
     "theme": "Economia operativa i portal de client",
     "features": [
       "economia-i-portal"
+    ]
+  },
+  "v0.2.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Accés per API i agents",
+    "features": [
+      "acces-api"
     ]
   },
   "v0.1.0": {

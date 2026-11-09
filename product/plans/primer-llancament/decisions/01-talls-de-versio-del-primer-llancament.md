@@ -37,3 +37,5 @@ CONFIRMAT pel propietari (2026-11-09). Dos talls:
 Actualització: la «importació acotada» de la v0.2.0 queda substituïda per entrada manual àgil a la v0.1.0 — vegeu [Importació de dades pilot](./07-importacio-de-dades-pilot.md).
 
 Conseqüència: el mapa `primer-llancament` es queda com a mapa de decisions compartit; la fase B genera dos briefs/specs, un per slug i versió.
+
+**Actualització (2026-11-09):** la v0.2.0 passa a ser l'accés per API i agents ([mapa acces-api](../../acces-api/map.md)); economia i portal es mouen a la **v0.3.0**, sense altres canvis d'abast.

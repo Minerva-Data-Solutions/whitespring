@@ -2,7 +2,7 @@
 
 ## Version
 
-**v0.2.0** — segon tall del primer llançament; amb ell la instal·lació és apta per a un client pilot ([Talls de versió](../plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md)).
+**v0.3.0** — segon tall del primer llançament; amb ell la instal·lació és apta per a un client pilot ([Talls de versió](../plans/primer-llancament/decisions/01-talls-de-versio-del-primer-llancament.md)).
 
 ## Plan
 
@@ -52,3 +52,4 @@ Respon «quant ens costa aquest projecte i quin marge esperem» sense fingir pre
 ## Dependencies
 
 - v0.1.0 [nucli-intern](nucli-intern.md) completa i en ús.
+- v0.2.0 [acces-api](acces-api.md): tokens i OpenAPI, perquè el portal i l'economia neixin operables per API (C17).
