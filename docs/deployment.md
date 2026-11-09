@@ -55,6 +55,39 @@ Dokploy builds the image on the server (`up -d --build`). On small servers, buil
 Not verified yet against a real Dokploy server: whether Dokploy encrypts stored environment variables (treat Dokploy
 access as access to the secrets), and the exact behaviour of the volume-backup “turn off container” option.
 
+## Domain and TLS
+
+Whitespring itself speaks plain HTTP on port 3000; TLS terminates at the proxy in front of it. Pick **one** proxy:
+
+| Setup | Proxy | TLS |
+|---|---|---|
+| Dokploy (recommended) | Dokploy's Traefik — nothing to add | Domain on service `app`, port 3000, HTTPS, Let's Encrypt |
+| Plain Docker host | `compose.caddy.yaml` + `Caddyfile` (optional) | Caddy obtains and renews certificates automatically |
+| Anything else | Your proxy → `app:3000` | Forward `X-Forwarded-For` and `X-Forwarded-Proto` |
+
+Whatever the proxy: set `APP_URL=https://<domain>` (cookies become `Secure`, CSRF checks use this origin) and redeploy.
+
+### Checklist for a new domain (e.g. `whitespring.app`)
+
+1. DNS: `A` record (and `AAAA` if the server has IPv6) for the domain → the server's public IP.
+2. Firewall: ports **80 and 443** reachable from the internet (Let's Encrypt HTTP-01 uses 80; users use 443).
+   If the server only accepts Cloudflare, proxy the record through Cloudflare (orange cloud) and set SSL mode
+   **Full (strict)**: Traefik/Caddy still obtain a real certificate because Cloudflare forwards the challenge on 80.
+3. Dokploy: Domains → `app`, port 3000, HTTPS on, certificate `letsencrypt`; `APP_URL=https://<domain>`; deploy.
+4. Check: `https://<domain>/health` → 200, then `/ready` → 200.
+
+`.app` is on the browsers' HSTS preload list: it only works over HTTPS, so the certificate must be valid from day one.
+
+### Without Dokploy: Caddy
+
+```bash
+# .env: DOMAIN=whitespring.example.com and APP_URL=https://whitespring.example.com
+docker compose -f compose.yaml -f compose.caddy.yaml up -d --wait
+```
+
+Caddy listens on 80/443 (HTTP→HTTPS 308 redirect, HSTS), proxies to `app:3000`, and keeps certificates in the
+`caddy_data` volume. Verified locally on 2026-11-09 with `DOMAIN=localhost` (internal CA).
+
 ## Deploys, failed migrations and rollback
 
 Every deploy is `docker compose up -d`: `migrate` runs again (a no-op when nothing is pending), then `app` is recreated.

@@ -1,0 +1,24 @@
+# Optional reverse proxy with automatic HTTPS for installations WITHOUT Dokploy (Dokploy already runs Traefik).
+#   docker compose -f compose.yaml -f compose.caddy.yaml up -d --wait
+# Requires DOMAIN in .env, a DNS A/AAAA record pointing at this host, and ports 80/443 reachable (ACME HTTP-01/TLS-ALPN). No email needed.
+# APP_URL must be https://${DOMAIN}.
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. whitespring.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,10 @@
+# Used only with compose.caddy.yaml (installations without Dokploy).
+# Caddy obtains and renews the certificate for {$DOMAIN} automatically and redirects HTTP to HTTPS.
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy app:3000
+}

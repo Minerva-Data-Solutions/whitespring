@@ -73,7 +73,9 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Secrets (`BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`) | Generats nous, només viuen a l'entorn de Dokploy |
 | Còpia de la BD (Compose → `db`) | Diària a les 03:00, se'n conserven 14. Manual provada: `whitespring/db/…sql.gz` (7,8 kB) al bucket |
 | Còpia de fitxers (`app_files`) | Diària a les 03:30, se'n conserven 14, sense aturar l'app |
-| Accés públic | **Bloquejat**: Vaporeon filtra els ports 80/443 des de fora (altres servidors sí que responen). El domini de prova `*.sslip.io` no hi arriba |
+| Domini | `whitespring.app` al servei `app` (port 3000, HTTPS, Let's Encrypt). `APP_URL=https://whitespring.app` i redesplegat: `app` healthy, BD conservada. El domini de prova `sslip.io` s'ha eliminat |
+| Accés públic | **Pendent**: `whitespring.app` encara no té DNS, i Vaporeon filtra els ports 80/443 des de fora. Passos a [deployment.md](deployment.md#checklist-for-a-new-domain-eg-whitespringapp) |
+| Caddy fora de Dokploy | `compose.caddy.yaml` provat en local: HTTPS 200, redirecció 308, HSTS |
 | Primer administrador | Pendent: `node dist/bootstrap.mjs` al terminal del contenidor `app` quan sigui accessible |
 
 ## Pendent per tancar la v0.1.0

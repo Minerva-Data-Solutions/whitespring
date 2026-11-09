@@ -19,6 +19,7 @@ Open the printed link, create the administrator, sign in, then invite people fro
 There are no default credentials and no public sign-up.
 
 Production (Dokploy, TLS, backups, upgrades, recovery): [docs/deployment.md](docs/deployment.md).
+Without Dokploy, `compose.caddy.yaml` adds Caddy with automatic HTTPS (set `DOMAIN` and `APP_URL=https://…`).
 
 ## Development
 
