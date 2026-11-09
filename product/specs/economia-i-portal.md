@@ -35,6 +35,7 @@ INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) a
 - INICIAL (OR-6): qualsevol persona interna que veu el projecte pot redactar actualitzacions; publicar i retirar demana «Publicació». El text publicat és immutable (per corregir-lo: retirar i publicar-ne una de nova); una retirada no es torna a publicar. Markdown amb `markdown-it` 15.0.3 (MIT, fixat): HTML cru escapat, imatges desactivades (cap rastrejador remot), només enllaços `http(s)`/`mailto` amb `rel="noopener noreferrer nofollow"`; es renderitza al servidor i el portal rep `bodyHtml`.
 - INICIAL (OR-7): la pujada és `multipart/form-data` a `POST /deliverables/:id/versions` (part `file` opcional i `note` en Markdown); una versió necessita fitxer o nota. Tipus per contingut: PDF, PNG/JPEG/GIF/WebP, ZIP i ofimàtica (OOXML/ODF pel nom dins d'un ZIP), text UTF-8 sense bytes nuls; la resta → 400 `file_type_not_allowed`; > 50 MB → 413. Clau d'emmagatzematge aleatòria (32 hex) a `FILES_DIR/<2>/<clau>`; el nom original només és metadada. Descàrregues sempre `attachment`, `no-store` i CSP `sandbox`. El portal no exposa cap id de fitxer: es descarrega per id de versió publicada. La descripció del lliurable és interna; al portal només hi ha el títol i les versions publicades. Arxivar un lliurable el treu del portal.
 - Pendent (OR-7): una pujada sense `Content-Length` es llegeix sencera a memòria abans de comprovar la mida; per a fitxers grans o molts usuaris caldrà streaming amb límit.
+- INICIAL (OR-8): comentaris només sobre lliurables. Són només d'afegir: un disparador de BD refusa qualsevol `UPDATE`, així l'audiència (i el text) no canvien mai. Escriure al fil del client des de dins demana «Publicació»; el fil intern és obert a qui veu el projecte. El client comenta només lliurables no arxivats, amb alguna versió publicada, de projectes que veu; al portal veu els autors pel nom (mai per id) i si són de l'equip.
 - Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
 
 ## User stories & flows
@@ -201,7 +202,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** OR-7
 - **Done means:** el client comenta un lliurable publicat i cap comentari intern pot arribar al portal.
 - **Checklist:**
-  - [ ] P6, P20
+  - [x] P6, P20
 
 ### OR-9 — Exportació portable i errors
 

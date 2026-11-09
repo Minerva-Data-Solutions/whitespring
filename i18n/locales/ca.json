@@ -583,5 +583,16 @@
     "archived": "Arxivat",
     "empty": "Encara no hi ha cap lliurable.",
     "portalOff": "El portal d'aquest projecte està desactivat: les versions publicades no es veuran fins que l'activis."
+  },
+  "comments": {
+    "title": "Comentaris",
+    "internal": "Equip",
+    "client": "Client",
+    "team": "equip",
+    "empty": "Cap comentari.",
+    "write": "Escriu un comentari (Markdown bàsic)",
+    "send": "Envia",
+    "internalHelp": "Només l'equip intern. Mai arriba al portal.",
+    "clientHelp": "Conversa amb el client: el que s'hi escriu es veu al portal."
   }
 }

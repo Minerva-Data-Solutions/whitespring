@@ -46,6 +46,10 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
                 <div v-if="v.noteHtml" class="mt-1 [&_a]:link" v-html="v.noteHtml" />
               </li>
             </ul>
+            <details class="mt-2">
+              <summary class="cursor-pointer text-sm opacity-80">{{ t('comments.title') }}</summary>
+              <PortalComments :deliverable-id="d.id" />
+            </details>
           </div>
         </div>
       </section>

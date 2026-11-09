@@ -3,10 +3,11 @@
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccess, clientProjectAccess, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, workAreas } from '../database/schema'
+import { clientAccess, clientProjectAccess, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { filePath } from './files'
+import { onceByKey } from './idempotency'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -102,4 +103,35 @@ export async function portalVersionFile(actor: Actor, versionId: string) {
   const [f] = await db.select().from(files).where(and(eq(files.ownerType, 'deliverable_version'), eq(files.ownerId, versionId)))
   if (!f) notFound()
   return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
+}
+
+/** A deliverable the client may discuss: not archived, at least one published version, project shared with them. */
+async function discussable(a: typeof clientAccess.$inferSelect, deliverableId: string) {
+  const [d] = await getDb().select({ projectId: deliverables.projectId }).from(deliverables)
+    .where(and(eq(deliverables.id, deliverableId), isNull(deliverables.archivedAt),
+      sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${deliverableVersions.status} = 'published')`))
+  if (!d) notFound()
+  await visibleProjectOr404(a, d!.projectId)
+}
+
+/** The client thread of a deliverable. Internal comments do not exist here. Authors by name, never by id. */
+export async function portalComments(actor: Actor, deliverableId: string) {
+  const a = await grantOf(actor)
+  await discussable(a, deliverableId)
+  const rows = await getDb().select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorName: user.name, authorRole: user.role })
+    .from(comments).innerJoin(user, eq(user.id, comments.authorId))
+    .where(and(eq(comments.resourceType, 'deliverable'), eq(comments.resourceId, deliverableId), eq(comments.audience, 'client')))
+    .orderBy(asc(comments.createdAt), asc(comments.id))
+  return rows.map(r => ({ id: r.id, authorName: r.authorName, fromTeam: r.authorRole !== 'client', bodyHtml: renderMarkdown(r.body), createdAt: r.createdAt }))
+}
+
+/** A client comment always goes to the client audience. */
+export async function portalComment(actor: Actor, deliverableId: string, input: { body: string }, key?: string) {
+  const a = await grantOf(actor)
+  await discussable(a, deliverableId)
+  return onceByKey(actor.userId, key, `portal.comment:${deliverableId}`, async (tx) => {
+    const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
+      .returning({ id: comments.id, createdAt: comments.createdAt })
+    return c!
+  })
 }

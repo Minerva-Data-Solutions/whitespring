@@ -65,6 +65,10 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
             <button v-if="canPublish && v.status === 'published'" class="btn btn-ghost btn-xs" @click="withdraw(v)">{{ t('updates.withdraw') }}</button>
           </li>
         </ul>
+        <details class="text-sm">
+          <summary class="cursor-pointer opacity-80">{{ t('comments.title') }}</summary>
+          <DeliverableComments :deliverable-id="d.id" :can-publish="canPublish" />
+        </details>
         <form v-if="!d.archivedAt" class="flex flex-wrap gap-2 items-end border-t border-base-300 pt-3" @submit.prevent="upload(d, $event)">
           <label class="form-control"><span class="label text-sm">{{ t('deliverables.file') }}</span><input name="file" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.zip,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv"></label>
           <label class="form-control flex-1 min-w-48"><span class="label text-sm">{{ t('deliverables.note') }} ({{ t('common.optional') }})</span><input v-model="notes[d.id]" name="note" maxlength="5000" class="input input-sm w-full"></label>

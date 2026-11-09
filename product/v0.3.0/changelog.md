@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased**.
 
 ### Added
 
+- Comentaris sobre lliurables (OR-8): fils «equip» i «client» separats, només d'afegir (disparador de BD), Markdown sanititzat al portal; `/api/v1/deliverables/:id/comments` i `/api/v1/portal/deliverables/:id/comments`.
 - Lliurables, versions i fitxers (OR-7): pujada multipart amb validació per contingut i límit de 50 MB, emmagatzematge privat a `FILES_DIR` amb clau generada i SHA-256, versions esborrany → publicada → retirada (auditades), descàrrega interna (`/api/v1/files/:id`) i del portal (`/api/v1/portal/deliverable-versions/:id/file`) sempre com a adjunt; pestanya Lliurables i secció al portal.
 - Actualitzacions per al client (OR-6): esborrany → publicada → retirada amb autor, data i auditoria (`/api/v1/projects/:id/updates`, `/api/v1/updates/:id/publish|withdraw`), Markdown renderitzat i sanititzat al servidor; pestanya Actualitzacions al projecte i secció al portal (`GET /api/v1/portal/projects/:id/updates`).
 - Portal: projectes i seguiment (OR-5): activació per projecte, objectiu i estat per al client amb esborrany i publicació explícita, fites compartides (`/api/v1/projects/:id/portal`, `/portal/publish`, `/milestones/:mid/sharing`); `GET /api/v1/portal/projects` i `/portal/projects/:id` amb projeccions explícites; pàgines del portal amb la llista i el seguiment.

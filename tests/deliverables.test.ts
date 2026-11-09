@@ -127,3 +127,67 @@ describe('OR-7 deliverables and versions', () => {
     await expectFail(internalFile(outsider, row!.id), 404, 'not_found')
   })
 })
+
+// ---------------------------------------------------------------------------------------------------------------------
+// OR-8 comments with separate audiences (P6, P20)
+import { sql } from 'drizzle-orm'
+import { comments } from '../server/database/schema'
+import { createComment, listComments } from '../server/services/comments'
+import { portalComment, portalComments } from '../server/services/portal'
+import { updateDeliverable } from '../server/services/deliverables'
+
+describe('OR-8 comments', () => {
+  async function shared() {
+    const s = await setup()
+    const d = await createDeliverable(s.admin, s.web.id, { title: 'Brand book' })
+    const v = await addVersion(s.admin, d.id, { file: { data: PDF, name: 'b.pdf' } })
+    await publishVersion(s.admin, v.id)
+    return { ...s, d }
+  }
+
+  it('P6 internal comments never reach the portal; client comments are seen by both sides', async () => {
+    const { admin, ana, d, client } = await shared()
+    await createComment(ana, d.id, { audience: 'internal', body: 'INTERNAL: the client will hate the green' })
+    await createComment(admin, d.id, { audience: 'client', body: 'Here is v1, comments welcome.' })
+    await portalComment(client, d.id, { body: 'Love it, but can the **logo** be bigger?' })
+    const seen = await portalComments(client, d.id)
+    expect(seen.map(c => [c.fromTeam, c.authorName])).toEqual([[true, 'Admin'], [false, 'Carla']])
+    expect(seen[1]!.bodyHtml).toBe('<p>Love it, but can the <strong>logo</strong> be bigger?</p>\n')
+    expect(JSON.stringify(seen)).not.toMatch(/INTERNAL|hate|Ana|userId|authorId|audience/)
+    for (const c of seen) expect(Object.keys(c).sort()).toEqual(['authorName', 'bodyHtml', 'createdAt', 'fromTeam', 'id'])
+    const internal = await listComments(admin, d.id)
+    expect(internal.map(c => c.audience)).toEqual(['internal', 'client', 'client'])
+  })
+
+  it('P6 the audience can never change, not even with SQL', async () => {
+    const { ana, d } = await shared()
+    const c = await createComment(ana, d.id, { audience: 'internal', body: 'private' })
+    await expect(getDb().execute(sql`update comments set audience = 'client' where id = ${c.id}`)).rejects.toThrow()
+    await expect(getDb().execute(sql`update comments set body = 'edited' where id = ${c.id}`)).rejects.toThrow()
+    const [row] = await getDb().select().from(comments).where(eq(comments.id, c.id))
+    expect(row).toMatchObject({ audience: 'internal', body: 'private' })
+  })
+
+  it('P6 a client cannot comment on what it no longer sees; replying to the client needs the publish permission', async () => {
+    const { admin, ana, d, other, client } = await shared()
+    await expectFail(createComment(ana, d.id, { audience: 'client', body: 'hi' }), 403, 'forbidden')
+    const foreign = await createDeliverable(admin, other.id, { title: 'Other' })
+    const fv = await addVersion(admin, foreign.id, { note: 'x' })
+    await publishVersion(admin, fv.id)
+    await expectFail(portalComment(client, foreign.id, { body: 'x' }), 404, 'not_found')
+    await expectFail(portalComments(client, foreign.id), 404, 'not_found')
+    const draftOnly = await createDeliverable(admin, d.projectId, { title: 'Unpublished' })
+    await addVersion(admin, draftOnly.id, { note: 'draft' })
+    await expectFail(portalComment(client, draftOnly.id, { body: 'x' }), 404, 'not_found')
+    await updateDeliverable(admin, d.id, { archived: true })
+    await expectFail(portalComment(client, d.id, { body: 'x' }), 404, 'not_found')
+    await expectFail(portalComments(client, d.id), 404, 'not_found')
+  })
+
+  it('P20 comment Markdown is sanitised', async () => {
+    const { d, client } = await shared()
+    await portalComment(client, d.id, { body: '<img src=x onerror=alert(1)> [x](javascript:alert(1))' })
+    const [c] = await portalComments(client, d.id)
+    expect(c!.bodyHtml).not.toMatch(/<img|<[^>]*\son\w+=|href="javascript:/i)
+  })
+})

@@ -90,3 +90,20 @@ export const files = pgTable('files', {
   createdBy: text('created_by').notNull().references(() => user.id),
   ...stamps(),
 }, t => [index('files_owner').on(t.ownerType, t.ownerId)])
+
+/**
+ * Comments on deliverables with two separate audiences (v0.3.0, OR-8). Append-only: a trigger in migration 0009
+ * refuses any UPDATE, so a comment can never move from `internal` to `client` (or change its text).
+ */
+export const comments = pgTable('comments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  resourceType: text('resource_type', { enum: ['deliverable'] }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  audience: text('audience', { enum: ['internal', 'client'] }).notNull(),
+  authorId: text('author_id').notNull().references(() => user.id),
+  body: text('body').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  index('comments_resource').on(t.resourceType, t.resourceId, t.createdAt),
+  check('comments_audience', sql`${t.audience} in ('internal', 'client')`),
+])
