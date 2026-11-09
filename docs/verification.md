@@ -65,6 +65,17 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 - B36 (marca en directe): servei provat; el canvi de color a la UI s'ha comprovat a mà.
 - B39 (còpia a Dokploy): pendent d'accés al servidor.
 
+## Desplegament a Dokploy (2026-11-09)
+
+| Element | Estat |
+|---|---|
+| Projecte `APP - Whitespring` → servei Compose `whitespring` al servidor Vaporeon | Desplegat des de GitHub `main` (`9936a69`): `migrate` ha sortit amb 0; `db` i `app` estan healthy |
+| Secrets (`BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`) | Generats nous, només viuen a l'entorn de Dokploy |
+| Còpia de la BD (Compose → `db`) | Diària a les 03:00, se'n conserven 14. Manual provada: `whitespring/db/…sql.gz` (7,8 kB) al bucket |
+| Còpia de fitxers (`app_files`) | Diària a les 03:30, se'n conserven 14, sense aturar l'app |
+| Accés públic | **Bloquejat**: Vaporeon filtra els ports 80/443 des de fora (altres servidors sí que responen). El domini de prova `*.sslip.io` no hi arriba |
+| Primer administrador | Pendent: `node dist/bootstrap.mjs` al terminal del contenidor `app` quan sigui accessible |
+
 ## Pendent per tancar la v0.1.0
 
 - OR-12 a la infraestructura real: desplegar a Dokploy, programar còpies i restaurar-ne una. Requereix l'acord del propietari i accés.

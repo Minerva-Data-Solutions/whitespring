@@ -35,6 +35,10 @@ El MVP no té accés al socket de Docker, claus SSH, execució de comandes ni cr
 
 Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc de `{ error: { code, message } }` de la spec: menys codi propi i el mateix contracte estable (`data.code`). La UI tradueix `errors.<code>`. Un recurs no visible respon 404, mai 403.
 
+### ADR-4 — Aspecte per defecte (CONFIRMAT pel propietari, 2026-11-09)
+
+Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes), vores suaus sense ombres i sense tracking afegit. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
+
 ## Pendents
 
 - Llicència de codi obert — PENDENT del propietari; abans de publicar el repositori.
