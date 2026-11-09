@@ -144,7 +144,6 @@
     "pasteCreate": "Crea les tasques",
     "initialBudget": "Pressupost inicial",
     "editBudget": "Corregeix el pressupost inicial",
-    "budgetLocked": "El pressupost ja té revisions; les revisions arriben a la v0.2.0.",
     "status": {
       "draft": "Esborrany",
       "active": "Actiu",
@@ -165,7 +164,8 @@
     "forecast": "Previsió final",
     "noBudget": "Sense pressupost d'hores",
     "noEstimate": "Sense estimació de pendents",
-    "note": "El consum d'hores no indica el progrés funcional."
+    "note": "El consum d'hores no indica el progrés funcional.",
+    "initialDeviation": "Desviació respecte de l'inicial"
   },
   "tasks": {
     "title": "Tasques",
@@ -406,5 +406,19 @@
     "newAgent": "Crea l'agent",
     "noAgents": "Encara no hi ha cap agent.",
     "tokens": "Tokens"
+  },
+  "budget": {
+    "title": "Pressupost",
+    "initial": "Pressupost inicial",
+    "revisionN": "Revisió {n}",
+    "current": "vigent",
+    "noAmount": "sense import",
+    "from": "Des del {date}",
+    "revise": "Revisa el pressupost",
+    "reviseHelp": "Una revisió no canvia l'inicial: s'afegeix a l'historial amb el motiu i el resum compara les hores amb tots dos.",
+    "initialHelp": "Mentre no hi hagi cap revisió, pots corregir el pressupost inicial.",
+    "effectiveDate": "Vigent des del",
+    "reason": "Motiu",
+    "saveRevision": "Desa la revisió"
   }
 }

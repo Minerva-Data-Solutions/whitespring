@@ -1,5 +1,5 @@
 import { routes } from '../../../../contracts/routes'
-import { setInitialBudget } from '../../../../services/projects'
+import { setInitialBudget } from '../../../../services/budgets'
 
 export default defineApi(routes.setBudget, async ({ actor, params, body: { version, ...input } }) => {
   await setInitialBudget(actor!, params.id, version, input)

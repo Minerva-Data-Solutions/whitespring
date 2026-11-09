@@ -18,6 +18,12 @@ Fora: acceptació formal de lliurables, peticions de suport, hores publicades al
 
 INICIAL fixades aquí: portal sota `/portal/*` (UI) i `/api/v1/portal/*` (API) amb un servei de projeccions propi; fitxers fins a 50 MB, tipus permesos PDF, imatges, ofimàtica, ZIP, text; Markdown de comentaris i actualitzacions renderitzat i sanititzat; un usuari de client pertany a un sol compte de client al MVP.
 
+### Fixades en implementar (2026-11-09)
+
+- INICIAL: revisar el pressupost exigeix el permís «Imports», també per canviar només les hores (una revisió arrossega l'import vigent). Sense aquest permís, l'historial mostra hores, data i autor, però no l'import ni el motiu (el motiu és text lliure i pot contenir imports).
+- INICIAL: els camps que no s'envien a una revisió es copien de la vigent; `null` vol dir desconegut. La data d'efecte per defecte és avui a la zona de la instal·lació.
+- Cada ruta nova té contracte a `server/contracts/routes.ts` (C17, v0.2.0); les ordres amb efectes accepten `Idempotency-Key`.
+
 ## User stories & flows
 
 1. **Economia.** Projecte → pestanya Economia (permís financer): revisar pressupost (import, hores, motiu) → historial de revisions; Configuració → Tarifes: nou període per persona o general; correcció retroactiva mostra impacte abans de confirmar.
@@ -119,7 +125,7 @@ Ordre de risc. Cada línia és una prova.
 - **Deps:** v0.1.0
 - **Done means:** es pot revisar el pressupost d'un projecte i el resum mostra la desviació respecte de l'inicial i del vigent.
 - **Checklist:**
-  - [ ] P9
+  - [x] P9
 
 ### OR-2 — Tarifes i costos directes
 

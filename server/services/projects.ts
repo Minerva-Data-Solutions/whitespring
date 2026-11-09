@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
   budgetRevisions, clientAccounts, externalRefs, legalEntities, milestones, projectMembers, projects, user, workAreas,
@@ -165,26 +165,6 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       if (pgCode(err) === '23503') fail(400, 'invalid_relation')
       throw err
     }
-  })
-}
-
-/** v0.1.0: the initial budget can be corrected while it is the only revision. Audited; revisions UI arrives in v0.2.0. */
-export async function setInitialBudget(actor: Actor, id: string, version: number, input: { agreedAmount?: string | null, budgetMinutes?: number | null }) {
-  if (input.agreedAmount !== undefined && !actor.canViewFinance) fail(403, 'finance_forbidden')
-  return getDb().transaction(async (tx) => {
-    await requireVisibleProject(actor, id, tx)
-    // Same optimistic version as the project: a stale tab gets 409 instead of restoring old budget values.
-    const [bumped] = await tx.update(projects).set({ version: sql`${projects.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(projects.id, id), eq(projects.version, version))).returning({ id: projects.id })
-    if (!bumped) fail(409, 'stale')
-    const revs = await tx.select().from(budgetRevisions).where(eq(budgetRevisions.projectId, id)).orderBy(desc(budgetRevisions.revision))
-    if (revs.length !== 1) fail(409, 'budget_has_revisions')
-    const before = revs[0]!
-    await tx.update(budgetRevisions).set({ ...input, updatedAt: new Date() }).where(eq(budgetRevisions.id, before.id))
-    await audit(tx, actor, 'budget.update', 'project', id, {
-      budgetMinutes: [before.budgetMinutes, input.budgetMinutes ?? before.budgetMinutes],
-      agreedAmountChanged: input.agreedAmount !== undefined,
-    })
   })
 }
 

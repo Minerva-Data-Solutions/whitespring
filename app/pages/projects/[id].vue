@@ -104,23 +104,7 @@ async function saveDetails() {
   await Promise.all([refresh(), refreshSummary()])
 }
 
-const budget = reactive({ hours: '', amount: '' })
-watchEffect(() => {
-  const b = project.value?.budget.initial as { budgetMinutes: number | null, agreedAmount?: string | null } | null | undefined
-  budget.hours = b?.budgetMinutes == null ? '' : String(b.budgetMinutes / 60)
-  budget.amount = b?.agreedAmount ?? ''
-})
-async function saveBudget() {
-  try {
-    await $fetch(`/api/v1/projects/${id}/budget`, {
-      method: 'PATCH',
-      body: { version: project.value!.version, budgetMinutes: budget.hours === '' ? null : Math.round(Number(budget.hours) * 60), ...(me.value?.canViewFinance ? { agreedAmount: budget.amount || null } : {}) },
-    })
-    toasts.success(t('common.saved'))
-  }
-  catch (e) { toasts.error(e) }
-  await Promise.all([refresh(), refreshSummary()])
-}
+const reloadAll = () => Promise.all([refresh(), refreshSummary()])
 
 const newMember = ref('')
 async function setMember(userId: string, member: boolean) {
@@ -253,6 +237,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm mt-2">
           <dt class="opacity-70">{{ t('summary.consumption') }}</dt><dd>{{ pct(summary.consumption) }}</dd>
           <dt class="opacity-70">{{ t('summary.deviation') }}</dt><dd>{{ summary.deviationSeconds == null ? '—' : formatDuration(summary.deviationSeconds) }}</dd>
+          <template v-if="summary.revisions > 1"><dt class="opacity-70">{{ t('summary.initialDeviation') }}</dt><dd>{{ summary.initialDeviationSeconds == null ? '—' : formatDuration(summary.initialDeviationSeconds) }}</dd></template>
           <dt class="opacity-70">{{ t('summary.remaining') }}</dt><dd>{{ summary.estimatedRemainingMinutes == null ? t('summary.noEstimate') : formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
           <dt class="opacity-70">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
           <template v-if="me?.canViewFinance"><dt class="opacity-70">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? `${amount} ${project.currency}` : t('common.unknown') }}</dd></template>
@@ -283,14 +268,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </div>
       </form>
-      <form class="card bg-base-100 border border-base-300" @submit.prevent="saveBudget">
-        <div class="card-body p-4 grid sm:grid-cols-2 gap-2">
-          <h2 class="card-title text-base sm:col-span-2">{{ t('projects.editBudget') }}</h2>
-          <label class="form-control"><span class="label text-sm">{{ t('projects.budgetHours') }}</span><input v-model="budget.hours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
-          <label v-if="me?.canViewFinance" class="form-control"><span class="label text-sm">{{ t('projects.agreedAmount') }} ({{ project.currency }})</span><input v-model="budget.amount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
-          <div class="sm:col-span-2"><button class="btn btn-sm">{{ t('common.save') }}</button></div>
-        </div>
-      </form>
+      <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <section class="card bg-base-100 border border-base-300">
         <div class="card-body p-4">
           <h2 class="card-title text-base">{{ t('projects.members') }}</h2>

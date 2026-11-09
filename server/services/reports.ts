@@ -27,6 +27,9 @@ export async function projectHoursSummary(actor: Actor, projectId: string) {
     initialBudgetMinutes,
     consumption: budgetMinutes && budgetMinutes > 0 ? closedSeconds / (budgetMinutes * 60) : null,
     deviationSeconds: budgetMinutes == null ? null : closedSeconds - budgetMinutes * 60,
+    /** Deviation against revision 1, so a revised budget never hides the original estimate. */
+    initialDeviationSeconds: initialBudgetMinutes == null ? null : closedSeconds - initialBudgetMinutes * 60,
+    revisions: revs.length,
     estimatedRemainingMinutes: remaining,
     forecastSeconds: remaining == null ? null : closedSeconds + remaining * 60,
   }

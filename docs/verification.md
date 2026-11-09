@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.3.0 — economia i portal (en curs)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 revisions de pressupost (P9) | `tests/finance.test.ts` (5 proves) + navegador (revisar a Edita → historial; Hores → desviació respecte de l'inicial) | En verd; suite completa 113/113, tipus nets |
+
 ## v0.2.0 — accés per API i agents (publicada 2026-11-09)
 
 Spec: [acces-api](../product/specs/acces-api.md). Proves a `tests/api-access.test.ts`.
