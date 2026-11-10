@@ -16,11 +16,12 @@ import { getClient, listClients, saveClient, saveContact } from '../server/servi
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
+import { commentOnRequest, createRequestForClient, createTaskFromRequest, getRequest, linkRequestTask, listRequests, setRequestStatus, unlinkRequestTask } from '../server/services/client-requests'
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalComment, portalComments, portalDecide, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalComment, portalComments, portalCreateRequest, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
 import { projectHoursSummary } from '../server/services/reports'
@@ -178,6 +179,18 @@ beforeAll(async () => {
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('listDecisions', await listDecisions(admin, d.id))
+  const req = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { kind: 'change', title: 'New logo', body: 'Bigger' })) as { id: string }
+  r('portalReplyRequest', await portalReplyRequest(clientUser, req.id, { body: 'Thanks' }))
+  r('portalRequests', await portalRequests(clientUser, project.id))
+  r('portalRequest', await portalRequest(clientUser, req.id))
+  r('createRequestForClient', await createRequestForClient(admin, project.id, { kind: 'question', title: 'By phone', body: 'Asked by phone' }))
+  r('commentOnRequest', await commentOnRequest(admin, req.id, { audience: 'client', body: 'On it' }))
+  const rt = r('createTaskFromRequest', await createTaskFromRequest(admin, req.id, {})) as { id: string }
+  r('unlinkRequestTask', await unlinkRequestTask(admin, req.id, rt.id))
+  r('linkRequestTask', await linkRequestTask(admin, req.id, rt.id))
+  const reqRow = r('listRequests', await listRequests(admin, {})) as { id: string, version: number }[]
+  r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
+  r('getRequest', await getRequest(admin, req.id))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

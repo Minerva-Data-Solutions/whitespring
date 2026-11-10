@@ -14,9 +14,9 @@ const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? []
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
-const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'summary' | 'finance' | 'details'>('project.tab', 'tasks')
-type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'summary' | 'finance' | 'details'
-const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'details'])
+const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'summary' | 'finance' | 'details'>('project.tab', 'tasks')
+type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'summary' | 'finance' | 'details'
+const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', ...(project.value?.client ? ['requests' as const] : []), 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'details'])
 watch(tab, (v) => { if (!tabs.value.includes(v)) tab.value = 'tasks' }, { immediate: true })
 const { data: finance, refresh: refreshFinance } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const statuses = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
@@ -139,7 +139,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
     <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">
-        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
+        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), requests: t('requests.tab'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
       </button>
     </div>
 
@@ -262,6 +262,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
     </section>
 
     <!-- Details -->
+    <RequestList v-else-if="tab === 'requests'" :project-id="id" :can-publish="!!me?.canPublish" />
+
     <ProjectDeliverables v-else-if="tab === 'deliverables'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
 
     <ProjectUpdates v-else-if="tab === 'updates'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />

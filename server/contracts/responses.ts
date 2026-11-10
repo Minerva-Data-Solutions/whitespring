@@ -124,7 +124,7 @@ export const UserListItem = z.object({
   id: uid, name: z.string(), kind: z.enum(['person', 'agent']), email: n(z.string()).optional(), role: z.enum(['admin', 'member']).optional(), banned: n(z.boolean()).optional(),
   canViewFinance: n(z.boolean()).optional(), canPublish: n(z.boolean()).optional(), canEditOthersTime: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
-const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested'])
+const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply'])
 export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
@@ -143,3 +143,23 @@ export const ImportReport = z.object({
   created: ImportCounts.meta({ description: 'Created, or that would be created in a preview' }), skipped: ImportCounts.meta({ description: 'Keys already imported: never updated or duplicated' }),
   errors: z.array(z.object({ row: z.number().int().meta({ description: 'Spreadsheet row; the header is row 1' }), column: z.string().nullable(), code: z.string() })),
 }).meta({ id: 'ImportReport' })
+
+const RequestKind = z.enum(['question', 'change', 'issue'])
+const RequestStatus = z.enum(['new', 'in_progress', 'resolved', 'discarded'])
+export const RequestListItem = z.object({
+  id, projectId: id, projectName: z.string(), kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(),
+  createdByTeam: z.boolean(), createdAt: dt, updatedAt: dt, version: z.number().int(),
+}).meta({ id: 'RequestListItem' })
+export const RequestDetail = RequestListItem.extend({
+  body: z.string().meta({ description: 'Markdown' }), closedReason: n(z.string()), closedAt: n(dt),
+  comments: z.array(z.object({ id, audience: z.enum(['internal', 'client']), body: z.string(), createdAt: dt, authorName: z.string(), fromClient: z.boolean() })),
+  tasks: z.array(z.object({ id, title: z.string(), status: z.string() })),
+}).meta({ id: 'RequestDetail' })
+export const PortalRequestItem = z.object({
+  id, kind: RequestKind, title: z.string(), status: RequestStatus, createdByName: z.string(), createdAt: dt, updatedAt: dt,
+  closedReason: n(z.string()).meta({ description: 'Why it was discarded (or a note when resolved)' }),
+}).meta({ id: 'PortalRequestItem' })
+export const PortalRequestDetail = PortalRequestItem.extend({
+  projectId: id, bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
+  comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
+}).meta({ id: 'PortalRequestDetail' })

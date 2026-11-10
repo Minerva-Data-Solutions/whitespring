@@ -3,13 +3,13 @@
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccess, clientProjectAccess, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
+import { clientAccess, clientProjectAccess, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { filePath } from './files'
 import { onceByKey } from './idempotency'
-import { notifyClientComment, notifyVersionDecision } from './notifications'
+import { notifyClientComment, notifyRequestEvent, notifyVersionDecision } from './notifications'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -201,4 +201,75 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
   })
   await notifyVersionDecision(versionId, input.decision, result.id)
   return result
+}
+
+// ---- client requests (portal-client 02) ---------------------------------------------------------------------------
+
+const requestProjection = {
+  id: clientRequests.id, kind: clientRequests.kind, title: clientRequests.title, status: clientRequests.status,
+  createdByName: user.name, createdAt: clientRequests.createdAt, updatedAt: clientRequests.updatedAt, closedReason: clientRequests.closedReason,
+}
+
+/** Requests of a project shared with me (every user of the account who sees it). Never tasks or internal notes. */
+export async function portalRequests(actor: Actor, projectId: string) {
+  const a = await grantOf(actor)
+  await visibleProjectOr404(a, projectId)
+  return getDb().select(requestProjection).from(clientRequests).innerJoin(user, eq(user.id, clientRequests.createdBy))
+    .where(eq(clientRequests.projectId, projectId))
+    .orderBy(sql`${clientRequests.status} in ('resolved', 'discarded')`, desc(clientRequests.updatedAt))
+}
+
+async function visibleRequest(a: typeof clientAccess.$inferSelect, id: string) {
+  const [r] = await getDb().select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests).where(eq(clientRequests.id, id))
+  if (!r) notFound()
+  await visibleProjectOr404(a, r!.projectId)
+  return r!
+}
+
+/** One request with its client thread only (sanitised HTML; team members by name). */
+export async function portalRequest(actor: Actor, id: string) {
+  const a = await grantOf(actor)
+  const r0 = await visibleRequest(a, id)
+  const db = getDb()
+  const [r] = await db.select({ ...requestProjection, body: clientRequests.body, projectId: clientRequests.projectId }).from(clientRequests)
+    .innerJoin(user, eq(user.id, clientRequests.createdBy)).where(eq(clientRequests.id, id))
+  const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, r0.projectId))
+  const thread = await db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorName: user.name, authorRole: user.role })
+    .from(comments).innerJoin(user, eq(user.id, comments.authorId))
+    .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client')))
+    .orderBy(asc(comments.createdAt), asc(comments.id))
+  const { body, ...rest } = r!
+  return {
+    ...rest, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed,
+    comments: thread.map(c => ({ id: c.id, authorName: c.authorName, fromTeam: c.authorRole !== 'client', bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt })),
+  }
+}
+
+export async function portalCreateRequest(actor: Actor, projectId: string, input: { kind: 'question' | 'change' | 'issue', title: string, body: string }, key?: string) {
+  const a = await grantOf(actor)
+  await visibleProjectOr404(a, projectId)
+  await requireOpenProject(projectId)
+  const r = await onceByKey(actor.userId, key, `portal.request:${projectId}`, async (tx) => {
+    const [row] = await tx.insert(clientRequests).values({ projectId, ...input, createdBy: actor.userId }).returning({ id: clientRequests.id, createdAt: clientRequests.createdAt })
+    await audit(tx, actor, 'client_request.create', 'client_request', row!.id, { projectId, kind: input.kind })
+    return { id: row!.id, status: 'new' as const, createdAt: row!.createdAt }
+  })
+  await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`)
+  return r
+}
+
+/** Reply while the request is open (new or in progress) and the project is not finished. */
+export async function portalReplyRequest(actor: Actor, id: string, input: { body: string }, key?: string) {
+  const a = await grantOf(actor)
+  const r = await visibleRequest(a, id)
+  await requireOpenProject(r.projectId)
+  if (r.status === 'resolved' || r.status === 'discarded') fail(409, 'request_closed')
+  const c = await onceByKey(actor.userId, key, `portal.request_reply:${id}`, async (tx) => {
+    const [row] = await tx.insert(comments).values({ resourceType: 'client_request', resourceId: id, audience: 'client', authorId: actor.userId, body: input.body })
+      .returning({ id: comments.id, createdAt: comments.createdAt })
+    await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
+    return row!
+  })
+  await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`)
+  return c
 }

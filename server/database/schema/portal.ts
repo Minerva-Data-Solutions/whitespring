@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, char, check, index, integer, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
-import { clientAccounts, projects } from './work'
+import { clientAccounts, projects, tasks } from './work'
 
 export const clientAccess = pgTable('client_access', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -97,7 +97,7 @@ export const files = pgTable('files', {
  */
 export const comments = pgTable('comments', {
   id: uuid('id').primaryKey().defaultRandom(),
-  resourceType: text('resource_type', { enum: ['deliverable'] }).notNull(),
+  resourceType: text('resource_type', { enum: ['deliverable', 'client_request'] }).notNull(),
   resourceId: uuid('resource_id').notNull(),
   audience: text('audience', { enum: ['internal', 'client'] }).notNull(),
   authorId: text('author_id').notNull().references(() => user.id),
@@ -126,3 +126,44 @@ export const versionDecisions = pgTable('version_decisions', {
   check('version_decisions_decision', sql`${t.decision} in ('approved', 'changes_requested')`),
   check('version_decisions_comment', sql`${t.decision} = 'approved' or ${t.commentId} is not null`),
 ])
+
+export const REQUEST_KINDS = ['question', 'change', 'issue'] as const
+export const REQUEST_STATUSES = ['new', 'in_progress', 'resolved', 'discarded'] as const
+
+/**
+ * A client's request on one of their projects (v0.6.0, portal-client 02): a question, a change or an issue. The team
+ * moves it new → in_progress → resolved | discarded (optimistic `version`). The conversation lives in `comments`
+ * (`resource_type = 'client_request'`) with the usual separate audiences.
+ */
+export const clientRequests = pgTable('client_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  kind: text('kind', { enum: REQUEST_KINDS }).notNull(),
+  title: text('title').notNull(),
+  /** Markdown, rendered and sanitised on the server for the portal. */
+  body: text('body').notNull(),
+  status: text('status', { enum: REQUEST_STATUSES }).notNull().default('new'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  /** Registered by the team on the client's behalf (e.g. received by phone). */
+  createdByTeam: boolean('created_by_team').notNull().default(false),
+  /** Shown to the client when discarded; optional note when resolved. */
+  closedReason: text('closed_reason'),
+  closedAt: ts('closed_at'),
+  closedBy: text('closed_by').references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('client_requests_project').on(t.projectId, t.status),
+  check('client_requests_kind', sql`${t.kind} in ('question', 'change', 'issue')`),
+  check('client_requests_status', sql`${t.status} in ('new', 'in_progress', 'resolved', 'discarded')`),
+  check('client_requests_closed', sql`(${t.status} in ('resolved', 'discarded')) = (${t.closedAt} is not null)`),
+  check('client_requests_discard_reason', sql`${t.status} <> 'discarded' or ${t.closedReason} is not null`),
+])
+
+/** Internal tasks created from (or linked to) a request. The client never sees them. */
+export const clientRequestTasks = pgTable('client_request_tasks', {
+  requestId: uuid('request_id').notNull().references(() => clientRequests.id),
+  taskId: uuid('task_id').notNull().references(() => tasks.id),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.requestId, t.taskId] })])

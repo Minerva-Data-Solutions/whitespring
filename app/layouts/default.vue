@@ -12,6 +12,7 @@ const nav = computed(() => [
   { to: '/clients', label: t('nav.clients') },
   { to: '/projects', label: t('nav.projects') },
   { to: '/tasks', label: t('nav.tasks') },
+  { to: '/requests', label: t('nav.requests') },
   { to: '/planning', label: t('nav.planning') },
   { to: '/time', label: t('nav.time') },
   ...(me.value?.canViewFinance ? [{ to: '/finance', label: t('nav.finance') }] : []),

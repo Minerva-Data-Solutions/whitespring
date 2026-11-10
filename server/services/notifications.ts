@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import {
-  comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
 import { loadActor, type Actor } from './access/actor'
@@ -85,6 +85,26 @@ export async function notifyVersionDecision(versionId: string, decision: 'approv
       userId: id, kind: decision === 'approved' ? 'version_approved' : 'version_changes_requested', title: `${v.title} v${v.number}`,
       resourceType: 'deliverable', resourceId: v.deliverableId, path: `/projects/${v.projectId}`, dedupeKey: `decision:${decisionId}`,
     })
+  }
+}
+
+/**
+ * A client opened a request (owner) or replied to one (owner + team members who have written in it). Only the
+ * request's title, never the message.
+ */
+export async function notifyRequestEvent(requestId: string, kind: 'client_request' | 'client_request_reply', dedupeKey: string) {
+  const db = getDb()
+  const [r] = await db.select({ id: clientRequests.id, title: clientRequests.title, projectId: clientRequests.projectId, ownerId: projects.ownerId })
+    .from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId)).where(eq(clientRequests.id, requestId))
+  if (!r) return
+  const team = kind === 'client_request_reply'
+    ? (await db.selectDistinct({ id: comments.authorId }).from(comments).innerJoin(user, eq(user.id, comments.authorId))
+        .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, requestId), ne(user.role, 'client')))).map(x => x.id)
+    : []
+  for (const id of new Set([r.ownerId, ...team])) {
+    const to = await recipient(id)
+    if (!to || !(await sees(() => requireVisibleProject(to, r.projectId)))) continue
+    await notify(db, { userId: id, kind, title: r.title, resourceType: 'client_request', resourceId: r.id, path: `/requests/${r.id}`, dedupeKey })
   }
 }
 

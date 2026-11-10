@@ -120,6 +120,8 @@ Només projectes del seu compte amb el portal activat, d'àrees d'empresa i, si 
 
 Decisions sobre versions (v0.6.0): qualsevol usuari client que veu el projecte pot aprovar o demanar canvis de la **darrera versió publicada** d'un lliurable; queda registrat qui i quan, i no és una signatura. Demanar canvis demana un comentari, que va al fil «client». L'equip i els agents veuen l'estat i l'historial, però no poden decidir en nom del client. Els projectes acabats (`completed` o `archived`) es poden consultar però no admeten cap escriptura del client (409 `project_closed`).
 
+Sol·licituds del client (v0.6.0): cada sol·licitud pertany a un projecte; la veuen tots els usuaris client que veuen aquell projecte al portal, i a dins, qui veu el projecte. El client veu el seu fil «client», l'estat i el motiu de tancament; mai el fil intern ni les tasques enllaçades. Respondre al client, canviar l'estat i registrar una sol·licitud en nom del client demanen el permís «Publicació»; el fil intern i les tasques enllaçades, només veure el projecte. Una sol·licitud resolta o descartada no admet respostes del client (409 `request_closed`), i l'equip la pot reobrir.
+
 Correus al client (v0.5.0, només amb SMTP): quan es publica una actualització o una versió d'un lliurable, reben un avís les persones client amb accés actiu que veuen aquell projecte al portal (mateixa regla que el portal: compte, portal activat, àrea d'empresa, concessió). El correu només porta el nom del projecte, el títol publicat i l'enllaç al portal; mai el cos, la nota ni cap esborrany. El text de condicions d'ús i privacitat (`/legal`) és públic i el configura només l'admin.
 
 ## Feed de calendari

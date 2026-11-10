@@ -14,7 +14,8 @@
     "time": "Temps",
     "settings": "Configuració",
     "signOut": "Tanca la sessió",
-    "finance": "Resum econòmic"
+    "finance": "Resum econòmic",
+    "requests": "Sol·licituds"
   },
   "common": {
     "save": "Desa",
@@ -342,7 +343,7 @@
     "overlap": "Se solapa amb una altra sessió teva.",
     "invalid_interval": "El final ha de ser posterior a l'inici.",
     "future_interval": "No pots registrar hores futures.",
-    "reason_required": "Cal un motiu per corregir hores d'una altra persona.",
+    "reason_required": "Cal indicar un motiu.",
     "use_stop": "Atura el temporitzador per tancar una sessió en marxa.",
     "block_too_long": "Un bloc no pot durar més de 24 hores.",
     "invitation_invalid": "L'enllaç d'invitació no és vàlid o ja ha caducat.",
@@ -386,7 +387,9 @@
     "unsupported_media_type": "Format de petició no admès: envia el fitxer com a multipart/form-data.",
     "project_closed": "Aquest projecte està acabat: el pots consultar, però ja no s'hi poden fer canvis.",
     "not_latest_version": "Només es pot respondre la darrera versió publicada.",
-    "comment_required": "Explica quins canvis cal fer."
+    "comment_required": "Explica quins canvis cal fer.",
+    "request_closed": "Aquesta sol·licitud està tancada. Si cal, obre'n una de nova.",
+    "project_without_client": "Aquest projecte no té client."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -706,11 +709,15 @@
       "due_soon": "Venciments propers (resum diari)",
       "long_session": "Sessió massa llarga",
       "version_approved": "Versió aprovada pel client",
-      "version_changes_requested": "Canvis demanats pel client"
+      "version_changes_requested": "Canvis demanats pel client",
+      "client_request": "Sol·licitud nova del client",
+      "client_request_reply": "Resposta del client a una sol·licitud"
     },
     "unread": "sense llegir",
     "version_approved": "El client ha aprovat «{title}»",
-    "version_changes_requested": "El client demana canvis a «{title}»"
+    "version_changes_requested": "El client demana canvis a «{title}»",
+    "client_request": "Sol·licitud nova del client: «{title}»",
+    "client_request_reply": "El client ha respost «{title}»"
   },
   "palette": {
     "title": "Paleta d'ordres",
@@ -829,5 +836,72 @@
       "changes_requested": "Petició de canvis enviada a l'equip."
     },
     "history": "Respostes del client"
+  },
+  "requests": {
+    "title": "Sol·licituds dels clients",
+    "tab": "Sol·licituds",
+    "inboxHelp": "Peticions que els clients obren des del portal (o que l'equip registra en nom seu). Respondre al client i canviar-ne l'estat demana el permís de publicació.",
+    "openOnes": "Obertes",
+    "kindLabel": "Tipus",
+    "titleLabel": "Títol",
+    "bodyLabel": "Descripció",
+    "from": "De",
+    "updated": "Darrera activitat",
+    "empty": "No hi ha sol·licituds.",
+    "byTeam": "registrada per l'equip",
+    "registerForClient": "Registra una sol·licitud",
+    "registerHelp": "Per a peticions que el client ha fet per telèfon o correu. El client la veurà al portal.",
+    "kind": {
+      "question": "Dubte",
+      "change": "Canvi",
+      "issue": "Incidència"
+    },
+    "status": {
+      "new": "Nova",
+      "in_progress": "En curs",
+      "resolved": "Resolta",
+      "discarded": "Descartada"
+    },
+    "conversation": "Conversa",
+    "thread": {
+      "client": "Amb el client",
+      "internal": "Intern"
+    },
+    "threadHelp": {
+      "client": "El client veu aquest fil al portal.",
+      "internal": "Només l'equip; el client no el veu mai."
+    },
+    "write": {
+      "client": "Respon al client…",
+      "internal": "Nota per a l'equip…"
+    },
+    "reasonRequired": "Motiu (el client el veurà)",
+    "reasonOptional": "Nota per al client (opcional)",
+    "reasonShown": "Motiu",
+    "statusHelp": "Les tasques enllaçades no canvien l'estat: el decideix l'equip.",
+    "linkedTasks": "Tasques enllaçades",
+    "noTasks": "Cap tasca enllaçada.",
+    "createTask": "Crea una tasca",
+    "taskTitle": "Títol de la tasca (per defecte, el de la sol·licitud)",
+    "taskCreated": "Tasca creada i enllaçada.",
+    "unlink": "Desenllaça",
+    "tasksHelp": "El client no veu les tasques."
+  },
+  "portalRequests": {
+    "title": "Sol·licituds",
+    "new": "Nova sol·licitud",
+    "kindQuestion": "Què vols fer?",
+    "body": "Explica-ho",
+    "send": "Envia la sol·licitud",
+    "help": "L'equip la rebrà i et respondrà aquí. Tothom del teu compte que veu aquest projecte la pot veure.",
+    "empty": "Encara no hi ha cap sol·licitud.",
+    "sent": "Sol·licitud enviada.",
+    "reply": "Respon",
+    "noReplies": "Encara no hi ha cap resposta.",
+    "cannotReply": "Aquesta sol·licitud està tancada. Si cal, obre'n una de nova.",
+    "closed": {
+      "resolved": "Resolta.",
+      "discarded": "Descartada:"
+    }
   }
 }
