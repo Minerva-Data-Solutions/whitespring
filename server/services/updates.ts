@@ -6,6 +6,7 @@ import { getDb } from '../database'
 import { projectUpdates, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
+import { mailClientsOnPublish } from './client-mail'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { requireVisibleProject } from './projects'
@@ -57,6 +58,7 @@ async function transition(actor: Actor, id: string, version: number, from: 'draf
     }).where(and(eq(projectUpdates.id, id), eq(projectUpdates.version, version), eq(projectUpdates.status, from))).returning()
     if (!u) fail(409, 'stale')
     await audit(tx, actor, to === 'published' ? 'update.publish' : 'update.withdraw', 'project_update', id, { projectId: current.projectId })
+    if (to === 'published') await mailClientsOnPublish(tx, current.projectId, { kind: 'update', title: u!.title?.trim() || u!.publishedAt!.toISOString().slice(0, 10) })
     return u!
   })
 }

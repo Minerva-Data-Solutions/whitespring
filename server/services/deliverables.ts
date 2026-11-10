@@ -5,6 +5,7 @@ import { getDb } from '../database'
 import { deliverableVersions, deliverables, files, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
+import { mailClientsOnPublish } from './client-mail'
 import { fail, notFound } from './errors'
 import { discard, filePath, storeFile, type StoredFile } from './files'
 import { requireVisibleProject } from './projects'
@@ -81,6 +82,10 @@ async function transition(actor: Actor, versionId: string, from: 'draft' | 'publ
     }).where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, from))).returning()
     if (!u) fail(409, from === 'draft' ? 'not_draft' : 'not_published')
     await audit(tx, actor, to === 'published' ? 'deliverable_version.publish' : 'deliverable_version.withdraw', 'deliverable_version', versionId, { deliverableId: v!.deliverableId })
+    if (to === 'published') {
+      const [d] = await tx.select({ projectId: deliverables.projectId, title: deliverables.title }).from(deliverables).where(eq(deliverables.id, v!.deliverableId))
+      await mailClientsOnPublish(tx, d!.projectId, { kind: 'version', title: `${d!.title} (v${u!.number})` })
+    }
     return u!
   })
 }

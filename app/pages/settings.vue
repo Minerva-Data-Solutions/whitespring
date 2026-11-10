@@ -23,11 +23,11 @@ const { data: invitations, refresh: refreshInvites } = await useFetch('/api/v1/i
 const { data: entities, refresh: refreshEntities } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600 })
-watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '' }))
+const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, legalText: '' })
+watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '' }))
 async function saveGeneral() {
   try {
-    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: { ...general, logoUrl: general.logoUrl || null } })
+    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: { ...general, logoUrl: general.logoUrl || null, legalText: general.legalText.trim() || null } })
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -112,6 +112,10 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
         <label class="form-control"><span class="label text-sm">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
         <label class="form-control"><span class="label text-sm">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
         <label class="form-control"><span class="label text-sm">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
+        <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('legal.settingLabel') }}</span>
+          <textarea v-model="general.legalText" rows="8" maxlength="20000" class="textarea textarea-sm w-full font-mono" :placeholder="t('legal.placeholder')" />
+          <span class="text-xs opacity-70 mt-1">{{ t('legal.settingHelp') }} <NuxtLink to="/legal" target="_blank" class="link">/legal</NuxtLink></span>
+        </label>
         <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
       </div>
     </form>

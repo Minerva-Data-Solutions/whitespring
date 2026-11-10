@@ -5,6 +5,7 @@ import { instanceSettings, legalEntities } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { audit } from './audit'
 import { notFound } from './errors'
+import { renderMarkdown } from './markdown'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
 export async function getSettings(db: DbOrTx = getDb()) {
@@ -15,15 +16,23 @@ export async function getSettings(db: DbOrTx = getDb()) {
 /** Branding needed before sign-in (login page). Nothing sensitive. */
 export async function getPublicSettings() {
   const s = await getSettings()
-  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null }
+  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim() }
+}
+
+/** Terms of use and privacy, public (before sign-in and in the portal). Markdown rendered safely on the server. */
+export async function getLegal() {
+  const s = await getSettings()
+  const text = s.legalText?.trim() || null
+  return { brandName: s.brandName, companyName: s.companyName, html: text ? renderMarkdown(text) : null, updatedAt: text ? s.legalUpdatedAt : null }
 }
 
 export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
-  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes'>>
+  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'legalText'>>
 
 export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   requireAdmin(actor)
-  const [s] = await getDb().update(instanceSettings).set({ ...patch, updatedAt: new Date() }).where(eq(instanceSettings.id, 1)).returning()
+  const legal = patch.legalText !== undefined ? { legalText: patch.legalText?.trim() || null, legalUpdatedAt: new Date() } : {}
+  const [s] = await getDb().update(instanceSettings).set({ ...patch, ...legal, updatedAt: new Date() }).where(eq(instanceSettings.id, 1)).returning()
   await audit(getDb(), actor, 'settings.update', 'settings', '1', { fields: Object.keys(patch) })
   return s!
 }

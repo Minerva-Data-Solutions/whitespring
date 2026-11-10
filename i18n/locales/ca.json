@@ -661,7 +661,11 @@
     "resetText": "Hola,\n\nHas demanat restablir la contrasenya de {brand}. Tria'n una de nova amb aquest enllaç (caduca d'aquí a una hora i només funciona una vegada):\n\n{link}\n\nSi no ho has demanat tu, ignora aquest correu: la contrasenya no canvia.",
     "footer": "— {brand}",
     "notificationSubject": "{brand}: {headline}",
-    "notificationText": "Hola,\n\n{headline}.\n\n{link}\n\nPots triar quins avisos reps per correu a Configuració → Avisos."
+    "notificationText": "Hola,\n\n{headline}.\n\n{link}\n\nPots triar quins avisos reps per correu a Configuració → Avisos.",
+    "clientUpdateSubject": "{brand}: nova actualització de {project}",
+    "clientUpdateText": "Hola,\n\nS'ha publicat una actualització del projecte {project}: «{title}».\n\nLa pots llegir al portal:\n\n{link}",
+    "clientVersionSubject": "{brand}: nova versió a {project}",
+    "clientVersionText": "Hola,\n\nHi ha una versió nova per revisar al projecte {project}: {title}.\n\nLa pots veure i comentar al portal:\n\n{link}"
   },
   "reset": {
     "forgotTitle": "He oblidat la contrasenya",
@@ -785,5 +789,15 @@
       "unknown_reference": "la referència no és al fitxer ni s'ha importat abans",
       "invalid_user": "cap persona activa amb aquest correu"
     }
+  },
+  "legal": {
+    "title": "Condicions d'ús i privacitat",
+    "link": "Condicions d'ús i privacitat",
+    "notConfigured": "{company} encara no ha publicat el text de condicions d'ús i privacitat.",
+    "updated": "Darrera actualització: {date}",
+    "back": "Torna a l'inici",
+    "settingLabel": "Text de condicions d'ús i privacitat (Markdown)",
+    "settingHelp": "Es mostra a /legal i s'enllaça des del portal i des de les pàgines d'entrada i d'invitació. Buit = sense enllaç. El redacta l'empresa: Whitespring no en proporciona cap.",
+    "placeholder": "## Qui som\n\n## Quines dades tractem\n\n## Els teus drets"
   }
 }

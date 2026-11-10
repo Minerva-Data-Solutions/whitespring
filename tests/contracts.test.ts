@@ -24,7 +24,7 @@ import { portalComment, portalComments, portalDeliverables, portalProject, porta
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
 import { projectHoursSummary } from '../server/services/reports'
-import { getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
+import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
 import { createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday } from '../server/services/today'
@@ -78,6 +78,9 @@ beforeAll(async () => {
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('publicSettings', await getPublicSettings())
+  r('legal', await getLegal())
+  await updateSettings(admin, { legalText: '## Terms' })
+  r('legal', await getLegal())
 
   const project = r('createProject', await createProject(admin, { areaId: area.id, clientId: client.id, name: 'Web', agreedAmount: '1000.00', budgetMinutes: 600 })) as { id: string, version: number }
   r('updateProject', await updateProject(admin, project.id, project.version, { description: 'Corporate site' }))

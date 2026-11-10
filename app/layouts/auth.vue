@@ -11,6 +11,7 @@ const { data: pub } = await useFetch('/api/v1/settings/public')
           <span class="text-xl font-semibold">{{ pub?.brandName ?? 'Whitespring' }}</span>
         </div>
         <slot />
+        <NuxtLink v-if="pub?.hasLegal" to="/legal" class="link text-xs opacity-70 self-start">{{ $t('legal.link') }}</NuxtLink>
       </div>
     </div>
   </main>

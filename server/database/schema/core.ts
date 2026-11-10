@@ -17,6 +17,9 @@ export const instanceSettings = pgTable('instance_settings', {
   currency: char('currency', { length: 3 }).notNull().default('EUR'),
   timezone: text('timezone').notNull().default('Europe/Andorra'),
   longSessionMinutes: integer('long_session_minutes').notNull().default(600),
+  /** Terms of use and privacy text (Markdown) shown at /legal and linked from the portal and the invitation page. */
+  legalText: text('legal_text'),
+  legalUpdatedAt: ts('legal_updated_at'),
   ...stamps(),
 }, () => [check('instance_settings_singleton', sql`id = 1`)])
 

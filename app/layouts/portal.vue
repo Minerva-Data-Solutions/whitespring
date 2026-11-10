@@ -25,6 +25,7 @@ async function signOut() {
     <main id="main" class="flex-1 p-4 sm:p-6 max-w-5xl w-full mx-auto">
       <slot />
     </main>
+    <footer v-if="pub?.hasLegal" class="p-4 text-center text-xs opacity-70"><NuxtLink to="/legal" class="link">{{ t('legal.link') }}</NuxtLink></footer>
     <ToastStack />
   </div>
 </template>

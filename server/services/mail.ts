@@ -20,7 +20,7 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
   }
 }
 
-type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification'
+type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientUpdate' | 'clientVersion'
 const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 
 /** Queue a templated mail if SMTP is configured. Returns whether it was queued. */
