@@ -14,13 +14,13 @@ import { inviteClientUser, listClientAccess, portalMe } from '../server/services
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
 import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
 import { createComment, listComments } from '../server/services/comments'
-import { addVersion, createDeliverable, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
+import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalComment, portalComments, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalComment, portalComments, portalDecide, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
 import { projectHoursSummary } from '../server/services/reports'
@@ -174,6 +174,10 @@ beforeAll(async () => {
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('portalComment', await portalComment(clientUser, d.id, { body: 'Nice' }))
   r('portalComments', await portalComments(clientUser, d.id))
+  r('portalDecide', await portalDecide(clientUser, v.id, { decision: 'changes_requested', comment: 'Bigger logo' }))
+  r('portalDeliverables', await portalDeliverables(clientUser, project.id))
+  r('listDeliverables', await listDeliverables(admin, project.id))
+  r('listDecisions', await listDecisions(admin, d.id))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

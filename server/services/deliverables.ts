@@ -2,12 +2,13 @@
 // publishing and withdrawing a version needs the publish permission, is audited and never touches other versions.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { deliverableVersions, deliverables, files, user } from '../database/schema'
+import { comments, deliverableVersions, deliverables, files, user, versionDecisions } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { mailClientsOnPublish } from './client-mail'
 import { fail, notFound } from './errors'
 import { discard, filePath, storeFile, type StoredFile } from './files'
+import { decisionsOf } from './portal'
 import { requireVisibleProject } from './projects'
 import { requirePublisher } from './publishing'
 
@@ -122,13 +123,27 @@ export async function listDeliverables(actor: Actor, projectId: string) {
     ? await db.select({ id: files.id, ownerId: files.ownerId, name: files.originalName, type: files.mimeType, size: files.sizeBytes }).from(files)
       .where(and(eq(files.ownerType, 'deliverable_version'), inArray(files.ownerId, vs.map(v => v.id))))
     : []
+  const decided = await decisionsOf(vs.filter(v => v.status !== 'draft').map(v => v.id))
   return ds.map(d => ({
     id: d.id, title: d.title, description: d.description, archivedAt: d.archivedAt, createdAt: d.createdAt,
     versions: vs.filter(v => v.deliverableId === d.id).map(({ deliverableId: _d, ...v }) => {
       const f = fs.find(x => x.ownerId === v.id)
-      return { ...v, file: f ? { id: f.id, name: f.name, type: f.type, size: f.size } : null }
+      const decision = v.status === 'draft' ? null : decided.get(v.id) ?? { state: 'pending' as const, decidedAt: null, decidedByName: null }
+      return { ...v, file: f ? { id: f.id, name: f.name, type: f.type, size: f.size } : null, decision }
     }),
   }))
+}
+
+/** Every client decision on a deliverable's versions, newest first, with the comment written with it. */
+export async function listDecisions(actor: Actor, deliverableId: string) {
+  requireInternal(actor)
+  await visibleDeliverable(actor, deliverableId)
+  return getDb().select({
+    id: versionDecisions.id, versionId: versionDecisions.versionId, number: deliverableVersions.number, decision: versionDecisions.decision,
+    decidedAt: versionDecisions.decidedAt, decidedByName: user.name, comment: comments.body,
+  }).from(versionDecisions).innerJoin(deliverableVersions, eq(deliverableVersions.id, versionDecisions.versionId))
+    .innerJoin(user, eq(user.id, versionDecisions.decidedBy)).leftJoin(comments, eq(comments.id, versionDecisions.commentId))
+    .where(eq(deliverableVersions.deliverableId, deliverableId)).orderBy(desc(versionDecisions.decidedAt), desc(versionDecisions.id))
 }
 
 /** Internal download: the file of a version whose project the actor can see (404 otherwise). */

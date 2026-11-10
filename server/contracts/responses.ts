@@ -103,10 +103,12 @@ export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()),
 export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
 export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
+export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })
 export const DeliverableListItem = z.object({
   id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdAt: dt,
-  versions: z.array(z.object({ id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })) })),
+  versions: z.array(z.object({ id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorName: z.string(), createdAt: dt, publishedAt: n(dt), withdrawnAt: n(dt), file: n(z.object({ id, name: z.string(), type: z.string(), size: z.number().int() })), decision: n(VersionDecisionState).meta({ description: 'Client decision on a published or withdrawn version; null for drafts' }) })),
 }).meta({ id: 'DeliverableListItem' })
+export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()) }).meta({ id: 'VersionDecision' })
 export const Comment = z.object({ id, resourceType: z.enum(['deliverable']), resourceId: id, audience: z.enum(['internal', 'client']), authorId: uid, body: z.string(), createdAt: dt }).meta({ id: 'Comment' })
 
 export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })
@@ -122,7 +124,7 @@ export const UserListItem = z.object({
   id: uid, name: z.string(), kind: z.enum(['person', 'agent']), email: n(z.string()).optional(), role: z.enum(['admin', 'member']).optional(), banned: n(z.boolean()).optional(),
   canViewFinance: n(z.boolean()).optional(), canPublish: n(z.boolean()).optional(), canEditOthersTime: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
-const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session'])
+const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested'])
 export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,

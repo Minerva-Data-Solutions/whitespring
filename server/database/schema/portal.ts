@@ -107,3 +107,22 @@ export const comments = pgTable('comments', {
   index('comments_resource').on(t.resourceType, t.resourceId, t.createdAt),
   check('comments_audience', sql`${t.audience} in ('internal', 'client')`),
 ])
+
+/**
+ * A client's decision on a published deliverable version (v0.6.0, portal-client 01). Append-only history: the
+ * current state of a version is its latest row (none = pending). Not a legal signature. A trigger in migration 0016
+ * refuses UPDATE and DELETE, like comments.
+ */
+export const versionDecisions = pgTable('version_decisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  versionId: uuid('version_id').notNull().references(() => deliverableVersions.id),
+  decision: text('decision', { enum: ['approved', 'changes_requested'] }).notNull(),
+  /** The comment written with the decision (client thread of the deliverable); required for changes_requested. */
+  commentId: uuid('comment_id').references(() => comments.id),
+  decidedBy: text('decided_by').notNull().references(() => user.id),
+  decidedAt: ts('decided_at').notNull().defaultNow(),
+}, t => [
+  index('version_decisions_version').on(t.versionId, t.decidedAt),
+  check('version_decisions_decision', sql`${t.decision} in ('approved', 'changes_requested')`),
+  check('version_decisions_comment', sql`${t.decision} = 'approved' or ${t.commentId} is not null`),
+])

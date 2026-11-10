@@ -1,4 +1,12 @@
 {
+  "v0.6.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Portal de client",
+    "features": [
+      "portal-client"
+    ]
+  },
   "v0.5.1": {
     "status": "released",
     "date": "2026-11-10",

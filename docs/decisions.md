@@ -68,6 +68,17 @@ Decisions d'implementació de la v0.5.0 (INICIAL, preses en construir-la; ajusta
 | Pujades | Streaming a disc amb `busboy` després de comprovar permisos; 50 MB; 413 sense restes |
 | Accessibilitat | Matriu de 30 vistes sense cap violació (ni moderate/minor); focus atrapat als diàlegs modals amb un connector propi |
 
+## Portal de client (mapa [portal-client](../product/plans/portal-client/map.md), v0.6.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Aprovació de versions](../product/plans/portal-client/decisions/01-aprovacio-de-versions.md) | CONFIRMAT | qualsevol usuari client amb accés; un estat per versió, reversible mentre és publicada; avís intern |
+| [Sol·licituds del client](../product/plans/portal-client/decisions/02-sollicituds-del-client.md) | CONFIRMAT | per projecte; tipus fixos; estats que canvia l'equip; tasques enllaçades |
+| [Pujades del client](../product/plans/portal-client/decisions/03-pujades-del-client.md) | CONFIRMAT | projecte i sol·licituds; llista estricta; quota d'1 GB; ClamAV opcional fail-closed |
+| [Seguretat dels fitxers del client](../product/plans/portal-client/decisions/04-seguretat-dels-fitxers-del-client.md) | Recerca | opcions A/B/C; B triada al tiquet de pujades |
+| [Avisos del portal](../product/plans/portal-client/decisions/05-avisos-del-portal.md) | CONFIRMAT | avisos de l'equip i del client; campaneta al portal; correu desactivable per tipus |
+| [Projectes acabats, retenció i pujades de l'equip](../product/plans/portal-client/decisions/06-projectes-acabats-retencio-i-pujades-de-l-equip.md) | CONFIRMAT | només lectura; fitxers conservats; antivirus per a tothom |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

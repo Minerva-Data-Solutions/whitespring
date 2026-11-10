@@ -7,7 +7,10 @@ const [{ data: p, error }, { data: updates }] = await Promise.all([
   useFetch(`/api/v1/portal/projects/${pid}`),
   useFetch(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
 ])
-const { data: deliverables } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
+const { data: deliverables, refresh: refreshDeliverables } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
+// A decision with a comment adds to the client thread: remount the threads so they show it.
+const threadKey = ref(0)
+async function decided() { await refreshDeliverables(); threadKey.value++ }
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 useHead({ title: () => p.value?.name ?? t('portal.title') })
 </script>
@@ -21,6 +24,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         <h1 class="text-2xl font-semibold mr-auto">{{ p.name }}</h1>
         <span v-if="p.status" class="badge">{{ t(`portalStatus.${p.status}`) }}</span>
       </div>
+      <div v-if="p.closed" role="status" class="alert alert-info"><span>{{ t('portal.closedNotice') }}</span></div>
       <section class="card bg-base-100 border border-base-300">
         <div class="card-body p-4 gap-1">
           <p class="whitespace-pre-line">{{ p.objective ?? t('portal.noInfo') }}</p>
@@ -44,11 +48,12 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
                 </div>
                 <!-- Rendered and sanitised on the server (services/markdown.ts). -->
                 <div v-if="v.noteHtml" class="mt-1 [&_a]:link" v-html="v.noteHtml" />
+                <VersionDecision v-if="i === 0 || v.decision.state !== 'pending'" class="mt-2" :version-id="v.id" :number="v.number" :decision="v.decision" :can-decide="v.canDecide" @decided="decided" />
               </li>
             </ul>
             <details class="mt-2">
               <summary class="cursor-pointer text-sm opacity-80">{{ t('comments.title') }}</summary>
-              <PortalComments :deliverable-id="d.id" />
+              <PortalComments :key="`${d.id}-${threadKey}`" :deliverable-id="d.id" :read-only="p.closed" />
             </details>
           </div>
         </div>

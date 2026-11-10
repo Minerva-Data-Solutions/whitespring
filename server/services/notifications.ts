@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import {
-  comments, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
 import { loadActor, type Actor } from './access/actor'
@@ -65,6 +65,26 @@ export async function notifyClientComment(deliverableId: string) {
     const to = await recipient(id)
     if (!to || !(await sees(() => requireVisibleProject(to, d.projectId)))) continue
     await notify(db, { userId: id, kind: 'client_comment', title: d.title, resourceType: 'deliverable', resourceId: d.id, path: `/projects/${d.projectId}` })
+  }
+}
+
+/**
+ * The client approved or asked for changes on a version: the project owner and whoever published it (if they can
+ * still see the project). Only the deliverable's name and version number, never the comment.
+ */
+export async function notifyVersionDecision(versionId: string, decision: 'approved' | 'changes_requested', decisionId: string) {
+  const db = getDb()
+  const [v] = await db.select({ number: deliverableVersions.number, publishedBy: deliverableVersions.publishedBy, deliverableId: deliverables.id, title: deliverables.title, projectId: deliverables.projectId, ownerId: projects.ownerId })
+    .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
+    .innerJoin(projects, eq(projects.id, deliverables.projectId)).where(eq(deliverableVersions.id, versionId))
+  if (!v) return
+  for (const id of new Set([v.ownerId, v.publishedBy].filter(Boolean) as string[])) {
+    const to = await recipient(id)
+    if (!to || !(await sees(() => requireVisibleProject(to, v.projectId)))) continue
+    await notify(db, {
+      userId: id, kind: decision === 'approved' ? 'version_approved' : 'version_changes_requested', title: `${v.title} v${v.number}`,
+      resourceType: 'deliverable', resourceId: v.deliverableId, path: `/projects/${v.projectId}`, dedupeKey: `decision:${decisionId}`,
+    })
   }
 }
 

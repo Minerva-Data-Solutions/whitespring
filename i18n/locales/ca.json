@@ -383,7 +383,10 @@
     "csv_malformed": "El CSV té unes cometes sense tancar.",
     "csv_too_many_rows": "Massa files: com a màxim 2.000 per importació.",
     "import_invalid": "Hi ha errors al fitxer: no s'ha importat res.",
-    "unsupported_media_type": "Format de petició no admès: envia el fitxer com a multipart/form-data."
+    "unsupported_media_type": "Format de petició no admès: envia el fitxer com a multipart/form-data.",
+    "project_closed": "Aquest projecte està acabat: el pots consultar, però ja no s'hi poden fer canvis.",
+    "not_latest_version": "Només es pot respondre la darrera versió publicada.",
+    "comment_required": "Explica quins canvis cal fer."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -557,7 +560,9 @@
     "deliverables": "Lliurables",
     "noDeliverables": "Encara no hi ha cap lliurable publicat.",
     "latest": "Última",
-    "download": "Descarrega"
+    "download": "Descarrega",
+    "closedProjects": "Projectes acabats",
+    "closedNotice": "Aquest projecte està acabat: el pots consultar i baixar, però ja no s'hi poden fer canvis. Per a feina nova, parla amb l'equip."
   },
   "portalCard": {
     "title": "Portal del client",
@@ -699,9 +704,13 @@
       "task_assigned": "Tasca assignada",
       "client_comment": "Comentari del client",
       "due_soon": "Venciments propers (resum diari)",
-      "long_session": "Sessió massa llarga"
+      "long_session": "Sessió massa llarga",
+      "version_approved": "Versió aprovada pel client",
+      "version_changes_requested": "Canvis demanats pel client"
     },
-    "unread": "sense llegir"
+    "unread": "sense llegir",
+    "version_approved": "El client ha aprovat «{title}»",
+    "version_changes_requested": "El client demana canvis a «{title}»"
   },
   "palette": {
     "title": "Paleta d'ordres",
@@ -802,5 +811,23 @@
     "settingLabel": "Text de condicions d'ús i privacitat (Markdown)",
     "settingHelp": "Es mostra a /legal i s'enllaça des del portal i des de les pàgines d'entrada i d'invitació. Buit = sense enllaç. El redacta l'empresa: Whitespring no en proporciona cap.",
     "placeholder": "## Qui som\n\n## Quines dades tractem\n\n## Els teus drets"
+  },
+  "decision": {
+    "state": {
+      "pending": "Pendent de resposta",
+      "approved": "Aprovada",
+      "changes_requested": "Canvis demanats"
+    },
+    "by": "{name}, {date}",
+    "approve": "Aprova la v{n}",
+    "requestChanges": "Demana canvis",
+    "whatChanges": "Quins canvis cal fer?",
+    "send": "Envia la petició",
+    "notSignature": "Queda registrat qui ha respost i quan. Pots canviar la resposta mentre aquesta versió estigui publicada. No és una signatura.",
+    "done": {
+      "approved": "Versió aprovada.",
+      "changes_requested": "Petició de canvis enviada a l'equip."
+    },
+    "history": "Respostes del client"
   }
 }

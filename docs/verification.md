@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.6.0 — portal de client (en curs)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 aprovació de versions i projectes acabats | `tests/approvals.test.ts` (4 proves: un estat per versió on mana la darrera decisió, historial conservat i comentari al fil del client, disparador que impedeix modificar o esborrar; només la darrera versió publicada, una versió nova comença pendent i una de retirada ja no es pot decidir; altres clients i esborranys → 404 i avís a l'equip sense el comentari; projectes acabats en només lectura per a decisions i comentaris) + projeccions exactes del portal actualitzades + harness de contractes + navegador: el client de prova demana canvis amb comentari → el comentari surt al fil → aprova; a dins, l'estat «Aprovada», l'historial i els dos avisos | En verd; suite completa 208/208, tipus nets |
+
 ## v0.5.1 — contrast del color de marca (publicada 2026-11-10)
 
 | Canvi | Prova | Resultat |

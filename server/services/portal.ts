@@ -3,12 +3,13 @@
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccess, clientProjectAccess, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, workAreas } from '../database/schema'
+import { clientAccess, clientProjectAccess, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
+import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { filePath } from './files'
 import { onceByKey } from './idempotency'
-import { notifyClientComment } from './notifications'
+import { notifyClientComment, notifyVersionDecision } from './notifications'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -29,8 +30,30 @@ function portalVisible(a: typeof clientAccess.$inferSelect): SQL {
   )!
 }
 
+/** A finished project (completed or archived) stays visible to the client, read-only (portal-client 06). */
+const isClosed = sql<boolean>`${projects.status} in ('completed', 'archived')`
 const projectProjection = {
   id: projects.id, name: projects.name, objective: projects.publishedObjective, status: projects.publishedStatus, publishedAt: projects.publishedAt,
+  closed: isClosed,
+}
+
+/** Client writes (comments, decisions, …) are refused on finished projects. */
+async function requireOpenProject(projectId: string) {
+  const [p] = await getDb().select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
+  if (p?.closed) fail(409, 'project_closed')
+}
+
+export type DecisionState = 'pending' | 'approved' | 'changes_requested'
+/** Current decision of each version (its latest row). Client-facing: the decider by name only. */
+export async function decisionsOf(versionIds: string[]) {
+  const out = new Map<string, { state: DecisionState, decidedAt: Date | null, decidedByName: string | null }>()
+  if (!versionIds.length) return out
+  const rows = await getDb().selectDistinctOn([versionDecisions.versionId], {
+    versionId: versionDecisions.versionId, decision: versionDecisions.decision, decidedAt: versionDecisions.decidedAt, name: user.name,
+  }).from(versionDecisions).innerJoin(user, eq(user.id, versionDecisions.decidedBy))
+    .where(inArray(versionDecisions.versionId, versionIds)).orderBy(versionDecisions.versionId, desc(versionDecisions.decidedAt), desc(versionDecisions.id))
+  for (const r of rows) out.set(r.versionId, { state: r.decision, decidedAt: r.decidedAt, decidedByName: r.name })
+  return out
 }
 
 export async function portalProjects(actor: Actor) {
@@ -72,6 +95,7 @@ export async function portalDeliverables(actor: Actor, projectId: string) {
   const a = await grantOf(actor)
   await visibleProjectOr404(a, projectId)
   const db = getDb()
+  const [proj] = await db.select({ closed: isClosed }).from(projects).where(eq(projects.id, projectId))
   const rows = await db.select({
     deliverableId: deliverables.id, title: deliverables.title, id: deliverableVersions.id, number: deliverableVersions.number,
     note: deliverableVersions.note, publishedAt: deliverableVersions.publishedAt,
@@ -82,12 +106,19 @@ export async function portalDeliverables(actor: Actor, projectId: string) {
     ? await db.select({ ownerId: files.ownerId, name: files.originalName, size: files.sizeBytes, type: files.mimeType }).from(files)
       .where(and(eq(files.ownerType, 'deliverable_version'), inArray(files.ownerId, rows.map(r => r.id))))
     : []
-  const out: { id: string, title: string, versions: { id: string, number: number, noteHtml: string | null, publishedAt: Date, file: { name: string, size: number, type: string } | null }[] }[] = []
+  const decided = await decisionsOf(rows.map(r => r.id))
+  type Decision = { state: DecisionState, decidedAt: Date | null, decidedByName: string | null }
+  const out: { id: string, title: string, versions: { id: string, number: number, noteHtml: string | null, publishedAt: Date, file: { name: string, size: number, type: string } | null, decision: Decision, canDecide: boolean }[] }[] = []
   for (const r of rows) {
     let d = out.find(x => x.id === r.deliverableId)
     if (!d) out.push(d = { id: r.deliverableId, title: r.title, versions: [] })
     const f = fs.find(x => x.ownerId === r.id)
-    d.versions.push({ id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt!, file: f ? { name: f.name, size: f.size, type: f.type } : null })
+    // Rows are newest first per deliverable: only the latest published version can be decided, and only while open.
+    const latest = d.versions.length === 0
+    d.versions.push({
+      id: r.id, number: r.number, noteHtml: r.note ? renderMarkdown(r.note) : null, publishedAt: r.publishedAt!, file: f ? { name: f.name, size: f.size, type: f.type } : null,
+      decision: decided.get(r.id) ?? { state: 'pending', decidedAt: null, decidedByName: null }, canDecide: latest && !proj?.closed,
+    })
   }
   return out
 }
@@ -113,6 +144,7 @@ async function discussable(a: typeof clientAccess.$inferSelect, deliverableId: s
       sql`exists (select 1 from ${deliverableVersions} where ${deliverableVersions.deliverableId} = ${deliverables.id} and ${deliverableVersions.status} = 'published')`))
   if (!d) notFound()
   await visibleProjectOr404(a, d!.projectId)
+  return d!.projectId
 }
 
 /** The client thread of a deliverable. Internal comments do not exist here. Authors by name, never by id. */
@@ -129,10 +161,44 @@ export async function portalComments(actor: Actor, deliverableId: string) {
 /** A client comment always goes to the client audience. */
 export async function portalComment(actor: Actor, deliverableId: string, input: { body: string }, key?: string) {
   const a = await grantOf(actor)
-  await discussable(a, deliverableId)
+  await requireOpenProject(await discussable(a, deliverableId))
   return onceByKey(actor.userId, key, `portal.comment:${deliverableId}`, async (tx) => {
     const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
     return c!
   }).then(async (c) => { await notifyClientComment(deliverableId); return c })
+}
+
+/**
+ * Approve or request changes on the latest published version of a deliverable shared with me (portal-client 01).
+ * One state per version (the latest decision); every decision is kept. Requesting changes needs a comment, which is
+ * written to the deliverable's client thread so the team sees it where it already talks to the client. Not a legal
+ * signature.
+ */
+export async function portalDecide(actor: Actor, versionId: string, input: { decision: 'approved' | 'changes_requested', comment?: string | null }, key?: string) {
+  const a = await grantOf(actor)
+  const db = getDb()
+  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, projectId: deliverables.projectId })
+    .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
+    .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
+  if (!v) notFound()
+  await visibleProjectOr404(a, v!.projectId)
+  await requireOpenProject(v!.projectId)
+  const [latest] = await db.select({ id: deliverableVersions.id }).from(deliverableVersions)
+    .where(and(eq(deliverableVersions.deliverableId, v!.deliverableId), eq(deliverableVersions.status, 'published')))
+    .orderBy(desc(deliverableVersions.number)).limit(1)
+  if (latest?.id !== versionId) fail(409, 'not_latest_version')
+  const comment = input.comment?.trim() || null
+  if (input.decision === 'changes_requested' && !comment) fail(400, 'comment_required')
+  const result = await onceByKey(actor.userId, key, `portal.decide:${versionId}`, async (tx) => {
+    const [c] = comment
+      ? await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: v!.deliverableId, audience: 'client', authorId: actor.userId, body: comment }).returning({ id: comments.id })
+      : [undefined]
+    const [d] = await tx.insert(versionDecisions).values({ versionId, decision: input.decision, commentId: c?.id ?? null, decidedBy: actor.userId })
+      .returning({ id: versionDecisions.id, decidedAt: versionDecisions.decidedAt })
+    await audit(tx, actor, 'deliverable_version.decision', 'deliverable_version', versionId, { decision: input.decision, deliverableId: v!.deliverableId, withComment: !!c })
+    return { id: d!.id, versionId, decision: input.decision, decidedAt: d!.decidedAt }
+  })
+  await notifyVersionDecision(versionId, input.decision, result.id)
+  return result
 }

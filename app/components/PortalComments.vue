@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Client thread of a deliverable in the portal. Bodies arrive as server-rendered, sanitised HTML.
-const props = defineProps<{ deliverableId: string }>()
+const props = defineProps<{ deliverableId: string, readOnly?: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { data: list, refresh } = await useFetch(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
@@ -26,7 +26,7 @@ async function send() {
         <div class="[&_a]:link" v-html="c.bodyHtml" />
       </li>
     </ul>
-    <form class="flex gap-2" @submit.prevent="send">
+    <form v-if="!readOnly" class="flex gap-2" @submit.prevent="send">
       <textarea v-model="body" required maxlength="5000" rows="1" class="textarea textarea-sm flex-1" :aria-label="t('comments.write')" :placeholder="t('comments.write')" />
       <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
     </form>
