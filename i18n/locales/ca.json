@@ -398,7 +398,8 @@
     "scan_unavailable": "Ara no es pot analitzar el fitxer amb l'antivirus. Torna-ho a provar d'aquí a una estona.",
     "disk_full": "No queda prou espai per desar fitxers. Avisa l'administració.",
     "quota_exceeded": "S'ha arribat al límit d'espai d'aquest compte de client.",
-    "upload_rate_limited": "Has pujat molts fitxers en poca estona. Torna-ho a provar més tard."
+    "upload_rate_limited": "Has pujat molts fitxers en poca estona. Torna-ho a provar més tard.",
+    "file_required": "Tria un fitxer per pujar."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -720,13 +721,15 @@
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",
-      "client_request_reply": "Resposta del client a una sol·licitud"
+      "client_request_reply": "Resposta del client a una sol·licitud",
+      "client_files": "Fitxers pujats pel client"
     },
     "unread": "sense llegir",
     "version_approved": "El client ha aprovat «{title}»",
     "version_changes_requested": "El client demana canvis a «{title}»",
     "client_request": "Sol·licitud nova del client: «{title}»",
-    "client_request_reply": "El client ha respost «{title}»"
+    "client_request_reply": "El client ha respost «{title}»",
+    "client_files": "El client ha pujat fitxers a «{title}»"
   },
   "palette": {
     "title": "Paleta d'ordres",
@@ -911,6 +914,46 @@
     "closed": {
       "resolved": "Resolta.",
       "discarded": "Descartada:"
+    }
+  },
+  "portalDocs": {
+    "title": "Documents del client",
+    "help": "Material que el teu equip aporta al projecte (briefings, logos, documents). L'equip el revisa; ho veuràs aquí.",
+    "file": "Fitxer",
+    "attach": "Adjunta un fitxer",
+    "upload": "Puja",
+    "uploaded": "S'ha pujat «{name}».",
+    "attachments": "Fitxers adjunts",
+    "allowed": "Fins a 50 MB. PDF, imatges (PNG, JPEG, GIF, WebP), documents de Word, Excel, PowerPoint o LibreOffice sense macros, i text (TXT, MD, CSV).",
+    "exifWarning": "Les fotos poden portar dades amagades (com la ubicació o el dispositiu) i Whitespring no les esborra: treu-les abans si cal.",
+    "empty": "Encara no heu pujat cap document.",
+    "withdraw": "Retira",
+    "withdrawConfirm": "Vols retirar «{name}»? Deixarà de veure's al portal.",
+    "review": {
+      "pending": "Pendent de revisió",
+      "reviewed": "Revisat per l'equip"
+    }
+  },
+  "clientDocs": {
+    "tab": "Documents del client",
+    "title": "Documents del client",
+    "showArchived": "Mostra els arxivats",
+    "help": "Fitxers que els usuaris del client han pujat des del portal. Es descarreguen sempre com a adjunt. Arxivar-ne un el treu del portal i el conserva.",
+    "empty": "El client no ha pujat cap document.",
+    "markReviewed": "Marca com a revisat",
+    "reviewedBy": "revisat per {name}",
+    "linkTask": "Enllaça a una tasca",
+    "review": {
+      "pending": "Pendent de revisió",
+      "reviewed": "Revisat"
+    },
+    "scan": {
+      "clean": "Analitzat",
+      "not_scanned": "No analitzat"
+    },
+    "scanHelp": {
+      "clean": "L'antivirus no hi ha trobat res en pujar-lo.",
+      "not_scanned": "No hi havia antivirus configurat quan es va pujar: només s'ha comprovat el tipus pel contingut."
     }
   }
 }

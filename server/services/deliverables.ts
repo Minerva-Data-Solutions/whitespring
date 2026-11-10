@@ -2,7 +2,7 @@
 // publishing and withdrawing a version needs the publish permission, is audited and never touches other versions.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { comments, deliverableVersions, deliverables, files, user, versionDecisions } from '../database/schema'
+import { clientDocuments, comments, deliverableVersions, deliverables, files, user, versionDecisions } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { mailClientsOnPublish } from './client-mail'
@@ -152,8 +152,16 @@ export async function internalFile(actor: Actor, fileId: string) {
   const db = getDb()
   const [f] = await db.select().from(files).where(eq(files.id, fileId))
   if (!f) notFound()
-  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId }).from(deliverableVersions).where(eq(deliverableVersions.id, f!.ownerId))
-  if (!v) notFound()
-  await visibleDeliverable(actor, v!.deliverableId).catch(() => notFound())
+  if (f!.ownerType === 'client_document') {
+    // A client's upload: whoever sees the project (archived ones included, they are kept).
+    const [d] = await db.select({ projectId: clientDocuments.projectId }).from(clientDocuments).where(eq(clientDocuments.id, f!.ownerId))
+    if (!d) notFound()
+    await requireVisibleProject(actor, d!.projectId).catch(() => notFound())
+  }
+  else {
+    const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId }).from(deliverableVersions).where(eq(deliverableVersions.id, f!.ownerId))
+    if (!v) notFound()
+    await visibleDeliverable(actor, v!.deliverableId).catch(() => notFound())
+  }
   return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
 }

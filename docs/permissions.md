@@ -124,6 +124,8 @@ Sol·licituds del client (v0.6.0): cada sol·licitud pertany a un projecte; la v
 
 Fitxers (v0.6.0): ningú pot pujar Office amb macros; els fitxers que pugen els clients segueixen una llista més estricta (sense ZIP genèric ni HTML com a text) i compten per a la quota del seu compte. Només l'admin canvia la quota general (Configuració) o la d'un client. Amb antivirus configurat, totes les pujades s'analitzen abans de desar-se.
 
+Documents del client (v0.6.0): un usuari client puja fitxers a un projecte que veu (no acabat) o a una sol·licitud oberta; els veuen tots els usuaris del compte que veuen el projecte, i només el qui l'ha pujat el pot retirar (s'arxiva). A dins, qui veu el projecte els baixa, els revisa, els enllaça a tasques o els arxiva; arxivar-los els treu del portal però es conserven. El portal mai mostra qui els ha revisat ni les tasques enllaçades.
+
 Correus al client (v0.5.0, només amb SMTP): quan es publica una actualització o una versió d'un lliurable, reben un avís les persones client amb accés actiu que veuen aquell projecte al portal (mateixa regla que el portal: compte, portal activat, àrea d'empresa, concessió). El correu només porta el nom del projecte, el títol publicat i l'enllaç al portal; mai el cos, la nota ni cap esborrany. El text de condicions d'ús i privacitat (`/legal`) és públic i el configura només l'admin.
 
 ## Feed de calendari

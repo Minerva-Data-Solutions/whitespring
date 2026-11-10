@@ -59,6 +59,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
         </div>
       </section>
       <PortalRequests :project-id="pid" :closed="p.closed" />
+      <PortalDocuments :project-id="pid" :closed="p.closed" />
       <section class="card bg-base-100 border border-base-300" aria-labelledby="h-up">
         <div class="card-body p-4 gap-3">
           <h2 id="h-up" class="card-title text-base">{{ t('portal.updates') }}</h2>

@@ -50,6 +50,13 @@ async function send() {
             </li>
             <li v-if="!r.comments.length" class="text-sm opacity-70">{{ t('portalRequests.noReplies') }}</li>
           </ul>
+          <div v-if="r.attachments.length" class="border-t border-base-300 pt-3">
+            <h3 class="text-sm font-medium">{{ t('portalDocs.attachments') }}</h3>
+            <ul class="text-sm">
+              <li v-for="a in r.attachments" :key="a.id"><a :href="`/api/v1/portal/client-documents/${a.id}/file`" class="link">{{ a.name }}</a> <span class="opacity-70">· {{ a.uploadedByName }} · {{ t(`portalDocs.review.${a.reviewStatus}`) }}</span></li>
+            </ul>
+          </div>
+          <PortalDocumentUpload v-if="r.canReply" :project-id="r.projectId" :request-id="r.id" @uploaded="refresh" />
           <form v-if="r.canReply" class="flex flex-col gap-2" @submit.prevent="send">
             <label class="form-control"><span class="label text-sm">{{ t('portalRequests.reply') }}</span>
               <textarea v-model="reply" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" />

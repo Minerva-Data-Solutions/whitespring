@@ -135,7 +135,7 @@ export const passwordResets = pgTable('password_resets', {
 })
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
-export const NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply'] as const
+export const NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files'] as const
 export const notifications = pgTable('notifications', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),

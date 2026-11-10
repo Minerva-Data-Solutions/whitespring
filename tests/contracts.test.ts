@@ -17,12 +17,14 @@ import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { getClientQuota, setClientQuota } from '../server/services/client-quota'
+import { archiveClientDocument, linkDocumentTask, listClientDocuments, reviewClientDocument, unlinkDocumentTask } from '../server/services/client-documents'
+import { Readable } from 'node:stream'
 import { commentOnRequest, createRequestForClient, createTaskFromRequest, getRequest, linkRequestTask, listRequests, setRequestStatus, unlinkRequestTask } from '../server/services/client-requests'
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalComment, portalComments, portalCreateRequest, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
 import { projectHoursSummary } from '../server/services/reports'
@@ -194,6 +196,14 @@ beforeAll(async () => {
   const reqRow = r('listRequests', await listRequests(admin, {})) as { id: string, version: number }[]
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
+  const doc = r('portalUploadDocument', await portalStoreDocument(clientUser, await portalBeginUpload(clientUser, project.id, null, PDF.length), Readable.from([PDF]), 'brief.pdf')) as { id: string }
+  r('portalDocuments', await portalDocuments(clientUser, project.id))
+  r('reviewClientDocument', await reviewClientDocument(admin, doc.id))
+  r('linkDocumentTask', await linkDocumentTask(admin, doc.id, rt.id))
+  r('listClientDocuments', await listClientDocuments(admin, project.id))
+  r('unlinkDocumentTask', await unlinkDocumentTask(admin, doc.id, rt.id))
+  r('portalWithdrawDocument', await portalWithdrawDocument(clientUser, doc.id))
+  r('archiveClientDocument', await archiveClientDocument(admin, doc.id, false))
 
   r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
   r('listOwnTokens', await listOwnTokens(admin))

@@ -134,6 +134,13 @@
       "when": 1794320083973,
       "tag": "0018_upload_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794321322982,
+      "tag": "0019_client_documents",
+      "breakpoints": true
     }
   ]
 }

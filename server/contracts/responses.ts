@@ -124,7 +124,7 @@ export const UserListItem = z.object({
   id: uid, name: z.string(), kind: z.enum(['person', 'agent']), email: n(z.string()).optional(), role: z.enum(['admin', 'member']).optional(), banned: n(z.boolean()).optional(),
   canViewFinance: n(z.boolean()).optional(), canPublish: n(z.boolean()).optional(), canEditOthersTime: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
-const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply'])
+const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files'])
 export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
@@ -162,6 +162,18 @@ export const PortalRequestItem = z.object({
 export const PortalRequestDetail = PortalRequestItem.extend({
   projectId: id, bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
   comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
+  attachments: z.array(z.lazy(() => PortalDocument)),
 }).meta({ id: 'PortalRequestDetail' })
 
 export const ClientQuota = z.object({ limitBytes: z.number().int(), usedBytes: z.number().int(), overridden: z.boolean().meta({ description: 'True when this client has its own quota' }) }).meta({ id: 'ClientQuota' })
+
+export const PortalDocument = z.object({
+  id, name: z.string(), size: z.number().int(), type: z.string(), uploadedByName: z.string(), createdAt: dt,
+  reviewStatus: z.enum(['pending', 'reviewed']).meta({ description: 'Pending until the team has looked at it' }), canWithdraw: z.boolean(),
+}).meta({ id: 'PortalDocument' })
+export const ClientDocument = z.object({
+  id, fileId: id.meta({ description: 'Download with GET /files/{fileId}' }), name: z.string(), size: z.number().int(), type: z.string(),
+  scanStatus: z.enum(['clean', 'not_scanned']), uploadedByName: z.string(), createdAt: dt, reviewStatus: z.enum(['pending', 'reviewed']),
+  reviewedByName: n(z.string()), reviewedAt: n(dt), archivedAt: n(dt), requestId: n(id), requestTitle: n(z.string()),
+  tasks: z.array(z.object({ id, title: z.string() })),
+}).meta({ id: 'ClientDocument' })

@@ -108,6 +108,20 @@ export async function notifyRequestEvent(requestId: string, kind: 'client_reques
   }
 }
 
+/**
+ * A client uploaded files: one notice per uploader, project and 10-minute window to the project owner (a batch of
+ * files is one notice). Only the project's name.
+ */
+export async function notifyClientFiles(projectId: string, uploaderId: string, now = new Date()) {
+  const db = getDb()
+  const [p] = await db.select({ name: projects.name, ownerId: projects.ownerId }).from(projects).where(eq(projects.id, projectId))
+  if (!p) return
+  const to = await recipient(p.ownerId)
+  if (!to || !(await sees(() => requireVisibleProject(to, projectId)))) return
+  const bucket = Math.floor(now.getTime() / 600_000)
+  await notify(db, { userId: p.ownerId, kind: 'client_files', title: p.name, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}`, dedupeKey: `files:${projectId}:${uploaderId}:${bucket}` })
+}
+
 /** Daily digest of open tasks assigned to each person due within 7 days (overdue included). Idempotent per local day. */
 export async function runDueDigest(now = new Date()) {
   const db = getDb()

@@ -85,7 +85,7 @@ export const files = pgTable('files', {
   mimeType: text('mime_type').notNull(),
   sizeBytes: integer('size_bytes').notNull(),
   sha256: char('sha256', { length: 64 }).notNull(),
-  ownerType: text('owner_type', { enum: ['deliverable_version'] }).notNull(),
+  ownerType: text('owner_type', { enum: ['deliverable_version', 'client_document'] }).notNull(),
   /** Antivirus verdict at upload (portal-client 03): `clean` when clamd was configured, else `not_scanned`. Infected files are never stored. */
   /** Set for files uploaded by a client user: counts towards that client account's quota. */
   clientAccountId: uuid('client_account_id').references(() => clientAccounts.id),
@@ -171,3 +171,33 @@ export const clientRequestTasks = pgTable('client_request_tasks', {
   createdBy: text('created_by').notNull().references(() => user.id),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.requestId, t.taskId] })])
+
+/**
+ * A file a client user brought to one of their projects (v0.6.0, portal-client 03): in «Documents del client» or
+ * attached to a request. Born pending review; the team marks it reviewed, links it to tasks or archives it (it then
+ * leaves the portal and is kept). The client may withdraw their own (archived too: archive before delete).
+ */
+export const clientDocuments = pgTable('client_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  requestId: uuid('request_id').references(() => clientRequests.id),
+  uploadedBy: text('uploaded_by').notNull().references(() => user.id),
+  reviewStatus: text('review_status', { enum: ['pending', 'reviewed'] }).notNull().default('pending'),
+  reviewedBy: text('reviewed_by').references(() => user.id),
+  reviewedAt: ts('reviewed_at'),
+  archivedAt: ts('archived_at'),
+  archivedBy: text('archived_by').references(() => user.id),
+  ...stamps(),
+}, t => [
+  index('client_documents_project').on(t.projectId, t.createdAt),
+  index('client_documents_request').on(t.requestId),
+  check('client_documents_review', sql`${t.reviewStatus} in ('pending', 'reviewed')`),
+  check('client_documents_reviewed_has_author', sql`${t.reviewStatus} = 'pending' or (${t.reviewedBy} is not null and ${t.reviewedAt} is not null)`),
+])
+
+export const clientDocumentTasks = pgTable('client_document_tasks', {
+  documentId: uuid('document_id').notNull().references(() => clientDocuments.id),
+  taskId: uuid('task_id').notNull().references(() => tasks.id),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.documentId, t.taskId] })])

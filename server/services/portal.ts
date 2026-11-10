@@ -3,13 +3,15 @@
 // client may not see answers the same 404 as something that does not exist.
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccess, clientProjectAccess, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
+import { clientAccess, clientDocuments, clientProjectAccess, clientRequests, comments, deliverableVersions, deliverables, files, milestones, projectUpdates, projects, user, versionDecisions, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
-import { filePath } from './files'
+import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type StoredFile } from './files'
+import { assertCanUpload, reserveQuota } from './client-quota'
+import type { Readable } from 'node:stream'
 import { onceByKey } from './idempotency'
-import { notifyClientComment, notifyRequestEvent, notifyVersionDecision } from './notifications'
+import { notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision } from './notifications'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -239,8 +241,9 @@ export async function portalRequest(actor: Actor, id: string) {
     .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, id), eq(comments.audience, 'client')))
     .orderBy(asc(comments.createdAt), asc(comments.id))
   const { body, ...rest } = r!
+  const attachments = (await documentsOf(actor, { requestId: id })).map(({ requestId: _r, ...d }) => d)
   return {
-    ...rest, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed,
+    ...rest, bodyHtml: renderMarkdown(body), canReply: (r!.status === 'new' || r!.status === 'in_progress') && !proj?.closed, attachments,
     comments: thread.map(c => ({ id: c.id, authorName: c.authorName, fromTeam: c.authorRole !== 'client', bodyHtml: renderMarkdown(c.body), createdAt: c.createdAt })),
   }
 }
@@ -272,4 +275,96 @@ export async function portalReplyRequest(actor: Actor, id: string, input: { body
   })
   await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`)
   return c
+}
+
+// ---- client documents (portal-client 03) --------------------------------------------------------------------------
+
+export interface UploadContext { projectId: string, requestId: string | null, clientAccountId: string }
+
+/**
+ * Everything that can be checked before reading an upload's body: access, an open project (and an open request of
+ * that project when attaching), the account's quota against the declared size, the user's hourly rate and disk space.
+ */
+export async function portalBeginUpload(actor: Actor, projectId: string, requestId: string | null, declaredBytes: number): Promise<UploadContext> {
+  const a = await grantOf(actor)
+  await visibleProjectOr404(a, projectId)
+  await requireOpenProject(projectId)
+  if (requestId) {
+    const [r] = await getDb().select({ projectId: clientRequests.projectId, status: clientRequests.status }).from(clientRequests).where(eq(clientRequests.id, requestId))
+    if (!r || r.projectId !== projectId) notFound()
+    if (r!.status === 'resolved' || r!.status === 'discarded') fail(409, 'request_closed')
+  }
+  await assertCanUpload(actor, a.clientAccountId, Math.min(declaredBytes, MAX_FILE_BYTES))
+  await assertDiskSpace()
+  return { projectId, requestId, clientAccountId: a.clientAccountId }
+}
+
+/** Stream the file (strict client policy, antivirus if configured), then record it within the quota, atomically. */
+export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stream: Readable, filename: string) {
+  const stored: StoredFile = await storeStream(stream, filename, MAX_FILE_BYTES, { policy: 'client', actor })
+  try {
+    const doc = await getDb().transaction(async (tx) => {
+      await reserveQuota(tx, ctx.clientAccountId, stored.sizeBytes)
+      const [d] = await tx.insert(clientDocuments).values({ projectId: ctx.projectId, requestId: ctx.requestId, uploadedBy: actor.userId })
+        .returning({ id: clientDocuments.id, createdAt: clientDocuments.createdAt })
+      await tx.insert(files).values({ ...stored, ownerType: 'client_document', ownerId: d!.id, createdBy: actor.userId, clientAccountId: ctx.clientAccountId })
+      if (ctx.requestId) await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, ctx.requestId))
+      await audit(tx, actor, 'client_document.upload', 'client_document', d!.id, { projectId: ctx.projectId, requestId: ctx.requestId, type: stored.mimeType, size: stored.sizeBytes, scan: stored.scanStatus })
+      return d!
+    })
+    await notifyClientFiles(ctx.projectId, actor.userId)
+    return { id: doc.id, name: stored.originalName, size: stored.sizeBytes, type: stored.mimeType, reviewStatus: 'pending' as const, createdAt: doc.createdAt }
+  }
+  catch (err) {
+    await discard(stored.storageKey)
+    throw err
+  }
+}
+
+/** Live (not archived) documents of a project or a request, as the client sees them. */
+async function documentsOf(actor: Actor, where: { projectId?: string, requestId?: string }) {
+  const rows = await getDb().select({
+    id: clientDocuments.id, name: files.originalName, size: files.sizeBytes, type: files.mimeType, uploadedBy: clientDocuments.uploadedBy,
+    uploadedByName: user.name, createdAt: clientDocuments.createdAt, reviewStatus: clientDocuments.reviewStatus, requestId: clientDocuments.requestId,
+    closed: isClosed,
+  }).from(clientDocuments).innerJoin(files, and(eq(files.ownerType, 'client_document'), eq(files.ownerId, clientDocuments.id)))
+    .innerJoin(user, eq(user.id, clientDocuments.uploadedBy)).innerJoin(projects, eq(projects.id, clientDocuments.projectId))
+    .where(and(isNull(clientDocuments.archivedAt), where.projectId ? eq(clientDocuments.projectId, where.projectId) : undefined, where.requestId ? eq(clientDocuments.requestId, where.requestId) : undefined))
+    .orderBy(desc(clientDocuments.createdAt))
+  return rows.map(({ uploadedBy, closed, ...d }) => ({ ...d, canWithdraw: uploadedBy === actor.userId && !closed }))
+}
+
+export async function portalDocuments(actor: Actor, projectId: string) {
+  const a = await grantOf(actor)
+  await visibleProjectOr404(a, projectId)
+  return (await documentsOf(actor, { projectId })).map(({ requestId: _r, ...d }) => d)
+}
+
+async function liveDocument(a: typeof clientAccess.$inferSelect, id: string) {
+  const [d] = await getDb().select({ projectId: clientDocuments.projectId, uploadedBy: clientDocuments.uploadedBy }).from(clientDocuments)
+    .where(and(eq(clientDocuments.id, id), isNull(clientDocuments.archivedAt)))
+  if (!d) notFound()
+  await visibleProjectOr404(a, d!.projectId)
+  return d!
+}
+
+export async function portalDocumentFile(actor: Actor, id: string) {
+  const a = await grantOf(actor)
+  await liveDocument(a, id)
+  const [f] = await getDb().select().from(files).where(and(eq(files.ownerType, 'client_document'), eq(files.ownerId, id)))
+  if (!f) notFound()
+  return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
+}
+
+/** The uploader withdraws their own document: it leaves the portal and is kept (archived), audited. */
+export async function portalWithdrawDocument(actor: Actor, id: string) {
+  const a = await grantOf(actor)
+  const d = await liveDocument(a, id)
+  if (d.uploadedBy !== actor.userId) notFound()
+  await requireOpenProject(d.projectId)
+  await getDb().transaction(async (tx) => {
+    await tx.update(clientDocuments).set({ archivedAt: new Date(), archivedBy: actor.userId, updatedAt: new Date() }).where(eq(clientDocuments.id, id))
+    await audit(tx, actor, 'client_document.withdraw', 'client_document', id, { projectId: d.projectId })
+  })
+  return { ok: true as const }
 }
