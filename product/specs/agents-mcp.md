@@ -23,6 +23,10 @@ INICIAL fixades aquí:
 - `Origin` present i diferent de l'origen d'`APP_URL` → 403 (requisit de l'especificació MCP).
 - Comptador de límits: taula `api_rate_windows (token_id, window_start, kind, count)` amb `UPSERT` atòmic; es netegen finestres de més d'una hora en passar.
 
+### Fixades en implementar (2026-11-10)
+
+- OR-2: els esquemes de resposta viuen a `server/contracts/responses.ts` i descriuen el JSON tal com viatja (instants ISO, dates civils, imports com a text). Els camps que depenen de permisos són opcionals (imports, motius, dades d'admin a `/users`). `openapi.json` i `exports/data.json` queden oberts a propòsit (documents autodescrits). `tests/contracts.test.ts` crida el servei de cada ruta JSON i falla si el resultat no encaixa o porta camps no documentats; ja ha trobat dos errors del contracte anterior (`/settings` amb `id` numèric i `/tasks/bulk`, que retorna `{id, title}`).
+
 ## User stories & flows
 
 1. **Connectar Codex.** Configuració → API → crea un token → secció «Connecta un model» mostra el bloc per a `~/.codex/config.toml` (`url`, `bearer_token_env_var`) i per a Claude Code (`claude mcp add --transport http … --header`), amb l'URL de la instal·lació.
@@ -95,7 +99,7 @@ Errors nous: `rate_limited` (429; ja existeix el codi per a invitacions).
 - **Deps:** none
 - **Done means:** l'OpenAPI descriu els camps de totes les respostes JSON principals i una prova falla si un servei retorna una forma que no hi encaixa.
 - **Checklist:**
-  - [ ] M4
+  - [x] M4
 
 ### OR-3 — Servidor MCP
 

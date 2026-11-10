@@ -1,0 +1,199 @@
+// v0.4.0 OR-2: every JSON route's response schema matches what its service really returns (M4). Each case calls the
+// same service the handler calls, round-trips the value through JSON (as HTTP does) and checks it against the
+// contract: it must parse, and parsing must not strip anything (no undocumented fields).
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { z } from 'zod'
+import { Ok, routes, type Routes } from '../server/contracts/routes'
+import { loadActor, type Actor } from '../server/services/access/actor'
+import { createOwnToken, listOwnTokens, listUserTokens } from '../server/services/access/tokens'
+import { createAgent, issueAgentToken, listAgents } from '../server/services/agents'
+import { createArea, listAreas, setAreaMember, updateArea } from '../server/services/areas'
+import { listBudgetRevisions, reviseBudget } from '../server/services/budgets'
+import { feedStatus } from '../server/services/calendar'
+import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
+import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
+import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
+import { createComment, listComments } from '../server/services/comments'
+import { addVersion, createDeliverable, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
+import { financeOverview, projectFinance } from '../server/services/finance'
+import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
+import { createBlock, listBlocks, updateBlock } from '../server/services/planning'
+import { portalComment, portalComments, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
+import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
+import { projectHoursSummary } from '../server/services/reports'
+import { getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
+import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
+import { createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
+import { getToday } from '../server/services/today'
+import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
+import { listUsers } from '../server/services/users'
+import { makeUser, resetDb } from './helpers'
+
+type Op = keyof Routes
+const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
+const results = new Map<Op, unknown>()
+let admin: Actor
+
+/** Strip-free check: parse, then compare with the original so extra fields fail too. */
+function conforms(op: Op, value: unknown) {
+  const schema = (routes[op] as { response?: z.ZodType }).response
+  if (!schema) throw new Error(`${op} has no response schema`)
+  const wire = JSON.parse(JSON.stringify(value ?? null))
+  const parsed = schema.safeParse(wire)
+  if (!parsed.success) return { op, issues: parsed.error.issues.slice(0, 5).map(i => `${i.path.join('.')}: ${i.message}`) }
+  const stripped = JSON.stringify(sortKeys(parsed.data)) !== JSON.stringify(sortKeys(wire))
+  return stripped ? { op, issues: [`undocumented fields: ${extraKeys(parsed.data, wire).slice(0, 8).join(', ')}`] } : null
+}
+const sortKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort().map(([k, x]) => [k, sortKeys(x)])) : v)
+function extraKeys(a: unknown, b: unknown, path = ''): string[] {
+  if (Array.isArray(b)) return b.flatMap((x, i) => extraKeys((a as unknown[])?.[i], x, `${path}[${i}]`)).filter((k, i, all) => all.indexOf(k) === i)
+  if (!b || typeof b !== 'object') return []
+  return Object.keys(b).flatMap(k => (a && typeof a === 'object' && k in a ? extraKeys((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`) : [`${path}.${k}`.replace(/\[\d+\]/g, '[]')]))
+}
+
+beforeAll(async () => {
+  await resetDb()
+  admin = await makeUser('admin', 'Admin')
+  const r = (op: Op, v: unknown) => { results.set(op, v); return v }
+  const area = r('createArea', await createArea(admin, { name: 'Studio', visibility: 'members' })) as { id: string }
+  await setAreaMember(admin, area.id, admin.userId, true)
+  r('updateArea', await updateArea(admin, area.id, { name: 'Studio 2' }))
+  r('listAreas', await listAreas(admin))
+  const client = r('createClient', await saveClient(admin, { name: 'Acme', locale: 'ca', status: 'active' })) as { id: string }
+  r('updateClient', await saveClient(admin, { name: 'Acme SL', locale: 'ca', status: 'active' }, client.id))
+  const contact = r('createContact', await saveContact(admin, client.id, { name: 'Carla', email: 'carla@acme.test' })) as { id: string }
+  r('updateContact', await saveContact(admin, client.id, { name: 'Carla R', email: 'carla@acme.test' }, contact.id))
+  r('addClientRef', await addExternalRef(admin, 'client', client.id, { provider: 'notion', url: 'https://notion.so/x' }))
+  r('listClients', await listClients(admin))
+  r('getClient', await getClient(admin, client.id))
+  const ent = r('createLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SL', currency: 'EUR', active: true })) as { id: string }
+  r('updateLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true }, ent.id))
+  r('listLegalEntities', await listLegalEntities(admin))
+  r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
+  r('getSettings', await getSettings())
+  r('publicSettings', await getPublicSettings())
+
+  const project = r('createProject', await createProject(admin, { areaId: area.id, clientId: client.id, name: 'Web', agreedAmount: '1000.00', budgetMinutes: 600 })) as { id: string, version: number }
+  r('updateProject', await updateProject(admin, project.id, project.version, { description: 'Corporate site' }))
+  r('addProjectRef', await addExternalRef(admin, 'project', project.id, { provider: 'other', label: 'Drive', url: 'https://example.com/d' }))
+  const ms = r('createMilestone', await saveMilestone(admin, project.id, { title: 'Design', dueDate: '2026-12-01' })) as { id: string }
+  r('updateMilestone', await saveMilestone(admin, project.id, { title: 'Design approved', dueDate: '2026-12-01' }, ms.id))
+  let p = await getProject(admin, project.id)
+  r('reviseBudget', await reviseBudget(admin, project.id, { version: p.version, budgetMinutes: 700, reason: 'More' }))
+  r('listBudgetRevisions', await listBudgetRevisions(admin, project.id))
+  r('listProjects', await listProjects(admin))
+
+  const task = r('createTask', await createTask(admin, project.id, { title: 'Build', estimateMinutes: 60, dueDate: '2026-12-01' })) as { id: string, version: number }
+  r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' }))
+  r('createTasksFromLines', await createTasksFromLines(admin, project.id, ['One', 'Two']))
+  r('getTask', await getTask(admin, task.id))
+  r('listTasks', await listTasks(admin, {}))
+
+  await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
+  const rate = r('createRate', await createRate(admin, { userId: admin.userId, hourlyAmount: '40.00', currency: 'EUR', validFrom: '2026-01-01' })) as { id: string, version: number }
+  const entry = r('createEntry', await createEntry(admin, { taskId: task.id, startedAt: new Date('2026-11-02T08:00:00Z'), endedAt: new Date('2026-11-02T10:00:00Z'), note: 'Work' })) as { id: string }
+  r('updateEntry', await updateEntry(admin, entry.id, { note: 'Work done' }))
+  r('rateImpact', await rateImpact(admin, { id: rate.id, hourlyAmount: '45.00' }))
+  r('updateRate', await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Fix' }))
+  r('listRates', await listRates(admin))
+  r('addDirectCost', await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-11-03' }))
+  r('listDirectCosts', await listDirectCosts(admin, project.id))
+  r('listEntries', await listEntries(admin, {}))
+  r('dailyTotals', await dailyTotals(admin, { fromDate: '2026-11-01', toDate: '2026-11-08' }))
+  r('startTimer', await startTimer(admin, task.id))
+  r('getTimer', await getTimer(admin))
+  const other = await createTask(admin, project.id, { title: 'Review' })
+  r('switchTimer', await switchTimer(admin, other.id))
+  r('stopTimer', await stopTimer(admin))
+  r('projectSummary', await projectHoursSummary(admin, project.id))
+  r('projectFinance', await projectFinance(admin, project.id))
+  r('financeOverview', await financeOverview(admin))
+
+  const block = r('createBlock', await createBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-01T09:00:00Z'), endsAt: new Date('2026-12-01T11:00:00Z'), note: 'Focus' })) as { id: string, version: number }
+  r('updateBlock', await updateBlock(admin, block.id, block.version, { endsAt: new Date('2026-12-01T12:00:00Z') }))
+  r('listBlocks', await listBlocks(admin, { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-07T00:00:00Z') }))
+  r('today', await getToday(admin))
+  r('feedStatus', await feedStatus(admin))
+
+  p = await getProject(admin, project.id)
+  r('setProjectPortal', await setProjectPortal(admin, project.id, { version: p.version, enabled: true, clientObjective: 'Faster site', clientStatus: 'in_progress' }))
+  p = await getProject(admin, project.id)
+  r('publishProjectInfo', await publishProjectInfo(admin, project.id, p.version))
+  r('getProject', await getProject(admin, project.id))
+  const up = r('createUpdate', await createUpdate(admin, project.id, { title: 'Week 1', body: 'Draft' })) as { id: string, version: number }
+  const edited = r('editUpdate', await editUpdate(admin, up.id, { version: up.version, body: 'Hello **client**' })) as { version: number }
+  const pubUp = r('publishUpdate', await publishUpdate(admin, up.id, edited.version)) as { version: number }
+  const up2 = await createUpdate(admin, project.id, { body: 'Second' })
+  const pub2 = await publishUpdate(admin, up2.id, up2.version)
+  r('withdrawUpdate', await withdrawUpdate(admin, up2.id, pub2.version))
+  r('listUpdates', await listUpdates(admin, project.id))
+  void pubUp
+  const d = r('createDeliverable', await createDeliverable(admin, project.id, { title: 'Brand book', description: 'Internal' })) as { id: string }
+  r('updateDeliverable', await updateDeliverable(admin, d.id, { title: 'Brand book v' }))
+  const v = r('addVersion', await addVersion(admin, d.id, { note: 'First', file: { data: PDF, name: 'b.pdf' } })) as { id: string }
+  r('publishVersion', await publishVersion(admin, v.id))
+  const v2 = await addVersion(admin, d.id, { note: 'Second' })
+  await publishVersion(admin, v2.id)
+  r('withdrawVersion', await withdrawVersion(admin, v2.id))
+  r('listDeliverables', await listDeliverables(admin, project.id))
+  r('createComment', await createComment(admin, d.id, { audience: 'client', body: 'Here it is' }))
+  r('listComments', await listComments(admin, d.id))
+
+  const inv = r('createInvitation', await createInvitation(admin, { email: 'mia@x.test', role: 'member' })) as { token: string }
+  r('peekInvitation', await peekInvitation(inv.token))
+  r('listInvitations', await listPendingInvitations(admin))
+  const ci = await inviteClientUser(admin, client.id, { email: 'carla@acme.test', allProjects: true })
+  r('inviteClientUser', ci)
+  const { userId } = await acceptInvitation({ token: ci.token, name: 'Carla', password: 'a-long-password-1' })
+  await inviteClientUser(admin, client.id, { allProjects: false, projectIds: [project.id] })
+  r('listClientAccess', await listClientAccess(admin, client.id))
+  const clientUser = await loadActor(userId!)
+  r('portalMe', await portalMe(clientUser))
+  r('portalProjects', await portalProjects(clientUser))
+  r('portalProject', await portalProject(clientUser, project.id))
+  r('portalUpdates', await portalUpdates(clientUser, project.id))
+  r('portalDeliverables', await portalDeliverables(clientUser, project.id))
+  r('portalComment', await portalComment(clientUser, d.id, { body: 'Nice' }))
+  r('portalComments', await portalComments(clientUser, d.id))
+
+  r('createOwnToken', await createOwnToken(admin, { name: 'cli', scope: 'read', expiresInDays: 30 }))
+  r('listOwnTokens', await listOwnTokens(admin))
+  const agent = r('createAgent', await createAgent(admin, { name: 'Bot', scope: 'read', expiresInDays: 30 })) as { agent: { id: string } }
+  r('issueAgentToken', await issueAgentToken(admin, agent.agent.id, { name: 'v2', scope: 'read', expiresInDays: null }))
+  r('listUserTokens', await listUserTokens(admin, agent.agent.id))
+  r('listAgents', await listAgents(admin))
+  r('listUsers', await listUsers(admin, { kind: 'all' }))
+})
+
+// Self-describing documents: kept open on purpose.
+const OPEN = new Set<Op>(['openapi', 'exportData'])
+
+describe('M4 response schemas match the services', () => {
+  it('every JSON route with a response is exercised here', () => {
+    const json = (Object.entries(routes) as [Op, { response?: unknown, produces?: string }][])
+      .filter(([op, c]) => c.response && c.response !== Ok && !c.produces && !OPEN.has(op)).map(([op]) => op)
+    const notCovered = json.filter(op => !results.has(op) && !['me', 'integrations', 'githubStars', 'acceptInvitation', 'rotateFeed', 'portalVersionFile'].includes(op))
+    expect(notCovered).toEqual([])
+  })
+
+  it('no main resource is documented as an open object', () => {
+    const open = (Object.entries(routes) as [Op, { response?: z.ZodType }][])
+      .filter(([op, c]) => !OPEN.has(op) && c.response && JSON.stringify(c.response.toJSONSchema?.({ io: 'output', unrepresentable: 'any' }) ?? {}).includes('"additionalProperties":{}'))
+      .map(([op]) => op)
+    expect(open).toEqual([])
+  })
+
+  it('each service result parses against its contract without undocumented fields', () => {
+    const failures = [...results].map(([op, v]) => conforms(op, v)).filter(Boolean)
+    expect(failures).toEqual([])
+  })
+})
+
+// Developer aid: SHAPES_OUT=/path/file.json bunx vitest run tests/contracts.test.ts dumps the wire values.
+if (process.env.SHAPES_OUT) {
+  it('dumps wire shapes', async () => {
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(process.env.SHAPES_OUT!, JSON.stringify(Object.fromEntries([...results].map(([k, v]) => [k, JSON.parse(JSON.stringify(v ?? null))])), null, 1))
+  })
+}

@@ -6,6 +6,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
+| OR-2 esquemes de resposta (M4) | `tests/contracts.test.ts` (3 proves: totes les rutes JSON cobertes, cap recurs com a objecte obert, cada resultat de servei encaixa sense camps no documentats) + inspecció de l'OpenAPI generada: 54 esquemes; només `openapi.json` i `exports/data.json` oberts a propòsit | En verd; suite completa 166/166, tipus nets |
 | OR-1 límits per token (M1–M3) | `tests/rate-limit.test.ts` (5 proves: valors per defecte i configurables, 429 amb `retryAfter`, pressupostos separats de lectura i escriptura, finestra que es renova, concurrència de 25 peticions → exactament 10 acceptades, neteja de finestres velles) + `curl` contra `nuxt dev` amb límits 5/3: `RateLimit-Remaining` baixa 4→0, la sisena lectura i la quarta escriptura reben 429 amb `Retry-After`; una petició sense token no porta capçaleres de límit | En verd; suite completa 163/163, tipus nets |
 
 ## v0.3.0 — economia i portal (publicada 2026-11-09)

@@ -54,7 +54,9 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - Cada ruta de `/api/v1` té **un contracte** a `server/contracts/routes.ts` (mètode, ruta, auth, esquemes Zod, errors) i el handler és `defineApi(routes.X, …)`. Una prova falla si un fitxer de `server/api/v1` no té contracte. L'OpenAPI pública (`/api/v1/openapi.json`, `/api/docs`) surt dels mateixos contractes.
 - Autenticació: sessió de navegador **o** `Authorization: Bearer ws_…` (tokens personals i d'agent, `api_tokens`). `auth: 'session'` al contracte = ruta d'administració que cap token pot fer servir (`server/contracts/authorize.ts`); un token `read` només fa GET.
 - Agents: `user.kind = 'agent'`. Si una ruta nova crea propietat d'una persona (propietari, hores, blocs), passa `personOnly` a `requireInternalUser` o `requirePerson(actor)`.
-- Pendent (v0.4.0, mapa agents-mcp): esquemes de resposta detallats, límits de peticions per token i servidor MCP a `/mcp`.
+- Respostes: cada ruta JSON té esquema a `server/contracts/responses.ts`; `tests/contracts.test.ts` falla si un servei retorna una forma que no hi encaixa o camps no documentats. Si canvies el que retorna un servei, actualitza l'esquema.
+- Límits per token (v0.4.0): `server/services/access/rate-limit.ts`, aplicat a `defineApi`.
+- Pendent (v0.4.0, mapa agents-mcp): servidor MCP a `/mcp`.
 
 ## Stack
 
