@@ -1,8 +1,8 @@
 # Changelog — v0.5.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (construïda; pendent de publicar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-10).
 
-## [Unreleased]
+## [0.5.0] — 2026-11-10
 
 ### Added
 
@@ -24,6 +24,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 
 - Docs i verificació (OR-9): criteris A01–A20 revisats amb l'evidència de la v0.5.0, decisions d'implementació a `docs/decisions.md`, guia d'actualització a `docs/deployment.md` (migracions 0011–0015, cos de petició de 50 MB, `X-Forwarded-For`) i ordres de proves e2e a README i AGENTS.
 
+### Security
+
+- Restabliment de contrasenya d'un sol ús (1 h) amb la mateixa resposta per a qualsevol adreça i límit d'intents; les sessions es tanquen en canviar-la.
+- Els avisos i els correus mai copien contingut (comentaris, cossos, notes); el portal continua sense hores ni imports.
+- Les pujades es comproven abans de llegir el cos i no queden a memòria; el text d'ús es renderitza sense HTML cru ni enllaços `javascript:`.
+
 ### Migrations
 
 - 0011 bústia de sortida i restabliments · 0012 avisos · 0013 projectes per hores · 0014 claus d'importació · 0015 text d'ús i privacitat. Totes additives: cap dada existent canvia.
+
+### Notes
+
+- Dependències noves: `nodemailer` 10.2.1 (MIT-0), `busboy` 1.6.0 (MIT); només per a proves, `@playwright/test` 1.65.0 (Apache-2.0) i `@axe-core/playwright` 4.14.0 (MPL-2.0, excepció confirmada).
+- Obrir el portal al client pilot és una decisió explícita del propietari; aquesta versió no l'obre.
+- El correu necessita les variables `SMTP_*`; sense elles, tot funciona com abans i els enllaços es comparteixen a mà.

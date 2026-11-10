@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.5.0 — ús diari i pilot (en curs)
+## v0.5.0 — ús diari i pilot (publicada 2026-11-10)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
