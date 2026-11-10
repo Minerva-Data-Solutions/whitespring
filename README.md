@@ -3,7 +3,7 @@
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.6.0 (released 2026-11-10)** — client portal: clients approve or request changes on deliverable versions, open requests and talk to the team, and upload documents (strict types, quotas, optional ClamAV antivirus), with portal notices and per-kind email; on top of v0.5 daily use (email and resets, notifications, shortcuts and ⌘K search, planning, hourly projects, CSV import, accessibility suite), the MCP server, API tokens and agents, operating economics and the published follow-up of earlier releases.
+> Status: **v0.7.0 (released 2026-11-10)** — active agents: agents propose what reaches the client or touches amounts and a person approves it, people talk to agents in private conversations with an inbox the agent reads, Claude and Codex connect over MCP with the person's own account (optional OAuth), and four curated tools with prompts (weekly summary, client update, next task, plan the week); on top of the v0.6 client portal, v0.5 daily use, the MCP server, API tokens and agents, operating economics and the published follow-up of earlier releases. Whitespring never calls a model.
 > Licence: [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)).
 
 ## Quick start (Docker Compose)
@@ -39,8 +39,11 @@ permissions and audit trail.
 ### MCP (Codex, Claude Code and other model clients)
 
 `https://your-host/mcp` is an MCP server (Streamable HTTP) with one tool per API route, grouped by area
-(`?toolsets=Projects,Tasks,Planning,Time` is the default; `?toolsets=all` exposes every group). It authenticates with the
-same API tokens and runs every call through the API, so permissions, limits and the audit trail are identical.
+(default: Projects, Tasks, Planning, Time, Proposals, Conversations and Assist; `?toolsets=all` exposes every group), plus
+four prompts (weekly summary, client update, next task, plan the week). It authenticates with the same API tokens — or,
+with `MCP_OAUTH=on`, through OAuth with the person's own account — and runs every call through the API, so
+permissions, limits and the audit trail are identical. Models never publish or touch amounts directly: they propose it
+and a person approves (see [docs/integrations.md](docs/integrations.md), in Catalan).
 
 ```toml
 # ~/.codex/config.toml
@@ -53,7 +56,9 @@ bearer_token_env_var = "WHITESPRING_TOKEN"
 claude mcp add --transport http whitespring "https://your-host/mcp" --header "Authorization: Bearer $WHITESPRING_TOKEN"
 ```
 
-Tools with effects accept `dryRun: true`. Settings → API shows these snippets with your installation's URL.
+With OAuth on, drop the header (Claude Code: then run `/mcp`; Codex: `codex mcp login whitespring`); claude.ai and
+Claude Desktop connect as a custom connector to a public HTTPS install. Tools with effects accept `dryRun: true`.
+Settings → API shows these snippets with your installation's URL.
 
 A token never has more permissions than its owner, cannot manage tokens, people or settings, and stops working when
 revoked or when its owner is deactivated. Each token may make 600 reads and 120 writes per minute (configurable); a 429
@@ -67,7 +72,7 @@ Requirements: Bun 1.4+, Docker. Node 22/24/26 for running the built server.
 
 ```bash
 bun install
-bun run test:db:up             # throwaway Postgres on 127.0.0.1:54329
+bun run test:db:up             # throwaway Postgres on 127.0.0.1:54329 (tests ignore DATABASE_URL; override with TEST_DATABASE_URL)
 DATABASE_URL=postgres://whitespring:whitespring@localhost:54329/whitespring bun run db:migrate
 bun run dev                    # reads .env (DATABASE_URL, APP_URL, BETTER_AUTH_SECRET)
 bun run test                   # integration tests against the throwaway Postgres
