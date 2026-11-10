@@ -93,6 +93,14 @@ export const apiTokens = pgTable('api_tokens', {
   ...stamps(),
 }, (t) => [index('api_tokens_user').on(t.userId)])
 
+// Per-token request counters (v0.4.0, agents-mcp ticket 05): one fixed one-minute window per token and kind.
+export const apiRateWindows = pgTable('api_rate_windows', {
+  tokenId: uuid('token_id').notNull().references(() => apiTokens.id, { onDelete: 'cascade' }),
+  windowStart: ts('window_start').notNull(),
+  kind: text('kind', { enum: ['read', 'write'] }).notNull(),
+  count: integer('count').notNull(),
+}, t => [primaryKey({ columns: [t.tokenId, t.windowStart, t.kind] })])
+
 export const auditEvents = pgTable('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   actorId: text('actor_id').references(() => user.id),

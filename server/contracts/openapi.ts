@@ -19,7 +19,7 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 function operation(name: string, c: Contract): ZodOpenApiOperationObject {
   const codes = [
     ...(c.body || c.query || c.params ? ['validation_error'] : []),
-    ...(c.auth === 'public' ? [] : ['unauthenticated', 'invalid_token']),
+    ...(c.auth === 'public' ? [] : ['unauthenticated', 'invalid_token', 'rate_limited']),
     ...(c.auth === 'session' ? ['token_not_allowed'] : []),
     ...(c.method !== 'get' && c.auth !== 'public' ? ['insufficient_scope', 'csrf'] : []),
     ...(c.adminOnly ? ['forbidden'] : []),
@@ -50,7 +50,7 @@ function operation(name: string, c: Contract): ZodOpenApiOperationObject {
     responses: {
       '200': success,
       '400': errorResponse('Invalid input or domain rule (see `data.code`)'),
-      ...(c.auth === 'public' ? {} : { '401': errorResponse('Missing, expired or revoked credentials') }),
+      ...(c.auth === 'public' ? {} : { '401': errorResponse('Missing, expired or revoked credentials'), '429': errorResponse('Per-token limit reached (default 600 reads / 120 writes per minute). See Retry-After and RateLimit-* headers.') }),
       '403': errorResponse('Not allowed (permission, token scope or session-only route)'),
       '404': errorResponse('Not found or not visible to the actor (never 403 for hidden resources)'),
       '409': errorResponse('Conflict: stale `version`, overlap or idempotency key reuse'),
@@ -76,6 +76,7 @@ export function openApiDocument(appUrl: string) {
         'Operations API of a Whitespring installation. The web UI is one more client of this API.',
         'Authenticate with `Authorization: Bearer ws_…` (create a token in Settings → API) or a browser session.',
         'A token never has more permissions than its owner; `read` tokens may only use GET.',
+        'Each token may make 600 reads and 120 writes per minute by default; responses carry RateLimit-Limit/Remaining/Reset and a 429 `rate_limited` carries Retry-After.',
         'Errors carry a stable `data.code`. Instants are ISO 8601 UTC, civil dates `YYYY-MM-DD`, money is a decimal string.',
         'Hidden resources answer 404, never 403. Mutations on versioned resources take `version` and answer 409 `stale`.',
       ].join('\n\n'),

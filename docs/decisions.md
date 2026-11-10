@@ -32,6 +32,16 @@ C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-dec
 | [Generació de l'OpenAPI](../product/plans/acces-api/decisions/05-generacio-de-l-openapi.md) | INICIAL | `zod-openapi` 6.0.2; un contracte per ruta a `server/contracts/routes.ts` que valida i documenta |
 | [Publicació de la documentació](../product/plans/acces-api/decisions/06-publicacio-de-la-documentacio-de-l-api.md) | CONFIRMAT | `/api/v1/openapi.json` i `/api/docs` públics, només contracte |
 
+## Agents i MCP (mapa [agents-mcp](../product/plans/agents-mcp/map.md), v0.4.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [SDK i transport](../product/plans/agents-mcp/decisions/01-sdk-i-transport-del-servidor-mcp.md) | INICIAL | `@modelcontextprotocol/server` 2.4.0, Streamable HTTP sense estat a `/mcp` dins de Nitro |
+| [Autenticació dels clients MCP](../product/plans/agents-mcp/decisions/02-autenticacio-dels-clients-mcp.md) | INICIAL | Bearer `ws_…` ara; OAuth 2.1 FUTUR sobre `api_tokens` |
+| [Eines](../product/plans/agents-mcp/decisions/03-quines-eines-exposa-l-mcp.md) | CONFIRMAT | una per ruta, generades des dels contractes, en grups triables |
+| [Proposar i executar](../product/plans/agents-mcp/decisions/04-proposar-i-executar.md) | CONFIRMAT | execució directa amb permisos; `dryRun` opcional |
+| [Límits per token](../product/plans/agents-mcp/decisions/05-limits-de-peticions-per-token.md) | CONFIRMAT | 600 lectures / 120 escriptures per minut i token |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

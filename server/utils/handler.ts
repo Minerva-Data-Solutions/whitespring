@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { authorize } from '../contracts/authorize'
 import type { Contract } from '../contracts/routes'
 import { requireActor, type Actor } from '../services/access/actor'
+import { consumeRate, type RateState } from '../services/access/rate-limit'
 import { asValidationError } from '../services/validation'
 
 type Out<T> = T extends z.ZodType ? z.output<T> : undefined
@@ -20,12 +21,14 @@ export interface ApiContext<C extends Contract> {
 /**
  * One /api/v1 handler per contract (server/contracts/routes.ts): resolves the actor (session or API token), refuses
  * tokens on session-only routes, validates params, query and body with the contract's schemas, and maps Zod failures to
- * 400 `validation_error`. The same contract produces the OpenAPI document.
+ * 400 `validation_error`. Requests made with an API token are counted against its per-minute limit (RateLimit-*
+ * headers; 429 `rate_limited` with Retry-After). The same contract produces the OpenAPI document.
  */
 export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: ApiContext<C>) => R | Promise<R>) {
   return defineEventHandler(async (event): Promise<Awaited<R>> => {
     try {
       const actor = contract.auth === 'public' ? undefined : await requireActor(event)
+      if (actor?.tokenId) setRateHeaders(event, await consumeRate(actor.tokenId, contract.method === 'get' ? 'read' : 'write'))
       authorize(contract, actor)
       const ctx = {
         event,
@@ -38,9 +41,18 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
       return await fn(ctx)
     }
     catch (err) {
+      const limited = (err as { data?: { code?: string, retryAfter?: number, limit?: number } }).data
+      if (limited?.code === 'rate_limited' && limited.retryAfter) {
+        setRateHeaders(event, { limit: limited.limit ?? 0, remaining: 0, reset: limited.retryAfter })
+        setHeader(event, 'Retry-After', limited.retryAfter)
+      }
       throw asValidationError(err)
     }
   })
+}
+
+function setRateHeaders(event: H3Event, s: RateState) {
+  setHeaders(event, { 'RateLimit-Limit': String(s.limit), 'RateLimit-Remaining': String(s.remaining), 'RateLimit-Reset': String(s.reset) })
 }
 
 export function sendFile(event: H3Event, body: string, type: string, filename: string) {

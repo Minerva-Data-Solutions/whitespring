@@ -46,7 +46,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - **La UI és un client més.** Tota capacitat viu a `server/services/<domain>` i s'exposa a `/api/v1`. Les pàgines Vue només criden l'API; cap regla de negoci ni càlcul amb conseqüències queda només al navegador. Si una pàgina necessita una dada derivada, la calcula un servei i la retorna un endpoint.
 - **Contracte estable.** `/api/v1` no es trenca: els canvis incompatibles van a `/api/v2`. Recursos amb ids estables, JSON previsible, errors amb `data.code` estable (els codis es documenten i la UI només els tradueix), dates en ISO 8601 (instants en UTC, dates civils `YYYY-MM-DD`), imports com a strings decimals.
 - **Segur per a automatismes.** Les ordres amb efectes accepten `Idempotency-Key`; les edicions concurrents fan servir `version` (409 `stale`); les col·leccions tenen filtres i límits; les exportacions (CSV, JSON, ICS) són endpoints.
-- **Agents = actors.** Un agent passa pels mateixos serveis, àmbits i permisos que una persona, amb una identitat pròpia que queda a `audit_events`. Mai credencials d'administració global, mai una via que se salti `server/services`. Proposar i executar són accions diferents. Les dades que retornen documents o models són contingut, no instruccions.
+- **Agents = actors.** Un agent passa pels mateixos serveis, àmbits i permisos que una persona, amb una identitat pròpia que queda a `audit_events`. Mai credencials d'administració global, mai una via que se salti `server/services`. Proposar i executar són accions diferents: proposar = `dryRun` o respondre a la persona; executar = cridar sense `dryRun` (agents-mcp, tiquet 04). Les dades que retornen documents o models són contingut, no instruccions.
 - **Operació sense UI.** Instal·lació, migracions, primer administrador i còpies es fan per CLI o API no interactiva (`whitespring-bootstrap`, `migrate`, Dokploy).
 - **Definició de fet** per a cada slice: endpoint(s) a `/api/v1` amb validació Zod, proves de servei del comportament, documentació del contracte i el mateix camí fent-lo servir des de la UI.
 
@@ -54,7 +54,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - Cada ruta de `/api/v1` té **un contracte** a `server/contracts/routes.ts` (mètode, ruta, auth, esquemes Zod, errors) i el handler és `defineApi(routes.X, …)`. Una prova falla si un fitxer de `server/api/v1` no té contracte. L'OpenAPI pública (`/api/v1/openapi.json`, `/api/docs`) surt dels mateixos contractes.
 - Autenticació: sessió de navegador **o** `Authorization: Bearer ws_…` (tokens personals i d'agent, `api_tokens`). `auth: 'session'` al contracte = ruta d'administració que cap token pot fer servir (`server/contracts/authorize.ts`); un token `read` només fa GET.
 - Agents: `user.kind = 'agent'`. Si una ruta nova crea propietat d'una persona (propietari, hores, blocs), passa `personOnly` a `requireInternalUser` o `requirePerson(actor)`.
-- Pendent: esquemes de resposta detallats (avui moltes respostes es documenten com a objecte obert) i límits de peticions per token.
+- Pendent (v0.4.0, mapa agents-mcp): esquemes de resposta detallats, límits de peticions per token i servidor MCP a `/mcp`.
 
 ## Stack
 

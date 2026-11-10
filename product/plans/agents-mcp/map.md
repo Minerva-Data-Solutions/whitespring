@@ -15,7 +15,12 @@ Brief + spec slim de la **v0.4.0 `agents-mcp`**, sense decisions obertes: un ser
 
 ## Decisions so far
 
-- (cap encara)
+- [SDK i transport](./decisions/01-sdk-i-transport-del-servidor-mcp.md) — `@modelcontextprotocol/server@2.4.0` (Apache-2.0, només zod 4), Streamable HTTP sense estat a `/mcp` dins de Nitro; cada eina reutilitza contracte, `authorize` i servei.
+- [Autenticació dels clients](./decisions/02-autenticacio-dels-clients-mcp.md) — Bearer `ws_…` ara (Codex, Claude Code, Cursor i VS Code ho admeten); OAuth 2.1 FUTUR sobre `api_tokens`; 401 amb `WWW-Authenticate: Bearer`, sense metadades OAuth.
+
+- [Quines eines exposa](./decisions/03-quines-eines-exposa-l-mcp.md) — una per ruta, generades des dels contractes; grups per etiqueta triats a l'URL (per defecte Projects, Tasks, Planning, Time); mai rutes de sessió, portal ni binàries.
+- [Proposar i executar](./decisions/04-proposar-i-executar.md) — execució directa amb els permisos i l'abast del token; `dryRun` opcional; cap cua de propostes.
+- [Límits per token](./decisions/05-limits-de-peticions-per-token.md) — 600 lectures i 120 escriptures per minut i token, a PostgreSQL; 429 + `Retry-After` + `RateLimit-*`.
 
 ## Not yet specified
 

@@ -21,6 +21,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
+| `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
 External telemetry is off (Nuxt and Better Auth). No outbound service is required.

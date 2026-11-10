@@ -6,4 +6,4 @@
 
 | Feature | Mapa | Brief | Spec |
 |---|---|---|---|
-| `agents-mcp` | [mapa](../plans/agents-mcp/map.md) | pendent (fase B) | pendent (fase B) |
+| `agents-mcp` | [mapa](../plans/agents-mcp/map.md) | [brief](../features/agents-mcp.md) | [spec](../specs/agents-mcp.md) |

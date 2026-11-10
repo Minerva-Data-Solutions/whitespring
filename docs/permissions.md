@@ -72,6 +72,7 @@ Decisions: [cicle de vida](../product/plans/acces-api/decisions/01-cicle-de-vida
 - Desactivar una persona o un agent revoca tots els seus tokens. Reactivar-lo no els recupera.
 - Una petició amb `Bearer` no fa servir mai la cookie (si el token és invàlid → 401 `invalid_token`) i no passa per la comprovació CSRF, perquè el navegador no l'envia sol.
 - Cada acció feta amb token desa `audit_events.token_id`.
+- Límit per token (v0.4.0): 600 lectures i 120 escriptures per minut (configurable per instal·lació). En passar-lo, 429 `rate_limited` amb `Retry-After`; cada resposta amb token porta `RateLimit-Limit`, `RateLimit-Remaining` i `RateLimit-Reset`. Les sessions de navegador no compten.
 
 ## Agents
 

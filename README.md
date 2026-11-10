@@ -37,7 +37,8 @@ permissions and audit trail.
    `data.code`; versioned resources take `version` (409 `stale`); timer and bulk commands accept `Idempotency-Key`.
 
 A token never has more permissions than its owner, cannot manage tokens, people or settings, and stops working when
-revoked or when its owner is deactivated. Admins can create **agents** (service accounts) under Settings → API → Agents:
+revoked or when its owner is deactivated. Each token may make 600 reads and 120 writes per minute (configurable); a 429
+response says when to retry. Admins can create **agents** (service accounts) under Settings → API → Agents:
 an agent has its own name in the audit log, only authenticates with tokens, works where it is added as a member, can be
 assigned tasks and never tracks time. Details (ca): [docs/permissions.md](docs/permissions.md#tokens-dapi).
 
