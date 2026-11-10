@@ -1,5 +1,5 @@
 // Shared state of the command palette and the shortcuts help, so keyboard shortcuts can open them from anywhere.
-export type PaletteMode = 'search' | 'startTimer' | 'newTask'
+export type PaletteMode = 'search' | 'startTimer' | 'newTask' | 'planTask'
 
 export function usePalette() {
   const open = useState('palette-open', () => false)
@@ -10,6 +10,19 @@ export function usePalette() {
     show: (m: PaletteMode = 'search') => { mode.value = m; open.value = true },
     close: () => { open.value = false },
   }
+}
+
+export interface PlanTarget { taskId?: string, title?: string, userId?: string, date?: string }
+
+/** Plan a block from anywhere (a task row, Today, the palette): one shared dialog mounted in the layout. */
+export function usePlanTask() {
+  const target = useState<PlanTarget | null>('plan-task', () => null)
+  return { target, plan: (t: PlanTarget = {}) => { target.value = { ...t } } }
+}
+
+/** Week navigation registered by the page that shows a week (Planning, Time), driven by ← / → / w. */
+export function useWeekNav() {
+  return useState<((delta: -1 | 0 | 1) => void) | null>('week-nav', () => null)
 }
 
 /** True when the keystroke belongs to a text field (shortcuts must never steal typing). */

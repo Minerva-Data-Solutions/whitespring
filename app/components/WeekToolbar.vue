@@ -6,6 +6,11 @@ defineProps<{ users: { id: string, name: string }[] | null | undefined, personLa
 const { t } = useI18n()
 const me = useMe()
 const tz = useTz()
+// ← / → / w move between weeks while this toolbar is on screen (see KeyboardShortcuts).
+const nav = useWeekNav()
+const go = (delta: -1 | 0 | 1) => { week.value = delta ? addDays(week.value, delta * 7) : mondayOf(todayInTz(tz.value)) }
+onMounted(() => { nav.value = go })
+onBeforeUnmount(() => { if (nav.value === go) nav.value = null })
 </script>
 
 <template>
@@ -14,8 +19,8 @@ const tz = useTz()
     <option v-for="u in users?.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
   </select>
   <div class="join">
-    <button class="btn btn-sm join-item" :aria-label="t('common.previous')" @click="week = addDays(week, -7)">‹</button>
-    <button class="btn btn-sm join-item" @click="week = mondayOf(todayInTz(tz))">{{ t('common.thisWeek') }}</button>
-    <button class="btn btn-sm join-item" :aria-label="t('common.next')" @click="week = addDays(week, 7)">›</button>
+    <button class="btn btn-sm join-item" :aria-label="t('common.previous')" aria-keyshortcuts="ArrowLeft" @click="go(-1)">‹</button>
+    <button class="btn btn-sm join-item" @click="go(0)">{{ t('common.thisWeek') }}</button>
+    <button class="btn btn-sm join-item" :aria-label="t('common.next')" aria-keyshortcuts="ArrowRight" @click="go(1)">›</button>
   </div>
 </template>

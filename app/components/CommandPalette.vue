@@ -9,6 +9,7 @@ const me = useMe()
 const toasts = useToasts()
 const timer = useTimer()
 const { open, mode, close } = usePalette()
+const { plan } = usePlanTask()
 const dialog = ref<HTMLDialogElement>()
 const input = ref<HTMLInputElement>()
 const q = ref('')
@@ -58,6 +59,7 @@ const actions = computed<Item[]>(() => [
   timer.state.value?.current
     ? { id: 'a-stop', label: t('palette.stopTimer', { task: timer.state.value.current.taskTitle ?? '' }), hint: 't', group: t('palette.actions'), run: async () => { close(); await timer.stop() } }
     : { id: 'a-start', label: t('palette.startTimer'), hint: 't', group: t('palette.actions'), run: () => { mode.value = 'startTimer'; q.value = ''; input.value?.focus() } },
+  { id: 'a-plan', label: t('palette.planTask'), hint: 'l', group: t('palette.actions'), run: () => { mode.value = 'planTask'; q.value = ''; input.value?.focus() } },
   { id: 'a-new', label: t('palette.newTask'), hint: 'c', group: t('palette.actions'), run: () => { mode.value = 'newTask'; q.value = ''; input.value?.focus() } },
 ])
 
@@ -78,6 +80,7 @@ const items = computed<Item[]>(() => {
   const r = results.value
   if (mode.value === 'newTask' && pickedProject.value) return []
   if (mode.value === 'newTask') return r.projects.map(p => ({ id: `np-${p.id}`, label: p.name, hint: p.clientName ?? undefined, group: t('palette.pickProject'), run: () => { pickedProject.value = { id: p.id, name: p.name }; q.value = ''; input.value?.focus() } }))
+  if (mode.value === 'planTask') return r.tasks.map(x => ({ id: `pl-${x.id}`, label: x.title, hint: x.projectName, group: t('palette.pickTask'), run: () => { close(); plan({ taskId: x.id, title: x.title }) } }))
   if (mode.value === 'startTimer') return r.tasks.map(x => ({ id: `st-${x.id}`, label: x.title, hint: x.projectName, group: t('palette.pickTask'), run: async () => { close(); await timer.start(x.id) } }))
   if (q.value.trim().length < 2) return [...actions.value, ...pages.value]
   return [
@@ -97,7 +100,7 @@ function onKey(e: KeyboardEvent) {
     void items.value[active.value]?.run()
   }
 }
-const placeholder = computed(() => mode.value === 'startTimer' ? t('palette.pickTask') : mode.value === 'newTask' ? (pickedProject.value ? t('palette.taskTitle', { project: pickedProject.value.name }) : t('palette.pickProject')) : t('palette.placeholder'))
+const placeholder = computed(() => mode.value === 'startTimer' || mode.value === 'planTask' ? t('palette.pickTask') : mode.value === 'newTask' ? (pickedProject.value ? t('palette.taskTitle', { project: pickedProject.value.name }) : t('palette.pickProject')) : t('palette.placeholder'))
 watch(active, () => nextTick(() => document.getElementById(`palette-${items.value[active.value]?.id}`)?.scrollIntoView({ block: 'nearest' })))
 </script>
 

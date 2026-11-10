@@ -17,7 +17,7 @@ import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
-import { createBlock, listBlocks, updateBlock } from '../server/services/planning'
+import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
 import { portalComment, portalComments, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
@@ -171,6 +171,8 @@ beforeAll(async () => {
   r('listAgents', await listAgents(admin))
   r('listUsers', await listUsers(admin, { kind: 'all' }))
   r('search', await search(admin, 'we'))
+  r('copyBlock', await copyBlock(admin, block.id, [1, 7]))
+  r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
   r('listNotifications', await listNotifications(admin, {}))
   r('markNotificationsRead', await markRead(admin, { all: true }))
   r('getNotificationPreferences', await getNotificationPreferences(admin))

@@ -173,11 +173,11 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
       <div v-if="tab === 'tasks'" class="card bg-base-100 border border-base-300 overflow-x-auto">
         <table class="table table-sm">
-          <thead><tr><th class="w-8" /><th>{{ t('common.task') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
+          <thead><tr><th class="w-16" /><th>{{ t('common.task') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
           <tbody>
             <tr v-if="!visibleTasks.length"><td colspan="5" class="opacity-60">{{ t('common.empty') }}</td></tr>
             <tr v-for="task in visibleTasks" :key="task.id">
-              <td><StartButton :task-id="task.id" :label="task.title" /></td>
+              <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
               <td class="min-w-48">{{ task.title }}</td>
               <td>
                 <select class="select select-xs w-36" :value="task.status" :aria-label="`${t('common.status')}: ${task.title}`" @change="setStatus(task, ($event.target as HTMLSelectElement).value)">
@@ -201,7 +201,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <h2 class="text-sm font-semibold px-1 pb-2 flex justify-between"><span>{{ t(`tasks.status.${s}`) }}</span><span class="opacity-60">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
           <ul class="flex flex-col gap-2">
             <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="card card-border bg-base-100 p-2 text-sm gap-1">
-              <div class="flex gap-1 items-start"><StartButton :task-id="task.id" :label="task.title" /><span class="flex-1">{{ task.title }}</span></div>
+              <div class="flex gap-1 items-start"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /><span class="flex-1">{{ task.title }}</span></div>
               <div class="text-xs opacity-70">{{ [task.assigneeName, task.dueDate].filter(Boolean).join(' · ') }}</div>
               <select class="select select-xs" :value="task.status" :aria-label="`${t('common.status')}: ${task.title}`" @change="setStatus(task, ($event.target as HTMLSelectElement).value)">
                 <option v-for="x in statuses" :key="x" :value="x">{{ t(`tasks.status.${x}`) }}</option>

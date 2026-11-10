@@ -4,6 +4,7 @@ const { t } = useI18n()
 const me = useMe()
 const timer = useTimer()
 const { show, help } = usePalette()
+const weekNav = useWeekNav()
 const dialog = ref<HTMLDialogElement>()
 const GO: Record<string, string> = { a: '/today', p: '/projects', t: '/tasks', l: '/planning', h: '/time', c: '/clients', e: '/finance', s: '/settings' }
 let pendingG = 0
@@ -21,6 +22,8 @@ function onKey(e: KeyboardEvent) {
   pendingG = 0
   if (e.key === 'g') { pendingG = Date.now(); return }
   if (e.key === '/' && !e.shiftKey) { e.preventDefault(); show('search') }
+  else if (e.key === 'l') { e.preventDefault(); show('planTask') }
+  else if (weekNav.value && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'w')) { e.preventDefault(); weekNav.value(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0) }
   else if (e.key === 'c') { e.preventDefault(); show('newTask') }
   else if (e.key === 't') { e.preventDefault(); if (timer.state.value?.current) void timer.stop(); else show('startTimer') }
   else if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) { e.preventDefault(); help.value = true }
@@ -33,6 +36,10 @@ const rows = computed(() => [
   ['⌘K / Ctrl+K, /', t('shortcuts.palette')],
   ['c', t('shortcuts.newTask')],
   ['t', t('shortcuts.timer')],
+  ['l', t('shortcuts.plan')],
+  ['← / → · w', t('shortcuts.weeks')],
+  ['↑ ↓ ← → · Maj+↑ ↓', t('shortcuts.moveBlock')],
+  ['d · Supr', t('shortcuts.blockActions')],
   ['g a', t('nav.today')], ['g p', t('nav.projects')], ['g t', t('nav.tasks')], ['g l', t('nav.planning')],
   ['g h', t('nav.time')], ['g c', t('nav.clients')], ...(me.value?.canViewFinance ? [['g e', t('nav.finance')]] : []), ['g s', t('nav.settings')],
   ['?', t('shortcuts.help')], ['Esc', t('shortcuts.close')],

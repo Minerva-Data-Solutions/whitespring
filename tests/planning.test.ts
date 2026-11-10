@@ -4,7 +4,7 @@ import { timeEntries } from '../server/database/schema'
 import { createArea, listAreas, setAreaMember } from '../server/services/areas'
 import { feedIcs, plannedBlocksIcs, revokeFeed, rotateFeed, timeEntriesIcs, toIcs } from '../server/services/calendar'
 import { projectsCsv, tasksCsv, timeEntriesCsv } from '../server/services/exports'
-import { createBlock, deleteBlock, listBlocks, updateBlock } from '../server/services/planning'
+import { copyBlock, createBlock, deleteBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
 import { createProject, getProject, updateProject } from '../server/services/projects'
 import { setInitialBudget } from '../server/services/budgets'
 import { projectHoursSummary } from '../server/services/reports'
@@ -189,5 +189,40 @@ describe('exports and calendar (A16, B28–B31)', () => {
     const pt = await createTask(ana, pp.id, { title: 'Gym' })
     await createBlock(ana, { taskId: pt.id, startsAt: at('2026-11-09T18:00:00Z'), endsAt: at('2026-11-09T19:00:00Z') })
     expect(await listBlocks(admin, { from: at('2026-11-09T00:00:00Z'), to: at('2026-11-10T00:00:00Z'), userId: ana.userId })).toHaveLength(0)
+  })
+})
+
+describe('agile planning (us-diari OR-4)', () => {
+  it('copies keep the local time across DST, all at once and once per key', async () => {
+    const { ana, t } = await setup()
+    // Saturday 2026-10-24 09:00 Madrid (UTC+2); DST ends on the 25th, so both copies are 09:00 at UTC+1.
+    const b = await createBlock(ana, { taskId: t.id, startsAt: at('2026-10-24T07:00:00Z'), endsAt: at('2026-10-24T08:30:00Z'), note: 'focus' })
+    const copies = await copyBlock(ana, b.id, [7, 1, 7], 'k1')
+    expect(copies.map(c => [c.startsAt.toISOString(), c.endsAt.toISOString(), c.note])).toEqual([
+      ['2026-10-25T08:00:00.000Z', '2026-10-25T09:30:00.000Z', 'focus'],
+      ['2026-10-31T08:00:00.000Z', '2026-10-31T09:30:00.000Z', 'focus'],
+    ])
+    await copyBlock(ana, b.id, [7, 1], 'k1')
+    expect(await listBlocks(ana, { from: at('2026-10-01T00:00:00Z'), to: at('2026-11-30T00:00:00Z') })).toHaveLength(3)
+  })
+
+  it('outsiders cannot copy blocks they cannot see', async () => {
+    const { ana, t } = await setup()
+    const outsider = await makeUser('member')
+    const b = await createBlock(ana, { taskId: t.id, startsAt: at('2026-11-09T08:00:00Z'), endsAt: at('2026-11-09T10:00:00Z') })
+    await expectFail(copyBlock(outsider, b.id, [1]), 404)
+  })
+
+  it('load per person and day splits at local midnight and never counts what the caller cannot see', async () => {
+    const { admin, ana, t } = await setup()
+    const mine = (await listAreas(ana)).find(a => a.kind === 'personal')!
+    const pp = await createProject(ana, { areaId: mine.id, name: 'Private' })
+    const pt = await createTask(ana, pp.id, { title: 'Secret' })
+    await createBlock(ana, { taskId: t.id, startsAt: at('2026-11-09T21:00:00Z'), endsAt: at('2026-11-10T00:00:00Z') }) // 22:00–01:00 local
+    await createBlock(ana, { taskId: pt.id, startsAt: at('2026-11-10T08:00:00Z'), endsAt: at('2026-11-10T12:00:00Z') })
+    const days = async (who: typeof admin) => (await planningLoad(who, { from: '2026-11-09', to: '2026-11-11' })).people.find(p => p.userId === ana.userId)!.days
+    expect(await days(admin)).toEqual([{ date: '2026-11-09', minutes: 120 }, { date: '2026-11-10', minutes: 60 }])
+    expect(await days(ana)).toEqual([{ date: '2026-11-09', minutes: 120 }, { date: '2026-11-10', minutes: 300 }])
+    await expectFail(planningLoad(admin, { from: '2026-11-09', to: '2026-12-30' }), 400, 'invalid_interval')
   })
 })

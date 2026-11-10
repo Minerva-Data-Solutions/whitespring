@@ -204,10 +204,27 @@
     "duration": "Durada (minuts)",
     "overlap": "Aquest bloc se solapa amb un altre teu. No s'ha mogut res.",
     "overlapBadge": "Solapat",
-    "keyboardHint": "Arrossega per moure, estira la vora inferior per allargar. També pots editar qualsevol bloc amb el teclat (Retorn).",
+    "keyboardHint": "Arrossega per moure, estira la vora inferior per allargar. Amb el teclat: fletxes per moure (15 min o un dia), Maj+↑↓ per allargar o escurçar, d per copiar a l'endemà, Supr per eliminar i Retorn per editar; ← → canvien de setmana quan no hi ha cap bloc seleccionat.",
     "note": "Nota",
     "whose": "Planificació de",
-    "dueUnchanged": "Moure un bloc no canvia el venciment ni les hores registrades."
+    "dueUnchanged": "Moure un bloc no canvia el venciment ni les hores registrades.",
+    "planned": "Planificat",
+    "plannedAt": "Planificat el {date} a les {time}.",
+    "planTask": "Planifica",
+    "planIt": "Planifica",
+    "copied": "Bloc copiat ({n}).",
+    "overlapCopies": "Alguna còpia se solapa amb un altre bloc. No s'ha mogut res.",
+    "noWeekdaysLeft": "No queden dies laborables aquesta setmana després del bloc.",
+    "teamLoad": "Càrrega de l'equip",
+    "person": "Persona",
+    "week": "Setmana",
+    "loadHelp": "Hores planificades per dia. Només compten els blocs de tasques que pots veure.",
+    "copyTo": "Copia el bloc",
+    "copyTomorrow": "A l'endemà",
+    "copyNextWeek": "A la setmana vinent",
+    "copyWeekdays": "Als dies laborables que queden",
+    "copyWeeks4": "Les 4 setmanes vinents",
+    "copy": "Copia"
   },
   "time": {
     "title": "Temps",
@@ -688,7 +705,8 @@
     "taskCreated": "Tasca creada a {project}.",
     "typeMore": "Escriu almenys dues lletres per cercar.",
     "noResults": "Cap resultat.",
-    "footer": "↑↓ per moure't · Retorn per triar · Esc per tancar · ? per veure totes les dreceres"
+    "footer": "↑↓ per moure't · Retorn per triar · Esc per tancar · ? per veure totes les dreceres",
+    "planTask": "Planifica una tasca"
   },
   "shortcuts": {
     "title": "Dreceres de teclat",
@@ -696,6 +714,10 @@
     "newTask": "Nova tasca",
     "timer": "Inicia o atura el temporitzador",
     "help": "Mostra aquesta ajuda",
-    "close": "Tanca un diàleg"
+    "close": "Tanca un diàleg",
+    "plan": "Planifica una tasca",
+    "weeks": "Setmana anterior / següent · aquesta setmana (Planificació i Temps)",
+    "moveBlock": "Mou un bloc seleccionat · allarga o escurça",
+    "blockActions": "Copia el bloc a l'endemà · elimina'l"
   }
 }

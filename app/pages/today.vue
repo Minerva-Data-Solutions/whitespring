@@ -4,6 +4,7 @@ useHead({ title: t('today.title') })
 const tz = useTz()
 const { data, refresh } = await useFetch('/api/v1/today')
 const timer = useTimer()
+const { plan } = usePlanTask()
 watch(() => timer.state.value?.current?.id, () => refresh())
 const time = (iso: string | Date) => hhmm(toZoned(iso, tz.value).minutes)
 </script>
@@ -14,7 +15,10 @@ const time = (iso: string | Date) => hhmm(toZoned(iso, tz.value).minutes)
     <div class="grid gap-4 lg:grid-cols-2">
       <section class="card bg-base-100 border border-base-300 lg:col-span-2" aria-labelledby="h-blocks">
         <div class="card-body p-4">
-          <h2 id="h-blocks" class="card-title text-base">{{ t('today.blocks') }}</h2>
+          <div class="flex items-center gap-2">
+            <h2 id="h-blocks" class="card-title text-base mr-auto">{{ t('today.blocks') }}</h2>
+            <button type="button" class="btn btn-sm btn-ghost" @click="plan({ date: data?.today })">{{ t('planning.newBlock') }}</button>
+          </div>
           <p v-if="!data?.blocks.length" class="opacity-60 text-sm">{{ t('today.noBlocks') }}</p>
           <ul v-else class="divide-y divide-base-200">
             <li v-for="b in data.blocks" :key="b.id" class="py-2 flex items-center gap-3">
@@ -35,6 +39,7 @@ const time = (iso: string | Date) => hhmm(toZoned(iso, tz.value).minutes)
           <ul v-else class="divide-y divide-base-200">
             <li v-for="task in data.due" :key="task.id" class="py-2 flex items-center gap-2">
               <StartButton :task-id="task.id" :label="task.title" />
+              <PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
               <div class="min-w-0 flex-1">
                 <div class="truncate">{{ task.title }}</div>
                 <NuxtLink :to="`/projects/${task.projectId}`" class="text-xs opacity-70 link link-hover">{{ task.projectName }}</NuxtLink>
