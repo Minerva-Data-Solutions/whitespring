@@ -1,4 +1,12 @@
 {
+  "v0.5.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Ús diari i pilot",
+    "features": [
+      "us-diari"
+    ]
+  },
   "v0.4.0": {
     "status": "released",
     "date": "2026-11-10",

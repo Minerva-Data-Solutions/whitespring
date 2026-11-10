@@ -42,6 +42,18 @@ C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-dec
 | [Proposar i executar](../product/plans/agents-mcp/decisions/04-proposar-i-executar.md) | CONFIRMAT | execució directa amb permisos; `dryRun` opcional |
 | [Límits per token](../product/plans/agents-mcp/decisions/05-limits-de-peticions-per-token.md) | CONFIRMAT | 600 lectures / 120 escriptures per minut i token |
 
+## Ús diari i pilot (mapa [us-diari](../product/plans/us-diari/map.md), v0.5.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Correu i accés recuperable](../product/plans/us-diari/decisions/01-correu-i-acces-recuperable.md) | CONFIRMAT | SMTP opcional; restabliment per correu o enllaç de l'admin |
+| [Avisos](../product/plans/us-diari/decisions/02-avisos.md) | CONFIRMAT | 4 avisos; safata + correu |
+| [Importació acotada](../product/plans/us-diari/decisions/03-importacio-acotada.md) | CONFIRMAT | CSV de clients, projectes i tasques |
+| [Friccions](../product/plans/us-diari/decisions/04-friccions-del-dia-a-dia.md) | CONFIRMAT | dreceres, ⌘K, planificació |
+| [Accessibilitat](../product/plans/us-diari/decisions/05-auditoria-d-accessibilitat.md) | CONFIRMAT (llicència) / INICIAL | Playwright + axe (MPL-2.0 només en proves) |
+| [Client pilot](../product/plans/us-diari/decisions/06-preparacio-del-client-pilot.md) | CONFIRMAT | correus de client + text d'ús; el propietari obre el portal |
+| [Serveis per hores](../product/plans/us-diari/decisions/07-projectes-de-serveis-per-hores.md) | CONFIRMAT | preu/hora per projecte amb vigència, arrodoniment configurable |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

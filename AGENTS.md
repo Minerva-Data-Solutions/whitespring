@@ -146,4 +146,4 @@ No n'hi ha prou amb compilar. Proves de comportament sobre permisos, concurrènc
 
 ## Repositori
 
-Repositori git amb dos remots privats: `origin` (GitHub `Minerva-Data-Solutions/whitespring`, font del desplegament a Dokploy) i `minerva` (Gitea). Publicar a tots dos. No fer commits ni push sense que el propietari ho demani. Llicència: **Apache-2.0** (CONFIRMAT pel propietari, 2026-11-09): `LICENSE` + `NOTICE`. Dependències noves: llicències compatibles (MIT, BSD, Apache-2.0, ISC, OFL per a tipus de lletra); res de GPL/AGPL al bundle.
+Repositori git amb dos remots privats: `origin` (GitHub `Minerva-Data-Solutions/whitespring`, font del desplegament a Dokploy) i `minerva` (Gitea). Publicar a tots dos. No fer commits ni push sense que el propietari ho demani. Llicència: **Apache-2.0** (CONFIRMAT pel propietari, 2026-11-09): `LICENSE` + `NOTICE`. Dependències noves: llicències compatibles (MIT, BSD, Apache-2.0, ISC, OFL per a tipus de lletra); res de GPL/AGPL al bundle. Excepció CONFIRMADA (2026-11-10): `@axe-core/playwright`/axe-core (MPL-2.0) només com a dependència de proves, mai al bundle.
