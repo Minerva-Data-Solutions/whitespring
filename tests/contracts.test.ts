@@ -16,6 +16,7 @@ import { getClient, listClients, saveClient, saveContact } from '../server/servi
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
+import { getClientQuota, setClientQuota } from '../server/services/client-quota'
 import { commentOnRequest, createRequestForClient, createTaskFromRequest, getRequest, linkRequestTask, listRequests, setRequestStatus, unlinkRequestTask } from '../server/services/client-requests'
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
@@ -179,6 +180,8 @@ beforeAll(async () => {
   r('portalDeliverables', await portalDeliverables(clientUser, project.id))
   r('listDeliverables', await listDeliverables(admin, project.id))
   r('listDecisions', await listDecisions(admin, d.id))
+  r('getClientQuota', await getClientQuota(admin, client.id))
+  r('setClientQuota', await setClientQuota(admin, client.id, 2_000_000_000))
   const req = r('portalCreateRequest', await portalCreateRequest(clientUser, project.id, { kind: 'change', title: 'New logo', body: 'Bigger' })) as { id: string }
   r('portalReplyRequest', await portalReplyRequest(clientUser, req.id, { body: 'Thanks' }))
   r('portalRequests', await portalRequests(clientUser, project.id))

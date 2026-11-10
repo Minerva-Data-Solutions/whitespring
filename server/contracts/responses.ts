@@ -16,13 +16,13 @@ export const ExternalRef = z.object({ id, resourceType: z.enum(['project', 'clie
 export const Area = z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']), ownerUserId: n(uid), visibility: z.enum(['members', 'all_internal']), archivedAt: n(dt), ...stamps }).meta({ id: 'Area' })
 export const AreaListItem = z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']), visibility: z.enum(['members', 'all_internal']), archivedAt: n(dt), isMember: z.boolean(), members: z.array(z.object({ userId: uid, name: z.string() })) }).meta({ id: 'AreaListItem' })
 
-export const Client = z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), email: n(z.string()), phone: n(z.string()), locale: z.string(), status: z.enum(['active', 'inactive']), notes: n(z.string()), ...stamps }).meta({ id: 'Client' })
+export const Client = z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), email: n(z.string()), phone: n(z.string()), locale: z.string(), status: z.enum(['active', 'inactive']), notes: n(z.string()), fileQuotaBytes: n(z.number().int()).meta({ description: 'Own file quota (bytes); null = installation default' }), ...stamps }).meta({ id: 'Client' })
 export const ClientListItem = z.object({ id, name: z.string(), status: z.enum(['active', 'inactive']), email: n(z.string()) }).meta({ id: 'ClientListItem' })
 export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z.string()), phone: n(z.string()), role: n(z.string()), ...stamps }).meta({ id: 'Contact' })
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
 
 export const LegalEntity = z.object({ id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(), ...stamps }).meta({ id: 'LegalEntity' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), ...stamps }).meta({ id: 'Settings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
@@ -163,3 +163,5 @@ export const PortalRequestDetail = PortalRequestItem.extend({
   projectId: id, bodyHtml: z.string(), canReply: z.boolean().meta({ description: 'Open request (new or in progress) of an open project' }),
   comments: z.array(z.object({ id, authorName: z.string(), fromTeam: z.boolean(), bodyHtml: z.string(), createdAt: dt })),
 }).meta({ id: 'PortalRequestDetail' })
+
+export const ClientQuota = z.object({ limitBytes: z.number().int(), usedBytes: z.number().int(), overridden: z.boolean().meta({ description: 'True when this client has its own quota' }) }).meta({ id: 'ClientQuota' })

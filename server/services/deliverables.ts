@@ -59,7 +59,7 @@ export async function addVersion(actor: Actor, deliverableId: string, input: Ver
   try {
     await assertCanAddVersion(actor, deliverableId)
     if (!input.file && !stored && !input.note?.trim()) fail(400, 'version_empty')
-    if (input.file) stored = await storeFile(input.file.data, input.file.name)
+    if (input.file) stored = await storeFile(input.file.data, input.file.name, { actor })
   }
   catch (err) {
     if (input.stored) await discard(input.stored.storageKey)
@@ -73,7 +73,7 @@ export async function addVersion(actor: Actor, deliverableId: string, input: Ver
         .where(eq(deliverableVersions.deliverableId, deliverableId)) as [{ next: number }]
       const [v] = await tx.insert(deliverableVersions).values({ deliverableId, number: next, note: input.note?.trim() || null, authorId: actor.userId }).returning()
       if (stored) await tx.insert(files).values({ ...stored, ownerType: 'deliverable_version', ownerId: v!.id, createdBy: actor.userId })
-      await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', v!.id, { deliverableId, number: next, file: stored ? { type: stored.mimeType, size: stored.sizeBytes } : null })
+      await audit(tx, actor, 'deliverable_version.create', 'deliverable_version', v!.id, { deliverableId, number: next, file: stored ? { type: stored.mimeType, size: stored.sizeBytes, scan: stored.scanStatus } : null })
       return v!
     })
   }

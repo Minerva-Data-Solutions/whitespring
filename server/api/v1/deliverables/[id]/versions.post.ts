@@ -2,12 +2,13 @@ import Busboy from 'busboy'
 import { routes } from '../../../../contracts/routes'
 import { addVersion, assertCanAddVersion } from '../../../../services/deliverables'
 import { fail } from '../../../../services/errors'
-import { discard, MAX_FILE_BYTES, storeStream, type StoredFile } from '../../../../services/files'
+import { assertDiskSpace, discard, MAX_FILE_BYTES, storeStream, type StoredFile } from '../../../../services/files'
 
 // multipart/form-data: optional `file` part and optional `note` text part. The file is streamed to disk (never held
 // in memory) after the permission check; anything over the limit is cut off with 413.
 export default defineApi(routes.addVersion, async ({ event, actor, params }) => {
   await assertCanAddVersion(actor!, params.id)
+  await assertDiskSpace()
   const type = getHeader(event, 'content-type') ?? ''
   if (!type.toLowerCase().startsWith('multipart/form-data')) fail(415, 'unsupported_media_type')
   if (Number(getHeader(event, 'content-length') ?? 0) > MAX_FILE_BYTES + 1024 * 1024) fail(413, 'file_too_large')
@@ -21,7 +22,7 @@ export default defineApi(routes.addVersion, async ({ event, actor, params }) => 
     bb.on('field', (name, value) => { if (name === 'note') note = value })
     bb.on('file', (name, stream, info) => {
       if (name !== 'file' || !info.filename || stored || failure) { stream.resume(); return }
-      pending = storeStream(stream, info.filename).then((s) => { stored = s }, (e) => { failure = e })
+      pending = storeStream(stream, info.filename, MAX_FILE_BYTES, { actor: actor!, policy: 'team' }).then((s) => { stored = s }, (e) => { failure = e })
     })
     bb.on('error', reject)
     bb.on('close', () => resolve())

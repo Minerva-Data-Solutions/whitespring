@@ -1,6 +1,6 @@
 // Clients, projects, milestones, tasks and external references.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
@@ -16,6 +16,8 @@ export const clientAccounts = pgTable('client_accounts', {
   locale: text('locale').notNull().default('ca'),
   status: text('status', { enum: ['active', 'inactive'] }).notNull().default('active'),
   notes: text('notes'),
+  /** Own quota for files uploaded by this client's users (bytes); null = the installation default (portal-client 03). */
+  fileQuotaBytes: bigint('file_quota_bytes', { mode: 'number' }),
   ...stamps(),
 })
 

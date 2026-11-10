@@ -43,6 +43,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Optional antivirus (profile `antivirus`): set CLAMD_HOST=clamav to scan every upload. Empty = not scanned.
+      CLAMD_HOST: ${CLAMD_HOST:-}
+      CLAMD_PORT: ${CLAMD_PORT:-3310}
+      CLAMD_TIMEOUT_MS: ${CLAMD_TIMEOUT_MS:-30000}
       # Optional per-token API limits per minute.
       API_RATE_READ_PER_MINUTE: ${API_RATE_READ_PER_MINUTE:-600}
       API_RATE_WRITE_PER_MINUTE: ${API_RATE_WRITE_PER_MINUTE:-120}
@@ -60,6 +64,27 @@ services:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
 
+  # Optional antivirus (portal-client 03): `docker compose --profile antivirus up -d` and CLAMD_HOST=clamav.
+  # ClamAV (GPL-2.0) runs as its own program; Whitespring only streams bytes to it over the internal network.
+  # Needs ~3-4 GiB of RAM and outgoing internet for daily signature updates (freshclam). Port not published.
+  clamav:
+    image: clamav/clamav-debian:1.4.6_base
+    profiles: [antivirus]
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_StreamMaxLength: 52M # uploads go up to 50 MB; clamd's default is 25M
+    volumes:
+      - clamav_db:/var/lib/clamav
+    expose:
+      - "3310"
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      start_period: 300s
+      retries: 3
+
 volumes:
   db_data:
   app_files:
+  clamav_db:

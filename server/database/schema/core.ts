@@ -1,6 +1,6 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { clientAccounts } from './work'
@@ -17,6 +17,8 @@ export const instanceSettings = pgTable('instance_settings', {
   currency: char('currency', { length: 3 }).notNull().default('EUR'),
   timezone: text('timezone').notNull().default('Europe/Andorra'),
   longSessionMinutes: integer('long_session_minutes').notNull().default(600),
+  /** Default quota for files uploaded by each client account's users (portal-client 03): 1 GB. */
+  clientFileQuotaBytes: bigint('client_file_quota_bytes', { mode: 'number' }).notNull().default(1_000_000_000),
   /** Terms of use and privacy text (Markdown) shown at /legal and linked from the portal and the invitation page. */
   legalText: text('legal_text'),
   legalUpdatedAt: ts('legal_updated_at'),

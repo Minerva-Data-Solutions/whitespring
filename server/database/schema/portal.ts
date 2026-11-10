@@ -86,10 +86,14 @@ export const files = pgTable('files', {
   sizeBytes: integer('size_bytes').notNull(),
   sha256: char('sha256', { length: 64 }).notNull(),
   ownerType: text('owner_type', { enum: ['deliverable_version'] }).notNull(),
+  /** Antivirus verdict at upload (portal-client 03): `clean` when clamd was configured, else `not_scanned`. Infected files are never stored. */
+  /** Set for files uploaded by a client user: counts towards that client account's quota. */
+  clientAccountId: uuid('client_account_id').references(() => clientAccounts.id),
+  scanStatus: text('scan_status', { enum: ['clean', 'not_scanned'] }).notNull().default('not_scanned'),
   ownerId: uuid('owner_id').notNull(),
   createdBy: text('created_by').notNull().references(() => user.id),
   ...stamps(),
-}, t => [index('files_owner').on(t.ownerType, t.ownerId)])
+}, t => [index('files_owner').on(t.ownerType, t.ownerId), check('files_scan_status', sql`${t.scanStatus} in ('clean', 'not_scanned')`)])
 
 /**
  * Comments on deliverables with two separate audiences (v0.3.0, OR-8). Append-only: a trigger in migration 0009

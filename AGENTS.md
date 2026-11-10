@@ -72,6 +72,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |
 | `nodemailer` 10.2.1 (MIT-0) per a l'SMTP opcional, amb una bústia de sortida (`email_outbox`) a PostgreSQL | INICIAL (spec `us-diari`, OR-1) |
 | `busboy` 1.6.0 (MIT) per llegir pujades multipart en streaming cap a disc | INICIAL (spec `us-diari`, OR-8) |
+| ClamAV opcional en un contenidor separat (`clamav/clamav-debian:1.4.6_base`, GPL-2.0, mai al bundle), client INSTREAM propi | INICIAL (portal-client 03/04) |
 | `@playwright/test` 1.65.0 (Apache-2.0) + `@axe-core/playwright` 4.14.0 (MPL-2.0), només proves (`e2e/`, `bun run test:e2e`) | INICIAL ([us-diari 05](product/plans/us-diari/decisions/05-auditoria-d-accessibilitat.md)) |
 | `markdown-it` 15.0.3 per al Markdown del portal (HTML cru i imatges desactivats) | INICIAL (spec `economia-i-portal`, OR-6) |
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |

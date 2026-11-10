@@ -317,12 +317,16 @@
       "export_only": "Només exportació i subscripció ICS. No hi ha sincronització amb cap calendari.",
       "not_configured": "No configurat.",
       "configured": "Configurat: les invitacions i els restabliments de contrasenya s'envien per correu.",
-      "not_configured_email": "No configurat (variables SMTP_*). Les invitacions i els restabliments es lliuren amb un enllaç que copies."
+      "not_configured_email": "No configurat (variables SMTP_*). Les invitacions i els restabliments es lliuren amb un enllaç que copies.",
+      "antivirus": "Antivirus (ClamAV)",
+      "configured_antivirus": "Configurat: cada fitxer que es puja s'analitza abans de desar-lo; si l'antivirus no respon, la pujada es rebutja.",
+      "not_configured_antivirus": "No configurat (opcional, variable CLAMD_HOST). Els fitxers es comproven pel contingut però no s'analitzen: es marquen «no analitzat»."
     },
     "csv": "Exportacions CSV",
     "api": "API",
     "downloadAll": "Totes les meves dades (JSON)",
-    "inviteEmailed": "S'ha enviat la invitació per correu."
+    "inviteEmailed": "S'ha enviat la invitació per correu.",
+    "clientQuota": "Espai per compte de client (GB)"
   },
   "errors": {
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
@@ -389,7 +393,12 @@
     "not_latest_version": "Només es pot respondre la darrera versió publicada.",
     "comment_required": "Explica quins canvis cal fer.",
     "request_closed": "Aquesta sol·licitud està tancada. Si cal, obre'n una de nova.",
-    "project_without_client": "Aquest projecte no té client."
+    "project_without_client": "Aquest projecte no té client.",
+    "file_infected": "L'antivirus ha detectat programari maliciós en aquest fitxer: no s'ha desat.",
+    "scan_unavailable": "Ara no es pot analitzar el fitxer amb l'antivirus. Torna-ho a provar d'aquí a una estona.",
+    "disk_full": "No queda prou espai per desar fitxers. Avisa l'administració.",
+    "quota_exceeded": "S'ha arribat al límit d'espai d'aquest compte de client.",
+    "upload_rate_limited": "Has pujat molts fitxers en poca estona. Torna-ho a provar més tard."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",

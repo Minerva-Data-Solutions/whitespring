@@ -23,11 +23,11 @@ const { data: invitations, refresh: refreshInvites } = await useFetch('/api/v1/i
 const { data: entities, refresh: refreshEntities } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, legalText: '' })
-watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '' }))
+const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, legalText: '', quotaGb: 1 })
+watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9 }))
 async function saveGeneral() {
   try {
-    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: { ...general, logoUrl: general.logoUrl || null, legalText: general.legalText.trim() || null } })
+    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, ...g }) => ({ ...g, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9) }))(general) })
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -111,6 +111,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
         <label class="form-control"><span class="label text-sm">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
         <label class="form-control"><span class="label text-sm">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
         <label class="form-control"><span class="label text-sm">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
+        <label class="form-control"><span class="label text-sm">{{ t('settings.clientQuota') }}</span><input v-model.number="general.quotaGb" type="number" min="0" step="0.1" class="input input-sm w-32"></label>
         <label class="form-control"><span class="label text-sm">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
         <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('legal.settingLabel') }}</span>
           <textarea v-model="general.legalText" rows="8" maxlength="20000" class="textarea textarea-sm w-full font-mono" :placeholder="t('legal.placeholder')" />

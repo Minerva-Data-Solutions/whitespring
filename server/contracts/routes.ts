@@ -171,6 +171,9 @@ export const routes = {
   portalDecide: op({ method: 'post', path: '/portal/deliverable-versions/{id}/decision', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Approve or request changes on the latest published version of a deliverable shared with me. Requesting changes needs a comment (added to the client thread). Can be changed while the version is published. Not a legal signature', params: P.id, body: z.object({ decision: z.enum(['approved', 'changes_requested']), comment: optText(5000) }), response: z.object({ id, versionId: id, decision: z.enum(['approved', 'changes_requested']), decidedAt: z.iso.datetime() }), errors: ['project_closed', 'not_latest_version', 'comment_required'] }),
   portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
 
+  getClientQuota: op({ method: 'get', path: '/clients/{id}/file-quota', tag: 'Clients', auth: 'any', summary: 'Space used by files uploaded by this client\'s users, and its quota', params: P.id, response: R.ClientQuota }),
+  setClientQuota: op({ method: 'put', path: '/clients/{id}/file-quota', tag: 'Clients', auth: 'any', adminOnly: true, summary: 'Set this client\'s own file quota in bytes, or null for the installation default (audited)', params: P.id, body: z.object({ fileQuotaBytes: z.number().int().min(0).max(1e13).nullable() }), response: R.ClientQuota }),
+
   // ---- client requests (portal-client 02)
   listRequests: op({ method: 'get', path: '/requests', tag: 'Requests', auth: 'any', summary: 'Client requests of visible projects (open first, latest activity first)', query: z.object({ status: csvList(['new', 'in_progress', 'resolved', 'discarded'] as const), kind: z.enum(['question', 'change', 'issue']).optional(), projectId: id.optional(), limit: z.coerce.number().int().min(1).max(500).optional() }), response: z.array(R.RequestListItem) }),
   getRequest: op({ method: 'get', path: '/requests/{id}', tag: 'Requests', auth: 'any', summary: 'A client request with its internal and client threads and linked tasks', params: P.id, response: R.RequestDetail }),
@@ -201,6 +204,7 @@ export const routes = {
     primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), locale: z.enum(['ca']), currency: z.string().regex(/^[A-Z]{3}$/),
     timezone: z.string().refine((tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false } }).meta({ description: 'IANA time zone' }),
     longSessionMinutes: z.number().int().min(30).max(24 * 60),
+    clientFileQuotaBytes: z.number().int().min(0).max(1e13).meta({ description: 'Default quota for files uploaded by each client account (bytes)' }),
     legalText: z.string().max(20000).nullable().meta({ description: 'Terms of use and privacy (Markdown, raw HTML escaped); null or empty hides /legal links' }),
   }).partial(), response: R.Settings}),
   publicSettings: op({ method: 'get', path: '/settings/public', tag: 'Settings', auth: 'public', summary: 'Brand name, logo and colour for the login page', response: R.PublicSettings}),

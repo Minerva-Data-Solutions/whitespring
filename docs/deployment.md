@@ -63,6 +63,24 @@ removes `build`, so the host cannot silently rebuild from the checkout.
 Not verified yet against a real Dokploy server: whether Dokploy encrypts stored environment variables (treat Dokploy
 access as access to the secrets), and the exact behaviour of the volume-backup “turn off container” option.
 
+## Optional antivirus (ClamAV)
+
+Every upload is checked by content (type allow-list, no office macros). On top of that, uploads can be scanned by
+ClamAV before they are stored. It is optional and off by default:
+
+1. Start the `clamav` service of the `antivirus` profile: `docker compose --profile antivirus up -d` (in Dokploy, add
+   `--profile antivirus` to the compose command). Image `clamav/clamav-debian:1.4.6_base` (LTS, amd64 and arm64).
+2. Set `CLAMD_HOST=clamav` on `app` (optional: `CLAMD_PORT`, default 3310; `CLAMD_TIMEOUT_MS`, default 30000) and redeploy.
+
+Needs about **3–4 GiB of RAM** and outgoing internet for the daily signature updates (freshclam); the first start
+downloads the signatures (a few minutes, volume `clamav_db`). The service sets `CLAMD_CONF_StreamMaxLength=52M` so that
+50 MB uploads fit (clamd's default is 25M). The port is not published: clamd has no authentication.
+
+With `CLAMD_HOST` set the policy is **fail-closed**: if clamd does not answer in time, the upload is refused
+(`scan_unavailable`) and nothing is stored; an infected file is refused (`file_infected`) and audited. Settings →
+Integrations shows whether the antivirus is configured. ClamAV is GPL-2.0 and runs as its own program in its own
+container; Whitespring only streams bytes to it over the internal network.
+
 ## Upgrading to v0.5.0
 
 Nothing manual: the one-shot `migrate` service applies migrations 0011–0015 (email outbox and password resets,
