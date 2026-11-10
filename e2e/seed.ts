@@ -75,7 +75,7 @@ const ver = await addVersion(adm, d.id, { note: 'Primera proposta.', file: { dat
 await publishVersion(adm, ver.id)
 const grant = await inviteClientUser(adm, acme.id, { allProjects: true })
 await acceptInvitation({ token: grant.token, name: 'Carla Client', email: creds.client.email, password: creds.client.password })
-await updateSettings(adm, { legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
+await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
 await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id }, null, 2), { mode: 0o600 })

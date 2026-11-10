@@ -86,10 +86,12 @@
 /* Installation brand colour (Settings → primary colour) drives actions in light mode. Dark mode keeps a lighter tint for contrast. */
 :root:not([data-theme="whitespring-dark"]) {
   --color-primary: var(--brand, #4d5575);
+  --color-primary-content: var(--brand-content, #f8f5ef);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --color-primary: #8f98bd;
+    --color-primary-content: #1b1917;
   }
 }
 

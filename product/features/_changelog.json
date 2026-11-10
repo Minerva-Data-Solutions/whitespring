@@ -1,4 +1,12 @@
 {
+  "v0.5.1": {
+    "status": "released",
+    "date": "2026-11-10",
+    "theme": "Contrast del color de marca",
+    "features": [
+      "us-diari"
+    ]
+  },
   "v0.5.0": {
     "status": "released",
     "date": "2026-11-10",

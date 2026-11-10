@@ -194,7 +194,7 @@ async function remove() {
         <div class="min-w-[720px]">
           <div class="grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-xs font-medium">
             <div />
-            <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'text-primary font-bold': d === todayInTz(tz) }">
+            <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'font-bold underline decoration-primary decoration-2 underline-offset-4': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
               <div>{{ dayLabel(d) }}</div>
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>

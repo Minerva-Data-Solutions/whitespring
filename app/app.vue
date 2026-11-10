@@ -5,7 +5,8 @@ const brand = computed(() => settings.value?.brandName ?? pub.value?.brandName ?
 const color = computed(() => settings.value?.primaryColor ?? pub.value?.primaryColor ?? '#4d5575')
 useHead({
   titleTemplate: (t?: string) => (t ? `${t} · ${brand.value}` : brand.value),
-  style: [{ key: 'brand', textContent: () => `:root{--brand:${/^#[0-9a-fA-F]{6}$/.test(color.value) ? color.value : '#4d5575'}}` }],
+  // Button text on the brand colour is chosen for contrast: an orange or yellow brand gets dark text (A19).
+  style: [{ key: 'brand', textContent: () => { const c = /^#[0-9a-fA-F]{6}$/.test(color.value) ? color.value : '#4d5575'; return `:root{--brand:${c};--brand-content:${readableOn(c)}}` } }],
 })
 </script>
 

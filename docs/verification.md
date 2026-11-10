@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.5.1 — contrast del color de marca (publicada 2026-11-10)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Text llegible sobre el color de marca | `tests/contrast.test.ts` (tria clar o fosc segons el contrast; amb `#e16c50`, fosc a 5,39:1) + `bun run test:e2e` amb la marca taronja de producció a tota la matriu | En verd; suite completa 204/204, e2e 125/125, tipus nets |
+
 ## v0.5.0 — ús diari i pilot (publicada 2026-11-10)
 
 | Tiquet | Prova | Resultat |
@@ -167,7 +173,7 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 | A16 | Complert | ICS de blocs i de sessions separats, UID estable, plegat i escapat RFC 5545; la UI parla de «subscripció», no de «sincronització». |
 | A17 | Complert | Funciona sense SMTP, Akaunting, Minervaly ni API de calendari; Configuració → Integracions ho diu. v0.5.0: sense SMTP no es posa res a la cua i els enllaços d'invitació i restabliment es comparteixen a mà (`mail`, `pilot`). |
 | A18 | Complert (local) | OR-10: instal·lació A amb dades de la v0.3.0 creades per API (economia, portal, lliurable amb fitxer, accés de client, comentaris) → `pg_dump -Fc` + `tar` del volum → instal·lació neta B seguint `docs/deployment.md` → 18 vistes idèntiques (vegeu la secció OR-10). Amb una còpia real de Dokploy de la v0.3.0: BD idèntica (simulacre de dalt); fitxers, quan n'hi hagi a producció. |
-| A19 | Complert (v0.5.0, OR-8) | `bun run test:e2e`: 30 vistes (entrada, oblit, invitació, `/legal`, Avui, clients, projectes i les 8 pestanyes, tasques, planificació i el seu diàleg, temps, economia, 5 pestanyes de configuració, paleta, ajuda de dreceres, portal i projecte del portal) × escriptori i 375 px × clar i fosc amb axe 4.14 (`wcag2a/aa`, `wcag21a/aa`, `wcag22aa`, best-practice): 0 violacions de qualsevol impacte i cap scroll horitzontal; llista d'excepcions buida. Recorregut només amb teclat (entrar, temporitzador amb `t`, pestanyes amb fletxes, crear i moure un bloc, entrada manual) a escriptori i 375 px, amb focus visible i diàlegs que atrapen el focus, tanquen amb Esc i el retornen. Contrast «incomplet» revisat a mà: fons de components DaisyUI amb imatge o degradat (botons, selects, insígnies) i el botó invisible del fons dels diàlegs (ara fora de l'ordre de Tab); els colors del tema donen 6,2–12,9:1. Avís: el color de marca és configurable i un color fosc o clar en excés podria baixar del 4,5:1. |
+| A19 | Complert (v0.5.0, OR-8) | `bun run test:e2e`: 30 vistes (entrada, oblit, invitació, `/legal`, Avui, clients, projectes i les 8 pestanyes, tasques, planificació i el seu diàleg, temps, economia, 5 pestanyes de configuració, paleta, ajuda de dreceres, portal i projecte del portal) × escriptori i 375 px × clar i fosc amb axe 4.14 (`wcag2a/aa`, `wcag21a/aa`, `wcag22aa`, best-practice): 0 violacions de qualsevol impacte i cap scroll horitzontal; llista d'excepcions buida. Recorregut només amb teclat (entrar, temporitzador amb `t`, pestanyes amb fletxes, crear i moure un bloc, entrada manual) a escriptori i 375 px, amb focus visible i diàlegs que atrapen el focus, tanquen amb Esc i el retornen. Contrast «incomplet» revisat a mà: fons de components DaisyUI amb imatge o degradat (botons, selects, insígnies) i el botó invisible del fons dels diàlegs (ara fora de l'ordre de Tab); els colors del tema donen 6,2–12,9:1. Des de la v0.5.1 el text sobre el color de marca es tria pel contrast, i la matriu es passa amb una marca taronja. Un color de marca de lluminositat mitjana pot quedar per sota de 4,5:1 amb qualsevol dels dos textos (cap color no hi arriba): es recomana triar-ne un de més fosc o més clar. |
 | A20 | Complert | Imports, tarifes, costos i marges només amb permís (API, CSV, JSON, resum; `finance › P15`, `export`), també els preus per hora i el meritat (`hourly`); tokens només com a hash i mai a llistats ni auditoria (`api-access`); fitxers només per gestors autoritzats, com a adjunt i `sandbox`; secrets fora del bundle; logs sense descripcions. |
 
 ## Comportaments (spec `nucli-intern`) sense prova automàtica
