@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '../database'
-import { internalMemberships, user } from '../database/schema'
-import { requireAdmin, type Actor } from './access/actor'
+import { agentThreadParticipants, internalMemberships, user } from '../database/schema'
+import { requireAdmin, requireInternalUser, type Actor } from './access/actor'
 import { issueToken, revokeAllTokens, TokenInput } from './access/tokens'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
@@ -19,10 +19,11 @@ export const AgentPatch = z.object({
   canViewFinance: z.boolean().optional(),
   canPublish: z.boolean().optional(),
   canEditOthersTime: z.boolean().optional(),
+  ownerId: z.string().min(1).nullable().optional().meta({ description: 'Person told about this agent\'s proposals; null = the admins' }),
 })
 
 const agentColumns = {
-  id: user.id, name: user.name, kind: user.kind, banned: user.banned, createdAt: user.createdAt,
+  id: user.id, name: user.name, kind: user.kind, banned: user.banned, createdAt: user.createdAt, ownerId: user.agentOwnerId,
   canViewFinance: internalMemberships.canViewFinance, canPublish: internalMemberships.canPublish, canEditOthersTime: internalMemberships.canEditOthersTime,
 }
 
@@ -42,7 +43,7 @@ export async function createAgent(actor: Actor, input: z.input<typeof AgentInput
   const result = await onceByKey(actor.userId, key, 'agents.create', async (tx) => {
     const id = randomUUID()
     // Synthetic, non-deliverable address (RFC 2606 `.invalid`): `user.email` is unique and required by Better Auth.
-    await tx.insert(user).values({ id, name: input.name.trim(), email: `agent-${id}@agents.invalid`, role: 'member', kind: 'agent' })
+    await tx.insert(user).values({ id, name: input.name.trim(), email: `agent-${id}@agents.invalid`, role: 'member', kind: 'agent', agentOwnerId: actor.userId })
     await tx.insert(internalMemberships).values({ userId: id })
     const t = await issueToken(tx, id, actor.userId, { name: input.name, scope: input.scope, expiresInDays: input.expiresInDays })
     secret = t.token
@@ -78,9 +79,17 @@ export async function updateAgent(actor: Actor, id: string, patch: z.infer<typeo
   const a = await requireAgent(id)
   if (a.kind !== 'agent') notFound()
   await getDb().transaction(async (tx) => {
-    const set = { ...(patch.name ? { name: patch.name } : {}), ...(patch.active === undefined ? {} : { banned: !patch.active }) }
+    if (patch.ownerId) await requireInternalUser(tx, patch.ownerId, { personOnly: true })
+    const set = {
+      ...(patch.name ? { name: patch.name } : {}), ...(patch.active === undefined ? {} : { banned: !patch.active }),
+      ...(patch.ownerId === undefined ? {} : { agentOwnerId: patch.ownerId }),
+    }
     if (Object.keys(set).length) await tx.update(user).set({ ...set, updatedAt: new Date() }).where(and(eq(user.id, id), eq(user.kind, 'agent')))
-    if (patch.active === false) await revokeAllTokens(tx, id, actor.userId)
+    if (patch.active === false) {
+      await revokeAllTokens(tx, id, actor.userId)
+      // It leaves its conversations; the history stays (agents-actius 02).
+      await tx.update(agentThreadParticipants).set({ removedAt: new Date() }).where(and(eq(agentThreadParticipants.userId, id), isNull(agentThreadParticipants.removedAt)))
+    }
     const flags = Object.fromEntries(Object.entries({ canViewFinance: patch.canViewFinance, canPublish: patch.canPublish, canEditOthersTime: patch.canEditOthersTime }).filter(([, v]) => v !== undefined))
     if (Object.keys(flags).length) await tx.update(internalMemberships).set({ ...flags, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
     await audit(tx, actor, patch.active === false ? 'agent.deactivate' : 'agent.update', 'user', id, { ...patch })

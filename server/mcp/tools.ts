@@ -7,7 +7,7 @@ import type { Actor } from '../services/access/actor'
 import { fail } from '../services/errors'
 
 export const TOOLSETS = [...new Set(Object.values(routes).map(c => c.tag))]
-export const DEFAULT_TOOLSETS = new Set(['Projects', 'Tasks', 'Planning', 'Time'])
+export const DEFAULT_TOOLSETS = new Set(['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversations', 'Assist'])
 /** Self-describing or very large documents: not useful as model tools. */
 const EXCLUDED = new Set(['openapi', 'exportData'])
 
@@ -35,6 +35,7 @@ export function toolsFor(actor: Actor, toolsets: Set<string>): Tool[] {
     .filter(([name, c]) => eligible(name, c) && toolsets.has(c.tag))
     .filter(([, c]) => actor.scope === 'write' || c.method === 'get')
     .filter(([, c]) => !c.adminOnly || actor.role === 'admin')
+    .filter(([, c]) => !c.personOnly || (actor.kind === 'person' && !actor.oauth))
     .map(([name, contract]) => ({ name, contract, readOnly: contract.method === 'get' }))
 }
 
@@ -65,6 +66,16 @@ export function inputSchemaFor(c: Contract) {
       },
     },
   } as unknown as z.ZodType & { shape: Record<string, z.ZodType> }
+}
+
+/** Tool arguments split back into the contract's params, query and body (the shape POST /proposals takes). */
+export function splitArgs(c: Contract, args: Record<string, unknown>) {
+  const take = (s: z.ZodType | undefined) => Object.fromEntries(Object.keys(shapeOf(s) ?? {}).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
+  const out: { params?: Record<string, unknown>, query?: Record<string, unknown>, body?: unknown } = {}
+  if (c.params) out.params = take(c.params)
+  if (c.query) out.query = take(c.query)
+  if (c.body) out.body = shapeOf(c.body) ? take(c.body) : args.body
+  return out
 }
 
 /** The HTTP request a tool call stands for. Path parameters are URL-encoded; query values are sent as given. */

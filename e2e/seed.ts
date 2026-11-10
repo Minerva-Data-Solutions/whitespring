@@ -86,9 +86,29 @@ await commentOnRequest(adm, req.id, { audience: 'internal', body: 'Revisar el CS
 const pdf = Buffer.from('%PDF-1.4\n% briefing\n')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, null, pdf.length), Readable.from([pdf]), 'briefing.pdf')
 await portalStoreDocument(carla, await portalBeginUpload(carla, web.id, req.id, pdf.length), Readable.from([pdf]), 'captura.pdf')
+// v0.7.0 agents-actius: an agent with proposals (one for the matrix, two for the keyboard walks) and a conversation.
+const { createAgent } = await import('../server/services/agents')
+const { setAreaMember } = await import('../server/services/areas')
+const { createProposal } = await import('../server/services/proposals')
+const { createThread, postMessage } = await import('../server/services/agent-threads')
+const { getDb } = await import('../server/database')
+const { oauthGrants } = await import('../server/database/schema')
+const bot = await createAgent(adm, { name: 'Ajudant E2E', scope: 'write', expiresInDays: null })
+await setAreaMember(adm, area.id, bot.agent.id, true)
+const agent = { ...(await loadActor(bot.agent.id)), tokenId: bot.id, scope: 'write' as const }
+const ask = (title: string) => createProposal(agent, { title, reason: 'Resum de la setmana per al client.', operations: [
+  { operation: 'createRequestForClient', params: { id: web.id }, body: { kind: 'question', title: 'Revisió de textos', body: 'Ens podeu confirmar els textos de la portada?' } },
+] })
+const proposal = await ask('Matriu: preguntar al client')
+await ask('Teclat: preguntar al client')
+await ask('Teclat: preguntar al client (mòbil)')
+const thread = await createThread(adm, { with: bot.agent.id, title: 'Textos de la portada', resource: { type: 'project', id: web.id }, body: 'Pots preparar la pregunta per al client?' })
+await postMessage(agent, thread.id, { body: 'Aquí la tens, **revisa-la** abans d\'aprovar-la.', proposalId: proposal.id })
+await getDb().insert(oauthGrants).values({ userId: adm.userId, clientId: 'https://claude.ai/oauth/claude-code-client-metadata', clientName: 'Claude Code', scope: 'read', redirectUri: 'http://127.0.0.1:53682/callback' })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log('[e2e] seeded whitespring_e2e')

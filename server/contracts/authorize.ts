@@ -11,7 +11,21 @@ export function authorize(contract: Contract, actor: Actor | undefined) {
   if (!actor) return
   const audience = contract.audience ?? 'internal'
   if (actor.role === 'client' ? audience === 'internal' : audience === 'portal') fail(403, 'forbidden')
+  if (contract.personOnly && actor.kind !== 'person') fail(403, 'agent_not_allowed')
+  // An assistant (OAuth) never approves, edits or rejects proposals: the person does, in the UI.
+  if (contract.personOnly && actor.oauth) fail(403, 'assistant_not_allowed')
   if (!actor.tokenId) return
   if (contract.auth === 'session') fail(403, 'token_not_allowed')
   if (contract.method !== 'get' && actor.scope !== 'write') fail(403, 'insufficient_scope')
+}
+
+/**
+ * Outward actions (agents-actius 01): an agent never runs them directly, it proposes them (POST /proposals) and a
+ * person with the permission approves. With an OAuth token the same person confirms it in the UI. People, with a
+ * session or a personal token, are not affected.
+ */
+export function needsApproval(contract: Contract, actor: Actor | undefined, body: unknown) {
+  // Agents, and assistants acting for a person through OAuth (agents-actius 06).
+  if (!actor || (actor.kind !== 'agent' && !actor.oauth) || !contract.approval) return false
+  return !contract.approvalIf || contract.approvalIf(body)
 }

@@ -91,6 +91,37 @@ Decisions d'implementació de la v0.6.0 (INICIAL, preses en construir-la; ajusta
 | Pujada del client | `requestId` com a paràmetre de consulta perquè tot es comprovi abans de llegir el cos |
 | Avisos del client | Mateixa taula `notifications`, tipus separats per públic; la resposta de l'equip avisa l'autor i els clients que hi han escrit |
 
+## Agents actius (mapa [agents-actius](../product/plans/agents-actius/map.md), v0.7.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Propostes amb aprovació](../product/plans/agents-actius/decisions/01-propostes-amb-aprovacio.md) | CONFIRMAT | el que surt fora (client i imports) un agent ho proposa; paquet ordenat; aprova qui ho podria fer; textos editables; 7 dies |
+| [Converses amb agents](../product/plans/agents-actius/decisions/02-converses-amb-agents.md) | CONFIRMAT | fils amb context opcional; només els participants; safata que l'agent consulta; propostes al fil |
+| [OAuth per a MCP](../product/plans/agents-actius/decisions/03-oauth-per-a-mcp.md) | Recerca | especificació MCP 2026-07-28 i suport de Claude i Codex |
+| [Eines i prompts curats](../product/plans/agents-actius/decisions/04-eines-i-prompts-curats.md) | CONFIRMAT | resum setmanal, esborrany per al client, propera tasca, planificar la setmana; un prompt per eina |
+| [Lliurament de missatges a agents externs](../product/plans/agents-actius/decisions/05-lliurament-de-missatges-a-agents-externs.md) | Recerca | cap mecanisme MCP fa començar un torn; opció A (safata) triada a converses |
+| [Via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-via-d-oauth-per-a-mcp.md) | CONFIRMAT | AS mínim propi amb CIMD sobre `api_tokens`; el token actua com la persona; abast al consentiment |
+
+Decisions d'implementació de la v0.7.0 (INICIAL, preses en construir-la; ajustables):
+
+| Decisió | Gist |
+|---|---|
+| Marca de les rutes | `approval: 'publish' \| 'finance'` (el permís que cal) i `approvalIf` per a les rutes que només surten fora amb certs cossos (fil «client», projecte amb import); una prova manté la llista tancada |
+| Operacions | S'identifiquen per l'`operationId` (el nom de l'eina MCP) amb `params`, `query` i `body`, com les tria l'agent; màxim 20 |
+| Execució | Per la ruta HTTP de cada operació, en procés, amb una credencial aleatòria que només existeix en memòria mentre corre la proposta; `Idempotency-Key` `proposal:<id>:<pas>` |
+| Estat «executant» | L'aprovació reclama la fila (`pending` → `executing` amb `version`): una sola execució; si el procés cau, als 10 minuts queda «fallida» al primer pas sense resultat |
+| Rutes només per a persones | `personOnly` al contracte (aprovar, editar, rebutjar): 403 `agent_not_allowed` i fora de les eines MCP dels agents |
+| Converses | Taules pròpies (`agent_threads`, `agent_thread_participants`, `agent_messages` amb `seq` global com a cursor); un sol agent per conversa; convida només qui l'ha oberta; arxiva qualsevol persona participant; un sol avís per persona fins que llegeix; la UI busca missatges nous cada 15 s mentre la conversa és oberta |
+| Eines d'assistència | Quatre rutes `GET /assist/*` (etiqueta `Assist`, al grup MCP per defecte) i quatre prompts MCP en català (`mcpPrompts` a l'i18n); setmanes ISO (`2026-W46`) a la zona de la instal·lació; una tasca compta com a feta aquesta setmana si és feta i ha canviat per últim cop dins la setmana (no hi ha data de tancament) |
+| Planificar la setmana | Graella de 30 min; blocs d'entre 30 min i 2 h; sense estimació, 1 h; el que queda d'estimació menys les hores registrades i els blocs futurs; cada tros va al primer forat on hi cap sencer, i si no, al forat més gran del dia; mai en el passat; ordre: venciment, prioritat, en curs, títol |
+| Propera tasca | Bloc planificat ara, en curs, bloc més tard avui, vençuda, venciment, prioritat, títol; les bloquejades a part; sempre amb els motius |
+| OAuth | Rutes `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` i les metadades a `/.well-known`, fora de `/api/v1`; la pantalla de consentiment és una pàgina (`/oauth/consent`) amb sessió que torna a validar-ho tot; una connexió per persona i client (es reutilitza); el codi dura 60 s i fer-lo servir dos cops revoca la connexió; el refresh rotat, reutilitzat, també; revocar qualsevol token del client revoca la connexió |
+| Redireccions OAuth | Només les que declara el document del client (CIMD), amb el port lliure per a les loopback; la de claude.ai, doncs, si el seu document la declara (més estricte que la proposta inicial) |
+| Proposta d'un assistent | `proposals.via_grant_id`: la mateixa persona la confirma a la web (mai amb el token OAuth); l'avís li arriba a ella |
+| Propietari de l'agent | `user.agent_owner_id`; en crear-lo, qui el crea; als existents, qui en va crear el primer token; l'admin el canvia a `PATCH /agents/{id}` |
+
+Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): les converses amb agents externs entren al producte, sense IA pròpia; el xat general entre persones continua fora.
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

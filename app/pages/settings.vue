@@ -245,6 +245,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
         </div>
       </div>
       <ConnectModel />
+      <ApiGrants />
       <div v-if="isAdmin" class="card bg-base-100 border border-base-300">
         <div class="card-body p-4 gap-2">
           <h2 class="font-semibold">{{ t('api.agents') }}</h2>

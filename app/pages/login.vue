@@ -15,7 +15,9 @@ async function submit() {
   try {
     await $fetch('/api/auth/sign-in/email', { method: 'POST', body: { email: email.value, password: password.value } })
     me.value = null
-    await navigateTo('/today')
+    // Only a local path: never an open redirect.
+    const next = typeof route.query.next === 'string' && /^\/(?![/\\])/.test(route.query.next) ? route.query.next : '/today'
+    await navigateTo(next)
   }
   catch (e) {
     console.error('[login] sign-in failed', errorCode(e))

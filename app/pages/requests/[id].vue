@@ -65,6 +65,7 @@ async function unlink(taskId: string) {
         <h1 class="text-2xl font-semibold mr-auto">{{ r.title }}</h1>
         <span class="badge">{{ t(`requests.kind.${r.kind}`) }}</span>
         <span class="badge" :class="badge[r.status]">{{ t(`requests.status.${r.status}`) }}</span>
+        <TalkToAgent type="client_request" :id="r.id" :label="r.title" />
       </div>
       <p class="text-sm opacity-80">
         <NuxtLink :to="`/projects/${r.projectId}`" class="link">{{ r.projectName }}</NuxtLink> · {{ r.createdByName }}<span v-if="r.createdByTeam"> ({{ t('requests.byTeam') }})</span> · {{ when(r.createdAt) }}

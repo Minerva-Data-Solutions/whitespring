@@ -41,7 +41,7 @@ async function setStatus(task: { id: string, version: number }, value: string) {
         <tbody>
           <tr v-if="!data?.length"><td colspan="6" class="opacity-70">{{ t('common.empty') }}</td></tr>
           <tr v-for="task in data" :key="task.id">
-            <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
+            <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /><TalkToAgent type="task" :id="task.id" :label="task.title" /></td>
             <td>{{ task.title }}</td>
             <td><NuxtLink :to="`/projects/${task.projectId}`" class="link link-hover">{{ task.projectName }}</NuxtLink></td>
             <td>

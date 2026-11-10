@@ -9,5 +9,7 @@ import type { Actor } from './access/actor'
 export async function audit(db: DbOrTx, actor: Actor | string | null, action: string, resourceType: string, resourceId: string, changes?: Record<string, unknown>) {
   const actorId = typeof actor === 'string' || actor === null ? actor : actor.userId
   const tokenId = typeof actor === 'object' && actor ? actor.tokenId ?? null : null
-  await db.insert(auditEvents).values({ actorId, tokenId, action, resourceType, resourceId, changes: changes ?? null })
+  // An approved proposal: the approver is the actor, the agent that proposed it is recorded too (agents-actius 01).
+  const via = typeof actor === 'object' && actor?.via ? { viaProposal: actor.via.proposalId, proposedBy: actor.via.proposedBy } : null
+  await db.insert(auditEvents).values({ actorId, tokenId, action, resourceType, resourceId, changes: via ? { ...changes, ...via } : changes ?? null })
 }

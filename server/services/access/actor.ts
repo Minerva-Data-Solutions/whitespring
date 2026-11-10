@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { getHeader, type H3Event } from 'h3'
 import { getDb, type DbOrTx } from '../../database'
@@ -21,6 +22,31 @@ export interface Actor {
   /** Set when the request was authenticated with an API token instead of a browser session. */
   tokenId?: string
   scope?: TokenScope
+  /** Set while a proposal runs (agents-actius 01): the approver acts on behalf of the agent that proposed it. */
+  via?: { proposalId: string, proposedBy: string }
+  /** OAuth access token (agents-actius 06): an assistant acting for this person. Outward actions become proposals. */
+  oauth?: { grantId: string, clientName: string }
+}
+
+// Proposal execution (agents-actius 01): each approved operation goes through its own /api/v1 route in-process, as
+// the approver. The route sees a random one-use-per-proposal credential that only exists in this process while the
+// proposal runs; an unknown or expired one is 401. It never reaches the browser, logs or the database.
+const EXEC_HEADER = 'x-whitespring-execution'
+const executions = new Map<string, { actor: Actor, expires: number }>()
+
+export function grantExecution(actor: Actor, ttlMs = 5 * 60_000) {
+  const nonce = randomBytes(32).toString('base64url')
+  executions.set(nonce, { actor, expires: Date.now() + ttlMs })
+  return { header: EXEC_HEADER, nonce, revoke: () => executions.delete(nonce) }
+}
+
+function takeExecution(nonce: string): Actor {
+  const e = executions.get(nonce)
+  if (!e || e.expires < Date.now()) {
+    executions.delete(nonce)
+    fail(401, 'unauthenticated')
+  }
+  return e!.actor
 }
 
 /** Every internal user has a membership row; people (never agents) have exactly one personal area. Idempotent. */
@@ -60,7 +86,7 @@ export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<A
 export async function actorFromBearer(authorization: string): Promise<Actor> {
   const t = await resolveToken(authorization.replace(/^bearer\s+/i, '').trim())
   const actor = await loadActor(t.userId).catch(() => fail(401, 'invalid_token'))
-  return { ...actor, tokenId: t.tokenId, scope: t.scope }
+  return { ...actor, tokenId: t.tokenId, scope: t.scope, ...(t.oauth ? { oauth: t.oauth } : {}) }
 }
 
 export const hasBearer = (authorization: string | undefined): authorization is string => /^bearer\s/i.test(authorization ?? '')
@@ -69,8 +95,14 @@ export const hasBearer = (authorization: string | undefined): authorization is s
 export async function requireActor(event: H3Event): Promise<Actor> {
   if (event.context.actor) return event.context.actor as Actor
   const authorization = getHeader(event, 'authorization')
+  const execution = getHeader(event, EXEC_HEADER)
   let actor: Actor
-  if (hasBearer(authorization)) {
+  if (execution) {
+    const approver = takeExecution(execution)
+    // Permissions are read again from the database: losing one mid-proposal stops the next step.
+    actor = { ...(await loadActor(approver.userId)), via: approver.via }
+  }
+  else if (hasBearer(authorization)) {
     actor = await actorFromBearer(authorization)
   }
   else {

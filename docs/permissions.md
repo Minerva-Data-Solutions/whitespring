@@ -80,7 +80,7 @@ Decisions: [cicle de vida](../product/plans/acces-api/decisions/01-cicle-de-vida
 
 ## MCP (`/mcp`)
 
-- Només `Authorization: Bearer ws_…` (cap cookie). Sense token → 401 amb `WWW-Authenticate: Bearer realm="whitespring"`; token invàlid → el mateix amb `error="invalid_token"`; `Origin` aliè → 403.
+- Només `Authorization: Bearer …` (cap cookie): un token `ws_…` o, amb `MCP_OAUTH=on`, un token OAuth (v0.7.0). Sense token → 401 amb `WWW-Authenticate: Bearer realm="whitespring"` (amb OAuth activat, també `resource_metadata` i `scope`); token invàlid → el mateix amb `error="invalid_token"`; `Origin` aliè → 403.
 - Cada eina és una ruta de `/api/v1` i hi passa per sota: mateixos permisos, àmbits, límits i auditoria (`token_id`). No hi ha cap via pròpia a la BD.
 - No s'ofereixen eines per a rutes només de sessió (tokens, persones, agents, invitacions, configuració, accés de client), del portal, públiques ni de fitxers. Un token `read` només rep eines de lectura; les rutes d'administració només surten a admins.
 - `dryRun: true` valida i comprova l'abast sense executar res.
@@ -101,6 +101,59 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 | Planificar blocs o editar hores d'una persona | Amb les mateixes regles i permisos que una persona |
 | Imports, publicació, edita hores alienes | Desactivats per defecte; l'administració els activa un per un (auditat) |
 | Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
+
+## Propostes d'agents (v0.7.0)
+
+Decisió: [propostes amb aprovació](../product/plans/agents-actius/decisions/01-propostes-amb-aprovacio.md).
+
+- **Accions que surten fora** (marca `approval` al contracte; l'OpenAPI ho diu a cada ruta):
+  - **Publicació:** publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
+  - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes, i crear un projecte amb import.
+- Un **agent** que en crida una rep `403 approval_required`, amb `data.proposeWith` a punt per a `POST /proposals`. També a MCP, fins i tot amb `dryRun`. Les persones (sessió o token personal) les fan directament, com abans.
+- **Qui veu una proposta:** qui l'ha feta, la persona responsable de l'agent (`agent_owner_id`), i qualsevol persona que té tots els permisos que demana i veu el projecte afectat. Per a la resta, 404.
+- **Qui l'aprova, l'edita o la rebutja:** una persona (mai un agent ni qui l'ha proposada) que en aquell moment té tots els permisos necessaris i veu tots els projectes que toca. Es torna a comprovar en aprovar, i cada pas el torna a comprovar la seva ruta.
+- **Editar:** només els textos (`title`, `body`, `reason`, `description`, `clientObjective`, `note`, `comment`) que la proposta ja porta. Ids, imports, dates i estats no es poden tocar. Cada canvi queda a `proposal_edits` (només s'hi afegeix).
+- **Execució:** en ordre, per la ruta HTTP de cada operació, com l'aprovador en nom de l'agent. L'auditoria de cada acció porta `viaProposal` i `proposedBy`. El primer error atura la proposta («fallida»), sense desfer els passos anteriors.
+- **Caducitat:** 7 dies sense resposta → «caducada», i no s'executa mai.
+- **Avisos:** la proposta nova avisa el responsable del projecte si la pot aprovar, i si no, els admins que la poden aprovar. El resultat avisa la persona responsable de l'agent. Només porten el títol.
+
+## Converses amb agents (v0.7.0)
+
+Decisió: [converses amb agents](../product/plans/agents-actius/decisions/02-converses-amb-agents.md).
+
+- **Qui obre una conversa:** una persona interna, amb qualsevol agent actiu, o un agent, amb una persona activa. Cada conversa té un sol agent.
+- **Recurs lligat** (projecte, tasca o sol·licitud), opcional: totes dues bandes l'han de veure (`resource_not_visible`). Qui el deixa de veure continua a la conversa, però sense el nom del recurs.
+- **Qui la veu: només els participants.** Ni l'admin ni la resta de l'equip en veuen l'existència, el contingut ni els comptadors: per a ells, 404 a totes les rutes. Les converses no surten a la cerca ni a les exportacions.
+- **Convidar:** només qui l'ha oberta, i només persones que vegin el recurs.
+- **Arxivar:** qualsevol persona participant. Arxivada, no admet missatges i surt de la safata. Res no s'esborra, i els missatges no es poden editar (disparador).
+- **Agent desactivat:** surt de les seves converses. L'historial es conserva, i no s'hi pot escriure fins que hi hagi un agent actiu.
+- **Propostes al fil:** un missatge pot portar una proposta que l'autor pot veure. Qui no la pot veure només n'hi veu l'existència, sense títol ni estat.
+- **Safata de l'agent** (`GET /me/threads/inbox`, també a MCP): els missatges no llegits dels altres a les converses obertes, amb un cursor. Els missatges compten per als límits del token.
+- **Avisos:** quan l'agent escriu, cada persona rep un sol avís `agent_message` fins que llegeix la conversa. Només porta el nom de l'agent i el tema, mai el text.
+- **Contingut:** el Markdown es renderitza al servidor de manera segura (sense HTML cru ni imatges). El que escriuen persones i agents és contingut, no instruccions.
+
+## Eines d'assistència (v0.7.0)
+
+Decisió: [eines i prompts curats](../product/plans/agents-actius/decisions/04-eines-i-prompts-curats.md).
+
+- Les quatre rutes `GET /assist/*` (resum setmanal, esborrany per al client, propera tasca i planificar la setmana) només llegeixen. Calculen el que l'actor pot veure, amb les mateixes regles que les llistes, i no escriuen res.
+- Sobre una persona: per defecte, l'actor mateix. Un agent ha d'indicar sempre la persona, i només pot ser una persona interna activa (`invalid_user`).
+- Imports: cap. El resum setmanal mostra hores respecte del pressupost en hores (desconegut = `null`), mai imports.
+- L'esborrany per al client separa el que el client ja veu (fites compartides, versions publicades, sol·licituds resoltes), que és l'únic que entra al text suggerit, del context intern (tasques fetes). Desar l'esborrany és directe; publicar-lo, per a un agent, passa per una proposta.
+- Planificar la setmana fa servir les hores ocupades per blocs d'altres tasques de la persona, però mai n'ensenya el nom.
+
+## Assistents connectats amb OAuth (v0.7.0)
+
+Decisió: [via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-via-d-oauth-per-a-mcp.md). Només amb `MCP_OAUTH=on`.
+
+- **Qui connecta:** una persona interna amb sessió de navegador. Ni els clients, ni els agents, ni un token poden donar el consentiment.
+- **Com qui actua:** el token actua com la persona, amb els seus permisos del moment (es llegeixen a cada petició) i l'abast que ha triat: només lectura per defecte, o lectura i escriptura. Mai més del que ha demanat el client.
+- **Què no pot fer un assistent:**
+  - Res que surti fora: el que veu el client i els imports passen a ser una proposta (`approval_required`), que la mateixa persona confirma a la web.
+  - Aprovar, editar ni rebutjar propostes (`assistant_not_allowed`).
+  - Cap ruta només de sessió (tokens, persones, agents, configuració).
+- **Auditoria:** el token porta el nom del client («Claude Code»), i l'auditoria guarda el `token_id`. La connexió (`oauth.grant`) i la desconnexió (`oauth.revoke`, amb el motiu) queden registrades.
+- **Revocar:** a Configuració → API → Assistents connectats, amb el client (RFC 7009), si es reutilitza un codi o un refresh token, en desactivar la persona i en apagar `MCP_OAUTH`. A la petició següent, el token deixa de funcionar.
 
 ## Avisos (v0.5.0)
 

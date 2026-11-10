@@ -135,6 +135,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
       <span class="text-sm opacity-70">{{ project.area.kind === 'personal' ? t('settings.personal') : project.area.name }}</span>
       <NuxtLink v-if="project.client" :to="`/clients/${project.client.id}`" class="text-sm link">{{ project.client.name }}</NuxtLink>
       <span v-if="project.dueDate" class="text-sm opacity-70">{{ t('common.dueDate') }}: {{ project.dueDate }}</span>
+      <TalkToAgent type="project" :id="project.id" :label="project.name" />
     </div>
 
     <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">

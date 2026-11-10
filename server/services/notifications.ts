@@ -21,7 +21,7 @@ const OPEN = ['pending', 'ready', 'in_progress', 'blocked', 'in_review'] as cons
 const appUrl = () => (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
 /** The recipient as an actor, or null if they cannot be notified (deactivated, not internal). */
-async function recipient(userId: string) {
+export async function recipient(userId: string) {
   try {
     const a = await loadActor(userId)
     return a.role === 'client' ? null : a
@@ -38,7 +38,7 @@ interface NotifyInput {
 const isClientKind = (k: string) => (CLIENT_NOTIFICATION_KINDS as readonly string[]).includes(k)
 export const kindsFor = (actor: { role: string }) => (actor.role === 'client' ? CLIENT_NOTIFICATION_KINDS : TEAM_NOTIFICATION_KINDS) as readonly NotificationKind[]
 
-async function notify(db: DbOrTx, n: NotifyInput) {
+export async function notify(db: DbOrTx, n: NotifyInput) {
   const [row] = await db.insert(notifications).values({
     userId: n.userId, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: n.dedupeKey ?? null,
   }).onConflictDoNothing().returning({ id: notifications.id })

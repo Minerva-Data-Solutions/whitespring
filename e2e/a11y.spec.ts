@@ -4,9 +4,13 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string }
 type Role = 'admin' | 'member' | 'client' | null
-interface View { name: string, role: Role, path: string, tab?: string, open?: string }
+interface View { name: string, role: Role, path: string, tab?: string, open?: string, mock?: Record<string, unknown> }
+
+// OAuth consent with a valid request: the page's data call is answered by the test (no client document is fetched),
+// so the view is reached by client-side navigation from another page.
+const CONSENT_QS = new URLSearchParams({ response_type: 'code', client_id: 'https://claude.ai/oauth/claude-code-client-metadata', redirect_uri: 'http://127.0.0.1:53682/callback', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', resource: 'http://127.0.0.1:38400/mcp', scope: 'read write', state: 's' }).toString()
 
 const P = `/projects/${state.projectId}`
 const VIEWS: View[] = [
@@ -29,6 +33,15 @@ const VIEWS: View[] = [
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
+  { name: 'proposals', role: 'admin', path: '/proposals' },
+  { name: 'proposal-detail', role: 'admin', path: `/proposals/${state.proposalId}` },
+  { name: 'proposal-reject', role: 'admin', path: `/proposals/${state.proposalId}`, open: 'Rebutja' },
+  { name: 'conversations', role: 'admin', path: '/conversations' },
+  { name: 'conversations-new', role: 'admin', path: '/conversations', open: 'Nova conversa' },
+  { name: 'conversation', role: 'admin', path: `/conversations/${state.threadId}` },
+  { name: 'conversation-proposal', role: 'admin', path: `/conversations/${state.threadId}`, open: 'summary:Proposta' },
+  { name: 'oauth-consent', role: 'admin', path: `/oauth/consent?${CONSENT_QS}`, mock: { clientName: 'Claude Code', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', clientHost: 'claude.ai', redirectHost: '127.0.0.1:53682', loopback: true, requestedScope: 'write' } },
+  { name: 'oauth-consent-invalid', role: 'admin', path: '/oauth/consent?client_id=http%3A%2F%2Fnot-https.example%2Fmeta' },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
@@ -54,10 +67,18 @@ for (const v of VIEWS) {
   test.describe(() => {
     if (v.role) test.use({ storageState: `e2e/.state/${v.role}.json` })
     test(v.name, async ({ page }) => {
-      await page.goto(v.path)
+      if (v.mock) {
+        await page.route('**/oauth/request?**', r => r.fulfill({ json: v.mock }))
+        await page.goto('/today')
+        await page.waitForLoadState('networkidle')
+        await page.evaluate(p => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(p), v.path)
+        await page.getByRole('button', { name: 'Permet', exact: true }).waitFor()
+      }
+      else await page.goto(v.path)
       await page.waitForLoadState('networkidle')
       if (v.tab) await page.getByRole('tab', { name: v.tab, exact: true }).click()
       if (v.open?.startsWith('keyboard:')) await page.keyboard.press(v.open.slice(9))
+      else if (v.open?.startsWith('summary:')) await page.locator('summary', { hasText: v.open.slice(8) }).first().click()
       else if (v.open?.startsWith('~')) await page.getByRole('button', { name: v.open.slice(1) }).first().click()
       else if (v.open) await page.getByRole('button', { name: v.open, exact: true }).first().click()
       await page.waitForTimeout(300)

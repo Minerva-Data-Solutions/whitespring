@@ -1,8 +1,9 @@
 import { createReadStream } from 'node:fs'
 import type { H3Event } from 'h3'
 import type { z } from 'zod'
-import { authorize } from '../contracts/authorize'
-import type { Contract } from '../contracts/routes'
+import { authorize, needsApproval } from '../contracts/authorize'
+import { routes, type Contract } from '../contracts/routes'
+import { fail } from '../services/errors'
 import { requireActor, type Actor } from '../services/access/actor'
 import { consumeRate, type RateState } from '../services/access/rate-limit'
 import { asValidationError } from '../services/validation'
@@ -38,6 +39,9 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
         body: contract.body && !contract.multipart ? contract.body.parse(await readBody(event)) : undefined,
         key: contract.idempotencyKey ? getHeader(event, 'idempotency-key') ?? undefined : undefined,
       } as ApiContext<C>
+      if (needsApproval(contract, actor, ctx.body)) {
+        fail(403, 'approval_required', { proposeWith: { operation: operationName(contract), ...pick({ params: ctx.params, query: ctx.query, body: ctx.body }) } })
+      }
       return await fn(ctx)
     }
     catch (err) {
@@ -50,6 +54,10 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
     }
   })
 }
+
+const names = new Map<Contract, string>(Object.entries(routes).map(([k, v]) => [v as Contract, k]))
+const operationName = (c: Contract) => names.get(c)!
+const pick = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
 function setRateHeaders(event: H3Event, s: RateState) {
   setHeaders(event, { 'RateLimit-Limit': String(s.limit), 'RateLimit-Remaining': String(s.remaining), 'RateLimit-Reset': String(s.reset) })

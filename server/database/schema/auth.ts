@@ -1,6 +1,6 @@
 // Better Auth tables (core + admin plugin + database rate limit). Field keys must match Better Auth model fields.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, integer, pgTable, text, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { ts } from './columns'
 
 
@@ -18,6 +18,8 @@ export const user = pgTable('user', {
   banExpires: ts('ban_expires'),
   // Whitespring: `agent` = service account for automations; token-only, never admin (acces-api ticket 03).
   kind: text('kind', { enum: ['person', 'agent'] }).notNull().default('person'),
+  // Agents only (agents-actius 01): the person told about the agent's proposals; null = the admins.
+  agentOwnerId: text('agent_owner_id').references((): AnyPgColumn => user.id),
 }, () => [check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`)])
 
 export const session = pgTable('session', {

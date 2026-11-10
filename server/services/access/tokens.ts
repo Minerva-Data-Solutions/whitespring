@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { apiTokens, user } from '../../database/schema'
+import { apiTokens, oauthGrants, user } from '../../database/schema'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { hashToken } from '../tokens'
@@ -40,11 +40,25 @@ function parseInput(input: TokenInput) {
   }
 }
 
+/** A new `ws_…` secret and its stored parts. */
+export function newApiSecret() {
+  const prefix = `ws_${randomBytes(6).toString('base64url')}`
+  const token = `${prefix}_${randomBytes(32).toString('base64url')}`
+  return { prefix, token, tokenHash: hashToken(token) }
+}
+
+/** OAuth access token (agents-actius 06): an ordinary token row tied to its grant, valid for `ttlMs`. */
+export async function issueOAuthAccessToken(db: DbOrTx, grant: { id: string, userId: string, clientName: string, scope: TokenScope }, ttlMs: number) {
+  const { prefix, token, tokenHash } = newApiSecret()
+  const expiresAt = new Date(Date.now() + ttlMs)
+  await db.insert(apiTokens).values({ userId: grant.userId, name: grant.clientName.slice(0, 100), prefix, tokenHash, scope: grant.scope, expiresAt, createdBy: grant.userId, grantId: grant.id })
+  return { token, expiresAt }
+}
+
 /** Insert a token for `userId`. Returns the secret once; it is never readable again. */
 export async function issueToken(db: DbOrTx, userId: string, createdBy: string, raw: TokenInput) {
   const input = parseInput(raw)
-  const prefix = `ws_${randomBytes(6).toString('base64url')}`
-  const token = `${prefix}_${randomBytes(32).toString('base64url')}`
+  const { prefix, token } = newApiSecret()
   const expiresAt = input.expiresInDays === null ? null : new Date(Date.now() + input.expiresInDays * 86_400_000)
   const [row] = await db.insert(apiTokens).values({
     userId, name: input.name, prefix, tokenHash: hashToken(token), scope: input.scope, expiresAt, createdBy,
@@ -111,10 +125,13 @@ export async function revokeAllTokens(db: DbOrTx, userId: string, by: string) {
 export async function resolveToken(secret: string) {
   if (!TOKEN_RE.test(secret)) fail(401, 'invalid_token')
   const db = getDb()
-  const [t] = await db.select({ id: apiTokens.id, userId: apiTokens.userId, scope: apiTokens.scope }).from(apiTokens)
-    .where(and(eq(apiTokens.tokenHash, hashToken(secret)), isNull(apiTokens.revokedAt), sql`(${apiTokens.expiresAt} is null or ${apiTokens.expiresAt} > now())`))
+  const [t] = await db.select({ id: apiTokens.id, userId: apiTokens.userId, scope: apiTokens.scope, grantId: apiTokens.grantId, clientName: oauthGrants.clientName }).from(apiTokens)
+    .leftJoin(oauthGrants, eq(oauthGrants.id, apiTokens.grantId))
+    .where(and(eq(apiTokens.tokenHash, hashToken(secret)), isNull(apiTokens.revokedAt), sql`(${apiTokens.expiresAt} is null or ${apiTokens.expiresAt} > now())`,
+      // An OAuth token dies with its grant, and only works while OAuth is enabled.
+      sql`(${apiTokens.grantId} is null or (${oauthGrants.revokedAt} is null and ${process.env.MCP_OAUTH === 'on'}))`))
   if (!t) fail(401, 'invalid_token')
   await db.update(apiTokens).set({ lastUsedAt: sql`now()` })
     .where(and(eq(apiTokens.id, t!.id), sql`(${apiTokens.lastUsedAt} is null or ${apiTokens.lastUsedAt} < now() - interval '1 minute')`))
-  return { tokenId: t!.id, userId: t!.userId, scope: t!.scope as TokenScope }
+  return { tokenId: t!.id, userId: t!.userId, scope: t!.scope as TokenScope, oauth: t!.grantId ? { grantId: t!.grantId, clientName: t!.clientName ?? '' } : undefined }
 }

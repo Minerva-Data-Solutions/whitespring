@@ -24,6 +24,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations and password resets (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
 | `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time). On by default; safe with several replicas (idempotent). |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
+| `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
 External telemetry is off (Nuxt and Better Auth). No outbound service is required.
@@ -80,6 +81,32 @@ With `CLAMD_HOST` set the policy is **fail-closed**: if clamd does not answer in
 (`scan_unavailable`) and nothing is stored; an infected file is refused (`file_infected`) and audited. Settings →
 Integrations shows whether the antivirus is configured. ClamAV is GPL-2.0 and runs as its own program in its own
 container; Whitespring only streams bytes to it over the internal network.
+
+## Optional OAuth for MCP clients
+
+Off by default. With `MCP_OAUTH=on`, Whitespring publishes the OAuth metadata MCP clients look for
+(`/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`) and runs a minimal
+authorization server at `/oauth/*`:
+
+- Public clients identified by their metadata document (CIMD): `client_id` is an HTTPS URL that Whitespring fetches
+  (5 s, 64 KB, no redirects, never to private or loopback addresses; cached 24 h). This is the only outbound request
+  the app makes, and only while OAuth is on. No dynamic client registration.
+- Authorization code with PKCE S256, `resource` = `APP_URL/mcp`, `iss` in the response. Access tokens last 1 hour;
+  refresh tokens 30 days, rotated, and reusing one revokes the whole connection.
+- The person signs in, sees the client, where the browser returns and the access (read only by default), and approves.
+  The token acts as that person. Outward actions (what the client sees, amounts) become proposals the person confirms in
+  the web app. Connections are listed and disconnected in Settings → API.
+
+Claude Code and Codex work with any install reachable from the computer running them (the callback is local).
+**claude.ai and Claude Desktop need a public HTTPS install**: their servers call the authorization and MCP endpoints
+from the internet. Turning `MCP_OAUTH` off stops every OAuth token at the next request; `ws_…` tokens keep working.
+
+## Upgrading to v0.7.0
+
+Nothing manual: `migrate` applies migrations 0020–0022 (proposals, conversations, OAuth) before `app` starts; existing
+data does not change. Existing agents get as responsible person whoever issued their first token (change it in
+Settings → API → Agents). Agents can no longer publish or touch amounts directly: they get `403 approval_required` and
+propose it instead. OAuth stays off until you set `MCP_OAUTH=on`.
 
 ## Upgrading to v0.6.0
 

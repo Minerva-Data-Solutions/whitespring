@@ -8,8 +8,8 @@ const actor = (over: Partial<Actor> = {}): Actor => ({ userId: 'u1', role: 'memb
 const names = (a: Actor, sets = DEFAULT_TOOLSETS) => toolsFor(a, sets).map(t => t.name).sort()
 
 describe('OR-3 MCP tools', () => {
-  it('toolsets come from contract tags; default = Projects, Tasks, Planning, Time; unknown → validation_error', () => {
-    expect([...parseToolsets(undefined)]).toEqual(['Projects', 'Tasks', 'Planning', 'Time'])
+  it('toolsets come from contract tags; default = Projects, Tasks, Planning, Time, Proposals, Conversations, Assist; unknown → validation_error', () => {
+    expect([...parseToolsets(undefined)]).toEqual(['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversations', 'Assist'])
     expect([...parseToolsets('tasks, Economics')].sort()).toEqual(['Economics', 'Tasks'])
     expect(parseToolsets('all').size).toBeGreaterThan(8)
     expect(() => parseToolsets('Tasks,Nope')).toThrow(expect.objectContaining({ data: expect.objectContaining({ code: 'validation_error' }) }))
@@ -29,6 +29,11 @@ describe('OR-3 MCP tools', () => {
     expect(def).toContain('startTimer')
     expect(def).toContain('createBlock')
     expect(def).not.toContain('listClients') // not in the default groups
+    expect(def).toEqual(expect.arrayContaining(['createProposal', 'approveProposal']))
+    // Agents propose; approving, editing and rejecting are for people.
+    const agentTools = names(actor({ kind: 'agent' }))
+    expect(agentTools).toEqual(expect.arrayContaining(['createProposal', 'listProposals', 'getProposal']))
+    expect(agentTools.filter(n => /^(approve|edit|reject)Proposal$/.test(n))).toEqual([])
   })
 
   it('M6 a read token only gets read tools; admin-only routes are hidden from non-admins', () => {

@@ -13,7 +13,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
     catch (e) {
       console.error('[auth] session check failed', errorCode(e))
-      return navigateTo('/login')
+      // Come back after signing in (e.g. the OAuth consent page).
+      return navigateTo({ path: '/login', query: to.fullPath !== '/' && to.path !== '/today' ? { next: to.fullPath } : {} })
     }
   }
   const inPortal = to.path === '/portal' || to.path.startsWith('/portal/')

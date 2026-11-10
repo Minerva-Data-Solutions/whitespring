@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Admin: create, rename, (de)activate agents, set their sensitive flags and manage their tokens.
-interface Agent { id: string, name: string, banned: boolean | null, canViewFinance: boolean, canPublish: boolean, canEditOthersTime: boolean }
+interface Agent { id: string, name: string, banned: boolean | null, canViewFinance: boolean, canPublish: boolean, canEditOthersTime: boolean, ownerId: string | null }
 
 const { t } = useI18n()
 const toasts = useToasts()
 const { data: agents, refresh } = await useFetch<Agent[]>('/api/v1/agents', { default: () => [] })
+// People who can be told about an agent's proposals (agents-actius 01).
+const { data: people } = await useFetch<{ id: string, name: string, kind: string, active: boolean }[]>('/api/v1/users', { default: () => [] })
 const form = reactive({ name: '', scope: 'write' as 'read' | 'write', expiresInDays: 'never' })
 const secret = ref('')
 const open = ref<string | null>(null)
@@ -62,6 +64,12 @@ async function copy(text: string) {
           <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canViewFinance" @change="patch(a.id, { canViewFinance: ($event.target as HTMLInputElement).checked })">{{ t('settings.finance') }}</label>
           <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canPublish" @change="patch(a.id, { canPublish: ($event.target as HTMLInputElement).checked })">{{ t('settings.publish') }}</label>
           <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canEditOthersTime" @change="patch(a.id, { canEditOthersTime: ($event.target as HTMLInputElement).checked })">{{ t('settings.editTime') }}</label>
+          <label class="flex items-center gap-1 text-sm">{{ t('api.agentOwner') }}
+            <select class="select select-xs w-auto" :value="a.ownerId ?? ''" @change="patch(a.id, { ownerId: ($event.target as HTMLSelectElement).value || null })">
+              <option value="">{{ t('api.agentOwnerAdmins') }}</option>
+              <option v-for="u in people.filter(x => x.kind === 'person')" :key="u.id" :value="u.id">{{ u.name }}</option>
+            </select>
+          </label>
           <button class="btn btn-ghost btn-xs" :aria-expanded="open === a.id" @click="open = open === a.id ? null : a.id">{{ t('api.tokens') }}</button>
           <button class="btn btn-ghost btn-xs" @click="patch(a.id, { active: !!a.banned })">{{ a.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button>
         </div>

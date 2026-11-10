@@ -4,10 +4,17 @@
 const { t } = useI18n()
 const toasts = useToasts()
 const origin = useRequestURL().origin
-const groups = ['Projects', 'Tasks', 'Planning', 'Time', 'Clients', 'Areas', 'Economics', 'Publishing', 'Deliverables', 'Exports'] as const
-const chosen = ref<string[]>(['Projects', 'Tasks', 'Planning', 'Time'])
+const groups = ['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversations', 'Assist', 'Clients', 'Areas', 'Economics', 'Publishing', 'Deliverables', 'Exports'] as const
+// Same default as the server (server/mcp/tools.ts DEFAULT_TOOLSETS).
+const DEFAULT = ['Projects', 'Tasks', 'Planning', 'Time', 'Proposals', 'Conversations', 'Assist']
+const chosen = ref<string[]>([...DEFAULT])
+// OAuth (agents-actius 06): when the installation has it on, no token is needed.
+const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
+const oauth = computed(() => integrations.value.some(i => i.key === 'mcp_oauth' && i.status === 'configured_mcp_oauth'))
+const claudeOAuth = computed(() => `claude mcp add --transport http whitespring "${url.value}"`)
+const codexOAuth = computed(() => `# ~/.codex/config.toml\n[mcp_servers.whitespring]\nurl = "${url.value}"`)
 const url = computed(() => {
-  const def = ['Projects', 'Tasks', 'Planning', 'Time']
+  const def = DEFAULT
   const same = chosen.value.length === def.length && def.every(g => chosen.value.includes(g))
   return `${origin}/mcp${same || !chosen.value.length ? '' : `?toolsets=${chosen.value.join(',')}`}`
 })
@@ -29,6 +36,22 @@ async function copy(text: string) {
         <legend class="text-sm font-medium mb-1">{{ t('mcp.groups') }}</legend>
         <label v-for="g in groups" :key="g" class="flex items-center gap-1"><input v-model="chosen" type="checkbox" :value="g" class="checkbox checkbox-sm">{{ t(`mcp.group.${g}`) }}</label>
       </fieldset>
+      <section v-if="oauth" class="flex flex-col gap-2 text-sm" aria-labelledby="mcp-oauth">
+        <h3 id="mcp-oauth" class="font-medium">{{ t('mcp.oauthTitle') }}</h3>
+        <p>{{ t('mcp.oauthHelp') }}</p>
+        <p>{{ t('mcp.oauthClaude') }}</p>
+        <div class="flex gap-2 items-start">
+          <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ claudeOAuth }}</code></pre>
+          <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Claude Code OAuth`" @click="copy(claudeOAuth)">{{ t('common.copy') }}</button>
+        </div>
+        <p>{{ t('mcp.oauthCodex') }}</p>
+        <div class="flex gap-2 items-start">
+          <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ codexOAuth }}</code></pre>
+          <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Codex OAuth`" @click="copy(codexOAuth)">{{ t('common.copy') }}</button>
+        </div>
+        <p>{{ t('mcp.oauthWeb') }}</p>
+        <h3 class="font-medium mt-2">{{ t('mcp.tokenTitle') }}</h3>
+      </section>
       <ol class="list-decimal ml-5 text-sm flex flex-col gap-3">
         <li>
           {{ t('mcp.step1') }}

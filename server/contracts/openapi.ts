@@ -32,7 +32,9 @@ function operation(name: string, c: Contract): ZodOpenApiOperationObject {
   const notes = [
     c.auth === 'session' ? 'Browser session only: API tokens are refused (403 `token_not_allowed`).' : '',
     c.adminOnly ? 'Admin only.' : '',
+    c.personOnly ? 'People only: agents get 403 `agent_not_allowed`.' : '',
     c.idempotencyKey ? 'Send an `Idempotency-Key` header to make retries safe.' : '',
+    c.approval ? `Outward action (${c.approval === 'publish' ? 'seen by the client' : 'amounts'}${c.approvalIf ? ', for some bodies' : ''}): agents get 403 \`approval_required\` and must propose it with POST /proposals; a person with the ${c.approval} permission approves.` : '',
     `Possible error codes: ${[...new Set(codes)].map(x => `\`${x}\``).join(', ')}.`,
   ].filter(Boolean).join(' ')
   return {

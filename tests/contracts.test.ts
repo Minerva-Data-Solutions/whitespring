@@ -37,6 +37,13 @@ import { listUsers } from '../server/services/users'
 import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
+import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
+import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
+import { clientUpdateDraft } from '../server/services/assist/client-update-draft'
+import { nextTask } from '../server/services/assist/next-task'
+import { planWeek } from '../server/services/assist/plan-week'
+import { weeklySummary } from '../server/services/assist/weekly-summary'
+import { consent, listGrants, setClientMetadataFetcher } from '../server/services/oauth'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -224,10 +231,56 @@ beforeAll(async () => {
   r('markNotificationsRead', await markRead(admin, { all: true }))
   r('getNotificationPreferences', await getNotificationPreferences(admin))
   r('setNotificationPreference', await setNotificationPreference(admin, 'due_soon', { email: false }))
+
+  // Proposals (agents-actius 01): an agent proposes, the admin edits, approves or rejects.
+  const bot = { ...(await loadActor(agent.agent.id)), scope: 'write' as const }
+  await setAreaMember(admin, area.id, bot.userId, true)
+  const propose = () => createProposal(bot, { title: 'Publicar', reason: 'r', operations: [
+    { operation: 'createRequestForClient', params: { id: project.id }, body: { kind: 'question', title: 'Dubte', body: 'Text' } },
+  ] })
+  const pr = r('createProposal', await propose()) as { id: string, version: number }
+  const prEdited = r('editProposal', await editProposal(admin, pr.id, { version: pr.version, edits: [{ step: 0, field: 'body', value: 'Text revisat' }] })) as { version: number }
+  r('approveProposal', await approveProposal(admin, pr.id, { version: prEdited.version }, async () => ({ ok: true, response: { id: 'x' } })))
+  const pr2 = await propose()
+  r('rejectProposal', await rejectProposal(admin, pr2.id, { version: pr2.version, comment: 'No' }))
+  r('getProposal', await getProposal(admin, pr.id))
+  r('listProposals', await listProposals(admin))
+
+  // Conversations (agents-actius 02)
+  const ona = await makeUser('member', 'Ona')
+  await setAreaMember(admin, area.id, ona.userId, true)
+  const th = r('createThread', await createThread(admin, { with: bot.userId, title: 'Web', resource: { type: 'project', id: project.id }, body: 'Hola' })) as { id: string }
+  r('addThreadParticipant', await addParticipant(admin, th.id, { userId: ona.userId }))
+  r('postThreadMessage', await postMessage(bot, th.id, { body: 'Proposta', proposalId: pr.id }))
+  r('threadInbox', await inbox(admin))
+  r('markThreadRead', await markThreadRead(admin, { threadId: th.id }))
+  r('listThreadMessages', await listMessages(admin, th.id))
+  r('getThread', await getThread(admin, th.id))
+  r('listThreads', await listThreads(admin))
+  r('archiveThread', await archiveThread(admin, th.id, { archived: true }))
+
+  // Curated tools (agents-actius 04): with work assigned, so every list in the answers has items.
+  for (const x of [{ title: 'A fer', estimateMinutes: 90, dueDate: '2030-03-05' }, { title: 'Aturada', status: 'blocked' as const }, { title: 'Acabada', status: 'done' as const }])
+    await createTask(admin, project.id, { ...x, assigneeId: admin.userId })
+  r('weeklySummary', await weeklySummary(admin, { scope: 'project', id: project.id }))
+  r('clientUpdateDraft', await clientUpdateDraft(admin, project.id))
+  r('nextTask', await nextTask(admin, {}))
+  r('planWeek', await planWeek(admin, { week: '2030-W10' }, new Date('2030-01-01T00:00:00Z')))
+
+  // OAuth grants (agents-actius 06)
+  process.env.MCP_OAUTH = 'on'
+  const cimd = 'https://client.example/meta'
+  setClientMetadataFetcher(async () => ({ client_id: cimd, client_name: 'Client', redirect_uris: ['http://localhost/cb'] }))
+  await consent(admin, { response_type: 'code', client_id: cimd, redirect_uri: 'http://localhost:9/cb', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', resource: `${process.env.APP_URL ?? 'http://localhost:3000'}/mcp` }, { approve: true, scope: 'read' })
+  r('listOAuthGrants', await listGrants(admin))
+  setClientMetadataFetcher(null)
+  delete process.env.MCP_OAUTH
 })
 
 // Self-describing documents: kept open on purpose.
 const OPEN = new Set<Op>(['openapi', 'exportData'])
+// Proposals carry other routes' inputs and responses (each documented on its own route): those parts stay open.
+const OPEN_PARTS = new Set<Op>(['createProposal', 'getProposal', 'editProposal', 'approveProposal', 'rejectProposal'])
 
 describe('M4 response schemas match the services', () => {
   it('every JSON route with a response is exercised here', () => {
@@ -239,7 +292,7 @@ describe('M4 response schemas match the services', () => {
 
   it('no main resource is documented as an open object', () => {
     const open = (Object.entries(routes) as [Op, { response?: z.ZodType }][])
-      .filter(([op, c]) => !OPEN.has(op) && c.response && JSON.stringify(c.response.toJSONSchema?.({ io: 'output', unrepresentable: 'any' }) ?? {}).includes('"additionalProperties":{}'))
+      .filter(([op, c]) => !OPEN.has(op) && !OPEN_PARTS.has(op) && c.response && JSON.stringify(c.response.toJSONSchema?.({ io: 'output', unrepresentable: 'any' }) ?? {}).includes('"additionalProperties":{}'))
       .map(([op]) => op)
     expect(open).toEqual([])
   })
