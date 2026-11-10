@@ -79,6 +79,18 @@ Decisions d'implementació de la v0.5.0 (INICIAL, preses en construir-la; ajusta
 | [Avisos del portal](../product/plans/portal-client/decisions/05-avisos-del-portal.md) | CONFIRMAT | avisos de l'equip i del client; campaneta al portal; correu desactivable per tipus |
 | [Projectes acabats, retenció i pujades de l'equip](../product/plans/portal-client/decisions/06-projectes-acabats-retencio-i-pujades-de-l-equip.md) | CONFIRMAT | només lectura; fitxers conservats; antivirus per a tothom |
 
+Decisions d'implementació de la v0.6.0 (INICIAL, preses en construir-la; ajustables):
+
+| Decisió | Gist |
+|---|---|
+| Avisos de decisió | Dos tipus (`version_approved`, `version_changes_requested`) en lloc d'un, per al missatge i la preferència |
+| Qui gestiona les sol·licituds | Respondre al client, canviar l'estat i registrar-ne una en nom del client demanen «Publicació»; fil intern i tasques, només veure el projecte; l'equip pot reobrir |
+| Antivirus | `clamav/clamav-debian:1.4.6_base` (multiarquitectura; l'Alpine `_base` només és amd64), `StreamMaxLength=52M`, client INSTREAM sense mig tancament (Bun perdia dades amb `end(data)`) |
+| Macros | Detecció pel contingut (marcadors `vbaProject.bin`, `Basic/`, `Scripts/` als noms del ZIP) i per extensió, per a tothom |
+| Quota | Suma de `files.size_bytes` dels fitxers pujats pel compte; bloqueig per compte en desar-los; ritme comptat sobre els fitxers de l'última hora |
+| Pujada del client | `requestId` com a paràmetre de consulta perquè tot es comprovi abans de llegir el cos |
+| Avisos del client | Mateixa taula `notifications`, tipus separats per públic; la resposta de l'equip avisa l'autor i els clients que hi han escrit |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

@@ -81,6 +81,13 @@ With `CLAMD_HOST` set the policy is **fail-closed**: if clamd does not answer in
 Integrations shows whether the antivirus is configured. ClamAV is GPL-2.0 and runs as its own program in its own
 container; Whitespring only streams bytes to it over the internal network.
 
+## Upgrading to v0.6.0
+
+Nothing manual: `migrate` applies migrations 0016–0019 (version decisions, client requests, upload safety, client
+documents) before `app` starts; existing data does not change. New and optional: the `antivirus` profile (see above)
+and the default client file quota in Settings → General (1 GB per client account). Client uploads land in the same
+`app_files` volume, so they are covered by its backup; `clamav_db` only holds signatures and needs no backup.
+
 ## Upgrading to v0.5.0
 
 Nothing manual: the one-shot `migrate` service applies migrations 0011–0015 (email outbox and password resets,
@@ -192,6 +199,8 @@ Test a restore on a fresh environment **before** putting client data in an insta
 
 ## Data retention
 
-Projects are archived (status `archived`), people are deactivated, areas are archived; history is kept. Deactivating a
+Projects are archived (status `archived`), people are deactivated, areas are archived; history is kept. Files clients
+upload are kept while the client account exists, also when the project is archived or the client withdraws them
+(archived, not deleted); they count towards that client's quota. Deactivating a
 person closes their sessions and keeps their time entries and personal area intact. Hard deletion of a whole installation
 is `docker compose down -v` and is irreversible.

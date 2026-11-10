@@ -1,6 +1,6 @@
 # Changelog — v0.6.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (en planificació).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (construïda; pendent de publicar).
 
 ## [Unreleased]
 
@@ -16,4 +16,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 
 - Els tipus d'avís nous de l'equip de la v0.6.0 (versió aprovada, canvis demanats, sol·licitud, resposta, fitxers) no es podien desactivar per correu: la ruta només acceptava els quatre tipus de la v0.5.0.
 - Accessibilitat de les vistes noves (OR-6): la matriu A19 inclou ara 39 vistes (afegides la safata i la fitxa de sol·licitud, les pestanyes «Sol·licituds» i «Documents del client», el projecte del portal amb el formulari de petició de canvis i de sol·licitud nova, la fitxa de sol·licitud del portal, els avisos i la campaneta del portal) × escriptori/375 px × clar/fosc, sense cap violació; nou recorregut amb teclat del client (aprovar, obrir una sol·licitud, adjuntar un fitxer) a escriptori i 375 px. La base de dades e2e porta una sol·licitud i documents del client, i el recorregut de l'admin espera que el layout estigui muntat (abans fallava de tant en tant).
-- Portal de client: resta en construcció ([mapa](../plans/portal-client/map.md), [spec](../specs/portal-client.md)).
+
+### Security
+
+- Els fitxers dels clients passen per una llista estricta, cap fitxer d'Office amb macros entra (tampoc de l'equip) i, amb l'antivirus activat, res sense analitzar queda desat (fail-closed).
+- Quota per compte de client i límit de pujades per hora; tot es comprova abans de llegir el cos.
+- El portal continua sent projeccions explícites: el fil intern, les tasques enllaçades, la revisió i el veredicte de l'antivirus no hi surten mai.
+
+### Docs
+
+- Docs i verificació (OR-7): criteris A12–A15 revisats amb l'evidència nova, permisos del portal, decisions d'implementació, guia d'actualització a la v0.6.0 i perfil `antivirus` a `docs/deployment.md`.
+
+### Migrations
+
+- 0016 decisions de versió · 0017 sol·licituds · 0018 seguretat de pujades (quotes, `scan_status`) · 0019 documents del client. Totes additives.
