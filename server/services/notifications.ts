@@ -5,10 +5,12 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import {
-  clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
 import { loadActor, type Actor } from './access/actor'
+import { fail } from './errors'
+import { portalRecipients } from './client-mail'
 import { enqueueMail } from './mail'
 import { requireVisibleProject } from './projects'
 import { getSettings } from './settings'
@@ -28,7 +30,13 @@ async function recipient(userId: string) {
 }
 const sees = async (check: () => Promise<unknown>) => check().then(() => true, () => false)
 
-interface NotifyInput { userId: string, kind: NotificationKind, title: string, resourceType: string, resourceId: string, path: string, dedupeKey?: string }
+interface NotifyInput {
+  userId: string, kind: NotificationKind, title: string, resourceType: string, resourceId: string, path: string, dedupeKey?: string
+  /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
+  clientMail?: { template: 'clientUpdate' | 'clientVersion' | 'clientReply', vars: Record<string, string> }
+}
+const isClientKind = (k: string) => (CLIENT_NOTIFICATION_KINDS as readonly string[]).includes(k)
+export const kindsFor = (actor: { role: string }) => (actor.role === 'client' ? CLIENT_NOTIFICATION_KINDS : TEAM_NOTIFICATION_KINDS) as readonly NotificationKind[]
 
 async function notify(db: DbOrTx, n: NotifyInput) {
   const [row] = await db.insert(notifications).values({
@@ -38,7 +46,10 @@ async function notify(db: DbOrTx, n: NotifyInput) {
   const [pref] = await db.select({ email: notificationPreferences.email }).from(notificationPreferences)
     .where(and(eq(notificationPreferences.userId, n.userId), eq(notificationPreferences.kind, n.kind)))
   const [u] = await db.select({ email: user.email, kind: user.kind }).from(user).where(eq(user.id, n.userId))
-  if ((pref?.email ?? true) && u?.kind === 'person') {
+  if ((pref?.email ?? true) && n.clientMail) {
+    await enqueueMail(db, n.clientMail.template, u!.email, n.clientMail.vars)
+  }
+  else if ((pref?.email ?? true) && u?.kind === 'person' && !isClientKind(n.kind)) {
     const headline = (ca.notify as unknown as Record<string, string>)[n.kind]!.replace('{title}', n.title)
     await enqueueMail(db, 'notification', u.email, { headline, link: `${appUrl()}${n.path}` })
   }
@@ -122,6 +133,51 @@ export async function notifyClientFiles(projectId: string, uploaderId: string, n
   await notify(db, { userId: p.ownerId, kind: 'client_files', title: p.name, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}`, dedupeKey: `files:${projectId}:${uploaderId}:${bucket}` })
 }
 
+// ---- client notices (portal-client 05) ----------------------------------------------------------------------------
+
+const portalLink = (path: string) => `${appUrl()}${path}`
+
+/**
+ * Something was published on a project: every client user who sees it gets a portal notice and, if they keep that
+ * kind of email on, the v0.5.0 publication email. Runs inside the publish transaction.
+ */
+export async function notifyClientsOnPublish(db: DbOrTx, projectId: string, what: { kind: 'update' | 'version', title: string, resourceId: string }) {
+  const [p] = await db.select({ name: projects.name }).from(projects).where(eq(projects.id, projectId))
+  if (!p) return 0
+  let n = 0
+  for (const r of await portalRecipients(db, projectId)) {
+    const path = `/portal/projects/${projectId}`
+    if (await notify(db, {
+      userId: r.id, kind: what.kind === 'update' ? 'update_published' : 'version_published', title: what.title, resourceType: what.kind === 'update' ? 'project_update' : 'deliverable_version',
+      resourceId: what.resourceId, path, dedupeKey: `pub:${what.resourceId}`,
+      clientMail: { template: what.kind === 'update' ? 'clientUpdate' : 'clientVersion', vars: { project: p.name, title: what.title, link: portalLink(path) } },
+    })) n++
+  }
+  return n
+}
+
+/**
+ * The team answered a request in the client thread (or closed it with a message): whoever opened it, if a client
+ * user, and the client users who replied in it — if they still see the project. Only the request's title.
+ */
+export async function notifyRequestReplyToClient(requestId: string, dedupeKey: string) {
+  const db = getDb()
+  const [r] = await db.select({ id: clientRequests.id, title: clientRequests.title, projectId: clientRequests.projectId, createdBy: clientRequests.createdBy, projectName: projects.name })
+    .from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId)).where(eq(clientRequests.id, requestId))
+  if (!r) return
+  const authors = await db.selectDistinct({ id: comments.authorId }).from(comments).innerJoin(user, eq(user.id, comments.authorId))
+    .where(and(eq(comments.resourceType, 'client_request'), eq(comments.resourceId, requestId), eq(user.role, 'client')))
+  const allowed = new Set((await portalRecipients(db, r.projectId)).map(x => x.id))
+  for (const id of new Set([r.createdBy, ...authors.map(a => a.id)])) {
+    if (!allowed.has(id)) continue // team-created requests, revoked access, other accounts…
+    const path = `/portal/requests/${r.id}`
+    await notify(db, {
+      userId: id, kind: 'request_reply', title: r.title, resourceType: 'client_request', resourceId: r.id, path, dedupeKey: `${dedupeKey}:${id}`,
+      clientMail: { template: 'clientReply', vars: { project: r.projectName, title: r.title, link: portalLink(path) } },
+    })
+  }
+}
+
 /** Daily digest of open tasks assigned to each person due within 7 days (overdue included). Idempotent per local day. */
 export async function runDueDigest(now = new Date()) {
   const db = getDb()
@@ -176,12 +232,14 @@ export async function markRead(actor: Actor, input: { ids?: string[], all?: bool
   return { updated: rows.length }
 }
 
+/** The kinds of this actor's audience only: the team never sees client kinds and vice versa. */
 export async function getNotificationPreferences(actor: Actor) {
   const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
-  return NOTIFICATION_KINDS.map(kind => ({ kind, inApp: true as const, email: rows.find(r => r.kind === kind)?.email ?? true }))
+  return kindsFor(actor).map(kind => ({ kind, inApp: true as const, email: rows.find(r => r.kind === kind)?.email ?? true }))
 }
 
 export async function setNotificationPreference(actor: Actor, kind: NotificationKind, input: { email: boolean }) {
+  if (!kindsFor(actor).includes(kind)) fail(400, 'invalid_kind')
   await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: input.email })
     .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.kind], set: { email: input.email, updatedAt: new Date() } })
   return getNotificationPreferences(actor)

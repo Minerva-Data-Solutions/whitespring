@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // Which notifications also arrive by email (in-app is always on).
 interface Pref { kind: string, inApp: true, email: boolean }
+// `base`: /api/v1/me for the team, /api/v1/portal for client users (portal-client 05).
+const props = withDefaults(defineProps<{ base?: string }>(), { base: '/api/v1/me' })
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: prefs, refresh } = await useFetch<Pref[]>('/api/v1/me/notification-preferences', { default: () => [] })
+const { data: prefs, refresh } = await useFetch<Pref[]>(`${props.base}/notification-preferences`, { default: () => [] })
 async function toggle(p: Pref) {
-  try { await $fetch(`/api/v1/me/notification-preferences/${p.kind}` as string, { method: 'PUT', body: { email: !p.email } }) }
+  try { await $fetch<unknown>(`${props.base}/notification-preferences/${p.kind}` as string, { method: 'PUT', body: { email: !p.email } }) }
   catch (e) { toasts.error(e) }
   await refresh()
 }

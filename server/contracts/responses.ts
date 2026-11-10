@@ -124,7 +124,7 @@ export const UserListItem = z.object({
   id: uid, name: z.string(), kind: z.enum(['person', 'agent']), email: n(z.string()).optional(), role: z.enum(['admin', 'member']).optional(), banned: n(z.boolean()).optional(),
   canViewFinance: n(z.boolean()).optional(), canPublish: n(z.boolean()).optional(), canEditOthersTime: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
-const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files'])
+const NotificationKind = z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'update_published', 'version_published', 'request_reply'])
 export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,

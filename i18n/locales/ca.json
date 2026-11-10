@@ -399,7 +399,8 @@
     "disk_full": "No queda prou espai per desar fitxers. Avisa l'administració.",
     "quota_exceeded": "S'ha arribat al límit d'espai d'aquest compte de client.",
     "upload_rate_limited": "Has pujat molts fitxers en poca estona. Torna-ho a provar més tard.",
-    "file_required": "Tria un fitxer per pujar."
+    "file_required": "Tria un fitxer per pujar.",
+    "invalid_kind": "Aquest tipus d'avís no existeix per a tu."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -686,7 +687,9 @@
     "clientUpdateSubject": "{brand}: nova actualització de {project}",
     "clientUpdateText": "Hola,\n\nS'ha publicat una actualització del projecte {project}: «{title}».\n\nLa pots llegir al portal:\n\n{link}",
     "clientVersionSubject": "{brand}: nova versió a {project}",
-    "clientVersionText": "Hola,\n\nHi ha una versió nova per revisar al projecte {project}: {title}.\n\nLa pots veure i comentar al portal:\n\n{link}"
+    "clientVersionText": "Hola,\n\nHi ha una versió nova per revisar al projecte {project}: {title}.\n\nLa pots veure i comentar al portal:\n\n{link}",
+    "clientReplySubject": "{brand}: resposta a «{title}»",
+    "clientReplyText": "Hola,\n\nL'equip ha respost la sol·licitud «{title}» del projecte {project}.\n\nLa pots llegir i respondre al portal:\n\n{link}\n\nPots triar quins avisos reps per correu a l'apartat Avisos del portal."
   },
   "reset": {
     "forgotTitle": "He oblidat la contrasenya",
@@ -722,14 +725,20 @@
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",
       "client_request_reply": "Resposta del client a una sol·licitud",
-      "client_files": "Fitxers pujats pel client"
+      "client_files": "Fitxers pujats pel client",
+      "update_published": "Actualitzacions publicades",
+      "version_published": "Versions noves de lliurables",
+      "request_reply": "Respostes de l'equip a les sol·licituds"
     },
     "unread": "sense llegir",
     "version_approved": "El client ha aprovat «{title}»",
     "version_changes_requested": "El client demana canvis a «{title}»",
     "client_request": "Sol·licitud nova del client: «{title}»",
     "client_request_reply": "El client ha respost «{title}»",
-    "client_files": "El client ha pujat fitxers a «{title}»"
+    "client_files": "El client ha pujat fitxers a «{title}»",
+    "update_published": "Nova actualització: «{title}»",
+    "version_published": "Versió nova per revisar: {title}",
+    "request_reply": "L'equip ha respost «{title}»"
   },
   "palette": {
     "title": "Paleta d'ordres",

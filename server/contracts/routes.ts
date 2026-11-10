@@ -2,6 +2,7 @@
 // is built from the same entries (acces-api ticket 05). A test fails if a file in server/api/v1 has no entry here.
 import { z } from 'zod'
 import * as R from './responses'
+import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
 import { CLIENT_STATUSES } from '../database/schema/work'
 import { TokenInput } from '../services/access/tokens'
 import { AgentInput, AgentPatch } from '../services/agents'
@@ -188,6 +189,12 @@ export const routes = {
   portalRequest: op({ method: 'get', path: '/portal/requests/{id}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'One request with its client thread (sanitised HTML); 404 for anything not shared with me', params: P.id, response: R.PortalRequestDetail }),
   portalReplyRequest: op({ method: 'post', path: '/portal/requests/{id}/replies', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Reply to an open request (Markdown)', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }), errors: ['project_closed', 'request_closed'] }),
 
+  // ---- client notices (portal-client 05)
+  portalNotifications: op({ method: 'get', path: '/portal/notifications', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'My portal notices, newest first (titles only)', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
+  portalMarkNotificationsRead: op({ method: 'post', path: '/portal/notifications/read', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Mark some (ids) or all of my portal notices as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),
+  portalNotificationPreferences: op({ method: 'get', path: '/portal/notification-preferences', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Which portal notices I also get by email', response: R.NotificationPreferences }),
+  portalSetNotificationPreference: op({ method: 'put', path: '/portal/notification-preferences/{kind}', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Turn email on or off for one kind of portal notice (they always show in the portal)', params: z.object({ kind: z.enum(CLIENT_NOTIFICATION_KINDS) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
+
   // ---- client documents (portal-client 03)
   portalUploadDocument: op({ method: 'post', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', multipart: true, summary: 'Upload a document to a project shared with me (≤ 50 MB; PDF, images, OOXML/ODF without macros, txt/md/csv; scanned when the antivirus is on). `requestId` attaches it to an open request', params: P.id, query: z.object({ requestId: id.optional() }), body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: R.PortalDocument.omit({ uploadedByName: true, canWithdraw: true }), errors: ['project_closed', 'request_closed', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'quota_exceeded', 'upload_rate_limited', 'disk_full', 'file_required'] }),
   portalDocuments: op({ method: 'get', path: '/portal/projects/{id}/documents', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Documents my account brought to a project shared with me (not archived)', params: P.id, response: z.array(R.PortalDocument) }),
@@ -206,7 +213,7 @@ export const routes = {
   listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications, newest first', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
   markNotificationsRead: op({ method: 'post', path: '/me/notifications/read', tag: 'Notifications', auth: 'any', summary: 'Mark some (ids) or all of my notifications as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),
   getNotificationPreferences: op({ method: 'get', path: '/me/notification-preferences', tag: 'Notifications', auth: 'any', summary: 'Which notifications I also receive by email', response: R.NotificationPreferences }),
-  setNotificationPreference: op({ method: 'put', path: '/me/notification-preferences/{kind}', tag: 'Notifications', auth: 'any', summary: 'Turn email on or off for one kind of notification (in-app always on)', params: z.object({ kind: z.enum(['task_assigned', 'client_comment', 'due_soon', 'long_session']) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences }),
+  setNotificationPreference: op({ method: 'put', path: '/me/notification-preferences/{kind}', tag: 'Notifications', auth: 'any', summary: 'Turn email on or off for one kind of notification (in-app always on)', params: z.object({ kind: z.enum(TEAM_NOTIFICATION_KINDS) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
 
   // ---- installation
   getSettings: op({ method: 'get', path: '/settings', tag: 'Settings', auth: 'any', summary: 'Installation settings', response: R.Settings}),

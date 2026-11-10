@@ -12,6 +12,7 @@ import { onceByKey } from './idempotency'
 import { requireVisibleProject } from './projects'
 import { requirePublisher } from './publishing'
 import { createTask } from './tasks'
+import { notifyRequestReplyToClient } from './notifications'
 
 export type RequestKind = 'question' | 'change' | 'issue'
 export type RequestStatus = typeof REQUEST_STATUSES[number]
@@ -97,6 +98,10 @@ export async function setRequestStatus(actor: Actor, id: string, input: { versio
     if (!r) fail(409, 'stale')
     await audit(tx, actor, 'client_request.status', 'client_request', id, { from: current.status, to: input.status, withReason: !!reason })
     return getRequestRow(tx, id)
+  }).then(async (row) => {
+    // Closing with a message counts as an answer to the client (portal-client 05).
+    if (closing && reason) await notifyRequestReplyToClient(id, `close:${id}:${row.version}`)
+    return row
   })
 }
 
@@ -110,6 +115,7 @@ export async function commentOnRequest(actor: Actor, id: string, input: { audien
     await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
     return row!
   })
+  if (input.audience === 'client') await notifyRequestReplyToClient(id, `reply:${c.id}`)
   return c
 }
 

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // In-app notifications. Messages are composed from i18n by kind; the server only stores the resource's name.
-interface Notice { id: string, kind: 'task_assigned' | 'client_comment' | 'due_soon' | 'long_session', title: string, path: string, readAt: string | null, createdAt: string }
+interface Notice { id: string, kind: string, title: string, path: string, readAt: string | null, createdAt: string }
 
+// `base`: /api/v1/me for the team, /api/v1/portal for client users (portal-client 05).
+const props = withDefaults(defineProps<{ base?: string }>(), { base: '/api/v1/me' })
 const { t } = useI18n()
 const open = ref(false)
-const { data: list, refresh } = await useFetch<Notice[]>('/api/v1/me/notifications', { query: { limit: 30 }, default: () => [] })
+const { data: list, refresh } = await useFetch<Notice[]>(`${props.base}/notifications`, { query: { limit: 30 }, default: () => [] })
 const unread = computed(() => list.value.filter(n => !n.readAt).length)
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => refresh(), 60_000) })
@@ -12,12 +14,12 @@ onBeforeUnmount(() => clearInterval(timer))
 
 async function go(n: Notice) {
   open.value = false
-  if (!n.readAt) await $fetch('/api/v1/me/notifications/read', { method: 'POST', body: { ids: [n.id] } }).catch(() => {})
+  if (!n.readAt) await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { ids: [n.id] } }).catch(() => {})
   await refresh()
   await navigateTo(n.path)
 }
 async function readAll() {
-  await $fetch('/api/v1/me/notifications/read', { method: 'POST', body: { all: true } }).catch(() => {})
+  await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { all: true } }).catch(() => {})
   await refresh()
 }
 const text = (n: Notice) => t(`notify.${n.kind}`, { title: n.title })

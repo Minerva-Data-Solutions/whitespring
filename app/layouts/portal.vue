@@ -19,6 +19,8 @@ async function signOut() {
         <img v-if="pub?.logoUrl" :src="pub.logoUrl" alt="" class="h-7 w-auto">
         <span>{{ pub?.brandName ?? 'Whitespring' }}</span>
       </NuxtLink>
+      <NuxtLink to="/portal/notifications" class="link text-sm">{{ t('notify.title') }}</NuxtLink>
+      <NotificationBell base="/api/v1/portal" />
       <span class="text-sm opacity-70 hidden sm:inline">{{ me?.name }}</span>
       <button class="btn btn-ghost btn-sm" @click="signOut">{{ t('nav.signOut') }}</button>
     </header>

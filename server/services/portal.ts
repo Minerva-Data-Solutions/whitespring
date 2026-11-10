@@ -11,7 +11,7 @@ import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type S
 import { assertCanUpload, reserveQuota } from './client-quota'
 import type { Readable } from 'node:stream'
 import { onceByKey } from './idempotency'
-import { notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision } from './notifications'
+import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference } from './notifications'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -367,4 +367,23 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
     await audit(tx, actor, 'client_document.withdraw', 'client_document', id, { projectId: d.projectId })
   })
   return { ok: true as const }
+}
+
+// ---- portal notices (portal-client 05) ----------------------------------------------------------------------------
+
+export async function portalNotifications(actor: Actor, f: { unread?: boolean, limit?: number }) {
+  await grantOf(actor)
+  return listNotifications(actor, f)
+}
+export async function portalMarkRead(actor: Actor, input: { ids?: string[], all?: boolean }) {
+  await grantOf(actor)
+  return markRead(actor, input)
+}
+export async function portalNotificationPreferences(actor: Actor) {
+  await grantOf(actor)
+  return getNotificationPreferences(actor)
+}
+export async function portalSetNotificationPreference(actor: Actor, kind: 'update_published' | 'version_published' | 'request_reply', input: { email: boolean }) {
+  await grantOf(actor)
+  return setNotificationPreference(actor, kind, input)
 }

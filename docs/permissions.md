@@ -108,6 +108,8 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 - Un avís només es crea si el destinatari pot veure el recurs (una tasca assignada a algú sense accés al projecte no l'avisa) i només guarda el nom del recurs, mai contingut com el text d'un comentari ni imports.
 - Correu per tipus d'avís desactivable per cada persona; sense SMTP, només a la campaneta.
 
+- Usuaris client (v0.6.0): safata pròpia al portal i correu desactivable per tipus (publicacions i respostes de l'equip). Cada públic només veu i configura els seus tipus d'avís. Una resposta de l'equip avisa qui va obrir la sol·licitud i els usuaris client que hi han escrit, si encara veuen el projecte.
+
 ## Usuaris de client (v0.3.0)
 
 - Entren per invitació d'un sol ús creada des de la fitxa del client (permís «Publicació», amb sessió). La invitació fixa l'abast: tot el compte o projectes concrets del client, d'àrees d'empresa i visibles per a qui convida.

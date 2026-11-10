@@ -24,7 +24,7 @@ import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
 import { projectHoursSummary } from '../server/services/reports'
@@ -196,6 +196,10 @@ beforeAll(async () => {
   const reqRow = r('listRequests', await listRequests(admin, {})) as { id: string, version: number }[]
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
+  r('portalNotifications', await portalNotifications(clientUser, {}))
+  r('portalMarkNotificationsRead', await portalMarkRead(clientUser, { all: true }))
+  r('portalNotificationPreferences', await portalNotificationPreferences(clientUser))
+  r('portalSetNotificationPreference', await portalSetNotificationPreference(clientUser, 'request_reply', { email: false }))
   const doc = r('portalUploadDocument', await portalStoreDocument(clientUser, await portalBeginUpload(clientUser, project.id, null, PDF.length), Readable.from([PDF]), 'brief.pdf')) as { id: string }
   r('portalDocuments', await portalDocuments(clientUser, project.id))
   r('reviewClientDocument', await reviewClientDocument(admin, doc.id))
