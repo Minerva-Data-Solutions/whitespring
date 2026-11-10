@@ -31,6 +31,8 @@ INICIAL fixades aquí:
 - OR-3, desviació de M8: per a un token `read` les eines d'escriptura no existeixen, així que cridar-ne una dona «tool not found» del protocol en lloc d'un error d'eina `insufficient_scope`. Les rutes d'administració tampoc s'ofereixen a qui no és admin.
 - OR-3: `/.well-known/oauth-*` i `openid-configuration` responen 404 (abans redirigien al login), perquè cap client intenti un OAuth inexistent. Provat amb un client JSON-RPC de l'era 2025-11-25 (sense estat); l'era 2026-07-28 l'atén el mateix `createMcpHandler` i queda per provar amb Codex a l'OR-4.
 
+- OR-4: «Connecta un model» a Configuració → API genera els blocs de Codex (`config.toml` amb `bearer_token_env_var`) i Claude Code (`claude mcp add --transport http … --header`) amb l'URL real i els grups triats; el token mai apareix a la pàgina (va en una variable d'entorn). Verificat amb el client oficial `@modelcontextprotocol/client` 2.4.0 (negocia 2025-11-25): connexió, 33 eines, `today`, `dryRun` i error `not_found`. Falta provar-ho amb Codex i Claude Code reals (configuració de l'usuari).
+
 ## User stories & flows
 
 1. **Connectar Codex.** Configuració → API → crea un token → secció «Connecta un model» mostra el bloc per a `~/.codex/config.toml` (`url`, `bearer_token_env_var`) i per a Claude Code (`claude mcp add --transport http … --header`), amb l'URL de la instal·lació.
@@ -121,4 +123,4 @@ Errors nous: `rate_limited` (429; ja existeix el codi per a invitacions).
 - **Deps:** OR-3
 - **Done means:** seguint la UI o el README, una persona connecta Claude Code o Codex a la instal·lació i fa una crida.
 - **Checklist:**
-  - [ ] M12
+  - [x] M12 (client MCP oficial; Codex i Claude Code reals, pendents de provar pel propietari)

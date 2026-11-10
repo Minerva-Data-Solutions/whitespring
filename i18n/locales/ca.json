@@ -602,5 +602,27 @@
     "generic": "Alguna cosa no ha anat bé. Torna-ho a provar en una estona.",
     "back": "Torna a l'inici",
     "signIn": "Torna a entrar"
+  },
+  "mcp": {
+    "title": "Connecta un model (MCP)",
+    "help": "Codex, Claude Code i altres clients MCP poden fer servir Whitespring com a eines, amb els teus permisos i amb el token que triïs (un token de només lectura només dona eines de lectura). Tot queda a l'auditoria.",
+    "groups": "Grups d'eines",
+    "group": {
+      "Projects": "Projectes",
+      "Tasks": "Tasques",
+      "Planning": "Planificació",
+      "Time": "Temps",
+      "Clients": "Clients",
+      "Areas": "Àrees",
+      "Economics": "Economia",
+      "Publishing": "Portal",
+      "Deliverables": "Lliurables",
+      "Exports": "Exportacions"
+    },
+    "step1": "Crea un token a dalt i desa'l com a variable d'entorn al teu ordinador (no l'enganxis mai en un xat):",
+    "step2codex": "Per a Codex, afegeix això a la configuració:",
+    "step2claude": "Per a Claude Code, executa:",
+    "step3": "Reinicia el client i demana-li, per exemple, «quines tasques tinc pendents aquesta setmana?».",
+    "note": "Les eines poden provar una acció sense executar-la (dryRun). Límits: 600 lectures i 120 escriptures per minut per token. Pocs grups = millors resultats del model."
   }
 }

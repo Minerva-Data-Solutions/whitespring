@@ -235,6 +235,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
           <ApiTokens base="/api/v1/me/tokens" />
         </div>
       </div>
+      <ConnectModel />
       <div v-if="isAdmin" class="card bg-base-100 border border-base-300">
         <div class="card-body p-4 gap-2">
           <h2 class="font-semibold">{{ t('api.agents') }}</h2>

@@ -36,6 +36,25 @@ permissions and audit trail.
 3. Contract: `GET /api/v1/openapi.json` (OpenAPI 3.1) or the readable reference at `/api/docs`. Errors carry a stable
    `data.code`; versioned resources take `version` (409 `stale`); timer and bulk commands accept `Idempotency-Key`.
 
+### MCP (Codex, Claude Code and other model clients)
+
+`https://your-host/mcp` is an MCP server (Streamable HTTP) with one tool per API route, grouped by area
+(`?toolsets=Projects,Tasks,Planning,Time` is the default; `?toolsets=all` exposes every group). It authenticates with the
+same API tokens and runs every call through the API, so permissions, limits and the audit trail are identical.
+
+```toml
+# ~/.codex/config.toml
+[mcp_servers.whitespring]
+url = "https://your-host/mcp"
+bearer_token_env_var = "WHITESPRING_TOKEN"
+```
+
+```bash
+claude mcp add --transport http whitespring "https://your-host/mcp" --header "Authorization: Bearer $WHITESPRING_TOKEN"
+```
+
+Tools with effects accept `dryRun: true`. Settings → API shows these snippets with your installation's URL.
+
 A token never has more permissions than its owner, cannot manage tokens, people or settings, and stops working when
 revoked or when its owner is deactivated. Each token may make 600 reads and 120 writes per minute (configurable); a 429
 response says when to retry. Admins can create **agents** (service accounts) under Settings → API → Agents:

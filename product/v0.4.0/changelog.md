@@ -16,4 +16,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 ### Added (en curs)
 
 - Servidor MCP (OR-3) a `/mcp` amb `@modelcontextprotocol/server` 2.4.0 (Apache-2.0): Streamable HTTP sense estat, Bearer `ws_…`, eines generades des dels contractes en grups (`?toolsets=`; per defecte Projects, Tasks, Planning i Time), `dryRun`, mateixos permisos, límits i auditoria que l'API; descobriment OAuth respon 404.
-- Agents i MCP: resta (connexió i documentació) en construcció ([mapa](../plans/agents-mcp/map.md)).
+- Connexió de models (OR-4): secció «Connecta un model» a Configuració → API amb la configuració de Codex i Claude Code (URL i grups de la instal·lació) i guia al README. ([mapa](../plans/agents-mcp/map.md)).
