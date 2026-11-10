@@ -286,6 +286,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         </div>
       </form>
       <ProjectPortalCard v-if="me?.canPublish" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
+      <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
       <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <section class="card bg-base-100 border border-base-300">

@@ -92,6 +92,13 @@
       "when": 1794302053537,
       "tag": "0012_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794304397089,
+      "tag": "0013_hourly_projects",
+      "breakpoints": true
     }
   ]
 }

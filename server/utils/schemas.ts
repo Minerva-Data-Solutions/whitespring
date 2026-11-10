@@ -36,6 +36,8 @@ export const ProjectBody = z.object({
   status: z.enum(['draft', 'active', 'on_hold', 'completed', 'archived']).optional(), ownerId: z.string().optional(),
   startDate: dateOnly.nullish(), dueDate: dateOnly.nullish(), currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   estimatedRemainingMinutes: minutes.nullish(), agreedAmount: money.nullish(), budgetMinutes: minutes.nullish(),
+  contractType: z.enum(['fixed_price', 'hourly']).optional().meta({ description: '`hourly`: billed by rounded sessions × the project hourly price; change it later with PATCH /projects/{id}/billing' }),
+  billingIncrementMinutes: z.union([z.literal(1), z.literal(6), z.literal(15), z.literal(30)]).optional().meta({ description: 'Hourly projects: each session is rounded up to this many minutes' }),
 })
 
 export const MilestoneBody = z.object({ title: text(), dueDate: dateOnly.nullish(), status: z.enum(['open', 'done']).optional(), position: z.number().int().optional() })

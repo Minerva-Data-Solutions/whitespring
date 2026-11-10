@@ -13,7 +13,7 @@ const usableAreas = computed(() => (areas.value ?? []).filter(a => a.isMember &&
 const { data: clients } = await useFetch('/api/v1/clients', { query: { status: 'active' } })
 
 const showNew = ref(false)
-const form = reactive({ name: '', areaId: '', clientId: '', dueDate: '', budgetHours: '', agreedAmount: '' })
+const form = reactive({ name: '', areaId: '', clientId: '', dueDate: '', budgetHours: '', agreedAmount: '', contractType: 'fixed_price' as 'fixed_price' | 'hourly', incrementMinutes: 15 })
 async function create() {
   try {
     const p = await $fetch<{ id: string }>('/api/v1/projects', {
@@ -21,7 +21,8 @@ async function create() {
       body: {
         name: form.name, areaId: form.areaId, clientId: form.clientId || null, dueDate: form.dueDate || null,
         budgetMinutes: form.budgetHours ? Math.round(Number(form.budgetHours) * 60) : null,
-        ...(me.value?.canViewFinance && form.agreedAmount ? { agreedAmount: form.agreedAmount } : {}),
+        ...(me.value?.canViewFinance && form.agreedAmount && form.contractType === 'fixed_price' ? { agreedAmount: form.agreedAmount } : {}),
+        contractType: form.contractType, ...(form.contractType === 'hourly' ? { billingIncrementMinutes: form.incrementMinutes } : {}),
       },
     })
     await navigateTo(`/projects/${p.id}`)
@@ -54,7 +55,18 @@ async function create() {
         </label>
         <label class="form-control"><span class="label text-sm">{{ t('common.dueDate') }}</span><input v-model="form.dueDate" type="date" class="input input-sm w-full"></label>
         <label class="form-control"><span class="label text-sm">{{ t('projects.budgetHours') }} ({{ t('common.optional') }})</span><input v-model="form.budgetHours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
-        <label v-if="me?.canViewFinance" class="form-control"><span class="label text-sm">{{ t('projects.agreedAmount') }}</span><input v-model="form.agreedAmount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label text-sm">{{ t('hourly.contractType') }}</span>
+          <select v-model="form.contractType" class="select select-sm w-full">
+            <option value="fixed_price">{{ t('hourly.fixed_price') }}</option>
+            <option value="hourly">{{ t('hourly.hourly') }}</option>
+          </select>
+        </label>
+        <label v-if="form.contractType === 'hourly'" class="form-control"><span class="label text-sm">{{ t('hourly.rounding') }}</span>
+          <select v-model.number="form.incrementMinutes" class="select select-sm w-full">
+            <option v-for="m in [1, 6, 15, 30]" :key="m" :value="m">{{ t('hourly.roundTo', { n: m }, m) }}</option>
+          </select>
+        </label>
+        <label v-if="me?.canViewFinance && form.contractType === 'fixed_price'" class="form-control"><span class="label text-sm">{{ t('projects.agreedAmount') }}</span><input v-model="form.agreedAmount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
         <button class="btn btn-primary btn-sm">{{ t('common.create') }}</button>
       </div>
     </form>

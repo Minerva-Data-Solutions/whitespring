@@ -38,3 +38,23 @@ export const directCosts = pgTable('direct_costs', {
   deletedBy: text('deleted_by').references(() => user.id),
   ...stamps(),
 }, t => [index('direct_costs_project').on(t.projectId)])
+
+/**
+ * Hourly price of an `hourly` project (net, in the project currency), by validity period like cost rates: a change
+ * opens a new period and never silently revalues worked sessions. Periods of one project never overlap (EXCLUDE in
+ * migration 0013). `valid_to` is inclusive.
+ */
+export const projectHourlyRates = pgTable('project_hourly_rates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }).notNull(),
+  validFrom: date('valid_from', { mode: 'string' }).notNull(),
+  validTo: date('valid_to', { mode: 'string' }),
+  version: integer('version').notNull().default(1),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [
+  check('project_hourly_rates_period', sql`${t.validTo} IS NULL OR ${t.validTo} >= ${t.validFrom}`),
+  check('project_hourly_rates_positive', sql`${t.hourlyAmount} >= 0`),
+  index('project_hourly_rates_project').on(t.projectId),
+])

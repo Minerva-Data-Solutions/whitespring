@@ -3,7 +3,8 @@
 export interface ProjectFinance {
   id: string, name: string, currency: string, personal: boolean, agreedAmount: string | null, initialAgreedAmount: string | null
   closedSeconds: number, openSessions: number, directCosts: string, operatingCost: string, complete: boolean
-  margin: string | null, effectiveHourlyRate: string | null
+  margin: string | null, effectiveHourlyRate: string | null, contractType: 'fixed_price' | 'hourly'
+  billing: { incrementMinutes: number, accrued: string, billableSeconds: number, billedSeconds: number, unpriced: { sessions: number, seconds: number }, currentRate: string | null } | null
   labour: { cost: string, valuedSeconds: number, generalRateSeconds: number, unknown: { sessions: number, seconds: number, reasons: Record<string, number> } }
 }
 const props = defineProps<{ f: ProjectFinance }>()
@@ -14,12 +15,20 @@ const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${p
 <template>
   <section class="card bg-base-100 border border-base-300">
     <div class="card-body p-4 gap-3">
-      <div v-if="!f.complete" role="alert" class="alert alert-warning block text-sm">
+      <div v-if="f.billing?.unpriced.sessions" role="alert" class="alert alert-warning block text-sm">
+        <p class="font-medium">{{ t('hourly.unpricedAlert', { n: f.billing.unpriced.sessions, hours: formatDuration(f.billing.unpriced.seconds) }, f.billing.unpriced.sessions) }}</p>
+      </div>
+      <div v-if="f.labour.unknown.sessions" role="alert" class="alert alert-warning block text-sm">
         <p class="font-medium">{{ t('finance.incomplete', { n: f.labour.unknown.sessions, hours: formatDuration(f.labour.unknown.seconds) }, f.labour.unknown.sessions) }}</p>
         <ul class="list-disc ml-5"><li v-for="(n, reason) in f.labour.unknown.reasons" :key="reason">{{ t(`finance.reason.${reason}`) }}: {{ n }}</li></ul>
       </div>
       <div class="stats stats-vertical sm:stats-horizontal bg-base-200">
-        <div class="stat">
+        <div v-if="f.billing" class="stat">
+          <div class="stat-title">{{ t('hourly.accrued') }}<span v-if="f.billing.unpriced.sessions"> ({{ t('finance.known') }})</span></div>
+          <div class="stat-value text-2xl">{{ money(f.billing.accrued) }}</div>
+          <div class="stat-desc">{{ t('hourly.accruedDesc', { billed: formatDuration(f.billing.billedSeconds), n: f.billing.incrementMinutes }) }}</div>
+        </div>
+        <div v-else class="stat">
           <div class="stat-title">{{ t('finance.agreed') }}</div>
           <div class="stat-value text-2xl">{{ money(f.agreedAmount) }}</div>
           <div v-if="f.initialAgreedAmount !== f.agreedAmount" class="stat-desc">{{ t('budget.initial') }}: {{ money(f.initialAgreedAmount) }}</div>
@@ -37,6 +46,8 @@ const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${p
       </div>
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt class="opacity-70">{{ t('summary.closed') }}</dt><dd>{{ formatDuration(f.closedSeconds) }}</dd>
+        <template v-if="f.billing"><dt class="opacity-70">{{ t('hourly.billable') }}</dt><dd>{{ formatDuration(f.billing.billableSeconds) }}</dd>
+          <dt class="opacity-70">{{ t('hourly.currentPrice') }}</dt><dd>{{ f.billing.currentRate == null ? t('hourly.noPriceShort') : `${f.billing.currentRate} ${f.currency}/h` }}</dd></template>
         <dt class="opacity-70">{{ t('finance.effectiveRate') }}</dt><dd>{{ f.effectiveHourlyRate == null ? '—' : `${f.effectiveHourlyRate} ${f.currency}/h` }}</dd>
         <dt class="opacity-70">{{ t('finance.generalRate') }}</dt><dd>{{ formatDuration(f.labour.generalRateSeconds) }}</dd>
         <template v-if="f.openSessions"><dt class="opacity-70">{{ t('finance.open') }}</dt><dd>{{ t('finance.openNote', { n: f.openSessions }, f.openSessions) }}</dd></template>

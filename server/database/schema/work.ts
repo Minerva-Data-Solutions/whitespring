@@ -1,5 +1,6 @@
 // Clients, projects, milestones, tasks and external references.
-import { char, date, foreignKey, integer, numeric, pgTable, primaryKey, text, unique, uuid, boolean, index } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
@@ -45,7 +46,10 @@ export const projects = pgTable('projects', {
   startDate: date('start_date', { mode: 'string' }),
   dueDate: date('due_date', { mode: 'string' }),
   currency: char('currency', { length: 3 }).notNull(),
-  contractType: text('contract_type', { enum: ['fixed_price'] }).notNull().default('fixed_price'),
+  // `hourly` (us-diari 07): billed by closed, billable sessions rounded up to `billing_increment_minutes` × the
+  // project's hourly price in force on each session's local start date. No agreed amount or hours budget required.
+  contractType: text('contract_type', { enum: ['fixed_price', 'hourly'] }).notNull().default('fixed_price'),
+  billingIncrementMinutes: integer('billing_increment_minutes').notNull().default(1),
   estimatedRemainingMinutes: integer('estimated_remaining_minutes'),
   portalEnabled: boolean('portal_enabled').notNull().default(false),
   // Client-facing follow-up (v0.3.0). Drafts are private; the portal only reads the published copy (author + date).
@@ -57,7 +61,10 @@ export const projects = pgTable('projects', {
   publishedBy: text('published_by').references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
-}, (t) => [index('projects_area_idx').on(t.areaId)])
+}, (t) => [
+  index('projects_area_idx').on(t.areaId),
+  check('projects_billing_increment', sql`${t.billingIncrementMinutes} IN (1, 6, 15, 30)`),
+])
 
 export const budgetRevisions = pgTable('budget_revisions', {
   id: uuid('id').primaryKey().defaultRandom(),

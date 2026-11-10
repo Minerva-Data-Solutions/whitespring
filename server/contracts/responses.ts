@@ -27,7 +27,7 @@ export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.str
 
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), status: z.enum(PROJECT_STATUSES), ownerId: uid,
-  startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(['fixed_price']), estimatedRemainingMinutes: n(z.number().int()),
+  startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(['fixed_price', 'hourly']), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
   portalEnabled: z.boolean(), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
 }).meta({ id: 'Project' })
@@ -94,6 +94,7 @@ export const Today = z.object({
 
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
 export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.string()), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'CostRateListItem' })
+export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
 export const DirectCost = z.object({ id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, createdAt: dt.optional() }).meta({ id: 'DirectCost' })
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])

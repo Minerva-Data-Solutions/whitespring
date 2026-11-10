@@ -374,7 +374,8 @@
     "version_empty": "Una versió necessita un fitxer o una nota.",
     "deliverable_archived": "El lliurable està arxivat.",
     "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters).",
-    "reset_invalid": "L'enllaç de restabliment no és vàlid, ja s'ha fet servir o ha caducat."
+    "reset_invalid": "L'enllaç de restabliment no és vàlid, ja s'ha fet servir o ha caducat.",
+    "not_hourly": "Aquest projecte no és per hores: canvia'n el tipus de contracte primer."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -719,5 +720,29 @@
     "weeks": "Setmana anterior / següent · aquesta setmana (Planificació i Temps)",
     "moveBlock": "Mou un bloc seleccionat · allarga o escurça",
     "blockActions": "Copia el bloc a l'endemà · elimina'l"
+  },
+  "hourly": {
+    "title": "Contracte i preu",
+    "contractType": "Tipus de contracte",
+    "fixed_price": "Preu tancat",
+    "hourly": "Serveis per hores",
+    "rounding": "Arrodoniment per sessió",
+    "roundTo": "Al minut | A l'alça a {n} minuts",
+    "help": "Per hores: cada sessió tancada i facturable s'arrodoneix a l'alça i es multiplica pel preu vigent el dia que va començar. Whitespring no factura: és la xifra per portar a la comptabilitat.",
+    "personal": "Els projectes de l'àrea personal no es valoren.",
+    "prices": "Preu per hora",
+    "noPrice": "Encara no hi ha preu: les hores queden «sense preu», mai a 0.",
+    "newHelp": "Un preu nou sense data final tanca l'anterior el dia abans. Si canvia el valor d'hores ja treballades, caldrà un motiu.",
+    "price": "Preu per hora ({currency}, net)",
+    "addPrice": "Afegeix el preu",
+    "accrued": "Meritat",
+    "accruedDesc": "{billed} facturables després d'arrodonir ({n} min)",
+    "accruedBefore": "Meritat abans",
+    "accruedAfter": "Meritat després",
+    "unpriced": "{n} sessió sense preu | {n} sessions sense preu",
+    "unpricedAlert": "{n} sessió facturable ({hours}) no té preu el dia que es va fer: el meritat és parcial. | {n} sessions facturables ({hours}) no tenen preu el dia que es van fer: el meritat és parcial.",
+    "billable": "Hores facturables (sense arrodonir)",
+    "currentPrice": "Preu vigent avui",
+    "noPriceShort": "Sense preu"
   }
 }

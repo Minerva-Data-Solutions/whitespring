@@ -16,6 +16,7 @@ import { getClient, listClients, saveClient, saveContact } from '../server/servi
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
+import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
 import { portalComment, portalComments, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
@@ -111,6 +112,13 @@ beforeAll(async () => {
   r('stopTimer', await stopTimer(admin))
   r('projectSummary', await projectHoursSummary(admin, project.id))
   r('projectFinance', await projectFinance(admin, project.id))
+  const hourly = await createProject(admin, { areaId: area.id, name: 'Support', contractType: 'hourly', billingIncrementMinutes: 15 })
+  const price = r('createHourlyRate', await createHourlyRate(admin, hourly.id, { hourlyAmount: '60.00', validFrom: '2026-01-01' })) as { id: string, version: number }
+  r('updateHourlyRate', await updateHourlyRate(admin, hourly.id, price.id, { version: price.version, hourlyAmount: '65.00' }))
+  r('listHourlyRates', await listHourlyRates(admin, hourly.id))
+  r('billingImpact', await hourlyImpact(admin, hourly.id, { billing: { incrementMinutes: 30 } }))
+  r('setBilling', await setBilling(admin, hourly.id, { version: hourly.version, incrementMinutes: 30 }))
+  r('projectFinance', await projectFinance(admin, hourly.id))
   r('financeOverview', await financeOverview(admin))
 
   const block = r('createBlock', await createBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-01T09:00:00Z'), endsAt: new Date('2026-12-01T11:00:00Z'), note: 'Focus' })) as { id: string, version: number }

@@ -2,11 +2,13 @@
 // (never 0), open sessions are provisional and stay out, no division by zero, margin is labelled an estimate.
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { budgetRevisions, costRates, directCosts, projects, tasks, timeEntries, workAreas } from '../database/schema'
+import { budgetRevisions, costRates, directCosts, projectHourlyRates, projects, tasks, timeEntries, workAreas } from '../database/schema'
 import { fromCents, toCents } from '../../shared/utils/money'
 import type { Actor } from './access/actor'
 import { projectVisible } from './access/scope'
 import { notFound } from './errors'
+import { billableSessions, summariseAccrual, type Accrued } from './hourly'
+import { civilDate } from './projects'
 import { requireFinance, sessionsQuery, toSession, valueSession } from './rates'
 import { getSettings } from './settings'
 
@@ -26,8 +28,11 @@ export interface ProjectFinance {
   complete: boolean
   /** Agreed amount − known operating cost. Null when the agreed amount is unknown. An estimate, not accounting. */
   margin: string | null
-  /** Agreed amount / closed hours; null without amount or without closed hours. */
+  /** Agreed (or accrued, for hourly projects) / closed hours; null without amount or without closed hours. */
   effectiveHourlyRate: string | null
+  contractType: 'fixed_price' | 'hourly'
+  /** Hourly projects only: accrued amount from rounded billable sessions × the price in force. */
+  billing: Accrued | null
 }
 
 async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
@@ -36,7 +41,7 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
   const [{ timezone }, rates, rows, sessions, open, costs, budgets] = await Promise.all([
     getSettings(db),
     db.select().from(costRates),
-    db.select({ id: projects.id, name: projects.name, currency: projects.currency, areaKind: workAreas.kind }).from(projects)
+    db.select({ id: projects.id, name: projects.name, currency: projects.currency, areaKind: workAreas.kind, contractType: projects.contractType, incrementMinutes: projects.billingIncrementMinutes }).from(projects)
       .innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(inArray(projects.id, projectIds)).orderBy(asc(projects.name)),
     sessionsQuery(db).where(and(inArray(tasks.projectId, projectIds), isNotNull(timeEntries.endedAt))),
     db.select({ projectId: tasks.projectId, n: sql<number>`count(*)::int` }).from(timeEntries).innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
@@ -47,6 +52,11 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
       .from(budgetRevisions).where(inArray(budgetRevisions.projectId, projectIds)).orderBy(asc(budgetRevisions.revision)),
   ])
   const valued = sessions.map(toSession(timezone))
+  const hourlyIds = rows.filter(r => r.contractType === 'hourly' && r.areaKind === 'business').map(r => r.id)
+  const [prices, billable] = hourlyIds.length
+    ? await Promise.all([db.select().from(projectHourlyRates).where(inArray(projectHourlyRates.projectId, hourlyIds)), billableSessions(db, hourlyIds, timezone)])
+    : [[], []]
+  const today = civilDate(timezone)
 
   return rows.map((p) => {
     let labour = 0n
@@ -71,7 +81,12 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
     const revs = budgets.filter(b => b.projectId === p.id)
     const agreed = revs.at(-1)?.agreedAmount ?? null
     const operating = labour + direct
-    const effective = agreed != null && closedSeconds > 0 ? (toCents(agreed) * 3600n * 2n + BigInt(closedSeconds)) / (BigInt(closedSeconds) * 2n) : null
+    const billing = hourlyIds.includes(p.id)
+      ? summariseAccrual(billable.filter(b => b.projectId === p.id), prices.filter(x => x.projectId === p.id), { contractType: 'hourly', incrementMinutes: p.incrementMinutes }, today)
+      : null
+    // Hourly: the income is what has accrued (an agreed amount, if any, is ignored for the margin).
+    const income = billing ? toCents(billing.accrued) : agreed == null ? null : toCents(agreed)
+    const effective = income != null && closedSeconds > 0 ? (income * 3600n * 2n + BigInt(closedSeconds)) / (BigInt(closedSeconds) * 2n) : null
     return {
       id: p.id, name: p.name, currency: p.currency, personal: p.areaKind === 'personal',
       agreedAmount: agreed, initialAgreedAmount: revs[0]?.agreedAmount ?? null,
@@ -79,9 +94,10 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
       labour: { cost: fromCents(labour), valuedSeconds, generalRateSeconds, unknown },
       directCosts: fromCents(direct),
       operatingCost: fromCents(operating),
-      complete: unknown.sessions === 0,
-      margin: agreed == null ? null : fromCents(toCents(agreed) - operating),
+      complete: unknown.sessions === 0 && (billing?.unpriced.sessions ?? 0) === 0,
+      margin: income == null ? null : fromCents(income - operating),
       effectiveHourlyRate: effective == null ? null : fromCents(effective),
+      contractType: p.contractType, billing,
     }
   })
 }
@@ -100,10 +116,14 @@ export async function financeOverview(actor: Actor) {
   const ids = (await getDb().select({ id: projects.id }).from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId))
     .where(and(projectVisible(actor), eq(workAreas.kind, 'business')))).map(r => r.id)
   const list = await summarise(ids)
-  const byCurrency = new Map<string, { agreed: bigint, cost: bigint, margin: bigint, complete: boolean, unknownAmounts: number }>()
+  const byCurrency = new Map<string, { agreed: bigint, accrued: bigint, cost: bigint, margin: bigint, complete: boolean, unknownAmounts: number }>()
   for (const p of list) {
-    const t = byCurrency.get(p.currency) ?? { agreed: 0n, cost: 0n, margin: 0n, complete: true, unknownAmounts: 0 }
-    if (p.agreedAmount == null) t.unknownAmounts++
+    const t = byCurrency.get(p.currency) ?? { agreed: 0n, accrued: 0n, cost: 0n, margin: 0n, complete: true, unknownAmounts: 0 }
+    if (p.billing) {
+      t.accrued += toCents(p.billing.accrued)
+      t.margin += toCents(p.margin!)
+    }
+    else if (p.agreedAmount == null) t.unknownAmounts++
     else {
       t.agreed += toCents(p.agreedAmount)
       t.margin += toCents(p.margin!)
@@ -115,7 +135,7 @@ export async function financeOverview(actor: Actor) {
   return {
     projects: list,
     totals: [...byCurrency].map(([currency, t]) => ({
-      currency, agreedAmount: fromCents(t.agreed), operatingCost: fromCents(t.cost), margin: fromCents(t.margin), complete: t.complete, unknownAmounts: t.unknownAmounts,
+      currency, agreedAmount: fromCents(t.agreed), accruedAmount: fromCents(t.accrued), operatingCost: fromCents(t.cost), margin: fromCents(t.margin), complete: t.complete, unknownAmounts: t.unknownAmounts,
     })),
   }
 }

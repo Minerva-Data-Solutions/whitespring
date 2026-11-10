@@ -1,7 +1,7 @@
 import { and, asc, eq, ilike, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectMembers, projects, user, workAreas,
+  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, user, workAreas,
 } from '../database/schema'
 import type { PROJECT_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
@@ -100,6 +100,8 @@ export interface ProjectInput {
   dueDate?: string | null
   currency?: string
   estimatedRemainingMinutes?: number | null
+  contractType?: 'fixed_price' | 'hourly'
+  billingIncrementMinutes?: number
   agreedAmount?: string | null
   budgetMinutes?: number | null
 }
@@ -124,6 +126,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
         name: input.name, description: input.description ?? null, status: input.status ?? 'active', ownerId,
         startDate: input.startDate ?? null, dueDate: input.dueDate ?? null, currency: input.currency ?? settings.currency,
         estimatedRemainingMinutes: input.estimatedRemainingMinutes ?? null,
+        contractType: input.contractType ?? 'fixed_price', billingIncrementMinutes: input.billingIncrementMinutes ?? 1,
       }).returning()
       // Revision 1 is the initial budget. Unknown stays NULL, never 0.
       await tx.insert(budgetRevisions).values({
@@ -140,7 +143,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
   })
 }
 
-export type ProjectPatch = Partial<Omit<ProjectInput, 'agreedAmount' | 'budgetMinutes'>>
+export type ProjectPatch = Partial<Omit<ProjectInput, 'agreedAmount' | 'budgetMinutes' | 'contractType' | 'billingIncrementMinutes'>>
 
 /** Optimistic concurrency: a stale `version` gets 409 instead of overwriting newer data. */
 export async function updateProject(actor: Actor, id: string, version: number, patch: ProjectPatch) {
@@ -153,7 +156,8 @@ export async function updateProject(actor: Actor, id: string, version: number, p
         .where(and(eq(budgetRevisions.projectId, id), sql`${budgetRevisions.agreedAmount} is not null`)).limit(1)
       const [costed] = await tx.select({ id: directCosts.id }).from(directCosts)
         .where(and(eq(directCosts.projectId, id), isNull(directCosts.deletedAt))).limit(1)
-      if (priced || costed) fail(409, 'currency_locked')
+      const [hourly] = await tx.select({ id: projectHourlyRates.id }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, id)).limit(1)
+      if (priced || costed || hourly) fail(409, 'currency_locked')
     }
     if (patch.areaId && patch.areaId !== current.areaId) {
       await assertAreaUsable(actor, tx, patch.areaId)
