@@ -157,6 +157,9 @@ export const routes = {
   portalComment: op({ method: 'post', path: '/portal/deliverables/{id}/comments', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Comment on a deliverable shared with me (Markdown)', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }) }),
   portalMe: op({ method: 'get', path: '/portal/me', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'The signed-in client user and their client account', response: z.object({ name: z.string(), email: z.string(), client: z.object({ id, name: z.string() }) }) }),
 
+  // ---- search
+  search: op({ method: 'get', path: '/search', tag: 'Search', auth: 'any', summary: 'Find visible clients, projects and tasks by name (up to 8 of each; open tasks first)', query: z.object({ q: z.string().min(2).max(100) }), response: R.SearchResults }),
+
   // ---- notifications (own inbox)
   listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications, newest first', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
   markNotificationsRead: op({ method: 'post', path: '/me/notifications/read', tag: 'Notifications', auth: 'any', summary: 'Mark some (ids) or all of my notifications as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),

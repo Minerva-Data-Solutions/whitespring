@@ -122,4 +122,9 @@ export const Notification = z.object({
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
 }).meta({ id: 'Notification' })
 export const NotificationPreferences = z.array(z.object({ kind: NotificationKind, inApp: z.literal(true), email: z.boolean() })).meta({ id: 'NotificationPreferences' })
+export const SearchResults = z.object({
+  clients: z.array(z.object({ id, name: z.string() })),
+  projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()) })),
+  tasks: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), status: z.enum(TASK_STATUSES) })),
+}).meta({ id: 'SearchResults' })
 export const FeedStatus = z.object({ active: z.boolean(), createdAt: n(dt) }).meta({ id: 'FeedStatus' })

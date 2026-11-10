@@ -672,5 +672,30 @@
       "long_session": "Sessió massa llarga"
     },
     "unread": "sense llegir"
+  },
+  "palette": {
+    "title": "Paleta d'ordres",
+    "placeholder": "Cerca tasques, projectes, clients o escriu una ordre…",
+    "goTo": "Ves a",
+    "actions": "Accions",
+    "startTimer": "Inicia el temporitzador…",
+    "stopTimer": "Atura el temporitzador ({task})",
+    "newTask": "Nova tasca…",
+    "pickTask": "Tria la tasca per iniciar el temporitzador",
+    "pickProject": "Tria el projecte de la tasca nova",
+    "taskTitle": "Títol de la tasca nova a {project}",
+    "enterToCreate": "Escriu el títol i prem Retorn per crear-la.",
+    "taskCreated": "Tasca creada a {project}.",
+    "typeMore": "Escriu almenys dues lletres per cercar.",
+    "noResults": "Cap resultat.",
+    "footer": "↑↓ per moure't · Retorn per triar · Esc per tancar · ? per veure totes les dreceres"
+  },
+  "shortcuts": {
+    "title": "Dreceres de teclat",
+    "palette": "Obre la paleta d'ordres i la cerca",
+    "newTask": "Nova tasca",
+    "timer": "Inicia o atura el temporitzador",
+    "help": "Mostra aquesta ajuda",
+    "close": "Tanca un diàleg"
   }
 }

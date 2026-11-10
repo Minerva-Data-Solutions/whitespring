@@ -28,6 +28,7 @@ import { createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer,
 import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { listUsers } from '../server/services/users'
+import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { makeUser, resetDb } from './helpers'
@@ -169,6 +170,7 @@ beforeAll(async () => {
   r('listUserTokens', await listUserTokens(admin, agent.agent.id))
   r('listAgents', await listAgents(admin))
   r('listUsers', await listUsers(admin, { kind: 'all' }))
+  r('search', await search(admin, 'we'))
   r('listNotifications', await listNotifications(admin, {}))
   r('markNotificationsRead', await markRead(admin, { all: true }))
   r('getNotificationPreferences', await getNotificationPreferences(admin))
