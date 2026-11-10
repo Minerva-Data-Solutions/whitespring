@@ -1,6 +1,6 @@
 # Changelog — v0.5.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (en planificació).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (construïda; pendent de publicar).
 
 ## [Unreleased]
 
@@ -14,4 +14,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 - Importador CSV (OR-6): clients, projectes i tasques d'un sol fitxer amb plantilla descarregable; previsualització sense escriure res, importació tot o res, idempotent per clau de fila (`import_keys`, migració 0014; reimportar no duplica ni modifica res), informe i auditoria. Configuració → Importació, i API/MCP: `POST /api/v1/imports/csv` (`preview: true` per validar) i `GET /api/v1/imports/csv/template`. No s'importen hores ni imports.
 - Portal a punt per al pilot (OR-7): correu al client quan es publica una actualització o una versió d'un lliurable del seu projecte (només amb SMTP; nom del projecte, títol i enllaç, mai contingut intern), i text de condicions d'ús i privacitat configurable a Configuració → General (Markdown, migració 0015), públic a `/legal` (`GET /api/v1/legal`) i enllaçat des del portal i de les pàgines d'entrada, invitació i restabliment. Obrir el portal al client pilot queda en mans del propietari.
 - Accessibilitat i pujades grans (OR-8): suite `e2e/` amb Playwright + axe (`bun run test:e2e`) sobre un build de producció; la matriu de 30 vistes × escriptori/375 px × clar/fosc no té cap violació i el recorregut amb teclat passa, de manera que A19 queda «Complert». Correccions de menú lateral, noms accessibles, contrast, ordre de títols, pestanyes amb fletxes, focus atrapat als diàlegs i desbordaments a 375 px. Les versions de lliurables es pugen en streaming a disc (`busboy`, límit de 50 MB amb 413 i sense restes), després de comprovar els permisos.
-- Ús diari i pilot: resta en construcció ([mapa](../plans/us-diari/map.md)).
+
+### Changed
+
+- Accessibilitat (A19 «Complert»): menú lateral amb botó, noms accessibles coherents amb el text visible, contrast del text atenuat, pestanyes amb fletxes, focus atrapat als diàlegs i res que desbordi a 375 px.
+- Pujades de versions en streaming a disc en lloc de llegir-les senceres a memòria.
+
+### Docs
+
+- Docs i verificació (OR-9): criteris A01–A20 revisats amb l'evidència de la v0.5.0, decisions d'implementació a `docs/decisions.md`, guia d'actualització a `docs/deployment.md` (migracions 0011–0015, cos de petició de 50 MB, `X-Forwarded-For`) i ordres de proves e2e a README i AGENTS.
+
+### Migrations
+
+- 0011 bústia de sortida i restabliments · 0012 avisos · 0013 projectes per hores · 0014 claus d'importació · 0015 text d'ús i privacitat. Totes additives: cap dada existent canvia.

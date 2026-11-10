@@ -54,6 +54,20 @@ C01–C16 del [macro prompt v0.1](../product/source/macro-prompt-v0.1.md#2-1-dec
 | [Client pilot](../product/plans/us-diari/decisions/06-preparacio-del-client-pilot.md) | CONFIRMAT | correus de client + text d'ús; el propietari obre el portal |
 | [Serveis per hores](../product/plans/us-diari/decisions/07-projectes-de-serveis-per-hores.md) | CONFIRMAT | preu/hora per projecte amb vigència, arrodoniment configurable |
 
+Decisions d'implementació de la v0.5.0 (INICIAL, preses en construir-la; ajustables):
+
+| Decisió | Gist |
+|---|---|
+| Cerca global | `GET /api/v1/search`, mínim 2 caràcters, 8 resultats per tipus, mateixa visibilitat que les llistes; clients refusats |
+| Còpies de blocs | Desplaçament en dies civils a la mateixa hora local (respecta l'horari d'estiu); totes o cap, idempotent |
+| Càrrega per persona | Només compten els blocs que qui consulta veu; màxim 42 dies; sense capacitat diària (no se'n mostra cap llindar) |
+| Canvis de facturació | Canviar l'arrodoniment o el tipus de contracte també demana motiu si revalora sessions treballades, com el preu |
+| Importador | CSV com a text en JSON (no multipart) perquè l'MCP el pugui enviar; `preview` en lloc de `dryRun` (a l'MCP, `dryRun` no arriba al servidor); taula `import_keys` en lloc d'`external_refs`; claus globals de la instal·lació; reimportar salta, mai actualitza |
+| Correus al client | Sense preferència d'enviament per al client en aquesta versió: només s'avisa de publicacions i el correu no porta contingut |
+| Text d'ús i privacitat | Markdown que redacta l'empresa; Whitespring no en proporciona cap; buit = sense enllaç |
+| Pujades | Streaming a disc amb `busboy` després de comprovar permisos; 50 MB; 413 sense restes |
+| Accessibilitat | Matriu de 30 vistes sense cap violació (ni moderate/minor); focus atrapat als diàlegs modals amb un connector propi |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

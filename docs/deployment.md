@@ -39,7 +39,9 @@ docker compose exec app whitespring-bootstrap
 `bootstrap` prints a link valid for one hour that creates the **first administrator**. It refuses to run once an
 administrator exists. If the link expired: `whitespring-bootstrap --replace`. There is no default password.
 
-Without SMTP (v0.1.0 has no email sending) invitations are delivered by copying the link shown once to the admin.
+Without SMTP, invitation and password-reset links are shown once to whoever creates them (the admin, or the person managing
+a client's access) and shared by hand. With SMTP they are emailed, and client users also get a short email when an update or
+a deliverable version is published for them.
 
 ## Dokploy
 
@@ -61,6 +63,13 @@ removes `build`, so the host cannot silently rebuild from the checkout.
 Not verified yet against a real Dokploy server: whether Dokploy encrypts stored environment variables (treat Dokploy
 access as access to the secrets), and the exact behaviour of the volume-backup “turn off container” option.
 
+## Upgrading to v0.5.0
+
+Nothing manual: the one-shot `migrate` service applies migrations 0011–0015 (email outbox and password resets,
+notifications, hourly projects, CSV import keys, terms text) before `app` starts; no existing data changes. After the
+upgrade, optionally: set the `SMTP_*` variables, write the terms of use and privacy text in Settings → General (shown at
+`/legal`), and import existing clients, projects and tasks from Settings → Import (CSV template provided).
+
 ## Domain and TLS
 
 Whitespring itself speaks plain HTTP on port 3000; TLS terminates at the proxy in front of it. Pick **one** proxy:
@@ -72,6 +81,10 @@ Whitespring itself speaks plain HTTP on port 3000; TLS terminates at the proxy i
 | Anything else | Your proxy → `app:3000` | Forward `X-Forwarded-For` and `X-Forwarded-Proto` |
 
 Whatever the proxy: set `APP_URL=https://<domain>` (cookies become `Secure`, CSRF checks use this origin) and redeploy.
+
+Request bodies: deliverable versions accept files up to **50 MB**, streamed to the files volume. Traefik and Caddy do not
+limit body size by default; nginx does (1 MB), so set `client_max_body_size 51m;` there. Sign-in rate limits are per client
+IP, read from `X-Forwarded-For`: make sure the proxy sets it, or every visitor shares one bucket.
 
 ### Checklist for a new domain (e.g. `whitespring.app`)
 
