@@ -133,3 +133,10 @@ export const SearchResults = z.object({
   tasks: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), status: z.enum(TASK_STATUSES) })),
 }).meta({ id: 'SearchResults' })
 export const FeedStatus = z.object({ active: z.boolean(), createdAt: n(dt) }).meta({ id: 'FeedStatus' })
+
+const ImportCounts = z.object({ clients: z.number().int(), projects: z.number().int(), tasks: z.number().int() })
+export const ImportReport = z.object({
+  preview: z.boolean(), rows: z.number().int().meta({ description: 'Data rows (without the header)' }),
+  created: ImportCounts.meta({ description: 'Created, or that would be created in a preview' }), skipped: ImportCounts.meta({ description: 'Keys already imported: never updated or duplicated' }),
+  errors: z.array(z.object({ row: z.number().int().meta({ description: 'Spreadsheet row; the header is row 1' }), column: z.string().nullable(), code: z.string() })),
+}).meta({ id: 'ImportReport' })

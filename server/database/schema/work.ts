@@ -132,3 +132,15 @@ export const externalRefs = pgTable('external_refs', {
   ...stamps(),
 }, (t) => [index('external_refs_resource_idx').on(t.resourceType, t.resourceId)])
 
+
+/**
+ * Idempotency of the CSV importer (us-diari 03): each imported row's external key, per entity, points to the record it
+ * created. Re-importing a key skips the row; nothing is ever updated or duplicated by an import.
+ */
+export const importKeys = pgTable('import_keys', {
+  entityType: text('entity_type', { enum: ['client', 'project', 'task'] }).notNull(),
+  externalKey: text('external_key').notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.entityType, t.externalKey] })])

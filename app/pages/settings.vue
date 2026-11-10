@@ -8,7 +8,7 @@ const isAdmin = computed(() => me.value?.role === 'admin')
 const tabs = computed(() => [
   ...(isAdmin.value ? ['general', 'areas', 'people', 'entities'] : ['areas']),
   ...(me.value?.canViewFinance ? ['rates'] : []),
-  'notifications', 'calendar', 'api', 'integrations',
+  'notifications', 'calendar', 'import', 'api', 'integrations',
 ])
 const tab = usePersistedRef('settings.tab', 'calendar')
 watch(tab, v => { if (!tabs.value.includes(v)) tab.value = 'calendar' }, { immediate: true })
@@ -93,7 +93,7 @@ async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); toasts.success(t('common.copied')) }
   catch (e) { console.error('[settings] clipboard failed', e) }
 }
-const tabLabel: Record<string, string> = { general: 'settings.general', areas: 'settings.areas', people: 'settings.people', entities: 'settings.entities', calendar: 'settings.calendar', notifications: 'notify.title', rates: 'rates.tab', api: 'settings.api', integrations: 'settings.integrations' }
+const tabLabel: Record<string, string> = { general: 'settings.general', areas: 'settings.areas', people: 'settings.people', entities: 'settings.entities', calendar: 'settings.calendar', notifications: 'notify.title', import: 'imports.tab', rates: 'rates.tab', api: 'settings.api', integrations: 'settings.integrations' }
 </script>
 
 <template>
@@ -198,6 +198,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
     </section>
 
     <NotificationPrefs v-else-if="tab === 'notifications'" />
+    <CsvImport v-else-if="tab === 'import'" />
 
     <section v-else-if="tab === 'calendar'" class="flex flex-col gap-3">
       <div class="card bg-base-100 border border-base-300">

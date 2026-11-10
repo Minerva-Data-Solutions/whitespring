@@ -375,7 +375,12 @@
     "deliverable_archived": "El lliurable està arxivat.",
     "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters).",
     "reset_invalid": "L'enllaç de restabliment no és vàlid, ja s'ha fet servir o ha caducat.",
-    "not_hourly": "Aquest projecte no és per hores: canvia'n el tipus de contracte primer."
+    "not_hourly": "Aquest projecte no és per hores: canvia'n el tipus de contracte primer.",
+    "csv_empty": "El fitxer és buit.",
+    "csv_header": "La capçalera no és vàlida: cal type, key i name, i només columnes de la plantilla.",
+    "csv_malformed": "El CSV té unes cometes sense tancar.",
+    "csv_too_many_rows": "Massa files: com a màxim 2.000 per importació.",
+    "import_invalid": "Hi ha errors al fitxer: no s'ha importat res."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -744,5 +749,41 @@
     "billable": "Hores facturables (sense arrodonir)",
     "currentPrice": "Preu vigent avui",
     "noPriceShort": "Sense preu"
+  },
+  "imports": {
+    "tab": "Importació",
+    "title": "Importa clients, projectes i tasques",
+    "help": "Descarrega la plantilla, omple-la (una fila per client, projecte o tasca) i puja-la. Primer veuràs què es crearia; no s'escriu res fins que ho confirmis.",
+    "rule1": "Cada fila té una clau (key) pròpia. Si tornes a pujar el mateix fitxer, les claus ja importades se salten: no es duplica ni es modifica res.",
+    "rule2": "Tot o res: si alguna fila té un error, no s'importa cap fila.",
+    "rule3": "No s'importen hores, imports ni comptabilitat. Les àrees han d'existir i les has de poder veure; «personal» és la teva àrea personal.",
+    "template": "Descarrega la plantilla",
+    "file": "Fitxer CSV",
+    "tooBig": "El fitxer és massa gran (màxim 2 MB).",
+    "previewTitle": "Previsualització",
+    "reportTitle": "Informe de la importació",
+    "rows": "{n} fila | {n} files",
+    "created": "Creats",
+    "toCreate": "Es crearan",
+    "skipped": "Ja importats (se salten)",
+    "clients": "Clients",
+    "projects": "Projectes",
+    "tasks": "Tasques",
+    "errors": "{n} error: corregeix el fitxer i torna a pujar-lo. | {n} errors: corregeix el fitxer i torna a pujar-lo.",
+    "errorLine": "Fila {row}, columna {column}",
+    "nothingNew": "No hi ha res de nou per importar.",
+    "confirm": "Importa ({n})",
+    "done": "Importació feta.",
+    "code": {
+      "invalid_type": "el tipus ha de ser client, project o task",
+      "required": "cal un valor",
+      "duplicate_key": "clau repetida al fitxer",
+      "invalid_value": "valor no vàlid",
+      "invalid_date": "data no vàlida (AAAA-MM-DD)",
+      "invalid_area": "l'àrea no existeix o no la pots veure",
+      "area_archived": "l'àrea està arxivada",
+      "unknown_reference": "la referència no és al fitxer ni s'ha importat abans",
+      "invalid_user": "cap persona activa amb aquest correu"
+    }
   }
 }

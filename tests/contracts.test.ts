@@ -16,6 +16,7 @@ import { getClient, listClients, saveClient, saveContact } from '../server/servi
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
+import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
@@ -179,6 +180,7 @@ beforeAll(async () => {
   r('listAgents', await listAgents(admin))
   r('listUsers', await listUsers(admin, { kind: 'all' }))
   r('search', await search(admin, 'we'))
+  r('importCsv', await importCsv(admin, { csv: 'type,key,name,area\nproject,h-1,Imported,Studio\n', preview: true }))
   r('copyBlock', await copyBlock(admin, block.id, [1, 7]))
   r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
   r('listNotifications', await listNotifications(admin, {}))

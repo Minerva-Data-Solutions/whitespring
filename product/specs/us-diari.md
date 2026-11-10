@@ -17,7 +17,7 @@ INICIAL fixades aquí:
 - Cerca: `GET /api/v1/search?q=` sobre clients, projectes i tasques visibles (ILIKE, límit 20 per tipus), operable per MCP.
 - Dreceres: un sol gestor global a l'app; mai actiu dins de camps de text; llista a l'ajuda `?`.
 - Serveis per hores: `projects.contract_type = 'hourly'`, `projects.billing_increment_minutes` (1, 6, 15, 30), taula `project_hourly_rates` amb períodes sense solapament (`EXCLUDE`).
-- Importador: `POST /api/v1/imports/csv` (multipart) amb `dryRun`; clau externa per fila (`external_key`) desada a `external_refs` (proveïdor `import`) per a la idempotència.
+- Importador: `POST /api/v1/imports/csv` amb el CSV com a text en JSON i `preview: true` per validar; clau per fila (`key`) desada a `import_keys` per a la idempotència. INICIAL (OR-6), canviat respecte del pla: JSON en lloc de multipart perquè un agent pugui enviar-lo per MCP; `preview` en lloc de `dryRun` perquè a l'MCP `dryRun` ja vol dir «no cridis el servidor»; taula pròpia en lloc d'`external_refs`, que són enllaços visibles amb URL i no cobreixen tasques.
 - Text d'ús i privacitat: camp Markdown a la configuració de la instal·lació, servit públicament a `/legal` i enllaçat des del portal i de la invitació; buit = no es mostra cap enllaç.
 
 ## Build tickets

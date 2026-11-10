@@ -277,6 +277,8 @@ export const routes = {
   today: op({ method: 'get', path: '/today', tag: 'Time', auth: 'any', summary: 'Today: blocks, upcoming due dates, blocked tasks and timer', response: R.Today}),
 
   // ---- exports and calendar
+  importCsv: op({ method: 'post', path: '/imports/csv', tag: 'Imports', auth: 'any', idempotencyKey: true, summary: 'Import clients, projects and tasks from one CSV (columns: GET /imports/csv/template). `preview: true` validates and reports without writing (the real check; MCP `dryRun` does not reach the server); otherwise all rows or none. Rows whose `key` was already imported are skipped', body: z.object({ csv: z.string().max(2_000_000).meta({ description: 'CSV text (UTF-8, `,` or `;`)' }), preview: z.boolean().optional() }), response: R.ImportReport, errors: ['csv_empty', 'csv_header', 'csv_malformed', 'csv_too_many_rows', 'import_invalid'] }),
+  importTemplate: op({ method: 'get', path: '/imports/csv/template', tag: 'Imports', auth: 'any', produces: 'text/csv', summary: 'CSV template with every column and one fictitious example per entity' }),
   exportProjects: op({ method: 'get', path: '/exports/projects.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible projects as CSV (amounts only with finance permission)' }),
   exportTasks: op({ method: 'get', path: '/exports/tasks.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible tasks as CSV', query: z.object({ projectId: id.optional() }) }),
   exportEntries: op({ method: 'get', path: '/exports/time-entries.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'Visible time entries as CSV', query: z.object({ userId: z.string().optional(), from: instant.optional(), to: instant.optional(), projectId: id.optional() }) }),

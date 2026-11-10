@@ -46,6 +46,7 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 
 - Si algú perd l'accés a un projecte, les seves pròpies hores i blocs continuen comptant, però el nom de la tasca i del projecte se substitueix per «(sense accés)» a la UI, a l'API, al CSV i a l'ICS.
 - La càrrega per persona i dia (`/api/v1/planning/load`) només suma els blocs que l'actor pot veure: un bloc d'una altra persona en una tasca que no veu (àrea privada, àrea personal) no hi compta, ni com a xifra. Copiar un bloc demana poder-lo veure, veure'n la tasca i que la persona en pugui tenir blocs.
+- L'importador CSV aplica les mateixes regles que crear cada registre a mà: només àrees que l'actor veu i pot fer servir, tasques només en projectes que veu, responsables i assignats només persones internes actives; un client no hi té accés. Les claus d'importació són globals de la instal·lació: una clau ja usada se salta.
 - Un error de solapament (409) només detalla les sessions o els blocs que l'actor pot veure. Si el conflicte és amb activitat que no veu (per exemple, l'àrea personal d'una altra persona), rep un error genèric sense horaris ni identificadors.
 
 ## Dades financeres
