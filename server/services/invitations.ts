@@ -4,22 +4,29 @@ import { clientAccounts, invitations, user } from '../database/schema'
 import { ensureInternalProfile, requireAdmin, type Actor, type InternalRole } from './access/actor'
 import { audit } from './audit'
 import { createAccount } from './auth'
+import { enqueueMail } from './mail'
 import { grantFromInvitation } from './client-access'
 import { fail, pgCode } from './errors'
 import { hashToken, newToken } from './tokens'
 
 const DAY = 24 * 60 * 60 * 1000
+export const inviteLink = (token: string) => `${(process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/invite/${token}`
+export const civilDay = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Admin invites an internal member. The raw token is returned once and never stored. */
 export async function createInvitation(actor: Actor, input: { email?: string | null, role: InternalRole }) {
   requireAdmin(actor)
   const { token, tokenHash } = newToken()
-  const [inv] = await getDb().insert(invitations).values({
-    tokenHash, email: input.email?.trim().toLowerCase() || null, role: input.role,
-    expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
-  }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
-  await audit(getDb(), actor, 'invitation.create', 'invitation', inv!.id, { role: input.role })
-  return { id: inv!.id, token, expiresAt: inv!.expiresAt }
+  const email = input.email?.trim().toLowerCase() || null
+  return getDb().transaction(async (tx) => {
+    const [inv] = await tx.insert(invitations).values({
+      tokenHash, email, role: input.role, expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
+    }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
+    // Optional email (us-diari 01): the link is still returned so it can be shared by hand.
+    const emailed = email ? await enqueueMail(tx, 'invite', email, { link: inviteLink(token), date: civilDay(inv!.expiresAt) }) : false
+    await audit(tx, actor, 'invitation.create', 'invitation', inv!.id, { role: input.role, emailed })
+    return { id: inv!.id, token, expiresAt: inv!.expiresAt, emailed }
+  })
 }
 
 export async function listPendingInvitations(actor: Actor) {

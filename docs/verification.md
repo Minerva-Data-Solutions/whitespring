@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.5.0 — ús diari i pilot (en curs)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 correu i restabliment | `tests/mail.test.ts` (7 proves: SMTP opcional, invitacions per correu fora de la petició, reintents i abandonament després de 5 errors sense guardar el missatge d'error, invitació de client, autoservei amb la mateixa resposta per a qualsevol adreça, sense SMTP no s'envia res, enllaç de l'admin d'1 h i caducat, qui en pot generar) + navegador amb Mailpit local: «He oblidat la contrasenya» → correu en català amb l'enllaç → contrasenya nova → entra; l'enllaç ja no serveix; una adreça desconeguda no rep res | En verd; suite completa 179/179, tipus nets |
+
 ## v0.4.0 — agents i MCP (publicada 2026-11-10)
 
 | Tiquet | Prova | Resultat |

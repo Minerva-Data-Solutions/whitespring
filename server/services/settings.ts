@@ -1,3 +1,4 @@
+import { smtpConfig } from './mail'
 import { asc, eq } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { instanceSettings, legalEntities } from '../database/schema'
@@ -14,7 +15,7 @@ export async function getSettings(db: DbOrTx = getDb()) {
 /** Branding needed before sign-in (login page). Nothing sensitive. */
 export async function getPublicSettings() {
   const s = await getSettings()
-  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale }
+  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null }
 }
 
 export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,

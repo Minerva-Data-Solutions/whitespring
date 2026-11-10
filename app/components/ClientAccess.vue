@@ -14,10 +14,11 @@ const link = ref('')
 
 async function invite() {
   try {
-    const res = await $fetch<{ token: string }>(`${base.value}/invitations` as string, {
+    const res = await $fetch<{ token: string, emailed: boolean }>(`${base.value}/invitations` as string, {
       method: 'POST', body: { email: form.email || null, allProjects: form.allProjects, ...(form.allProjects ? {} : { projectIds: form.projectIds }) },
     })
     link.value = `${location.origin}/invite/${res.token}`
+    if (res.emailed) toasts.success(t('settings.inviteEmailed'))
     form.email = ''
   }
   catch (e) { toasts.error(e) }
@@ -49,7 +50,8 @@ async function copy(text: string) {
             <div class="text-xs opacity-70">{{ u.email }} · {{ u.allProjects ? t('access.allProjects') : u.projects.map(p => p.name).join(', ') }}</div>
           </div>
           <button v-if="u.revokedAt" class="btn btn-ghost btn-xs" @click="regrant(u)">{{ t('access.regrant') }}</button>
-          <button v-else class="btn btn-ghost btn-xs" @click="call(u.userId, 'DELETE')">{{ t('access.revoke') }}</button>
+          <ResetLinkButton v-if="!u.revokedAt" :user-id="u.userId" :name="u.name" />
+          <button v-if="!u.revokedAt" class="btn btn-ghost btn-xs" @click="call(u.userId, 'DELETE')">{{ t('access.revoke') }}</button>
         </li>
       </ul>
 

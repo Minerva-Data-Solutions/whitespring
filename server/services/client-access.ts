@@ -7,6 +7,8 @@ import type { Actor } from './access/actor'
 import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
+import { civilDay, inviteLink } from './invitations'
+import { enqueueMail } from './mail'
 import { newToken } from './tokens'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -37,15 +39,19 @@ async function validProjects(db: DbOrTx, actor: Actor, clientId: string, grant: 
 export async function inviteClientUser(actor: Actor, clientId: string, input: GrantInput & { email?: string | null }) {
   requirePublisher(actor)
   const db = getDb()
-  await requireClient(db, clientId)
+  const client = await requireClient(db, clientId)
   const projectIds = await validProjects(db, actor, clientId, input)
   const { token, tokenHash } = newToken()
-  const [inv] = await db.insert(invitations).values({
-    tokenHash, email: input.email?.trim().toLowerCase() || null, scope: 'client', role: 'client', clientAccountId: clientId, projectIds,
-    expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
-  }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
-  await audit(db, actor, 'invitation.create', 'invitation', inv!.id, { scope: 'client', clientId, allProjects: input.allProjects, projects: projectIds?.length ?? null })
-  return { id: inv!.id, token, expiresAt: inv!.expiresAt }
+  const email = input.email?.trim().toLowerCase() || null
+  return db.transaction(async (tx) => {
+    const [inv] = await tx.insert(invitations).values({
+      tokenHash, email, scope: 'client', role: 'client', clientAccountId: clientId, projectIds,
+      expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
+    }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
+    const emailed = email ? await enqueueMail(tx, 'clientInvite', email, { link: inviteLink(token), date: civilDay(inv!.expiresAt), client: client.name }) : false
+    await audit(tx, actor, 'invitation.create', 'invitation', inv!.id, { scope: 'client', clientId, allProjects: input.allProjects, projects: projectIds?.length ?? null, emailed })
+    return { id: inv!.id, token, expiresAt: inv!.expiresAt, emailed }
+  })
 }
 
 /** Called inside the acceptance transaction: creates the grant the invitation carried. */

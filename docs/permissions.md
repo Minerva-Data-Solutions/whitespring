@@ -55,6 +55,7 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 - Accés per invitació (enllaç d'un sol ús, caducitat de 7 dies, mostrat una vegada) o bootstrap del primer admin (1 hora, només sense cap admin).
 - Sense registre públic (`/api/auth/sign-up/email` desactivat).
 - Desactivar una persona tanca les seves sessions i impedeix obrir-ne de noves. El seu historial es conserva.
+- Restabliment de contrasenya (v0.5.0): amb SMTP, des de «He oblidat la contrasenya» (mateixa resposta per a qualsevol adreça); sempre, l'administració pot generar un enllaç d'un sol ús d'1 h per a qualsevol persona amb contrasenya, i qui té «Publicació», per als usuaris de client. Restablir tanca totes les sessions; tot queda auditat. Els agents no en tenen.
 - No s'utilitza el plugin `admin` de Better Auth perquè exposa la suplantació d'usuaris (`impersonate-user`), que trencaria la privacitat de l'àrea personal.
 - CSRF: les mutacions de `/api/v1` rebutgen `Origin` aliè i `Sec-Fetch-Site: cross-site`. Better Auth protegeix `/api/auth`.
 - Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions i feed ICS (en memòria, vàlid per a una sola rèplica).

@@ -265,7 +265,7 @@
     "roleAdmin": "Administració",
     "roleMember": "Membre intern",
     "inviteLink": "Enllaç d'invitació",
-    "inviteLinkHelp": "No hi ha correu configurat: no s'ha enviat cap missatge. Copia aquest enllaç i fes-lo arribar per un canal segur. Només es mostra ara.",
+    "inviteLinkHelp": "Copia aquest enllaç i fes-lo arribar per un canal segur si no hi ha correu configurat. Només es mostra ara.",
     "revoke": "Revoca",
     "expires": "Caduca",
     "finance": "Imports",
@@ -295,11 +295,14 @@
       "minervaly": "Minervaly",
       "not_available": "No disponible en aquesta versió. Les invitacions es lliuren amb un enllaç que copies.",
       "export_only": "Només exportació i subscripció ICS. No hi ha sincronització amb cap calendari.",
-      "not_configured": "No configurat."
+      "not_configured": "No configurat.",
+      "configured": "Configurat: les invitacions i els restabliments de contrasenya s'envien per correu.",
+      "not_configured_email": "No configurat (variables SMTP_*). Les invitacions i els restabliments es lliuren amb un enllaç que copies."
     },
     "csv": "Exportacions CSV",
     "api": "API",
-    "downloadAll": "Totes les meves dades (JSON)"
+    "downloadAll": "Totes les meves dades (JSON)",
+    "inviteEmailed": "S'ha enviat la invitació per correu."
   },
   "errors": {
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
@@ -353,7 +356,8 @@
     "file_type_not_allowed": "Aquest tipus de fitxer no està permès (PDF, imatges, ofimàtica, ZIP o text).",
     "version_empty": "Una versió necessita un fitxer o una nota.",
     "deliverable_archived": "El lliurable està arxivat.",
-    "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters)."
+    "invalid_idempotency_key": "La clau d'idempotència no és vàlida (màxim 200 caràcters).",
+    "reset_invalid": "L'enllaç de restabliment no és vàlid, ja s'ha fet servir o ha caducat."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -624,5 +628,28 @@
     "step2claude": "Per a Claude Code, executa:",
     "step3": "Reinicia el client i demana-li, per exemple, «quines tasques tinc pendents aquesta setmana?».",
     "note": "Les eines poden provar una acció sense executar-la (dryRun). Límits: 600 lectures i 120 escriptures per minut per token. Pocs grups = millors resultats del model."
+  },
+  "mail": {
+    "inviteSubject": "{brand}: t'han convidat",
+    "inviteText": "Hola,\n\nT'han convidat a {brand}. Crea el teu compte amb aquest enllaç (caduca el {date}):\n\n{link}\n\nSi no esperaves aquesta invitació, pots ignorar aquest correu.",
+    "clientInviteSubject": "{brand}: accés al portal de {client}",
+    "clientInviteText": "Hola,\n\nT'han donat accés al portal de {client} a {brand}, on veuràs el seguiment dels projectes que comparteixin amb tu. Crea el teu compte amb aquest enllaç (caduca el {date}):\n\n{link}\n\nSi no l'esperaves, pots ignorar aquest correu.",
+    "resetSubject": "{brand}: restableix la contrasenya",
+    "resetText": "Hola,\n\nHas demanat restablir la contrasenya de {brand}. Tria'n una de nova amb aquest enllaç (caduca d'aquí a una hora i només funciona una vegada):\n\n{link}\n\nSi no ho has demanat tu, ignora aquest correu: la contrasenya no canvia.",
+    "footer": "— {brand}"
+  },
+  "reset": {
+    "forgotTitle": "He oblidat la contrasenya",
+    "forgotHelp": "Escriu el teu correu i t'enviarem un enllaç per triar-ne una de nova.",
+    "send": "Envia l'enllaç",
+    "sent": "Si l'adreça correspon a un compte actiu, rebràs un correu amb un enllaç que caduca d'aquí a una hora.",
+    "noEmail": "Aquesta instal·lació no envia correus. Demana a l'administració un enllaç per restablir la contrasenya.",
+    "title": "Tria una contrasenya nova",
+    "for": "Per a {email}.",
+    "newPassword": "Contrasenya nova (mínim 10 caràcters)",
+    "repeat": "Repeteix-la",
+    "save": "Desa i entra",
+    "mismatch": "Les contrasenyes no coincideixen.",
+    "link": "Enllaç de restabliment"
   }
 }

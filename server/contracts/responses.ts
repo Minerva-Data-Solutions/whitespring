@@ -23,7 +23,7 @@ export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects
 
 export const LegalEntity = z.object({ id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(), ...stamps }).meta({ id: 'LegalEntity' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
-export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string() }).meta({ id: 'PublicSettings' })
+export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean() }).meta({ id: 'PublicSettings' })
 
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), status: z.enum(PROJECT_STATUSES), ownerId: uid,
@@ -104,7 +104,8 @@ export const DeliverableListItem = z.object({
 export const Comment = z.object({ id, resourceType: z.enum(['deliverable']), resourceId: id, audience: z.enum(['internal', 'client']), authorId: uid, body: z.string(), createdAt: dt }).meta({ id: 'Comment' })
 
 export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })
-export const NewInvitation = z.object({ id, token: z.string().meta({ description: 'Shown once' }), expiresAt: dt }).meta({ id: 'NewInvitation' })
+export const NewInvitation = z.object({ id, token: z.string().meta({ description: 'Shown once' }), expiresAt: dt, emailed: z.boolean().meta({ description: 'True when an email was queued (SMTP configured and an address given)' }) }).meta({ id: 'NewInvitation' })
+export const ResetLink = z.object({ token: z.string().meta({ description: 'Shown once' }), url: z.string(), expiresAt: dt }).meta({ id: 'ResetLink' })
 export const InvitationPeek = z.object({ email: n(z.string()), role: z.enum(['admin', 'member', 'client']), clientName: n(z.string()) }).meta({ id: 'InvitationPeek' })
 export const ClientAccess = z.object({
   users: z.array(z.object({ userId: uid, name: z.string(), email: z.string(), allProjects: z.boolean(), grantedAt: dt, revokedAt: n(dt), projects: z.array(z.object({ id, name: z.string() })) })),

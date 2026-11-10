@@ -38,6 +38,7 @@ async function submit() {
     </label>
     <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
     <button class="btn btn-primary" :disabled="busy">{{ t('auth.signIn') }}</button>
+    <NuxtLink to="/forgot" class="link text-sm">{{ t('reset.forgotTitle') }}</NuxtLink>
     <p class="text-xs opacity-70">{{ t('auth.noSignup') }}</p>
   </form>
 </template>

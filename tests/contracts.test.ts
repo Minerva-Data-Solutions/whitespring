@@ -28,6 +28,7 @@ import { createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer,
 import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { listUsers } from '../server/services/users'
+import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -148,6 +149,9 @@ beforeAll(async () => {
   const { userId } = await acceptInvitation({ token: ci.token, name: 'Carla', password: 'a-long-password-1' })
   await inviteClientUser(admin, client.id, { allProjects: false, projectIds: [project.id] })
   r('listClientAccess', await listClientAccess(admin, client.id))
+  const link = r('createResetLink', await createResetLink(admin, userId!)) as { token: string }
+  r('peekPasswordReset', await peekPasswordReset(link.token))
+  r('completePasswordReset', await completePasswordReset(link.token, 'another-password-1'))
   const clientUser = await loadActor(userId!)
   r('portalMe', await portalMe(clientUser))
   r('portalProjects', await portalProjects(clientUser))

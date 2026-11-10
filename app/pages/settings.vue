@@ -54,8 +54,9 @@ const invite = reactive({ email: '', role: 'member' as 'member' | 'admin' })
 const inviteLink = ref('')
 async function createInvite() {
   try {
-    const res = await $fetch<{ token: string }>('/api/v1/invitations', { method: 'POST', body: { email: invite.email || null, role: invite.role } })
+    const res = await $fetch<{ token: string, emailed: boolean }>('/api/v1/invitations', { method: 'POST', body: { email: invite.email || null, role: invite.role } })
     inviteLink.value = `${location.origin}/invite/${res.token}`
+    if (res.emailed) toasts.success(t('settings.inviteEmailed'))
     invite.email = ''
     await refreshInvites()
   }
@@ -176,7 +177,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
               <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: ($event.target as HTMLInputElement).checked })"></td>
               <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canPublish" :aria-label="`${t('settings.publish')}: ${u.name}`" @change="patchUser(u.id, { canPublish: ($event.target as HTMLInputElement).checked })"></td>
               <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canEditOthersTime" :aria-label="`${t('settings.editTime')}: ${u.name}`" @change="patchUser(u.id, { canEditOthersTime: ($event.target as HTMLInputElement).checked })"></td>
-              <td><button class="btn btn-ghost btn-xs" @click="patchUser(u.id, { active: !!u.banned })">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button></td>
+              <td class="flex flex-wrap gap-1 items-start"><button class="btn btn-ghost btn-xs" @click="patchUser(u.id, { active: !!u.banned })">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button><ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" /></td>
             </tr>
           </tbody>
         </table>

@@ -78,6 +78,13 @@
       "when": 1794298180904,
       "tag": "0010_api_rate_windows",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794301155091,
+      "tag": "0011_email_and_resets",
+      "breakpoints": true
     }
   ]
 }

@@ -101,6 +101,34 @@ export const apiRateWindows = pgTable('api_rate_windows', {
   count: integer('count').notNull(),
 }, t => [primaryKey({ columns: [t.tokenId, t.windowStart, t.kind] })])
 
+// Outgoing email (v0.5.0): written in the same transaction as the action, sent later by the outbox worker, so a mail
+// failure never fails the action. Bodies never contain secrets other than the one-use links they deliver.
+export const emailOutbox = pgTable('email_outbox', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  to: text('to').notNull(),
+  subject: text('subject').notNull(),
+  text: text('text').notNull(),
+  html: text('html'),
+  kind: text('kind').notNull(),
+  status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
+  lastError: text('last_error'),
+  sentAt: ts('sent_at'),
+  ...stamps(),
+}, t => [index('email_outbox_pending').on(t.status, t.nextAttemptAt)])
+
+/** One-use password reset links (1 h). `createdBy` null = requested by the person through email. */
+export const passwordResets = pgTable('password_resets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: ts('expires_at').notNull(),
+  usedAt: ts('used_at'),
+  createdBy: text('created_by').references(() => user.id),
+  ...stamps(),
+})
+
 export const auditEvents = pgTable('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   actorId: text('actor_id').references(() => user.id),
