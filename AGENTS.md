@@ -56,7 +56,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - Agents: `user.kind = 'agent'`. Si una ruta nova crea propietat d'una persona (propietari, hores, blocs), passa `personOnly` a `requireInternalUser` o `requirePerson(actor)`.
 - Respostes: cada ruta JSON té esquema a `server/contracts/responses.ts`; `tests/contracts.test.ts` falla si un servei retorna una forma que no hi encaixa o camps no documentats. Si canvies el que retorna un servei, actualitza l'esquema.
 - Límits per token (v0.4.0): `server/services/access/rate-limit.ts`, aplicat a `defineApi`.
-- Pendent (v0.4.0, mapa agents-mcp): servidor MCP a `/mcp`.
+- MCP (v0.4.0): `server/routes/mcp.ts` + `server/mcp/` (eines generades des dels contractes; cada crida passa per la ruta HTTP). Una ruta nova de `/api/v1` apareix com a eina automàticament si és `auth: 'any'`, interna i JSON: revisa'n `summary` i `errors`, que el model llegeix.
 
 ## Stack
 

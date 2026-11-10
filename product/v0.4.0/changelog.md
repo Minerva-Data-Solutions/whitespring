@@ -15,4 +15,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 
 ### Added (en curs)
 
-- Agents i MCP: resta en construcció ([mapa](../plans/agents-mcp/map.md)).
+- Servidor MCP (OR-3) a `/mcp` amb `@modelcontextprotocol/server` 2.4.0 (Apache-2.0): Streamable HTTP sense estat, Bearer `ws_…`, eines generades des dels contractes en grups (`?toolsets=`; per defecte Projects, Tasks, Planning i Time), `dryRun`, mateixos permisos, límits i auditoria que l'API; descobriment OAuth respon 404.
+- Agents i MCP: resta (connexió i documentació) en construcció ([mapa](../plans/agents-mcp/map.md)).

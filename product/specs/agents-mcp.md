@@ -27,6 +27,10 @@ INICIAL fixades aquí:
 
 - OR-2: els esquemes de resposta viuen a `server/contracts/responses.ts` i descriuen el JSON tal com viatja (instants ISO, dates civils, imports com a text). Els camps que depenen de permisos són opcionals (imports, motius, dades d'admin a `/users`). `openapi.json` i `exports/data.json` queden oberts a propòsit (documents autodescrits). `tests/contracts.test.ts` crida el servei de cada ruta JSON i falla si el resultat no encaixa o porta camps no documentats; ja ha trobat dos errors del contracte anterior (`/settings` amb `id` numèric i `/tasks/bulk`, que retorna `{id, title}`).
 
+- OR-3: cada eina reenvia la crida a la seva pròpia ruta de `/api/v1` amb el fetch intern de Nitro i el mateix Bearer (en lloc d'un registre d'implementacions): validació, `authorize`, límits, serveis i auditoria són exactament els de l'HTTP, i les crides MCP compten als límits per aquesta via. L'esquema d'entrada valida amb els esquemes del contracte però passa els valors tal com arriben (l'SDK genera el JSON Schema en direcció d'entrada, així que `csvList` i `instant` funcionen).
+- OR-3, desviació de M8: per a un token `read` les eines d'escriptura no existeixen, així que cridar-ne una dona «tool not found» del protocol en lloc d'un error d'eina `insufficient_scope`. Les rutes d'administració tampoc s'ofereixen a qui no és admin.
+- OR-3: `/.well-known/oauth-*` i `openid-configuration` responen 404 (abans redirigien al login), perquè cap client intenti un OAuth inexistent. Provat amb un client JSON-RPC de l'era 2025-11-25 (sense estat); l'era 2026-07-28 l'atén el mateix `createMcpHandler` i queda per provar amb Codex a l'OR-4.
+
 ## User stories & flows
 
 1. **Connectar Codex.** Configuració → API → crea un token → secció «Connecta un model» mostra el bloc per a `~/.codex/config.toml` (`url`, `bearer_token_env_var`) i per a Claude Code (`claude mcp add --transport http … --header`), amb l'URL de la instal·lació.
@@ -108,7 +112,7 @@ Errors nous: `rate_limited` (429; ja existeix el codi per a invitacions).
 - **Deps:** OR-1 (límits), OR-2 (esquemes de sortida)
 - **Done means:** un client MCP real es connecta a `/mcp` amb un token, llista les eines del grup triat, en crida una de lectura i una d'escriptura amb el mateix resultat i auditoria que per HTTP.
 - **Checklist:**
-  - [ ] M5–M11
+  - [x] M5–M11
 
 ### OR-4 — Connexió i documentació
 

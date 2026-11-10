@@ -74,6 +74,13 @@ Decisions: [cicle de vida](../product/plans/acces-api/decisions/01-cicle-de-vida
 - Cada acció feta amb token desa `audit_events.token_id`.
 - Límit per token (v0.4.0): 600 lectures i 120 escriptures per minut (configurable per instal·lació). En passar-lo, 429 `rate_limited` amb `Retry-After`; cada resposta amb token porta `RateLimit-Limit`, `RateLimit-Remaining` i `RateLimit-Reset`. Les sessions de navegador no compten.
 
+## MCP (`/mcp`)
+
+- Només `Authorization: Bearer ws_…` (cap cookie). Sense token → 401 amb `WWW-Authenticate: Bearer realm="whitespring"`; token invàlid → el mateix amb `error="invalid_token"`; `Origin` aliè → 403.
+- Cada eina és una ruta de `/api/v1` i hi passa per sota: mateixos permisos, àmbits, límits i auditoria (`token_id`). No hi ha cap via pròpia a la BD.
+- No s'ofereixen eines per a rutes només de sessió (tokens, persones, agents, invitacions, configuració, accés de client), del portal, públiques ni de fitxers. Un token `read` només rep eines de lectura; les rutes d'administració només surten a admins.
+- `dryRun: true` valida i comprova l'abast sense executar res.
+
 ## Agents
 
 Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de-servei-per-a-agents.md).
