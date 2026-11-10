@@ -3,7 +3,7 @@
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.3.0 (released 2026-11-09)** — internal core, API tokens and agents, operating economics (budget revisions, cost rates, finance summary) and a client portal (published follow-up, updates, versioned deliverables, comments), plus a portable JSON export.
+> Status: **v0.4.0 (released 2026-11-10)** — MCP server for Codex and other model clients, per-token API limits and complete response schemas, on top of the internal core, API tokens and agents, operating economics (budget revisions, cost rates, finance summary) and a client portal (published follow-up, updates, versioned deliverables, comments), plus a portable JSON export.
 > Licence: [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)).
 
 ## Quick start (Docker Compose)

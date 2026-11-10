@@ -1,7 +1,7 @@
 {
   "v0.4.0": {
-    "status": "unreleased",
-    "date": null,
+    "status": "released",
+    "date": "2026-11-10",
     "theme": "Agents i MCP",
     "features": [
       "agents-mcp"
