@@ -1,0 +1,83 @@
+// E2E fixture (us-diari OR-8): a fresh `whitespring_e2e` database with fictitious data created through the services,
+// one account per role and a pending invitation. Writes the generated passwords to e2e/.state (gitignored).
+// Never touches any other database. Run with bun: `bun e2e/seed.ts` (the Playwright global setup does it).
+import { randomBytes } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import pg from 'pg'
+
+const url = new URL(process.env.E2E_DATABASE_URL ?? 'postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e')
+if (url.pathname !== '/whitespring_e2e') throw new Error('e2e seed only runs against whitespring_e2e')
+const admin = new pg.Client({ connectionString: Object.assign(new URL(url), { pathname: '/whitespring' }).toString() })
+await admin.connect()
+await admin.query('DROP DATABASE IF EXISTS whitespring_e2e WITH (FORCE)')
+await admin.query('CREATE DATABASE whitespring_e2e')
+await admin.end()
+const pool = new pg.Pool({ connectionString: url.toString(), max: 1 })
+await migrate(drizzle({ client: pool }), { migrationsFolder: './server/database/migrations' })
+await pool.end()
+
+process.env.DATABASE_URL = url.toString()
+const { closeDb } = await import('../server/database')
+const { loadActor } = await import('../server/services/access/actor')
+const { createArea } = await import('../server/services/areas')
+const { inviteClientUser } = await import('../server/services/client-access')
+const { saveClient } = await import('../server/services/clients')
+const { addVersion, createDeliverable, publishVersion } = await import('../server/services/deliverables')
+const { acceptInvitation, createBootstrapInvitation, createInvitation } = await import('../server/services/invitations')
+const { createBlock } = await import('../server/services/planning')
+const { createProject, getProject, saveMilestone } = await import('../server/services/projects')
+const { publishProjectInfo, setMilestoneSharing, setProjectPortal } = await import('../server/services/publishing')
+const { updateSettings, getSettings } = await import('../server/services/settings')
+const { createTask } = await import('../server/services/tasks')
+const { createEntry } = await import('../server/services/time')
+const { createUpdate, publishUpdate } = await import('../server/services/updates')
+const { addDays, fromZoned, mondayOf, toZoned } = await import('../shared/utils/tz')
+
+const pw = () => `e2e-${randomBytes(12).toString('base64url')}`
+const creds = { admin: { email: 'admin@e2e.test', password: pw() }, member: { email: 'mia@e2e.test', password: pw() }, client: { email: 'carla@client.test', password: pw() }, pendingInvite: '' }
+
+const boot = await createBootstrapInvitation({ email: creds.admin.email })
+const a = await acceptInvitation({ token: boot.token, name: 'Admin E2E', password: creds.admin.password })
+const adm = await loadActor(a.userId!)
+const inv = await createInvitation(adm, { email: creds.member.email, role: 'member' })
+const m = await acceptInvitation({ token: inv.token, name: 'Mia E2E', password: creds.member.password })
+const mia = await loadActor(m.userId!)
+creds.pendingInvite = (await createInvitation(adm, { email: 'new@e2e.test', role: 'member' })).token
+
+const { timezone: tz } = await getSettings()
+const monday = mondayOf(toZoned(new Date(), tz).date)
+const at = (d: number, h: number) => fromZoned(addDays(monday, d), h * 60, tz)
+const area = await createArea(adm, { name: 'Equip', visibility: 'all_internal' })
+const acme = await saveClient(adm, { name: 'Acme Fictícia', locale: 'ca', status: 'active', email: 'hola@client.test' })
+const web = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Web Acme', agreedAmount: '4000.00', budgetMinutes: 2400, dueDate: addDays(monday, 30) })
+const support = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Suport Acme', contractType: 'hourly', billingIncrementMinutes: 15 })
+const t1 = await createTask(adm, web.id, { title: 'Maqueta de la portada', assigneeId: mia.userId, dueDate: addDays(monday, 2), status: 'in_progress' })
+await createTask(adm, web.id, { title: 'Textos legals', status: 'blocked' })
+const t3 = await createTask(adm, support.id, { title: 'Incidències del mes', assigneeId: adm.userId })
+await saveMilestone(adm, web.id, { title: 'Primera versió', dueDate: addDays(monday, 14) })
+await createBlock(adm, { taskId: t3.id, startsAt: at(0, 9), endsAt: at(0, 11) })
+await createBlock(adm, { taskId: t1.id, startsAt: at(1, 10), endsAt: at(1, 12), userId: mia.userId })
+await createEntry(adm, { taskId: t3.id, startedAt: at(-3, 9), endedAt: at(-3, 10) })
+await createEntry(mia, { taskId: t1.id, startedAt: at(-3, 11), endedAt: at(-3, 13) })
+
+let v = (await getProject(adm, web.id)).version
+await setProjectPortal(adm, web.id, { version: v, enabled: true, clientObjective: 'Un web nou abans de l\'estiu.', clientStatus: 'in_progress' })
+v = (await getProject(adm, web.id)).version
+await publishProjectInfo(adm, web.id, v)
+const ms = (await getProject(adm, web.id)).milestones[0]!
+await setMilestoneSharing(adm, web.id, ms.id, true)
+const up = await createUpdate(adm, web.id, { title: 'Setmana 1', body: 'Hem tancat **l\'estructura** del web.' })
+await publishUpdate(adm, up.id, up.version)
+const d = await createDeliverable(adm, web.id, { title: 'Maqueta' })
+const ver = await addVersion(adm, d.id, { note: 'Primera proposta.', file: { data: Buffer.from('%PDF-1.4\n% e2e\n'), name: 'maqueta.pdf' } })
+await publishVersion(adm, ver.id)
+const grant = await inviteClientUser(adm, acme.id, { allProjects: true })
+await acceptInvitation({ token: grant.token, name: 'Carla Client', email: creds.client.email, password: creds.client.password })
+await updateSettings(adm, { legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
+
+await mkdir('e2e/.state', { recursive: true })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id }, null, 2), { mode: 0o600 })
+await closeDb()
+console.log('[e2e] seeded whitespring_e2e')

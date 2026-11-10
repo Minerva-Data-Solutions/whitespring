@@ -2,7 +2,9 @@
 // generated key; the original name is metadata only. The type is decided by content, never by the extension, and
 // downloads always go through an authorised handler (never served statically).
 import { createHash, randomBytes } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import type { Readable } from 'node:stream'
 import { basename, join } from 'node:path'
 import { fail } from './errors'
 
@@ -62,6 +64,54 @@ export async function storeFile(data: Buffer, name: string): Promise<StoredFile>
   await rename(`${path}.part`, path)
   const originalName = basename(name.replace(/\\/g, '/')).replace(/[\u0000-\u001F"]/g, '').slice(0, 200) || 'file'
   return { storageKey, originalName, mimeType: mimeType!, sizeBytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }
+}
+
+/**
+ * Streaming variant for uploads (us-diari OR-8): the bytes go straight to a `.part` file while the size, SHA-256 and
+ * type are worked out on the fly, so a 50 MB upload never sits in memory. Over the limit → the stream is drained, the
+ * partial file removed and 413. The type is decided from the first bytes (and, for text, from the whole stream).
+ */
+export async function storeStream(stream: Readable, name: string, limit = MAX_FILE_BYTES): Promise<StoredFile> {
+  const storageKey = randomBytes(16).toString('hex')
+  const path = filePath(storageKey)
+  await mkdir(join(filesDir(), storageKey.slice(0, 2)), { recursive: true })
+  const out = createWriteStream(`${path}.part`, { mode: 0o600 })
+  const hash = createHash('sha256')
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let head = Buffer.alloc(0)
+  let size = 0
+  let text = true
+  let tooLarge = false
+  try {
+    for await (const chunk of stream as AsyncIterable<Buffer>) {
+      if (tooLarge) continue // keep draining so the client gets the 413 instead of a reset connection
+      size += chunk.length
+      if (size > limit) { tooLarge = true; continue }
+      if (head.length < 4096) head = Buffer.concat([head, chunk.subarray(0, 4096 - head.length)])
+      if (text) {
+        if (chunk.includes(0)) text = false
+        else { try { decoder.decode(chunk, { stream: true }) } catch { text = false } }
+      }
+      hash.update(chunk)
+      if (!out.write(chunk)) await new Promise(r => out.once('drain', r))
+    }
+    if (text) { try { decoder.decode() } catch { text = false } }
+    await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())))
+    if (tooLarge) fail(413, 'file_too_large')
+    // The head may end inside a multi-byte character: text is decided by the whole stream, binaries by signature.
+    const sniffed = detectType(head, name) ?? (text && size > 0 ? TEXT[ext(name)] ?? 'text/plain' : null)
+    // A file whose head looks like text but is not valid UTF-8 overall is not allowed as text.
+    const mimeType = sniffed && (sniffed.startsWith('text/') ? text : true) ? sniffed : null
+    if (!mimeType) fail(400, 'file_type_not_allowed')
+    await rename(`${path}.part`, path)
+    const originalName = basename(name.replace(/\\/g, '/')).replace(/[\u0000-\u001F"]/g, '').slice(0, 200) || 'file'
+    return { storageKey, originalName, mimeType: mimeType!, sizeBytes: size, sha256: hash.digest('hex') }
+  }
+  catch (err) {
+    out.destroy()
+    await rm(`${path}.part`, { force: true })
+    throw err
+  }
 }
 
 export const discard = (storageKey: string) => rm(filePath(storageKey), { force: true })

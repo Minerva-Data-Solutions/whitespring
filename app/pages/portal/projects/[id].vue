@@ -24,7 +24,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
       <section class="card bg-base-100 border border-base-300">
         <div class="card-body p-4 gap-1">
           <p class="whitespace-pre-line">{{ p.objective ?? t('portal.noInfo') }}</p>
-          <p v-if="p.publishedAt" class="text-xs opacity-60">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
+          <p v-if="p.publishedAt" class="text-xs opacity-70">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
         </div>
       </section>
       <section class="card bg-base-100 border border-base-300" aria-labelledby="h-del">
@@ -39,8 +39,8 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
                   <span class="font-mono">v{{ v.number }}</span>
                   <span v-if="i === 0" class="badge badge-sm badge-primary">{{ t('portal.latest') }}</span>
                   <a v-if="v.file" :href="`/api/v1/portal/deliverable-versions/${v.id}/file`" class="link">{{ t('portal.download') }} {{ v.file.name }}</a>
-                  <span v-if="v.file" class="opacity-60">{{ kb(v.file.size) }}</span>
-                  <span class="text-xs opacity-60">{{ String(v.publishedAt).slice(0, 10) }}</span>
+                  <span v-if="v.file" class="opacity-70">{{ kb(v.file.size) }}</span>
+                  <span class="text-xs opacity-70">{{ String(v.publishedAt).slice(0, 10) }}</span>
                 </div>
                 <!-- Rendered and sanitised on the server (services/markdown.ts). -->
                 <div v-if="v.noteHtml" class="mt-1 [&_a]:link" v-html="v.noteHtml" />
@@ -59,7 +59,7 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
           <p v-if="!updates.length" class="text-sm opacity-70">{{ t('portal.noUpdates') }}</p>
           <article v-for="u in updates" :key="u.id" class="border-b border-base-200 pb-3 last:border-0">
             <h3 v-if="u.title" class="font-medium">{{ u.title }}</h3>
-            <p class="text-xs opacity-60">{{ String(u.publishedAt).slice(0, 10) }}</p>
+            <p class="text-xs opacity-70">{{ String(u.publishedAt).slice(0, 10) }}</p>
             <!-- Rendered and sanitised on the server (services/markdown.ts): no raw HTML, images or scripts. -->
             <div class="prose-sm mt-1 [&_a]:link" v-html="u.bodyHtml" />
           </article>

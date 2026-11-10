@@ -17,7 +17,7 @@ const updated = computed(() => (data.value?.updatedAt ? toZoned(data.value.updat
         <!-- Rendered on the server by markdown-it with raw HTML disabled (services/markdown). -->
         <div v-if="data?.html" class="text-sm leading-relaxed [&_a]:link [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:mt-4 [&_h3]:font-semibold [&_h3]:mt-3 [&_p]:my-2 [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5" v-html="data.html" />
         <p v-else class="opacity-70">{{ t('legal.notConfigured', { company: data?.companyName ?? '' }) }}</p>
-        <p v-if="updated" class="text-xs opacity-60">{{ t('legal.updated', { date: updated }) }}</p>
+        <p v-if="updated" class="text-xs opacity-70">{{ t('legal.updated', { date: updated }) }}</p>
         <NuxtLink to="/login" class="link text-sm">{{ t('legal.back') }}</NuxtLink>
       </div>
     </article>

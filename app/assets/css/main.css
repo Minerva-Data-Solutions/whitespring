@@ -125,3 +125,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   :root:not([data-theme="whitespring"]) .tone-4 { --tone: #b585ad; }
   :root:not([data-theme="whitespring"]) .tone-5 { --tone: #6fb3bb; }
 }
+
+/* A19: DaisyUI dims inactive tabs to 50 %, below 4.5:1 on both themes. */
+.tabs > .tab:not(.tab-active, [aria-selected="true"], :hover) { color: color-mix(in oklab, var(--color-base-content) 78%, transparent); }
+/* Same for DaisyUI's dimmed labels, table headers and stat captions (60 % by default). */
+.label, .table :where(thead, tfoot) th, .table :where(thead, tfoot) td, .stat-title, .stat-desc { color: color-mix(in oklab, var(--color-base-content) 78%, transparent); }
+/* Long amounts wrap instead of making the stats block scroll sideways at 375 px. */
+.stats { max-width: 100%; }
+.stats-vertical { width: 100%; }
+.stat-value, .stat-title, .stat-desc { overflow-wrap: anywhere; white-space: normal; }

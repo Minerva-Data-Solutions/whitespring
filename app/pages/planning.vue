@@ -185,7 +185,7 @@ async function remove() {
             </tr>
           </tbody>
         </table>
-        <p class="text-xs opacity-60 px-2">{{ t('planning.loadHelp') }}</p>
+        <p class="text-xs opacity-70 px-2">{{ t('planning.loadHelp') }}</p>
       </div>
     </details>
 
@@ -196,12 +196,12 @@ async function remove() {
             <div />
             <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'text-primary font-bold': d === todayInTz(tz) }">
               <div>{{ dayLabel(d) }}</div>
-              <div class="font-normal opacity-70 tabular-nums" :aria-label="`${t('planning.planned')}: ${hours(loadOf(d))}`">{{ hours(loadOf(d)) }}</div>
+              <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
           </div>
           <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
-              <div class="relative text-[10px] opacity-60">
+              <div class="relative text-[10px] opacity-70">
                 <div v-for="h in 24" :key="h" class="absolute right-1" :style="{ top: `${(h - 1) * 60 * PX}px` }">{{ hhmm((h - 1) * 60) }}</div>
               </div>
               <div ref="grid" class="grid grid-cols-7 relative" @pointermove="onMove">
@@ -211,12 +211,12 @@ async function remove() {
                   class="absolute flex flex-col items-stretch justify-start rounded-md border-l-4 text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
                   :class="[toneOf(b.projectId), { 'ring-2 ring-warning': b.overlap, 'opacity-70': drag?.id === b.id }]"
                   :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc(${view(b).day} * 100% / 7 + 2px)`, width: 'calc(100% / 7 - 6px)' }"
-                  :aria-label="`${b.taskTitle ?? t('common.hidden')}, ${b.projectName ?? ''}, ${hhmm(b.start)}–${hhmm(b.end % 1440)}${b.overlap ? `, ${t('planning.overlapBadge')}` : ''}`"
                   @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @keydown="onBlockKey($event, b)"
                 >
-                  <div class="font-semibold truncate" :class="{ 'italic opacity-70': !b.taskTitle }">{{ b.taskTitle ?? t('common.hidden') }}</div>
-                  <div class="truncate opacity-70">{{ b.projectName }}</div>
-                  <div v-if="b.end - b.start >= 75 || b.overlap" class="opacity-70">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
+                  <div class="font-semibold truncate" :class="{ 'italic opacity-85': !b.taskTitle }">{{ b.taskTitle ?? t('common.hidden') }}</div>
+                  <div class="truncate opacity-85">{{ b.projectName }}</div>
+                  <span v-if="!(b.end - b.start >= 75 || b.overlap)" class="sr-only">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
+                  <div v-if="b.end - b.start >= 75 || b.overlap" class="opacity-85">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
                   <span class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
               </div>
@@ -253,7 +253,7 @@ async function remove() {
           <button class="btn btn-primary btn-sm">{{ t('common.save') }}</button>
         </div>
       </form>
-      <form method="dialog" class="modal-backdrop"><button>{{ t('common.close') }}</button></form>
+      <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
     </dialog>
   </div>
 </template>

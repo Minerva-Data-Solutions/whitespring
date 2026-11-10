@@ -44,7 +44,7 @@ async function copy(text: string) {
 
       <p v-if="!data.users.length" class="text-sm opacity-70">{{ t('access.noUsers') }}</p>
       <ul v-else class="divide-y divide-base-200">
-        <li v-for="u in data.users" :key="u.userId" class="py-2 flex flex-wrap items-center gap-2" :class="{ 'opacity-60': u.revokedAt }">
+        <li v-for="u in data.users" :key="u.userId" class="py-2 flex flex-wrap items-center gap-2" :class="{ 'opacity-70': u.revokedAt }">
           <div class="flex-1 min-w-0">
             <div class="font-medium">{{ u.name }} <span v-if="u.revokedAt" class="badge badge-sm">{{ t('access.revoked') }}</span></div>
             <div class="text-xs opacity-70">{{ u.email }} · {{ u.allProjects ? t('access.allProjects') : u.projects.map(p => p.name).join(', ') }}</div>
@@ -59,7 +59,7 @@ async function copy(text: string) {
         <h3 class="text-sm font-medium">{{ t('access.pending') }}</h3>
         <ul><li v-for="i in data.invitations" :key="i.id" class="py-1 flex gap-2 text-sm items-center">
           <span class="flex-1">{{ i.email ?? '—' }} · {{ i.allProjects ? t('access.allProjects') : t('access.projectsCount', { n: i.projectCount }) }}</span>
-          <span class="opacity-60">{{ t('settings.expires') }} {{ String(i.expiresAt).slice(0, 10) }}</span>
+          <span class="opacity-70">{{ t('settings.expires') }} {{ String(i.expiresAt).slice(0, 10) }}</span>
           <button class="btn btn-ghost btn-xs" @click="call(`invitations/${i.id}`, 'DELETE')">{{ t('settings.revoke') }}</button>
         </li></ul>
       </div>

@@ -71,6 +71,8 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | Un recurs Compose portable a Dokploy, servei one-shot `migrate` | INICIAL ([tiquet 08](product/plans/primer-llancament/decisions/08-desplegament-a-dokploy-amb-compose.md)) |
 | Fitxers en volum persistent privat; metadades i permisos a la BD | INICIAL (§2.2) |
 | `nodemailer` 10.2.1 (MIT-0) per a l'SMTP opcional, amb una bústia de sortida (`email_outbox`) a PostgreSQL | INICIAL (spec `us-diari`, OR-1) |
+| `busboy` 1.6.0 (MIT) per llegir pujades multipart en streaming cap a disc | INICIAL (spec `us-diari`, OR-8) |
+| `@playwright/test` 1.65.0 (Apache-2.0) + `@axe-core/playwright` 4.14.0 (MPL-2.0), només proves (`e2e/`, `bun run test:e2e`) | INICIAL ([us-diari 05](product/plans/us-diari/decisions/05-auditoria-d-accessibilitat.md)) |
 | `markdown-it` 15.0.3 per al Markdown del portal (HTML cru i imatges desactivats) | INICIAL (spec `economia-i-portal`, OR-6) |
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 
@@ -82,6 +84,7 @@ Comandes (detall a [README.md](README.md)):
 |---|---|
 | Postgres de proves (127.0.0.1:54329) | `bun run test:db:up` / `bun run test:db:down` |
 | Proves de comportament | `bun run test` |
+| Accessibilitat i teclat (build de producció) | `bun run build && bun run test:e2e` |
 | Tipus | `bun run typecheck` |
 | Desenvolupament (llegeix `.env`) | `bun run dev` |
 | Nova migració des de l'esquema | `bun run db:generate` |

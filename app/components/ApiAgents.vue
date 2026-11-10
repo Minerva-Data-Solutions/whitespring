@@ -56,7 +56,7 @@ async function copy(text: string) {
     </div>
     <p v-if="!agents.length" class="text-sm opacity-70">{{ t('api.noAgents') }}</p>
     <ul v-else class="flex flex-col gap-2">
-      <li v-for="a in agents" :key="a.id" class="border border-base-300 rounded-box p-3" :class="{ 'opacity-60': a.banned }">
+      <li v-for="a in agents" :key="a.id" class="border border-base-300 rounded-box p-3" :class="{ 'opacity-70': a.banned }">
         <div class="flex flex-wrap items-center gap-3">
           <span class="font-medium mr-auto">{{ a.name }} <span class="badge badge-sm badge-outline">{{ t('api.agent') }}</span> <span v-if="a.banned" class="badge badge-sm">{{ t('settings.deactivated') }}</span></span>
           <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canViewFinance" @change="patch(a.id, { canViewFinance: ($event.target as HTMLInputElement).checked })">{{ t('settings.finance') }}</label>

@@ -137,8 +137,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
       <span v-if="project.dueDate" class="text-sm opacity-70">{{ t('common.dueDate') }}: {{ project.dueDate }}</span>
     </div>
 
-    <div role="tablist" class="tabs tabs-border">
-      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" @click="tab = k">
+    <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
+      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">
         {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
       </button>
     </div>
@@ -173,9 +173,9 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
       <div v-if="tab === 'tasks'" class="card bg-base-100 border border-base-300 overflow-x-auto">
         <table class="table table-sm">
-          <thead><tr><th class="w-16" /><th>{{ t('common.task') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
+          <thead><tr><th class="w-16"><span class="sr-only">{{ t('common.actions') }}</span></th><th>{{ t('common.task') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
           <tbody>
-            <tr v-if="!visibleTasks.length"><td colspan="5" class="opacity-60">{{ t('common.empty') }}</td></tr>
+            <tr v-if="!visibleTasks.length"><td colspan="5" class="opacity-70">{{ t('common.empty') }}</td></tr>
             <tr v-for="task in visibleTasks" :key="task.id">
               <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
               <td class="min-w-48">{{ task.title }}</td>
@@ -198,7 +198,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
       <!-- Board: simple columns; moving a card = choosing its status (keyboard friendly). -->
       <div v-else class="grid gap-3 grid-flow-col auto-cols-[minmax(14rem,1fr)] overflow-x-auto pb-2">
         <section v-for="s in statuses.filter(s => showClosed || (s !== 'done' && s !== 'cancelled'))" :key="s" class="bg-base-100 rounded-box p-2 border border-base-300" :aria-label="t(`tasks.status.${s}`)">
-          <h2 class="text-sm font-semibold px-1 pb-2 flex justify-between"><span>{{ t(`tasks.status.${s}`) }}</span><span class="opacity-60">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
+          <h2 class="text-sm font-semibold px-1 pb-2 flex justify-between"><span>{{ t(`tasks.status.${s}`) }}</span><span class="opacity-70">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
           <ul class="flex flex-col gap-2">
             <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="card card-border bg-base-100 p-2 text-sm gap-1">
               <div class="flex gap-1 items-start"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /><span class="flex-1">{{ task.title }}</span></div>
@@ -218,7 +218,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <ul class="divide-y divide-base-200">
           <li v-for="m in project.milestones" :key="m.id" class="py-2 flex items-center gap-2">
             <input type="checkbox" class="checkbox checkbox-sm" :checked="m.status === 'done'" :aria-label="m.title" @change="toggleMilestone(m)">
-            <span class="flex-1" :class="{ 'line-through opacity-60': m.status === 'done' }">{{ m.title }}</span>
+            <span class="flex-1" :class="{ 'line-through opacity-70': m.status === 'done' }">{{ m.title }}</span>
             <span class="font-mono text-xs">{{ m.dueDate ?? '—' }}</span>
             <label v-if="me?.canPublish" class="flex items-center gap-1 text-xs"><input type="checkbox" class="toggle toggle-xs" :checked="m.sharedWithClient" @change="shareMilestone(m.id, ($event.target as HTMLInputElement).checked)">{{ t('portalCard.shared') }}</label>
             <span v-else-if="m.sharedWithClient" class="badge badge-xs">{{ t('portalCard.shared') }}</span>
@@ -253,7 +253,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <dt class="opacity-70">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
           <template v-if="me?.canViewFinance"><dt class="opacity-70">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? `${amount} ${project.currency}` : t('common.unknown') }}</dd></template>
         </dl>
-        <p class="text-xs opacity-60 mt-2">{{ t('summary.note') }}</p>
+        <p class="text-xs opacity-70 mt-2">{{ t('summary.note') }}</p>
         <div class="flex gap-2 mt-2">
           <a :href="`/api/v1/exports/time-entries.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
           <a :href="`/api/v1/exports/tasks.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('tasks.title') }} CSV</a>

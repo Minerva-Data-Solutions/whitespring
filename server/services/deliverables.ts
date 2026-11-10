@@ -42,15 +42,28 @@ export async function updateDeliverable(actor: Actor, id: string, patch: { title
   return d!
 }
 
-export interface VersionInput { note?: string | null, file?: { data: Buffer, name: string } }
+export interface VersionInput { note?: string | null, file?: { data: Buffer, name: string }, stored?: StoredFile }
 
 /** A new draft version (next number). The file is written first and removed again if the database write fails. */
-export async function addVersion(actor: Actor, deliverableId: string, input: VersionInput) {
+/** Checks before reading an upload: who may add a version, and to which deliverable (so no bytes are stored for nothing). */
+export async function assertCanAddVersion(actor: Actor, deliverableId: string) {
   requireInternal(actor)
   const d = await visibleDeliverable(actor, deliverableId)
   if (d.archivedAt) fail(409, 'deliverable_archived')
-  if (!input.file && !input.note?.trim()) fail(400, 'version_empty')
-  const stored: StoredFile | undefined = input.file ? await storeFile(input.file.data, input.file.name) : undefined
+}
+
+/** `stored`: a file already streamed to disk by the upload handler; it is removed again if anything fails here. */
+export async function addVersion(actor: Actor, deliverableId: string, input: VersionInput) {
+  let stored: StoredFile | undefined = input.stored
+  try {
+    await assertCanAddVersion(actor, deliverableId)
+    if (!input.file && !stored && !input.note?.trim()) fail(400, 'version_empty')
+    if (input.file) stored = await storeFile(input.file.data, input.file.name)
+  }
+  catch (err) {
+    if (input.stored) await discard(input.stored.storageKey)
+    throw err
+  }
   try {
     return await getDb().transaction(async (tx) => {
       // Serialise numbering per deliverable.

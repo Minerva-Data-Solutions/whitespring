@@ -71,6 +71,7 @@ bun run test:db:up             # throwaway Postgres on 127.0.0.1:54329
 DATABASE_URL=postgres://whitespring:whitespring@localhost:54329/whitespring bun run db:migrate
 bun run dev                    # reads .env (DATABASE_URL, APP_URL, BETTER_AUTH_SECRET)
 bun run test                   # integration tests against the throwaway Postgres
+bun run build && bun run test:e2e   # accessibility (axe) and keyboard suite on the production build (once: bunx playwright install chromium)
 bun run typecheck
 bun scripts/demo-seed.ts --admin=you@example.test   # fictional demo data (dev only)
 ```

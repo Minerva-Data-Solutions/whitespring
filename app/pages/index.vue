@@ -96,7 +96,7 @@ const steps = [1, 2, 3].map(n => ({ title: `landing.s${n}t`, body: `landing.s${n
           <span class="inline-flex items-center gap-2 text-sm opacity-80"><span class="size-2.5 rounded-full bg-primary" aria-hidden="true" />{{ t('landing.benefits') }}</span>
           <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
             <h2 class="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">
-              {{ t('landing.headA') }}<br><span class="opacity-55">{{ t('landing.headB') }}</span>
+              {{ t('landing.headA') }}<br><span class="opacity-70">{{ t('landing.headB') }}</span>
             </h2>
             <a v-if="gh?.url" :href="`${gh.url}#readme`" target="_blank" rel="noopener" class="btn btn-sm btn-neutral rounded-full px-5">{{ t('landing.all') }}</a>
           </div>

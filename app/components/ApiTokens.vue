@@ -60,7 +60,7 @@ const state = (k: ApiToken) => (k.revokedAt ? t('api.revoked') : k.expiresAt && 
       <table class="table table-sm">
         <thead><tr><th>{{ t('api.tokenName') }}</th><th>{{ t('api.scope') }}</th><th>{{ t('settings.expires') }}</th><th>{{ t('api.lastUsed') }}</th><th>{{ t('common.status') }}</th><th /></tr></thead>
         <tbody>
-          <tr v-for="k in tokens" :key="k.id" :class="{ 'opacity-60': k.revokedAt }">
+          <tr v-for="k in tokens" :key="k.id" :class="{ 'opacity-70': k.revokedAt }">
             <td><div class="font-medium">{{ k.name }}</div><code class="text-xs opacity-70">{{ k.prefix }}…</code></td>
             <td>{{ k.scope === 'write' ? t('api.scopeWrite') : t('api.scopeRead') }}</td>
             <td>{{ k.expiresAt ? day(k.expiresAt) : t('api.never') }}</td>

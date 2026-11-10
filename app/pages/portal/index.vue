@@ -19,7 +19,7 @@ const [{ data: who }, { data: projects }] = await Promise.all([useFetch('/api/v1
           <div class="card-body p-4 gap-1">
             <div class="flex items-center gap-2"><span class="font-medium mr-auto">{{ p.name }}</span><span v-if="p.status" class="badge badge-sm">{{ t(`portalStatus.${p.status}`) }}</span></div>
             <p class="text-sm opacity-80 line-clamp-2">{{ p.objective ?? t('portal.noInfo') }}</p>
-            <p v-if="p.publishedAt" class="text-xs opacity-60">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
+            <p v-if="p.publishedAt" class="text-xs opacity-70">{{ t('portal.updated', { date: String(p.publishedAt).slice(0, 10) }) }}</p>
           </div>
         </NuxtLink>
       </li>

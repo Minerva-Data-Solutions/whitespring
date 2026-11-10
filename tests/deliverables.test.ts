@@ -1,6 +1,7 @@
 // v0.3.0 OR-7: deliverables, versions and files (P2 files, P5, P7, P19).
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
+import { Readable } from 'node:stream'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
@@ -12,7 +13,7 @@ import { saveClient } from '../server/services/clients'
 import {
   addVersion, createDeliverable, internalFile, listDeliverables, publishVersion, withdrawVersion,
 } from '../server/services/deliverables'
-import { detectType, filePath, MAX_FILE_BYTES } from '../server/services/files'
+import { detectType, filePath, MAX_FILE_BYTES, storeStream } from '../server/services/files'
 import { acceptInvitation } from '../server/services/invitations'
 import { portalDeliverables, portalVersionFile } from '../server/services/portal'
 import { createProject, getProject } from '../server/services/projects'
@@ -189,5 +190,27 @@ describe('OR-8 comments', () => {
     await portalComment(client, d.id, { body: '<img src=x onerror=alert(1)> [x](javascript:alert(1))' })
     const [c] = await portalComments(client, d.id)
     expect(c!.bodyHtml).not.toMatch(/<img|<[^>]*\son\w+=|href="javascript:/i)
+  })
+})
+
+describe('streaming uploads (us-diari OR-8)', () => {
+  const chunks = (...parts: (string | Buffer)[]) => Readable.from(parts.map(p => (typeof p === 'string' ? Buffer.from(p) : p)))
+  it('streams to disk with size, hash and type; text split inside a multi-byte character stays text', async () => {
+    const euro = Buffer.from('€') // 3 bytes, split across chunks below
+    const s = await storeStream(chunks('a'.repeat(4095), euro.subarray(0, 1), euro.subarray(1), ' fi'), 'notes.md')
+    expect(s).toMatchObject({ mimeType: 'text/markdown', sizeBytes: 4095 + 3 + 3, originalName: 'notes.md' })
+    expect(s.sha256).toBe(createHash('sha256').update(Buffer.concat([Buffer.from('a'.repeat(4095)), euro, Buffer.from(' fi')])).digest('hex'))
+    expect((await readFile(filePath(s.storageKey))).length).toBe(4101)
+    const pdf = await storeStream(chunks('%PDF-1.7\n', Buffer.alloc(10_000, 1)), 'x.pdf')
+    expect(pdf.mimeType).toBe('application/pdf')
+  })
+
+  it('over the limit → 413 and nothing left on disk; unknown binary → 400', async () => {
+    const before = await readdir(process.env.FILES_DIR!, { recursive: true }).catch(() => [])
+    await expectFail(storeStream(chunks(Buffer.alloc(600, 65), Buffer.alloc(600, 65)), 'big.txt', 1000), 413, 'file_too_large')
+    await expectFail(storeStream(chunks(Buffer.from([0x00, 0x01, 0x02, 0x03])), 'blob.bin'), 400, 'file_type_not_allowed')
+    const after = await readdir(process.env.FILES_DIR!, { recursive: true }).catch(() => [])
+    expect(after.filter(f => String(f).endsWith('.part'))).toEqual([])
+    expect(after.filter(f => /[0-9a-f]{32}$/.test(String(f))).length).toBe(before.filter(f => /[0-9a-f]{32}$/.test(String(f))).length)
   })
 })

@@ -20,7 +20,7 @@ const { data } = await useFetch<{ projects: ProjectFinance[], totals: { currency
         <div class="stat-title">{{ x.currency }}</div>
         <div class="stat-value text-2xl">{{ x.margin }}</div>
         <div class="stat-desc">{{ t('finance.margin') }} · {{ t('finance.agreed') }} {{ x.agreedAmount }} · {{ t('hourly.accrued') }} {{ x.accruedAmount }} · {{ t('finance.operatingCost') }} {{ x.operatingCost }}</div>
-        <div v-if="!x.complete || x.unknownAmounts" class="stat-desc text-warning">
+        <div v-if="!x.complete || x.unknownAmounts" class="stat-desc font-medium"><span aria-hidden="true">⚠ </span>
           <span v-if="!x.complete">{{ t('finance.someIncomplete') }}</span>
           <span v-if="x.unknownAmounts"> {{ t('finance.unknownAmounts', { n: x.unknownAmounts }, x.unknownAmounts) }}</span>
         </div>

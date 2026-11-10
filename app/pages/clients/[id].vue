@@ -64,7 +64,7 @@ async function removeContact(cid: string) {
           <h2 id="h-contacts" class="card-title text-base">{{ t('clients.contacts') }}</h2>
           <ul class="divide-y divide-base-200">
             <li v-for="c in client.contacts" :key="c.id" class="py-2 flex items-center gap-2">
-              <div class="flex-1 min-w-0"><div class="font-medium">{{ c.name }} <span v-if="c.role" class="opacity-60 text-sm">· {{ c.role }}</span></div><div class="text-xs opacity-70">{{ [c.email, c.phone].filter(Boolean).join(' · ') }}</div></div>
+              <div class="flex-1 min-w-0"><div class="font-medium">{{ c.name }} <span v-if="c.role" class="opacity-70 text-sm">· {{ c.role }}</span></div><div class="text-xs opacity-70">{{ [c.email, c.phone].filter(Boolean).join(' · ') }}</div></div>
               <button class="btn btn-ghost btn-xs" @click="removeContact(c.id)">{{ t('common.delete') }}</button>
             </li>
           </ul>
@@ -80,8 +80,8 @@ async function removeContact(cid: string) {
       <section class="card bg-base-100 border border-base-300" aria-labelledby="h-cprojects">
         <div class="card-body p-4">
           <h2 id="h-cprojects" class="card-title text-base">{{ t('clients.projects') }}</h2>
-          <p v-if="!client.projects.length" class="opacity-60 text-sm">{{ t('clients.noProjects') }}</p>
-          <ul><li v-for="p in client.projects" :key="p.id" class="py-1"><NuxtLink :to="`/projects/${p.id}`" class="link link-hover">{{ p.name }}</NuxtLink> <span class="text-xs opacity-60">{{ t(`projects.status.${p.status}`) }}</span></li></ul>
+          <p v-if="!client.projects.length" class="opacity-70 text-sm">{{ t('clients.noProjects') }}</p>
+          <ul><li v-for="p in client.projects" :key="p.id" class="py-1"><NuxtLink :to="`/projects/${p.id}`" class="link link-hover">{{ p.name }}</NuxtLink> <span class="text-xs opacity-70">{{ t(`projects.status.${p.status}`) }}</span></li></ul>
         </div>
       </section>
       <ExternalLinks resource="clients" :resource-id="id" :links="client.externalRefs" @changed="refresh" />

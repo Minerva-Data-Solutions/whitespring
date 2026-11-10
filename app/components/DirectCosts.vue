@@ -33,7 +33,7 @@ async function remove(id: string) {
       <p v-if="!costs.length" class="text-sm opacity-70">{{ t('costs.empty') }}</p>
       <ul v-else>
         <li v-for="c in costs" :key="c.id" class="py-1 flex items-center gap-2 text-sm">
-          <span class="flex-1">{{ c.description }} <span class="opacity-60">· {{ c.incurredOn }}</span></span>
+          <span class="flex-1">{{ c.description }} <span class="opacity-70">· {{ c.incurredOn }}</span></span>
           <span class="font-mono">{{ c.amount }} {{ c.currency }}</span>
           <button class="btn btn-ghost btn-xs" :aria-label="`${t('costs.withdraw')}: ${c.description}`" @click="remove(c.id)">{{ t('costs.withdraw') }}</button>
         </li>

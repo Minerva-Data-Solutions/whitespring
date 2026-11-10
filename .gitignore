@@ -7,3 +7,6 @@ dist
 compose.override.yaml
 *.log
 .DS_Store
+e2e/.state
+test-results
+playwright-report

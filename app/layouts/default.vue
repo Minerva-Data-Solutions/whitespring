@@ -28,13 +28,13 @@ async function signOut() {
 
 <template>
   <div class="drawer lg:drawer-open">
-    <input id="nav-drawer" v-model="drawer" type="checkbox" class="drawer-toggle" :aria-label="t('app.menu')">
+    <input id="nav-drawer" v-model="drawer" type="checkbox" class="drawer-toggle" tabindex="-1" aria-hidden="true">
     <div class="drawer-content flex flex-col min-h-screen bg-base-200">
       <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
-      <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-14">
-        <label for="nav-drawer" class="btn btn-ghost btn-sm lg:hidden" :aria-label="t('app.menu')">☰</label>
+      <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-14 pr-3">
+        <button type="button" class="btn btn-ghost btn-sm lg:hidden" :aria-label="t('app.menu')" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer"><span aria-hidden="true">☰</span></button>
         <TimerBar class="flex-1 min-w-0" />
-        <button type="button" class="btn btn-ghost btn-sm hidden sm:inline-flex gap-1 opacity-80" :aria-label="t('palette.title')" @click="palette.show('search')"><span aria-hidden="true">⌘K</span></button>
+        <button type="button" class="btn btn-ghost btn-sm hidden sm:inline-flex gap-1" :aria-label="`${t('palette.title')} ⌘K`" aria-keyshortcuts="Meta+K Control+K" @click="palette.show('search')">⌘K</button>
         <NotificationBell />
       </header>
       <main id="main" class="flex-1 p-3 sm:p-5 max-w-7xl w-full mx-auto">
@@ -42,8 +42,8 @@ async function signOut() {
       </main>
     </div>
     <div class="drawer-side z-30">
-      <label for="nav-drawer" class="drawer-overlay" :aria-label="t('common.close')" />
-      <aside class="bg-base-100 border-r border-base-300 w-60 min-h-full flex flex-col">
+      <label for="nav-drawer" class="drawer-overlay" aria-hidden="true" />
+      <aside id="nav-side" class="bg-base-100 border-r border-base-300 w-60 min-h-full flex flex-col">
         <div class="px-4 h-14 flex items-center gap-2 font-semibold tracking-tight">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
           <BrandMark v-else class="size-7" />

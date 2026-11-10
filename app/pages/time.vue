@@ -112,18 +112,18 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
       <label class="label cursor-pointer gap-2"><input v-model="onlyReview" type="checkbox" class="checkbox checkbox-sm">{{ t('time.onlyReview') }}</label>
     </div>
 
-    <p v-if="!byDay.length" class="opacity-60">{{ t('common.empty') }}</p>
+    <p v-if="!byDay.length" class="opacity-70">{{ t('common.empty') }}</p>
     <section v-for="[day, list] in byDay" :key="day" class="card bg-base-100 border border-base-300">
       <div class="card-body p-3">
         <h2 class="flex justify-between text-sm font-semibold"><span class="first-letter:uppercase">{{ dayLabel(day) }}</span><span>{{ t('time.dayTotal') }}: {{ formatDuration(dailyTotals.get(day) ?? 0) }}</span></h2>
         <ul class="divide-y divide-base-200">
           <li v-for="e in list" :key="e.id" class="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span class="font-mono tabular-nums w-32 whitespace-nowrap">{{ time(e.startedAt) }}–{{ e.endedAt ? time(e.endedAt) : t('time.running') }}</span>
-            <span class="w-24 font-medium" :class="{ 'opacity-60': !e.endedAt }">{{ formatDuration(seconds(e)) }}</span>
+            <span class="w-24 font-medium" :class="{ 'opacity-70': !e.endedAt }">{{ formatDuration(seconds(e)) }}</span>
             <span class="flex-1 min-w-40"><template v-if="e.projectId"><span class="font-medium">{{ e.taskTitle }}</span> <NuxtLink :to="`/projects/${e.projectId}`" class="opacity-70 link link-hover">· {{ e.projectName }}</NuxtLink></template><span v-else class="italic opacity-70">{{ t('common.hidden') }}</span></span>
             <span v-if="e.needsReview" class="badge badge-warning badge-sm">⚠ {{ t('time.needsReview') }}</span>
             <span v-if="!e.billable" class="badge badge-ghost badge-sm">no {{ t('time.billable').toLowerCase() }}</span>
-            <span class="text-xs opacity-60">{{ t(`time.${e.source}`) }}</span>
+            <span class="text-xs opacity-70">{{ t(`time.${e.source}`) }}</span>
             <span v-if="e.userId === me?.id || me?.canEditOthersTime" class="flex gap-1">
               <button class="btn btn-ghost btn-xs" @click="openEdit(e)">{{ t('common.edit') }}</button>
               <button v-if="e.endedAt" class="btn btn-ghost btn-xs" @click="remove(e)">{{ t('common.delete') }}</button>
@@ -133,9 +133,9 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
       </div>
     </section>
 
-    <dialog ref="dialog" class="modal">
+    <dialog ref="dialog" class="modal" aria-labelledby="time-dialog-title">
       <form class="modal-box flex flex-col gap-2" @submit.prevent="submit">
-        <h2 class="font-semibold">{{ form.id ? t('time.edit') : t('time.add') }}</h2>
+        <h2 id="time-dialog-title" class="font-semibold">{{ form.id ? t('time.edit') : t('time.add') }}</h2>
         <label class="form-control"><span class="label text-sm">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
         <div class="grid grid-cols-3 gap-2">
           <label class="form-control"><span class="label text-sm">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
@@ -159,7 +159,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
           <button class="btn btn-primary btn-sm">{{ t('common.save') }}</button>
         </div>
       </form>
-      <form method="dialog" class="modal-backdrop"><button>{{ t('common.close') }}</button></form>
+      <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
     </dialog>
   </div>
 </template>

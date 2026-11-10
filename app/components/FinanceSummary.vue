@@ -52,7 +52,7 @@ const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${p
         <dt class="opacity-70">{{ t('finance.generalRate') }}</dt><dd>{{ formatDuration(f.labour.generalRateSeconds) }}</dd>
         <template v-if="f.openSessions"><dt class="opacity-70">{{ t('finance.open') }}</dt><dd>{{ t('finance.openNote', { n: f.openSessions }, f.openSessions) }}</dd></template>
       </dl>
-      <p class="text-xs opacity-60">{{ t('finance.note') }}</p>
+      <p class="text-xs opacity-70">{{ t('finance.note') }}</p>
     </div>
   </section>
 </template>

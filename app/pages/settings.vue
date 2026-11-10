@@ -99,8 +99,8 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 <template>
   <div class="flex flex-col gap-4">
     <h1 class="text-2xl font-semibold">{{ t('settings.title') }}</h1>
-    <div role="tablist" class="tabs tabs-border">
-      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" @click="tab = k">{{ t(tabLabel[k]!) }}</button>
+    <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
+      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">{{ t(tabLabel[k]!) }}</button>
     </div>
 
     <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 border border-base-300" @submit.prevent="saveGeneral">
@@ -168,14 +168,14 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
       <div v-if="invitations?.length" class="card bg-base-100 border border-base-300">
         <div class="card-body p-3">
           <h2 class="font-semibold text-sm">{{ t('settings.invitations') }}</h2>
-          <ul><li v-for="i in invitations" :key="i.id" class="py-1 flex gap-2 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="opacity-60">{{ t('settings.expires') }} {{ String(i.expiresAt).slice(0, 10) }}</span><button class="btn btn-ghost btn-xs" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
+          <ul><li v-for="i in invitations" :key="i.id" class="py-1 flex gap-2 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="opacity-70">{{ t('settings.expires') }} {{ String(i.expiresAt).slice(0, 10) }}</span><button class="btn btn-ghost btn-xs" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
         </div>
       </div>
       <div class="card bg-base-100 border border-base-300 overflow-x-auto">
         <table class="table table-sm">
           <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('settings.inviteRole') }}</th><th>{{ t('settings.finance') }}</th><th>{{ t('settings.publish') }}</th><th>{{ t('settings.editTime') }}</th><th>{{ t('common.status') }}</th></tr></thead>
           <tbody>
-            <tr v-for="u in people" :key="u.id" :class="{ 'opacity-60': u.banned }">
+            <tr v-for="u in people" :key="u.id" :class="{ 'opacity-70': u.banned }">
               <td><div class="font-medium">{{ u.name }}</div><div class="text-xs opacity-70">{{ u.email }}</div></td>
               <td><select :value="u.role" class="select select-xs" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="patchUser(u.id, { role: ($event.target as HTMLSelectElement).value })"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select></td>
               <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: ($event.target as HTMLInputElement).checked })"></td>
@@ -190,7 +190,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 
     <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100 border border-base-300">
       <div class="card-body p-3">
-        <ul><li v-for="e in entities" :key="e.id" class="py-1 text-sm">{{ e.name }} <span class="opacity-60">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
+        <ul><li v-for="e in entities" :key="e.id" class="py-1 text-sm">{{ e.name }} <span class="opacity-70">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
         <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="addEntity">
           <input v-model="entity.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
           <input v-model="entity.taxId" class="input input-sm w-36" :placeholder="t('settings.taxId')" :aria-label="t('settings.taxId')">

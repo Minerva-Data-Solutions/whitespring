@@ -21,7 +21,7 @@ async function send() {
       <li v-for="c in list" :key="c.id" class="text-sm">
         <span class="font-medium">{{ c.authorName }}</span>
         <span v-if="c.fromTeam" class="badge badge-xs badge-primary ml-1">{{ t('comments.team') }}</span>
-        <span class="text-xs opacity-60 ml-1">{{ String(c.createdAt).slice(0, 10) }}</span>
+        <span class="text-xs opacity-70 ml-1">{{ String(c.createdAt).slice(0, 10) }}</span>
         <!-- Rendered and sanitised on the server (services/markdown.ts). -->
         <div class="[&_a]:link" v-html="c.bodyHtml" />
       </li>

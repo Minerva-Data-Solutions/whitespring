@@ -45,7 +45,7 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
 <template>
   <div class="flex flex-col gap-4">
     <p v-if="!portalEnabled" class="text-sm opacity-70">{{ t('deliverables.portalOff') }}</p>
-    <section v-for="d in list" :key="d.id" class="card bg-base-100 border border-base-300" :class="{ 'opacity-60': d.archivedAt }">
+    <section v-for="d in list" :key="d.id" class="card bg-base-100 border border-base-300" :class="{ 'opacity-70': d.archivedAt }">
       <div class="card-body p-4 gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="card-title text-base mr-auto">{{ d.title }}</h2>
@@ -58,9 +58,9 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
             <span class="font-mono">v{{ v.number }}</span>
             <span class="badge badge-sm" :class="badge[v.status]">{{ t(`updates.status.${v.status}`) }}</span>
             <a v-if="v.file" :href="`/api/v1/files/${v.file.id}`" class="link">{{ v.file.name }}</a>
-            <span v-if="v.file" class="opacity-60">{{ kb(v.file.size) }}</span>
-            <span class="opacity-60 flex-1 min-w-0 truncate">{{ v.note }}</span>
-            <span class="text-xs opacity-60">{{ v.authorName }} · {{ String(v.createdAt).slice(0, 10) }}</span>
+            <span v-if="v.file" class="opacity-70">{{ kb(v.file.size) }}</span>
+            <span class="opacity-70 flex-1 min-w-0 truncate">{{ v.note }}</span>
+            <span class="text-xs opacity-70">{{ v.authorName }} · {{ String(v.createdAt).slice(0, 10) }}</span>
             <button v-if="canPublish && v.status === 'draft'" class="btn btn-primary btn-xs" @click="publish(v)">{{ t('portalCard.publish') }}</button>
             <button v-if="canPublish && v.status === 'published'" class="btn btn-ghost btn-xs" @click="withdraw(v)">{{ t('updates.withdraw') }}</button>
           </li>
@@ -82,7 +82,7 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
         <h2 class="card-title text-base">{{ t('deliverables.new') }}</h2>
         <input v-model="fresh.title" required maxlength="200" class="input input-sm" :placeholder="t('updates.title')" :aria-label="t('updates.title')">
         <textarea v-model="fresh.description" rows="2" maxlength="5000" class="textarea textarea-sm" :placeholder="t('deliverables.description')" :aria-label="t('deliverables.description')" />
-        <p class="text-xs opacity-60">{{ t('deliverables.help') }}</p>
+        <p class="text-xs opacity-70">{{ t('deliverables.help') }}</p>
         <div><button class="btn btn-sm">{{ t('common.create') }}</button></div>
       </div>
     </form>

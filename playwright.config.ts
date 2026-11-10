@@ -1,0 +1,40 @@
+// Accessibility and keyboard suite (us-diari OR-8, decision 05). Separate from vitest: a production build served
+// against its own database (`whitespring_e2e`, recreated by e2e/seed.ts), one session per role.
+// Run: `bun run test:e2e` (needs `bun run test:db:up` and, once, `bunx playwright install chromium`).
+import { defineConfig, devices } from '@playwright/test'
+
+const PORT = 38400
+const DB = 'postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e'
+const matrix = [
+  { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
+  { name: 'desktop-dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' as const } },
+  { name: 'mobile-light', use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, colorScheme: 'light' as const } },
+  { name: 'mobile-dark', use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, colorScheme: 'dark' as const } },
+]
+
+export default defineConfig({
+  testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  timeout: 60_000,
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure', locale: 'ca-ES', timezoneId: 'Europe/Andorra' },
+  projects: [
+    // Better Auth rate-limits sign-ins per client IP (x-forwarded-for, as behind the Dokploy proxy): one IP per project.
+    { name: 'setup', testMatch: /auth\.setup\.ts/, use: { extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.1' } } },
+    ...matrix.map(p => ({ ...p, testMatch: /a11y\.spec\.ts/, dependencies: ['setup'] })),
+    { name: 'keyboard', testMatch: /keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.2' } } },
+    { name: 'keyboard-mobile', testMatch: /keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.3' } } },
+  ],
+  webServer: {
+    command: 'node .output/server/index.mjs',
+    url: `http://127.0.0.1:${PORT}/api/v1/settings/public`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      DATABASE_URL: DB, PORT: String(PORT), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${PORT}`, WHITESPRING_SCHEDULER: 'off',
+      BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+    },
+  },
+})

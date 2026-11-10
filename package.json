@@ -13,6 +13,7 @@
     "bootstrap": "bun scripts/bootstrap.ts",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
+    "test:e2e": "bun e2e/seed.ts && playwright test",
     "test:db:up": "docker compose -f compose.test.yaml up -d --wait",
     "test:db:down": "docker compose -f compose.test.yaml down -v",
     "postinstall": "nuxt prepare"
@@ -24,6 +25,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@nuxtjs/i18n": "10.6.0",
     "better-auth": "1.7.18",
+    "busboy": "1.6.0",
     "drizzle-orm": "0.45.4",
     "markdown-it": "15.0.3",
     "nodemailer": "10.2.1",
@@ -33,7 +35,10 @@
     "zod-openapi": "6.0.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.0",
     "@tailwindcss/vite": "4.3.5",
+    "@types/busboy": "1.5.4",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "daisyui": "5.7.50",

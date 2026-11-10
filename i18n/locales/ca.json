@@ -70,7 +70,9 @@
     "hours": "Hores",
     "minutes": "minuts",
     "noAccess": "No tens accés a aquesta pàgina.",
-    "hidden": "(sense accés)"
+    "hidden": "(sense accés)",
+    "actions": "Accions",
+    "codeSnippet": "Fragment de configuració"
   },
   "auth": {
     "title": "Entra",
@@ -380,7 +382,8 @@
     "csv_header": "La capçalera no és vàlida: cal type, key i name, i només columnes de la plantilla.",
     "csv_malformed": "El CSV té unes cometes sense tancar.",
     "csv_too_many_rows": "Massa files: com a màxim 2.000 per importació.",
-    "import_invalid": "Hi ha errors al fitxer: no s'ha importat res."
+    "import_invalid": "Hi ha errors al fitxer: no s'ha importat res.",
+    "unsupported_media_type": "Format de petició no admès: envia el fitxer com a multipart/form-data."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",

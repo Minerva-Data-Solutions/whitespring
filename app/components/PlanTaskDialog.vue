@@ -67,6 +67,6 @@ async function submit() {
         <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('planning.planIt') }}</button>
       </div>
     </form>
-    <form method="dialog" class="modal-backdrop"><button :aria-label="t('common.close')">close</button></form>
+    <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
   </dialog>
 </template>

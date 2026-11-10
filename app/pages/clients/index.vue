@@ -42,7 +42,7 @@ async function create() {
       <table class="table table-sm">
         <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.email') }}</th><th>{{ t('common.status') }}</th></tr></thead>
         <tbody>
-          <tr v-if="!data?.length"><td colspan="3" class="opacity-60">{{ t('common.empty') }}</td></tr>
+          <tr v-if="!data?.length"><td colspan="3" class="opacity-70">{{ t('common.empty') }}</td></tr>
           <tr v-for="c in data" :key="c.id" class="hover">
             <td><NuxtLink :to="`/clients/${c.id}`" class="link link-hover font-medium">{{ c.name }}</NuxtLink></td>
             <td>{{ c.email }}</td>

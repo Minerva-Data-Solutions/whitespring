@@ -25,20 +25,20 @@ async function send() {
 
 <template>
   <div class="flex flex-col gap-2 border-t border-base-300 pt-3">
-    <div role="tablist" class="tabs tabs-border tabs-sm">
-      <button v-for="a in (['internal', 'client'] as const)" :key="a" role="tab" class="tab" :class="{ 'tab-active': audience === a }" :aria-selected="audience === a" @click="audience = a">
+    <div role="tablist" class="tabs tabs-border tabs-sm" @keydown="tabKeydown($event, ['internal', 'client'] as const, audience, a => (audience = a))">
+      <button v-for="a in (['internal', 'client'] as const)" :key="a" role="tab" class="tab" :class="{ 'tab-active': audience === a }" :aria-selected="audience === a" :tabindex="audience === a ? 0 : -1" @click="audience = a">
         {{ t(`comments.${a}`) }} ({{ all.filter(c => c.audience === a).length }})
       </button>
     </div>
-    <p class="text-xs opacity-60">{{ t(`comments.${audience}Help`) }}</p>
+    <p class="text-xs opacity-70">{{ t(`comments.${audience}Help`) }}</p>
     <ul class="flex flex-col gap-2">
       <li v-for="c in shown" :key="c.id" class="text-sm">
         <span class="font-medium">{{ c.authorName }}</span>
         <span v-if="c.fromClient" class="badge badge-xs badge-outline ml-1">{{ t('comments.client') }}</span>
-        <span class="text-xs opacity-60 ml-1">{{ when(c.createdAt) }}</span>
+        <span class="text-xs opacity-70 ml-1">{{ when(c.createdAt) }}</span>
         <p class="whitespace-pre-line">{{ c.body }}</p>
       </li>
-      <li v-if="!shown.length" class="text-sm opacity-60">{{ t('comments.empty') }}</li>
+      <li v-if="!shown.length" class="text-sm opacity-70">{{ t('comments.empty') }}</li>
     </ul>
     <form v-if="audience === 'internal' || canPublish" class="flex gap-2" @submit.prevent="send">
       <textarea v-model="body" required maxlength="5000" rows="1" class="textarea textarea-sm flex-1" :aria-label="t('comments.write')" :placeholder="t('comments.write')" />

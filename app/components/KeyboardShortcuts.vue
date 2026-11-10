@@ -55,6 +55,6 @@ const rows = computed(() => [
       </table>
       <div class="modal-action"><form method="dialog"><button class="btn btn-sm">{{ t('common.close') }}</button></form></div>
     </div>
-    <form method="dialog" class="modal-backdrop"><button :aria-label="t('common.close')">close</button></form>
+    <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
   </dialog>
 </template>

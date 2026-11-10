@@ -86,7 +86,7 @@ async function create() {
       <table class="table table-sm">
         <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.client') }}</th><th>{{ t('common.area') }}</th><th>{{ t('common.status') }}</th><th>{{ t('common.dueDate') }}</th><th>{{ t('projects.budgetHours') }}</th></tr></thead>
         <tbody>
-          <tr v-if="!data?.length"><td colspan="6" class="opacity-60">{{ t('common.empty') }}</td></tr>
+          <tr v-if="!data?.length"><td colspan="6" class="opacity-70">{{ t('common.empty') }}</td></tr>
           <tr v-for="p in data" :key="p.id" class="hover">
             <td><NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-medium">{{ p.name }}</NuxtLink></td>
             <td>{{ p.clientName ?? '—' }}</td>

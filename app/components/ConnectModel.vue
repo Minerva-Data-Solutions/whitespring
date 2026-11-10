@@ -32,17 +32,17 @@ async function copy(text: string) {
       <ol class="list-decimal ml-5 text-sm flex flex-col gap-3">
         <li>
           {{ t('mcp.step1') }}
-          <pre class="bg-base-200 rounded-box p-3 text-xs mt-1 overflow-x-auto"><code>{{ env }}</code></pre>
+          <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs mt-1 overflow-x-auto"><code>{{ env }}</code></pre>
         </li>
         <li>
           {{ t('mcp.step2codex') }}
           <div class="flex gap-2 items-start mt-1">
-            <pre class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ codex }}</code></pre>
+            <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ codex }}</code></pre>
             <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Codex`" @click="copy(codex)">{{ t('common.copy') }}</button>
           </div>
           {{ t('mcp.step2claude') }}
           <div class="flex gap-2 items-start mt-1">
-            <pre class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ claude }}</code></pre>
+            <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ claude }}</code></pre>
             <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Claude Code`" @click="copy(claude)">{{ t('common.copy') }}</button>
           </div>
         </li>

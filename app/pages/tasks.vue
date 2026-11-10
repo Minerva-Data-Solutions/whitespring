@@ -37,9 +37,9 @@ async function setStatus(task: { id: string, version: number }, value: string) {
     </div>
     <div class="card bg-base-100 border border-base-300 overflow-x-auto">
       <table class="table table-sm">
-        <thead><tr><th class="w-16" /><th>{{ t('common.task') }}</th><th>{{ t('common.project') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
+        <thead><tr><th class="w-16"><span class="sr-only">{{ t('common.actions') }}</span></th><th>{{ t('common.task') }}</th><th>{{ t('common.project') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
         <tbody>
-          <tr v-if="!data?.length"><td colspan="6" class="opacity-60">{{ t('common.empty') }}</td></tr>
+          <tr v-if="!data?.length"><td colspan="6" class="opacity-70">{{ t('common.empty') }}</td></tr>
           <tr v-for="task in data" :key="task.id">
             <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
             <td>{{ task.title }}</td>
