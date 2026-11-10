@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string }
 
@@ -17,8 +17,10 @@ const VIEWS: View[] = [
   { name: 'today', role: 'admin', path: '/today' },
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
-  ...['Llista', 'Tauler', 'Fites', 'Actualitzacions', 'Lliurables', 'Hores', 'Economia', 'Edita'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: P, tab })),
+  ...['Llista', 'Tauler', 'Fites', 'Actualitzacions', 'Lliurables', 'Sol·licituds', 'Documents del client', 'Hores', 'Economia', 'Edita'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: P, tab })),
   { name: 'tasks', role: 'admin', path: '/tasks' },
+  { name: 'requests', role: 'admin', path: '/requests' },
+  { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },
   { name: 'planning', role: 'admin', path: '/planning' },
   { name: 'planning-dialog', role: 'admin', path: '/planning', open: 'Nou bloc' },
   { name: 'time', role: 'admin', path: '/time' },
@@ -29,6 +31,11 @@ const VIEWS: View[] = [
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
+  { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
+  { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
+  { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
+  { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },
+  { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
 ]
 
 /** Accepted moderate/minor rules, each with a reason. Serious and critical are never accepted. */
@@ -51,6 +58,7 @@ for (const v of VIEWS) {
       await page.waitForLoadState('networkidle')
       if (v.tab) await page.getByRole('tab', { name: v.tab, exact: true }).click()
       if (v.open?.startsWith('keyboard:')) await page.keyboard.press(v.open.slice(9))
+      else if (v.open?.startsWith('~')) await page.getByRole('button', { name: v.open.slice(1) }).first().click()
       else if (v.open) await page.getByRole('button', { name: v.open, exact: true }).first().click()
       await page.waitForTimeout(300)
       expect(await audit(page)).toEqual([])

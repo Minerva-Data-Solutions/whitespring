@@ -28,6 +28,8 @@ async function expectVisibleFocus(page: Page) {
   expect(shown, 'focused element has a visible focus indicator').toBe(true)
 }
 
+/** The internal layout (and its keyboard shortcuts) is mounted: its notification bell is on screen. */
+const layoutReady = async (page: Page) => { await expect(page.getByRole('button', { name: /Obre els avisos/ })).toBeVisible(); await hydrated(page) }
 /** Shortcuts are attached on mount: wait until Nuxt has finished hydrating the page. */
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
 
@@ -46,7 +48,7 @@ test('keyboard only: sign in, timer, tabs, planning and a manual entry', async (
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/today/)
   await page.waitForLoadState('networkidle')
-  await hydrated(page)
+  await layoutReady(page)
 
   // Timer: `t` → pick a task → Enter starts it; `t` again stops it.
   await page.keyboard.press('t')
@@ -65,18 +67,20 @@ test('keyboard only: sign in, timer, tabs, planning and a manual entry', async (
 
   // Project tabs: Tab to the selected tab, → selects the next one.
   await page.goto(`/projects/${creds.projectId}`)
+  await page.waitForLoadState('networkidle')
+  await layoutReady(page)
   await tabTo(page, el => el.role === 'tab')
   await expectVisibleFocus(page)
   const first = await page.evaluate(() => document.activeElement?.textContent?.trim())
   await page.keyboard.press('ArrowRight')
-  const second = await page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), selected: document.activeElement?.getAttribute('aria-selected') }))
-  expect(second.text).not.toBe(first)
-  expect(second.selected).toBe('true')
+  // Focus moves on the next tick (the selected tab is rendered first).
+  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).not.toBe(first)
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'))).toBe('true')
 
   // Planning: `l` → task → dialog (focus trapped, Esc-safe) → Enter creates a block; then move it with ↓.
   await page.goto('/planning')
   await page.waitForLoadState('networkidle')
-  await hydrated(page)
+  await layoutReady(page)
   await page.keyboard.press('l')
   await page.keyboard.type('Incid')
   await expect(page.locator('#palette-list').getByRole('option', { name: /Incidències del mes/ })).toBeVisible()
@@ -99,7 +103,7 @@ test('keyboard only: sign in, timer, tabs, planning and a manual entry', async (
   // Manual entry dialog: opens with focus inside, Esc closes it and focus returns to the button.
   await page.goto('/time')
   await page.waitForLoadState('networkidle')
-  await hydrated(page)
+  await layoutReady(page)
   await tabTo(page, el => el.text === 'Afegeix una sessió')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Afegeix una sessió' })).toBeVisible()

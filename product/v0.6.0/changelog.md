@@ -15,4 +15,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 ### Fixed
 
 - Els tipus d'avís nous de l'equip de la v0.6.0 (versió aprovada, canvis demanats, sol·licitud, resposta, fitxers) no es podien desactivar per correu: la ruta només acceptava els quatre tipus de la v0.5.0.
+- Accessibilitat de les vistes noves (OR-6): la matriu A19 inclou ara 39 vistes (afegides la safata i la fitxa de sol·licitud, les pestanyes «Sol·licituds» i «Documents del client», el projecte del portal amb el formulari de petició de canvis i de sol·licitud nova, la fitxa de sol·licitud del portal, els avisos i la campaneta del portal) × escriptori/375 px × clar/fosc, sense cap violació; nou recorregut amb teclat del client (aprovar, obrir una sol·licitud, adjuntar un fitxer) a escriptori i 375 px. La base de dades e2e porta una sol·licitud i documents del client, i el recorregut de l'admin espera que el layout estigui muntat (abans fallava de tant en tant).
 - Portal de client: resta en construcció ([mapa](../plans/portal-client/map.md), [spec](../specs/portal-client.md)).

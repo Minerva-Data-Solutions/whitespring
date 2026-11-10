@@ -24,8 +24,10 @@ export default defineConfig({
     // Better Auth rate-limits sign-ins per client IP (x-forwarded-for, as behind the Dokploy proxy): one IP per project.
     { name: 'setup', testMatch: /auth\.setup\.ts/, use: { extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.1' } } },
     ...matrix.map(p => ({ ...p, testMatch: /a11y\.spec\.ts/, dependencies: ['setup'] })),
-    { name: 'keyboard', testMatch: /keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.2' } } },
-    { name: 'keyboard-mobile', testMatch: /keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.3' } } },
+    { name: 'keyboard', testMatch: /\/keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.2' } } },
+    { name: 'keyboard-mobile', testMatch: /\/keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.3' } } },
+    { name: 'keyboard-client', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.4' } } },
+    { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: {
     command: 'node .output/server/index.mjs',
