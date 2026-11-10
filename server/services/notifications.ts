@@ -1,0 +1,134 @@
+// Notifications (v0.5.0, us-diari ticket 02): task assigned, client comment, due-soon daily digest, long session.
+// Always in the in-app inbox; by email too when SMTP is configured and the person keeps it on. A notification is only
+// created for someone who can see the resource, and it stores the resource's name, never content (e.g. comment text).
+import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
+import ca from '../../i18n/locales/ca.json'
+import { getDb, type DbOrTx } from '../database'
+import {
+  comments, deliverables, NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+} from '../database/schema'
+import { addDays, toZoned } from '../../shared/utils/tz'
+import { loadActor, type Actor } from './access/actor'
+import { enqueueMail } from './mail'
+import { requireVisibleProject } from './projects'
+import { getSettings } from './settings'
+import { listTasks, requireVisibleTask } from './tasks'
+
+export type NotificationKind = typeof NOTIFICATION_KINDS[number]
+const OPEN = ['pending', 'ready', 'in_progress', 'blocked', 'in_review'] as const
+const appUrl = () => (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+
+/** The recipient as an actor, or null if they cannot be notified (deactivated, not internal). */
+async function recipient(userId: string) {
+  try {
+    const a = await loadActor(userId)
+    return a.role === 'client' ? null : a
+  }
+  catch { return null }
+}
+const sees = async (check: () => Promise<unknown>) => check().then(() => true, () => false)
+
+interface NotifyInput { userId: string, kind: NotificationKind, title: string, resourceType: string, resourceId: string, path: string, dedupeKey?: string }
+
+async function notify(db: DbOrTx, n: NotifyInput) {
+  const [row] = await db.insert(notifications).values({
+    userId: n.userId, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: n.dedupeKey ?? null,
+  }).onConflictDoNothing().returning({ id: notifications.id })
+  if (!row) return false
+  const [pref] = await db.select({ email: notificationPreferences.email }).from(notificationPreferences)
+    .where(and(eq(notificationPreferences.userId, n.userId), eq(notificationPreferences.kind, n.kind)))
+  const [u] = await db.select({ email: user.email, kind: user.kind }).from(user).where(eq(user.id, n.userId))
+  if ((pref?.email ?? true) && u?.kind === 'person') {
+    const headline = (ca.notify as unknown as Record<string, string>)[n.kind]!.replace('{title}', n.title)
+    await enqueueMail(db, 'notification', u.email, { headline, link: `${appUrl()}${n.path}` })
+  }
+  return true
+}
+
+/** Called after a task is created or reassigned. Self-assignment and invisible tasks do not notify. */
+export async function notifyTaskAssigned(actor: Actor, task: { id: string, title: string, projectId: string, assigneeId: string | null }) {
+  if (!task.assigneeId || task.assigneeId === actor.userId) return
+  const to = await recipient(task.assigneeId)
+  if (!to || !(await sees(() => requireVisibleTask(to, task.id)))) return
+  await notify(getDb(), { userId: to.userId, kind: 'task_assigned', title: task.title, resourceType: 'task', resourceId: task.id, path: `/projects/${task.projectId}` })
+}
+
+/** A client commented on a deliverable: its project's owner, its creator and the team members who discussed it. */
+export async function notifyClientComment(deliverableId: string) {
+  const db = getDb()
+  const [d] = await db.select({ id: deliverables.id, title: deliverables.title, projectId: deliverables.projectId, createdBy: deliverables.createdBy, ownerId: projects.ownerId })
+    .from(deliverables).innerJoin(projects, eq(projects.id, deliverables.projectId)).where(eq(deliverables.id, deliverableId))
+  if (!d) return
+  const authors = await db.selectDistinct({ id: comments.authorId }).from(comments).innerJoin(user, eq(user.id, comments.authorId))
+    .where(and(eq(comments.resourceType, 'deliverable'), eq(comments.resourceId, deliverableId), ne(user.role, 'client')))
+  for (const id of new Set([d.ownerId, d.createdBy, ...authors.map(a => a.id)])) {
+    const to = await recipient(id)
+    if (!to || !(await sees(() => requireVisibleProject(to, d.projectId)))) continue
+    await notify(db, { userId: id, kind: 'client_comment', title: d.title, resourceType: 'deliverable', resourceId: d.id, path: `/projects/${d.projectId}` })
+  }
+}
+
+/** Daily digest of open tasks assigned to each person due within 7 days (overdue included). Idempotent per local day. */
+export async function runDueDigest(now = new Date()) {
+  const db = getDb()
+  const { timezone } = await getSettings(db)
+  const today = toZoned(now, timezone).date
+  const people = await db.select({ id: user.id }).from(user)
+    .where(and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`))
+  let created = 0
+  for (const p of people) {
+    const actor = await recipient(p.id)
+    if (!actor) continue
+    const due = (await listTasks(actor, { assigneeId: actor.userId, status: [...OPEN], dueBefore: addDays(today, 7), limit: 200 })).filter(t => t.dueDate)
+    if (!due.length) continue
+    if (await notify(db, { userId: p.id, kind: 'due_soon', title: String(due.length), resourceType: 'tasks', resourceId: 'due', path: '/today', dedupeKey: `due:${today}` })) created++
+  }
+  return created
+}
+
+/** One alert per running session older than the installation's threshold. */
+export async function runLongSessionCheck() {
+  const db = getDb()
+  const { longSessionMinutes } = await getSettings(db)
+  const open = await db.select({ id: timeEntries.id, userId: timeEntries.userId, taskId: timeEntries.taskId, title: tasks.title }).from(timeEntries)
+    .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+    .where(and(isNull(timeEntries.endedAt), lt(timeEntries.startedAt, sql`now() - make_interval(mins => ${longSessionMinutes})`)))
+  let created = 0
+  for (const e of open) {
+    const actor = await recipient(e.userId)
+    if (!actor) continue
+    const title = (await sees(() => requireVisibleTask(actor, e.taskId))) ? e.title : ''
+    if (await notify(db, { userId: e.userId, kind: 'long_session', title, resourceType: 'time_entry', resourceId: e.id, path: '/time', dedupeKey: `session:${e.id}` })) created++
+  }
+  return created
+}
+
+// ---- inbox ------------------------------------------------------------------------------------------------------
+
+export async function listNotifications(actor: Pick<Actor, 'userId'>, f: { unread?: boolean, limit?: number }) {
+  return getDb().select({
+    id: notifications.id, kind: notifications.kind, title: notifications.title, resourceType: notifications.resourceType,
+    resourceId: notifications.resourceId, path: notifications.path, dedupeKey: notifications.dedupeKey, readAt: notifications.readAt, createdAt: notifications.createdAt,
+  }).from(notifications)
+    .where(and(eq(notifications.userId, actor.userId), f.unread ? isNull(notifications.readAt) : undefined))
+    .orderBy(desc(notifications.createdAt)).limit(Math.min(f.limit ?? 50, 200))
+}
+
+export async function markRead(actor: Actor, input: { ids?: string[], all?: boolean }) {
+  if (!input.all && !input.ids?.length) return { updated: 0 }
+  const rows = await getDb().update(notifications).set({ readAt: new Date() })
+    .where(and(eq(notifications.userId, actor.userId), isNull(notifications.readAt), input.all ? undefined : inArray(notifications.id, input.ids!)))
+    .returning({ id: notifications.id })
+  return { updated: rows.length }
+}
+
+export async function getNotificationPreferences(actor: Actor) {
+  const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
+  return NOTIFICATION_KINDS.map(kind => ({ kind, inApp: true as const, email: rows.find(r => r.kind === kind)?.email ?? true }))
+}
+
+export async function setNotificationPreference(actor: Actor, kind: NotificationKind, input: { email: boolean }) {
+  await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: input.email })
+    .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.kind], set: { email: input.email, updatedAt: new Date() } })
+  return getNotificationPreferences(actor)
+}

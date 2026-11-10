@@ -7,4 +7,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 ### Added
 
 - Correu opcional i restabliment de contrasenya (OR-1): SMTP per variables amb bústia de sortida a PostgreSQL i reintents (`email_outbox`, migració 0011); invitacions internes i de client per correu; «He oblidat la contrasenya» i `/reset/:token`; enllaç d'un sol ús generat per l'admin (o per qui gestiona l'accés de client) quan no hi ha correu; Integracions mostra l'estat de l'SMTP.
+- Avisos (OR-2): tasca assignada, comentari del client, resum diari de venciments (a partir de les 7:00 locals) i sessió massa llarga; campaneta a la capçalera, preferència de correu per tipus a Configuració → Avisos, i API/MCP (`/api/v1/me/notifications`, grup `Notifications`). Només s'avisa qui pot veure el recurs, i mai es copia el contingut (p. ex. el text d'un comentari). Migració 0012.
 - Ús diari i pilot: resta en construcció ([mapa](../plans/us-diari/map.md)).

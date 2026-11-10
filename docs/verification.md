@@ -6,6 +6,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
+| OR-2 avisos | `tests/notifications.test.ts` (5 proves: tasca assignada sense autoassignació ni destinataris sense visibilitat, comentari del client al responsable i participants sense copiar el text, resum diari idempotent, sessió llarga una vegada, safata pròpia, llegits i correu segons preferència) + navegador: una altra persona assigna una tasca → campaneta amb comptador, missatge en català a l'hora local, clic obre el projecte i el marca com a llegit | En verd; suite completa 184/184, tipus nets |
 | OR-1 correu i restabliment | `tests/mail.test.ts` (7 proves: SMTP opcional, invitacions per correu fora de la petició, reintents i abandonament després de 5 errors sense guardar el missatge d'error, invitació de client, autoservei amb la mateixa resposta per a qualsevol adreça, sense SMTP no s'envia res, enllaç de l'admin d'1 h i caducat, qui en pot generar) + navegador amb Mailpit local: «He oblidat la contrasenya» → correu en català amb l'enllaç → contrasenya nova → entra; l'enllaç ja no serveix; una adreça desconeguda no rep res | En verd; suite completa 179/179, tipus nets |
 
 ## v0.4.0 — agents i MCP (publicada 2026-11-10)

@@ -33,6 +33,7 @@ async function signOut() {
       <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-14">
         <label for="nav-drawer" class="btn btn-ghost btn-sm lg:hidden" :aria-label="t('app.menu')">☰</label>
         <TimerBar class="flex-1 min-w-0" />
+        <NotificationBell />
       </header>
       <main id="main" class="flex-1 p-3 sm:p-5 max-w-7xl w-full mx-auto">
         <slot />

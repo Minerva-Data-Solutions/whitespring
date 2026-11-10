@@ -636,7 +636,9 @@
     "clientInviteText": "Hola,\n\nT'han donat accés al portal de {client} a {brand}, on veuràs el seguiment dels projectes que comparteixin amb tu. Crea el teu compte amb aquest enllaç (caduca el {date}):\n\n{link}\n\nSi no l'esperaves, pots ignorar aquest correu.",
     "resetSubject": "{brand}: restableix la contrasenya",
     "resetText": "Hola,\n\nHas demanat restablir la contrasenya de {brand}. Tria'n una de nova amb aquest enllaç (caduca d'aquí a una hora i només funciona una vegada):\n\n{link}\n\nSi no ho has demanat tu, ignora aquest correu: la contrasenya no canvia.",
-    "footer": "— {brand}"
+    "footer": "— {brand}",
+    "notificationSubject": "{brand}: {headline}",
+    "notificationText": "Hola,\n\n{headline}.\n\n{link}\n\nPots triar quins avisos reps per correu a Configuració → Avisos."
   },
   "reset": {
     "forgotTitle": "He oblidat la contrasenya",
@@ -651,5 +653,24 @@
     "save": "Desa i entra",
     "mismatch": "Les contrasenyes no coincideixen.",
     "link": "Enllaç de restabliment"
+  },
+  "notify": {
+    "title": "Avisos",
+    "empty": "No tens cap avís.",
+    "markAll": "Marca-ho tot com a llegit",
+    "open": "Obre els avisos",
+    "task_assigned": "T'han assignat la tasca «{title}»",
+    "client_comment": "Comentari del client a «{title}»",
+    "due_soon": "Tens {title} tasques que vencen aquesta setmana",
+    "long_session": "El temporitzador porta molta estona en marxa ({title})",
+    "prefs": "Avisos per correu",
+    "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu (només si la instal·lació té correu configurat).",
+    "kind": {
+      "task_assigned": "Tasca assignada",
+      "client_comment": "Comentari del client",
+      "due_soon": "Venciments propers (resum diari)",
+      "long_session": "Sessió massa llarga"
+    },
+    "unread": "sense llegir"
   }
 }

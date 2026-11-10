@@ -99,6 +99,12 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 | Imports, publicació, edita hores alienes | Desactivats per defecte; l'administració els activa un per un (auditat) |
 | Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
 
+## Avisos (v0.5.0)
+
+- Cada persona només veu els seus avisos (API i MCP inclosos).
+- Un avís només es crea si el destinatari pot veure el recurs (una tasca assignada a algú sense accés al projecte no l'avisa) i només guarda el nom del recurs, mai contingut com el text d'un comentari ni imports.
+- Correu per tipus d'avís desactivable per cada persona; sense SMTP, només a la campaneta.
+
 ## Usuaris de client (v0.3.0)
 
 - Entren per invitació d'un sol ús creada des de la fitxa del client (permís «Publicació», amb sessió). La invitació fixa l'abast: tot el compte o projectes concrets del client, d'àrees d'empresa i visibles per a qui convida.

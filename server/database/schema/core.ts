@@ -129,6 +129,34 @@ export const passwordResets = pgTable('password_resets', {
   ...stamps(),
 })
 
+// Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
+export const NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session'] as const
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: NOTIFICATION_KINDS }).notNull(),
+  title: text('title').notNull(),
+  resourceType: text('resource_type').notNull(),
+  resourceId: text('resource_id').notNull(),
+  /** App path to open (relative, e.g. `/projects/<id>`). */
+  path: text('path').notNull(),
+  /** Makes scheduled notifications idempotent (one digest per day, one alert per session). */
+  dedupeKey: text('dedupe_key'),
+  readAt: ts('read_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  index('notifications_user').on(t.userId, t.createdAt),
+  uniqueIndex('notifications_dedupe').on(t.userId, t.kind, t.dedupeKey).where(sql`dedupe_key IS NOT NULL`),
+])
+
+/** Per person and kind; absent row = defaults (in-app always, email on). */
+export const notificationPreferences = pgTable('notification_preferences', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: NOTIFICATION_KINDS }).notNull(),
+  email: boolean('email').notNull(),
+  ...stamps(),
+}, t => [primaryKey({ columns: [t.userId, t.kind] })])
+
 export const auditEvents = pgTable('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   actorId: text('actor_id').references(() => user.id),

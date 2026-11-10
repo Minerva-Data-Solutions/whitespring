@@ -8,6 +8,7 @@ import type { Actor } from './access/actor'
 import { fail, notFound } from './errors'
 import { filePath } from './files'
 import { onceByKey } from './idempotency'
+import { notifyClientComment } from './notifications'
 import { renderMarkdown } from './markdown'
 
 /** The client user's active grant, or 401 (revoked between requests). */
@@ -133,5 +134,5 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
     const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
     return c!
-  })
+  }).then(async (c) => { await notifyClientComment(deliverableId); return c })
 }

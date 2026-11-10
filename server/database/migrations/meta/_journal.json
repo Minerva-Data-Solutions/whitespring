@@ -85,6 +85,13 @@
       "when": 1794301155091,
       "tag": "0011_email_and_resets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794302053537,
+      "tag": "0012_notifications",
+      "breakpoints": true
     }
   ]
 }

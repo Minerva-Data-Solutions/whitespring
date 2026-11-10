@@ -8,6 +8,8 @@ const { t } = useI18n()
 const toasts = useToasts()
 const audience = ref<'internal' | 'client'>('internal')
 const { data: all, refresh } = await useFetch<Comment[]>(() => `/api/v1/deliverables/${props.deliverableId}/comments`, { default: () => [] })
+const tz = useTz()
+const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
 const shown = computed(() => all.value.filter(c => c.audience === audience.value))
 const body = ref('')
 
@@ -33,7 +35,7 @@ async function send() {
       <li v-for="c in shown" :key="c.id" class="text-sm">
         <span class="font-medium">{{ c.authorName }}</span>
         <span v-if="c.fromClient" class="badge badge-xs badge-outline ml-1">{{ t('comments.client') }}</span>
-        <span class="text-xs opacity-60 ml-1">{{ String(c.createdAt).slice(0, 16).replace('T', ' ') }}</span>
+        <span class="text-xs opacity-60 ml-1">{{ when(c.createdAt) }}</span>
         <p class="whitespace-pre-line">{{ c.body }}</p>
       </li>
       <li v-if="!shown.length" class="text-sm opacity-60">{{ t('comments.empty') }}</li>

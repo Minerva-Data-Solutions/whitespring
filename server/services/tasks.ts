@@ -1,3 +1,4 @@
+import { notifyTaskAssigned } from './notifications'
 import { and, asc, eq, ilike, inArray, lte, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { projects, tasks, user, workAreas } from '../database/schema'
@@ -79,10 +80,11 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   const db = getDb()
   await requireVisibleProject(actor, projectId)
   if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
-  try {
-    return (await db.insert(tasks).values({ ...input, projectId }).returning())[0]!
-  }
+  let t: typeof tasks.$inferSelect
+  try { t = (await db.insert(tasks).values({ ...input, projectId }).returning())[0]! }
   catch (err) { return mapRelationError(err) }
+  await notifyTaskAssigned(actor, t)
+  return t
 }
 
 /** Paste-a-list: one pending task per non-empty line. Idempotent per key so a resubmitted form never duplicates. */
@@ -105,6 +107,7 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
     const [t] = await db.update(tasks).set({ ...patch, version: sql`${tasks.version} + 1`, updatedAt: new Date() })
       .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
     if (!t) fail(409, 'stale', { current })
+    if (patch.assigneeId && patch.assigneeId !== current.assigneeId) await notifyTaskAssigned(actor, t!)
     return t!
   }
   catch (err) { return mapRelationError(err) }

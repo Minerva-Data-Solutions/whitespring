@@ -1,0 +1,23 @@
+// In-process schedule for notifications (us-diari 02): every 5 minutes, long-session alerts; from 07:00 local time, the
+// daily due-soon digest (idempotent per day, so repeated runs and several replicas never send twice). No external cron.
+import { toZoned } from '../../shared/utils/tz'
+import { runDueDigest, runLongSessionCheck } from '../services/notifications'
+import { getSettings } from '../services/settings'
+
+export default defineNitroPlugin(() => {
+  if (process.env.NODE_ENV === 'test' || process.env.WHITESPRING_SCHEDULER === 'off') return
+  let running = false
+  const tick = async () => {
+    if (running) return
+    running = true
+    try {
+      await runLongSessionCheck()
+      const { timezone } = await getSettings()
+      if (toZoned(new Date(), timezone).minutes >= 7 * 60) await runDueDigest()
+    }
+    catch (err) { console.error('[scheduler] run failed', (err as { code?: string }).code ?? (err as Error).name) }
+    finally { running = false }
+  }
+  setTimeout(tick, 30_000).unref?.()
+  setInterval(tick, 5 * 60_000).unref?.()
+})
