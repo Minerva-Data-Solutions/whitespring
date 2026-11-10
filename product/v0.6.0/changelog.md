@@ -1,8 +1,8 @@
 # Changelog — v0.6.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (construïda; pendent de publicar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-10).
 
-## [Unreleased]
+## [0.6.0] — 2026-11-10
 
 ### Added
 
@@ -30,3 +30,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **unreleased** (
 ### Migrations
 
 - 0016 decisions de versió · 0017 sol·licituds · 0018 seguretat de pujades (quotes, `scan_status`) · 0019 documents del client. Totes additives.
+
+### Notes
+
+- Dependències noves: cap al bundle. ClamAV és opcional i va en un contenidor separat (`clamav/clamav-debian:1.4.6_base`, GPL-2.0, fora del bundle).
+- Obrir el portal al client pilot continua sent decisió del propietari; aquesta versió no l'obre.
+- L'antivirus demana 3–4 GiB de RAM; sense `CLAMD_HOST` tot funciona i els fitxers es marquen «no analitzat».

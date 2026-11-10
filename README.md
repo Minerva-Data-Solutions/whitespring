@@ -3,7 +3,7 @@
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
 hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.5.1 (released 2026-11-10)** — readable text on any brand colour. v0.5.0 brought daily use: optional email and password reset, notifications, keyboard shortcuts and a ⌘K command palette with global search, faster planning, hourly service projects, a bounded CSV importer, client emails and a terms page for the portal, and an automated accessibility suite; on top of the MCP server, API tokens and agents, operating economics and the client portal of earlier releases.
+> Status: **v0.6.0 (released 2026-11-10)** — client portal: clients approve or request changes on deliverable versions, open requests and talk to the team, and upload documents (strict types, quotas, optional ClamAV antivirus), with portal notices and per-kind email; on top of v0.5 daily use (email and resets, notifications, shortcuts and ⌘K search, planning, hourly projects, CSV import, accessibility suite), the MCP server, API tokens and agents, operating economics and the published follow-up of earlier releases.
 > Licence: [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)).
 
 ## Quick start (Docker Compose)
