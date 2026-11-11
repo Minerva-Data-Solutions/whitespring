@@ -148,6 +148,15 @@ Decisions d'implementació de la v0.8.0 (INICIAL, preses en construir-la; ajusta
 
 Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidireccional de calendaris entra per a Google Calendar i iCloud/CalDAV, connectats per cada persona.
 
+## Disseny neobrutalista (v0.8.1)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Neobrutalisme calmat amb la paleta de Minerva](../product/design/neobrutalisme/index.html) | CONFIRMAT (propietari, 2026-11-11: «Aplica-ho a l'app») | vores de 2 px en tinta `#342F2B`, ombres dures (2/4/6 px) sense difuminat, radi 4 px; pedra `#F2ECE0`, paper `#FBF8F2`, pissarra `#4D5575`, corall `#E56343`; tons pastel (`--tone-*`) per a estats i blocs; focus corall fosc `#C24A2C` de 3 px; mode fosc amb vores clares |
+| Navegació | INICIAL | menú lateral en tres grups amb icones; al mòbil, barra inferior amb Avui, Tasques, Planificació, Temps i «Més» |
+| Pàgina Avui | INICIAL | bloc «Ara» (temporitzador en marxa → bloc planificat ara → tasca suggerida), «Planificat per avui», «Després» (`/api/v1/assist/next-task`) i «Necessita una decisió» (propostes i sol·licituds); cap càlcul nou al navegador |
+| Color primari per defecte | INICIAL | migració 0024: el valor per defecte de `instance_settings.primary_color` passa a `#4d5575` (la 0000 deia `#2563eb`, en desacord amb l'esquema); només canvia instal·lacions que mantenien el blau antic |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

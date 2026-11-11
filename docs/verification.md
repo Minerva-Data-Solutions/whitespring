@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.8.1 — disseny neobrutalista (publicada 2026-11-11)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Tema neobrutalista, navegació amb icones i barra inferior al mòbil, nova pàgina Avui, color primari per defecte (migració 0024) | `bun run test` 283/283 (nou `tests/theme.test.ts`: el color per defecte és `#4d5575`), tipus nets, `bun run build && bun run test:e2e` 221/221: la matriu A19 (52 vistes × escriptori/375 px × clar/fosc) sense cap violació d'axe amb el tema nou, i els recorreguts amb teclat en verd. Primera execució: 72 violacions `label-content-name-mismatch` al botó de cerca (l'`aria-label` no contenia el text visible «Cerca»); corregit amb `title` i text visible. Captures de l'app real a `product/design/neobrutalisme/app/` | En verd |
+
 ## v0.8.0 — calendari real (publicada 2026-11-11; prova amb comptes reals de Google i iCloud pendent)
 
 | Tiquet | Prova | Resultat |
