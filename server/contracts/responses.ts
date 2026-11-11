@@ -85,7 +85,9 @@ export const PlannedBlock = z.object({
 }).meta({ id: 'PlannedBlock' })
 export const PlannedBlockSaved = PlannedBlock.extend({
   overlaps: z.array(id).meta({ description: 'Overlapping blocks the actor can see' }), hasOverlap: z.boolean().meta({ description: 'True also when the overlap is with something the actor cannot see' }),
+  overlapsBusy: z.boolean().meta({ description: 'The block falls on busy time of the person\'s connected calendar (allowed, warned)' }),
 }).meta({ id: 'PlannedBlockSaved' })
+export const BusyInterval = z.object({ startsAt: dt, endsAt: dt, tentative: z.boolean() }).meta({ id: 'BusyInterval' })
 export const PlanningLoad = z.object({
   from: date, to: date, timezone: z.string(),
   people: z.array(z.object({ userId: uid, userName: z.string(), days: z.array(z.object({ date, minutes: z.number().int() })) })),
@@ -282,3 +284,18 @@ export const OAuthGrant = z.object({
   id, clientId: z.string().meta({ description: 'Client metadata document URL' }), clientName: z.string(), scope: z.enum(['read', 'write']),
   redirectHost: n(z.string()), createdAt: dt, lastUsedAt: n(dt), revokedAt: n(dt),
 }).meta({ id: 'OAuthGrant' })
+
+// ---- real calendar (v0.8.0, calendari-real)
+const CalendarStatus = z.enum(['ok', 'syncing', 'reauth', 'error'])
+export const MyCalendar = z.object({
+  available: z.object({ google: z.boolean(), caldav: z.boolean() }).meta({ description: 'Providers this installation offers (needs CALENDAR_ENCRYPTION_KEY; Google also GOOGLE_CLIENT_ID/SECRET)' }),
+  connection: n(z.object({
+    provider: z.enum(['google', 'caldav']), serverUrl: n(z.string()), username: n(z.string()),
+    calendarId: n(z.string()).meta({ description: 'Where blocks are published' }), calendarReady: z.boolean(),
+    calendars: z.array(z.object({ url: z.string(), name: z.string() })).meta({ description: 'CalDAV calendars found (names only)' }),
+    busyCalendars: n(z.array(z.string())), status: CalendarStatus, lastErrorCode: n(z.string()), lastSyncedAt: n(dt), createdAt: dt,
+  })),
+}).meta({ id: 'MyCalendar' })
+export const CalendarConnection = z.object({
+  userId: uid, name: z.string(), provider: z.enum(['google', 'caldav']), status: CalendarStatus, lastErrorCode: n(z.string()), lastSyncedAt: n(dt), createdAt: dt,
+}).meta({ id: 'CalendarConnection' })

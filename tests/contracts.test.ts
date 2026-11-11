@@ -44,6 +44,11 @@ import { nextTask } from '../server/services/assist/next-task'
 import { planWeek } from '../server/services/assist/plan-week'
 import { weeklySummary } from '../server/services/assist/weekly-summary'
 import { consent, listGrants, setClientMetadataFetcher } from '../server/services/oauth'
+import { listBusy } from '../server/services/calendar-sync/busy'
+import { getDb } from '../server/database'
+import { calendarBusy, calendarConnections } from '../server/database/schema'
+import { eq } from 'drizzle-orm'
+import { syncMyCalendar, connectCaldav, getMyCalendar, listCalendarConnections, setCalendarProviders, setCalendarTargets, startGoogle } from '../server/services/calendar-sync/connections'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -275,6 +280,27 @@ beforeAll(async () => {
   r('listOAuthGrants', await listGrants(admin))
   setClientMetadataFetcher(null)
   delete process.env.MCP_OAUTH
+
+  // Calendar connections (calendari-real 04), with fake providers
+  process.env.CALENDAR_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64')
+  setCalendarProviders({ caldav: {
+    discover: async c => ({ homeUrl: `${c.serverUrl}/h/`, calendars: [{ url: `${c.serverUrl}/h/a/`, name: 'Casa' }] }),
+    makeCalendar: async (_c, home) => `${home}ws/`,
+  } })
+  const calUser = await makeUser('member', 'Cal')
+  r('connectCaldav', await connectCaldav(calUser, { username: 'cal@icloud.test', appPassword: 'p' }))
+  r('setCalendarTargets', await setCalendarTargets(calUser, { busyCalendars: null }))
+  r('getMyCalendar', await getMyCalendar(calUser))
+  r('listCalendarConnections', await listCalendarConnections(admin))
+  r('syncMyCalendar', await syncMyCalendar(calUser))
+  const [calConn] = await getDb().select().from(calendarConnections).where(eq(calendarConnections.userId, calUser.userId))
+  await getDb().insert(calendarBusy).values({ connectionId: calConn!.id, startsAt: new Date('2026-12-01T09:00:00Z'), endsAt: new Date('2026-12-01T10:00:00Z'), tentative: true })
+  r('listBusy', await listBusy(admin, { userId: calUser.userId, from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-07T00:00:00Z') }))
+  process.env.GOOGLE_CLIENT_ID = 'id'; process.env.GOOGLE_CLIENT_SECRET = 'secret'
+  setCalendarProviders({ google: { authUrl: () => 'https://accounts.example/auth', exchangeCode: async () => ({ refreshToken: 'r', accessToken: 'a', expiresIn: 1 }), refresh: async () => ({ accessToken: 'a', expiresIn: 1 }), createCalendar: async () => 'c', calendarExists: async () => true, revoke: async () => undefined } })
+  r('startGoogleCalendar', await startGoogle(admin))
+  setCalendarProviders({ caldav: null, google: null })
+  delete process.env.CALENDAR_ENCRYPTION_KEY; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET
 })
 
 // Self-describing documents: kept open on purpose.

@@ -7,10 +7,27 @@ Configuració → Integracions diu honestament quines hi ha. Detalls d'instal·l
 |---|---|---|
 | Correu (SMTP) | Real, opcional | `SMTP_*` |
 | Antivirus (ClamAV) | Real, opcional, contenidor separat | perfil `antivirus` + `CLAMD_HOST` |
-| Calendari | Només exportació i subscripció ICS, sense sincronització | — |
+| Calendari real (Google Calendar, iCloud/CalDAV) | Real, opcional, per persona (v0.8.0): ocupació, publicació de blocs i canvis en tots dos sentits | `CALENDAR_ENCRYPTION_KEY` (+ `GOOGLE_CLIENT_ID`/`SECRET` per a Google) |
+| Calendari (exportació) | Exportació i subscripció ICS, sense sincronització | — |
 | API `/api/v1` i MCP `/mcp` | Real | tokens `ws_…` (Configuració → API) |
 | OAuth per a MCP | Real, opcional (v0.7.0) | `MCP_OAUTH=on` |
 | Akaunting, Minervaly | No n'hi ha connector | — |
+
+## Calendari real (v0.8.0)
+
+Decisions: [calendari-real](../product/plans/calendari-real/map.md). Guia d'instal·lació: [deployment.md](deployment.md) → *Optional real calendars*.
+
+- **Qui:** cada persona connecta el seu calendari a Configuració → Calendari, amb Google o amb iCloud/CalDAV i una contrasenya d'aplicació. N'hi ha un per persona.
+- **Què llegeix:** només les franges ocupades del calendari principal (Google) o dels calendaris que triï (CalDAV). Mai títols, assistents ni descripcions.
+- **Què escriu:** tots els blocs planificats de la persona, en un calendari «Whitespring», com a «Tasca · Projecte» amb un enllaç. Mai hores, imports ni notes.
+- **En tots dos sentits:** moure un esdeveniment del calendari «Whitespring» mou el bloc, i esborrar-lo l'esborra. Si s'ha mogut als dos costats, guanya el canvi més recent. Mai canvia venciments ni hores reals.
+- **Cadència:**
+  - Google avisa a l'instant si la instal·lació és pública per HTTPS, i també es consulta cada 15 minuts.
+  - CalDAV es consulta cada 5 minuts.
+  - Els canvis fets a Whitespring s'hi escriuen en pocs segons.
+- **Notion Calendar:** no té API pròpia d'escriptura. Si el compte que s'hi veu és de Google o d'iCloud, el calendari «Whitespring» hi apareix com qualsevol altre.
+- **Sense calendari connectat**, o sense la clau, tot funciona igual i continua l'exportació ICS.
+- **Agents:** veuen l'ocupació (mai el detall) i les eines d'assistència la respecten. No poden connectar calendaris.
 
 ## Agents i assistents (v0.7.0)
 
@@ -46,7 +63,7 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
 
 ### Connexions sortints
 
-L'única petició que Whitespring fa a internet per als agents és la lectura del document de metadades d'un client OAuth
+Per als agents, l'única petició que Whitespring fa a internet és la lectura del document de metadades d'un client OAuth
 (CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades. Res més: ni
 webhooks ni avisos cap als agents.
 

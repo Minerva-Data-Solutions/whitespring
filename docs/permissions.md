@@ -155,6 +155,18 @@ Decisió: [via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-vi
 - **Auditoria:** el token porta el nom del client («Claude Code»), i l'auditoria guarda el `token_id`. La connexió (`oauth.grant`) i la desconnexió (`oauth.revoke`, amb el motiu) queden registrades.
 - **Revocar:** a Configuració → API → Assistents connectats, amb el client (RFC 7009), si es reutilitza un codi o un refresh token, en desactivar la persona i en apagar `MCP_OAUTH`. A la petició següent, el token deixa de funcionar.
 
+## Calendaris connectats (v0.8.0)
+
+Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dades-i-privacitat-del-calendari.md), [connexió i credencials](../product/plans/calendari-real/decisions/04-connexio-credencials-i-publicacio.md).
+
+- **Qui connecta:** només persones internes, per a elles mateixes, amb sessió de navegador (ni tokens, ni agents, ni clients). Una connexió per persona.
+- **Credencials:** el refresh token de Google o la contrasenya d'aplicació de CalDAV es guarden xifrats (AES-256-GCM, `CALENDAR_ENCRYPTION_KEY`) i mai surten a l'API, a les exportacions, als logs ni a l'auditoria. Sense la clau, la integració està apagada.
+- **Servidors CalDAV:** només `https` i mai adreces de la xarxa interna, comprovat a cada salt després de resoldre el DNS (`invalid_calendar_server`).
+- **Administració:** veu qui té un calendari connectat, el proveïdor i l'estat, i el pot desconnectar (auditat). Mai credencials ni esdeveniments.
+- **Desconnectar** (la persona, l'admin o en desactivar la persona) esborra les credencials. Els blocs es queden a Whitespring.
+- **Canvis des del calendari:** només el calendari de la persona pot moure o esborrar els seus blocs, i queda a l'auditoria amb ella com a actor i `via: calendar`. Mai canvia venciments ni sessions reals. La ruta pública d'avisos de Google no fa res sense el token secret del canal i respon sempre igual.
+- **Ocupació** (`GET /planned-blocks/busy`): només l'interval i si és provisional, mai títols ni cap altre detall (ni a la BD). La veu qualsevol actor intern que pot planificar aquella persona (persones i agents), com ja en veu la càrrega planificada; els clients mai. Els esdeveniments lliures i cancel·lats no compten, i els de tot el dia només si estan marcats com a ocupats.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

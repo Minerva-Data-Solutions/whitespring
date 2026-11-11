@@ -6,8 +6,6 @@
 //   reused one revokes the whole grant. The token acts as the person, with the scope they chose (read by default).
 // Errors follow RFC 6749: `{ error, error_description }`.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { lookup } from 'node:dns/promises'
-import { isIP } from 'node:net'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { apiTokens, oauthCodes, oauthGrants, oauthRefreshTokens } from '../database/schema'
@@ -15,6 +13,7 @@ import { loadActor, type Actor } from './access/actor'
 import { issueOAuthAccessToken } from './access/tokens'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
+import { safeFetch } from './net'
 import { hashToken } from './tokens'
 
 export const ACCESS_TTL_MS = 3600_000
@@ -67,21 +66,9 @@ export interface ClientMetadata { clientId: string, clientName: string, redirect
 type Fetcher = (url: string) => Promise<unknown>
 const cache = new Map<string, { meta: ClientMetadata, until: number }>()
 
-/** Never fetch inside the private network: block private, loopback, link-local and unique-local addresses. */
-function privateAddress(ip: string) {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number]
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224
-  }
-  const v = ip.toLowerCase()
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('::ffff:')
-}
-
 const defaultFetcher: Fetcher = async (url) => {
-  const u = new URL(url)
-  const addresses = isIP(u.hostname) ? [{ address: u.hostname }] : await lookup(u.hostname, { all: true })
-  if (!addresses.length || addresses.some(a => privateAddress(a.address))) throw new Error('private_address')
-  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(CIMD_TIMEOUT_MS), headers: { accept: 'application/json' } })
+  // No redirects for client documents; private addresses refused (services/net.ts).
+  const res = await safeFetch(url, { headers: { accept: 'application/json' } }, { maxRedirects: 0, timeoutMs: CIMD_TIMEOUT_MS })
   if (res.status !== 200) throw new Error(`status_${res.status}`)
   const reader = res.body!.getReader()
   const chunks: Uint8Array[] = []

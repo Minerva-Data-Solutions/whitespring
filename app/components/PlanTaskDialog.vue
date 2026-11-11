@@ -29,12 +29,13 @@ async function submit() {
   busy.value = true
   try {
     const start = fromZoned(form.date, parseHhmm(form.time), tz.value)
-    const res = await $fetch<{ hasOverlap: boolean }>('/api/v1/planned-blocks', { method: 'POST', body: {
+    const res = await $fetch<{ hasOverlap: boolean, overlapsBusy?: boolean }>('/api/v1/planned-blocks', { method: 'POST', body: {
       taskId: form.taskId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + form.duration * 60000).toISOString(),
       note: form.note || null, ...(form.userId ? { userId: form.userId } : {}),
     } })
     toasts.success(t('planning.plannedAt', { date: form.date, time: form.time }))
     if (res.hasOverlap) toasts.warning(t('planning.overlap'))
+    if (res.overlapsBusy) toasts.warning(t('planning.busyWarning'))
     target.value = null
     await refreshNuxtData()
   }

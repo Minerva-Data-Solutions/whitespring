@@ -4,6 +4,7 @@ import {
   budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, user, workAreas,
 } from '../database/schema'
 import type { PROJECT_STATUSES } from '../database/schema/work'
+import { queuePublishForProject } from './calendar-sync/publish'
 import { requireInternalUser, type Actor } from './access/actor'
 import { projectVisible, visibleAreaIds } from './access/scope'
 import { audit } from './audit'
@@ -170,6 +171,8 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       const [p] = await tx.update(projects).set({ ...patch, version: sql`${projects.version} + 1`, updatedAt: new Date() })
         .where(and(eq(projects.id, id), eq(projects.version, version))).returning()
       if (!p) fail(409, 'stale', { current })
+      // Published blocks carry the project name (calendari-real 02).
+      if (patch.name && patch.name !== current.name) await queuePublishForProject(tx, id)
       return p!
     }
     catch (err) {

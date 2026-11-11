@@ -20,6 +20,8 @@ await pool.end()
 
 process.env.DATABASE_URL = url.toString()
 process.env.FILES_DIR = '.data/e2e-files' // same volume as the e2e server (playwright.config.ts)
+// Same throwaway key as the e2e server: calendar credentials in the fixture are encrypted with it.
+process.env.CALENDAR_ENCRYPTION_KEY = 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA='
 const { closeDb } = await import('../server/database')
 const { loadActor } = await import('../server/services/access/actor')
 const { createArea } = await import('../server/services/areas')
@@ -105,6 +107,23 @@ await ask('Teclat: preguntar al client (mòbil)')
 const thread = await createThread(adm, { with: bot.agent.id, title: 'Textos de la portada', resource: { type: 'project', id: web.id }, body: 'Pots preparar la pregunta per al client?' })
 await postMessage(agent, thread.id, { body: 'Aquí la tens, **revisa-la** abans d\'aprovar-la.', proposalId: proposal.id })
 await getDb().insert(oauthGrants).values({ userId: adm.userId, clientId: 'https://claude.ai/oauth/claude-code-client-metadata', clientName: 'Claude Code', scope: 'read', redirectUri: 'http://127.0.0.1:53682/callback' })
+
+// v0.8.0 calendari-real: the admin has a CalDAV calendar connected (fictitious server, never contacted: the sync worker
+// is off in e2e) with busy time today around now and a tentative slot tomorrow; the member has none.
+const { encryptSecret } = await import('../server/services/calendar-sync/crypto')
+const { calendarBusy, calendarConnections } = await import('../server/database/schema')
+const secret = encryptSecret('e2e-app-password')
+const home = 'https://caldav.example.test/123/calendars/'
+const [conn] = await getDb().insert(calendarConnections).values({
+  userId: adm.userId, provider: 'caldav', serverUrl: 'https://caldav.example.test', username: 'admin@e2e.test', secretEnc: secret.value, secretKeyId: secret.keyId,
+  calendarId: `${home}whitespring-1/`, calendars: [{ url: `${home}home/`, name: 'Casa' }, { url: `${home}work/`, name: 'Feina' }, { url: `${home}whitespring-1/`, name: 'Whitespring' }],
+  status: 'ok', lastSyncedAt: new Date(),
+}).returning({ id: calendarConnections.id })
+const nowMs = Date.now()
+await getDb().insert(calendarBusy).values([
+  { connectionId: conn!.id, startsAt: new Date(nowMs - 3600_000), endsAt: new Date(nowMs + 3 * 3600_000), tentative: false },
+  { connectionId: conn!.id, startsAt: new Date(nowMs + 24 * 3600_000), endsAt: new Date(nowMs + 25 * 3600_000), tentative: true },
+])
 
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 

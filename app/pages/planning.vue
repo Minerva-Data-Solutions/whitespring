@@ -15,7 +15,9 @@ const { data: users } = await useFetch('/api/v1/users')
 const { data: blocks, refresh: refreshBlocks } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 interface Load { people: { userId: string, userName: string, days: { date: string, minutes: number }[] }[] }
 const { data: load, refresh: refreshLoad } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
-const refresh = () => Promise.all([refreshBlocks(), refreshLoad()])
+// Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
+const { data: calendarBusy, refresh: refreshBusy } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
+const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy()])
 const shownLoad = computed(() => load.value?.people.find(p => p.userId === (who.value || me.value?.id)))
 const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date)?.minutes ?? 0
 const hours = (min: number) => (min ? formatDuration(min * 60) : '—')
@@ -29,6 +31,16 @@ const placed = computed(() => (blocks.value ?? []).map((b) => {
   const overlap = (blocks.value ?? []).some(o => o.id !== b.id && o.userId === b.userId && o.startsAt < b.endsAt && o.endsAt > b.startsAt)
   return { ...b, day: days.value.indexOf(s.date), start: s.minutes, end: endMin, overlap }
 }).filter(b => b.day >= 0))
+
+/** Busy intervals cut per day column. */
+const busyPlaced = computed(() => (calendarBusy.value ?? []).flatMap((b, i) => days.value.map((d, day) => {
+  const s = toZoned(b.startsAt, tz.value)
+  const e = toZoned(b.endsAt, tz.value)
+  if (s.date > d || e.date < d || (e.date === d && e.minutes === 0)) return null
+  const start = s.date === d ? s.minutes : 0
+  const end = e.date === d ? e.minutes : 1440
+  return end > start ? { key: `${i}-${day}`, day, start, end, tentative: b.tentative } : null
+}).filter(x => x !== null)))
 
 // ---- drag / resize (pointer). Everything is also possible through the form.
 const grid = ref<HTMLElement>()
@@ -140,6 +152,7 @@ async function save(target: { id?: string, version?: number }, body: Record<stri
       ? await $fetch<Block>(`/api/v1/planned-blocks/${target.id}`, { method: 'PATCH', body: { version: target.version, ...body } })
       : await $fetch<Block>('/api/v1/planned-blocks', { method: 'POST', body: { ...body, ...(who.value && who.value !== me.value?.id ? { userId: who.value } : {}) } })
     if (res.hasOverlap) toasts.warning(t('planning.overlap'))
+    if ((res as { overlapsBusy?: boolean }).overlapsBusy) toasts.warning(t('planning.busyWarning'))
   }
   catch (e) { toasts.error(e) }
   await refresh()
@@ -206,6 +219,14 @@ async function remove() {
               </div>
               <div ref="grid" class="grid grid-cols-7 relative" @pointermove="onMove">
                 <div v-for="d in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" @click="onGridClick($event, d)" />
+                <!-- Busy time from the connected calendar: drawn under the blocks, not interactive, text says it (not only colour). -->
+                <div
+                  v-for="b in busyPlaced" :key="b.key"
+                  class="absolute pointer-events-none rounded-sm border border-dashed border-base-content/40 bg-[repeating-linear-gradient(45deg,transparent_0,transparent_6px,color-mix(in_oklab,var(--color-base-content)_12%,transparent)_6px,color-mix(in_oklab,var(--color-base-content)_12%,transparent)_12px)] text-[10px] px-1 overflow-hidden"
+                  :style="{ top: `${b.start * PX}px`, height: `${Math.max((b.end - b.start) * PX, 8)}px`, left: `calc(${b.day} * 100% / 7 + 1px)`, width: 'calc(100% / 7 - 2px)' }"
+                >
+                  <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
+                </div>
                 <button
                   v-for="b in placed" :key="b.id" :data-block="b.id" type="button" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter"
                   class="absolute flex flex-col items-stretch justify-start rounded-md border-l-4 text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"

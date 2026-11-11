@@ -229,7 +229,10 @@
     "copyNextWeek": "A la setmana vinent",
     "copyWeekdays": "Als dies laborables que queden",
     "copyWeeks4": "Les 4 setmanes vinents",
-    "copy": "Copia"
+    "copy": "Copia",
+    "busy": "Ocupat",
+    "busyTentative": "Potser ocupat",
+    "busyWarning": "Aquest bloc cau sobre una franja ocupada del calendari connectat."
   },
   "time": {
     "title": "Temps",
@@ -316,7 +319,7 @@
       "akaunting": "Akaunting",
       "minervaly": "Minervaly",
       "not_available": "No disponible en aquesta versió. Les invitacions es lliuren amb un enllaç que copies.",
-      "export_only": "Només exportació i subscripció ICS. No hi ha sincronització amb cap calendari.",
+      "export_only": "Només exportació i subscripció ICS. Per connectar calendaris reals cal la variable CALENDAR_ENCRYPTION_KEY.",
       "not_configured": "No configurat.",
       "configured": "Configurat: les invitacions i els restabliments de contrasenya s'envien per correu.",
       "not_configured_email": "No configurat (variables SMTP_*). Les invitacions i els restabliments es lliuren amb un enllaç que copies.",
@@ -325,7 +328,9 @@
       "not_configured_antivirus": "No configurat (opcional, variable CLAMD_HOST). Els fitxers es comproven pel contingut però no s'analitzen: es marquen «no analitzat».",
       "mcp_oauth": "Connexió d'assistents (OAuth per a MCP)",
       "configured_mcp_oauth": "Activat: Claude i Codex es poden connectar amb el compte de cada persona (Configuració → API). claude.ai necessita que la instal·lació sigui pública per HTTPS.",
-      "not_configured_mcp_oauth": "No activat (opcional, variable MCP_OAUTH=on). Els clients MCP es connecten amb un token ws_…."
+      "not_configured_mcp_oauth": "No activat (opcional, variable MCP_OAUTH=on). Els clients MCP es connecten amb un token ws_….",
+      "calendar_google_caldav": "Calendari real: cada persona pot connectar Google Calendar o iCloud/CalDAV a Configuració → Calendari. També hi ha l'exportació i la subscripció ICS.",
+      "calendar_caldav": "Calendari real: cada persona pot connectar iCloud/CalDAV a Configuració → Calendari (Google no està configurat: variables GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET). També hi ha l'exportació i la subscripció ICS."
     },
     "csv": "Exportacions CSV",
     "api": "API",
@@ -414,7 +419,14 @@
     "thread_archived": "Aquesta conversa està arxivada.",
     "resource_not_visible": "Algú de la conversa no pot veure aquest recurs.",
     "invalid_week": "Aquesta setmana no existeix (format 2026-W46).",
-    "assistant_not_allowed": "Un assistent no pot aprovar, editar ni rebutjar propostes: fes-ho tu a Whitespring."
+    "assistant_not_allowed": "Un assistent no pot aprovar, editar ni rebutjar propostes: fes-ho tu a Whitespring.",
+    "calendar_unavailable": "La connexió amb calendaris no està activada en aquesta instal·lació.",
+    "calendar_already_connected": "Ja tens un calendari connectat. Desconnecta'l abans de connectar-ne un altre.",
+    "calendar_auth_failed": "No s'ha pogut accedir al calendari: revisa l'usuari i la contrasenya d'aplicació, o torna a connectar-lo.",
+    "caldav_unreachable": "No s'ha pogut contactar amb el servidor del calendari.",
+    "invalid_calendar_server": "Aquesta adreça de servidor no és vàlida (cal https i un servidor públic).",
+    "calendar_not_connected": "No tens cap calendari connectat.",
+    "calendar_provider_error": "El proveïdor del calendari ha respost amb un error. Torna-ho a provar d'aquí a una estona."
   },
   "landing": {
     "title": "Projectes, planificació i hores en un sol lloc",
@@ -756,7 +768,9 @@
       "request_reply": "Respostes de l'equip a les sol·licituds",
       "proposal_received": "Propostes d'agents per aprovar",
       "proposal_resolved": "Resultat de les propostes dels teus agents",
-      "agent_message": "Respostes dels agents a les converses"
+      "agent_message": "Respostes dels agents a les converses",
+      "calendar_reauth": "El calendari connectat demana tornar a connectar-lo",
+      "calendar_rejected_move": "Canvis del calendari que no s'han pogut aplicar"
     },
     "unread": "sense llegir",
     "version_approved": "El client ha aprovat «{title}»",
@@ -769,7 +783,9 @@
     "request_reply": "L'equip ha respost «{title}»",
     "proposal_received": "Proposta per aprovar: «{title}»",
     "proposal_resolved": "Ha acabat la proposta «{title}»",
-    "agent_message": "Missatge nou: {title}"
+    "agent_message": "Missatge nou: {title}",
+    "calendar_reauth": "Torna a connectar el calendari ({title})",
+    "calendar_rejected_move": "No s'ha pogut moure el bloc «{title}» des del calendari"
   },
   "palette": {
     "title": "Paleta d'ordres",
@@ -1160,5 +1176,38 @@
     "disconnect": "Desconnecta",
     "disconnected": "Desconnectat",
     "revoked": "Assistent desconnectat."
+  },
+  "calendar": {
+    "title": "El meu calendari",
+    "help": "Connecta el teu Google Calendar o iCloud: Whitespring en llegirà l'ocupació per planificar al voltant de les reunions, hi publicarà els teus blocs en un calendari «Whitespring» i, si els mous allà, també es mouran aquí.",
+    "unavailable": "Aquesta instal·lació no té activada la connexió amb calendaris. Ho pot fer l'administració (variable CALENDAR_ENCRYPTION_KEY).",
+    "connectGoogle": "Connecta Google Calendar",
+    "connectCaldav": "Connecta iCloud o CalDAV",
+    "connect": "Connecta",
+    "caldavHelp": "Per a iCloud fes servir el teu Apple ID i una contrasenya d'aplicació (appleid.apple.com → Inici de sessió i seguretat → Contrasenyes d'aplicació). Mai la contrasenya principal.",
+    "server": "Servidor",
+    "serverHelp": "Buit = iCloud. Per a un altre servidor CalDAV, la seva adreça https.",
+    "username": "Usuari",
+    "appPassword": "Contrasenya d'aplicació",
+    "privacy": "Dels teus calendaris, Whitespring només guarda les franges ocupades, sense títols ni detalls. Les credencials es guarden xifrades i les pots desconnectar quan vulguis.",
+    "status": {
+      "ok": "Connectat",
+      "syncing": "Sincronitzant",
+      "reauth": "Cal tornar a connectar-lo",
+      "error": "Error de sincronització"
+    },
+    "lastSync": "Darrera sincronització",
+    "never": "encara no",
+    "target": "Calendari on es publiquen els blocs",
+    "chooseTarget": "Tria un calendari",
+    "busyFrom": "Calendaris que compten com a ocupats",
+    "disconnect": "Desconnecta",
+    "connected": "Calendari connectat.",
+    "disconnected": "Calendari desconnectat.",
+    "connections": "Calendaris connectats",
+    "connectionsHelp": "Qui té el calendari connectat i si funciona. No es veuen ni credencials ni esdeveniments.",
+    "noConnections": "Ningú no ha connectat cap calendari.",
+    "syncNow": "Sincronitza ara",
+    "syncQueued": "Sincronització en marxa."
   }
 }

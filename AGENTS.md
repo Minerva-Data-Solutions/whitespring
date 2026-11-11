@@ -79,6 +79,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | `@playwright/test` 1.65.0 (Apache-2.0) + `@axe-core/playwright` 4.14.0 (MPL-2.0), només proves (`e2e/`, `bun run test:e2e`) | INICIAL ([us-diari 05](product/plans/us-diari/decisions/05-auditoria-d-accessibilitat.md)) |
 | `markdown-it` 15.0.3 per al Markdown del portal (HTML cru i imatges desactivats) | INICIAL (spec `economia-i-portal`, OR-6) |
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
+| `tsdav` 2.5.0 (MIT) per a CalDAV (iCloud), amb el `fetch` protegit de `server/services/net.ts`; Google Calendar per REST propi, sense `googleapis` | INICIAL (spec `calendari-real`, OR-1) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
 
@@ -146,7 +147,7 @@ Totes apliquen excepte on diu el contrari. Si una regla xoca amb l'especificaci�
 
 ## Fora del MVP (no construir, ni taules buides)
 
-Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM, signatura electrònica, IA pròpia / xat IA (les converses amb agents externs sí, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, sincronització bidireccional de calendaris, Proton.
+Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM, signatura electrònica, IA pròpia / xat IA (les converses amb agents externs sí, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, Proton. (La sincronització bidireccional de calendaris hi entra a la v0.8.0 per a Google i iCloud/CalDAV: CONFIRMAT 2026-11-10.)
 
 ## Verificació
 

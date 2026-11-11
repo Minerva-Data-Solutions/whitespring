@@ -1,4 +1,5 @@
 import { notifyTaskAssigned } from './notifications'
+import { queuePublishForTask } from './calendar-sync/publish'
 import { and, asc, eq, ilike, inArray, lte, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { projects, tasks, user, workAreas } from '../database/schema'
@@ -108,6 +109,8 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
       .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
     if (!t) fail(409, 'stale', { current })
     if (patch.assigneeId && patch.assigneeId !== current.assigneeId) await notifyTaskAssigned(actor, t!)
+    // Published blocks carry the task title (calendari-real 02).
+    if (patch.title && patch.title !== current.title) await queuePublishForTask(db, id)
     return t!
   }
   catch (err) { return mapRelationError(err) }

@@ -24,6 +24,8 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations and password resets (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
 | `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time). On by default; safe with several replicas (idempotent). |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
+| `CALENDAR_ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Turns on real calendars: it encrypts each person's calendar credentials at rest. Keep it with your secrets (not in the database backup); losing or rotating it only means people reconnect. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Your own Google Cloud OAuth client (web application) for Google Calendar; authorised redirect URI `APP_URL/calendar/google/callback`. Without them only iCloud/CalDAV is offered. See *Optional real calendars*. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
@@ -82,6 +84,38 @@ With `CLAMD_HOST` set the policy is **fail-closed**: if clamd does not answer in
 Integrations shows whether the antivirus is configured. ClamAV is GPL-2.0 and runs as its own program in its own
 container; Whitespring only streams bytes to it over the internal network.
 
+## Optional real calendars (Google Calendar, iCloud / CalDAV)
+
+Off by default. Each person connects their own calendar under Settings → Calendar: Whitespring reads their busy time
+(intervals only, never titles), publishes their planned blocks to a calendar of its own called "Whitespring", and
+follows moves and deletions made there. Due dates and time entries never change.
+
+1. **Encryption key (required for any calendar).** `openssl rand -base64 32` → `CALENDAR_ENCRYPTION_KEY` on `app`. It
+   encrypts each person's refresh token or app password (AES-256-GCM). Keep it with your other secrets, **not** with
+   the database backup: a database copy alone does not reveal any credential. Losing or changing the key only means
+   people reconnect their calendar; no Whitespring data is lost.
+2. **iCloud / CalDAV** works as soon as the key is set. People use an **app-specific password**
+   (appleid.apple.com → Sign-In and Security → App-Specific Passwords; needs two-factor authentication), never their
+   Apple ID password. Changing the Apple ID password revokes app passwords: the person reconnects. Other CalDAV servers
+   (Fastmail, Nextcloud…) work with their https address. Servers inside your network are refused on purpose.
+3. **Google Calendar** needs an OAuth client of your own:
+   - Google Cloud console → create a project → *APIs & Services* → enable **Google Calendar API**.
+   - *OAuth consent screen*: app name, support email; scopes `…/auth/calendar.app.created` and
+     `…/auth/calendar.freebusy` (Whitespring only creates and writes its own calendar, and reads free/busy).
+   - *Credentials* → *Create credentials* → *OAuth client ID* → *Web application*; authorised redirect URI
+     `https://<your APP_URL>/calendar/google/callback`.
+   - Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on `app` and redeploy.
+   - **Publishing status matters.** In *Testing*, refresh tokens expire after 7 days (people must reconnect every
+     week). *In production* without Google's verification, people see an "unverified app" warning and at most 100
+     users can connect. A Google Workspace organisation can set the app to *Internal* (no warning, no limit, only
+     its own users). Verification by Google is the operator's decision and process.
+4. **Instant updates from Google** need a public HTTPS `APP_URL` (Google calls `APP_URL/calendar/google/notify`).
+   Without it, or if a notice is lost, Whitespring still checks Google every 15 minutes; CalDAV every 5 minutes. The
+   sync worker runs in the app (`WHITESPRING_SCHEDULER=off` stops it).
+
+Outbound connections: only to the calendar providers people connect (and to Google's OAuth endpoints). Nothing is
+contacted for people without a calendar.
+
 ## Optional OAuth for MCP clients
 
 Off by default. With `MCP_OAUTH=on`, Whitespring publishes the OAuth metadata MCP clients look for
@@ -100,6 +134,12 @@ authorization server at `/oauth/*`:
 Claude Code and Codex work with any install reachable from the computer running them (the callback is local).
 **claude.ai and Claude Desktop need a public HTTPS install**: their servers call the authorization and MCP endpoints
 from the internet. Turning `MCP_OAUTH` off stops every OAuth token at the next request; `ws_…` tokens keep working.
+
+## Upgrading to v0.8.0
+
+Nothing manual: `migrate` applies migration 0023 (calendar connections, links, busy time, sync queue) before `app`
+starts; existing data does not change. Real calendars stay off until you set `CALENDAR_ENCRYPTION_KEY` (and, for
+Google, your OAuth client): see *Optional real calendars*. The ICS export and subscription keep working as before.
 
 ## Upgrading to v0.7.0
 
@@ -190,6 +230,9 @@ a schedule and retention. Dokploy runs `pg_dump -Fc` inside the container.
 ```bash
 docker compose exec -T db pg_dump -Fc -U whitespring whitespring > whitespring-$(date +%F).dump
 ```
+
+**Calendar key:** if real calendars are on, keep `CALENDAR_ENCRYPTION_KEY` with your secrets (not in the dump). A
+restore with the same key keeps people's calendars connected; with another key they reconnect.
 
 **Files:** Dokploy *Volume Backups* on `app_files` (named volume), or:
 

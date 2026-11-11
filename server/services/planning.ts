@@ -8,6 +8,8 @@ import { taskLabels, visibleTaskIds } from './access/scope'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
+import { overlapsBusy } from './calendar-sync/busy'
+import { queuePublish, queueUnpublish } from './calendar-sync/publish'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
 
 /** Block projection for an actor; task/project names are redacted when the actor can no longer see the task. */
@@ -46,7 +48,7 @@ async function overlapsOf(db: DbOrTx, actor: Actor, b: { id: string, userId: str
 
 async function view(db: DbOrTx, actor: Actor, id: string) {
   const [b] = await withTask(db, actor).where(eq(plannedBlocks.id, id))
-  return { ...b!, ...(await overlapsOf(db, actor, b!)) }
+  return { ...b!, ...(await overlapsOf(db, actor, b!)), overlapsBusy: await overlapsBusy(b!.userId, b!.startsAt, b!.endsAt) }
 }
 
 function assertRange(startsAt: Date, endsAt: Date) {
@@ -68,6 +70,7 @@ export async function createBlock(actor: Actor, input: BlockInput) {
   const [b] = await db.insert(plannedBlocks).values({
     userId, taskId: input.taskId, startsAt: input.startsAt, endsAt: input.endsAt, note: input.note ?? null, displayTz: timezone,
   }).returning({ id: plannedBlocks.id })
+  await queuePublish(db, [b!.id]) // the person's connected calendar (calendari-real)
   return view(db, actor, b!.id)
 }
 
@@ -87,12 +90,16 @@ export async function updateBlock(actor: Actor, id: string, version: number, pat
   const [b] = await db.update(plannedBlocks).set({ ...patch, version: sql`${plannedBlocks.version} + 1`, updatedAt: new Date() })
     .where(and(eq(plannedBlocks.id, id), eq(plannedBlocks.version, version))).returning({ id: plannedBlocks.id })
   if (!b) fail(409, 'stale')
+  // Another person: the event leaves the old calendar and goes to the new one.
+  if (patch.userId && patch.userId !== current.userId) await queueUnpublish(db, id)
+  await queuePublish(db, [id])
   return view(db, actor, id)
 }
 
 export async function deleteBlock(actor: Actor, id: string) {
   const db = getDb()
   await requireBlock(actor, id, db)
+  await queueUnpublish(db, id)
   await db.delete(plannedBlocks).where(eq(plannedBlocks.id, id))
 }
 
@@ -117,6 +124,7 @@ export async function copyBlock(actor: Actor, id: string, days: number[], key?: 
     })).returning({ id: plannedBlocks.id })
     return rows.map(r => r.id)
   })
+  await queuePublish(db, ids)
   return Promise.all(ids.map(b => view(db, actor, b)))
 }
 

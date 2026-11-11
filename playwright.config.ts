@@ -29,6 +29,8 @@ export default defineConfig({
     { name: 'keyboard-client', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.4' } } },
     { name: 'keyboard-agents', testMatch: /keyboard-agents\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.6' } } },
     { name: 'keyboard-agents-mobile', testMatch: /keyboard-agents\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.7' } } },
+    { name: 'keyboard-calendar', testMatch: /keyboard-calendar\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.8' } } },
+    { name: 'keyboard-calendar-mobile', testMatch: /keyboard-calendar\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.9' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: {
@@ -41,6 +43,8 @@ export default defineConfig({
       BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
       // OAuth on for the consent page; the suite never asks for a real client document (no outbound request).
       MCP_OAUTH: 'on',
+      // Calendar integration on (CalDAV only, no Google client); the fixture's credentials use this throwaway key.
+      CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
     },
   },
 })

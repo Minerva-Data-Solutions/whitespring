@@ -122,6 +122,32 @@ Decisions d'implementació de la v0.7.0 (INICIAL, preses en construir-la; ajusta
 
 Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): les converses amb agents externs entren al producte, sense IA pròpia; el xat general entre persones continua fora.
 
+## Calendari real (mapa [calendari-real](../product/plans/calendari-real/map.md), v0.8.0)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Capacitats de Google Calendar i CalDAV](../product/plans/calendari-real/decisions/01-capacitats-de-google-calendar-i-caldav.md) | Recerca | client OAuth propi per instal·lació; contrasenyes d'aplicació a iCloud; sense push a iCloud; `tsdav` sí, `ical.js`/`dav` no (MPL) |
+| [Dades i privacitat del calendari](../product/plans/calendari-real/decisions/02-dades-i-privacitat-del-calendari.md) | CONFIRMAT | blocs publicats com «Tasca · Projecte» + enllaç; dels esdeveniments aliens només l'interval ocupat; l'ocupació la veu qui pot planificar la persona |
+| [Model de sincronització](../product/plans/calendari-real/decisions/03-model-de-sincronitzacio.md) | CONFIRMAT | avisos de Google + consulta cada 5 min a iCloud; guanya el darrer canvi; esborrar l'esdeveniment esborra el bloc; provisionals = ocupats |
+| [Connexió, credencials i publicació](../product/plans/calendari-real/decisions/04-connexio-credencials-i-publicacio.md) | CONFIRMAT | client de Google per variables d'entorn; es publiquen tots els blocs de la persona; l'admin només veu qui i l'estat |
+
+Decisions d'implementació de la v0.8.0 (INICIAL, preses en construir-la; ajustables):
+
+| Decisió | Gist |
+|---|---|
+| Tornada de Google | `APP_URL/calendar/google/callback`, fora de `/api/v1`; `state` xifrat amb la clau del calendari, lligat a la persona, de 10 min, amb el verificador PKCE a dins |
+| Connexions | Reconnectar el mateix proveïdor la substitueix; un altre proveïdor demana desconnectar abans (`calendar_already_connected`); desactivar una persona la desconnecta sense cridar Google |
+| Ocupació | Google: `freeBusy` del calendari principal; CalDAV: consulta per interval amb expansió de recurrències i un lector d'ICS mínim propi; finestra de −2 a +8 setmanes, substituïda sencera a cada lectura; consulta cada 15 min (Google, fins que hi hagi avisos) i cada 5 min (CalDAV) |
+| Cua de sincronització | `calendar_jobs` reclamades amb `SKIP LOCKED` i una connexió cada cop (bloqueig consultiu); reintents amb espera creixent fins a 8 intents; un error d'autenticació passa a «cal reconnectar», avisa una vegada i no es reintenta; el treballador corre cada 30 s (`server/plugins/calendar.ts`) |
+| Publicació | Cada creació, moviment, còpia o esborrat de bloc, i cada canvi de nom de la tasca o del projecte, posa a la cua la feina d'escriure l'esdeveniment; id de Google = UUID del bloc sense guions, CalDAV a `block-<uuid>.ics` amb UID `block-<uuid>@whitespring`, en UTC, sense recordatoris; publicació inicial dels blocs que acaben a partir d'avui; desconnectar esborra el calendari «Whitespring» de Google o la col·lecció CalDAV que vam crear (si en va triar una, només els nostres esdeveniments) |
+| Canvis des del calendari | Google: canvis per `syncToken` (un 410 torna a llegir-ho tot); CalDAV: llistat sencer del calendari «Whitespring» comparat per etag (és petit), així un objecte desaparegut és un esborrat; només inici, final i esborrat; un etag igual al publicat és el nostre propi canvi; un esdeveniment de tot el dia, recurrent o de més de 24 h es torna a escriure com el bloc i s'avisa (`calendar_rejected_move`); el títol editat al calendari es torna a escriure |
+| Conflictes | Si el bloc té canvis locals sense publicar (`version` > publicada) i l'esdeveniment també ha canviat, guanya el més recent (`updated` del proveïdor contra `updated_at` del bloc), auditat com `calendar.conflict` |
+| Avisos de Google | Canal `events.watch` per connexió quan `APP_URL` és https públic, renovat quan li queda menys d'un dia; ruta pública `/calendar/google/notify` que compara el hash del token del canal i només posa a la cua una lectura; respon sempre 200; consulta de seguretat cada 15 min |
+| Eines d'assistència | Planificar la setmana no posa blocs sobre l'ocupació (que no compta per al màxim de 8 h de feina); un bloc d'ara sobre una reunió no és «planificat ara» |
+| CalDAV | `tsdav` amb el `fetch` protegit (`server/services/net.ts`, compartit amb OAuth); si el servidor no deixa crear el calendari «Whitespring», la persona en tria un; per defecte, compten com a ocupats tots els calendaris excepte el dels blocs |
+
+Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidireccional de calendaris entra per a Google Calendar i iCloud/CalDAV, connectats per cada persona.
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

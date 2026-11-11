@@ -9,6 +9,7 @@ import type { Actor } from '../access/actor'
 import { visibleProjectIds } from '../access/scope'
 import { fail } from '../errors'
 import { getSettings } from '../settings'
+import { overlapsBusy } from '../calendar-sync/busy'
 import { PRIORITY_RANK, targetPerson } from './common'
 
 type Reason = 'planned_now' | 'in_progress' | 'planned_today' | 'overdue' | 'due_soon' | 'high_priority'
@@ -27,7 +28,9 @@ export async function nextTask(actor: Actor, q: { userId?: string }, now = new D
     .where(and(sql`${tasks.projectId} in (${visibleProjectIds(actor)})`, eq(tasks.assigneeId, userId), inArray(tasks.status, ['pending', 'ready', 'in_progress', 'blocked', 'in_review'])))
   const blocks = await db.select({ taskId: plannedBlocks.taskId, startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt }).from(plannedBlocks)
     .where(and(eq(plannedBlocks.userId, userId), lt(plannedBlocks.startsAt, endOfDay), gt(plannedBlocks.endsAt, now)))
-  const nowIds = new Set(blocks.filter(b => b.startsAt <= now).map(b => b.taskId))
+  // A block planned right now on top of a meeting (busy time of the connected calendar) is not "planned now".
+  const inMeeting = await overlapsBusy(userId, now, new Date(now.getTime() + 1000))
+  const nowIds = new Set(inMeeting ? [] : blocks.filter(b => b.startsAt <= now).map(b => b.taskId))
   const todayStart = new Map<string, number>()
   for (const b of blocks) if (!todayStart.has(b.taskId) || b.startsAt.getTime() < todayStart.get(b.taskId)!) todayStart.set(b.taskId, b.startsAt.getTime())
   const soon = addDays(today, 3)

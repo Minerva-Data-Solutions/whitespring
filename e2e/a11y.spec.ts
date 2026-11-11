@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string }
 type Role = 'admin' | 'member' | 'client' | null
-interface View { name: string, role: Role, path: string, tab?: string, open?: string, mock?: Record<string, unknown> }
+interface View { name: string, role: Role, path: string, tab?: string, open?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
 
 // OAuth consent with a valid request: the page's data call is answered by the test (no client document is fetched),
 // so the view is reached by client-side navigation from another page.
@@ -42,6 +42,10 @@ const VIEWS: View[] = [
   { name: 'conversation-proposal', role: 'admin', path: `/conversations/${state.threadId}`, open: 'summary:Proposta' },
   { name: 'oauth-consent', role: 'admin', path: `/oauth/consent?${CONSENT_QS}`, mock: { clientName: 'Claude Code', clientId: 'https://claude.ai/oauth/claude-code-client-metadata', clientHost: 'claude.ai', redirectHost: '127.0.0.1:53682', loopback: true, requestedScope: 'write' } },
   { name: 'oauth-consent-invalid', role: 'admin', path: '/oauth/consent?client_id=http%3A%2F%2Fnot-https.example%2Fmeta' },
+  { name: 'calendar-connected', role: 'admin', path: '/settings?tab=calendar' },
+  { name: 'calendar-disconnected', role: 'member', path: '/settings?tab=calendar' },
+  { name: 'calendar-caldav-form', role: 'member', path: '/settings?tab=calendar', open: 'Connecta iCloud o CalDAV' },
+  { name: 'calendar-reauth', role: 'admin', path: '/settings?tab=calendar', mockFetch: { url: '**/api/v1/me/calendar', json: { available: { google: false, caldav: true }, connection: { provider: 'caldav', serverUrl: 'https://caldav.example.test', username: 'admin@e2e.test', calendarId: null, calendarReady: false, calendars: [{ url: 'https://caldav.example.test/h/a/', name: 'Casa' }], busyCalendars: null, status: 'reauth', lastErrorCode: 'calendar_auth_failed', lastSyncedAt: null, createdAt: '2026-11-11T08:00:00.000Z' } } } },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
@@ -67,7 +71,15 @@ for (const v of VIEWS) {
   test.describe(() => {
     if (v.role) test.use({ storageState: `e2e/.state/${v.role}.json` })
     test(v.name, async ({ page }) => {
-      if (v.mock) {
+      if (v.mockFetch) {
+        // A state the fixture cannot hold at the same time (e.g. "reconnect"): answered by the test, reached client-side.
+        await page.route(v.mockFetch.url, r => r.fulfill({ json: v.mockFetch!.json }))
+        await page.goto('/today')
+        await page.waitForLoadState('networkidle')
+        await page.evaluate(p => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(p), v.path)
+        await page.getByRole('heading', { name: 'El meu calendari' }).waitFor()
+      }
+      else if (v.mock) {
         await page.route('**/oauth/request?**', r => r.fulfill({ json: v.mock }))
         await page.goto('/today')
         await page.waitForLoadState('networkidle')

@@ -1,6 +1,6 @@
 // Plan the week (agents-actius 04): suggested blocks for a person's open tasks, computed deterministically — earliest
 // due date first, then priority; around existing blocks; Monday to Friday 9:00–17:00 in the installation time zone;
-// at most 8 h planned per day; never in the past. It writes nothing: the agent (or person) creates the blocks it
+// at most 8 h planned per day; never in the past; never on the busy time of the person's connected calendar. It writes nothing: the agent (or person) creates the blocks it
 // keeps with POST /planned-blocks. Busy time of others' blocks is used, never named.
 import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '../../database'
@@ -9,6 +9,7 @@ import { addDays, fromZoned } from '../../../shared/utils/tz'
 import type { Actor } from '../access/actor'
 import { visibleProjectIds } from '../access/scope'
 import { fail } from '../errors'
+import { busyIntervals } from '../calendar-sync/busy'
 import { PRIORITY_RANK, targetPerson, weekRange } from './common'
 
 const DAY_START = 9 * 60
@@ -46,14 +47,16 @@ export async function planWeek(actor: Actor, q: { userId?: string, week?: string
     || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
 
   // Working days of the week with their free intervals and remaining capacity.
-  const busy: Interval[] = existing.map(b => ({ start: b.startsAt.getTime(), end: b.endsAt.getTime() }))
+  // Busy time of the person's connected calendar (meetings) is taken too, without counting toward the 8 h of planned work.
+  const meetings: Interval[] = (await busyIntervals(userId, w.from, w.to)).map(b => ({ start: b.startsAt.getTime(), end: b.endsAt.getTime() }))
+  const busy: Interval[] = [...existing.map(b => ({ start: b.startsAt.getTime(), end: b.endsAt.getTime() })), ...meetings]
   const days = [0, 1, 2, 3, 4].map((i) => {
     const date = addDays(w.monday, i)
     const start = fromZoned(date, DAY_START, w.timezone).getTime()
     const end = fromZoned(date, DAY_END, w.timezone).getTime()
     const dayFrom = fromZoned(date, 0, w.timezone).getTime()
     const dayTo = fromZoned(addDays(date, 1), 0, w.timezone).getTime()
-    const planned = busy.reduce((a, b) => a + Math.max(0, Math.min(b.end, dayTo) - Math.max(b.start, dayFrom)), 0) / 60_000
+    const planned = busy.filter(b => !meetings.includes(b)).reduce((a, b) => a + Math.max(0, Math.min(b.end, dayTo) - Math.max(b.start, dayFrom)), 0) / 60_000
     return { date, start, end, cap: Math.max(0, DAY_CAP - planned) }
   })
   const nowMs = Math.ceil(now.getTime() / (STEP * 60_000)) * STEP * 60_000

@@ -11,6 +11,9 @@ const tabs = computed(() => [
   'notifications', 'calendar', 'import', 'api', 'integrations',
 ])
 const tab = usePersistedRef('settings.tab', 'calendar')
+// Coming back from a provider (e.g. Google): open the tab it points to.
+const qTab = useRoute().query.tab
+if (typeof qTab === 'string') tab.value = qTab
 watch(tab, v => { if (!tabs.value.includes(v)) tab.value = 'calendar' }, { immediate: true })
 
 const { data: areas, refresh: refreshAreas } = await useFetch('/api/v1/areas')
@@ -187,6 +190,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
           </tbody>
         </table>
       </div>
+      <CalendarConnections />
     </section>
 
     <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100 border border-base-300">
@@ -206,6 +210,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
     <CsvImport v-else-if="tab === 'import'" />
 
     <section v-else-if="tab === 'calendar'" class="flex flex-col gap-3">
+      <MyCalendar />
       <div class="card bg-base-100 border border-base-300">
         <div class="card-body p-4 gap-2">
           <h2 class="font-semibold">{{ t('settings.feedTitle') }}</h2>
