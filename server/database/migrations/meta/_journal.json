@@ -169,6 +169,13 @@
       "when": 1794388093896,
       "tag": "0023_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794417080624,
+      "tag": "0024_default_primary_color",
+      "breakpoints": true
     }
   ]
 }

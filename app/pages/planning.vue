@@ -207,7 +207,7 @@ async function remove() {
         <div class="min-w-[720px]">
           <div class="grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-xs font-medium">
             <div />
-            <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'font-bold underline decoration-primary decoration-2 underline-offset-4': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
+            <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'font-extrabold bg-base-content text-base-100': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
               <div>{{ dayLabel(d) }}</div>
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
@@ -222,15 +222,15 @@ async function remove() {
                 <!-- Busy time from the connected calendar: drawn under the blocks, not interactive, text says it (not only colour). -->
                 <div
                   v-for="b in busyPlaced" :key="b.key"
-                  class="absolute pointer-events-none rounded-sm border border-dashed border-base-content/40 bg-[repeating-linear-gradient(45deg,transparent_0,transparent_6px,color-mix(in_oklab,var(--color-base-content)_12%,transparent)_6px,color-mix(in_oklab,var(--color-base-content)_12%,transparent)_12px)] text-[10px] px-1 overflow-hidden"
+                  class="absolute pointer-events-none rounded-sm busy-hatch text-[10px] font-bold px-1 overflow-hidden"
                   :style="{ top: `${b.start * PX}px`, height: `${Math.max((b.end - b.start) * PX, 8)}px`, left: `calc(${b.day} * 100% / 7 + 1px)`, width: 'calc(100% / 7 - 2px)' }"
                 >
                   <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
                 </div>
                 <button
                   v-for="b in placed" :key="b.id" :data-block="b.id" type="button" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter"
-                  class="absolute flex flex-col items-stretch justify-start rounded-md border-l-4 text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab focus-visible:ring-2"
-                  :class="[toneOf(b.projectId), { 'ring-2 ring-warning': b.overlap, 'opacity-70': drag?.id === b.id }]"
+                  class="absolute flex flex-col items-stretch justify-start rounded-sm text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab"
+                  :class="[toneOf(b.projectId), { 'outline-3 outline-dashed outline-[var(--focus)]': b.overlap, 'opacity-70': drag?.id === b.id }]"
                   :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc(${view(b).day} * 100% / 7 + 2px)`, width: 'calc(100% / 7 - 6px)' }"
                   @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @keydown="onBlockKey($event, b)"
                 >

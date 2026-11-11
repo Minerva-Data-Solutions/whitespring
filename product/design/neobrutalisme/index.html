@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · proposta neobrutalista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+/* Calm neo-brutalism on the Minerva palette: hard structure (2 px graphite borders, solid offset shadows,
+   near-square corners, strong type hierarchy), warm neutrals, slate-indigo actions, coral only for signals. */
+:root {
+  --stone: #F2ECE0; --paper: #FBF8F2; --ink: #342F2B; --ink-2: #5E5650; --slate: #4D5575; --slate-ink: #FFFFFF;
+  --coral: #E56343; --coral-tint: #F7D3C6; --coral-ink: #8A2E17; --line: var(--ink);
+  --sage: #CFD8BE; --sky: #C9D4E6; --sand: #ECD8AF; --rose: #EDC6B8; --lilac: #D6D1EA;
+  --shadow: 4px 4px 0 var(--ink); --shadow-sm: 2px 2px 0 var(--ink); --shadow-lg: 6px 6px 0 var(--ink);
+  --r: 4px; --b: 2px solid var(--line); --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+}
+.dark {
+  --stone: #1C1917; --paper: #2B2622; --ink: #F2ECE0; --ink-2: #C9C0B5; --slate: #A9B1D6; --slate-ink: #1E1B19;
+  --coral: #F0805F; --coral-tint: #4A2A21; --coral-ink: #FFB49E; --line: #F2ECE0;
+  --sage: #3B4433; --sky: #313B4D; --sand: #4A3F28; --rose: #4D332B; --lilac: #3B3850;
+  --shadow: 4px 4px 0 rgba(242,236,224,.30); --shadow-sm: 2px 2px 0 rgba(242,236,224,.30); --shadow-lg: 6px 6px 0 rgba(242,236,224,.30);
+  /* Re-declared here: a custom property built from others is resolved where it is declared. */
+  --b: 2px solid var(--line); --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+}
+.dark .avatar { color: var(--ink); }
+* { box-sizing: border-box; }
+body { margin: 0; background: #DDD5C6; font-family: 'DM Sans', system-ui, sans-serif; color: #342F2B; }
+.page-note { max-width: 1440px; margin: 32px auto 8px; font-size: 14px; }
+.frame { width: 1440px; height: 900px; margin: 0 auto 48px; background: var(--stone); color: var(--ink); display: grid; grid-template-columns: 232px 1fr; border: var(--b); overflow: hidden; position: relative; }
+.frame.mobile { width: 390px; height: 844px; display: block; }
+h1, h2, h3 { margin: 0; letter-spacing: -0.02em; line-height: 1.1; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---- icons: one line set, 2 px stroke like the borders */
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.sm { width: 15px; height: 15px; }
+.ic.lg { width: 22px; height: 22px; }
+.nav a .lbl { display: flex; align-items: center; gap: 10px; }
+
+/* ---- sidebar */
+.side { border-right: var(--b); background: var(--paper); display: flex; flex-direction: column; padding: 20px 14px; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
+.mark { width: 30px; height: 30px; background: var(--slate); color: var(--slate-ink); border: var(--b); box-shadow: var(--shadow-sm); display: grid; place-items: center; font-weight: 800; border-radius: var(--r); }
+.nav a { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border: 2px solid transparent; border-radius: var(--r); color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+.nav a:hover { border-color: var(--line); }
+.nav a.on { background: var(--ink); color: var(--paper); font-weight: 700; }
+.nav .count { font-size: 12px; font-weight: 700; padding: 1px 7px; border: var(--b); border-radius: 99px; background: var(--coral-tint); color: var(--coral-ink); }
+.nav a.on .count { border-color: var(--paper); }
+.nav hr { border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 30%, transparent); margin: 10px 4px; }
+.side .me { margin-top: auto; border: var(--b); border-radius: var(--r); padding: 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; background: var(--stone); }
+.avatar { width: 30px; height: 30px; border-radius: 50%; border: var(--b); background: var(--sand); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #342F2B; }
+
+/* ---- top bar and timer */
+.main { display: grid; grid-template-rows: 64px 1fr; min-width: 0; }
+.top { border-bottom: var(--b); display: flex; align-items: center; gap: 14px; padding: 0 24px; background: var(--paper); }
+.timer { display: flex; align-items: center; gap: 12px; border: var(--b); border-radius: var(--r); padding: 6px 6px 6px 12px; background: var(--sage); box-shadow: var(--shadow-sm); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
+.timer b { font-size: 20px; font-weight: 800; }
+.timer small { font-size: 13px; color: var(--ink-2); }
+.top .spacer { flex: 1; }
+.search { border: var(--b); border-radius: var(--r); padding: 8px 12px; min-width: 300px; background: var(--stone); color: var(--ink-2); font-size: 14px; display: flex; justify-content: space-between; }
+kbd { font-family: inherit; font-size: 12px; font-weight: 700; border: var(--b); border-bottom-width: 3px; border-radius: 3px; padding: 0 5px; background: var(--paper); color: var(--ink); }
+.iconbtn { width: 38px; height: 38px; border: var(--b); border-radius: var(--r); background: var(--paper); display: grid; place-items: center; position: relative; box-shadow: var(--shadow-sm); }
+.iconbtn .badge { position: absolute; top: -8px; right: -8px; background: var(--coral); color: #342F2B; border: var(--b); border-radius: 99px; font-size: 11px; font-weight: 800; padding: 0 6px; }
+
+/* ---- shared */
+.content { padding: 28px 32px; overflow: hidden; display: flex; flex-direction: column; gap: 22px; }
+.head { display: flex; align-items: flex-end; gap: 16px; }
+.head h1 { font-size: 40px; font-weight: 800; }
+.head .sub { color: var(--ink-2); font-size: 15px; margin-top: 6px; }
+.head .actions { margin-left: auto; display: flex; gap: 10px; }
+.btn { font: inherit; font-weight: 700; font-size: 15px; border: var(--b); border-radius: var(--r); padding: 10px 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.dark .btn:hover { box-shadow: 3px 3px 0 rgba(242,236,224,.45); }
+.btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.btn.primary { background: var(--slate); color: var(--slate-ink); }
+.btn.ghost { box-shadow: none; background: transparent; }
+.btn.focus { outline: 3px solid var(--coral); outline-offset: 3px; }
+.card { background: var(--paper); border: var(--b); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; }
+.card h2 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.card h2 .tag { margin-left: auto; }
+.tag { font-size: 12px; font-weight: 700; border: var(--b); border-radius: 99px; padding: 2px 9px; background: var(--paper); white-space: nowrap; }
+.tag.signal { background: var(--coral-tint); color: var(--coral-ink); }
+.tag.ok { background: var(--sage); }
+.tag.info { background: var(--sky); }
+.tag.solid { background: var(--ink); color: var(--paper); }
+.muted { color: var(--ink-2); }
+.grid { display: grid; gap: 22px; }
+
+/* ---- Avui */
+.now { background: var(--sky); box-shadow: var(--shadow-lg); padding: 24px; display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: center; }
+.now .kicker { font-size: 13px; font-weight: 700; }
+.now h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; display: block; }
+.now .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.now .big { font-size: 46px; font-weight: 800; letter-spacing: -0.03em; text-align: right; }
+.list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 22%, transparent); font-size: 15px; }
+.list li:first-child { border-top: 0; }
+.list .when { margin-left: auto; font-weight: 700; font-size: 14px; }
+.check { width: 20px; height: 20px; border: var(--b); border-radius: 3px; background: var(--paper); flex: none; }
+.swatch { width: 12px; height: 12px; border: var(--b); border-radius: 2px; flex: none; }
+.daybar { display: grid; grid-template-columns: repeat(9, 1fr); border: var(--b); border-radius: var(--r); height: 46px; overflow: hidden; margin-top: 14px; position: relative; }
+.daybar span { border-right: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); }
+.seg { position: absolute; top: 6px; bottom: 6px; border: var(--b); border-radius: 3px; font-size: 11px; font-weight: 700; padding: 3px 4px; overflow: hidden; white-space: nowrap; }
+.busy { background: repeating-linear-gradient(45deg, transparent 0 6px, var(--hatch) 6px 12px); border-style: dashed; }
+.hours { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 6px; }
+
+/* ---- Planificació */
+.week { border: var(--b); border-radius: var(--r); background: var(--paper); box-shadow: var(--shadow); display: grid; grid-template-columns: 56px repeat(7, 1fr); grid-template-rows: auto 1fr; flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.week .dh { border-bottom: var(--b); padding: 10px; font-weight: 700; font-size: 14px; border-left: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); }
+.week .dh small { display: block; font-weight: 500; color: var(--ink-2); font-size: 12px; }
+.week .dh.today { background: var(--ink); color: var(--paper); }
+.week .dh.today small { color: var(--paper); opacity: .8; }
+.week .gutter { grid-row: 2; font-size: 11px; color: var(--ink-2); position: relative; }
+.week .col { grid-row: 2; border-left: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); position: relative; background: repeating-linear-gradient(to bottom, transparent 0 59px, color-mix(in oklab, var(--ink) 10%, transparent) 59px 60px); }
+.blk { position: absolute; left: 6px; right: 8px; border: var(--b); border-radius: var(--r); padding: 6px 8px; font-size: 12px; line-height: 1.25; box-shadow: var(--shadow-sm); overflow: hidden; }
+.blk b { display: block; font-size: 13px; }
+.blk::before { content: ''; position: absolute; left: 50%; bottom: 3px; width: 22px; height: 4px; margin-left: -11px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); opacity: .45; }
+.blk.short::before { display: none; }
+.blk.sel { outline: 3px solid var(--coral); outline-offset: 2px; }
+.blk.warn::after { content: '! Ocupat'; position: absolute; right: 4px; top: 4px; background: var(--coral-tint); color: var(--coral-ink); border: var(--b); border-radius: 99px; font-size: 10px; font-weight: 800; padding: 0 5px; }
+.bz { position: absolute; left: 3px; right: 3px; border: 2px dashed var(--ink); border-radius: 3px; font-size: 11px; font-weight: 700; padding: 3px 6px; color: var(--ink-2); background: repeating-linear-gradient(45deg, transparent 0 6px, var(--hatch) 6px 12px); }
+.nowline { position: absolute; left: 0; right: 0; border-top: 3px solid var(--coral); z-index: 2; }
+.nowline::before { content: ''; position: absolute; left: -6px; top: -7px; width: 11px; height: 11px; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
+.loadrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.seg-ctl { display: inline-flex; border: var(--b); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow-sm); }
+.seg-ctl button { font: inherit; font-weight: 700; font-size: 14px; padding: 8px 14px; border: 0; border-right: var(--b); background: var(--paper); color: var(--ink); }
+.seg-ctl button:last-child { border-right: 0; }
+.seg-ctl button.on { background: var(--ink); color: var(--paper); }
+.meter { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.meter .bar { width: 120px; height: 14px; border: var(--b); border-radius: 3px; background: var(--paper); overflow: hidden; }
+.meter .bar i { display: block; height: 100%; background: var(--slate); }
+
+/* ---- Proposta */
+.prop { display: grid; grid-template-columns: 1fr 340px; gap: 22px; min-height: 0; }
+.step { display: grid; grid-template-columns: 44px 1fr; gap: 14px; }
+.stepn { width: 44px; height: 44px; border: var(--b); border-radius: var(--r); display: grid; place-items: center; font-weight: 800; font-size: 18px; background: var(--paper); box-shadow: var(--shadow-sm); }
+.field { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; font-size: 14px; margin-top: 12px; }
+.field dt { font-weight: 700; color: var(--ink-2); font-size: 13px; padding-top: 2px; }
+.field dd { margin: 0; }
+.code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; background: var(--stone); border: var(--b); border-radius: 3px; padding: 2px 6px; }
+textarea { font: inherit; font-size: 15px; width: 100%; border: var(--b); border-radius: var(--r); padding: 10px 12px; background: var(--paper); color: var(--ink); resize: none; height: 84px; box-shadow: inset 2px 2px 0 color-mix(in oklab, var(--ink) 12%, transparent); }
+.diff { display: block; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.rail .card + .card { margin-top: 22px; }
+.who { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-size: 14px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 14px; margin-top: 12px; }
+.kv dt { color: var(--ink-2); font-weight: 600; }
+.kv dd { margin: 0; font-weight: 700; }
+.approve { width: 100%; justify-content: center; font-size: 17px; padding: 14px; }
+.note { font-size: 13px; color: var(--ink-2); margin-top: 10px; line-height: 1.45; }
+
+/* ---- Projectes */
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; }
+th { text-align: left; font-size: 12.5px; font-weight: 800; padding: 12px 14px; border-bottom: var(--b); background: var(--stone); }
+td { padding: 13px 14px; border-bottom: 2px dashed color-mix(in oklab, var(--ink) 18%, transparent); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+.tablecard { padding: 0; overflow: hidden; }
+.progress { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.progress .bar { width: 140px; height: 14px; border: var(--b); border-radius: 3px; overflow: hidden; background: var(--paper); position: relative; }
+.progress .bar i { display: block; height: 100%; background: var(--slate); }
+.progress .bar i.over { background: var(--coral); }
+.progress .bar .unknown { position: absolute; inset: 0; background: repeating-linear-gradient(45deg, transparent 0 5px, var(--hatch) 5px 10px); }
+.filters { display: flex; gap: 10px; align-items: center; }
+.select { border: var(--b); border-radius: var(--r); padding: 8px 12px; background: var(--paper); font-weight: 600; font-size: 14px; box-shadow: var(--shadow-sm); }
+
+/* ---- states sheet */
+.st { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.st small { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
+.fld input { font: inherit; font-weight: 500; font-size: 15px; border: var(--b); border-radius: var(--r); padding: 10px 12px; background: var(--paper); color: var(--ink); box-shadow: inset 2px 2px 0 color-mix(in oklab, var(--ink) 12%, transparent); }
+.fld input.focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+.fld.err input { border-width: 3px; border-style: dashed; }
+.fld em { font-style: normal; font-size: 13px; color: var(--coral-ink); display: flex; gap: 6px; align-items: center; }
+.tgl { width: 46px; height: 26px; border: var(--b); border-radius: 99px; background: var(--paper); position: relative; display: inline-block; }
+.tgl i { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; border: var(--b); background: var(--paper); }
+.tgl.on { background: var(--slate); }
+.tgl.on i { left: 22px; }
+.toast-x { border: var(--b); border-radius: var(--r); box-shadow: var(--shadow-sm); padding: 12px 14px; font-size: 14px; display: flex; gap: 8px; align-items: flex-start; background: var(--paper); }
+.toast-x.ok { background: var(--sage); }
+.toast-x.warn { background: var(--sand); }
+.toast-x.err { background: var(--coral-tint); color: var(--coral-ink); }
+.empty { border: 2px dashed var(--ink); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+
+/* ---- mobile */
+.mobile .mtop { height: 58px; border-bottom: var(--b); display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--paper); }
+.mobile .content { padding: 18px 16px; gap: 16px; }
+.mobile .head h1 { font-size: 30px; }
+.mobile .now { grid-template-columns: 1fr; padding: 18px; }
+.mobile .now h2 { font-size: 23px; }
+.mobile .now .big { text-align: left; font-size: 36px; }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; border-top: var(--b); background: var(--paper); display: grid; grid-template-columns: repeat(5, 1fr); }
+.tabbar a { display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink); text-decoration: none; border-right: 1px solid color-mix(in oklab, var(--ink) 18%, transparent); padding-top: 6px; }
+.tabbar a { gap: 2px; align-content: center; }
+.tabbar a.on { background: var(--ink); color: var(--paper); }
+.fab { position: absolute; right: 16px; bottom: 86px; width: 56px; height: 56px; border: var(--b); border-radius: var(--r); background: var(--slate); color: var(--slate-ink); font-size: 30px; font-weight: 800; box-shadow: var(--shadow); display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z"/></symbol>
+    <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-week" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-time" viewBox="0 0 24 24"><path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14V10"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-clients" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/></symbol>
+    <symbol id="i-projects" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/></symbol>
+    <symbol id="i-proposal" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ 1. Avui (escriptori, clar) ============ -->
+<section class="frame" id="avui">
+  <aside class="side">
+    <div class="brand"><span class="mark">W</span>Whitespring</div>
+    <nav class="nav">
+      <a class="on" href="#"><span class="lbl"><svg class="ic"><use href="#i-today"/></svg>Avui</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-tasks"/></svg>Tasques</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-week"/></svg>Planificació</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-time"/></svg>Temps</span></a>
+      <hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-clients"/></svg>Clients</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-projects"/></svg>Projectes</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-inbox"/></svg>Sol·licituds</span><span class="count">3</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-proposal"/></svg>Propostes</span><span class="count">2</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-chat"/></svg>Converses</span></a>
+      <hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-money"/></svg>Resum econòmic</span></a>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-settings"/></svg>Configuració</span></a>
+    </nav>
+    <div class="me"><span class="avatar">PG</span><div><b>Pol Guasch</b><div class="muted">Admin</div></div></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="timer"><span class="dot" aria-hidden="true"></span><div><b class="num">01:12:34</b><br><small>Maqueta de la portada · Web Acme</small></div><button class="btn"><svg class="ic sm"><use href="#i-pause"/></svg>Pausa</button></div>
+      <span class="spacer"></span>
+      <div class="search">Cerca tasques, projectes, clients… <kbd>⌘K</kbd></div>
+      <span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span>
+    </header>
+    <main class="content">
+      <div class="head">
+        <div><h1>Dimecres, 11 de novembre</h1><div class="sub">6 h planificades · 2 h 40 min registrades · 1 reunió al calendari</div></div>
+        <div class="actions"><button class="btn">Planifica <kbd>L</kbd></button><button class="btn primary">Comença una tasca <kbd>T</kbd></button></div>
+      </div>
+      <div class="card now">
+        <div>
+          <div class="kicker">Ara · fins a les 12:00</div>
+          <h2>Maqueta de la portada</h2>
+          <div class="meta"><span class="tag">Web Acme</span><span class="tag info">Planificat ara</span><span class="tag signal">Vença divendres</span></div>
+        </div>
+        <div><div class="big num">01:12</div><div class="muted" style="text-align:right">de 2 h planificades</div></div>
+        <div style="grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-top:10px">
+          <div style="flex:1;height:16px;border:var(--b);border-radius:3px;background:var(--paper);overflow:hidden" role="img" aria-label="60% del bloc"><i style="display:block;height:100%;width:60%;background:var(--ink)"></i></div>
+          <button class="btn"><svg class="ic sm"><use href="#i-swap"/></svg>Canvia de tasca</button>
+          <button class="btn"><svg class="ic sm"><use href="#i-pause"/></svg>Pausa</button>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns: 1.15fr 1fr 1fr;">
+        <section class="card">
+          <h2>El teu dia <span class="tag">Calendari connectat</span></h2>
+          <div class="daybar">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <div class="seg" style="left:0%;width:33%;background:var(--sky)">Maqueta</div>
+            <div class="seg busy" style="left:44%;width:12%" title="Ocupat 13:00–14:00">Ocup.</div>
+            <div class="seg" style="left:56%;width:22%;background:var(--sand)">Incidències</div>
+            <div class="seg" style="left:78%;width:22%;background:var(--sage)">Textos</div>
+          </div>
+          <div class="hours num"><span>9</span><span>11</span><span>13</span><span>15</span><span>17</span></div>
+          <ul class="list">
+            <li><span class="swatch" style="background:var(--sand)"></span>Incidències del mes<span class="when num">14:00</span></li>
+            <li><span class="swatch" style="background:var(--sage)"></span>Textos legals<span class="when num">16:00</span></li>
+          </ul>
+        </section>
+        <section class="card">
+          <h2>Propera tasca</h2>
+          <ul class="list">
+            <li><span class="check"></span><div><b>Revisar textos de portada</b><div class="muted" style="font-size:13px">Vençuda · prioritat alta</div></div><span class="tag signal">Vençuda</span></li>
+            <li><span class="check"></span><div><b>Incidències del mes</b><div class="muted" style="font-size:13px">Suport Acme</div></div><span class="when num">avui</span></li>
+            <li><span class="check"></span><div><b>Preparar la factura</b><div class="muted" style="font-size:13px">Web Acme</div></div><span class="when num">dv.</span></li>
+          </ul>
+        </section>
+        <section class="card">
+          <h2>Necessita una decisió <span class="tag signal">2</span></h2>
+          <ul class="list">
+            <li><span class="tag solid">Proposta</span><div><b>Publicar la setmana 46</b><div class="muted" style="font-size:13px">Redactor · Web Acme</div></div></li>
+            <li><span class="tag solid">Proposta</span><div><b>Activar el portal</b><div class="muted" style="font-size:13px">Ajudant · Suport Acme</div></div></li>
+            <li><span class="tag info">Sol·licitud</span><div><b>El formulari no envia</b><div class="muted" style="font-size:13px">Carla · Web Acme</div></div></li>
+          </ul>
+        </section>
+      </div>
+      <div class="grid" style="grid-template-columns: 2fr 1fr;">
+        <section class="card">
+          <h2>Aquesta setmana <span class="tag">19 h de 32 h planificades</span></h2>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:14px;align-items:end;height:96px">
+            <div><div style="height:70px;border:var(--b);border-radius:3px;background:var(--slate)"></div><div class="num" style="font-size:13px;font-weight:700;margin-top:6px">Dl · 6 h</div></div>
+            <div><div style="height:46px;border:var(--b);border-radius:3px;background:var(--slate)"></div><div class="num" style="font-size:13px;font-weight:700;margin-top:6px">Dt · 4 h</div></div>
+            <div><div style="height:82px;border:var(--b);border-radius:3px;background:var(--ink)"></div><div class="num" style="font-size:13px;font-weight:700;margin-top:6px">Dc · 7 h</div></div>
+            <div><div style="height:24px;border:var(--b);border-radius:3px;background:var(--slate)"></div><div class="num" style="font-size:13px;font-weight:700;margin-top:6px">Dj · 2 h</div></div>
+            <div><div style="height:4px;border:2px dashed var(--ink);border-radius:3px"></div><div class="num muted" style="font-size:13px;font-weight:700;margin-top:6px">Dv · —</div></div>
+          </div>
+        </section>
+        <section class="card" style="background:var(--lilac)">
+          <h2>Ajudant <span class="tag">agent</span></h2>
+          <p style="margin:10px 0 12px;font-size:15px">T'ha respost a «Textos de la portada» i hi ha adjuntat una proposta.</p>
+          <button class="btn">Obre la conversa</button>
+        </section>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ 2. Planificació ============ -->
+<section class="frame" id="planificacio">
+  <aside class="side">
+    <div class="brand"><span class="mark">W</span>Whitespring</div>
+    <nav class="nav">
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-today"/></svg>Avui</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-tasks"/></svg>Tasques</span></a><a class="on" href="#"><span class="lbl"><svg class="ic"><use href="#i-week"/></svg>Planificació</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-time"/></svg>Temps</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-clients"/></svg>Clients</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-projects"/></svg>Projectes</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-inbox"/></svg>Sol·licituds</span><span class="count">3</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-proposal"/></svg>Propostes</span><span class="count">2</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-chat"/></svg>Converses</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-money"/></svg>Resum econòmic</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-settings"/></svg>Configuració</span></a>
+    </nav>
+    <div class="me"><span class="avatar">PG</span><div><b>Pol Guasch</b><div class="muted">Admin</div></div></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="timer" style="background:var(--paper)"><div><b class="num" style="font-size:16px">Cap temporitzador en marxa</b></div><button class="btn"><svg class="ic sm"><use href="#i-play"/></svg>Reprèn</button></div>
+      <span class="spacer"></span>
+      <div class="search">Cerca tasques, projectes, clients… <kbd>⌘K</kbd></div>
+      <span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span>
+    </header>
+    <main class="content" style="gap:16px">
+      <div class="head">
+        <div><h1>Planificació</h1><div class="sub">Setmana 46 · 9–15 de novembre</div></div>
+        <div class="actions"><div class="seg-ctl"><button>‹</button><button class="on">Aquesta setmana</button><button>›</button></div><button class="btn">Pol Guasch ▾</button><button class="btn primary">Nou bloc</button></div>
+      </div>
+      <div class="loadrow">
+        <span class="meter">Dl <span class="bar"><i style="width:75%"></i></span> 6 h</span>
+        <span class="meter">Dt <span class="bar"><i style="width:50%"></i></span> 4 h</span>
+        <span class="meter">Dc <span class="bar"><i style="width:88%"></i></span> 7 h</span>
+        <span class="meter">Dj <span class="bar"><i style="width:25%"></i></span> 2 h</span>
+        <span class="meter">Dv <span class="bar"><i style="width:0%"></i></span> —</span>
+        <span class="tag" style="margin-left:auto">Les franges ratllades són ocupació del teu calendari</span>
+      </div>
+      <div class="week">
+        <div class="dh" style="border-left:0"></div>
+        <div class="dh">Dl 9<small>6 h</small></div><div class="dh">Dt 10<small>4 h</small></div><div class="dh today">Dc 11<small>7 h · avui</small></div><div class="dh">Dj 12<small>2 h</small></div><div class="dh">Dv 13<small>—</small></div><div class="dh">Ds 14<small>—</small></div><div class="dh">Dg 15<small>—</small></div>
+        <div class="gutter">
+          <div style="position:absolute;top:2px;right:6px">09</div><div style="position:absolute;top:62px;right:6px">10</div><div style="position:absolute;top:122px;right:6px">11</div><div style="position:absolute;top:182px;right:6px">12</div><div style="position:absolute;top:242px;right:6px">13</div><div style="position:absolute;top:302px;right:6px">14</div><div style="position:absolute;top:362px;right:6px">15</div><div style="position:absolute;top:422px;right:6px">16</div><div style="position:absolute;top:482px;right:6px">17</div><div style="position:absolute;top:542px;right:6px">18</div>
+        </div>
+        <div class="col">
+          <div class="blk" style="top:0;height:118px;background:var(--sky)"><b>Maqueta de la portada</b>Web Acme<br><span class="num">09:00–11:00</span></div>
+          <div class="bz" style="top:180px;height:60px">Ocupat 12:00–13:00</div>
+          <div class="blk" style="top:300px;height:178px;background:var(--sand)"><b>Incidències del mes</b>Suport Acme<br><span class="num">14:00–17:00</span></div>
+        </div>
+        <div class="col">
+          <div class="blk" style="top:60px;height:118px;background:var(--sage)"><b>Textos legals</b>Web Acme<br><span class="num">10:00–12:00</span></div>
+          <div class="blk" style="top:300px;height:118px;background:var(--lilac)"><b>Revisió accessibilitat</b>Intern<br><span class="num">14:00–16:00</span></div>
+        </div>
+        <div class="col" style="background-color: color-mix(in oklab, var(--slate) 6%, transparent)">
+          <div class="blk sel" style="top:0;height:178px;background:var(--sky)"><b>Maqueta de la portada</b>Web Acme<br><span class="num">09:00–12:00</span></div>
+          <div class="nowline" style="top:128px"></div>
+          <div class="bz" style="top:240px;height:60px">Ocupat 13:00–14:00</div>
+          <div class="blk warn short" style="top:270px;height:88px;left:30%;background:var(--rose);padding-top:22px"><b>Trucada client</b>Suport Acme<br><span class="num">13:30–15:00</span></div>
+          <div class="blk" style="top:368px;height:110px;background:var(--sand)"><b>Incidències</b>Suport Acme</div>
+        </div>
+        <div class="col">
+          <div class="bz" style="top:60px;height:90px">Potser ocupat 10:00–11:30</div>
+          <div class="blk" style="top:180px;height:118px;background:var(--sage)"><b>Textos legals</b>Web Acme</div>
+        </div>
+        <div class="col"></div><div class="col" style="background-color: color-mix(in oklab, var(--ink) 4%, transparent)"></div><div class="col" style="background-color: color-mix(in oklab, var(--ink) 4%, transparent)"></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ 3. Proposta ============ -->
+<section class="frame" id="proposta">
+  <aside class="side">
+    <div class="brand"><span class="mark">W</span>Whitespring</div>
+    <nav class="nav">
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-today"/></svg>Avui</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-tasks"/></svg>Tasques</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-week"/></svg>Planificació</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-time"/></svg>Temps</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-clients"/></svg>Clients</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-projects"/></svg>Projectes</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-inbox"/></svg>Sol·licituds</span><span class="count">3</span></a><a class="on" href="#"><span class="lbl"><svg class="ic"><use href="#i-proposal"/></svg>Propostes</span><span class="count">2</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-chat"/></svg>Converses</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-money"/></svg>Resum econòmic</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-settings"/></svg>Configuració</span></a>
+    </nav>
+    <div class="me"><span class="avatar">PG</span><div><b>Pol Guasch</b><div class="muted">Admin</div></div></div>
+  </aside>
+  <div class="main">
+    <header class="top"><a href="#" style="font-weight:700;color:var(--ink)">← Propostes</a><span class="spacer"></span><div class="search">Cerca tasques, projectes, clients… <kbd>⌘K</kbd></div><span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span></header>
+    <main class="content">
+      <div class="head">
+        <div><div style="display:flex;gap:8px;margin-bottom:10px"><span class="tag signal">Pendent · caduca en 6 dies</span><span class="tag">Permís: Publicació</span></div><h1>Publicar la setmana 46</h1><div class="sub">El que l'agent vol fer i surt fora: ho veurà el client.</div></div>
+      </div>
+      <div class="prop">
+        <div style="display:flex;flex-direction:column;gap:22px">
+          <section class="card">
+            <h2>Motiu</h2>
+            <p style="margin:10px 0 0;font-size:15px">Resum de la feina feta aquesta setmana, a partir de les tasques tancades i la nova versió de la maqueta.</p>
+          </section>
+          <section class="card">
+            <div class="step">
+              <span class="stepn">1</span>
+              <div>
+                <h2 style="font-size:18px">Editar l'esborrany de l'actualització</h2>
+                <div class="field"><dt>Ruta</dt><dd><span class="code">PATCH /api/v1/updates/1917…fa08c34</span></dd>
+                  <dt>Text</dt><dd><textarea class="focus-ring">Hem enllestit la maqueta de la portada i la revisió d'accessibilitat. La setmana que ve, textos legals.</textarea><span class="diff">✎ Pots retocar aquest text abans d'aprovar. Ho has canviat: queda registrat.</span></dd></div>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="step">
+              <span class="stepn">2</span>
+              <div>
+                <h2 style="font-size:18px">Publicar l'actualització al portal <span class="tag signal">Surt fora</span></h2>
+                <div class="field"><dt>Ruta</dt><dd><span class="code">POST /api/v1/updates/1917…/publish</span></dd><dt>Versió</dt><dd class="num">2</dd></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="rail">
+          <section class="card">
+            <h2>Qui ho proposa</h2>
+            <div class="who"><span class="avatar" style="background:var(--lilac)">R</span><div><b>Redactor</b> <span class="tag">agent</span><div class="muted" style="font-size:13px">fa 12 min · Web Acme</div></div></div>
+            <dl class="kv"><dt>Operacions</dt><dd>2, en ordre</dd><dt>S'executa com</dt><dd>Tu, en nom de l'agent</dd><dt>Si falla</dt><dd>S'atura al pas</dd></dl>
+          </section>
+          <section class="card" style="background:var(--stone)">
+            <button class="btn primary approve">Aprova i executa</button>
+            <div style="display:flex;gap:10px;margin-top:12px"><button class="btn" style="flex:1;justify-content:center">Desa el text</button><button class="btn ghost" style="flex:1;justify-content:center">Rebutja…</button></div>
+            <p class="note">Quedarà a l'auditoria amb tu i l'agent. Res es desfà sol: si un pas falla, els anteriors es mantenen.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ 4. Projectes (fosc) ============ -->
+<section class="frame dark" id="projectes">
+  <aside class="side">
+    <div class="brand"><span class="mark">W</span>Whitespring</div>
+    <nav class="nav">
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-today"/></svg>Avui</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-tasks"/></svg>Tasques</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-week"/></svg>Planificació</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-time"/></svg>Temps</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-clients"/></svg>Clients</span></a><a class="on" href="#"><span class="lbl"><svg class="ic"><use href="#i-projects"/></svg>Projectes</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-inbox"/></svg>Sol·licituds</span><span class="count">3</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-proposal"/></svg>Propostes</span><span class="count">2</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-chat"/></svg>Converses</span></a><hr>
+      <a href="#"><span class="lbl"><svg class="ic"><use href="#i-money"/></svg>Resum econòmic</span></a><a href="#"><span class="lbl"><svg class="ic"><use href="#i-settings"/></svg>Configuració</span></a>
+    </nav>
+    <div class="me"><span class="avatar">PG</span><div><b>Pol Guasch</b><div class="muted">Admin</div></div></div>
+  </aside>
+  <div class="main">
+    <header class="top"><div class="timer"><span class="dot"></span><div><b class="num">00:24:10</b><br><small>Incidències del mes · Suport Acme</small></div><button class="btn"><svg class="ic sm"><use href="#i-pause"/></svg>Pausa</button></div><span class="spacer"></span><div class="search">Cerca tasques, projectes, clients… <kbd>⌘K</kbd></div><span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span></header>
+    <main class="content">
+      <div class="head"><div><h1>Projectes</h1><div class="sub">8 actius · 2 en pausa</div></div><div class="actions"><button class="btn">Exporta CSV</button><button class="btn primary">Nou projecte</button></div></div>
+      <div class="filters"><span class="select">Estat: actius ▾</span><span class="select">Àrea: totes ▾</span><span class="select">Client: tots ▾</span><span class="tag" style="margin-left:auto">Desconegut ≠ zero: ratllat = sense pressupost</span></div>
+      <section class="card tablecard">
+        <table>
+          <thead><tr><th>Projecte</th><th>Client</th><th>Estat</th><th>Hores vs pressupost</th><th>Venciment</th><th>Responsable</th></tr></thead>
+          <tbody>
+            <tr><td><b>Web Acme</b></td><td>Acme Fictícia</td><td><span class="tag ok">Actiu</span></td><td><div class="progress"><span class="bar"><i style="width:62%"></i></span><span class="num">25 / 40 h</span></div></td><td class="num">11 des.</td><td>Mia</td></tr>
+            <tr><td><b>Suport Acme</b></td><td>Acme Fictícia</td><td><span class="tag ok">Actiu</span></td><td><div class="progress"><span class="bar"><i class="over" style="width:100%"></i></span><span class="num">31 / 28 h</span> <span class="tag signal">+11%</span></div></td><td class="num">—</td><td>Pol</td></tr>
+            <tr><td><b>Identitat Lumen</b></td><td>Lumen Studio</td><td><span class="tag info">Esborrany</span></td><td><div class="progress"><span class="bar"><span class="unknown"></span></span><span class="muted">Sense pressupost</span></div></td><td class="num">20 gen.</td><td>Mia</td></tr>
+            <tr><td><b>Intranet municipal</b></td><td>Ajuntament</td><td><span class="tag">En pausa</span></td><td><div class="progress"><span class="bar"><i style="width:18%"></i></span><span class="num">7 / 40 h</span></div></td><td class="num">3 mar.</td><td>Pol</td></tr>
+            <tr><td><b>Revisió accessibilitat</b></td><td class="muted">Intern</td><td><span class="tag ok">Actiu</span></td><td><div class="progress"><span class="bar"><i style="width:45%"></i></span><span class="num">9 / 20 h</span></div></td><td class="num">30 nov.</td><td>Pol</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</section>
+
+
+<!-- ============ 6. Estats dels components ============ -->
+<section class="frame sheet" id="estats" style="display:block;height:auto;padding:36px 40px 44px">
+  <h1 style="font-size:34px;font-weight:800">Components i estats</h1>
+  <p class="muted" style="margin:6px 0 26px">Tots els estats es distingeixen sense color: forma, text o icona. El focus és sempre el contorn coral de 3 px.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px">
+    <section class="card">
+      <h2>Botons</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;align-items:flex-start">
+        <div class="st"><button class="btn primary">Desa</button><small>principal</small></div>
+        <div class="st"><button class="btn">Cancel·la</button><small>normal</small></div>
+        <div class="st"><button class="btn" style="transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)">Cancel·la</button><small>hover</small></div>
+        <div class="st"><button class="btn" style="transform:translate(2px,2px);box-shadow:none">Cancel·la</button><small>premut</small></div>
+        <div class="st"><button class="btn focus">Cancel·la</button><small>focus</small></div>
+        <div class="st"><button class="btn" style="opacity:.45;box-shadow:none;border-style:dashed;cursor:not-allowed">Desa</button><small>desactivat</small></div>
+        <div class="st"><button class="btn ghost">Elimina</button><small>secundari</small></div>
+        <div class="st"><button class="btn" style="background:var(--coral-tint);color:var(--coral-ink)"><svg class="ic sm"><use href="#i-warn"/></svg>Rebutja</button><small>destructiu</small></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Camps</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px">
+        <label class="fld"><span>Títol</span><input value="Maqueta de la portada"></label>
+        <label class="fld"><span>Títol</span><input class="focus" value="Maqueta de la por"></label>
+        <label class="fld err"><span>Durada</span><input value="0" aria-invalid="true"><em><svg class="ic sm"><use href="#i-warn"/></svg>Mínim 15 minuts</em></label>
+      </div>
+      <div style="display:flex;gap:18px;margin-top:18px;align-items:center;font-size:15px">
+        <label style="display:flex;gap:8px;align-items:center"><span class="check" style="background:var(--ink);display:grid;place-items:center;color:var(--paper);font-size:13px;font-weight:800">✓</span>Feina</label>
+        <label style="display:flex;gap:8px;align-items:center"><span class="check"></span>Casa</label>
+        <span class="tgl on" aria-label="Correu activat"><i></i></span><span class="muted">Correu</span>
+        <span class="tgl" aria-label="Correu desactivat"><i></i></span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Etiquetes i estats</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
+        <span class="tag">Neutre</span><span class="tag ok">Actiu</span><span class="tag info">En curs</span><span class="tag signal">Vençuda</span><span class="tag solid">Proposta</span>
+        <span class="tag" style="border-style:dashed">Esborrany</span><span class="tag" style="text-decoration:line-through">Cancel·lada</span>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:18px;align-items:center">
+        <div class="progress"><span class="bar"><i style="width:62%"></i></span><span class="num">25 / 40 h</span></div>
+        <div class="progress"><span class="bar"><i class="over" style="width:100%"></i></span><span class="num">+11%</span></div>
+        <div class="progress"><span class="bar"><span class="unknown"></span></span><span class="muted">Desconegut</span></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Avisos i buits</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+        <div class="toast-x ok"><b>Desat.</b> El bloc s'ha mogut a dimecres 10:00.</div>
+        <div class="toast-x warn"><svg class="ic sm"><use href="#i-warn"/></svg><span><b>Atenció.</b> Aquest bloc cau sobre una franja ocupada.</span></div>
+        <div class="empty"><b>Encara no hi ha cap proposta.</b><span class="muted">Quan un agent vulgui publicar o tocar imports, ho veuràs aquí.</span></div>
+        <div class="toast-x err"><svg class="ic sm"><use href="#i-warn"/></svg><span><b>No s'ha pogut desar.</b> Algú ho ha canviat mentrestant. <u>Recarrega</u></span></div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- ============ 5. Avui, mòbil ============ -->
+<div style="display:flex;gap:48px;justify-content:center;margin-bottom:48px" id="mobils">
+  <section class="frame mobile" style="margin:0">
+    <div class="mtop"><span class="mark">W</span><b style="font-size:17px">Avui</b><span class="spacer" style="flex:1"></span><span class="iconbtn" aria-label="Cerca"><svg class="ic"><use href="#i-cmd"/></svg></span><span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span></div>
+    <main class="content">
+      <div class="timer" style="justify-content:space-between"><span class="dot"></span><div style="flex:1"><b class="num">01:12:34</b><br><small>Maqueta de la portada</small></div><button class="btn"><svg class="ic sm"><use href="#i-pause"/></svg>Pausa</button></div>
+      <div class="head"><div><h1>Dimecres 11</h1><div class="sub">6 h planificades · 1 reunió</div></div></div>
+      <div class="card now"><div><div class="kicker">Ara · fins a les 12:00</div><h2>Maqueta de la portada</h2><div class="meta"><span class="tag">Web Acme</span><span class="tag signal">Vença dv.</span></div></div></div>
+      <section class="card"><h2>Necessita una decisió <span class="tag signal">2</span></h2><ul class="list"><li><span class="tag solid">Proposta</span><b>Publicar la setmana 46</b></li><li><span class="tag solid">Proposta</span><b>Activar el portal</b></li></ul></section>
+    </main>
+    <span class="fab" aria-label="Comença una tasca"><svg class="ic lg" style="width:28px;height:28px;stroke-width:2.5"><use href="#i-plus"/></svg></span>
+    <nav class="tabbar"><a class="on" href="#"><svg class="ic lg"><use href="#i-today"/></svg>Avui</a><a href="#"><svg class="ic lg"><use href="#i-tasks"/></svg>Tasques</a><a href="#"><svg class="ic lg"><use href="#i-week"/></svg>Setmana</a><a href="#"><svg class="ic lg"><use href="#i-time"/></svg>Temps</a><a href="#"><svg class="ic lg"><use href="#i-more"/></svg>Més</a></nav>
+  </section>
+  <section class="frame mobile dark" style="margin:0">
+    <div class="mtop"><span class="mark">W</span><b style="font-size:17px">Proposta</b><span class="spacer" style="flex:1"></span><span class="iconbtn" aria-label="Avisos, 4 sense llegir"><svg class="ic"><use href="#i-bell"/></svg><span class="badge">4</span></span></div>
+    <main class="content">
+      <div style="display:flex;gap:8px"><span class="tag signal">Pendent</span><span class="tag">Publicació</span></div>
+      <div class="head"><div><h1 style="font-size:26px">Publicar la setmana 46</h1><div class="sub">Redactor (agent) · fa 12 min</div></div></div>
+      <section class="card"><div class="step"><span class="stepn">1</span><div><h2>Editar l'esborrany</h2><textarea style="margin-top:10px;height:96px">Hem enllestit la maqueta de la portada i la revisió d'accessibilitat.</textarea></div></div></section>
+      <section class="card"><div class="step"><span class="stepn">2</span><div><h2>Publicar al portal</h2><span class="tag signal" style="display:inline-block;margin-top:8px">Surt fora</span></div></div></section>
+      <button class="btn primary approve">Aprova i executa</button>
+    </main>
+    <nav class="tabbar"><a href="#"><svg class="ic lg"><use href="#i-today"/></svg>Avui</a><a href="#"><svg class="ic lg"><use href="#i-tasks"/></svg>Tasques</a><a href="#"><svg class="ic lg"><use href="#i-week"/></svg>Setmana</a><a href="#"><svg class="ic lg"><use href="#i-time"/></svg>Temps</a><a class="on" href="#"><svg class="ic lg"><use href="#i-more"/></svg>Més</a></nav>
+  </section>
+</div>
+
+</body>
+</html>

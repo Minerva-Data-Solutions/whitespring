@@ -19,22 +19,26 @@ function onVisible() {
 </script>
 
 <template>
-  <div class="flex items-center gap-2 text-sm">
-    <template v-if="cur">
-      <span class="badge badge-accent gap-1"><span aria-hidden="true">●</span>{{ t('timer.running') }}</span>
-      <span class="font-mono tabular-nums" aria-live="off">{{ formatClock(timer.elapsed.value) }}</span>
-      <NuxtLink v-if="cur.projectId" :to="`/projects/${cur.projectId}`" class="link link-hover truncate min-w-0">
-        <span class="font-medium">{{ cur.taskTitle }}</span> <span class="opacity-70">· {{ cur.projectName }}</span>
-      </NuxtLink>
-      <span v-else class="italic opacity-70 truncate">{{ t('common.hidden') }}</span>
-      <span v-if="timer.state.value?.longRunning" class="badge badge-warning" :title="t('timer.longRunning')">⚠ {{ t('time.needsReview') }}</span>
-      <button class="btn btn-sm btn-outline ml-auto" @click="timer.stop()">⏸ {{ t('timer.pause') }}</button>
-    </template>
-    <template v-else>
-      <span class="opacity-70 truncate">{{ t('timer.idle') }}</span>
-      <button v-if="last?.projectId" class="btn btn-sm btn-ghost ml-auto truncate max-w-[50%]" @click="timer.start(last.taskId)">
-        ▶ {{ t('timer.resume') }}: {{ last.taskTitle }}
+  <div class="flex items-center min-w-0">
+    <!-- Running: a sage chip with the server's clock, what is running and Pause. -->
+    <div v-if="cur" class="flex items-center gap-3 min-w-0 max-w-full border-2 border-base-300 rounded-sm bg-[var(--tone-sage)] pl-3 pr-1.5 py-1 shadow-[2px_2px_0_var(--shadow-ink)]">
+      <span class="size-2.5 rounded-full bg-accent border-2 border-base-300 shrink-0" aria-hidden="true" />
+      <span class="sr-only">{{ t('timer.running') }}</span>
+      <div class="min-w-0 leading-tight">
+        <div class="num font-extrabold text-lg" aria-live="off">{{ formatClock(timer.elapsed.value) }}</div>
+        <NuxtLink v-if="cur.projectId" :to="`/projects/${cur.projectId}`" class="link link-hover block truncate text-xs">
+          {{ cur.taskTitle }} · {{ cur.projectName }}
+        </NuxtLink>
+        <span v-else class="italic opacity-80 truncate text-xs block">{{ t('common.hidden') }}</span>
+      </div>
+      <span v-if="timer.state.value?.longRunning" class="badge badge-warning badge-sm gap-1" :title="t('timer.longRunning')"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
+      <button class="btn btn-sm gap-1.5 shrink-0" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>
+    </div>
+    <div v-else class="flex items-center gap-3 min-w-0 text-sm">
+      <span class="font-bold truncate">{{ t('timer.idle') }}</span>
+      <button v-if="last?.projectId" class="btn btn-sm gap-1.5 truncate max-w-[60vw]" @click="timer.start(last.taskId)">
+        <AppIcon name="play" :size="14" /><span class="truncate">{{ t('timer.resume') }}: {{ last.taskTitle }}</span>
       </button>
-    </template>
+    </div>
   </div>
 </template>

@@ -3,7 +3,9 @@
     "name": "Whitespring",
     "loading": "Carregant…",
     "skip": "Salta al contingut",
-    "menu": "Menú"
+    "menu": "Menú",
+    "tabs": "Seccions principals",
+    "more": "Més"
   },
   "nav": {
     "today": "Avui",
@@ -111,7 +113,28 @@
     "due": "Venciments dels pròxims 7 dies",
     "noDue": "Cap venciment a la vista.",
     "blocked": "Tasques bloquejades",
-    "noBlocked": "Cap tasca bloquejada."
+    "noBlocked": "Cap tasca bloquejada.",
+    "summary": "{planned} planificades avui · {due} venciments a la vista",
+    "nowRunning": "Ara · en marxa",
+    "nowPlanned": "Ara · planificat fins a les {until}",
+    "nowSuggested": "Propera tasca suggerida",
+    "nothingNow": "Res pendent ara mateix",
+    "blockProgress": "Temps transcorregut del bloc",
+    "next": "Després",
+    "noNext": "No tens cap altra tasca oberta assignada.",
+    "decide": "Necessita una decisió",
+    "noDecide": "No hi ha res pendent de decidir.",
+    "proposal": "Proposta",
+    "request": "Sol·licitud",
+    "reason": {
+      "planned_now": "Planificada ara",
+      "in_progress": "En curs",
+      "planned_today": "Planificada avui",
+      "overdue": "Vençuda",
+      "due_soon": "Vença aviat",
+      "high_priority": "Prioritat alta"
+    },
+    "start": "Comença"
   },
   "clients": {
     "title": "Clients",
@@ -803,7 +826,8 @@
     "typeMore": "Escriu almenys dues lletres per cercar.",
     "noResults": "Cap resultat.",
     "footer": "↑↓ per moure't · Retorn per triar · Esc per tancar · ? per veure totes les dreceres",
-    "planTask": "Planifica una tasca"
+    "planTask": "Planifica una tasca",
+    "short": "Cerca"
   },
   "shortcuts": {
     "title": "Dreceres de teclat",
