@@ -1,4 +1,12 @@
 {
+  "v0.8.0": {
+    "status": "released",
+    "date": "2026-11-11",
+    "theme": "Calendari real",
+    "features": [
+      "calendari-real"
+    ]
+  },
   "v0.7.0": {
     "status": "released",
     "date": "2026-11-10",

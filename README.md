@@ -1,9 +1,9 @@
 # Whitespring
 
 Self-hosted operations app for service companies: clients, projects, tasks, weekly planning, a server-side timer,
-hours against budget and calendar exports. One installation per operating company. Self-hosted with Docker Compose.
+hours against budget, calendar exports and optional two-way sync with each person's Google Calendar or iCloud/CalDAV. One installation per operating company. Self-hosted with Docker Compose.
 
-> Status: **v0.7.0 (released 2026-11-10)** — active agents: agents propose what reaches the client or touches amounts and a person approves it, people talk to agents in private conversations with an inbox the agent reads, Claude and Codex connect over MCP with the person's own account (optional OAuth), and four curated tools with prompts (weekly summary, client update, next task, plan the week); on top of the v0.6 client portal, v0.5 daily use, the MCP server, API tokens and agents, operating economics and the published follow-up of earlier releases. Whitespring never calls a model.
+> Status: **v0.8.0 (released 2026-11-11)** — real calendars: each person can connect Google Calendar or iCloud/CalDAV; Whitespring reads their busy time (intervals only), publishes their planned blocks to a calendar of its own and follows moves and deletions made there. Off by default (`CALENDAR_ENCRYPTION_KEY`); not yet tried against real Google or iCloud accounts. On top of v0.7 active agents (proposals with approval, conversations, OAuth for MCP, curated tools), the v0.6 client portal, v0.5 daily use, the MCP server, API tokens and agents, operating economics and the published follow-up of earlier releases. Whitespring never calls a model.
 > Licence: [Apache-2.0](LICENSE) (see [NOTICE](NOTICE)).
 
 ## Quick start (Docker Compose)
