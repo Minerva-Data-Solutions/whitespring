@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.8.2 — connexions sortints protegides (publicada 2026-11-16)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| DNS rebinding a `server/services/net.ts` (CalDAV i lectura de clients OAuth): abans es resolia el nom per comprovar-lo i `fetch` el tornava a resoldre en connectar. Ara el socket fa servir un `lookup` que resol, refusa qualsevol adreça reservada i connecta a l'adreça comprovada (`undici` `Agent`). Rangs nous refusats: 192.0.0.0/24, TEST-NET-1/2/3, 198.18.0.0/15, IPv6 `::/8` sencer, `fe80::/10` i `fec0::/10`, multicast, NAT64, 6to4, documentació | `tests/net.test.ts` (4 proves: rangs reservats IPv4 i IPv6 i adreces públiques acceptades; `http`, credencials a la URL i adreces literals privades refusades sense resoldre; un nom amb alguna adreça privada refusat; **rebinding**: resposta pública a la comprovació i privada en connectar → `private_address`, sense connexió) + comprovació manual amb xarxa real: `https://example.com` 200, PROPFIND a `caldav.icloud.com` 401 (arriba al servidor), `https://localhost` refusat. Arreglada també `tests/assist.test.ts`, que fallava els dilluns abans de les 11 h (sessions de la setmana en curs encara futures): ara fa servir la setmana anterior | `bun run test` 287/287, tipus nets |
+
 ## v0.8.1 — disseny neobrutalista (publicada 2026-11-11)
 
 | Canvi | Prova | Resultat |
