@@ -171,6 +171,22 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Pàgina Avui | INICIAL | bloc «Ara» (temporitzador en marxa → bloc planificat ara → tasca suggerida), «Planificat per avui», «Després» (`/api/v1/assist/next-task`) i «Necessita una decisió» (propostes i sol·licituds); cap càlcul nou al navegador |
 | Color primari per defecte | INICIAL | migració 0024: el valor per defecte de `instance_settings.primary_color` passa a `#4d5575` (la 0000 deia `#2563eb`, en desacord amb l'esquema); només canvia instal·lacions que mantenien el blau antic |
 
+## Revisió d'UI/UX: brutalisme suau (sense publicar)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Estil visual: brutalisme suau](../product/plans/ui-ux/decisions/01-estil-visual.md) | CONFIRMAT (propietari, 2026-11-16: «perfecte, revisat») | evolució del neobrutalisme calmat: mateixa paleta, tipografia i tinta; vores d'1,5 px, radi 8/14 px, targetes planes i ombra dura només al que s'acciona; controls de 36 px amb text de 14 px; res per sota de 12 px. Auditoria a [l'asset](../product/plans/ui-ux/assets/01-auditoria-ui-ux.md) |
+| Dates i imports a la UI | INICIAL | la UI mostra dates en llenguatge natural («avui», «dv., 20 nov.») i imports en notació local («4.800,00 €») amb `Intl` sobre la cadena decimal de l'API (cap float); l'API no canvia de format |
+| Confirmacions | INICIAL | un diàleg propi (`useConfirm` + `ConfirmDialog`) substitueix `confirm()`/`prompt()` del navegador; demana el motiu en el mateix pas quan cal |
+| Resum del projecte | INICIAL | `GET /api/v1/projects/{id}/summary` afegeix `tasks.open` i `tasks.blocked` (compatible); la pàgina del projecte només els mostra |
+| Errors de càrrega | INICIAL | una llista que no s'ha pogut carregar ho diu i ofereix tornar-ho a provar; mai es mostra com a «no hi ha res» |
+| [Paleta de colors](../product/plans/ui-ux/decisions/02-paleta-de-colors.md) | CONFIRMAT (propietari, 2026-11-16: «Minerva afinada») | la paleta de marca amb tres tons de categoria moguts perquè es distingeixin (sàlvia `#C6D9BA`, lila `#E1C4E5`, turquesa `#A7D7D3`), tons foscos amb color i focus de teclat en indi `#4D5575`; el corall queda per a les incidències. Alternatives documentades a `product/design/paletes/` (Plànol, Taller, Pirineu) |
+| Formularis | INICIAL | `v-submit` (`app/plugins/forms.ts`): un enviament cada cop a tots els formularis; el text queda de només lectura mentre viatja i s'anuncia «S'està enviant…»; el formulari no surt de l'arbre d'accessibilitat |
+| Controls en línia | INICIAL | estat, responsable, venciment i permisos mostren el valor demanat mentre es desa i després el del servidor; un canvi rebutjat no té conseqüències |
+| [Menú i Configuració](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | INICIAL | el menú mostra el que espera resposta (comptadors de `GET /api/v1/me/attention`), ensenya les dreceres, es pot reduir a un rail i al mòbil es fa servir amb teclat; Configuració s'ordena en «El meu compte» i «Empresa», cada secció amb adreça pròpia (`/settings?tab=…`) |
+| Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
+| Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
@@ -187,7 +203,7 @@ Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc
 
 ### ADR-4 — Aspecte per defecte (CONFIRMAT pel propietari, 2026-11-09)
 
-Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes) i sense tracking afegit. Des de la v0.8.1 l'estil és neobrutalista calmat (vores de tinta i ombres dures; vegeu «Disseny neobrutalista»), que substitueix les «vores suaus sense ombres» inicials. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
+Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes) i sense tracking afegit. Des de la v0.8.1 l'estil és neobrutalista calmat (vores de tinta i ombres dures; vegeu «Disseny neobrutalista»), que substitueix les «vores suaus sense ombres» inicials. La revisió d'UI/UX del 2026-11-16 el suavitza («brutalisme suau», vegeu la secció corresponent) sense canviar paleta ni tipografia. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
 
 ### C18 — Llicència Apache-2.0 (CONFIRMAT pel propietari, 2026-11-09)
 

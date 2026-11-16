@@ -9,7 +9,7 @@ export default defineNuxtPlugin(() => {
     const dialog = dialogs[dialogs.length - 1]
     if (!dialog) return
     // The backdrop's close button is for the pointer; keyboard users close with Esc or the visible buttons.
-    const inside = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => !el.closest('.modal-backdrop') && el.getClientRects().length > 0)
+    const inside = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => !el.closest('.modal-backdrop') && !el.closest('[inert]') && el.getClientRects().length > 0)
     if (!inside.length) return
     const first = inside[0]!
     const last = inside[inside.length - 1]!

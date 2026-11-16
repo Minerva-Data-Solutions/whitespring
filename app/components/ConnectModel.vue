@@ -28,9 +28,9 @@ async function copy(text: string) {
 </script>
 
 <template>
-  <div class="card bg-base-100 border border-base-300">
-    <div class="card-body p-4 gap-3">
-      <h2 class="font-semibold">{{ t('mcp.title') }}</h2>
+  <div class="card bg-base-100">
+    <div class="card-body gap-3">
+      <h2 class="section-title">{{ t('mcp.title') }}</h2>
       <p class="text-sm">{{ t('mcp.help') }}</p>
       <fieldset class="flex flex-wrap gap-3 text-sm">
         <legend class="text-sm font-medium mb-1">{{ t('mcp.groups') }}</legend>
@@ -42,12 +42,12 @@ async function copy(text: string) {
         <p>{{ t('mcp.oauthClaude') }}</p>
         <div class="flex gap-2 items-start">
           <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ claudeOAuth }}</code></pre>
-          <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Claude Code OAuth`" @click="copy(claudeOAuth)">{{ t('common.copy') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.copy')}: Claude Code OAuth`" @click="copy(claudeOAuth)">{{ t('common.copy') }}</button>
         </div>
         <p>{{ t('mcp.oauthCodex') }}</p>
         <div class="flex gap-2 items-start">
           <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ codexOAuth }}</code></pre>
-          <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Codex OAuth`" @click="copy(codexOAuth)">{{ t('common.copy') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.copy')}: Codex OAuth`" @click="copy(codexOAuth)">{{ t('common.copy') }}</button>
         </div>
         <p>{{ t('mcp.oauthWeb') }}</p>
         <h3 class="font-medium mt-2">{{ t('mcp.tokenTitle') }}</h3>
@@ -61,17 +61,17 @@ async function copy(text: string) {
           {{ t('mcp.step2codex') }}
           <div class="flex gap-2 items-start mt-1">
             <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ codex }}</code></pre>
-            <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Codex`" @click="copy(codex)">{{ t('common.copy') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.copy')}: Codex`" @click="copy(codex)">{{ t('common.copy') }}</button>
           </div>
           {{ t('mcp.step2claude') }}
           <div class="flex gap-2 items-start mt-1">
             <pre tabindex="0" :aria-label="t('common.codeSnippet')" class="bg-base-200 rounded-box p-3 text-xs flex-1 overflow-x-auto"><code>{{ claude }}</code></pre>
-            <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.copy')}: Claude Code`" @click="copy(claude)">{{ t('common.copy') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.copy')}: Claude Code`" @click="copy(claude)">{{ t('common.copy') }}</button>
           </div>
         </li>
         <li>{{ t('mcp.step3') }}</li>
       </ol>
-      <p class="text-xs opacity-70">{{ t('mcp.note') }}</p>
+      <p class="text-meta muted">{{ t('mcp.note') }}</p>
     </div>
   </div>
 </template>

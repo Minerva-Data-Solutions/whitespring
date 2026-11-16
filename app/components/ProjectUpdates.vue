@@ -4,6 +4,7 @@ interface Update { id: string, title: string | null, body: string, status: 'draf
 
 const props = defineProps<{ projectId: string, canPublish: boolean, portalEnabled: boolean }>()
 const { t } = useI18n()
+const { day } = useFormat()
 const toasts = useToasts()
 const { data: updates, refresh } = await useFetch<Update[]>(() => `/api/v1/projects/${props.projectId}/updates`, { default: () => [] })
 
@@ -30,34 +31,34 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
 
 <template>
   <div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
-    <section class="card bg-base-100 border border-base-300">
-      <div class="card-body p-4 gap-3">
+    <section class="card bg-base-100">
+      <div class="card-body gap-3">
         <h2 class="sr-only">{{ t('updates.tab') }}</h2>
-        <p v-if="!portalEnabled" class="text-sm opacity-70">{{ t('updates.portalOff') }}</p>
-        <p v-if="!updates.length" class="text-sm opacity-70">{{ t('updates.empty') }}</p>
+        <p v-if="!portalEnabled" class="text-sm muted">{{ t('updates.portalOff') }}</p>
+        <p v-if="!updates.length" class="text-sm muted">{{ t('updates.empty') }}</p>
         <article v-for="u in updates" :key="u.id" class="border-b border-base-200 pb-3 last:border-0">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="font-medium mr-auto">{{ u.title ?? t('updates.untitled') }}</h3>
             <span class="badge badge-sm" :class="badge[u.status]">{{ t(`updates.status.${u.status}`) }}</span>
-            <button v-if="u.status === 'draft'" class="btn btn-ghost btn-xs" @click="edit(u)">{{ t('common.edit') }}</button>
-            <button v-if="canPublish && u.status === 'draft'" class="btn btn-primary btn-xs" @click="publish(u)">{{ t('portalCard.publish') }}</button>
-            <button v-if="canPublish && u.status === 'published'" class="btn btn-ghost btn-xs" @click="withdraw(u)">{{ t('updates.withdraw') }}</button>
+            <button v-if="u.status === 'draft'" class="btn btn-ghost btn-sm" @click="edit(u)">{{ t('common.edit') }}</button>
+            <button v-if="canPublish && u.status === 'draft'" class="btn btn-primary btn-sm" @click="publish(u)">{{ t('portalCard.publish') }}</button>
+            <button v-if="canPublish && u.status === 'published'" class="btn btn-ghost btn-sm" @click="withdraw(u)">{{ t('updates.withdraw') }}</button>
           </div>
           <p class="text-sm whitespace-pre-line mt-1">{{ u.body }}</p>
-          <p class="text-xs opacity-70 mt-1">
-            {{ t('updates.by', { name: u.authorName, date: String(u.createdAt).slice(0, 10) }) }}
-            <template v-if="u.publishedAt"> · {{ t('portalCard.publishedBy', { date: String(u.publishedAt).slice(0, 10), name: u.publishedByName ?? '—' }) }}</template>
-            <template v-if="u.withdrawnAt"> · {{ t('updates.withdrawnOn', { date: String(u.withdrawnAt).slice(0, 10) }) }}</template>
+          <p class="text-meta muted mt-1">
+            {{ t('updates.by', { name: u.authorName, date: day(u.createdAt) }) }}
+            <template v-if="u.publishedAt"> · {{ t('portalCard.publishedBy', { date: day(u.publishedAt), name: u.publishedByName ?? '—' }) }}</template>
+            <template v-if="u.withdrawnAt"> · {{ t('updates.withdrawnOn', { date: day(u.withdrawnAt) }) }}</template>
           </p>
         </article>
       </div>
     </section>
-    <form class="card bg-base-100 border border-base-300 self-start" @submit.prevent="save">
-      <div class="card-body p-4 gap-2">
-        <h2 class="card-title text-base">{{ editing ? t('updates.editDraft') : t('updates.new') }}</h2>
-        <label class="form-control"><span class="label text-sm">{{ t('updates.title') }} ({{ t('common.optional') }})</span><input v-model="form.title" maxlength="200" class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('updates.body') }}</span><textarea v-model="form.body" required rows="6" maxlength="20000" class="textarea textarea-sm w-full" /></label>
-        <p class="text-xs opacity-70">{{ t('updates.markdown') }}</p>
+    <form class="card bg-base-100 self-start" v-submit="save">
+      <div class="card-body gap-2">
+        <h2 class="card-title">{{ editing ? t('updates.editDraft') : t('updates.new') }}</h2>
+        <label class="form-control"><span class="label">{{ t('updates.title') }} ({{ t('common.optional') }})</span><input v-model="form.title" maxlength="200" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('updates.body') }}</span><textarea v-model="form.body" required rows="6" maxlength="20000" class="textarea textarea-sm w-full" /></label>
+        <p class="text-meta muted">{{ t('updates.markdown') }}</p>
         <div class="flex gap-2">
           <button class="btn btn-sm">{{ t('updates.saveDraft') }}</button>
           <button v-if="editing" type="button" class="btn btn-ghost btn-sm" @click="startNew">{{ t('common.cancel') }}</button>

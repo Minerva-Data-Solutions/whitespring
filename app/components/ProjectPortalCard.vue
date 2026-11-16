@@ -5,6 +5,7 @@ interface Portal { enabled: boolean, clientObjective: string | null, clientStatu
 const props = defineProps<{ projectId: string, version: number, portal: Portal, eligible: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+const { day } = useFormat()
 const toasts = useToasts()
 const statuses = ['planned', 'in_progress', 'on_hold', 'in_review', 'delivered'] as const
 const draft = reactive({ objective: '', status: '' })
@@ -27,19 +28,19 @@ const publish = () => run(() => $fetch<unknown>(`${base.value}/publish` as strin
 </script>
 
 <template>
-  <section class="card bg-base-100 border border-base-300 lg:col-span-2">
-    <div class="card-body p-4 gap-3">
+  <section class="card bg-base-100 lg:col-span-2">
+    <div class="card-body gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="card-title text-base mr-auto">{{ t('portalCard.title') }}</h2>
+        <h2 class="card-title mr-auto">{{ t('portalCard.title') }}</h2>
         <span class="badge badge-sm" :class="portal.enabled ? 'badge-primary' : 'badge-ghost'">{{ portal.enabled ? t('portalCard.on') : t('portalCard.off') }}</span>
         <button v-if="eligible || portal.enabled" class="btn btn-sm" @click="toggle">{{ portal.enabled ? t('portalCard.disable') : t('portalCard.enable') }}</button>
       </div>
-      <p v-if="!eligible" class="text-sm opacity-70">{{ t('portalCard.notEligible') }}</p>
-      <p class="text-sm opacity-70">{{ t('portalCard.help') }}</p>
+      <p v-if="!eligible" class="text-sm muted">{{ t('portalCard.notEligible') }}</p>
+      <p class="text-sm muted">{{ t('portalCard.help') }}</p>
 
-      <form class="grid sm:grid-cols-[1fr_auto] gap-2" @submit.prevent="saveDraft">
-        <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('portalCard.objective') }}</span><textarea v-model="draft.objective" rows="2" maxlength="2000" class="textarea textarea-sm w-full" /></label>
-        <label class="form-control"><span class="label text-sm">{{ t('portalCard.status') }}</span>
+      <form class="grid sm:grid-cols-[1fr_auto] gap-2" v-submit="saveDraft">
+        <label class="form-control sm:col-span-2"><span class="label">{{ t('portalCard.objective') }}</span><textarea v-model="draft.objective" rows="2" maxlength="2000" class="textarea textarea-sm w-full" /></label>
+        <label class="form-control"><span class="label">{{ t('portalCard.status') }}</span>
           <select v-model="draft.status" class="select select-sm w-full"><option value="">—</option><option v-for="s in statuses" :key="s" :value="s">{{ t(`portalStatus.${s}`) }}</option></select>
         </label>
         <div class="flex gap-2 items-end">
@@ -47,8 +48,8 @@ const publish = () => run(() => $fetch<unknown>(`${base.value}/publish` as strin
           <button type="button" class="btn btn-primary btn-sm" :disabled="dirty || !unpublished" @click="publish">{{ t('portalCard.publish') }}</button>
         </div>
       </form>
-      <p class="text-xs opacity-70">
-        <template v-if="portal.published">{{ t('portalCard.publishedBy', { date: String(portal.published.at).slice(0, 10), name: portal.published.byName ?? '—' }) }}</template>
+      <p class="text-meta muted">
+        <template v-if="portal.published">{{ t('portalCard.publishedBy', { date: day(portal.published.at), name: portal.published.byName ?? '—' }) }}</template>
         <template v-else>{{ t('portalCard.neverPublished') }}</template>
         <template v-if="portal.published && unpublished"> · {{ t('portalCard.pending') }}</template>
       </p>

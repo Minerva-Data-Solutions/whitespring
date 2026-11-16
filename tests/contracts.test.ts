@@ -38,6 +38,7 @@ import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
+import { attention } from '../server/services/attention'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
 import { clientUpdateDraft } from '../server/services/assist/client-update-draft'
 import { nextTask } from '../server/services/assist/next-task'
@@ -266,6 +267,7 @@ beforeAll(async () => {
   r('listThreadMessages', await listMessages(admin, th.id))
   r('getThread', await getThread(admin, th.id))
   r('listThreads', await listThreads(admin))
+  r('myAttention', await attention(admin))
   r('archiveThread', await archiveThread(admin, th.id, { archived: true }))
 
   // Curated tools (agents-actius 04): with work assigned, so every list in the answers has items.

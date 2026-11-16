@@ -32,43 +32,44 @@ async function addContact() {
   }
   catch (e) { toasts.error(e) }
 }
+const { confirm } = useConfirm()
 async function removeContact(cid: string) {
-  if (!confirm(t('common.confirmDelete'))) return
+  if (!await confirm({ title: t('clients.deleteContactTitle'), text: client.value?.contacts.find(c => c.id === cid)?.name, confirmLabel: t('common.delete'), danger: true })) return
   try { await $fetch(`/api/v1/clients/${id}/contacts/${cid}`, { method: 'DELETE' }); await refresh() }
   catch (e) { toasts.error(e) }
 }
 </script>
 
 <template>
-  <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
-  <div v-else-if="client" class="flex flex-col gap-4">
-    <NuxtLink to="/clients" class="link text-sm">← {{ t('clients.title') }}</NuxtLink>
-    <h1 class="text-2xl font-semibold">{{ client.name }}</h1>
-    <div class="grid gap-4 lg:grid-cols-2">
-      <form class="card bg-base-100 border border-base-300" @submit.prevent="save">
-        <div class="card-body p-4 grid sm:grid-cols-2 gap-2">
-          <label class="form-control"><span class="label text-sm">{{ t('common.name') }}</span><input v-model="form.name" required class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('clients.legalName') }}</span><input v-model="form.legalName" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('clients.taxId') }}</span><input v-model="form.taxId" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.email') }}</span><input v-model="form.email" type="email" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.phone') }}</span><input v-model="form.phone" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.status') }}</span>
+  <PageError v-if="error" :error="error" :back="{ to: '/clients', label: t('clients.title') }" @retry="refresh()" />
+  <div v-else-if="client" class="flex flex-col gap-4 sm:gap-6">
+    <PageHeader :title="client.name" :back="{ to: '/clients', label: t('clients.title') }" />
+    <div class="grid gap-6 lg:grid-cols-2 items-start">
+      <form class="card bg-base-100" v-submit="save">
+        <div class="card-body grid sm:grid-cols-2 gap-4">
+          <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('clients.legalName') }}</span><input v-model="form.legalName" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('clients.taxId') }}</span><input v-model="form.taxId" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('common.email') }}</span><input v-model="form.email" type="email" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('common.phone') }}</span><input v-model="form.phone" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('common.status') }}</span>
             <select v-model="form.status" class="select select-sm w-full"><option value="active">{{ t('clients.active') }}</option><option value="inactive">{{ t('clients.inactive') }}</option></select>
           </label>
-          <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('common.notes') }}</span><textarea v-model="form.notes" class="textarea textarea-sm w-full" rows="2" /></label>
+          <label class="form-control sm:col-span-2"><span class="label">{{ t('common.notes') }}</span><textarea v-model="form.notes" class="textarea textarea-sm w-full" rows="2" /></label>
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </div>
       </form>
-      <section class="card bg-base-100 border border-base-300" aria-labelledby="h-contacts">
-        <div class="card-body p-4">
-          <h2 id="h-contacts" class="card-title text-base">{{ t('clients.contacts') }}</h2>
-          <ul class="divide-y divide-base-200">
-            <li v-for="c in client.contacts" :key="c.id" class="py-2 flex items-center gap-2">
-              <div class="flex-1 min-w-0"><div class="font-medium">{{ c.name }} <span v-if="c.role" class="opacity-70 text-sm">· {{ c.role }}</span></div><div class="text-xs opacity-70">{{ [c.email, c.phone].filter(Boolean).join(' · ') }}</div></div>
-              <button class="btn btn-ghost btn-xs" @click="removeContact(c.id)">{{ t('common.delete') }}</button>
+      <section class="card bg-base-100" aria-labelledby="h-contacts">
+        <div class="card-body">
+          <h2 id="h-contacts" class="card-title">{{ t('clients.contacts') }}</h2>
+          <p v-if="!client.contacts.length" class="text-sm muted">{{ t('clients.noContacts') }}</p>
+          <ul v-else class="rows">
+            <li v-for="c in client.contacts" :key="c.id" class="flex items-center gap-2">
+              <div class="flex-1 min-w-0"><div class="font-semibold">{{ c.name }} <span v-if="c.role" class="text-sm muted">· {{ c.role }}</span></div><div class="text-meta muted">{{ [c.email, c.phone].filter(Boolean).join(' · ') }}</div></div>
+              <button class="btn btn-ghost btn-sm" @click="removeContact(c.id)">{{ t('common.delete') }}</button>
             </li>
           </ul>
-          <form class="grid sm:grid-cols-2 gap-2 mt-2" @submit.prevent="addContact">
+          <form class="grid sm:grid-cols-2 gap-3 mt-3 pt-4 border-t border-[var(--line)]" v-submit="addContact">
             <input v-model="contact.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
             <input v-model="contact.role" class="input input-sm" :placeholder="t('common.role')" :aria-label="t('common.role')">
             <input v-model="contact.email" type="email" class="input input-sm" :placeholder="t('common.email')" :aria-label="t('common.email')">
@@ -77,11 +78,11 @@ async function removeContact(cid: string) {
           </form>
         </div>
       </section>
-      <section class="card bg-base-100 border border-base-300" aria-labelledby="h-cprojects">
-        <div class="card-body p-4">
-          <h2 id="h-cprojects" class="card-title text-base">{{ t('clients.projects') }}</h2>
-          <p v-if="!client.projects.length" class="opacity-70 text-sm">{{ t('clients.noProjects') }}</p>
-          <ul><li v-for="p in client.projects" :key="p.id" class="py-1"><NuxtLink :to="`/projects/${p.id}`" class="link link-hover">{{ p.name }}</NuxtLink> <span class="text-xs opacity-70">{{ t(`projects.status.${p.status}`) }}</span></li></ul>
+      <section class="card bg-base-100" aria-labelledby="h-cprojects">
+        <div class="card-body">
+          <h2 id="h-cprojects" class="card-title">{{ t('clients.projects') }}</h2>
+          <p v-if="!client.projects.length" class="text-sm muted">{{ t('clients.noProjects') }}</p>
+          <ul class="rows"><li v-for="p in client.projects" :key="p.id" class="flex items-center gap-3"><NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-semibold mr-auto">{{ p.name }}</NuxtLink><ProjectStatusBadge :status="p.status" /></li></ul>
         </div>
       </section>
       <ExternalLinks resource="clients" :resource-id="id" :links="client.externalRefs" @changed="refresh" />

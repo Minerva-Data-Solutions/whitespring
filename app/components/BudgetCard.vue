@@ -6,6 +6,7 @@ interface Revision { id: string, revision: number, budgetMinutes: number | null,
 const props = defineProps<{ projectId: string, version: number, currency: string, canFinance: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+const { day, money } = useFormat()
 const toasts = useToasts()
 
 const { data: revisions, refresh } = await useFetch<Revision[]>(() => `/api/v1/projects/${props.projectId}/budget-revisions`, { default: () => [] })
@@ -25,7 +26,7 @@ async function saveInitial() {
   try {
     await $fetch(`/api/v1/projects/${props.projectId}/budget` as string, {
       method: 'PATCH',
-      body: { version: props.version, budgetMinutes: toMinutes(initial.hours), ...(props.canFinance ? { agreedAmount: initial.amount || null } : {}) },
+      body: { version: props.version, budgetMinutes: toMinutes(initial.hours), ...(props.canFinance ? { agreedAmount: toApiAmount(initial.amount) || null } : {}) },
     })
     toasts.success(t('common.saved'))
   }
@@ -49,7 +50,7 @@ async function saveRevision() {
     await $fetch(`/api/v1/projects/${props.projectId}/budget-revisions` as string, {
       method: 'POST',
       headers: { 'Idempotency-Key': newKey() },
-      body: { version: props.version, budgetMinutes: toMinutes(rev.hours), agreedAmount: rev.amount || null, reason: rev.reason, ...(rev.effectiveDate ? { effectiveDate: rev.effectiveDate } : {}) },
+      body: { version: props.version, budgetMinutes: toMinutes(rev.hours), agreedAmount: toApiAmount(rev.amount) || null, reason: rev.reason, ...(rev.effectiveDate ? { effectiveDate: rev.effectiveDate } : {}) },
     })
     revising.value = false
     toasts.success(t('common.saved'))
@@ -62,10 +63,10 @@ const fmtHours = (m: number | null) => (m == null ? t('summary.noBudget') : form
 </script>
 
 <template>
-  <section class="card bg-base-100 border border-base-300">
-    <div class="card-body p-4 gap-3">
+  <section class="card bg-base-100">
+    <div class="card-body gap-3">
       <div class="flex items-center gap-2">
-        <h2 class="card-title text-base mr-auto">{{ t('budget.title') }}</h2>
+        <h2 class="card-title mr-auto">{{ t('budget.title') }}</h2>
         <button v-if="canFinance && !revising" type="button" class="btn btn-sm" @click="startRevision">{{ t('budget.revise') }}</button>
       </div>
 
@@ -76,26 +77,26 @@ const fmtHours = (m: number | null) => (m == null ? t('summary.noBudget') : form
             <span v-if="r.revision === current?.revision && revisions.length > 1" class="badge badge-sm badge-outline ml-1">{{ t('budget.current') }}</span>
           </div>
           <div class="text-sm">
-            {{ fmtHours(r.budgetMinutes) }}<template v-if="canFinance"> · {{ r.agreedAmount == null ? t('budget.noAmount') : `${r.agreedAmount} ${currency}` }}</template>
+            {{ fmtHours(r.budgetMinutes) }}<template v-if="canFinance"> · {{ r.agreedAmount == null ? t('budget.noAmount') : money(r.agreedAmount, currency) }}</template>
           </div>
-          <div class="text-xs opacity-70">{{ t('budget.from', { date: r.effectiveDate }) }} · {{ r.createdByName }}</div>
+          <div class="text-meta muted">{{ t('budget.from', { date: day(r.effectiveDate) }) }} · {{ r.createdByName }}</div>
           <p v-if="r.reason" class="text-xs mt-1">{{ r.reason }}</p>
         </li>
       </ol>
 
-      <form v-if="onlyInitial && !revising" class="grid sm:grid-cols-2 gap-2" @submit.prevent="saveInitial">
-        <p class="text-xs opacity-70 sm:col-span-2">{{ t('budget.initialHelp') }}</p>
-        <label class="form-control"><span class="label text-sm">{{ t('projects.budgetHours') }}</span><input v-model="initial.hours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
-        <label v-if="canFinance" class="form-control"><span class="label text-sm">{{ t('projects.agreedAmount') }} ({{ currency }})</span><input v-model="initial.amount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
+      <form v-if="onlyInitial && !revising" class="grid sm:grid-cols-2 gap-2" v-submit="saveInitial">
+        <p class="text-meta muted sm:col-span-2">{{ t('budget.initialHelp') }}</p>
+        <label class="form-control"><span class="label">{{ t('projects.budgetHours') }}</span><input v-model="initial.hours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
+        <label v-if="canFinance" class="form-control"><span class="label">{{ t('projects.agreedAmount') }} ({{ currency }})</span><input v-model="initial.amount" inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-full"></label>
         <div class="sm:col-span-2"><button class="btn btn-sm">{{ t('projects.editBudget') }}</button></div>
       </form>
 
-      <form v-if="revising" class="grid sm:grid-cols-2 gap-2 border-t border-base-300 pt-3" @submit.prevent="saveRevision">
-        <p class="text-xs opacity-70 sm:col-span-2">{{ t('budget.reviseHelp') }}</p>
-        <label class="form-control"><span class="label text-sm">{{ t('projects.budgetHours') }}</span><input v-model="rev.hours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('projects.agreedAmount') }} ({{ currency }})</span><input v-model="rev.amount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('budget.effectiveDate') }} ({{ t('common.optional') }})</span><input v-model="rev.effectiveDate" type="date" class="input input-sm w-full"></label>
-        <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('budget.reason') }}</span><textarea v-model="rev.reason" required maxlength="500" rows="2" class="textarea textarea-sm w-full" /></label>
+      <form v-if="revising" class="grid sm:grid-cols-2 gap-2 border-t border-base-300 pt-3" v-submit="saveRevision">
+        <p class="text-meta muted sm:col-span-2">{{ t('budget.reviseHelp') }}</p>
+        <label class="form-control"><span class="label">{{ t('projects.budgetHours') }}</span><input v-model="rev.hours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('projects.agreedAmount') }} ({{ currency }})</span><input v-model="rev.amount" inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('budget.effectiveDate') }} ({{ t('common.optional') }})</span><input v-model="rev.effectiveDate" type="date" class="input input-sm w-full"></label>
+        <label class="form-control sm:col-span-2"><span class="label">{{ t('budget.reason') }}</span><textarea v-model="rev.reason" required maxlength="500" rows="2" class="textarea textarea-sm w-full" /></label>
         <div class="sm:col-span-2 flex gap-2">
           <button class="btn btn-primary btn-sm">{{ t('budget.saveRevision') }}</button>
           <button type="button" class="btn btn-ghost btn-sm" @click="revising = false">{{ t('common.cancel') }}</button>

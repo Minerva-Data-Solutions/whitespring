@@ -9,12 +9,13 @@ export interface ProjectFinance {
 }
 const props = defineProps<{ f: ProjectFinance }>()
 const { t } = useI18n()
-const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${props.f.currency}`)
+const fmt = useFormat()
+const money = (v: string | null) => (v == null ? t('common.unknown') : fmt.money(v, props.f.currency))
 </script>
 
 <template>
-  <section class="card bg-base-100 border border-base-300">
-    <div class="card-body p-4 gap-3">
+  <section class="card bg-base-100">
+    <div class="card-body gap-5">
       <div v-if="f.billing?.unpriced.sessions" role="alert" class="alert alert-warning block text-sm">
         <p class="font-medium">{{ t('hourly.unpricedAlert', { n: f.billing.unpriced.sessions, hours: formatDuration(f.billing.unpriced.seconds) }, f.billing.unpriced.sessions) }}</p>
       </div>
@@ -22,7 +23,7 @@ const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${p
         <p class="font-medium">{{ t('finance.incomplete', { n: f.labour.unknown.sessions, hours: formatDuration(f.labour.unknown.seconds) }, f.labour.unknown.sessions) }}</p>
         <ul class="list-disc ml-5"><li v-for="(n, reason) in f.labour.unknown.reasons" :key="reason">{{ t(`finance.reason.${reason}`) }}: {{ n }}</li></ul>
       </div>
-      <div class="stats stats-vertical sm:stats-horizontal bg-base-200">
+      <div class="stats stats-vertical sm:stats-horizontal bg-base-200 border border-base-300">
         <div v-if="f.billing" class="stat">
           <div class="stat-title">{{ t('hourly.accrued') }}<span v-if="f.billing.unpriced.sessions"> ({{ t('finance.known') }})</span></div>
           <div class="stat-value text-2xl">{{ money(f.billing.accrued) }}</div>
@@ -44,15 +45,15 @@ const money = (v: string | null) => (v == null ? t('common.unknown') : `${v} ${p
           <div class="stat-desc">{{ f.complete ? t('finance.estimate') : t('finance.marginIncomplete') }}</div>
         </div>
       </div>
-      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt class="opacity-70">{{ t('summary.closed') }}</dt><dd>{{ formatDuration(f.closedSeconds) }}</dd>
-        <template v-if="f.billing"><dt class="opacity-70">{{ t('hourly.billable') }}</dt><dd>{{ formatDuration(f.billing.billableSeconds) }}</dd>
-          <dt class="opacity-70">{{ t('hourly.currentPrice') }}</dt><dd>{{ f.billing.currentRate == null ? t('hourly.noPriceShort') : `${f.billing.currentRate} ${f.currency}/h` }}</dd></template>
-        <dt class="opacity-70">{{ t('finance.effectiveRate') }}</dt><dd>{{ f.effectiveHourlyRate == null ? '—' : `${f.effectiveHourlyRate} ${f.currency}/h` }}</dd>
-        <dt class="opacity-70">{{ t('finance.generalRate') }}</dt><dd>{{ formatDuration(f.labour.generalRateSeconds) }}</dd>
-        <template v-if="f.openSessions"><dt class="opacity-70">{{ t('finance.open') }}</dt><dd>{{ t('finance.openNote', { n: f.openSessions }, f.openSessions) }}</dd></template>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt class="muted">{{ t('summary.closed') }}</dt><dd class="num font-medium">{{ formatDuration(f.closedSeconds) }}</dd>
+        <template v-if="f.billing"><dt class="muted">{{ t('hourly.billable') }}</dt><dd class="num font-medium">{{ formatDuration(f.billing.billableSeconds) }}</dd>
+          <dt class="muted">{{ t('hourly.currentPrice') }}</dt><dd class="num font-medium">{{ f.billing.currentRate == null ? t('hourly.noPriceShort') : t('finance.perHour', { amount: money(f.billing.currentRate) }) }}</dd></template>
+        <dt class="muted">{{ t('finance.effectiveRate') }}</dt><dd class="num font-medium">{{ f.effectiveHourlyRate == null ? '—' : t('finance.perHour', { amount: money(f.effectiveHourlyRate) }) }}</dd>
+        <dt class="muted">{{ t('finance.generalRate') }}</dt><dd class="num font-medium">{{ formatDuration(f.labour.generalRateSeconds) }}</dd>
+        <template v-if="f.openSessions"><dt class="muted">{{ t('finance.open') }}</dt><dd class="num font-medium">{{ t('finance.openNote', { n: f.openSessions }, f.openSessions) }}</dd></template>
       </dl>
-      <p class="text-xs opacity-70">{{ t('finance.note') }}</p>
+      <p class="text-meta muted">{{ t('finance.note') }}</p>
     </div>
   </section>
 </template>

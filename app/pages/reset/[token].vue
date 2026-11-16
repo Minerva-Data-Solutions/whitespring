@@ -25,8 +25,8 @@ async function submit() {
 
 <template>
   <div v-if="invalid" role="alert" class="alert alert-warning">{{ t('errors.reset_invalid') }}</div>
-  <form v-else-if="link" class="flex flex-col gap-3" @submit.prevent="submit">
-    <h1 class="text-lg font-semibold">{{ t('reset.title') }}</h1>
+  <form v-else-if="link" class="flex flex-col gap-4" v-submit="submit">
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ t('reset.title') }}</h1>
     <p class="text-sm">{{ t('reset.for', { email: link.email }) }}</p>
     <label class="floating-label">
       <span>{{ t('reset.newPassword') }}</span>

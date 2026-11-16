@@ -49,8 +49,8 @@ const rows = computed(() => [
 <template>
   <dialog ref="dialog" class="modal" :aria-label="t('shortcuts.title')" @close="help = false">
     <div class="modal-box max-w-md">
-      <h2 class="font-semibold mb-3">{{ t('shortcuts.title') }}</h2>
-      <table class="table table-sm">
+      <h2 class="section-title mb-3">{{ t('shortcuts.title') }}</h2>
+      <table class="table">
         <tbody><tr v-for="[k, label] in rows" :key="k"><td class="w-40"><kbd class="kbd kbd-sm">{{ k }}</kbd></td><td>{{ label }}</td></tr></tbody>
       </table>
       <div class="modal-action"><form method="dialog"><button class="btn btn-sm">{{ t('common.close') }}</button></form></div>

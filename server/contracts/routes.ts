@@ -201,6 +201,7 @@ export const routes = {
   listWebhookDeliveries: op({ method: 'get', path: '/webhooks/{id}/deliveries', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Delivery log of a destination (90 days): attempts, HTTP status or error, time. Never response bodies', params: P.id, query: z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.WebhookDelivery) }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
+  myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
   listOAuthGrants: op({ method: 'get', path: '/me/oauth-grants', tag: 'Access', auth: 'session', summary: 'Assistants (Claude, Codex…) I connected through OAuth, with the access I gave them', response: z.array(R.OAuthGrant) }),

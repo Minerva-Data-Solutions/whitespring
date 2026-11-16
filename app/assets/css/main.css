@@ -5,10 +5,12 @@
 }
 
 /*
- * Whitespring look (v0.8.1): calm neo-brutalism on the Minerva palette. Hard structure — 2 px graphite borders,
- * solid offset shadows, near-square corners, strong type — over warm stone neutrals; one action colour
- * (configurable per installation via Settings → primary colour) and coral only for signals and focus.
- * Mockup: product/design/neobrutalisme/.
+ * Whitespring look: soft brutalism on the Minerva palette. Ink outlines on paper, but calm: 1.5 px borders,
+ * rounded corners, hairlines inside surfaces, and the hard offset shadow kept for what you act on (primary buttons,
+ * the "now" card, dialogs). One action colour (configurable per installation via Settings → primary colour) and coral
+ * only for signals; the keyboard focus is slate indigo. Density: controls are 36 px (sm) / 28 px (xs) with 14 px /
+ * 13 px text; nothing below 12 px.
+ * Decisions: product/plans/ui-ux/decisions/01-estil-visual.md (structure) and 02-paleta-de-colors.md («Minerva afinada»).
  */
 @plugin "daisyui/theme" {
   name: "whitespring";
@@ -35,12 +37,12 @@
   --color-warning-content: #2b241c;
   --color-error: #b8483a;
   --color-error-content: #fbf8f2;
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.25rem;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 2px;
+  --size-field: 0.28125rem;
+  --border: 1.5px;
   --depth: 0;
   --noise: 0;
 }
@@ -52,7 +54,7 @@
   color-scheme: dark;
   --color-base-100: #24211e;
   --color-base-200: #1b1917;
-  --color-base-300: #ede6d9;
+  --color-base-300: #8f887d; /* outlines: quieter than the text in the dark */
   --color-base-content: #ede6d9;
   --color-primary: #8f98bd;
   --color-primary-content: #1b1917;
@@ -70,18 +72,21 @@
   --color-warning-content: #1b1917;
   --color-error: #e07a6b;
   --color-error-content: #1b1917;
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.25rem;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 2px;
+  --size-field: 0.28125rem;
+  --border: 1.5px;
   --depth: 0;
   --noise: 0;
 }
 
 @theme {
   --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Secondary lines under a title (project under a task, e-mail under a name): 13 px. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.4;
 }
 
 /* Installation brand colour (Settings → primary colour) drives actions in light mode. Dark mode keeps a lighter tint for contrast. */
@@ -99,6 +104,8 @@
 body {
   font-family: var(--font-sans);
   font-feature-settings: "ss01";
+  font-size: 0.9375rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -106,22 +113,30 @@ h1 {
   letter-spacing: -0.02em;
 }
 
-/* ---- neo-brutalist structure (tokens) */
+/* ---- structure tokens */
 :root {
   --ink: var(--color-base-content);
   --shadow-ink: #342f2b;
-  --focus: #c24a2c; /* coral, darkened to reach 3:1 against stone and paper */
+  --line: color-mix(in oklab, var(--color-base-content) 14%, transparent); /* hairlines inside a surface */
+  --field-line: color-mix(in oklab, var(--color-base-content) 62%, transparent); /* field outlines: 3:1 on paper and stone */
+  --muted: color-mix(in oklab, var(--color-base-content) 76%, transparent); /* secondary text: 4.5:1 on paper and stone */
+  --hover: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  --focus: #4d5575; /* keyboard focus: slate indigo, 6:1 on stone and paper. Not the coral: moving with Tab is not an incident */
+  --late: #a23a1f; /* incidents (overdue, over budget, overlap): coral as text, 4.5:1 on paper and stone */
   --hatch: color-mix(in oklab, var(--color-base-content) 16%, transparent);
-  --tone-sky: #c9d4e6; --tone-sage: #cfd8be; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #d6d1ea; --tone-teal: #bfdcd8;
+  /* Six category tones, told apart on purpose: the closest pair is 0.050 apart in OKLab (product/design/paletes/build.mjs). */
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
+  --tone-now: var(--tone-sky); --tone-running: var(--tone-sage);
 }
 :root[data-theme="whitespring-dark"] {
-  --shadow-ink: rgba(237, 230, 217, .32); --focus: #f0805f;
-  --tone-sky: #313b4d; --tone-sage: #3b4433; --tone-sand: #4a3f28; --tone-rose: #4d332b; --tone-lilac: #3b3850; --tone-teal: #2a4442;
+  --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --late: #f0906f;
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --shadow-ink: rgba(237, 230, 217, .32); --focus: #f0805f;
-    --tone-sky: #313b4d; --tone-sage: #3b4433; --tone-sand: #4a3f28; --tone-rose: #4d332b; --tone-lilac: #3b3850; --tone-teal: #2a4442;
+    --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --late: #f0906f;
+    --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }
 
@@ -130,74 +145,156 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   outline-offset: 2px;
 }
 
-/* Borders are structure: 2 px wherever a border is drawn. */
-.border { border-width: 2px; }
-.border-b { border-bottom-width: 2px; }
-.border-t { border-top-width: 2px; }
-.border-r { border-right-width: 2px; }
-.border-l { border-left-width: 2px; }
+/* Borders are structure: 1.5 px ink wherever a border is drawn. */
+.border { border-width: 1.5px; }
+.border-b { border-bottom-width: 1.5px; }
+.border-t { border-top-width: 1.5px; }
+.border-r { border-right-width: 1.5px; }
+.border-l { border-left-width: 1.5px; }
 
-/* Surfaces with a hard offset shadow. */
-.card { border: 2px solid var(--color-base-300); box-shadow: 4px 4px 0 var(--shadow-ink); }
-.card .card { box-shadow: 2px 2px 0 var(--shadow-ink); }
-.card-title { font-weight: 800; letter-spacing: -0.01em; }
-.modal-box { border: 2px solid var(--color-base-300); box-shadow: 6px 6px 0 var(--shadow-ink); border-radius: 0.25rem; }
-.alert { border: 2px solid var(--color-base-300); box-shadow: 2px 2px 0 var(--shadow-ink); border-radius: 0.25rem; }
+/*
+ * Whitespring's own classes live in the components layer, so any Tailwind utility on the same element still wins
+ * (`min-w-56` on a `.form-control`, `py-2` on a row). Overrides of DaisyUI components stay unlayered further down:
+ * DaisyUI's rules are layered too, and only an unlayered rule is sure to beat them.
+ */
+@layer components {
+  /* Type roles. */
+  .page-title { font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+  @media (min-width: 640px) { .page-title { font-size: 1.875rem; } }
+  .section-title { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
+  .muted { color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  /* Rows inside a surface: hairlines, generous height. */
+  .rows > li { padding-block: 0.75rem; border-top: 1px solid var(--line); }
+  .rows > li:first-child { border-top: 0; padding-top: 0.25rem; }
+  .rows > li:last-child { padding-bottom: 0.25rem; }
+  /* A row of navigation (sidebar, settings sections): icon, name, and whatever goes at the end. Current = solid ink. */
+  .nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer; }
+  .nav-item:hover { background: var(--hover); }
+  .nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover { background: var(--color-base-content); color: var(--color-base-100); font-weight: 600; }
+  .nav-item[aria-current="page"] .kbd { color: var(--color-base-content); }
+  /* A second level of navigation inside a page (Settings): outlined, so it never competes with the main menu's fill. */
+  .nav-sub[aria-current="page"], .nav-sub[aria-current="page"]:hover { background: var(--color-base-100); color: var(--color-base-content); box-shadow: inset 0 0 0 1.5px var(--color-base-content); }
+  /* Labelled field: label above, 6 px apart. */
+  .form-control { display: flex; flex-direction: column; gap: 0.375rem; }
+}
+.card-title { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
 
-/* Buttons: graphite border, small hard shadow; hover lifts, press sinks. Ghost and link stay flat. */
-.btn { font-weight: 700; border: 2px solid var(--color-base-300); box-shadow: 2px 2px 0 var(--shadow-ink); transition: transform .08s, box-shadow .08s; }
+/* Surfaces: paper with an ink outline, flat. The offset shadow marks what you act on (see .raised, primary buttons, dialogs). */
+.card { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: none; }
+.card-body { --card-p: 1.125rem; --card-fs: 0.9375rem; }
+@media (min-width: 640px) { .card-body { --card-p: 1.5rem; } }
+.raised { box-shadow: 4px 4px 0 var(--shadow-ink); }
+.modal-box { border: 1.5px solid var(--color-base-300); box-shadow: 6px 6px 0 var(--shadow-ink); border-radius: var(--radius-box); }
+.modal-box > h2:first-child { font-size: 1.25rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
+.alert { border: 1.5px solid var(--color-base-300); box-shadow: none; border-radius: var(--radius-field); }
+.alert-success { background: var(--tone-sage); color: var(--color-base-content); }
+.alert-warning { background: var(--tone-sand); color: var(--color-base-content); }
+.alert-error { background: var(--tone-rose); color: var(--color-base-content); }
+.alert-info { background: var(--tone-sky); color: var(--color-base-content); }
+.toast > .alert { box-shadow: 4px 4px 0 var(--shadow-ink); }
+.dropdown-content, .popover { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: 4px 4px 0 var(--shadow-ink); }
+
+
+/* Buttons: ink outline. Primary and destructive carry the shadow; the rest lift on hover and sink on press. */
+.btn { font-weight: 600; border: 1.5px solid var(--color-base-300); box-shadow: none; transition: transform .08s, box-shadow .08s, background-color .08s; }
+.btn-sm { --fontsize: 0.875rem; }
+.btn-xs { --fontsize: 0.8125rem; }
 .btn:not(.btn-primary, .btn-error, .btn-warning, .btn-success, .btn-ghost, .btn-link) { background: var(--color-base-100); color: var(--color-base-content); }
+.btn-primary, .btn-error, .btn-warning, .btn-success { box-shadow: 2px 2px 0 var(--shadow-ink); }
 .btn:hover:not(:disabled, .btn-ghost, .btn-link) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
-.btn:active:not(:disabled, .btn-ghost, .btn-link) { transform: translate(2px, 2px); box-shadow: none; }
+.btn:active:not(:disabled, .btn-ghost, .btn-link) { transform: translate(1px, 1px); box-shadow: none; }
 .btn-ghost, .btn-link { border-color: transparent; box-shadow: none; }
-.btn-ghost:hover { border-color: var(--color-base-300); background: transparent; }
-.btn:disabled, .btn[disabled] { border-style: dashed; box-shadow: none; }
+.btn-ghost:hover { background: var(--hover); border-color: transparent; }
+/* Disabled: still a button, clearly at rest — hairline outline, stone fill, no shadow. */
+.btn:disabled, .btn[disabled] { border-color: var(--line); background: var(--color-base-200); color: var(--muted); box-shadow: none; }
+/* Joined buttons stay put: one of them lifting would break the group. */
+.join .btn:hover:not(:disabled), .join .btn:active:not(:disabled) { transform: none; box-shadow: none; background: var(--color-base-200); }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:hover, .btn:active { transform: none !important; } }
 
-/* Fields: graphite border, a faint inset so they read as wells. */
-.input, .select, .textarea { border: 2px solid var(--color-base-300); box-shadow: inset 2px 2px 0 color-mix(in oklab, var(--color-base-content) 10%, transparent); }
-.input:focus, .input:focus-within, .select:focus, .textarea:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
-.checkbox, .radio, .toggle { border: 2px solid var(--color-base-300); }
+/* A form being sent (`v-submit`): its text is read-only and its choices do not take the pointer until the answer. */
+form[aria-busy="true"] { cursor: progress; }
+form[aria-busy="true"] :is(.btn-primary, .btn:not([type="button"])) { opacity: 0.6; box-shadow: none; }
+form[aria-busy="true"] :is(select, input[type="checkbox"], input[type="radio"], input[type="file"], input[type="color"], input[type="range"], input[type="date"], input[type="time"]) { pointer-events: none; }
 
-/* Badges are pills with a border; colour never carries the meaning alone (text does). */
-.badge { border: 2px solid var(--color-base-300); font-weight: 700; }
+/* Fields: a quieter outline than surfaces, ink on hover and focus. */
+.input, .select, .textarea { border: 1.5px solid var(--field-line); box-shadow: none; background-color: var(--color-base-100); }
+.input-sm, .select-sm, .textarea-sm { font-size: 0.875rem; }
+.input-xs, .select-xs, .textarea-xs { font-size: 0.8125rem; }
+.textarea { padding-block: 0.625rem; line-height: 1.5; }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--color-base-300); }
+.input:focus, .input:focus-within, .select:focus, .textarea:focus { border-color: var(--color-base-300); outline: 3px solid var(--focus); outline-offset: 2px; }
+.checkbox, .radio, .toggle { border: 1.5px solid var(--color-base-300); }
+/* Controls that live in a table row or a list: they read as text until you reach for them. */
+.field-quiet { border-color: transparent; background-color: transparent; }
+.field-quiet:hover { border-color: var(--field-line); background-color: var(--color-base-100); }
+/* The label of a labelled field (DaisyUI's .label, restyled): ink, 13 px, semibold. */
+.form-control > .label { font-weight: 600; font-size: 0.8125rem; color: var(--color-base-content); white-space: normal; }
+
+/* Badges are pills with an ink outline; colour never carries the meaning alone (text does). */
+.badge { border: 1.5px solid var(--color-base-300); border-radius: 999px; font-weight: 600; }
 .badge-ghost { background: var(--color-base-100); }
 .badge-warning { background: var(--tone-sand); color: var(--color-base-content); }
 .badge-success { background: var(--tone-sage); color: var(--color-base-content); }
 .badge-info { background: var(--tone-sky); color: var(--color-base-content); }
 .badge-error { background: var(--tone-rose); color: var(--color-base-content); }
 
-/* Tables: strong header rule, dashed row separators. */
-.table :where(thead) tr { border-bottom: 2px solid var(--color-base-300); background: var(--color-base-200); }
-.table :where(thead) th { font-weight: 800; }
-.table :where(tbody) tr:not(:last-child) { border-bottom: 2px dashed color-mix(in oklab, var(--color-base-content) 18%, transparent); }
+/* Tables: 14 px, roomy rows, one ink rule under the header and hairlines between rows. */
+.table { font-size: 0.875rem; }
+.table :where(th, td) { padding: 0.8125rem 1rem; }
+@media (max-width: 639px) { .table :where(th, td) { padding: 0.75rem 0.625rem; } }
+.table :where(thead) tr { border-bottom: 1.5px solid var(--color-base-300); }
+.table :where(thead) th { font-weight: 600; font-size: 0.8125rem; }
+.table :where(tbody) tr:not(:last-child) { border-bottom: 1px solid var(--line); }
+.table :where(tbody) tr:hover { background: var(--hover); }
 
-/* Tabs: the selected one is underlined in graphite. */
-.tabs-border > .tab { font-weight: 600; }
-.tabs-border > .tab.tab-active, .tabs-border > .tab[aria-selected="true"] { font-weight: 800; }
+/* Tabs: the selected one is underlined in ink. */
+/* One row that scrolls sideways when it does not fit (ten project tabs on a phone), instead of wrapping into three. */
+.tabs-border { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding: 5px; margin: -5px; /* room for the focus ring inside the scroll box */ }
+.tabs-border > .tab { white-space: nowrap; flex-shrink: 0; }
+/* While there is more to scroll to (`v-more` sets data-more), the row fades out at the right edge. */
+.tabs-border[data-more] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.tabs-border > .tab { font-weight: 500; }
+.tabs-border > .tab.tab-active, .tabs-border > .tab[aria-selected="true"] { font-weight: 700; }
 
-/* Menu: the current page is solid graphite. */
-.menu :where(li > a) { border: 2px solid transparent; border-radius: 0.25rem; font-weight: 500; }
-.menu :where(li > a):hover { border-color: var(--color-base-300); background: transparent; }
-.menu :where(li > a.menu-active), .menu :where(li > a.menu-active):hover { background: var(--color-base-content); color: var(--color-base-100); font-weight: 700; }
+/* Navigation rows (sidebar, settings sections) live in the components layer above: see .nav-item. */
 
-kbd, .kbd { border: 2px solid var(--color-base-300); border-bottom-width: 3px; border-radius: 3px; font-weight: 700; }
-.num { font-variant-numeric: tabular-nums; }
+kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5px; border-radius: 5px; font-weight: 600; }
 /* Busy time from a connected calendar: dashed and hatched, never only a colour. */
-.busy-hatch { border: 2px dashed var(--color-base-300); background: repeating-linear-gradient(45deg, transparent 0 6px, var(--hatch) 6px 12px); }
+.busy-hatch { border: 1.5px dashed var(--color-base-300); background: repeating-linear-gradient(45deg, transparent 0 6px, var(--hatch) 6px 12px); }
 
-/* Project tones: planning blocks are filled per project so a week reads at a glance; graphite border and text. */
-.tone { background: var(--tone-fill, var(--color-base-100)); border: 2px solid var(--color-base-300) !important; color: var(--color-base-content); box-shadow: 2px 2px 0 var(--shadow-ink); }
+/* Planning grid: seven day columns; on a phone, one day at a time (`--plan-focus`, set by the page). */
+.plan { --plan-cols: 7; --plan-first: 0; }
+@media (max-width: 767px) { .plan { --plan-cols: 1; --plan-first: var(--plan-focus, 0); } }
+
+/* Project tones: planning blocks are filled per project so a week reads at a glance; ink outline and text. */
+.tone { background: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--color-base-300) !important; color: var(--color-base-content); }
 .tone-0 { --tone-fill: var(--tone-sky); }
 .tone-1 { --tone-fill: var(--tone-rose); }
 .tone-2 { --tone-fill: var(--tone-sage); }
 .tone-3 { --tone-fill: var(--tone-sand); }
 .tone-4 { --tone-fill: var(--tone-lilac); }
 .tone-5 { --tone-fill: var(--tone-teal); }
+/* Task status as a tone: used by the status pill and select so a list reads at a glance (the text still says it). */
+.status-pending { --tone-fill: var(--color-base-100); }
+.status-ready { --tone-fill: var(--tone-sky); }
+.status-in_progress { --tone-fill: var(--tone-sage); }
+.status-blocked { --tone-fill: var(--tone-rose); }
+.status-in_review { --tone-fill: var(--tone-sand); }
+.status-done { --tone-fill: var(--tone-teal); }
+.status-cancelled { --tone-fill: var(--color-base-200); }
+/* Project status, same idea. */
+.pstatus-draft { --tone-fill: var(--color-base-100); }
+.pstatus-active { --tone-fill: var(--tone-sage); }
+.pstatus-on_hold { --tone-fill: var(--tone-sand); }
+.pstatus-completed { --tone-fill: var(--tone-teal); }
+.pstatus-archived { --tone-fill: var(--color-base-200); }
+.status-pill { background-color: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--color-base-300); border-radius: 999px; font-weight: 600; color: var(--color-base-content); }
 
 /* A19: DaisyUI dims inactive tabs to 50 %, below 4.5:1 on both themes. */
-.tabs > .tab:not(.tab-active, [aria-selected="true"], :hover) { color: color-mix(in oklab, var(--color-base-content) 78%, transparent); }
+.tabs > .tab:not(.tab-active, [aria-selected="true"], :hover) { color: var(--muted); }
 /* Same for DaisyUI's dimmed labels, table headers and stat captions (60 % by default). */
-.label, .table :where(thead, tfoot) th, .table :where(thead, tfoot) td, .stat-title, .stat-desc { color: color-mix(in oklab, var(--color-base-content) 78%, transparent); }
+.label, .table :where(thead, tfoot) th, .table :where(thead, tfoot) td, .stat-title, .stat-desc { color: var(--muted); }
 /* Long amounts wrap instead of making the stats block scroll sideways at 375 px. */
 .stats { max-width: 100%; }
 .stats-vertical { width: 100%; }

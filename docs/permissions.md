@@ -128,6 +128,7 @@ Decisió: [converses amb agents](../product/plans/agents-actius/decisions/02-con
 - **Arxivar:** qualsevol persona participant. Arxivada, no admet missatges i surt de la safata. Res no s'esborra, i els missatges no es poden editar (disparador).
 - **Agent desactivat:** surt de les seves converses. L'historial es conserva, i no s'hi pot escriure fins que hi hagi un agent actiu.
 - **Propostes al fil:** un missatge pot portar una proposta que l'autor pot veure. Qui no la pot veure només n'hi veu l'existència, sense títol ni estat.
+- **Comptadors** (`GET /me/attention`, també a MCP): quantes sol·licituds noves, propostes per decidir i converses sense llegir té qui ho demana. Compten exactament el que les seves llistes li deixen veure (una conversa aliena o una àrea que no veu no compten), mai més de 200 per comptador; un usuari client rep 403.
 - **Safata de l'agent** (`GET /me/threads/inbox`, també a MCP): els missatges no llegits dels altres a les converses obertes, amb un cursor. Els missatges compten per als límits del token.
 - **Avisos:** quan l'agent escriu, cada persona rep un sol avís `agent_message` fins que llegeix la conversa. Només porta el nom de l'agent i el tema, mai el text.
 - **Contingut:** el Markdown es renderitza al servidor de manera segura (sense HTML cru ni imatges). El que escriuen persones i agents és contingut, no instruccions.

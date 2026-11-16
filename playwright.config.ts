@@ -25,6 +25,11 @@ export default defineConfig({
     // Better Auth rate-limits sign-ins per client IP (x-forwarded-for, as behind the Dokploy proxy): one IP per project.
     { name: 'setup', testMatch: /auth\.setup\.ts/, use: { extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.1' } } },
     ...matrix.map(p => ({ ...p, testMatch: /a11y\.spec\.ts/, dependencies: ['setup'] })),
+    // Failed requests, a failed save and touch gestures on planning (ui-ux 01). Runs last-but-one on purpose: it moves a block.
+    { name: 'resilience', testMatch: /resilience\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.10' } } },
+    // The menu and Settings (ui-ux 03): badges from the API, the rail, the phone drawer and section addresses.
+    { name: 'navigation', testMatch: /navigation\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.11' } } },
+    { name: 'navigation-mobile', testMatch: /navigation\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.12' } } },
     { name: 'keyboard', testMatch: /\/keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.2' } } },
     { name: 'keyboard-mobile', testMatch: /\/keyboard\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.3' } } },
     { name: 'keyboard-client', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.4' } } },

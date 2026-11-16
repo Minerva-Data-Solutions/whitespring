@@ -22,6 +22,8 @@ const VIEWS: View[] = [
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
   ...['Llista', 'Tauler', 'Fites', 'Actualitzacions', 'Lliurables', 'Sol·licituds', 'Documents del client', 'Hores', 'Economia', 'Edita'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: P, tab })),
+  // The in-app confirmation dialog (useConfirm), opened from a milestone's delete button.
+  { name: 'confirm-dialog', role: 'admin', path: P, tab: 'Fites', open: '~Elimina: Primera versió' },
   { name: 'tasks', role: 'admin', path: '/tasks' },
   { name: 'requests', role: 'admin', path: '/requests' },
   { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },
@@ -29,7 +31,8 @@ const VIEWS: View[] = [
   { name: 'planning-dialog', role: 'admin', path: '/planning', open: 'Nou bloc' },
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
-  ...['General', 'Persones', 'Avisos', 'Importació', 'API'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: '/settings', tab })),
+  // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },

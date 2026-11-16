@@ -27,14 +27,14 @@ async function send() {
 </script>
 
 <template>
-  <form class="flex flex-col gap-2" @submit.prevent="send">
+  <form class="flex flex-col gap-2" v-submit="send">
     <div class="flex flex-wrap items-end gap-2">
-      <label class="form-control"><span class="label text-sm">{{ requestId ? t('portalDocs.attach') : t('portalDocs.file') }}</span>
+      <label class="form-control"><span class="label">{{ requestId ? t('portalDocs.attach') : t('portalDocs.file') }}</span>
         <input ref="input" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv" @change="picked = ($event.target as HTMLInputElement).files?.[0] ?? null">
       </label>
       <button class="btn btn-sm" :disabled="busy || !picked">{{ busy ? t('deliverables.uploading') : t('portalDocs.upload') }}</button>
     </div>
-    <p class="text-xs opacity-70">{{ t('portalDocs.allowed') }}</p>
+    <p class="text-meta muted">{{ t('portalDocs.allowed') }}</p>
     <p v-if="isImage" role="note" class="text-xs">{{ t('portalDocs.exifWarning') }}</p>
   </form>
 </template>

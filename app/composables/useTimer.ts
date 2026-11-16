@@ -10,6 +10,7 @@ export function useTimer() {
   const now = useState('timer-now', () => Date.now())
   const toasts = useToasts()
   const { t } = useI18n()
+  const { confirm } = useConfirm()
   const api = useApi()
 
   function apply(s: TimerState) {
@@ -29,7 +30,7 @@ export function useTimer() {
     catch (e) {
       if (errorCode(e) !== 'timer_running') return toasts.error(e)
       const running = state.value?.current?.taskTitle ?? ''
-      if (!confirm(t('timer.switchConfirm', { task: running }))) return
+      if (!await confirm({ title: t('timer.switch'), text: t('timer.switchConfirm', { task: running }), confirmLabel: t('timer.switch') })) return
       try { await $fetch('/api/v1/timer/switch', { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } }) }
       catch (e2) { toasts.error(e2) }
     }
@@ -45,7 +46,7 @@ export function useTimer() {
   }
   /** Completing or cancelling the running task offers to stop the timer; it never stops silently. */
   async function afterStatusChange(taskId: string, status: string) {
-    if ((status === 'done' || status === 'cancelled') && state.value?.current?.taskId === taskId && confirm(t('timer.doneStopConfirm'))) await stop()
+    if ((status === 'done' || status === 'cancelled') && state.value?.current?.taskId === taskId && await confirm({ title: t('timer.stop'), text: t('timer.doneStopConfirm'), confirmLabel: t('timer.stop') })) await stop()
   }
   return { state, elapsed, refresh, start, stop, afterStatusChange, tick: () => (now.value = Date.now()) }
 }

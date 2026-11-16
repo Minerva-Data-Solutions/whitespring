@@ -8,8 +8,7 @@ const { t } = useI18n()
 const toasts = useToasts()
 const audience = ref<'internal' | 'client'>('internal')
 const { data: all, refresh } = await useFetch<Comment[]>(() => `/api/v1/deliverables/${props.deliverableId}/comments`, { default: () => [] })
-const tz = useTz()
-const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
+const { when } = useFormat()
 const shown = computed(() => all.value.filter(c => c.audience === audience.value))
 const body = ref('')
 
@@ -30,17 +29,17 @@ async function send() {
         {{ t(`comments.${a}`) }} ({{ all.filter(c => c.audience === a).length }})
       </button>
     </div>
-    <p class="text-xs opacity-70">{{ t(`comments.${audience}Help`) }}</p>
+    <p class="text-meta muted">{{ t(`comments.${audience}Help`) }}</p>
     <ul class="flex flex-col gap-2">
       <li v-for="c in shown" :key="c.id" class="text-sm">
         <span class="font-medium">{{ c.authorName }}</span>
         <span v-if="c.fromClient" class="badge badge-xs badge-outline ml-1">{{ t('comments.client') }}</span>
-        <span class="text-xs opacity-70 ml-1">{{ when(c.createdAt) }}</span>
+        <span class="text-meta muted ml-1">{{ when(c.createdAt) }}</span>
         <p class="whitespace-pre-line">{{ c.body }}</p>
       </li>
-      <li v-if="!shown.length" class="text-sm opacity-70">{{ t('comments.empty') }}</li>
+      <li v-if="!shown.length" class="text-sm muted">{{ t('comments.empty') }}</li>
     </ul>
-    <form v-if="audience === 'internal' || canPublish" class="flex gap-2" @submit.prevent="send">
+    <form v-if="audience === 'internal' || canPublish" class="flex gap-2" v-submit="send">
       <textarea v-model="body" required maxlength="5000" rows="1" class="textarea textarea-sm flex-1" :aria-label="t('comments.write')" :placeholder="t('comments.write')" />
       <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
     </form>

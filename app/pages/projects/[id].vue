@@ -6,8 +6,10 @@ const me = useMe()
 const timer = useTimer()
 const id = String(route.params.id)
 const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`)
-const { data: tasks, refresh: refreshTasks } = await useFetch('/api/v1/tasks', { query: { projectId: id } })
-const { data: summary, refresh: refreshSummary } = await useFetch(`/api/v1/projects/${id}/summary`)
+const { data: tasks, refresh: reloadTasks, error: tasksError } = await useFetch('/api/v1/tasks', { query: { projectId: id } })
+const { data: summary, refresh: refreshSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
+// Every change to the tasks also changes the summary's counters (open, blocked): they are reloaded together.
+const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary()])
 // Agents can be task assignees and members, never project owners.
 const { data: users } = await useFetch('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
@@ -19,36 +21,54 @@ const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.rol
 const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'automations' | 'details'>('project.tab', 'tasks')
 type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'automations' | 'details'
 const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), ...(canAutomate.value ? ['automations' as const] : []), 'details'])
+// `?tab=finance` opens that tab (links from other pages); otherwise the last one used.
+const asked = route.query.tab
+if (typeof asked === 'string' && (tabs.value as string[]).includes(asked)) tab.value = asked as ProjectTab
 watch(tab, (v) => { if (!tabs.value.includes(v)) tab.value = 'tasks' }, { immediate: true })
-const { data: finance, refresh: refreshFinance } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
-const statuses = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
+const { data: finance, refresh: refreshFinance, error: financeError } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
+const statuses = TASK_STATUSES
 const showClosed = usePersistedRef('project.showClosed', false)
+const taskOptions = usePersistedRef('project.taskOptions', false)
+const pasteOpen = ref(false)
 const visibleTasks = computed(() => (tasks.value ?? []).filter(x => showClosed.value || (x.status !== 'done' && x.status !== 'cancelled')))
+const { money } = useFormat()
 const nul = (s: string | number | null | undefined) => (s === '' || s == null ? null : s)
 
 // ---- tasks
 const newTask = reactive({ title: '', assigneeId: '', milestoneId: '', dueDate: '', estimate: '' })
+const creating = ref(false)
 async function createTask() {
+  if (creating.value) return // a second click or Enter while the first is on its way would create the task twice
+  const sent = { ...newTask }
+  creating.value = true
   try {
     await $fetch(`/api/v1/projects/${id}/tasks`, {
       method: 'POST',
-      body: { title: newTask.title, assigneeId: nul(newTask.assigneeId), milestoneId: nul(newTask.milestoneId), dueDate: nul(newTask.dueDate), estimateMinutes: newTask.estimate ? Number(newTask.estimate) : null },
+      body: { title: sent.title, assigneeId: nul(sent.assigneeId), milestoneId: nul(sent.milestoneId), dueDate: nul(sent.dueDate), estimateMinutes: sent.estimate ? Number(sent.estimate) : null },
     })
-    Object.assign(newTask, { title: '', dueDate: '', estimate: '' })
+    // Clear what was sent — not a next title the person has already started typing.
+    if (newTask.title === sent.title) Object.assign(newTask, { title: '', dueDate: '', estimate: '' })
     await refreshTasks()
   }
   catch (e) { toasts.error(e) }
+  finally { creating.value = false }
 }
 
+/** Sends one change of a task; `true` when the server accepted it. Either way the list is reloaded (a refused change goes back to what it was). */
 async function patchTask(task: { id: string, version: number }, patch: Record<string, unknown>) {
-  try { await $fetch(`/api/v1/tasks/${task.id}`, { method: 'PATCH', body: { version: task.version, ...patch } }) }
+  let accepted = false
+  try {
+    await $fetch(`/api/v1/tasks/${task.id}`, { method: 'PATCH', body: { version: task.version, ...patch } })
+    accepted = true
+  }
   catch (e) { toasts.error(e) }
   await refreshTasks()
+  return accepted
 }
 
 async function setStatus(task: { id: string, version: number }, status: string) {
-  await patchTask(task, { status })
-  await timer.afterStatusChange(task.id, status)
+  // Offering to stop the timer only makes sense once the task really is done or cancelled.
+  if (await patchTask(task, { status })) await timer.afterStatusChange(task.id, status)
 }
 
 const paste = ref('')
@@ -78,36 +98,59 @@ async function toggleMilestone(m: { id: string, title: string, dueDate: string |
   try { await $fetch(`/api/v1/projects/${id}/milestones/${m.id}`, { method: 'PUT', body: { title: m.title, dueDate: m.dueDate, status: m.status === 'done' ? 'open' : 'done' } }); await refresh() }
   catch (e) { toasts.error(e) }
 }
+const { confirm } = useConfirm()
 async function removeMilestone(mid: string) {
-  if (!confirm(t('common.confirmDelete'))) return
+  if (!await confirm({ title: t('projects.deleteMilestoneTitle'), text: project.value?.milestones.find(m => m.id === mid)?.title, confirmLabel: t('common.delete'), danger: true })) return
   try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}`, { method: 'DELETE' }); await refresh() }
   catch (e) { toasts.error(e) }
 }
 
 // ---- details
-const details = reactive({ name: '', description: '', status: 'active', ownerId: '', startDate: '', dueDate: '', remainingHours: '' })
-watchEffect(() => {
-  const p = project.value
-  if (!p) return
-  Object.assign(details, {
-    name: p.name, description: p.description ?? '', status: p.status, ownerId: p.ownerId, startDate: p.startDate ?? '', dueDate: p.dueDate ?? '',
-    remainingHours: p.estimatedRemainingMinutes == null ? '' : String(p.estimatedRemainingMinutes / 60),
-  })
+// The form is a copy of the project's fields. It follows the server while untouched; once someone types, what they
+// typed stays — through reloads caused by other cards and through a failed save — until it is saved or a conflict
+// (`stale`: somebody else changed the project) makes the server's version the only honest thing to show.
+type Details = { name: string, description: string, status: string, ownerId: string, startDate: string, dueDate: string, remainingHours: string }
+const details = reactive<Details>({ name: '', description: '', status: 'active', ownerId: '', startDate: '', dueDate: '', remainingHours: '' })
+const detailsOf = (p: NonNullable<typeof project.value>): Details => ({
+  name: p.name, description: p.description ?? '', status: p.status, ownerId: p.ownerId, startDate: p.startDate ?? '', dueDate: p.dueDate ?? '',
+  remainingHours: p.estimatedRemainingMinutes == null ? '' : String(p.estimatedRemainingMinutes / 60),
 })
+/** The server's fields as last copied into the form, and the project version they belong to (sent when saving). */
+const detailsBase = ref<{ fields: string, version: number } | null>(null)
+watch(project, (p) => {
+  if (!p) return
+  const server = JSON.stringify(detailsOf(p))
+  const untouched = !detailsBase.value || JSON.stringify(details) === detailsBase.value.fields
+  if (untouched) {
+    Object.assign(details, detailsOf(p))
+    detailsBase.value = { fields: server, version: p.version }
+  }
+  // Unsaved edits, and these fields are the same on the server: only the version moved (a milestone, a member…).
+  else if (server === detailsBase.value!.fields) detailsBase.value!.version = p.version
+  // Unsaved edits and the fields changed on the server too: keep the old version, so saving reports the conflict.
+}, { immediate: true })
+const savingDetails = ref(false)
 async function saveDetails() {
+  savingDetails.value = true
   try {
     await $fetch(`/api/v1/projects/${id}`, {
       method: 'PATCH',
       body: {
-        version: project.value!.version, name: details.name, description: nul(details.description), status: details.status, ownerId: details.ownerId,
+        version: detailsBase.value?.version ?? project.value!.version, name: details.name, description: nul(details.description), status: details.status, ownerId: details.ownerId,
         startDate: nul(details.startDate), dueDate: nul(details.dueDate),
         estimatedRemainingMinutes: details.remainingHours === '' ? null : Math.round(Number(details.remainingHours) * 60),
       },
     })
     toasts.success(t('common.saved'))
+    detailsBase.value = null // saved: the form follows the server again
+    await Promise.all([refresh(), refreshSummary()])
   }
-  catch (e) { toasts.error(e) }
-  await Promise.all([refresh(), refreshSummary()])
+  catch (e) {
+    toasts.error(e)
+    // Conflict: show what is on the server now. Any other failure (validation, network): keep what was typed.
+    if (errorCode(e) === 'stale') { detailsBase.value = null; await refresh() }
+  }
+  finally { savingDetails.value = false }
 }
 
 async function shareMilestone(mid: string, shared: boolean) {
@@ -128,107 +171,147 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 </script>
 
 <template>
-  <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
-  <div v-else-if="project" class="flex flex-col gap-4">
-    <NuxtLink to="/projects" class="link text-sm">← {{ t('projects.title') }}</NuxtLink>
-    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 class="text-2xl font-semibold">{{ project.name }}</h1>
-      <span class="badge">{{ t(`projects.status.${project.status}`) }}</span>
-      <span class="text-sm opacity-70">{{ project.area.kind === 'personal' ? t('settings.personal') : project.area.name }}</span>
-      <NuxtLink v-if="project.client" :to="`/clients/${project.client.id}`" class="text-sm link">{{ project.client.name }}</NuxtLink>
-      <span v-if="project.dueDate" class="text-sm opacity-70">{{ t('common.dueDate') }}: {{ project.dueDate }}</span>
-      <TalkToAgent type="project" :id="project.id" :label="project.name" />
-    </div>
+  <PageError v-if="error" :error="error" :back="{ to: '/projects', label: t('projects.title') }" @retry="refresh()" />
+  <div v-else-if="project" class="flex flex-col gap-4 sm:gap-6">
+    <PageHeader :title="project.name" :back="{ to: '/projects', label: t('projects.title') }">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+        <ProjectStatusBadge :status="project.status" />
+        <span>{{ project.area.kind === 'personal' ? t('settings.personal') : project.area.name }}</span>
+        <NuxtLink v-if="project.client" :to="`/clients/${project.client.id}`" class="link link-hover font-medium">{{ project.client.name }}</NuxtLink>
+        <span v-if="project.dueDate" class="whitespace-nowrap">{{ t('common.dueDate') }}: <DueDate :date="project.dueDate" :closed="project.status === 'completed' || project.status === 'archived'" /></span>
+      </div>
+      <template #actions><TalkToAgent type="project" :id="project.id" :label="project.name" responsive /></template>
+    </PageHeader>
 
-    <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
+    <!-- At a glance, in one slim row: hours against budget, open work, remaining estimate. All from the summary endpoint. -->
+    <section v-if="summaryError" class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-3.5" :aria-label="t('projects.glance')"><LoadError compact @retry="refreshSummary()" /></section>
+    <section v-else-if="summary" class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-2.5 sm:py-3.5" :aria-label="t('projects.glance')">
+      <dl class="flex flex-wrap items-center gap-x-10 gap-y-1.5 sm:gap-y-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 basis-80 min-w-0">
+          <dt class="muted text-sm font-semibold">{{ t('summary.closed') }}</dt>
+          <dd class="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 min-w-0">
+            <span class="num font-extrabold text-lg tracking-tight whitespace-nowrap">{{ formatDuration(summary.closedSeconds) }}</span>
+            <span class="muted text-sm whitespace-nowrap">{{ summary.budgetMinutes == null ? t('summary.noBudget') : t('projects.ofBudget', { budget: formatDuration(summary.budgetMinutes * 60), pct: pct(summary.consumption) }) }}</span>
+            <span v-if="summary.consumption != null" class="flex-1 min-w-24 max-w-xs h-2.5 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.min(100, Math.round(summary.consumption * 100))" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="pct(summary.consumption)" :aria-label="t('summary.consumption')">
+              <span class="block h-full" :class="summary.consumption > 1 ? 'bg-[var(--late)]' : 'bg-base-content'" :style="{ width: `${Math.min(100, Math.round(summary.consumption * 100))}%` }" />
+            </span>
+            <span v-if="summary.consumption != null && summary.consumption > 1" class="badge badge-sm badge-error gap-1"><AppIcon name="warn" :size="12" />{{ t('projects.overBudget') }}</span>
+          </dd>
+        </div>
+        <div class="flex items-center gap-x-3">
+          <dt class="muted text-sm font-semibold">{{ t('projects.openTasks') }}</dt>
+          <dd class="flex items-center gap-2"><span class="num font-extrabold text-lg">{{ summary.tasks.open }}</span><span v-if="summary.tasks.blocked" class="badge badge-sm badge-error">{{ t('projects.blockedCount', { n: summary.tasks.blocked }, summary.tasks.blocked) }}</span></dd>
+        </div>
+        <div v-if="summary.estimatedRemainingMinutes != null" class="flex items-center gap-x-3">
+          <dt class="muted text-sm font-semibold">{{ t('summary.remaining') }}</dt>
+          <dd class="num font-extrabold text-lg whitespace-nowrap">{{ formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">
         {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), requests: t('requests.tab'), clientDocs: t('clientDocs.tab'), summary: t('projects.summary'), finance: t('finance.tab'), automations: t('automations.tab'), details: t('common.edit') }[k] }}
       </button>
     </div>
 
-    <!-- Tasks: list -->
-    <template v-if="tab === 'tasks' || tab === 'board'">
-      <form class="card bg-base-100 border border-base-300" @submit.prevent="createTask">
-        <div class="card-body p-3 grid gap-2 sm:grid-cols-6 items-end">
-          <label class="form-control sm:col-span-2"><span class="label text-xs">{{ t('tasks.new') }}</span><input v-model="newTask.title" required maxlength="300" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-xs">{{ t('tasks.assignee') }}</span>
-            <select v-model="newTask.assigneeId" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
-          </label>
-          <label class="form-control"><span class="label text-xs">{{ t('tasks.milestone') }}</span>
-            <select v-model="newTask.milestoneId" class="select select-sm w-full"><option value="">—</option><option v-for="m in project.milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
-          </label>
-          <label class="form-control"><span class="label text-xs">{{ t('common.dueDate') }}</span><input v-model="newTask.dueDate" type="date" class="input input-sm w-full"></label>
-          <button class="btn btn-primary btn-sm">{{ t('common.add') }}</button>
-        </div>
-      </form>
-      <details class="collapse collapse-arrow bg-base-100 border border-base-300">
-        <summary class="collapse-title text-sm font-medium">{{ t('projects.paste') }}</summary>
-        <div class="collapse-content flex flex-col gap-2">
-          <label class="form-control"><span class="label text-xs">{{ t('projects.pasteHelp') }}</span><textarea v-model="paste" rows="5" class="textarea textarea-sm w-full font-mono" /></label>
+    <!-- Tasks: list or board, with the quick-add form on top -->
+    <div v-if="tab === 'tasks' || tab === 'board'" class="flex flex-col gap-4">
+      <!-- Quick add in one row: type and press Enter. Details and «paste a list» open below and stay open once used. -->
+      <section class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-3.5 flex flex-col gap-4">
+        <form class="flex flex-col gap-4" @submit.prevent="createTask">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="input input-sm flex-1 basis-40 min-w-0"><AppIcon name="plus" :size="16" /><span class="sr-only">{{ t('tasks.new') }}</span><input v-model="newTask.title" required maxlength="300" :placeholder="t('tasks.newPlaceholder')"></label>
+            <button class="btn btn-primary btn-sm" :disabled="creating">{{ t('common.add') }}</button>
+            <button type="button" class="btn btn-sm btn-ghost" :aria-expanded="taskOptions" aria-controls="new-task-options" :title="t('tasks.moreOptionsHelp')" @click="taskOptions = !taskOptions">{{ t('tasks.moreOptions') }}<span class="sr-only">: {{ t('tasks.moreOptionsHelp') }}</span></button>
+            <button type="button" class="btn btn-sm btn-ghost gap-2" :aria-expanded="pasteOpen" aria-controls="paste-tasks" @click="pasteOpen = !pasteOpen"><AppIcon name="list" :size="16" />{{ t('projects.paste') }}</button>
+          </div>
+          <div v-show="taskOptions" id="new-task-options" class="grid gap-4 sm:grid-cols-3">
+            <label class="form-control"><span class="label">{{ t('tasks.assignee') }}</span>
+              <select v-model="newTask.assigneeId" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('tasks.milestone') }}</span>
+              <select v-model="newTask.milestoneId" class="select select-sm w-full"><option value="">—</option><option v-for="m in project.milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input v-model="newTask.dueDate" type="date" class="input input-sm w-full"></label>
+          </div>
+        </form>
+        <div v-show="pasteOpen" id="paste-tasks" class="flex flex-col gap-3 border-t border-[var(--line)] pt-4">
+          <label class="form-control"><span class="label">{{ t('projects.pasteHelp') }}</span><textarea v-model="paste" rows="5" class="textarea textarea-sm w-full font-mono" /></label>
           <div v-if="pasteLines.length" class="text-sm">
             <p>{{ t('projects.pastePreview', { n: pasteLines.length }) }}</p>
             <ul class="list-disc ml-5 max-h-40 overflow-auto"><li v-for="(l, i) in pasteLines" :key="i">{{ l }}</li></ul>
-            <button class="btn btn-sm btn-primary mt-2" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
+            <button type="button" class="btn btn-sm btn-primary mt-3" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
           </div>
         </div>
-      </details>
-      <label class="label cursor-pointer gap-2 w-fit text-sm"><input v-model="showClosed" type="checkbox" class="checkbox checkbox-sm">{{ t('tasks.status.done') }} / {{ t('tasks.status.cancelled') }}</label>
+      </section>
 
-      <div v-if="tab === 'tasks'" class="card bg-base-100 border border-base-300 overflow-x-auto">
-        <table class="table table-sm">
-          <thead><tr><th class="w-16"><span class="sr-only">{{ t('common.actions') }}</span></th><th>{{ t('common.task') }}</th><th>{{ t('common.status') }}</th><th>{{ t('tasks.assignee') }}</th><th>{{ t('common.dueDate') }}</th></tr></thead>
+      <div v-if="tasksError" class="card bg-base-100"><LoadError @retry="refreshTasks()" /></div>
+      <div v-else-if="tab === 'tasks'" class="card bg-base-100 overflow-x-auto">
+        <EmptyState v-if="!visibleTasks.length" icon="tasks" :title="t('projects.noTasksTitle')" :text="t('projects.noTasksText')" />
+        <!-- Phone: fixed layout (start · task · status) so the table can never be wider than the card. -->
+        <table v-else class="table max-md:table-fixed">
+          <thead><tr><th class="w-12 max-md:w-14"><span class="sr-only">{{ t('timer.start') }}</span></th><th>{{ t('common.task') }}</th><th class="max-md:w-36">{{ t('common.status') }}</th><th class="max-md:hidden">{{ t('tasks.assignee') }}</th><th class="max-md:hidden">{{ t('common.dueDate') }}</th><th class="w-12 max-md:hidden"><span class="sr-only">{{ t('common.actions') }}</span></th></tr></thead>
           <tbody>
-            <tr v-if="!visibleTasks.length"><td colspan="5" class="opacity-70">{{ t('common.empty') }}</td></tr>
-            <tr v-for="task in visibleTasks" :key="task.id">
-              <td class="whitespace-nowrap"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
-              <td class="min-w-48">{{ task.title }}</td>
-              <td>
-                <select class="select select-xs w-36" :value="task.status" :aria-label="`${t('common.status')}: ${task.title}`" @change="setStatus(task, ($event.target as HTMLSelectElement).value)">
-                  <option v-for="s in statuses" :key="s" :value="s">{{ t(`tasks.status.${s}`) }}</option>
-                </select>
-              </td>
-              <td>
-                <select class="select select-xs w-36" :value="task.assigneeId ?? ''" :aria-label="`${t('tasks.assignee')}: ${task.title}`" @change="patchTask(task, { assigneeId: ($event.target as HTMLSelectElement).value || null })">
-                  <option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option>
-                </select>
-              </td>
-              <td><input type="date" class="input input-xs w-36" :value="task.dueDate ?? ''" :aria-label="`${t('common.dueDate')}: ${task.title}`" @change="patchTask(task, { dueDate: ($event.target as HTMLInputElement).value || null })"></td>
-            </tr>
+            <template v-for="task in visibleTasks" :key="task.id">
+              <tr class="max-md:border-b-0!">
+                <td class="pr-0"><StartButton :task-id="task.id" :label="task.title" /></td>
+                <td class="md:min-w-56 font-semibold" :class="{ 'line-through muted font-normal': task.status === 'done' || task.status === 'cancelled' }">{{ task.title }}</td>
+                <td><StatusSelect :status="task.status" :label="task.title" :change="status => setStatus(task, status)" /></td>
+                <td class="max-md:hidden"><TaskFields class="w-40" :task="task" :users="users ?? []" :who="who" :patch="fields => patchTask(task, fields)" /></td>
+                <td class="max-md:hidden"><TaskFields class="w-40" :task="task" due :patch="fields => patchTask(task, fields)" /></td>
+                <td class="pl-0 max-md:hidden"><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /></td>
+              </tr>
+              <!-- Phone: assignee, due date and «plan» on a second line of the same task, so nothing scrolls sideways. -->
+              <tr class="md:hidden">
+                <td colspan="3" class="pt-0!">
+                  <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1">
+                    <TaskFields class="w-full" :task="task" :users="users ?? []" :who="who" :patch="fields => patchTask(task, fields)" />
+                    <TaskFields class="w-full" :task="task" due :patch="fields => patchTask(task, fields)" />
+                    <PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
+                  </div>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
 
       <!-- Board: simple columns; moving a card = choosing its status (keyboard friendly). -->
-      <div v-else class="grid gap-3 grid-flow-col auto-cols-[minmax(14rem,1fr)] overflow-x-auto pb-2">
-        <section v-for="s in statuses.filter(s => showClosed || (s !== 'done' && s !== 'cancelled'))" :key="s" class="bg-base-100 rounded-box p-2 border border-base-300" :aria-label="t(`tasks.status.${s}`)">
-          <h2 class="text-sm font-semibold px-1 pb-2 flex justify-between"><span>{{ t(`tasks.status.${s}`) }}</span><span class="opacity-70">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
+      <div v-else-if="tab === 'board'" class="grid gap-4 grid-flow-col auto-cols-[minmax(16rem,1fr)] overflow-x-auto pb-2">
+        <section v-for="s in statuses.filter(s => showClosed || (s !== 'done' && s !== 'cancelled'))" :key="s" class="rounded-box p-3 border border-base-300 bg-base-100 flex flex-col gap-3" :aria-label="t(`tasks.status.${s}`)">
+          <h2 class="flex justify-between items-center"><span class="badge badge-sm status-pill" :class="`status-${s}`">{{ t(`tasks.status.${s}`) }}</span><span class="muted text-sm num">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
           <ul class="flex flex-col gap-2">
-            <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="card card-border bg-base-100 p-2 text-sm gap-1">
-              <div class="flex gap-1 items-start"><StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" /><span class="flex-1">{{ task.title }}</span></div>
-              <div class="text-xs opacity-70">{{ [task.assigneeName, task.dueDate].filter(Boolean).join(' · ') }}</div>
-              <select class="select select-xs" :value="task.status" :aria-label="`${t('common.status')}: ${task.title}`" @change="setStatus(task, ($event.target as HTMLSelectElement).value)">
-                <option v-for="x in statuses" :key="x" :value="x">{{ t(`tasks.status.${x}`) }}</option>
-              </select>
+            <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="rounded-field border border-[var(--field-line)] bg-base-100 p-3 text-sm flex flex-col gap-2">
+              <div class="font-semibold">{{ task.title }}</div>
+              <div v-if="task.assigneeName || task.dueDate" class="muted text-meta flex flex-wrap gap-x-2">{{ task.assigneeName }}<DueDate v-if="task.dueDate" :date="task.dueDate" :closed="s === 'done' || s === 'cancelled'" /></div>
+              <div class="flex items-center gap-1">
+                <StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
+                <StatusSelect class="ml-auto" :status="task.status" :label="task.title" :change="status => setStatus(task, status)" />
+              </div>
             </li>
           </ul>
         </section>
       </div>
-    </template>
+      <!-- «Show finished» sits under the list, where finished work would appear. -->
+      <label class="label cursor-pointer gap-2 w-fit text-sm text-base-content"><input v-model="showClosed" type="checkbox" class="checkbox checkbox-sm">{{ t('projects.showClosed') }}</label>
+    </div>
 
     <!-- Milestones -->
-    <section v-else-if="tab === 'milestones'" class="card bg-base-100 border border-base-300">
-      <div class="card-body p-4">
-        <ul class="divide-y divide-base-200">
-          <li v-for="m in project.milestones" :key="m.id" class="py-2 flex items-center gap-2">
-            <input type="checkbox" class="checkbox checkbox-sm" :checked="m.status === 'done'" :aria-label="m.title" @change="toggleMilestone(m)">
-            <span class="flex-1" :class="{ 'line-through opacity-70': m.status === 'done' }">{{ m.title }}</span>
-            <span class="font-mono text-xs">{{ m.dueDate ?? '—' }}</span>
-            <label v-if="me?.canPublish" class="flex items-center gap-1 text-xs"><input type="checkbox" class="toggle toggle-xs" :checked="m.sharedWithClient" @change="shareMilestone(m.id, ($event.target as HTMLInputElement).checked)">{{ t('portalCard.shared') }}</label>
-            <span v-else-if="m.sharedWithClient" class="badge badge-xs">{{ t('portalCard.shared') }}</span>
-            <button class="btn btn-ghost btn-xs" @click="removeMilestone(m.id)">{{ t('common.delete') }}</button>
+    <section v-else-if="tab === 'milestones'" class="card bg-base-100">
+      <div class="card-body">
+        <p v-if="!project.milestones.length" class="muted text-sm">{{ t('projects.noMilestones') }}</p>
+        <ul v-else class="rows">
+          <li v-for="m in project.milestones" :key="m.id" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <input type="checkbox" class="checkbox checkbox-sm" :checked="m.status === 'done'" :aria-label="m.title" @change="askedChecked($event, m.status === 'done'); toggleMilestone(m)">
+            <span class="flex-1 min-w-40 font-semibold" :class="{ 'line-through muted font-normal': m.status === 'done' }">{{ m.title }}</span>
+            <DueDate :date="m.dueDate" :closed="m.status === 'done'" class="text-sm" />
+            <label v-if="me?.canPublish" class="flex items-center gap-2 text-sm"><input type="checkbox" class="toggle toggle-sm" :checked="m.sharedWithClient" @change="shareMilestone(m.id, askedChecked($event, m.sharedWithClient))">{{ t('portalCard.shared') }}</label>
+            <span v-else-if="m.sharedWithClient" class="badge badge-sm">{{ t('portalCard.shared') }}</span>
+            <button class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.delete')}: ${m.title}`" :title="t('common.delete')" @click="removeMilestone(m.id)"><AppIcon name="trash" :size="16" /></button>
           </li>
         </ul>
-        <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="addMilestone">
+        <form class="flex flex-wrap gap-2 mt-3 pt-4 border-t border-[var(--line)]" v-submit="addMilestone">
           <input v-model="ms.title" required class="input input-sm flex-1" :placeholder="t('projects.newMilestone')" :aria-label="t('projects.newMilestone')">
           <input v-model="ms.dueDate" type="date" class="input input-sm" :aria-label="t('common.dueDate')">
           <button class="btn btn-sm">{{ t('common.add') }}</button>
@@ -237,9 +320,10 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
     </section>
 
     <!-- Hours summary -->
-    <section v-else-if="tab === 'summary' && summary" class="card bg-base-100 border border-base-300">
-      <div class="card-body p-4">
-        <div class="stats stats-vertical sm:stats-horizontal">
+    <div v-else-if="tab === 'summary' && summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
+    <section v-else-if="tab === 'summary' && summary" class="card bg-base-100">
+      <div class="card-body">
+        <div class="stats stats-vertical sm:stats-horizontal bg-base-200 border border-base-300">
           <div class="stat"><div class="stat-title">{{ t('summary.closed') }}</div><div class="stat-value text-2xl">{{ formatDuration(summary.closedSeconds) }}</div></div>
           <div class="stat"><div class="stat-title">{{ t('summary.provisional') }}</div><div class="stat-value text-2xl opacity-70">{{ formatDuration(summary.provisional.seconds) }}</div></div>
           <div class="stat">
@@ -248,15 +332,15 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <div v-if="summary.initialBudgetMinutes != null && summary.initialBudgetMinutes !== summary.budgetMinutes" class="stat-desc">{{ t('summary.initialBudget') }}: {{ formatDuration(summary.initialBudgetMinutes * 60) }}</div>
           </div>
         </div>
-        <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm mt-2">
-          <dt class="opacity-70">{{ t('summary.consumption') }}</dt><dd>{{ pct(summary.consumption) }}</dd>
-          <dt class="opacity-70">{{ t('summary.deviation') }}</dt><dd>{{ summary.deviationSeconds == null ? '—' : formatDuration(summary.deviationSeconds) }}</dd>
-          <template v-if="summary.revisions > 1"><dt class="opacity-70">{{ t('summary.initialDeviation') }}</dt><dd>{{ summary.initialDeviationSeconds == null ? '—' : formatDuration(summary.initialDeviationSeconds) }}</dd></template>
-          <dt class="opacity-70">{{ t('summary.remaining') }}</dt><dd>{{ summary.estimatedRemainingMinutes == null ? t('summary.noEstimate') : formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
-          <dt class="opacity-70">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
-          <template v-if="me?.canViewFinance"><dt class="opacity-70">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? `${amount} ${project.currency}` : t('common.unknown') }}</dd></template>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm mt-2">
+          <dt class="muted">{{ t('summary.consumption') }}</dt><dd>{{ pct(summary.consumption) }}</dd>
+          <dt class="muted">{{ t('summary.deviation') }}</dt><dd>{{ summary.deviationSeconds == null ? '—' : formatDuration(summary.deviationSeconds) }}</dd>
+          <template v-if="summary.revisions > 1"><dt class="muted">{{ t('summary.initialDeviation') }}</dt><dd>{{ summary.initialDeviationSeconds == null ? '—' : formatDuration(summary.initialDeviationSeconds) }}</dd></template>
+          <dt class="muted">{{ t('summary.remaining') }}</dt><dd>{{ summary.estimatedRemainingMinutes == null ? t('summary.noEstimate') : formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
+          <dt class="muted">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
+          <template v-if="me?.canViewFinance"><dt class="muted">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? money(amount, project.currency) : t('common.unknown') }}</dd></template>
         </dl>
-        <p class="text-xs opacity-70 mt-2">{{ t('summary.note') }}</p>
+        <p class="text-meta muted mt-2">{{ t('summary.note') }}</p>
         <div class="flex gap-2 mt-2">
           <a :href="`/api/v1/exports/time-entries.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
           <a :href="`/api/v1/exports/tasks.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('tasks.title') }} CSV</a>
@@ -273,38 +357,39 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
     <ProjectUpdates v-else-if="tab === 'updates'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
 
+    <div v-else-if="tab === 'finance' && financeError" class="card bg-base-100"><LoadError @retry="refreshFinance()" /></div>
     <FinanceSummary v-else-if="tab === 'finance' && finance" :f="finance" />
 
     <AutomationRules v-else-if="tab === 'automations'" :project-id="id" :can-manage="canAutomate" />
 
-    <div v-else-if="tab === 'details'" class="grid gap-4 lg:grid-cols-2">
-      <form class="card bg-base-100 border border-base-300" @submit.prevent="saveDetails">
-        <div class="card-body p-4 grid sm:grid-cols-2 gap-2">
-          <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('common.name') }}</span><input v-model="details.name" required class="input input-sm w-full"></label>
-          <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('common.description') }}</span><textarea v-model="details.description" rows="3" class="textarea textarea-sm w-full" /></label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.status') }}</span>
+    <div v-else-if="tab === 'details'" class="grid gap-6 lg:grid-cols-2 items-start">
+      <form class="card bg-base-100" @submit.prevent="saveDetails">
+        <!-- Locked while the save is in flight: nothing typed meanwhile can be overwritten by the answer. -->
+        <fieldset class="card-body grid sm:grid-cols-2 gap-4 min-w-0" :disabled="savingDetails" :aria-busy="savingDetails">
+          <label class="form-control sm:col-span-2"><span class="label">{{ t('common.name') }}</span><input v-model="details.name" required class="input input-sm w-full"></label>
+          <label class="form-control sm:col-span-2"><span class="label">{{ t('common.description') }}</span><textarea v-model="details.description" rows="3" class="textarea textarea-sm w-full" /></label>
+          <label class="form-control"><span class="label">{{ t('common.status') }}</span>
             <select v-model="details.status" class="select select-sm w-full"><option v-for="s in ['draft', 'active', 'on_hold', 'completed', 'archived']" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option></select>
           </label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.owner') }}</span>
+          <label class="form-control"><span class="label">{{ t('common.owner') }}</span>
             <select v-model="details.ownerId" class="select select-sm w-full"><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option></select>
           </label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.startDate') }}</span><input v-model="details.startDate" type="date" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('common.dueDate') }}</span><input v-model="details.dueDate" type="date" class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('projects.estimatedRemaining') }}</span><input v-model="details.remainingHours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
-          <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
-        </div>
+          <label class="form-control"><span class="label">{{ t('common.startDate') }}</span><input v-model="details.startDate" type="date" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input v-model="details.dueDate" type="date" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('projects.estimatedRemaining') }}</span><input v-model="details.remainingHours" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
+          <div class="sm:col-span-2"><button class="btn btn-primary btn-sm" :disabled="savingDetails">{{ t('common.save') }}</button></div>
+        </fieldset>
       </form>
-      <ProjectPortalCard v-if="me?.canPublish" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
+      <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
       <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />
-      <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
-      <section class="card bg-base-100 border border-base-300">
-        <div class="card-body p-4">
-          <h2 class="card-title text-base">{{ t('projects.members') }}</h2>
-          <p v-if="project.area.kind === 'personal'" class="text-sm opacity-70">{{ t('projects.personalNoMembers') }}</p>
+      <section class="card bg-base-100">
+        <div class="card-body">
+          <h2 class="card-title">{{ t('projects.members') }}</h2>
+          <p v-if="project.area.kind === 'personal'" class="text-sm muted">{{ t('projects.personalNoMembers') }}</p>
           <template v-else>
-            <ul><li v-for="m in project.members" :key="m.userId" class="py-1 flex items-center gap-2"><span class="flex-1">{{ m.name }}</span><button class="btn btn-ghost btn-xs" @click="setMember(m.userId, false)">{{ t('common.remove') }}</button></li></ul>
-            <form class="flex gap-2 mt-2" @submit.prevent="newMember && setMember(newMember, true)">
+            <ul class="rows"><li v-for="m in project.members" :key="m.userId" class="flex items-center gap-2"><span class="flex-1 font-medium">{{ m.name }}</span><button class="btn btn-ghost btn-sm" @click="setMember(m.userId, false)">{{ t('common.remove') }}</button></li></ul>
+            <form class="flex gap-2 mt-2" v-submit="() => newMember && setMember(newMember, true)">
               <select v-model="newMember" class="select select-sm flex-1" :aria-label="t('projects.addMember')"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-sm">{{ t('projects.addMember') }}</button>
             </form>
@@ -312,6 +397,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         </div>
       </section>
       <ExternalLinks resource="projects" :resource-id="id" :links="project.externalRefs" @changed="refresh" />
+      <ProjectPortalCard v-if="me?.canPublish" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
     </div>
   </div>
 </template>

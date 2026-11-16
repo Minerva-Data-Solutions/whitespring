@@ -1,0 +1,270 @@
+{
+  "note": "Font de veritat de la proposta de paletes. `node build.mjs` en genera palettes.css (per provar-les sobre l'app real), el control de contrast i de separació entre tons, i index.html.",
+  "palettes": [
+    {
+      "id": "minerva",
+      "name": "Minerva",
+      "tag": "L'anterior",
+      "ref": "minerva-ds.com/brand: pedra, grafit, indi pissarra i corall.",
+      "why": "És la marca de la casa i ja està aprovada. Tinta bruna, indi contingut i molt poc corall: és coherent i seriosa, i no necessita cap relat per funcionar. Els seus defectes són de precisió: el blau i el lila de les categories gairebé no es distingeixen, i el focus de teclat té el mateix color que les incidències.",
+      "light": {
+        "canvas": "#f2ece0",
+        "paper": "#fbf8f2",
+        "ink": "#342f2b",
+        "action": "#4d5575",
+        "onAction": "#f8f5ef",
+        "signal": "#e56343",
+        "focus": "#c24a2c",
+        "late": "#a23a1f",
+        "tones": {
+          "sky": "#c9d4e6",
+          "sage": "#cfd8be",
+          "sand": "#ecd8af",
+          "rose": "#edc6b8",
+          "lilac": "#d6d1ea",
+          "teal": "#bfdcd8"
+        },
+        "now": "sky",
+        "running": "sage",
+        "success": "#4f7a5a",
+        "warning": "#c98a2b",
+        "error": "#b8483a",
+        "info": "#5b7a99"
+      },
+      "dark": {
+        "canvas": "#1b1917",
+        "paper": "#24211e",
+        "ink": "#ede6d9",
+        "action": "#8f98bd",
+        "onAction": "#1b1917",
+        "signal": "#e56343",
+        "focus": "#f0805f",
+        "late": "#f0906f",
+        "tones": {
+          "sky": "#313b4d",
+          "sage": "#3b4433",
+          "sand": "#4a3f28",
+          "rose": "#4d332b",
+          "lilac": "#3b3850",
+          "teal": "#2a4442"
+        },
+        "success": "#87b08f",
+        "warning": "#e0a94f",
+        "error": "#e07a6b",
+        "info": "#8fa9c4"
+      }
+    },
+    {
+      "id": "minerva-afinada",
+      "name": "Minerva afinada",
+      "tag": "La triada: la mateixa, amb tres retocs",
+      "ref": "La paleta de la marca, sense tocar fons, tinta ni acció.",
+      "why": "Tres canvis petits que no es noten com a canvi de marca: el lila s'allunya del blau i el turquesa del verd (sis categories que es distingeixen de debò), i el focus de teclat passa del corall a l'indi d'acció, perquè navegar amb el teclat no sembli una incidència. En fosc, els tons recuperen el color.",
+      "light": {
+        "canvas": "#f2ece0",
+        "paper": "#fbf8f2",
+        "ink": "#342f2b",
+        "action": "#4d5575",
+        "onAction": "#f8f5ef",
+        "signal": "#e56343",
+        "focus": "#4d5575",
+        "late": "#a23a1f",
+        "tones": {
+          "sky": "#c9d4e6",
+          "sage": "#c6d9ba",
+          "sand": "#ecd8af",
+          "rose": "#edc6b8",
+          "lilac": "#e1c4e5",
+          "teal": "#a7d7d3"
+        },
+        "now": "sky",
+        "running": "sage",
+        "success": "#4f7a5a",
+        "warning": "#c98a2b",
+        "error": "#b8483a",
+        "info": "#5b7a99"
+      },
+      "dark": {
+        "canvas": "#1b1917",
+        "paper": "#24211e",
+        "ink": "#ede6d9",
+        "action": "#8f98bd",
+        "onAction": "#1b1917",
+        "signal": "#e56343",
+        "focus": "#a9b1d3",
+        "late": "#f0906f",
+        "tones": {
+          "sky": "#324a63",
+          "sage": "#3c4e31",
+          "sand": "#5d4d2d",
+          "rose": "#603e33",
+          "lilac": "#553e58",
+          "teal": "#205050"
+        },
+        "success": "#87b08f",
+        "warning": "#e0a94f",
+        "error": "#e07a6b",
+        "info": "#8fa9c4"
+      }
+    },
+    {
+      "id": "taller",
+      "name": "Taller",
+      "tag": "Formigó, negre i groc de senyal",
+      "ref": "Aparells d'oficina dels anys seixanta: gris massilla, negre i un sol color de senyal.",
+      "why": "L'opció atrevida. Neutres sense tint i un groc que només fan servir els botons de crear o confirmar: es troben a l'instant i no hi ha cap gran superfície groga que sembli un avís permanent. El risc és el clixé «negre + groc + ombra dura»; per això el groc és escàs i el que està en marxa es marca amb tinta, no amb groc.",
+      "light": {
+        "canvas": "#e8e7e1",
+        "paper": "#fafaf6",
+        "ink": "#1a1a17",
+        "action": "#f4c71c",
+        "onAction": "#1a1a17",
+        "signal": "#e4472a",
+        "focus": "#1a1a17",
+        "late": "#b23219",
+        "tones": {
+          "sky": "#b8d8fa",
+          "sage": "#cae0b9",
+          "sand": "#dfcca3",
+          "rose": "#f7c8b9",
+          "lilac": "#e7c8eb",
+          "teal": "#a8e1e0"
+        },
+        "now": "sky",
+        "running": "sage",
+        "success": "#3f7a4a",
+        "warning": "#dd9a1a",
+        "error": "#c2371f",
+        "info": "#4a6a8a"
+      },
+      "dark": {
+        "canvas": "#151513",
+        "paper": "#1f1f1c",
+        "ink": "#ecebe4",
+        "action": "#f4c71c",
+        "onAction": "#151513",
+        "signal": "#ff6b4a",
+        "focus": "#f4c71c",
+        "late": "#ff9478",
+        "tones": {
+          "sky": "#334d67",
+          "sage": "#3f5131",
+          "sand": "#5d4e2b",
+          "rose": "#644034",
+          "lilac": "#59405c",
+          "teal": "#1f5454"
+        },
+        "success": "#8cc497",
+        "warning": "#e3b558",
+        "error": "#ff8468",
+        "info": "#9db8d4"
+      }
+    },
+    {
+      "id": "planol",
+      "name": "Plànol",
+      "tag": "Paper de dibuix, tinta tècnica, llapis vermell",
+      "ref": "Un plànol sobre paper blanc trencat: línies en tinta blava i correccions amb llapis vermell.",
+      "why": "Substitueix la primera idea («tot blau»), que el jutge va descartar per semblar un tema corporatiu. Aquí el paper és neutre i només la tinta és blava: el text i els contorns semblen dibuixats amb una sola ploma. Tècnica, freda i molt llegible.",
+      "light": {
+        "canvas": "#ecedea",
+        "paper": "#f8f8f3",
+        "ink": "#20334a",
+        "action": "#315b83",
+        "onAction": "#f8f8f3",
+        "signal": "#c44736",
+        "focus": "#315b83",
+        "late": "#a8341f",
+        "tones": {
+          "sky": "#badaf9",
+          "sage": "#c8dbb5",
+          "sand": "#ecd7b1",
+          "rose": "#f8cabe",
+          "lilac": "#e6cbed",
+          "teal": "#ace2df"
+        },
+        "now": "sky",
+        "running": "sage",
+        "success": "#3a7a57",
+        "warning": "#d6a233",
+        "error": "#b83a29",
+        "info": "#3a6fa5"
+      },
+      "dark": {
+        "canvas": "#191c20",
+        "paper": "#25292e",
+        "ink": "#e3e8ee",
+        "action": "#8db4dc",
+        "onAction": "#191c20",
+        "signal": "#f0796a",
+        "focus": "#8db4dc",
+        "late": "#f59a8c",
+        "tones": {
+          "sky": "#314d67",
+          "sage": "#415030",
+          "sand": "#5f4d2b",
+          "rose": "#653f36",
+          "lilac": "#57415d",
+          "teal": "#205452"
+        },
+        "success": "#86c7a0",
+        "warning": "#e6b85a",
+        "error": "#f58a7a",
+        "info": "#8fbcf0"
+      }
+    },
+    {
+      "id": "pirineu",
+      "name": "Pirineu",
+      "tag": "Liquen, verd d'avet i moixera",
+      "ref": "Pissarra amb liquen, el verd blavós dels avets i el vermell de les baies de moixera.",
+      "why": "L'opció tranquil·la. El verd d'acció tira a blau perquè no es confongui amb el verd d'«èxit», i la targeta «Ara» és blava perquè la pantalla no quedi tota menta. Sense el relat pot semblar una app «sostenible»: és el seu risc.",
+      "light": {
+        "canvas": "#e3e9e0",
+        "paper": "#f7f8f4",
+        "ink": "#1d2b24",
+        "action": "#245b57",
+        "onAction": "#f7f8f4",
+        "signal": "#d4502a",
+        "focus": "#245b57",
+        "late": "#a9391b",
+        "tones": {
+          "sky": "#bcd9fa",
+          "sage": "#c4dbb6",
+          "sand": "#e9d8b0",
+          "rose": "#f8cabb",
+          "lilac": "#e9caeb",
+          "teal": "#abe2e2"
+        },
+        "now": "sky",
+        "running": "sage",
+        "success": "#3f8a4a",
+        "warning": "#d1a02c",
+        "error": "#bb3a26",
+        "info": "#3b6ea5"
+      },
+      "dark": {
+        "canvas": "#121a16",
+        "paper": "#1a2520",
+        "ink": "#e1eadf",
+        "action": "#83c8c1",
+        "onAction": "#121a16",
+        "signal": "#f07a52",
+        "focus": "#83c8c1",
+        "late": "#f59c7c",
+        "tones": {
+          "sky": "#344c68",
+          "sage": "#3e5132",
+          "sand": "#5c4e2b",
+          "rose": "#644033",
+          "lilac": "#59405b",
+          "teal": "#1f5455"
+        },
+        "success": "#93cf8f",
+        "warning": "#dfb559",
+        "error": "#f08a74",
+        "info": "#8fb6dd"
+      }
+    }
+  ]
+}

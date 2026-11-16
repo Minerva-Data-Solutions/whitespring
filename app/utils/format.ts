@@ -1,0 +1,45 @@
+// Presentation only: how dates and amounts read on screen. Values and rules come from the API.
+
+const utc = (date: string) => new Date(`${date}T00:00:00Z`)
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Civil date (`YYYY-MM-DD`) as "dv., 20 nov." — with the year only when it is not `today`'s. */
+export function formatDay(date: string, locale: string, today?: string, weekday = true) {
+  const sameYear = !today || today.slice(0, 4) === date.slice(0, 4)
+  return new Intl.DateTimeFormat(locale, { ...(weekday ? { weekday: 'short' } : {}), day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(utc(date))
+}
+
+/** Civil date as "Dilluns, 16 de novembre". */
+export const formatLongDay = (date: string, locale: string) => cap(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(utc(date)))
+
+/** Two civil dates as "16–22 de nov. de 2026". */
+export const formatDayRange = (from: string, to: string, locale: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(utc(from), utc(to))
+
+/** Instant as "16 nov., 09:27" in the installation's time zone — with the year when it is not the current one. */
+export function formatInstant(iso: string | Date, locale: string, timeZone: string) {
+  const at = new Date(iso)
+  const year = (d: Date) => new Intl.DateTimeFormat('en', { year: 'numeric', timeZone }).format(d)
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year(at) === year(new Date()) ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit', timeZone }).format(at)
+}
+
+/** Whole days from `today` to `date` (negative = past). Both civil dates. */
+export const daysUntil = (date: string, today: string) => Math.round((utc(date).getTime() - utc(today).getTime()) / 86_400_000)
+
+/**
+ * API amount (decimal string) in the reader's notation: "4800.00" + EUR → "4.800,00 €". The string goes to Intl as is,
+ * so no float is involved; anything Intl cannot format falls back to the raw "amount currency".
+ */
+export function formatMoney(amount: string | null | undefined, currency: string, locale: string) {
+  if (amount == null || amount === '') return '—'
+  try { return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount as Intl.StringNumericLiteral) }
+  catch { return `${amount} ${currency}` }
+}
+
+/** Task statuses in workflow order (labels: `tasks.status.*`). */
+export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
+
+/** Pattern for an amount typed by a person: digits and up to two decimals after a comma or a point. */
+export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
+
+/** What was typed («4800,50») as the API's decimal string («4800.50»). Text only: no number is ever built. */
+export const toApiAmount = (typed: string) => typed.trim().replace(',', '.')

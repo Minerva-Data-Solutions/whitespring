@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { IconName as Icon } from '~/utils/icons'
 const { t } = useI18n()
 const me = useMe()
 const settings = useSettings()
@@ -7,29 +8,107 @@ const drawer = ref(false)
 const palette = usePalette()
 watch(() => route.fullPath, () => (drawer.value = false))
 
-type Icon = 'today' | 'tasks' | 'week' | 'time' | 'clients' | 'projects' | 'inbox' | 'proposal' | 'chat' | 'money' | 'settings'
-// Grouped: daily work, then the people and work around it, then administration.
-const nav = computed(() => [
-  [
-    { to: '/today', label: t('nav.today'), icon: 'today' as Icon },
-    { to: '/tasks', label: t('nav.tasks'), icon: 'tasks' as Icon },
-    { to: '/planning', label: t('nav.planning'), icon: 'week' as Icon },
-    { to: '/time', label: t('nav.time'), icon: 'time' as Icon },
-  ],
-  [
-    { to: '/clients', label: t('nav.clients'), icon: 'clients' as Icon },
-    { to: '/projects', label: t('nav.projects'), icon: 'projects' as Icon },
-    { to: '/requests', label: t('nav.requests'), icon: 'inbox' as Icon },
-    { to: '/proposals', label: t('nav.proposals'), icon: 'proposal' as Icon },
-    { to: '/conversations', label: t('nav.conversations'), icon: 'chat' as Icon },
-  ],
-  [
-    ...(me.value?.canViewFinance ? [{ to: '/finance', label: t('nav.finance'), icon: 'money' as Icon }] : []),
-    { to: '/settings', label: t('nav.settings'), icon: 'settings' as Icon },
-  ],
+// Desktop: the menu can shrink to a rail of icons (remembered per browser). The phone drawer is always full.
+const collapsed = usePersistedRef('nav.collapsed', false)
+const wide = ref(false)
+const rail = computed(() => collapsed.value && wide.value)
+
+// Rail: the name of what the pointer or the keyboard is on, next to the icon (the links keep their names for
+// screen readers, so this is only for the eye). It stays while the pointer is over it and Esc dismisses it.
+const tip = ref<{ label: string, top: number } | null>(null)
+let tipTimer: ReturnType<typeof setTimeout> | undefined
+const keepTip = () => clearTimeout(tipTimer)
+function showTip(ev: Event, label: string) {
+  if (!rail.value) return
+  keepTip()
+  const box = (ev.currentTarget as HTMLElement).getBoundingClientRect()
+  tip.value = { label, top: box.top + box.height / 2 }
+}
+function hideTip() {
+  keepTip()
+  tipTimer = setTimeout(() => (tip.value = null), 80)
+}
+watch(rail, () => (tip.value = null))
+
+// Phone: the open menu is the only thing in reach — the page under it takes neither focus nor clicks, focus moves
+// into the menu, and Esc closes it and gives focus back to the button that opened it.
+const side = ref<HTMLElement | null>(null)
+const more = ref<HTMLElement | null>(null)
+watch(drawer, (open) => {
+  if (!open) return
+  // The panel becomes visible a moment after it opens (its transition), and only then can it take focus.
+  const until = performance.now() + 600
+  const enter = () => {
+    const first = side.value?.querySelector<HTMLElement>('nav a[aria-current="page"], nav a')
+    first?.focus()
+    if (drawer.value && document.activeElement !== first && performance.now() < until) requestAnimationFrame(enter)
+  }
+  void nextTick(enter)
+})
+function onKey(ev: KeyboardEvent) {
+  if (ev.key !== 'Escape' || document.querySelector('dialog[open]')) return
+  if (tip.value) tip.value = null
+  if (drawer.value) {
+    drawer.value = false
+    more.value?.focus()
+  }
+}
+
+// Badges: what waits for this person, counted by the API. Refreshed when the page changes (something was probably
+// dealt with) and once a minute while the tab is in view.
+const { counts, refresh: refreshAttention } = useAttention()
+let poll: ReturnType<typeof setInterval> | undefined
+let media: MediaQueryList | undefined
+const onMedia = () => {
+  wide.value = !!media?.matches
+  if (wide.value) drawer.value = false // the drawer is a phone layout: a window made wider has the menu in view
+}
+onMounted(() => {
+  void refreshAttention()
+  poll = setInterval(() => { if (!document.hidden) void refreshAttention() }, 60_000)
+  media = window.matchMedia('(min-width: 1024px)')
+  media.addEventListener('change', onMedia)
+  onMedia()
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  clearInterval(poll)
+  clearTimeout(tipTimer)
+  media?.removeEventListener('change', onMedia)
+  window.removeEventListener('keydown', onKey)
+})
+watch(() => route.path, () => void refreshAttention())
+
+interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?: number }
+// Grouped: daily work, then the people and work around it, then the company. `keys` are the «g» shortcuts
+// (KeyboardShortcuts.vue), shown on hover so they can be learnt where they are used.
+const nav = computed<{ label: string, items: Item[] }[]>(() => [
+  { label: t('nav.groupDaily'), items: [
+    { to: '/today', label: t('nav.today'), icon: 'today', keys: 'g a' },
+    { to: '/tasks', label: t('nav.tasks'), icon: 'tasks', keys: 'g t' },
+    { to: '/planning', label: t('nav.planning'), icon: 'week', keys: 'g l' },
+    { to: '/time', label: t('nav.time'), icon: 'time', keys: 'g h' },
+  ] },
+  { label: t('nav.groupWork'), items: [
+    { to: '/clients', label: t('nav.clients'), icon: 'clients', keys: 'g c' },
+    { to: '/projects', label: t('nav.projects'), icon: 'projects', keys: 'g p' },
+    { to: '/requests', label: t('nav.requests'), icon: 'inbox', waiting: counts.value?.requests },
+    { to: '/proposals', label: t('nav.proposals'), icon: 'proposal', waiting: counts.value?.proposals },
+    { to: '/conversations', label: t('nav.conversations'), icon: 'chat', waiting: counts.value?.conversations },
+  ] },
+  { label: t('nav.groupAdmin'), items: [
+    ...(me.value?.canViewFinance ? [{ to: '/finance', label: t('nav.finance'), icon: 'money' as Icon, keys: 'g e' }] : []),
+    { to: '/settings', label: t('nav.settings'), icon: 'settings', keys: 'g s' },
+  ] },
 ])
 // Mobile: the four daily destinations at hand, the rest behind «Més» (the drawer).
-const tabs = computed(() => nav.value[0]!)
+const tabs = computed(() => nav.value[0]!.items)
+const isCurrent = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
+const shown = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n))
+const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waiting', { n: item.waiting })}` : item.label)
+/** Anything waiting behind «Més» on a phone, so the bar can say so. */
+const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
+const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
 async function signOut() {
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
@@ -42,57 +121,85 @@ async function signOut() {
 <template>
   <div class="drawer lg:drawer-open">
     <input id="nav-drawer" v-model="drawer" type="checkbox" class="drawer-toggle" tabindex="-1" aria-hidden="true">
-    <div class="drawer-content flex flex-col min-h-screen bg-base-200">
+    <div class="drawer-content flex flex-col min-h-screen bg-base-200" :inert="drawer || undefined">
       <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
-      <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-14 pr-3">
+      <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-16 px-4 sm:px-8 lg:px-10">
         <TimerBar class="flex-1 min-w-0" />
-        <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" aria-keyshortcuts="Meta+K Control+K" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline opacity-80">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">⌘K</kbd></button>
+        <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" aria-keyshortcuts="Meta+K Control+K" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">⌘K</kbd></button>
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
         <NotificationBell />
       </header>
-      <main id="main" class="flex-1 p-3 pb-24 sm:p-5 lg:pb-5 max-w-7xl w-full mx-auto">
+      <main id="main" class="flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">
         <slot />
       </main>
     </div>
     <div class="drawer-side z-30">
       <label for="nav-drawer" class="drawer-overlay" aria-hidden="true" />
-      <aside id="nav-side" class="bg-base-100 border-r border-base-300 w-60 min-h-full flex flex-col">
-        <div class="px-4 h-16 flex items-center gap-2.5 font-extrabold text-lg tracking-tight">
+      <!-- On a phone the drawer ends above the tab bar, so its last row (the account) is never hidden behind it. -->
+      <aside id="nav-side" ref="side" class="group/side bg-base-100 border-r border-base-300 min-h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
+        <div class="px-5 h-16 flex items-center gap-2.5 font-extrabold text-lg tracking-tight shrink-0 lg:group-data-[collapsed]/side:px-0 lg:group-data-[collapsed]/side:justify-center">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
-          <BrandMark v-else class="size-7" />
-          <span class="truncate">{{ settings?.brandName ?? 'Whitespring' }}</span>
+          <BrandMark v-else class="size-7 shrink-0" />
+          <span class="truncate lg:group-data-[collapsed]/side:sr-only">{{ settings?.brandName ?? 'Whitespring' }}</span>
         </div>
-        <nav :aria-label="t('app.menu')">
-          <template v-for="(group, gi) in nav" :key="gi">
-            <hr v-if="gi" class="mx-4 my-1 border-0 border-t-2 border-dashed border-base-content/25">
-            <ul class="menu w-full gap-0.5">
-              <li v-for="item in group" :key="item.to">
-                <NuxtLink :to="item.to" :class="{ 'menu-active': route.path.startsWith(item.to) }" :aria-current="route.path.startsWith(item.to) ? 'page' : undefined">
-                  <AppIcon :name="item.icon" />{{ item.label }}
+        <nav :aria-label="t('app.menu')" class="flex flex-col gap-4 px-3 pt-2 overflow-y-auto">
+          <div v-for="(group, gi) in nav" :key="gi" role="group" :aria-labelledby="`nav-group-${gi}`">
+            <p :id="`nav-group-${gi}`" class="px-3 pb-1 text-xs font-semibold muted lg:group-data-[collapsed]/side:sr-only">{{ group.label }}</p>
+            <hr v-if="gi" class="hidden lg:group-data-[collapsed]/side:block mx-2 mb-3 border-0 border-t border-[var(--line)]" aria-hidden="true">
+            <ul class="flex flex-col gap-0.5">
+              <li v-for="item in group.items" :key="item.to">
+                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item.to) ? 'page' : undefined" :aria-keyshortcuts="item.keys" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
+                  <span class="relative shrink-0">
+                    <AppIcon :name="item.icon" />
+                    <!-- Rail: a dot on the icon stands for the count (the link's name still says how many). -->
+                    <span v-if="item.waiting" class="hidden lg:group-data-[collapsed]/side:block absolute -top-1 -right-1.5 size-2.5 rounded-full bg-accent border border-base-300" aria-hidden="true" />
+                  </span>
+                  <span class="flex-1 truncate lg:group-data-[collapsed]/side:sr-only">{{ item.label }}</span>
+                  <span v-if="item.waiting" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content lg:group-data-[collapsed]/side:sr-only"><span aria-hidden="true">{{ shown(item.waiting) }}</span><span class="sr-only">{{ t('nav.waiting', { n: item.waiting }) }}</span></span>
+                  <kbd v-else-if="item.keys" class="kbd kbd-xs uppercase opacity-0 group-hover/item:opacity-100 group-focus-visible/item:opacity-100 transition-opacity max-lg:hidden lg:group-data-[collapsed]/side:hidden" aria-hidden="true">{{ item.keys }}</kbd>
                 </NuxtLink>
               </li>
             </ul>
-          </template>
+          </div>
         </nav>
-        <div class="mt-auto m-3 p-3 border border-base-300 rounded-sm bg-base-200 text-sm">
-          <div class="truncate font-bold">{{ me?.name }}</div>
-          <div class="truncate opacity-80 text-xs">{{ me?.email }}</div>
-          <button class="btn btn-ghost btn-sm mt-2 w-full justify-start gap-2" @click="signOut"><AppIcon name="logout" :size="16" />{{ t('nav.signOut') }}</button>
+        <div class="mt-auto p-3 pt-6 flex flex-col gap-2">
+          <button type="button" class="nav-item max-lg:hidden lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-pressed="collapsed" @mouseenter="showTip($event, t('nav.expand'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.expand'))" @blur="hideTip" @click="collapsed = !collapsed">
+            <AppIcon name="panel" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
+          </button>
+          <!-- The account: the name leads to the person's own settings; signing out sits next to it. -->
+          <div class="flex items-center gap-1 rounded-box border border-base-300 bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
+            <NuxtLink :to="{ path: '/settings', query: { tab: 'notifications' } }" class="flex items-center gap-3 min-w-0 flex-1 rounded-field p-1 hover:bg-[var(--hover)]" :title="rail ? undefined : t('nav.account')" @mouseenter="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @mouseleave="hideTip" @focus="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @blur="hideTip">
+              <span class="grid place-items-center size-9 shrink-0 rounded-full border border-base-300 bg-[var(--tone-sand)] font-bold" aria-hidden="true">{{ initial }}</span>
+              <span class="min-w-0 flex-1 leading-tight lg:group-data-[collapsed]/side:sr-only">
+                <span class="block truncate font-semibold text-sm">{{ me?.name }}</span>
+                <span class="block truncate muted text-xs">{{ me?.email }}</span>
+                <span class="sr-only"> · {{ t('nav.account') }}</span>
+              </span>
+            </NuxtLink>
+            <button type="button" class="btn btn-sm btn-circle btn-ghost shrink-0" :aria-label="t('nav.signOut')" :title="rail ? undefined : t('nav.signOut')" @mouseenter="showTip($event, t('nav.signOut'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.signOut'))" @blur="hideTip" @click="signOut"><AppIcon name="logout" :size="16" /></button>
+          </div>
         </div>
       </aside>
     </div>
-    <!-- Mobile tab bar: daily destinations, «Més» opens the full menu. -->
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-base-100 border-t border-base-300 grid grid-cols-5 h-16" :aria-label="t('app.tabs')">
-      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold border-r border-base-content/15" :class="route.path.startsWith(item.to) ? 'bg-base-content text-base-100' : ''" :aria-current="route.path.startsWith(item.to) ? 'page' : undefined">
+    <!-- Mobile tab bar: daily destinations; «Més» opens the full menu (and closes it), and says when something waits there. -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 grid grid-cols-5 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" :aria-label="t('app.tabs')">
+      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item.to) && !drawer ? 'bg-base-content text-base-100' : ''" :aria-current="isCurrent(item.to) ? 'page' : undefined">
         <AppIcon :name="item.icon" :size="22" />{{ item.label }}
       </NuxtLink>
-      <button type="button" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
-        <AppIcon name="more" :size="22" />{{ t('app.more') }}
+      <button ref="more" type="button" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'bg-base-content text-base-100' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
+        <span class="relative">
+          <AppIcon :name="drawer ? 'close' : 'more'" :size="22" />
+          <span v-if="waitingElsewhere && !drawer" class="absolute -top-1 -right-2 size-2.5 rounded-full bg-accent border border-base-300" aria-hidden="true" />
+        </span>
+        {{ drawer ? t('nav.close') : t('app.more') }}<span v-if="waitingElsewhere && !drawer" class="sr-only"> · {{ t('nav.waiting', { n: waitingElsewhere }) }}</span>
       </button>
     </nav>
+    <!-- Outside the drawer on purpose: the drawer's panel is a containing block for fixed elements. -->
+    <div v-if="tip" class="max-lg:hidden fixed z-50 left-[4.75rem] -translate-y-1/2 rounded-field bg-base-content text-base-100 text-sm font-semibold px-2.5 py-1.5 whitespace-nowrap" :style="{ top: `${tip.top}px` }" aria-hidden="true" data-rail-tip @mouseenter="keepTip" @mouseleave="hideTip">{{ tip.label }}</div>
     <ToastStack />
     <CommandPalette />
     <PlanTaskDialog />
+    <ConfirmDialog />
     <KeyboardShortcuts />
   </div>
 </template>

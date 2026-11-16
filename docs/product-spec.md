@@ -24,7 +24,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 ### Instal·lació i accés
 - Instal·lació amb `docker compose up -d --wait`, servei `migrate` one-shot, `/health` i `/ready`. Cap credencial predefinida ni registre públic.
 - Invitacions d'un sol ús amb caducitat; restabliment de contrasenya per correu (si hi ha SMTP) o per enllaç que genera l'admin.
-- Configuració → General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), idioma, moneda, zona horària, entitats de facturació, text legal (`/legal`).
+- Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
+- Menú: mostra què espera resposta (sol·licituds noves, propostes per decidir, converses sense llegir; `GET /api/v1/me/attention`), es pot reduir a un rail d'icones i, al mòbil, és una barra de pestanyes amb un calaix.
 - Spec: [nucli-intern](../product/specs/nucli-intern.md).
 
 ### Clients, projectes i tasques
@@ -90,7 +91,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ## Interfície
 
-- Català via i18n (cap text dur). Aspecte neobrutalista calmat sobre la paleta per defecte (pedra, paper, tinta, pissarra, corall), mode clar i fosc.
+- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc.
+- Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
 - Les integracions absents (SMTP, calendari, antivirus, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.

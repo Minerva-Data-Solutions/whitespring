@@ -13,12 +13,18 @@ interface Message {
 const { t } = useI18n()
 const me = useMe()
 const toasts = useToasts()
-const tz = useTz()
 const id = String(useRoute().params.id)
-const { data: th, error, refresh: refreshThread } = await useFetch<Thread>(`/api/v1/threads/${id}`)
-const { data: messages, refresh: refreshMessages } = await useFetch<Message[]>(`/api/v1/threads/${id}/messages`, { default: () => [] })
+const { data: loadedThread, error: threadError, refresh: refreshThread } = await useFetch<Thread>(`/api/v1/threads/${id}`)
+// The thread on screen is the last one that did load: a failed poll must not blank an open conversation.
+const th = ref<Thread | null>(loadedThread.value ?? null)
+watch([loadedThread, threadError], () => { if (!threadError.value && loadedThread.value) th.value = loadedThread.value })
+const error = computed(() => (th.value ? null : threadError.value))
+const { data: loaded, refresh: refreshMessages, error: messagesError } = await useFetch<Message[]>(`/api/v1/threads/${id}/messages`, { default: () => [] })
+// What is on screen: the last messages that did load. A failed poll keeps them and says the thread may be behind.
+const messages = ref<Message[]>(loaded.value)
+watch([loaded, messagesError], () => { if (!messagesError.value) messages.value = loaded.value })
 useHead({ title: () => th.value?.title ?? t('conversations.title') })
-const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
+const { when } = useFormat()
 const resourceLink = (r: NonNullable<Thread['resource']>) => (r.type === 'client_request' ? `/requests/${r.id}` : r.projectId ? `/projects/${r.projectId}` : null)
 
 async function markRead() {
@@ -53,8 +59,10 @@ const sending = ref(false)
 async function send() {
   sending.value = true
   try {
-    await $fetch(`/api/v1/threads/${id}/messages`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: draft.value } })
-    draft.value = ''
+    const sent = draft.value
+    await $fetch(`/api/v1/threads/${id}/messages`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: sent } })
+    // The box is read-only while sending; still, only clear it if it holds exactly what was sent.
+    if (draft.value === sent) draft.value = ''
     await Promise.all([refreshMessages(), refreshThread()])
   }
   catch (e) { toasts.error(e) }
@@ -74,61 +82,71 @@ async function invite() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <NuxtLink to="/conversations" class="link text-sm">← {{ t('conversations.title') }}</NuxtLink>
-    <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
+  <div class="flex flex-col gap-4 sm:gap-6 max-w-4xl">
+    <PageError v-if="error" :error="error" :back="{ to: '/conversations', label: t('conversations.title') }" @retry="refreshThread()" />
     <template v-else-if="th">
-      <div class="flex flex-wrap items-center gap-2">
-        <h1 class="text-2xl font-semibold mr-auto">{{ th.title }}</h1>
-        <span v-if="th.archivedAt" class="badge">{{ t('conversations.archived') }}</span>
-        <button type="button" class="btn btn-ghost btn-sm" @click="setArchived(!th.archivedAt)">{{ th.archivedAt ? t('conversations.unarchive') : t('conversations.archive') }}</button>
-      </div>
-      <p class="text-sm opacity-80">
-        {{ th.participants.map(p => `${p.name}${p.kind === 'agent' ? ` (${t('proposals.agent')})` : ''}${p.active ? '' : ` · ${t('settings.deactivated')}`}`).join(', ') }}
-        <template v-if="th.resource"> · {{ t(`conversations.resource.${th.resource.type}`) }}:
-          <NuxtLink v-if="th.resource.label && resourceLink(th.resource)" :to="resourceLink(th.resource)!" class="link">{{ th.resource.label }}</NuxtLink>
-          <span v-else>{{ th.resource.label ?? t('conversations.hidden') }}</span>
+      <PageHeader :title="th.title" :back="{ to: '/conversations', label: t('conversations.title') }">
+        <p class="text-sm">
+          {{ th.participants.map(p => `${p.name}${p.kind === 'agent' ? ` (${t('proposals.agent')})` : ''}${p.active ? '' : ` · ${t('settings.deactivated')}`}`).join(', ') }}
+          <template v-if="th.resource"> · {{ t(`conversations.resource.${th.resource.type}`) }}:
+            <NuxtLink v-if="th.resource.label && resourceLink(th.resource)" :to="resourceLink(th.resource)!" class="link">{{ th.resource.label }}</NuxtLink>
+            <span v-else>{{ th.resource.label ?? t('conversations.hidden') }}</span>
+          </template>
+        </p>
+        <template #actions>
+          <span v-if="th.archivedAt" class="badge">{{ t('conversations.archived') }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" @click="setArchived(!th.archivedAt)">{{ th.archivedAt ? t('conversations.unarchive') : t('conversations.archive') }}</button>
         </template>
-      </p>
-      <p class="text-xs opacity-70">{{ t('conversations.agentHelp') }}</p>
+      </PageHeader>
 
-      <section aria-labelledby="h-messages" class="flex flex-col gap-3">
+      <section aria-labelledby="h-messages" class="flex flex-col gap-4">
         <h2 id="h-messages" class="sr-only">{{ t('conversations.messages') }}</h2>
-        <ol class="flex flex-col gap-3" aria-live="polite">
-          <li v-for="m in messages" :key="m.id" class="card border border-base-300" :class="m.authorKind === 'agent' ? 'bg-base-100' : 'bg-base-200'">
-            <div class="card-body p-3 gap-1">
-              <p class="text-sm">
-                <span class="font-medium">{{ m.authorName }}</span>
-                <span v-if="m.authorKind === 'agent'" class="badge badge-xs badge-outline ml-1">{{ t('proposals.agent') }}</span>
-                <span class="text-xs opacity-70 ml-1">{{ when(m.createdAt) }}</span>
-                <span v-if="state(m)" class="text-xs opacity-70 ml-1">· {{ t(`conversations.state.${state(m)}`) }}</span>
+        <ol class="flex flex-col gap-5" aria-live="polite">
+          <li v-for="m in messages" :key="m.id" class="flex gap-3 items-start">
+            <span class="grid place-items-center size-9 shrink-0 rounded-full border border-base-300 font-bold text-sm mt-0.5" :class="m.authorKind === 'agent' ? 'bg-[var(--tone-lilac)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ m.authorName.trim().charAt(0).toUpperCase() }}</span>
+            <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+              <p class="text-sm flex flex-wrap items-center gap-x-2">
+                <span class="font-semibold">{{ m.authorName }}</span>
+                <span v-if="m.authorKind === 'agent'" class="badge badge-sm">{{ t('proposals.agent') }}</span>
+                <span class="text-meta muted">{{ when(m.createdAt) }}<template v-if="state(m)"> · {{ t(`conversations.state.${state(m)}`) }}</template></span>
               </p>
-              <!-- Server-rendered Markdown: raw HTML escaped, no images, safe links only (services/markdown.ts). -->
-              <div class="text-sm break-words [&_a]:link [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono" v-html="m.bodyHtml" />
-              <details v-if="m.proposal" class="mt-2 border border-base-300 rounded-box p-2">
-                <summary class="cursor-pointer text-sm font-medium">
-                  {{ t('conversations.proposal') }}<template v-if="m.proposal.visible">: {{ m.proposal.title }} · {{ t(`proposals.status.${m.proposal.status}`) }}</template>
-                </summary>
-                <div class="mt-2">
-                  <ProposalDetail v-if="m.proposal.visible" :id="m.proposal.id" :heading-level="3" @changed="refreshMessages()" />
-                  <p v-else class="text-sm opacity-70">{{ t('conversations.proposalHidden') }}</p>
+              <div class="card" :class="m.authorKind === 'agent' ? 'bg-base-100' : 'bg-[var(--tone-sky)]'">
+                <div class="card-body gap-3 !py-4">
+                  <!-- Server-rendered Markdown: raw HTML escaped, no images, safe links only (services/markdown.ts). -->
+                  <div class="break-words [&_a]:link [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono" v-html="m.bodyHtml" />
+                  <details v-if="m.proposal" class="border border-base-300 rounded-field bg-base-100 px-3 py-2">
+                    <summary class="cursor-pointer text-sm font-semibold">
+                      {{ t('conversations.proposal') }}<template v-if="m.proposal.visible">: {{ m.proposal.title }} · {{ t(`proposals.status.${m.proposal.status}`) }}</template>
+                    </summary>
+                    <div class="mt-3">
+                      <ProposalDetail v-if="m.proposal.visible" :id="m.proposal.id" :heading-level="3" @changed="refreshMessages()" />
+                      <p v-else class="text-sm muted">{{ t('conversations.proposalHidden') }}</p>
+                    </div>
+                  </details>
                 </div>
-              </details>
+              </div>
             </div>
           </li>
-          <li v-if="!messages.length" class="text-sm opacity-70">{{ t('conversations.noMessages') }}</li>
+          <li v-if="!messages.length && !messagesError" class="text-sm muted">{{ t('conversations.noMessages') }}</li>
         </ol>
+        <!-- Could not load (nothing to show) or could not refresh (showing what we had): never «no messages». -->
+        <div v-if="messagesError || threadError" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3"><LoadError compact :text="messages.length || !messagesError ? t('conversations.refreshFailed') : undefined" @retry="refreshMessages(); refreshThread()" /></div>
       </section>
 
-      <form v-if="th.canWrite" class="flex flex-col gap-2" @submit.prevent="send">
-        <label for="msg" class="text-sm">{{ t('conversations.write') }}</label>
-        <textarea id="msg" v-model="draft" required maxlength="20000" rows="3" class="textarea textarea-sm w-full" />
-        <div><button class="btn btn-primary btn-sm" :disabled="sending">{{ t('comments.send') }}</button></div>
+      <form v-if="th.canWrite" class="card bg-base-100" @submit.prevent="send">
+        <div class="card-body gap-3">
+          <label for="msg" class="font-semibold text-sm">{{ t('conversations.write') }}</label>
+          <textarea id="msg" v-model="draft" required maxlength="20000" rows="3" class="textarea w-full" :readonly="sending" :aria-busy="sending" />
+          <div class="flex flex-wrap items-center gap-3">
+            <p class="text-meta muted flex-1 min-w-48">{{ t('conversations.agentHelp') }}</p>
+            <button class="btn btn-primary btn-sm" :disabled="sending">{{ t('comments.send') }}</button>
+          </div>
+        </div>
       </form>
-      <p v-else class="text-sm opacity-70">{{ th.archivedAt ? t('conversations.archivedHelp') : t('conversations.agentGone') }}</p>
+      <p v-else class="text-sm muted">{{ th.archivedAt ? t('conversations.archivedHelp') : t('conversations.agentGone') }}</p>
 
-      <form v-if="th.canInvite && invitable.length" class="flex flex-wrap gap-2 items-end" @submit.prevent="invite">
-        <label class="form-control"><span class="label text-sm">{{ t('conversations.invite') }}</span>
+      <form v-if="th.canInvite && invitable.length" class="flex flex-wrap gap-2 items-end" v-submit="invite">
+        <label class="form-control"><span class="label">{{ t('conversations.invite') }}</span>
           <select v-model="invitee" required class="select select-sm"><option value="" disabled>—</option><option v-for="u in invitable" :key="u.id" :value="u.id">{{ u.name }}</option></select>
         </label>
         <button class="btn btn-sm">{{ t('conversations.add') }}</button>

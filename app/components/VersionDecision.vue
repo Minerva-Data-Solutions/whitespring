@@ -6,11 +6,10 @@ const props = defineProps<{ versionId: string, number: number, decision: Decisio
 const emit = defineEmits<{ decided: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const tz = useTz()
 const asking = ref(false)
 const comment = ref('')
 const busy = ref(false)
-const when = (iso: string) => toZoned(iso, tz.value).date
+const { day: when } = useFormat()
 
 async function decide(decision: 'approved' | 'changes_requested') {
   busy.value = true
@@ -32,15 +31,15 @@ async function decide(decision: 'approved' | 'changes_requested') {
       <span class="badge badge-sm" :class="{ 'badge-success': decision.state === 'approved', 'badge-warning': decision.state === 'changes_requested', 'badge-ghost': decision.state === 'pending' }">
         <span aria-hidden="true">{{ decision.state === 'approved' ? '✓' : decision.state === 'changes_requested' ? '↺' : '•' }}</span>&nbsp;{{ t(`decision.state.${decision.state}`) }}
       </span>
-      <span v-if="decision.decidedAt" class="text-xs opacity-70 ml-1">{{ t('decision.by', { name: decision.decidedByName, date: when(decision.decidedAt) }) }}</span>
+      <span v-if="decision.decidedAt" class="text-meta muted ml-1">{{ t('decision.by', { name: decision.decidedByName, date: when(decision.decidedAt) }) }}</span>
     </p>
     <template v-if="canDecide">
       <div v-if="!asking" class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm btn-primary" :disabled="busy || decision.state === 'approved'" @click="decide('approved')">{{ t('decision.approve', { n: number }) }}</button>
         <button type="button" class="btn btn-sm" :disabled="busy" @click="asking = true">{{ t('decision.requestChanges') }}</button>
       </div>
-      <form v-else class="flex flex-col gap-2" @submit.prevent="decide('changes_requested')">
-        <label class="form-control"><span class="label text-sm">{{ t('decision.whatChanges') }}</span>
+      <form v-else class="flex flex-col gap-2" v-submit="() => decide('changes_requested')">
+        <label class="form-control"><span class="label">{{ t('decision.whatChanges') }}</span>
           <textarea v-model="comment" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" />
         </label>
         <div class="flex gap-2">
@@ -48,7 +47,7 @@ async function decide(decision: 'approved' | 'changes_requested') {
           <button type="button" class="btn btn-sm btn-ghost" @click="asking = false">{{ t('common.cancel') }}</button>
         </div>
       </form>
-      <p class="text-xs opacity-70">{{ t('decision.notSignature') }}</p>
+      <p class="text-meta muted">{{ t('decision.notSignature') }}</p>
     </template>
   </div>
 </template>
