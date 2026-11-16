@@ -22,9 +22,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-### v0.9.0 — Automatitzacions (en planificació)
+### v0.9.0 — Automatitzacions (construïda, per publicar)
 
-Regles «quan passa X, fes Y» dins de Whitespring (per exemple: quan el client aprova una versió, crea una tasca o avisa algú) i, opcionalment, avisos signats cap a agents o sistemes externs (webhooks). Les decisions es prenen amb el propietari abans de construir-la; el mapa serà a `product/plans/automatitzacions/`.
+Regles «quan passa X, fes Y» dins de Whitespring (per exemple: quan el client aprova una versió, crea una tasca o avisa algú) i, opcionalment, avisos signats cap a agents o sistemes externs (webhooks). Decisions preses (2026-11-16): [mapa](../product/plans/automatitzacions/map.md), [brief](../product/features/automatitzacions.md) i [spec](../product/specs/automatitzacions.md), amb vuit tiquets de construcció (OR-1–OR-8), tots fets el 2026-11-16 en una branca pròpia; falta fusionar-la amb el redisseny en curs i publicar-la.
 
 ## Pendent del propietari
 

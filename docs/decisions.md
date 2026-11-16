@@ -148,6 +148,20 @@ Decisions d'implementació de la v0.8.0 (INICIAL, preses en construir-la; ajusta
 
 Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidireccional de calendaris entra per a Google Calendar i iCloud/CalDAV, connectats per cada persona.
 
+## Automatitzacions (mapa [automatitzacions](../product/plans/automatitzacions/map.md), v0.9.0, construïda)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Disparadors, accions, qui i identitat ([mapa](../product/plans/automatitzacions/map.md#notes)) | CONFIRMAT | portal, tasques, venciments i hores, programades; tasques, avisos, missatge a agent, webhook; admin i responsables; la regla actua com el seu creador; els agents llegeixen i proposen |
+| [Webhooks signats sortints](../product/plans/automatitzacions/decisions/01-webhooks-signats-sortints.md) | INICIAL (recerca) | Standard Webhooks amb codi propi sobre `node:crypto` |
+| [Models de regles](../product/plans/automatitzacions/decisions/02-models-de-regles-en-eines-comparables.md) | INICIAL (recerca) | disparador → filtres I → accions; sense cascades |
+| [Catàleg d'esdeveniments](../product/plans/automatitzacions/decisions/03-cataleg-d-esdeveniments.md) | CONFIRMAT | 14 tipus; ids + camps segurs; la regla veu el que veu el creador; llindar només d'hores |
+| [Forma d'una regla](../product/plans/automatitzacions/decisions/04-forma-d-una-regla.md) | CONFIRMAT | filtres `in`/`not_in`, 1–5 accions en ordre, una fallada atura les següents, marcadors, mai encadenament, neix desactivada |
+| [Execució i registre](../product/plans/automatitzacions/decisions/05-execucio-fiabilitat-i-registre.md) | CONFIRMAT | cua transaccional; només webhooks es reintenten; pausa per permisos, 10 fallades o 100/h; registre 90 dies |
+| [Webhooks: destinacions i secrets](../product/plans/automatitzacions/decisions/06-webhooks-destinacions-secrets-i-contingut.md) | CONFIRMAT | només l'admin; https públic; `whsec_` un cop, rotació 7 dies, capçalera opcional, xifrats amb `ENCRYPTION_KEY` |
+| [Programades i llindars](../product/plans/automatitzacions/decisions/07-regles-programades-i-llindars.md) | CONFIRMAT | dia/setmana/mes en el fus de la instal·lació; recuperació 24 h; venciments N dies a les 08:00; llindar un cop per revisió |
+| Decisions de construcció (OR-1–OR-8) | INICIAL | cada tiquet de l'[spec](../product/specs/automatitzacions.md#build-tickets) en llista les seves («Fet»): execució reclamada que mai es repeteix, `overdue` només l'endemà, llindar revisat cada minut, `webhook-id` per enviament, clau única `ENCRYPTION_KEY`, aprovació `automation` per a les regles proposades |
+
 ## Disseny neobrutalista (v0.8.1)
 
 | Decisió | Estat | Gist |

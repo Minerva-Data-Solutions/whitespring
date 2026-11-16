@@ -1,4 +1,12 @@
 {
+  "v0.9.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Automatitzacions",
+    "features": [
+      "automatitzacions"
+    ]
+  },
   "v0.8.2": {
     "status": "released",
     "date": "2026-11-16",
