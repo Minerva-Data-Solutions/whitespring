@@ -468,6 +468,8 @@
         "title": "Tarifes",
         "hint": "El cost per hora de cada persona, per períodes."
       },
+      "automations": { "title": "Automatitzacions", "hint": "Regles de tota la instal·lació: «quan passa X, fes Y», amb els permisos de qui les crea." },
+      "webhooks": { "title": "Webhooks", "hint": "Destinacions signades on les regles poden enviar esdeveniments (n8n, Zapier, Make)." },
       "agents": {
         "title": "Agents",
         "hint": "Comptes per a automatismes: entren amb token i queden a l'auditoria amb nom propi."

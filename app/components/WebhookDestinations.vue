@@ -6,6 +6,7 @@ interface Delivery { id: string, type: string, ruleName: string | null, status: 
 
 const { t } = useI18n()
 const toasts = useToasts()
+const { confirm } = useConfirm()
 const { data: list, refresh } = await useFetch<Destination[]>('/api/v1/webhooks', { default: () => [] })
 const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
 const available = computed(() => integrations.value.find(i => i.key === 'webhooks')?.status === 'configured_webhooks')
@@ -28,7 +29,7 @@ async function create() {
   catch (e) { toasts.error(e) }
 }
 async function post(d: Destination, what: 'enable' | 'disable' | 'archive' | 'rotate-secret') {
-  if (what === 'archive' && !confirm(t('webhooks.archiveConfirm'))) return
+  if (what === 'archive' && !await confirm({ title: t('automations.archive'), text: t('webhooks.archiveConfirm'), confirmLabel: t('automations.archive'), danger: true })) return
   try {
     const res = await $fetch<{ secret?: string }>(`/api/v1/webhooks/${d.id}/${what}` as string, { method: 'POST', body: { version: d.version } })
     if (res.secret) secret.value = { name: d.name, value: res.secret }

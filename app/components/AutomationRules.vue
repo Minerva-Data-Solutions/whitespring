@@ -10,6 +10,7 @@ interface Run { id: string, status: string, createdAt: string, eventType: string
 const props = defineProps<{ projectId: string | null, canManage: boolean }>()
 const { t, te } = useI18n()
 const toasts = useToasts()
+const { confirm } = useConfirm()
 const query = computed(() => (props.projectId ? { projectId: props.projectId } : {}))
 const { data: rules, refresh } = await useFetch<ListRule[]>('/api/v1/automations', { query, default: () => [] })
 // The installation view lists installation rules only; project rules live on their project.
@@ -30,7 +31,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('ca', { dateStyle: 'sh
 const tone = (s: string) => ({ enabled: 'badge-success', paused: 'badge-warning', disabled: 'badge-ghost', archived: 'badge-ghost', succeeded: 'badge-success', failed: 'badge-error' } as Record<string, string>)[s] ?? 'badge-ghost'
 
 async function setStatus(r: ListRule, to: 'enable' | 'disable' | 'archive') {
-  if (to === 'archive' && !confirm(t('automations.archiveConfirm'))) return
+  if (to === 'archive' && !await confirm({ title: t('automations.archive'), text: t('automations.archiveConfirm'), confirmLabel: t('automations.archive'), danger: true })) return
   try { await $fetch(`/api/v1/automations/${r.id}/${to}` as string, { method: 'POST', body: { version: r.version } }) }
   catch (e) { toasts.error(e) }
   await refresh()
