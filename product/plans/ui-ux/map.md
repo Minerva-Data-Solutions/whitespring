@@ -12,11 +12,14 @@ Whitespring còmode i agradable per treballar-hi cada dia: sense sensació d'ata
 
 ## Decisions so far
 
-- [Estil visual: brutalisme suau](./decisions/01-estil-visual.md) — evolució del neobrutalisme calmat: mateixa paleta i tinta, més aire, text més gran i ombra només on s'actua. INICIAL, pendent de confirmació del propietari.
+- [Estil visual: brutalisme suau](./decisions/01-estil-visual.md) — evolució del neobrutalisme calmat: mateixa paleta i tinta, més aire, text més gran i ombra només on s'actua. CONFIRMAT pel propietari (2026-11-16). Nota del jutge: 9,2.
+
+- [Paleta de colors](./decisions/02-paleta-de-colors.md) — CONFIRMAT pel propietari (2026-11-16): Minerva afinada, aplicada al tema per defecte. Plànol, Taller i Pirineu queden documentades com a alternatives.
 
 ## Assets
 
 - [Auditoria d'UI/UX i estil recomanat](./assets/01-auditoria-ui-ux.md)
+- [Proposta de paletes](../../design/paletes/index.html)
 
 ## Not yet specified
 

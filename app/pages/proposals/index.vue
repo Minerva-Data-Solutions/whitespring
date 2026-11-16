@@ -9,7 +9,7 @@ const { when } = useFormat()
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('proposals.title')" :subtitle="t('proposals.help')" />
     <div>
       <select v-model="filter" class="select select-sm w-auto" :aria-label="t('common.status')">

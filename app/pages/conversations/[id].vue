@@ -59,8 +59,10 @@ const sending = ref(false)
 async function send() {
   sending.value = true
   try {
-    await $fetch(`/api/v1/threads/${id}/messages`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: draft.value } })
-    draft.value = ''
+    const sent = draft.value
+    await $fetch(`/api/v1/threads/${id}/messages`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: sent } })
+    // The box is read-only while sending; still, only clear it if it holds exactly what was sent.
+    if (draft.value === sent) draft.value = ''
     await Promise.all([refreshMessages(), refreshThread()])
   }
   catch (e) { toasts.error(e) }
@@ -80,7 +82,7 @@ async function invite() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-4xl">
+  <div class="flex flex-col gap-4 sm:gap-6 max-w-4xl">
     <PageError v-if="error" :error="error" :back="{ to: '/conversations', label: t('conversations.title') }" @retry="refreshThread()" />
     <template v-else-if="th">
       <PageHeader :title="th.title" :back="{ to: '/conversations', label: t('conversations.title') }">
@@ -128,13 +130,13 @@ async function invite() {
           <li v-if="!messages.length && !messagesError" class="text-sm muted">{{ t('conversations.noMessages') }}</li>
         </ol>
         <!-- Could not load (nothing to show) or could not refresh (showing what we had): never «no messages». -->
-        <div v-if="messagesError" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3"><LoadError compact :text="messages.length ? t('conversations.refreshFailed') : undefined" @retry="refreshMessages()" /></div>
+        <div v-if="messagesError || threadError" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3"><LoadError compact :text="messages.length || !messagesError ? t('conversations.refreshFailed') : undefined" @retry="refreshMessages(); refreshThread()" /></div>
       </section>
 
       <form v-if="th.canWrite" class="card bg-base-100" @submit.prevent="send">
         <div class="card-body gap-3">
           <label for="msg" class="font-semibold text-sm">{{ t('conversations.write') }}</label>
-          <textarea id="msg" v-model="draft" required maxlength="20000" rows="3" class="textarea w-full" />
+          <textarea id="msg" v-model="draft" required maxlength="20000" rows="3" class="textarea w-full" :readonly="sending" :aria-busy="sending" />
           <div class="flex flex-wrap items-center gap-3">
             <p class="text-meta muted flex-1 min-w-48">{{ t('conversations.agentHelp') }}</p>
             <button class="btn btn-primary btn-sm" :disabled="sending">{{ t('comments.send') }}</button>
@@ -143,7 +145,7 @@ async function invite() {
       </form>
       <p v-else class="text-sm muted">{{ th.archivedAt ? t('conversations.archivedHelp') : t('conversations.agentGone') }}</p>
 
-      <form v-if="th.canInvite && invitable.length" class="flex flex-wrap gap-2 items-end" @submit.prevent="invite">
+      <form v-if="th.canInvite && invitable.length" class="flex flex-wrap gap-2 items-end" v-submit="invite">
         <label class="form-control"><span class="label">{{ t('conversations.invite') }}</span>
           <select v-model="invitee" required class="select select-sm"><option value="" disabled>—</option><option v-for="u in invitable" :key="u.id" :value="u.id">{{ u.name }}</option></select>
         </label>

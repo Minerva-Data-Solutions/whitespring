@@ -29,7 +29,7 @@ async function remove(id: string) {
           <button class="btn btn-ghost btn-sm" @click="remove(l.id)">{{ t('common.remove') }}</button>
         </li>
       </ul>
-      <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="add">
+      <form class="flex flex-wrap gap-2 mt-2" v-submit="add">
         <select v-model="form.provider" class="select select-sm w-auto" :aria-label="t('common.provider')">
           <option value="notion">Notion</option><option value="akaunting">Akaunting</option><option value="other">Altre</option>
         </select>

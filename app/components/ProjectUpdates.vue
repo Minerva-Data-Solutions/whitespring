@@ -53,7 +53,7 @@ const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'ba
         </article>
       </div>
     </section>
-    <form class="card bg-base-100 self-start" @submit.prevent="save">
+    <form class="card bg-base-100 self-start" v-submit="save">
       <div class="card-body gap-2">
         <h2 class="card-title">{{ editing ? t('updates.editDraft') : t('updates.new') }}</h2>
         <label class="form-control"><span class="label">{{ t('updates.title') }} ({{ t('common.optional') }})</span><input v-model="form.title" maxlength="200" class="input input-sm w-full"></label>

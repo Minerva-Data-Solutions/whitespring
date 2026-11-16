@@ -101,13 +101,13 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('settings.title')" />
-    <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
+    <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">{{ t(tabLabel[k]!) }}</button>
     </div>
 
-    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 max-w-4xl" @submit.prevent="saveGeneral">
+    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 max-w-4xl" v-submit="saveGeneral">
       <div class="card-body gap-8">
         <!-- A <legend> is laid out on the fieldset's border, outside its grid: floated and full width it becomes the first row. -->
         <fieldset class="grid sm:grid-cols-2 gap-4">
@@ -155,14 +155,14 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
           <div v-if="a.kind === 'business'" class="flex flex-wrap gap-1 items-center text-sm">
             <span class="muted">{{ t('settings.members') }}:</span>
             <span v-for="m in a.members" :key="m.userId" class="badge gap-1">{{ m.name }}<button v-if="isAdmin" class="text-xs" :aria-label="`${t('common.remove')} ${m.name}`" @click="setAreaMember(a.id, m.userId, false)">✕</button></span>
-            <form v-if="isAdmin" class="flex gap-1" @submit.prevent="addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
+            <form v-if="isAdmin" class="flex gap-1" v-submit="() => addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
               <select v-model="addTo[a.id]" class="select select-sm w-44" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-sm">{{ t('common.add') }}</button>
             </form>
           </div>
         </div>
       </div>
-      <form v-if="isAdmin" class="flex flex-wrap gap-2" @submit.prevent="createArea">
+      <form v-if="isAdmin" class="flex flex-wrap gap-2" v-submit="createArea">
         <input v-model="newArea.name" required class="input input-sm" :placeholder="t('settings.newArea')" :aria-label="t('settings.newArea')">
         <select v-model="newArea.visibility" class="select select-sm w-auto" :aria-label="t('settings.visibility')"><option value="members">{{ t('settings.visibilityMembers') }}</option><option value="all_internal">{{ t('settings.visibilityAll') }}</option></select>
         <button class="btn btn-sm">{{ t('common.create') }}</button>
@@ -170,7 +170,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
     </section>
 
     <section v-else-if="tab === 'people' && isAdmin" class="flex flex-col gap-4">
-      <form class="card bg-base-100" @submit.prevent="createInvite">
+      <form class="card bg-base-100" v-submit="createInvite">
         <div class="card-body flex flex-row flex-wrap gap-2 items-end">
           <label class="form-control"><span class="label">{{ t('common.email') }} ({{ t('common.optional') }})</span><input v-model="invite.email" type="email" class="input input-sm"></label>
           <label class="form-control"><span class="label">{{ t('settings.inviteRole') }}</span>
@@ -210,7 +210,7 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
     <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100">
       <div class="card-body">
         <ul class="rows"><li v-for="e in entities" :key="e.id" class="text-sm"><span class="font-semibold">{{ e.name }}</span> <span class="muted">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
-        <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="addEntity">
+        <form class="flex flex-wrap gap-2 mt-2" v-submit="addEntity">
           <input v-model="entity.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
           <input v-model="entity.taxId" class="input input-sm w-36" :placeholder="t('settings.taxId')" :aria-label="t('settings.taxId')">
           <input v-model="entity.country" pattern="[A-Z]{2}" class="input input-sm w-20" :aria-label="t('settings.country')">

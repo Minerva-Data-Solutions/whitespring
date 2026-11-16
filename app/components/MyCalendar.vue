@@ -79,7 +79,7 @@ async function disconnect() {
           <button v-if="data?.available.google" type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="connectGoogle">{{ t('calendar.connectGoogle') }}</button>
           <button v-if="data?.available.caldav" type="button" class="btn btn-sm" :aria-expanded="caldavOpen" @click="caldavOpen = !caldavOpen">{{ t('calendar.connectCaldav') }}</button>
         </div>
-        <form v-if="caldavOpen" class="flex flex-col gap-2" @submit.prevent="connectCaldav">
+        <form v-if="caldavOpen" class="flex flex-col gap-2" v-submit="connectCaldav">
           <p class="text-xs opacity-80">{{ t('calendar.caldavHelp') }}</p>
           <label class="form-control"><span class="label">{{ t('calendar.server') }}</span>
             <input v-model="caldav.serverUrl" type="url" inputmode="url" class="input input-sm w-full" placeholder="https://caldav.icloud.com" aria-describedby="caldav-server-help">

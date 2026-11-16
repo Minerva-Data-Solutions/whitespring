@@ -14,13 +14,13 @@ onBeforeUnmount(() => { if (nav.value === go) nav.value = null })
 </script>
 
 <template>
-  <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto" :aria-label="personLabel">
+  <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto max-sm:flex-1 max-sm:min-w-0" :aria-label="personLabel">
     <option value="">{{ me?.name }}</option>
     <option v-for="u in users?.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
   </select>
   <div class="join">
     <button class="btn btn-sm btn-square join-item" :aria-label="t('common.previous')" aria-keyshortcuts="ArrowLeft" @click="go(-1)"><AppIcon name="left" :size="16" /></button>
-    <button class="btn btn-sm join-item" @click="go(0)">{{ t('common.thisWeek') }}</button>
+    <button class="btn btn-sm join-item" :aria-label="t('common.thisWeek')" @click="go(0)"><span class="max-sm:hidden">{{ t('common.thisWeek') }}</span><span class="sm:hidden" aria-hidden="true">{{ t('common.thisWeekShort') }}</span></button>
     <button class="btn btn-sm btn-square join-item" :aria-label="t('common.next')" aria-keyshortcuts="ArrowRight" @click="go(1)"><AppIcon name="right" :size="16" /></button>
   </div>
 </template>

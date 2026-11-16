@@ -156,7 +156,7 @@ async function reject() {
           <button v-if="changed.length" type="button" class="btn btn-sm" :disabled="busy" @click="onSave">{{ t('proposals.saveEdits') }}</button>
           <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="rejecting" :disabled="busy" @click="rejecting = !rejecting">{{ t('proposals.reject') }}</button>
         </div>
-        <form v-if="rejecting" class="card bg-base-100" @submit.prevent="reject">
+        <form v-if="rejecting" class="card bg-base-100" v-submit="reject">
           <div class="card-body gap-2">
             <label class="form-control"><span class="label">{{ t('proposals.rejectComment') }}</span>
               <textarea v-model="comment" required maxlength="2000" rows="2" class="textarea textarea-sm w-full" />

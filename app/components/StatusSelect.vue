@@ -19,7 +19,7 @@ async function onChange(ev: Event) {
 </script>
 
 <template>
-  <select class="select select-xs status-pill w-auto" :class="[`status-${asked ?? status}`, { 'opacity-70 cursor-progress': asked !== null }]" :value="status" :aria-busy="asked !== null" :aria-label="`${t('common.status')}: ${label}`" @change="onChange">
+  <select class="select select-xs status-pill w-auto" :class="[`status-${asked ?? status}`, { 'opacity-70 pointer-events-none': asked !== null }]" :value="status" :aria-busy="asked !== null" :aria-label="`${t('common.status')}: ${label}`" @change="onChange">
     <option v-for="s in TASK_STATUSES" :key="s" :value="s">{{ t(`tasks.status.${s}`) }}</option>
   </select>
 </template>

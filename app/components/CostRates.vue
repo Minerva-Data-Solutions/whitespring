@@ -20,29 +20,36 @@ function reset() {
   impact.value = null
   reason.value = ''
 }
+const saving = ref(false)
 function edit(r: Rate) {
+  if (saving.value) return // a save is on its way for the rate in the form: do not swap it for another one
   Object.assign(form, { editing: r, userId: r.userId ?? '', hourlyAmount: r.hourlyAmount, currency: r.currency, validFrom: r.validFrom, validTo: r.validTo ?? '' })
   impact.value = null
   reason.value = ''
 }
-const payload = () => ({ hourlyAmount: form.hourlyAmount, currency: form.currency, validFrom: form.validFrom, validTo: form.validTo || null })
+const payload = () => ({ hourlyAmount: toApiAmount(form.hourlyAmount), currency: form.currency, validFrom: form.validFrom, validTo: form.validTo || null })
 
 async function save() {
+  // Which rate, which version, whose and which values: all fixed now. The form may show something else by the time
+  // the server answers, and the request must not follow it.
+  const target = form.editing ? { id: form.editing.id, version: form.editing.version } : null
+  const body = { ...payload() }
+  const userId = form.userId || null
+  const confirmed = impact.value ? { reason: reason.value } : null
+  saving.value = true
   try {
     // Step 1: preview. Step 2 (only if sessions change): the same request with a reason.
-    if (!impact.value) {
-      const preview = await $fetch<Impact>('/api/v1/cost-rates/impact', {
-        method: 'POST', body: form.editing ? { id: form.editing.id, ...payload() } : { userId: form.userId || null, ...payload() },
-      })
+    if (!confirmed) {
+      const preview = await $fetch<Impact>('/api/v1/cost-rates/impact', { method: 'POST', body: target ? { id: target.id, ...body } : { userId, ...body } })
       if (preview.sessions > 0) { impact.value = preview; return }
     }
-    const extra = impact.value ? { reason: reason.value } : {}
-    if (form.editing) await $fetch(`/api/v1/cost-rates/${form.editing.id}` as string, { method: 'PATCH', body: { version: form.editing.version, ...payload(), ...extra } })
-    else await $fetch('/api/v1/cost-rates', { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { userId: form.userId || null, ...payload(), ...extra } })
+    if (target) await $fetch(`/api/v1/cost-rates/${target.id}` as string, { method: 'PATCH', body: { version: target.version, ...body, ...confirmed } })
+    else await $fetch('/api/v1/cost-rates', { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { userId, ...body, ...confirmed } })
     toasts.success(t('common.saved'))
     reset()
   }
   catch (e) { toasts.error(e) }
+  finally { saving.value = false }
   await refresh()
 }
 const totals = (m: Record<string, string>) => Object.entries(m).map(([c, v]) => `${v} ${c}`).join(' · ') || '—'
@@ -66,14 +73,14 @@ const groups = computed(() => {
             <li v-for="r in g.list" :key="r.id" class="py-1 flex flex-wrap items-center gap-2 text-sm">
               <span class="num font-semibold">{{ t('finance.perHour', { amount: money(r.hourlyAmount, r.currency) }) }}</span>
               <span class="muted flex-1">{{ r.validTo ? t('rates.between', { from: day(r.validFrom), to: day(r.validTo) }) : t('rates.since', { from: day(r.validFrom) }) }}</span>
-              <button class="btn btn-ghost btn-sm" @click="edit(r)">{{ t('rates.correct') }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="edit(r)">{{ t('rates.correct') }}</button>
             </li>
           </ul>
         </div>
       </div>
     </div>
 
-    <form class="card bg-base-100" @submit.prevent="save">
+    <form class="card bg-base-100" v-submit="save">
       <div class="card-body gap-2">
         <h2 class="section-title">{{ form.editing ? t('rates.correctTitle') : t('rates.newTitle') }}</h2>
         <p class="text-meta muted">{{ form.editing ? t('rates.correctHelp') : t('rates.newHelp') }}</p>
@@ -84,7 +91,7 @@ const groups = computed(() => {
               <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
           </label>
-          <label class="form-control"><span class="label">{{ t('rates.hourly') }}</span><input v-model="form.hourlyAmount" required inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-28" @input="impact = null"></label>
+          <label class="form-control"><span class="label">{{ t('rates.hourly') }}</span><input v-model="form.hourlyAmount" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28" @input="impact = null"></label>
           <label class="form-control"><span class="label">{{ t('rates.currency') }}</span><input v-model="form.currency" required pattern="[A-Z]{3}" class="input input-sm w-20" @input="impact = null"></label>
           <label class="form-control"><span class="label">{{ t('rates.from') }}</span><input v-model="form.validFrom" required type="date" class="input input-sm" @input="impact = null"></label>
           <label class="form-control"><span class="label">{{ t('rates.to') }} ({{ t('common.optional') }})</span><input v-model="form.validTo" type="date" class="input input-sm" @input="impact = null"></label>

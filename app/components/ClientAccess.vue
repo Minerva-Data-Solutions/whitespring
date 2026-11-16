@@ -65,7 +65,7 @@ async function copy(text: string) {
         </li></ul>
       </div>
 
-      <form class="flex flex-col gap-2 border-t border-base-300 pt-3" @submit.prevent="invite">
+      <form class="flex flex-col gap-2 border-t border-base-300 pt-3" v-submit="invite">
         <div class="flex flex-wrap gap-2 items-end">
           <label class="form-control"><span class="label">{{ t('common.email') }} ({{ t('common.optional') }})</span><input v-model="form.email" type="email" class="input input-sm"></label>
           <fieldset class="flex gap-3 items-center text-sm">

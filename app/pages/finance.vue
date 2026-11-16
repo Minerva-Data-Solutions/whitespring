@@ -4,6 +4,15 @@ import type { ProjectFinance } from '~/components/FinanceSummary.vue'
 
 const { t } = useI18n()
 const { money } = useFormat()
+/** Why a project's figures are incomplete, from the API's own counts (nothing is worked out here). */
+function missing(p: ProjectFinance) {
+  const out: string[] = []
+  if (p.labour.unknown.sessions) out.push(t('finance.missingRate', { n: p.labour.unknown.sessions }, p.labour.unknown.sessions))
+  if (p.billing?.unpriced.sessions) out.push(t('finance.missingPrice', { n: p.billing.unpriced.sessions }, p.billing.unpriced.sessions))
+  if (p.openSessions) out.push(t('finance.missingOpen', { n: p.openSessions }, p.openSessions))
+  if (!p.billing && p.agreedAmount == null) out.push(t('finance.missingAmount'))
+  return out
+}
 const me = useMe()
 useHead({ title: t('finance.title') })
 if (!me.value?.canViewFinance) throw createError({ statusCode: 404, statusMessage: 'not_found' })
@@ -12,7 +21,7 @@ const { data, refresh, error } = await useFetch<{ projects: ProjectFinance[], to
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('finance.title')" :subtitle="t('finance.overviewHelp')" />
 
     <section v-for="x in data?.totals" :key="x.currency" class="card bg-base-100" :aria-label="`${t('finance.totals')} ${x.currency}`">
@@ -40,15 +49,20 @@ const { data, refresh, error } = await useFetch<{ projects: ProjectFinance[], to
       <LoadError v-if="error" @retry="refresh()" />
       <EmptyState v-else-if="!data?.projects.length" icon="money" :title="t('finance.emptyTitle')" :text="t('finance.emptyText')" />
       <table v-else class="table">
-        <thead><tr><th>{{ t('common.project') }}</th><th class="text-right">{{ t('finance.agreed') }} / {{ t('hourly.accrued') }}</th><th class="text-right">{{ t('finance.operatingCost') }}</th><th class="text-right">{{ t('finance.margin') }}</th><th class="text-right">{{ t('finance.effectiveRate') }}</th><th>{{ t('common.status') }}</th></tr></thead>
+        <thead><tr><th>{{ t('common.project') }}</th><th class="text-right">{{ t('finance.agreed') }} / {{ t('hourly.accrued') }}</th><th class="text-right">{{ t('finance.operatingCost') }}</th><th class="text-right">{{ t('finance.margin') }}</th><th class="text-right">{{ t('finance.effectiveRate') }}</th><th>{{ t('finance.costStatus') }}</th></tr></thead>
         <tbody>
           <tr v-for="p in data?.projects" :key="p.id">
-            <td class="min-w-56"><NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-semibold">{{ p.name }}</NuxtLink><div v-if="p.billing" class="muted text-meta">{{ t('hourly.hourly') }}</div></td>
+            <td class="min-w-56">
+              <NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-semibold">{{ p.name }}</NuxtLink>
+              <div v-if="p.billing" class="muted text-meta">{{ t('hourly.hourly') }}</div>
+              <!-- What is missing, in words, and the way to the place where it is fixed (the project's «Economia» tab). -->
+              <div v-if="missing(p).length" class="text-meta mt-0.5">{{ missing(p).join(' · ') }} · <NuxtLink :to="{ path: `/projects/${p.id}`, query: { tab: 'finance' } }" class="link font-medium">{{ t('finance.review') }}</NuxtLink></div>
+            </td>
             <td class="text-right num whitespace-nowrap">{{ p.billing ? money(p.billing.accrued, p.currency) : money(p.agreedAmount, p.currency) }}</td>
             <td class="text-right num whitespace-nowrap">{{ money(p.operatingCost, p.currency) }}<div v-if="!p.complete" class="muted text-meta font-sans">{{ t('finance.known') }}</div></td>
             <td class="text-right num whitespace-nowrap font-semibold">{{ money(p.margin, p.currency) }}<div v-if="!p.complete && p.margin != null" class="muted text-meta font-normal font-sans">{{ t('finance.atMost') }}</div></td>
             <td class="text-right num whitespace-nowrap">{{ p.effectiveHourlyRate == null ? '—' : t('finance.perHour', { amount: money(p.effectiveHourlyRate, p.currency) }) }}</td>
-            <td><span class="badge badge-sm" :class="p.complete ? 'badge-ghost' : 'badge-warning'">{{ p.complete ? t('finance.completeLabel') : t('finance.incompleteLabel') }}</span></td>
+            <td><span class="badge badge-sm whitespace-nowrap" :class="p.complete ? 'badge-ghost' : 'badge-warning'">{{ p.complete ? t('finance.completeLabel') : t('finance.incompleteLabel') }}</span></td>
           </tr>
         </tbody>
       </table>

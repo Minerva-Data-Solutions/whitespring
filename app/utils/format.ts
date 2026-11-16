@@ -37,3 +37,9 @@ export function formatMoney(amount: string | null | undefined, currency: string,
 
 /** Task statuses in workflow order (labels: `tasks.status.*`). */
 export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
+
+/** Pattern for an amount typed by a person: digits and up to two decimals after a comma or a point. */
+export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
+
+/** What was typed («4800,50») as the API's decimal string («4800.50»). Text only: no number is ever built. */
+export const toApiAmount = (typed: string) => typed.trim().replace(',', '.')

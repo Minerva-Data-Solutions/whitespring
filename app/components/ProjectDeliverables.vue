@@ -89,7 +89,7 @@ async function loadHistory(d: Deliverable, e: Event) {
           <summary class="cursor-pointer opacity-80">{{ t('comments.title') }}</summary>
           <DeliverableComments :deliverable-id="d.id" :can-publish="canPublish" />
         </details>
-        <form v-if="!d.archivedAt" class="flex flex-wrap gap-2 items-end border-t border-base-300 pt-3" @submit.prevent="upload(d, $event)">
+        <form v-if="!d.archivedAt" class="flex flex-wrap gap-2 items-end border-t border-base-300 pt-3" v-submit="ev => upload(d, ev)">
           <label class="form-control"><span class="label">{{ t('deliverables.file') }}</span><input name="file" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.zip,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv"></label>
           <label class="form-control flex-1 min-w-48"><span class="label">{{ t('deliverables.note') }} ({{ t('common.optional') }})</span><input v-model="notes[d.id]" name="note" maxlength="5000" class="input input-sm w-full"></label>
           <button class="btn btn-sm" :disabled="uploading === d.id">{{ uploading === d.id ? t('deliverables.uploading') : t('deliverables.newVersion') }}</button>
@@ -97,7 +97,7 @@ async function loadHistory(d: Deliverable, e: Event) {
       </div>
     </section>
     <p v-if="!list.length" class="text-sm muted">{{ t('deliverables.empty') }}</p>
-    <form class="card bg-base-100" @submit.prevent="create">
+    <form class="card bg-base-100" v-submit="create">
       <div class="card-body gap-2">
         <h2 class="card-title">{{ t('deliverables.new') }}</h2>
         <input v-model="fresh.title" required maxlength="200" class="input input-sm" :placeholder="t('updates.title')" :aria-label="t('updates.title')">

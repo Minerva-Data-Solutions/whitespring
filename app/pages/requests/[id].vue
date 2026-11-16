@@ -56,7 +56,7 @@ async function unlink(taskId: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageError v-if="error" :error="error" :back="{ to: '/requests', label: t('requests.title') }" @retry="refresh()" />
     <template v-else-if="r">
       <PageHeader :title="r.title" :back="{ to: '/requests', label: t('requests.title') }">
@@ -74,7 +74,7 @@ async function unlink(taskId: string) {
           <div class="card-body gap-4">
             <h2 id="h-conv" class="sr-only">{{ t('requests.conversation') }}</h2>
             <p class="whitespace-pre-line rounded-field bg-base-200 border border-[var(--line)] px-4 py-3">{{ r.body }}</p>
-            <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, ['client', 'internal'] as const, audience, a => (audience = a))">
+            <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, ['client', 'internal'] as const, audience, a => (audience = a))">
               <button v-for="a in (['client', 'internal'] as const)" :key="a" role="tab" class="tab" :class="{ 'tab-active': audience === a }" :aria-selected="audience === a" :tabindex="audience === a ? 0 : -1" @click="audience = a">
                 {{ t(`requests.thread.${a}`) }} ({{ r.comments.filter(c => c.audience === a).length }})
               </button>
@@ -90,14 +90,14 @@ async function unlink(taskId: string) {
               </li>
               <li v-if="!shown.length" class="text-sm muted">{{ t('comments.empty') }}</li>
             </ul>
-            <form v-if="audience === 'internal' || me?.canPublish" class="flex gap-3" @submit.prevent="send">
+            <form v-if="audience === 'internal' || me?.canPublish" class="flex gap-3" v-submit="send">
               <textarea v-model="message" required maxlength="5000" rows="2" class="textarea textarea-sm flex-1" :aria-label="t(`requests.write.${audience}`)" :placeholder="t(`requests.write.${audience}`)" />
               <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
             </form>
           </div>
         </section>
         <div class="flex flex-col gap-6">
-          <form v-if="me?.canPublish" class="card bg-base-100" @submit.prevent="saveStatus">
+          <form v-if="me?.canPublish" class="card bg-base-100" v-submit="saveStatus">
             <div class="card-body gap-3">
               <h2 class="card-title">{{ t('common.status') }}</h2>
               <select v-model="next.status" class="select select-sm w-full" :aria-label="t('common.status')">
@@ -122,7 +122,7 @@ async function unlink(taskId: string) {
                 </li>
                 <li v-if="!r.tasks.length" class="muted">{{ t('requests.noTasks') }}</li>
               </ul>
-              <form class="flex gap-2" @submit.prevent="createTask">
+              <form class="flex gap-2" v-submit="createTask">
                 <input v-model="taskTitle" maxlength="300" class="input input-sm flex-1 min-w-0" :placeholder="r.title" :aria-label="t('requests.taskTitle')">
                 <button class="btn btn-sm">{{ t('requests.createTask') }}</button>
               </form>

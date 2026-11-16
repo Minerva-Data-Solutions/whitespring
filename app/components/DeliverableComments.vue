@@ -39,7 +39,7 @@ async function send() {
       </li>
       <li v-if="!shown.length" class="text-sm muted">{{ t('comments.empty') }}</li>
     </ul>
-    <form v-if="audience === 'internal' || canPublish" class="flex gap-2" @submit.prevent="send">
+    <form v-if="audience === 'internal' || canPublish" class="flex gap-2" v-submit="send">
       <textarea v-model="body" required maxlength="5000" rows="1" class="textarea textarea-sm flex-1" :aria-label="t('comments.write')" :placeholder="t('comments.write')" />
       <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
     </form>

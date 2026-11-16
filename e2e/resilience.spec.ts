@@ -64,7 +64,8 @@ test('the block dialog stays open, with what was typed, when saving fails', asyn
   await dialog.getByLabel('Nota').fill('No s\'ha de perdre')
   const restore = await failing(page, '**/api/v1/planned-blocks', 'POST')
   await dialog.getByRole('button', { name: 'Desa' }).click()
-  await expect(page.getByRole('status').getByText(/No s'ha pogut completar/)).toBeVisible()
+  // The error is shown and announced inside the dialog, not behind its backdrop.
+  await expect(dialog.getByRole('status').getByText(/No s'ha pogut completar/)).toBeVisible()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Nota')).toHaveValue('No s\'ha de perdre')
   await restore()
@@ -177,6 +178,165 @@ test('an in-row status change shows it is being saved, then the server\'s answer
   await page.unroute('**/api/v1/tasks/*', slow)
   await select.selectOption(original) // leave the fixture as it was
   await expect(select).toHaveValue(original)
+})
+
+test('quick add: two submits while the first is on its way create one task, and the next title is kept', async ({ page }) => {
+  await page.goto(`/projects/${state.projectId}`)
+  await ready(page)
+  await page.getByRole('tab', { name: 'Llista', exact: true }).click()
+  const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
+  await page.route(`**/api/v1/projects/${state.projectId}/tasks`, slow)
+  const title = page.getByRole('textbox', { name: 'Nova tasca' })
+  await title.fill('Tasca d\'un sol cop')
+  await title.press('Enter')
+  await title.press('Enter') // impatient second Enter
+  await title.fill('La següent, escrita mentre desa')
+  await expect(page.getByRole('cell', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('cell', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
+  await expect(title).toHaveValue('La següent, escrita mentre desa')
+})
+
+test('a message being sent cannot be edited away', async ({ page }) => {
+  await page.goto(`/conversations/${state.threadId}`)
+  await ready(page)
+  const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
+  await page.route(`**/api/v1/threads/${state.threadId}/messages`, slow)
+  const box = page.getByLabel('Missatge (Markdown)')
+  await box.fill('Missatge de prova de resiliència')
+  await page.getByRole('button', { name: 'Envia', exact: true }).click()
+  await expect(box).toHaveAttribute('readonly', '') // locked while it travels
+  await expect(page.getByText('Missatge de prova de resiliència').last()).toBeVisible()
+  await expect(box).toHaveValue('')
+  await expect(box).not.toHaveAttribute('readonly', '')
+})
+
+test('a block that crosses midnight is drawn on both days', async ({ page }) => {
+  await page.goto('/planning')
+  await ready(page)
+  await page.getByRole('button', { name: 'Nou bloc', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nou bloc' })
+  await dialog.getByRole('combobox').first().selectOption({ index: 1 })
+  // Tuesday of the week on screen, 23:00 for two hours: it ends on Wednesday at 01:00.
+  const monday = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') })
+  const tuesday = new Date(`${monday}T12:00:00Z`); tuesday.setUTCDate(tuesday.getUTCDate() + 1)
+  await dialog.getByLabel('Data', { exact: true }).fill(tuesday.toISOString().slice(0, 10))
+  await dialog.getByLabel('Inici').fill('23:00')
+  await dialog.getByLabel('Durada (minuts)').fill('120')
+  await dialog.getByLabel('Nota').fill('Travessa la mitjanit')
+  await dialog.getByRole('button', { name: 'Desa' }).click()
+  await expect(dialog).toBeHidden()
+  const rest = page.locator('[data-block-rest]')
+  await expect(rest).toHaveCount(1) // Wednesday 00:00–01:00, the same block
+  await expect(rest).toContainText('continua')
+  const id = await rest.getAttribute('data-block-rest')
+  await expect(page.locator(`[data-block="${id}"]`)).toHaveCount(1) // Tuesday 23:00–24:00
+  await rest.click() // any piece opens the block
+  await expect(page.getByRole('dialog', { name: 'Edita el bloc' }).getByLabel('Nota')).toHaveValue('Travessa la mitjanit')
+})
+
+test('an amount typed with a comma, as amounts are shown, is accepted', async ({ page }) => {
+  await page.goto(`/projects/${state.projectId}?tab=details`)
+  await ready(page)
+  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true') // ?tab= opens the tab
+  const costs = page.locator('section', { has: page.getByRole('heading', { name: 'Costos directes' }) })
+  await costs.getByLabel('Descripció').fill('Llicència de tipografia')
+  await costs.getByLabel(/^Import/).fill('12,50')
+  await costs.getByRole('button', { name: 'Afegeix', exact: true }).click()
+  await expect(costs.getByText('12,50 €')).toBeVisible()
+})
+
+test('a search that fails says so and shows no leftover results', async ({ page }) => {
+  await page.goto('/today')
+  await ready(page)
+  await page.keyboard.press('ControlOrMeta+k')
+  const list = page.locator('#palette-list')
+  await page.keyboard.type('Incid')
+  await expect(list.getByRole('option', { name: /Incidències del mes/ })).toBeVisible()
+  await failing(page, '**/api/v1/search?**')
+  await page.keyboard.type('è')
+  await expect(list.getByText('La cerca ha fallat.')).toBeVisible()
+  await expect(list.getByRole('option', { name: /Incidències del mes/ })).toHaveCount(0)
+})
+
+test('any form is sent once: a double click on «Afegeix» adds one direct cost', async ({ page }) => {
+  await page.goto(`/projects/${state.projectId}?tab=details`)
+  await ready(page)
+  const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
+  await page.route('**/api/v1/projects/*/direct-costs', slow)
+  const costs = page.locator('section', { has: page.getByRole('heading', { name: 'Costos directes' }) })
+  await costs.getByLabel('Descripció').fill('Cost d\'un sol cop')
+  await costs.getByLabel(/^Import/).fill('10')
+  await costs.getByRole('button', { name: 'Afegeix', exact: true }).dblclick()
+  await expect(costs.locator('form')).toHaveAttribute('aria-busy', 'true') // locked while it travels
+  await expect(costs.getByText('Cost d\'un sol cop')).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  await expect(costs.getByText('Cost d\'un sol cop')).toHaveCount(1)
+  await expect(costs.locator('form')).not.toHaveAttribute('aria-busy', 'true')
+})
+
+test('a planning block opens with Space as well as with Enter', async ({ page }) => {
+  await page.goto('/planning')
+  await ready(page)
+  const block = page.locator('[data-block]').filter({ hasText: 'Incidències del mes' }).first()
+  await block.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('dialog', { name: 'Edita el bloc' })).toBeVisible()
+})
+
+test('a form being sent stays reachable, says so, and an old answer does not close a reopened dialog', async ({ page }) => {
+  await page.goto('/time')
+  await ready(page)
+  const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 900)); await r.fallback() }
+  await page.route('**/api/v1/time-entries', slow)
+  await page.getByRole('button', { name: 'Afegeix una sessió' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Afegeix una sessió' })
+  await dialog.getByRole('combobox').first().selectOption({ index: 1 })
+  await dialog.getByLabel('Inici', { exact: true }).fill('06:00')
+  await dialog.getByLabel('Final', { exact: true }).fill('06:30')
+  await dialog.getByLabel('Notes').fill('Sessió lenta')
+  await dialog.getByRole('button', { name: 'Desa' }).click()
+  const form = dialog.locator('form').first()
+  await expect(form).toHaveAttribute('aria-busy', 'true')
+  expect(await form.evaluate(el => (el as HTMLElement).inert), 'the form is not removed from the accessibility tree').toBe(false)
+  await expect(dialog.getByLabel('Notes')).toHaveAttribute('readonly', '') // typed text is locked, not lost
+  // Announced outside the form but inside the open dialog: everything outside a modal dialog is inert.
+  await expect(dialog.getByRole('status').getByText('S\'està enviant…')).toBeAttached()
+  // Choices cannot change by keyboard either while it travels: the answer will match what is on screen.
+  const task = dialog.getByRole('combobox').first()
+  const chosen = await task.inputValue()
+  await task.focus()
+  await page.keyboard.press('ArrowDown')
+  expect(await task.inputValue()).toBe(chosen)
+  // …nor by clicking a checkbox's label, which would activate it just the same.
+  const billable = dialog.getByRole('checkbox', { name: 'Facturable' })
+  const was = await billable.isChecked()
+  await dialog.getByText('Facturable', { exact: true }).click()
+  expect(await billable.isChecked()).toBe(was)
+  await expect(dialog.getByRole('button', { name: 'Cancel·la' })).toBeEnabled()
+  // Esc and reopen while the first answer is still on its way: that answer must not close this opening.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Afegeix una sessió' }).first().click()
+  await expect(dialog).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(300)
+  await expect(dialog).toBeVisible()
+  await expect(form).not.toHaveAttribute('aria-busy', 'true')
+})
+
+test.describe('client portal', () => {
+  test.use({ storageState: 'e2e/.state/client.json' })
+
+  test('deliverables that fail to load are not «no deliverables yet»', async ({ page }) => {
+    await page.goto('/portal')
+    await ready(page)
+    await failing(page, `**/api/v1/portal/projects/${state.projectId}/deliverables`)
+    await go(page, `/portal/projects/${state.projectId}`)
+    const section = page.locator('section', { has: page.getByRole('heading', { name: 'Lliurables' }) })
+    await expect(section.getByRole('alert')).toBeVisible()
+    await expect(section.getByText('Torna-ho a provar')).toBeVisible()
+  })
 })
 
 test.describe('touch', () => {

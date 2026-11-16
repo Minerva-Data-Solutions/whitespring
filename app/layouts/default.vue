@@ -51,7 +51,7 @@ async function signOut() {
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
         <NotificationBell />
       </header>
-      <main id="main" class="flex-1 px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">
+      <main id="main" class="flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">
         <slot />
       </main>
     </div>

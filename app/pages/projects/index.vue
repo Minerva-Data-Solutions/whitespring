@@ -21,7 +21,7 @@ async function create() {
       body: {
         name: form.name, areaId: form.areaId, clientId: form.clientId || null, dueDate: form.dueDate || null,
         budgetMinutes: form.budgetHours ? Math.round(Number(form.budgetHours) * 60) : null,
-        ...(me.value?.canViewFinance && form.agreedAmount && form.contractType === 'fixed_price' ? { agreedAmount: form.agreedAmount } : {}),
+        ...(me.value?.canViewFinance && form.agreedAmount && form.contractType === 'fixed_price' ? { agreedAmount: toApiAmount(form.agreedAmount) } : {}),
         contractType: form.contractType, ...(form.contractType === 'hourly' ? { billingIncrementMinutes: form.incrementMinutes } : {}),
       },
     })
@@ -32,14 +32,14 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('projects.title')">
       <template #actions>
         <a href="/api/v1/exports/projects.csv" class="btn btn-ghost btn-sm gap-2"><AppIcon name="download" :size="16" />{{ t('settings.csv') }}</a>
         <button class="btn btn-primary btn-sm gap-2" :aria-expanded="showNew" aria-controls="new-project" @click="showNew = !showNew"><AppIcon name="plus" :size="16" />{{ t('projects.new') }}</button>
       </template>
     </PageHeader>
-    <form v-if="showNew" id="new-project" class="card raised bg-base-100" @submit.prevent="create">
+    <form v-if="showNew" id="new-project" class="card raised bg-base-100" v-submit="create">
       <div class="card-body gap-5">
         <h2 class="card-title">{{ t('projects.new') }}</h2>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -69,7 +69,7 @@ async function create() {
               <option v-for="m in [1, 6, 15, 30]" :key="m" :value="m">{{ t('hourly.roundTo', { n: m }, m) }}</option>
             </select>
           </label>
-          <label v-if="me?.canViewFinance && form.contractType === 'fixed_price'" class="form-control"><span class="label">{{ t('projects.agreedAmount') }}</span><input v-model="form.agreedAmount" inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-full"></label>
+          <label v-if="me?.canViewFinance && form.contractType === 'fixed_price'" class="form-control"><span class="label">{{ t('projects.agreedAmount') }}</span><input v-model="form.agreedAmount" inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-full"></label>
         </div>
         <div class="flex gap-2">
           <button class="btn btn-primary btn-sm">{{ t('common.create') }}</button>

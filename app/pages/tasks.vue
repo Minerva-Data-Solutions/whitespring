@@ -26,7 +26,7 @@ async function setStatus(task: { id: string, version: number }, value: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('tasks.title')">
       <template #actions><a href="/api/v1/exports/tasks.csv" class="btn btn-sm btn-ghost gap-2"><AppIcon name="download" :size="16" />{{ t('settings.csv') }}</a></template>
     </PageHeader>

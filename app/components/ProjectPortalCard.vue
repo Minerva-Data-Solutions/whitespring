@@ -38,7 +38,7 @@ const publish = () => run(() => $fetch<unknown>(`${base.value}/publish` as strin
       <p v-if="!eligible" class="text-sm muted">{{ t('portalCard.notEligible') }}</p>
       <p class="text-sm muted">{{ t('portalCard.help') }}</p>
 
-      <form class="grid sm:grid-cols-[1fr_auto] gap-2" @submit.prevent="saveDraft">
+      <form class="grid sm:grid-cols-[1fr_auto] gap-2" v-submit="saveDraft">
         <label class="form-control sm:col-span-2"><span class="label">{{ t('portalCard.objective') }}</span><textarea v-model="draft.objective" rows="2" maxlength="2000" class="textarea textarea-sm w-full" /></label>
         <label class="form-control"><span class="label">{{ t('portalCard.status') }}</span>
           <select v-model="draft.status" class="select select-sm w-full"><option value="">—</option><option v-for="s in statuses" :key="s" :value="s">{{ t(`portalStatus.${s}`) }}</option></select>

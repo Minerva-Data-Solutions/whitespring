@@ -4,11 +4,11 @@ const { t } = useI18n()
 const { day } = useFormat()
 const route = useRoute()
 const pid = String(route.params.id)
-const [{ data: p, error }, { data: updates }] = await Promise.all([
+const [{ data: p, error, refresh }, { data: updates, error: updatesError, refresh: refreshUpdates }] = await Promise.all([
   useFetch(`/api/v1/portal/projects/${pid}`),
   useFetch(`/api/v1/portal/projects/${pid}/updates`, { default: () => [] }),
 ])
-const { data: deliverables, refresh: refreshDeliverables } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
+const { data: deliverables, refresh: refreshDeliverables, error: deliverablesError } = await useFetch(`/api/v1/portal/projects/${pid}/deliverables`, { default: () => [] })
 // A decision with a comment adds to the client thread: remount the threads so they show it.
 const threadKey = ref(0)
 async function decided() { await refreshDeliverables(); threadKey.value++ }
@@ -17,11 +17,8 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <div v-if="error" class="flex flex-col gap-4">
-      <NuxtLink to="/portal" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('portal.back') }}</NuxtLink>
-      <div role="alert" class="alert">{{ t('errors.not_found') }}</div>
-    </div>
+  <div class="flex flex-col gap-4 sm:gap-6">
+    <PageError v-if="error" :error="error" :back="{ to: '/portal', label: t('portal.back') }" @retry="refresh()" />
     <template v-else-if="p">
       <PageHeader :title="p.name" :back="{ to: '/portal', label: t('portal.back') }">
         <template v-if="p.status" #actions><span class="badge">{{ t(`portalStatus.${p.status}`) }}</span></template>
@@ -36,7 +33,8 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
       <section class="card bg-base-100" aria-labelledby="h-del">
         <div class="card-body gap-3">
           <h2 id="h-del" class="card-title">{{ t('portal.deliverables') }}</h2>
-          <p v-if="!deliverables.length" class="text-sm muted">{{ t('portal.noDeliverables') }}</p>
+          <LoadError v-if="deliverablesError" compact @retry="refreshDeliverables()" />
+          <p v-else-if="!deliverables.length" class="text-sm muted">{{ t('portal.noDeliverables') }}</p>
           <div v-for="d in deliverables" :key="d.id">
             <h3 class="font-bold">{{ d.title }}</h3>
             <ul class="flex flex-col gap-2 mt-1">
@@ -65,7 +63,8 @@ useHead({ title: () => p.value?.name ?? t('portal.title') })
       <section class="card bg-base-100" aria-labelledby="h-up">
         <div class="card-body gap-3">
           <h2 id="h-up" class="card-title">{{ t('portal.updates') }}</h2>
-          <p v-if="!updates.length" class="text-sm muted">{{ t('portal.noUpdates') }}</p>
+          <LoadError v-if="updatesError" compact @retry="refreshUpdates()" />
+          <p v-else-if="!updates.length" class="text-sm muted">{{ t('portal.noUpdates') }}</p>
           <article v-for="u in updates" :key="u.id" class="border-b border-[var(--line)] pb-4 last:border-0 last:pb-0">
             <h3 v-if="u.title" class="font-bold">{{ u.title }}</h3>
             <p class="text-meta muted">{{ day(u.publishedAt) }}</p>

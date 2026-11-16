@@ -29,11 +29,11 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('conversations.title')" :subtitle="t('conversations.help')">
       <template #actions><button type="button" class="btn btn-primary btn-sm" :aria-expanded="form.open" @click="form.open = !form.open">{{ t('conversations.new') }}</button></template>
     </PageHeader>
-    <form v-if="form.open" class="card raised bg-base-100" @submit.prevent="create">
+    <form v-if="form.open" class="card raised bg-base-100" v-submit="create">
       <div class="card-body gap-4">
         <h2 class="card-title">{{ t('conversations.new') }}</h2>
         <p v-if="!agents.length" class="text-sm">{{ t('conversations.noAgents') }}</p>

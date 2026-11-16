@@ -36,7 +36,7 @@ async function create() {
       </select>
       <button v-if="projectId && canPublish" type="button" class="btn btn-sm ml-auto" :aria-expanded="fresh.open" @click="fresh.open = !fresh.open">{{ t('requests.registerForClient') }}</button>
     </div>
-    <form v-if="fresh.open" class="card bg-base-100" @submit.prevent="create">
+    <form v-if="fresh.open" class="card bg-base-100" v-submit="create">
       <div class="card-body gap-4">
         <div><h2 class="card-title">{{ t('requests.registerForClient') }}</h2><p class="text-sm muted mt-1">{{ t('requests.registerHelp') }}</p></div>
         <div class="grid sm:grid-cols-[10rem_1fr] gap-4">

@@ -27,7 +27,7 @@ async function send() {
         <div class="[&_a]:link" v-html="c.bodyHtml" />
       </li>
     </ul>
-    <form v-if="!readOnly" class="flex gap-2" @submit.prevent="send">
+    <form v-if="!readOnly" class="flex gap-2" v-submit="send">
       <textarea v-model="body" required maxlength="5000" rows="1" class="textarea textarea-sm flex-1" :aria-label="t('comments.write')" :placeholder="t('comments.write')" />
       <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
     </form>

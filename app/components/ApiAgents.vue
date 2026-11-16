@@ -37,7 +37,7 @@ async function copy(text: string) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <form class="flex flex-wrap gap-2 items-end" @submit.prevent="create">
+    <form class="flex flex-wrap gap-2 items-end" v-submit="create">
       <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required maxlength="100" class="input input-sm" :placeholder="t('api.agentNameHint')"></label>
       <label class="form-control"><span class="label">{{ t('api.scope') }}</span>
         <select v-model="form.scope" class="select select-sm"><option value="read">{{ t('api.scopeRead') }}</option><option value="write">{{ t('api.scopeWrite') }}</option></select>

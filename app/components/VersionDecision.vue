@@ -38,7 +38,7 @@ async function decide(decision: 'approved' | 'changes_requested') {
         <button type="button" class="btn btn-sm btn-primary" :disabled="busy || decision.state === 'approved'" @click="decide('approved')">{{ t('decision.approve', { n: number }) }}</button>
         <button type="button" class="btn btn-sm" :disabled="busy" @click="asking = true">{{ t('decision.requestChanges') }}</button>
       </div>
-      <form v-else class="flex flex-col gap-2" @submit.prevent="decide('changes_requested')">
+      <form v-else class="flex flex-col gap-2" v-submit="() => decide('changes_requested')">
         <label class="form-control"><span class="label">{{ t('decision.whatChanges') }}</span>
           <textarea v-model="comment" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" />
         </label>

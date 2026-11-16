@@ -11,7 +11,7 @@ const groups = computed(() => [
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader v-if="who" :title="t('portal.welcome', { name: who.name })" :subtitle="t('portal.account', { client: who.client.name })" />
     <section v-for="g in groups" :key="g.key" class="flex flex-col gap-4" :aria-labelledby="`h-${g.key}`">
     <h2 :id="`h-${g.key}`" class="section-title">{{ g.title }}</h2>

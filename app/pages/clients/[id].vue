@@ -42,10 +42,10 @@ async function removeContact(cid: string) {
 
 <template>
   <PageError v-if="error" :error="error" :back="{ to: '/clients', label: t('clients.title') }" @retry="refresh()" />
-  <div v-else-if="client" class="flex flex-col gap-6">
+  <div v-else-if="client" class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="client.name" :back="{ to: '/clients', label: t('clients.title') }" />
     <div class="grid gap-6 lg:grid-cols-2 items-start">
-      <form class="card bg-base-100" @submit.prevent="save">
+      <form class="card bg-base-100" v-submit="save">
         <div class="card-body grid sm:grid-cols-2 gap-4">
           <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('clients.legalName') }}</span><input v-model="form.legalName" class="input input-sm w-full"></label>
@@ -69,7 +69,7 @@ async function removeContact(cid: string) {
               <button class="btn btn-ghost btn-sm" @click="removeContact(c.id)">{{ t('common.delete') }}</button>
             </li>
           </ul>
-          <form class="grid sm:grid-cols-2 gap-3 mt-3 pt-4 border-t border-[var(--line)]" @submit.prevent="addContact">
+          <form class="grid sm:grid-cols-2 gap-3 mt-3 pt-4 border-t border-[var(--line)]" v-submit="addContact">
             <input v-model="contact.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
             <input v-model="contact.role" class="input input-sm" :placeholder="t('common.role')" :aria-label="t('common.role')">
             <input v-model="contact.email" type="email" class="input input-sm" :placeholder="t('common.email')" :aria-label="t('common.email')">

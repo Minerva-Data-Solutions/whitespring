@@ -27,7 +27,7 @@ async function send() {
 </script>
 
 <template>
-  <form class="flex flex-col gap-2" @submit.prevent="send">
+  <form class="flex flex-col gap-2" v-submit="send">
     <div class="flex flex-wrap items-end gap-2">
       <label class="form-control"><span class="label">{{ requestId ? t('portalDocs.attach') : t('portalDocs.file') }}</span>
         <input ref="input" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv" @change="picked = ($event.target as HTMLInputElement).files?.[0] ?? null">

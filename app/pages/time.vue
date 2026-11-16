@@ -26,7 +26,10 @@ const byDay = computed(() => {
   }
   return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a))
 })
-const seconds = (e: Entry) => e.durationSeconds ?? (Date.now() - new Date(e.startedAt).getTime()) / 1000
+// An open session ticks with the top bar's clock (server-corrected): the same second, never a frozen number.
+const tickNow = useState('timer-now', () => Date.now())
+const clockSkew = useState('timer-skew', () => 0)
+const seconds = (e: Entry) => e.durationSeconds ?? Math.max(0, (tickNow.value - clockSkew.value - new Date(e.startedAt).getTime()) / 1000)
 // Totals come from the API (split at local midnight, clipped to the week) — the same numbers an agent gets.
 const { data: totals, refresh: refreshTotals, error: totalsError } = await useFetch('/api/v1/time-entries/totals', {
   query: computed(() => ({ fromDate: weekStart.value, toDate: addDays(weekStart.value, 7), userId: who.value || undefined })),
@@ -54,7 +57,10 @@ const originalTask = ref('')
 const folds = reactive<{ start: 0 | 1, end: 0 | 1 }>({ start: 0, end: 0 })
 const startAmbiguous = computed(() => isAmbiguous(form.date, form.start, tz.value))
 const endAmbiguous = computed(() => !form.open && isAmbiguous(form.endDate, form.end, tz.value))
+// Counts openings of the dialog: a slow answer to an earlier one must not close (or touch) the one open now.
+let opening = 0
 function openNew() {
+  opening++
   const today = todayInTz(tz.value)
   Object.assign(form, { id: '', open: false, taskId: '', date: today, start: '09:00', endDate: today, end: '10:00', note: '', billable: true, reason: '' })
   original.value = null
@@ -63,6 +69,7 @@ function openNew() {
   dialog.value?.showModal()
 }
 function openEdit(e: Entry) {
+  opening++
   const fields = entryFormFields(e.startedAt, e.endedAt, tz.value)
   Object.assign(form, { id: e.id, open: !e.endedAt, taskId: e.taskId, ...fields, note: e.note ?? '', billable: e.billable, reason: '' })
   original.value = { ...fields }
@@ -72,6 +79,7 @@ function openEdit(e: Entry) {
 }
 watch(() => form.date, (d, prev) => { if (!form.id && form.endDate === prev) form.endDate = d })
 async function submit() {
+  const mine = opening
   let instants: ReturnType<typeof entryInstants>
   try { instants = entryInstants(form, original.value, tz.value, form.open, folds) }
   catch (e) {
@@ -86,7 +94,7 @@ async function submit() {
   try {
     if (form.id) await $fetch(`/api/v1/time-entries/${form.id}`, { method: 'PATCH', body })
     else await $fetch('/api/v1/time-entries', { method: 'POST', body: { ...body, ...(forOther.value ? { userId: who.value } : {}) } })
-    dialog.value?.close()
+    if (mine === opening) dialog.value?.close()
     await Promise.all([refresh(), refreshTotals()])
   }
   catch (e) {
@@ -109,7 +117,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('time.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
       <template #actions>
         <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('time.ofPerson')" />
@@ -132,7 +140,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
         <ol v-if="closedTotal > 0" class="grid grid-cols-7 gap-2 flex-1 min-w-0">
           <li v-for="d in weekDays" :key="d.date" class="flex flex-col items-center gap-1.5 min-w-0">
             <div class="h-10 sm:h-16 w-full max-w-12 flex items-end rounded-md bg-base-200 overflow-hidden" aria-hidden="true">
-              <div v-if="d.seconds" class="w-full rounded-md bg-[var(--tone-sage)] border border-base-300" :style="{ height: `${Math.max(d.pct, 8)}%` }" />
+              <div v-if="d.seconds" class="w-full rounded-md bg-[var(--tone-running)] border border-base-300" :style="{ height: `${Math.max(d.pct, 8)}%` }" />
             </div>
             <div class="text-xs text-center leading-tight" :class="{ 'font-bold': d.today }"><span class="block first-letter:uppercase">{{ d.label }}</span><span class="num muted block">{{ d.seconds ? hours(d.seconds) : '—' }}</span></div>
           </li>
@@ -175,7 +183,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
     </section>
 
     <dialog ref="dialog" class="modal" aria-labelledby="time-dialog-title">
-      <form class="modal-box flex flex-col gap-4" @submit.prevent="submit">
+      <form class="modal-box flex flex-col gap-4" v-submit="submit">
         <h2 id="time-dialog-title" class="font-semibold">{{ form.id ? t('time.edit') : t('time.add') }}</h2>
         <label class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
         <div class="grid grid-cols-2 gap-3">

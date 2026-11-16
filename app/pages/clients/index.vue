@@ -18,11 +18,11 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('clients.title')">
       <template #actions><button class="btn btn-primary btn-sm gap-2" :aria-expanded="showNew" aria-controls="new-client" @click="showNew = !showNew"><AppIcon name="plus" :size="16" />{{ t('clients.new') }}</button></template>
     </PageHeader>
-    <form v-if="showNew" id="new-client" class="card raised bg-base-100" @submit.prevent="create">
+    <form v-if="showNew" id="new-client" class="card raised bg-base-100" v-submit="create">
       <div class="card-body gap-5">
         <h2 class="card-title">{{ t('clients.new') }}</h2>
         <div class="grid sm:grid-cols-2 gap-4 max-w-2xl">

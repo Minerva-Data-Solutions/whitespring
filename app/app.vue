@@ -11,7 +11,7 @@ useHead({
 </script>
 
 <template>
-  <NuxtLoadingIndicator color="var(--focus)" :height="3" />
+  <NuxtLoadingIndicator color="var(--color-primary)" :height="3" />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>

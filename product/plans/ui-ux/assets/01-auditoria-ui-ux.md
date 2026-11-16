@@ -50,8 +50,11 @@ Evolució del neobrutalisme calmat aprovat (no un estil nou): mateixa paleta, ma
 14. Quan una operació falla, la feina es conserva: els formularis i diàlegs mantenen el que s'ha escrit, un canvi rebutjat no té conseqüències i el control torna al valor real, i els controls en línia indiquen que estan desant.
 15. Al mòbil, un bloc de Planificació només es mou si es manté premut; lliscar desplaça la pàgina.
 
+16. Formularis: un enviament cada cop a tots (`v-submit`), amb el contingut bloquejat i anunciat mentre viatja; cap doble alta ni text perdut.
+17. Blocs que travessen la mitjanit dibuixats a cada dia que toquen; imports acceptats amb coma; cerca que distingeix «cercant», «ha fallat» i «cap resultat».
+
 Cap canvi de regles ni de permisos. Un sol afegit a l'API, compatible: `GET /api/v1/projects/{id}/summary` retorna `tasks.open` i `tasks.blocked`, perquè la pàgina no compti res.
 
 ## Notes per ronda
 
-5,5 (partida) → jutge: 6,9 → 7,9 → 8,5 → 8,8 → **9,0**. Detall al tiquet [01](../decisions/01-estil-visual.md). Captures de l'abans i el després a [`captures/`](./captures/).
+5,5 (partida) → jutge: 6,9 → 7,9 → 8,5 → 8,8 → 9,0 (commit `676c4fc`) → reavaluació completa: 8,6 → 8,9 → 9,0 → 9,1 → 9,1 → **9,2**. Detall al tiquet [01](../decisions/01-estil-visual.md). Captures de l'abans i el després a [`captures/`](./captures/).

@@ -31,13 +31,21 @@ const focusOn = (date: string) => { const i = days.value.indexOf(date); if (i >=
 const weekdayShort = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const toneOf = computed(() => projectTones((blocks.value ?? []).map(b => b.projectId)))
-const placed = computed(() => (blocks.value ?? []).map((b) => {
+// One piece per day the block touches: a block from 23:00 to 01:00 shows on both days, and one that started before
+// this week still shows on Monday. The first piece on screen (`main`) is the one that is dragged and moved with the
+// keyboard; the others open the same block.
+const placed = computed(() => (blocks.value ?? []).flatMap((b) => {
   const s = toZoned(b.startsAt, tz.value)
   const e = toZoned(b.endsAt, tz.value)
-  const endMin = e.date === s.date ? e.minutes : 1440
   const overlap = (blocks.value ?? []).some(o => o.id !== b.id && o.userId === b.userId && o.startsAt < b.endsAt && o.endsAt > b.startsAt)
-  return { ...b, day: days.value.indexOf(s.date), start: s.minutes, end: endMin, overlap }
-}).filter(b => b.day >= 0))
+  const pieces = days.value.map((d, day) => {
+    if (s.date > d || e.date < d) return null
+    const start = s.date === d ? s.minutes : 0
+    const end = e.date === d ? e.minutes : 1440
+    return end > start ? { ...b, key: `${b.id}-${day}`, day, start, end, overlap, from: s.minutes, to: e.minutes } : null
+  }).filter(x => x !== null)
+  return pieces.map((piece, i) => ({ ...piece, main: i === 0 }))
+}))
 
 /** Busy intervals cut per day column. */
 const busyPlaced = computed(() => (calendarBusy.value ?? []).flatMap((b, i) => days.value.map((d, day) => {
@@ -112,6 +120,8 @@ const view = (b: { id: string, day: number, start: number, end: number }) => {
   return { day: b.day + (d?.dDay ?? 0), top: start * PX, height: Math.max((end - start) * PX, SNAP * PX) }
 }
 
+// A click that does not come from a pointer (`detail === 0`: Space, Enter on a continuation piece, a screen reader's
+// activation) opens the block. Pointer clicks are handled on release, where a drag is told apart from a tap.
 // ---- keyboard on a focused block: arrows move (15 min / 1 day), Shift+↑↓ resizes, d copies to the next day,
 // Supr deletes, Retorn edits. Keys never reach the global shortcuts (← → would change the week).
 const busy = ref(false)
@@ -165,11 +175,15 @@ async function copyFromForm() {
 const dialog = ref<HTMLDialogElement>()
 const saving = ref(false)
 const form = reactive({ id: '', version: 0, taskId: '', originalTaskId: '', date: '', time: '09:00', duration: 60, note: '' })
+// Counts openings of the dialog: a slow answer to an earlier one must not close the one open now.
+let opening = 0
 function openNew(date = todayInTz(tz.value), minutes = 9 * 60) {
+  opening++
   Object.assign(form, { id: '', version: 0, taskId: '', originalTaskId: '', date, time: hhmm(minutes), duration: 60, note: '' })
   dialog.value?.showModal()
 }
 function openEdit(b: Block & { start: number, end: number }) {
+  opening++
   const s = toZoned(b.startsAt, tz.value)
   Object.assign(form, { id: b.id, version: b.version, taskId: b.taskId, originalTaskId: b.taskId, date: s.date, time: hhmm(s.minutes), duration: Math.round((new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime()) / 60000), note: b.note ?? '' })
   dialog.value?.showModal()
@@ -205,11 +219,12 @@ async function submitForm() {
   const start = fromZoned(form.date, parseHhmm(form.time), tz.value)
   const end = new Date(start.getTime() + form.duration * 60000)
   // The dialog closes only once the server has accepted the block: on error it stays, with what was typed.
+  const mine = opening
   saving.value = true
   const result = await save(form.id ? { id: form.id, version: form.version } : {}, { ...(form.id && form.taskId === form.originalTaskId ? {} : { taskId: form.taskId }), startsAt: start.toISOString(), endsAt: end.toISOString(), note: form.note || null })
   saving.value = false
   // A failure (validation, network, server error) leaves the dialog open with what was typed, to fix or retry.
-  if (result === 'failed') return
+  if (result === 'failed' || mine !== opening) return
   // Saved — or the server said the block changed or is gone: the calendar, just reloaded, is the truth.
   dialog.value?.close()
   if (result === 'gone') return
@@ -230,19 +245,19 @@ async function remove() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('planning.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
       <template #actions>
         <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
-        <button class="btn btn-primary btn-sm gap-2" @click="openNew()"><AppIcon name="plus" :size="16" />{{ t('planning.newBlock') }}</button>
+        <button class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('planning.newBlock')" @click="openNew()"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('planning.newBlock') }}</span></button>
       </template>
     </PageHeader>
-    <details class="text-sm -mt-2">
+    <details class="text-sm -mt-2 max-md:order-last max-md:mt-0">
       <summary class="cursor-pointer w-fit inline-flex items-center gap-2 font-medium muted hover:text-base-content"><AppIcon name="help" :size="16" />{{ t('planning.howTo') }}</summary>
       <p class="mt-2 max-w-3xl">{{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
     </details>
 
-    <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100">
+    <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100 max-md:order-last">
       <summary class="cursor-pointer px-5 py-3 text-sm font-semibold">{{ t('planning.teamLoad') }}</summary>
       <div class="overflow-x-auto px-2 pb-2">
         <table class="table">
@@ -306,18 +321,18 @@ async function remove() {
                   <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
                 </div>
                 <button
-                  v-for="b in placed" :key="b.id" :data-block="b.id" type="button" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter"
-                  class="absolute flex flex-col items-stretch justify-start rounded-md text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none cursor-grab"
-                  :class="[toneOf(b.projectId), lines(b) > 1 ? 'py-1' : 'py-0', { 'outline-3 outline-dashed outline-[var(--focus)]': b.overlap, 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay }]"
+                  v-for="b in placed" :key="b.key" :data-block="b.main ? b.id : undefined" :data-block-rest="b.main ? undefined : b.id" type="button" :aria-keyshortcuts="b.main ? 'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter' : undefined"
+                  class="absolute flex flex-col items-stretch justify-start rounded-md text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none"
+                  :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', lines(b) > 1 ? 'py-1' : 'py-0', { 'outline-3 outline-dashed outline-[var(--late)]': b.overlap, 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay }]"
                   :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc((${view(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 2px)`, width: 'calc(100% / var(--plan-cols) - 6px)' }"
-                  @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @keydown="onBlockKey($event, b)"
+                  @pointerdown="b.main && onDown($event, b, 'move')" @pointerup="b.main ? onUp(b) : openEdit(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @click="$event.detail === 0 && openEdit(b)" @keydown="b.main && onBlockKey($event, b)"
                 >
                   <!-- What fits by height: title; then the project; from four lines, two of title and the time. -->
                   <div class="font-semibold" :class="[lines(b) >= 3 ? 'line-clamp-2' : 'truncate', { 'italic opacity-85': !b.taskTitle }]">{{ b.taskTitle ?? t('common.hidden') }}</div>
                   <div v-if="lines(b) >= 2" class="truncate opacity-85">{{ b.projectName }}</div>
-                  <span v-if="!(lines(b) >= 4 || b.overlap)" class="sr-only">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
-                  <div v-if="lines(b) >= 4 || b.overlap" class="opacity-85 truncate">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
-                  <span class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
+                  <span v-if="!(lines(b) >= 4 || b.overlap)" class="sr-only">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="!b.main"> ({{ t('planning.continues') }})</template></span>
+                  <div v-if="lines(b) >= 4 || b.overlap" class="opacity-85 truncate">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="!b.main"> · {{ t('planning.continues') }}</template> <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
+                  <span v-if="b.main" class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
               </div>
             </div>

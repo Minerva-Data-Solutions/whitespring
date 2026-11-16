@@ -28,7 +28,7 @@ async function submit() {
 
 <template>
   <div v-if="invalid" role="alert" class="alert alert-warning">{{ t('auth.inviteInvalid') }}</div>
-  <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+  <form v-else class="flex flex-col gap-4" v-submit="submit">
     <h1 class="text-2xl font-extrabold tracking-tight">{{ t('auth.inviteTitle') }}</h1>
     <p v-if="inv?.role === 'admin'" class="text-sm">{{ t('auth.inviteAdmin') }}</p>
     <p v-else-if="inv?.role === 'client'" class="text-sm">{{ t('auth.inviteClient', { client: inv.clientName }) }}</p>

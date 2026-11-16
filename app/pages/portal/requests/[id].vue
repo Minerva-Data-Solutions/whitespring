@@ -22,9 +22,9 @@ async function send() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <NuxtLink v-if="r" :to="`/portal/projects/${r.projectId}`" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('portal.back') }}</NuxtLink>
-    <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
+    <PageError v-if="error" :error="error" @retry="refresh()" />
     <template v-else-if="r">
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="page-title mr-auto">{{ r.title }}</h1>
@@ -56,7 +56,7 @@ async function send() {
             </ul>
           </div>
           <PortalDocumentUpload v-if="r.canReply" :project-id="r.projectId" :request-id="r.id" @uploaded="refresh" />
-          <form v-if="r.canReply" class="flex flex-col gap-2" @submit.prevent="send">
+          <form v-if="r.canReply" class="flex flex-col gap-2" v-submit="send">
             <label class="form-control"><span class="label">{{ t('portalRequests.reply') }}</span>
               <textarea v-model="reply" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" />
             </label>

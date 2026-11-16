@@ -19,6 +19,9 @@ useHead({ title: () => project.value?.name ?? t('projects.title') })
 const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'details'>('project.tab', 'tasks')
 type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'details'
 const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'details'])
+// `?tab=finance` opens that tab (links from other pages); otherwise the last one used.
+const asked = route.query.tab
+if (typeof asked === 'string' && (tabs.value as string[]).includes(asked)) tab.value = asked as ProjectTab
 watch(tab, (v) => { if (!tabs.value.includes(v)) tab.value = 'tasks' }, { immediate: true })
 const { data: finance, refresh: refreshFinance, error: financeError } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const statuses = TASK_STATUSES
@@ -31,16 +34,22 @@ const nul = (s: string | number | null | undefined) => (s === '' || s == null ? 
 
 // ---- tasks
 const newTask = reactive({ title: '', assigneeId: '', milestoneId: '', dueDate: '', estimate: '' })
+const creating = ref(false)
 async function createTask() {
+  if (creating.value) return // a second click or Enter while the first is on its way would create the task twice
+  const sent = { ...newTask }
+  creating.value = true
   try {
     await $fetch(`/api/v1/projects/${id}/tasks`, {
       method: 'POST',
-      body: { title: newTask.title, assigneeId: nul(newTask.assigneeId), milestoneId: nul(newTask.milestoneId), dueDate: nul(newTask.dueDate), estimateMinutes: newTask.estimate ? Number(newTask.estimate) : null },
+      body: { title: sent.title, assigneeId: nul(sent.assigneeId), milestoneId: nul(sent.milestoneId), dueDate: nul(sent.dueDate), estimateMinutes: sent.estimate ? Number(sent.estimate) : null },
     })
-    Object.assign(newTask, { title: '', dueDate: '', estimate: '' })
+    // Clear what was sent — not a next title the person has already started typing.
+    if (newTask.title === sent.title) Object.assign(newTask, { title: '', dueDate: '', estimate: '' })
     await refreshTasks()
   }
   catch (e) { toasts.error(e) }
+  finally { creating.value = false }
 }
 
 /** Sends one change of a task; `true` when the server accepted it. Either way the list is reloaded (a refused change goes back to what it was). */
@@ -174,8 +183,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
     <!-- At a glance, in one slim row: hours against budget, open work, remaining estimate. All from the summary endpoint. -->
     <section v-if="summaryError" class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-3.5" :aria-label="t('projects.glance')"><LoadError compact @retry="refreshSummary()" /></section>
-    <section v-else-if="summary" class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-3.5" :aria-label="t('projects.glance')">
-      <dl class="flex flex-wrap items-center gap-x-10 gap-y-3">
+    <section v-else-if="summary" class="rounded-box border border-base-300 bg-base-100 px-[1.125rem] sm:px-6 py-2.5 sm:py-3.5" :aria-label="t('projects.glance')">
+      <dl class="flex flex-wrap items-center gap-x-10 gap-y-1.5 sm:gap-y-3">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 basis-80 min-w-0">
           <dt class="muted text-sm font-semibold">{{ t('summary.closed') }}</dt>
           <dd class="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 min-w-0">
@@ -198,7 +207,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
       </dl>
     </section>
 
-    <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
+    <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">
         {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), requests: t('requests.tab'), clientDocs: t('clientDocs.tab'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
       </button>
@@ -211,7 +220,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <form class="flex flex-col gap-4" @submit.prevent="createTask">
           <div class="flex flex-wrap items-center gap-2">
             <label class="input input-sm flex-1 basis-40 min-w-0"><AppIcon name="plus" :size="16" /><span class="sr-only">{{ t('tasks.new') }}</span><input v-model="newTask.title" required maxlength="300" :placeholder="t('tasks.newPlaceholder')"></label>
-            <button class="btn btn-primary btn-sm">{{ t('common.add') }}</button>
+            <button class="btn btn-primary btn-sm" :disabled="creating">{{ t('common.add') }}</button>
             <button type="button" class="btn btn-sm btn-ghost" :aria-expanded="taskOptions" aria-controls="new-task-options" :title="t('tasks.moreOptionsHelp')" @click="taskOptions = !taskOptions">{{ t('tasks.moreOptions') }}<span class="sr-only">: {{ t('tasks.moreOptionsHelp') }}</span></button>
             <button type="button" class="btn btn-sm btn-ghost gap-2" :aria-expanded="pasteOpen" aria-controls="paste-tasks" @click="pasteOpen = !pasteOpen"><AppIcon name="list" :size="16" />{{ t('projects.paste') }}</button>
           </div>
@@ -300,7 +309,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <button class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.delete')}: ${m.title}`" :title="t('common.delete')" @click="removeMilestone(m.id)"><AppIcon name="trash" :size="16" /></button>
           </li>
         </ul>
-        <form class="flex flex-wrap gap-2 mt-3 pt-4 border-t border-[var(--line)]" @submit.prevent="addMilestone">
+        <form class="flex flex-wrap gap-2 mt-3 pt-4 border-t border-[var(--line)]" v-submit="addMilestone">
           <input v-model="ms.title" required class="input input-sm flex-1" :placeholder="t('projects.newMilestone')" :aria-label="t('projects.newMilestone')">
           <input v-model="ms.dueDate" type="date" class="input input-sm" :aria-label="t('common.dueDate')">
           <button class="btn btn-sm">{{ t('common.add') }}</button>
@@ -376,7 +385,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <p v-if="project.area.kind === 'personal'" class="text-sm muted">{{ t('projects.personalNoMembers') }}</p>
           <template v-else>
             <ul class="rows"><li v-for="m in project.members" :key="m.userId" class="flex items-center gap-2"><span class="flex-1 font-medium">{{ m.name }}</span><button class="btn btn-ghost btn-sm" @click="setMember(m.userId, false)">{{ t('common.remove') }}</button></li></ul>
-            <form class="flex gap-2 mt-2" @submit.prevent="newMember && setMember(newMember, true)">
+            <form class="flex gap-2 mt-2" v-submit="() => newMember && setMember(newMember, true)">
               <select v-model="newMember" class="select select-sm flex-1" :aria-label="t('projects.addMember')"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-sm">{{ t('projects.addMember') }}</button>
             </form>

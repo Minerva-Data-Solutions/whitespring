@@ -28,7 +28,7 @@ async function submit() {
 </script>
 
 <template>
-  <form class="flex flex-col gap-4" @submit.prevent="submit">
+  <form class="flex flex-col gap-4" v-submit="submit">
     <h1 class="text-2xl font-extrabold tracking-tight">{{ t('auth.title') }}</h1>
     <label class="floating-label">
       <span>{{ t('common.email') }}</span>

@@ -19,11 +19,11 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <h1 class="text-2xl font-extrabold tracking-tight">{{ t('reset.forgotTitle') }}</h1>
     <template v-if="pub?.emailEnabled">
       <div v-if="sent" role="status" class="alert alert-info text-sm">{{ t('reset.sent') }}</div>
-      <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+      <form v-else class="flex flex-col gap-4" v-submit="submit">
         <p class="text-sm">{{ t('reset.forgotHelp') }}</p>
         <label class="floating-label">
           <span>{{ t('common.email') }}</span>

@@ -42,7 +42,7 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="title" :subtitle="t('today.summary', { planned: formatDuration(plannedMinutes * 60), due: data?.due.length ?? 0 })">
       <template #actions><button type="button" class="btn btn-sm gap-2" aria-keyshortcuts="l" @click="plan({ date: data?.today })"><AppIcon name="week" :size="16" />{{ t('planning.newBlock') }}<kbd class="kbd kbd-xs">L</kbd></button></template>
     </PageHeader>
@@ -51,7 +51,7 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
 
     <!-- Now: what is running, else the block planned for this moment, else the suggested task. The clock and Pause
          live in the top bar on every page, so this card does not repeat them: it says what and until when. -->
-    <section v-if="!error" class="card raised bg-[var(--tone-sky)]" aria-labelledby="h-now">
+    <section v-if="!error" class="card raised bg-[var(--tone-now)]" aria-labelledby="h-now">
       <div class="card-body gap-4">
         <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
           <div class="min-w-0 flex-1 basis-72">

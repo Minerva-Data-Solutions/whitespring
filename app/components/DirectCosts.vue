@@ -12,7 +12,7 @@ const form = reactive({ description: '', amount: '', incurredOn: new Date().toIS
 async function add() {
   try {
     await $fetch(`/api/v1/projects/${props.projectId}/direct-costs` as string, {
-      method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { ...form, currency: props.currency },
+      method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { ...form, amount: toApiAmount(form.amount), currency: props.currency },
     })
     form.description = ''
     form.amount = ''
@@ -39,9 +39,9 @@ async function remove(id: string) {
           <button class="btn btn-ghost btn-sm" :aria-label="`${t('costs.withdraw')}: ${c.description}`" @click="remove(c.id)">{{ t('costs.withdraw') }}</button>
         </li>
       </ul>
-      <form class="flex flex-wrap gap-2 items-end" @submit.prevent="add">
+      <form class="flex flex-wrap gap-2 items-end" v-submit="add">
         <input v-model="form.description" required maxlength="300" class="input input-sm flex-1 min-w-40" :placeholder="t('common.description')" :aria-label="t('common.description')">
-        <input v-model="form.amount" required inputmode="decimal" pattern="\d+(\.\d{1,2})?" class="input input-sm w-28" :placeholder="currency" :aria-label="`${t('costs.amount')} (${currency})`">
+        <input v-model="form.amount" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28" :placeholder="currency" :aria-label="`${t('costs.amount')} (${currency})`">
         <input v-model="form.incurredOn" required type="date" class="input input-sm" :aria-label="t('common.date')">
         <button class="btn btn-sm">{{ t('common.add') }}</button>
       </form>

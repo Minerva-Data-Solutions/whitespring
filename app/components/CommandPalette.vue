@@ -20,7 +20,8 @@ const pickedProject = ref<{ id: string, name: string } | null>(null)
 watch(open, async (v) => {
   if (v) {
     q.value = ''
-    results.value = { clients: [], projects: [], tasks: [] }
+    results.value = none()
+    search.value = 'idle'
     pickedProject.value = null
     active.value = 0
     dialog.value?.showModal()
@@ -30,19 +31,29 @@ watch(open, async (v) => {
   else dialog.value?.close()
 })
 
+// What the list is showing: results for the current text, a search on its way, or a search that failed.
+const search = ref<'idle' | 'searching' | 'failed'>('idle')
+const none = (): Results => ({ clients: [], projects: [], tasks: [] })
 let seq = 0
-watch(q, async (v) => {
+async function runSearch(v: string) {
   active.value = 0
-  if (v.trim().length < 2 || pickedProject.value) { results.value = { clients: [], projects: [], tasks: [] }; return }
   const mine = ++seq
+  // Results belong to the text they were found for: as soon as it changes they go, so they never pass for the new ones.
+  results.value = none()
+  if (v.trim().length < 2 || pickedProject.value) { search.value = 'idle'; return }
+  search.value = 'searching'
   await new Promise(r => setTimeout(r, 150))
   if (mine !== seq) return
   try {
     const r = await $fetch<Results>('/api/v1/search', { query: { q: v.trim() } })
-    if (mine === seq) results.value = r
+    if (mine === seq) { results.value = r; search.value = 'idle' }
   }
-  catch (e) { console.error('[palette] search failed', errorCode(e)) }
-})
+  catch (e) {
+    console.error('[palette] search failed', errorCode(e))
+    if (mine === seq) search.value = 'failed'
+  }
+}
+watch(q, runSearch)
 
 const go = (path: string) => async () => { close(); await navigateTo(path) }
 const pages = computed<Item[]>(() => [
@@ -63,17 +74,21 @@ const actions = computed<Item[]>(() => [
   { id: 'a-new', label: t('palette.newTask'), hint: 'c', group: t('palette.actions'), run: () => { mode.value = 'newTask'; q.value = ''; input.value?.focus() } },
 ])
 
+const creating = ref(false)
 async function createTask() {
   const title = q.value.trim()
-  if (!title || !pickedProject.value) return
+  // The project chosen now: closing or reopening the palette while this is on its way must not change where it goes.
+  const project = pickedProject.value
+  if (!title || !project || creating.value) return
+  creating.value = true
   try {
-    await $fetch(`/api/v1/projects/${pickedProject.value.id}/tasks` as string, { method: 'POST', body: { title } })
-    toasts.success(t('palette.taskCreated', { project: pickedProject.value.name }))
-    const id = pickedProject.value.id
+    await $fetch(`/api/v1/projects/${project.id}/tasks` as string, { method: 'POST', body: { title } })
+    toasts.success(t('palette.taskCreated', { project: project.name }))
     close()
-    await navigateTo(`/projects/${id}`)
+    await navigateTo(`/projects/${project.id}`)
   }
   catch (e) { toasts.error(e) }
+  finally { creating.value = false }
 }
 
 const items = computed<Item[]>(() => {
@@ -121,7 +136,9 @@ watch(active, () => nextTick(() => document.getElementById(`palette-${items.valu
             <span v-if="it.hint" class="text-meta muted truncate max-w-[40%]">{{ it.hint }}</span>
           </li>
         </template>
-        <li v-if="!items.length && !(mode === 'newTask' && pickedProject)" class="px-2 py-3 text-sm muted">{{ q.trim().length < 2 ? t('palette.typeMore') : t('palette.noResults') }}</li>
+        <li v-if="search === 'failed'" role="presentation" class="px-2 py-2"><LoadError compact :text="t('palette.searchFailed')" @retry="runSearch(q)" /></li>
+        <li v-else-if="search === 'searching' && !items.length" role="presentation" class="px-2 py-3 text-sm muted" aria-live="polite">{{ t('palette.searching') }}</li>
+        <li v-else-if="!items.length && !(mode === 'newTask' && pickedProject)" class="px-2 py-3 text-sm muted">{{ q.trim().length < 2 ? t('palette.typeMore') : t('palette.noResults') }}</li>
         <li v-if="mode === 'newTask' && pickedProject" class="px-2 py-3 text-sm muted">{{ t('palette.enterToCreate') }}</li>
       </ul>
       <p class="px-3 py-2 text-meta muted border-t border-base-300">{{ t('palette.footer') }}</p>

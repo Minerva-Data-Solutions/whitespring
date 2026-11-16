@@ -28,7 +28,7 @@ const problem = computed(() => (error.value?.data as { error_description?: strin
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 sm:gap-6">
     <h1 class="text-2xl font-extrabold tracking-tight">{{ t('oauth.title') }}</h1>
     <div v-if="error" role="alert" class="alert alert-error block">
       <p>{{ t('oauth.invalid') }}</p>
