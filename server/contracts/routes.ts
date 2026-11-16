@@ -169,6 +169,7 @@ export const routes = {
   rejectProposal: op({ personOnly: true, method: 'post', path: '/proposals/{id}/reject', tag: 'Proposals', auth: 'any', summary: 'Reject a pending proposal with a comment the proposer sees', params: P.id, body: version.extend({ comment: text(2000) }), response: R.Proposal, errors: ['forbidden', 'agent_not_allowed', 'stale', 'not_pending', 'expired'] }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
+  myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
   listOAuthGrants: op({ method: 'get', path: '/me/oauth-grants', tag: 'Access', auth: 'session', summary: 'Assistants (Claude, Codex…) I connected through OAuth, with the access I gave them', response: z.array(R.OAuthGrant) }),

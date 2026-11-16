@@ -1,30 +1,56 @@
 <script setup lang="ts">
 const { t } = useI18n()
 const { day } = useFormat()
-useHead({ title: t('settings.title') })
 const me = useMe()
 const settings = useSettings()
 const toasts = useToasts()
 const isAdmin = computed(() => me.value?.role === 'admin')
-const tabs = computed(() => [
-  ...(isAdmin.value ? ['general', 'areas', 'people', 'entities'] : ['areas']),
-  ...(me.value?.canViewFinance ? ['rates'] : []),
-  'notifications', 'calendar', 'import', 'api', 'integrations',
+// Sections, in two groups: what is this person's own, and what belongs to the company (by role). Each has its own
+// address (`?tab=`), so it can be linked to, and the browser's back button returns to the section before.
+import type { IconName } from '~/utils/icons'
+const route = useRoute()
+const router = useRouter()
+const { confirm } = useConfirm()
+const section = (key: string, icon: IconName) => ({ key, icon, label: t(`settings.section.${key}.title`), hint: t(`settings.section.${key}.hint`) })
+const groups = computed(() => [
+  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('calendar', 'week'), section('api', 'key')] },
+  { label: t('settings.groupCompany'), items: [
+    ...(isAdmin.value ? [section('general', 'settings')] : []),
+    section('areas', 'grid'),
+    ...(isAdmin.value ? [section('people', 'clients'), section('entities', 'building')] : []),
+    ...(me.value?.canViewFinance ? [section('rates', 'money')] : []),
+    ...(isAdmin.value ? [section('agents', 'robot')] : []),
+    section('import', 'upload'), section('integrations', 'plug'),
+  ] },
 ])
-const tab = usePersistedRef('settings.tab', 'calendar')
-// Coming back from a provider (e.g. Google): open the tab it points to.
-const qTab = useRoute().query.tab
-if (typeof qTab === 'string') tab.value = qTab
-watch(tab, v => { if (!tabs.value.includes(v)) tab.value = 'calendar' }, { immediate: true })
+const sections = computed(() => groups.value.flatMap(g => g.items))
+const tabs = computed(() => sections.value.map(x => x.key))
+// The address says which section is on screen. Without one (the menu's «Settings»), it is the section last used,
+// and the address is completed in place — so every history entry names its section and «back» and «forward» return
+// to what was on screen there.
+const remembered = usePersistedRef('settings.tab', 'notifications')
+const named = computed(() => { const q = route.query.tab; return typeof q === 'string' && tabs.value.includes(q) ? q : null })
+const tab = computed(() => named.value ?? (tabs.value.includes(remembered.value) ? remembered.value : tabs.value[0]!))
+const current = computed(() => sections.value.find(x => x.key === tab.value) ?? sections.value[0]!)
+const settle = () => {
+  if (named.value) remembered.value = named.value
+  else if (route.path === '/settings') void router.replace({ query: { ...route.query, tab: tab.value } })
+}
+onMounted(() => nextTick(settle))
+watch(named, () => { if (import.meta.client) settle() })
+const go = (key: string) => router.push({ query: { ...route.query, tab: key } })
+useHead({ title: () => `${current.value.label} · ${t('settings.title')}` })
 
-const { data: areas, refresh: refreshAreas } = await useFetch('/api/v1/areas')
-const { data: users, refresh: refreshUsers } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
+// One change at a time per control, shown as asked while it is on its way (useAsked).
+const { ask, shown, busy, busyUnder, saved, anyBusy } = useAsked()
+const { data: areas, refresh: refreshAreas, error: areasError } = await useFetch('/api/v1/areas')
+const { data: users, refresh: refreshUsers, error: usersError } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
-const { data: integrations } = await useFetch('/api/v1/integrations')
+const { data: integrations, refresh: refreshIntegrations, error: integrationsError } = await useFetch('/api/v1/integrations')
 const { data: feed, refresh: refreshFeed } = await useFetch('/api/v1/calendar-feed')
-const { data: invitations, refresh: refreshInvites } = await useFetch('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] })
-const { data: entities, refresh: refreshEntities } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
+const { data: invitations, refresh: refreshInvites, error: invitationsError } = await useFetch('/api/v1/invitations', { immediate: isAdmin.value, default: () => [] })
+const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
 const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, legalText: '', quotaGb: 1 })
@@ -43,9 +69,13 @@ async function createArea() {
   try { await $fetch('/api/v1/areas', { method: 'POST', body: newArea }); newArea.name = ''; await refreshAreas() }
   catch (e) { toasts.error(e) }
 }
+/** Resolves to whether the server accepted the change; either way the list is read again. */
 async function patchArea(id: string, body: Record<string, unknown>) {
-  try { await $fetch(`/api/v1/areas/${id}`, { method: 'PATCH', body }); await refreshAreas() }
-  catch (e) { toasts.error(e) }
+  let ok = true
+  try { await $fetch(`/api/v1/areas/${id}`, { method: 'PATCH', body }) }
+  catch (e) { ok = false; toasts.error(e) }
+  await refreshAreas()
+  return ok
 }
 async function setAreaMember(areaId: string, userId: string, member: boolean) {
   try { await $fetch(`/api/v1/areas/${areaId}/members/${userId}`, { method: member ? 'PUT' : 'DELETE' }); await refreshAreas() }
@@ -70,10 +100,17 @@ async function revokeInvite(id: string) {
   try { await $fetch(`/api/v1/invitations/${id}`, { method: 'DELETE' }); await refreshInvites() }
   catch (e) { toasts.error(e) }
 }
+/** Taking someone's access away is asked first: it signs them out everywhere. Giving it back is not. */
+async function setActive(u: { id: string, name: string, banned?: boolean | null }) {
+  if (!u.banned && !await confirm({ title: t('settings.deactivateTitle', { name: u.name }), text: t('settings.deactivateText'), confirmLabel: t('settings.deactivate'), danger: true })) return
+  await patchUser(u.id, { active: !!u.banned })
+}
 async function patchUser(id: string, body: Record<string, unknown>) {
+  let ok = true
   try { await $fetch(`/api/v1/users/${id}`, { method: 'PATCH', body }) }
-  catch (e) { toasts.error(e) }
+  catch (e) { ok = false; toasts.error(e) }
   await refreshUsers()
+  return ok
 }
 
 // ---- entities
@@ -97,33 +134,60 @@ async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); toasts.success(t('common.copied')) }
   catch (e) { console.error('[settings] clipboard failed', e) }
 }
-const tabLabel: Record<string, string> = { general: 'settings.general', areas: 'settings.areas', people: 'settings.people', entities: 'settings.entities', calendar: 'settings.calendar', notifications: 'notify.title', import: 'imports.tab', rates: 'rates.tab', api: 'settings.api', integrations: 'settings.integrations' }
+/** The server's status code as one of three states, for the badge (the sentence under it is the server's code, translated). */
+const integrationState = (status: string) => (status.startsWith('configured') || status.startsWith('calendar_') ? 'on' : status === 'export_only' ? 'partial' : 'off')
+// E-mail is how notifications leave the app: the preferences say so when the installation has none. Not known
+// (the list did not load) is not «none»: then nothing is said.
+const emailOn = computed(() => (integrations.value ? integrations.value.find(i => i.key === 'email')?.status === 'configured' : null))
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 sm:gap-6">
+  <!-- Widths here follow the room this page really has (container queries), not the window: the main menu can be
+       wide or a rail, and the section list takes its own column. -->
+  <div class="@container flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('settings.title')" />
-    <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
-      <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">{{ t(tabLabel[k]!) }}</button>
-    </div>
+    <p class="sr-only" role="status">{{ anyBusy ? t('common.saving') : saved ? t('common.saved') : '' }}</p>
+    <div class="grid gap-x-10 gap-y-5 @4xl:grid-cols-[14rem_minmax(0,1fr)] items-start">
+      <!-- Sections: a list beside the content when there is room, one menu above it when there is not. -->
+      <nav class="@max-4xl:hidden sticky top-24 flex flex-col gap-5" :aria-label="t('settings.sections')">
+        <div v-for="(g, gi) in groups" :key="gi" role="group" :aria-labelledby="`set-group-${gi}`">
+          <p :id="`set-group-${gi}`" class="px-3 pb-1 text-xs font-semibold muted">{{ g.label }}</p>
+          <ul class="flex flex-col gap-0.5">
+            <li v-for="x in g.items" :key="x.key">
+              <NuxtLink :to="{ query: { ...route.query, tab: x.key } }" class="nav-item nav-sub" :aria-current="tab === x.key ? 'page' : undefined"><AppIcon :name="x.icon" /><span class="truncate">{{ x.label }}</span></NuxtLink>
+            </li>
+          </ul>
+        </div>
+      </nav>
+      <label class="@4xl:hidden form-control"><span class="label">{{ t('settings.sections') }}</span>
+        <select class="select w-full" :value="tab" @change="go(($event.target as HTMLSelectElement).value)">
+          <optgroup v-for="(g, gi) in groups" :key="gi" :label="g.label"><option v-for="x in g.items" :key="x.key" :value="x.key">{{ x.label }}</option></optgroup>
+        </select>
+      </label>
 
-    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 max-w-4xl" v-submit="saveGeneral">
+      <div class="@container flex flex-col gap-5 min-w-0 max-w-4xl">
+        <header>
+          <h2 class="text-xl font-extrabold tracking-tight">{{ current.label }}</h2>
+          <p class="muted mt-1">{{ current.hint }}</p>
+        </header>
+
+    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100" v-submit="saveGeneral">
       <div class="card-body gap-8">
         <!-- A <legend> is laid out on the fieldset's border, outside its grid: floated and full width it becomes the first row. -->
-        <fieldset class="grid sm:grid-cols-2 gap-4">
-          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionBrand') }}</legend>
+        <fieldset class="grid @lg:grid-cols-2 gap-4">
+          <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionBrand') }}</legend>
           <label class="form-control"><span class="label">{{ t('settings.companyName') }}</span><input v-model="general.companyName" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.brandName') }}</span><input v-model="general.brandName" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.logoUrl') }}</span><input v-model="general.logoUrl" type="url" class="input input-sm w-full" placeholder="https://"></label>
           <label class="form-control"><span class="label">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
         </fieldset>
-        <fieldset class="grid sm:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
-          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionRegion') }}</legend>
+        <fieldset class="grid @lg:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
+          <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionRegion') }}</legend>
           <label class="form-control"><span class="label">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
         </fieldset>
-        <fieldset class="grid sm:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
-          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionLimits') }}</legend>
+        <fieldset class="grid @lg:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
+          <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionLimits') }}</legend>
           <label class="form-control"><span class="label">{{ t('settings.clientQuota') }}</span><input v-model.number="general.quotaGb" type="number" min="0" step="0.1" class="input input-sm w-32"></label>
           <label class="form-control"><span class="label">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
         </fieldset>
@@ -140,87 +204,125 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 
     <section v-else-if="tab === 'areas'" class="flex flex-col gap-4">
       <p v-if="isAdmin" class="text-sm muted">{{ t('settings.adminNote') }}</p>
+      <div v-if="areasError" class="card bg-base-100"><LoadError @retry="refreshAreas()" /></div>
       <div v-for="a in areas" :key="a.id" class="card bg-base-100">
         <div class="card-body gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="section-title mr-auto">{{ a.kind === 'personal' ? t('settings.personal') : a.name }} <span v-if="a.archivedAt" class="badge badge-sm">{{ t('settings.archive') }}</span></h2>
             <template v-if="isAdmin && a.kind === 'business'">
-              <select :value="a.visibility" class="select select-sm w-auto" :aria-label="t('settings.visibility')" @change="patchArea(a.id, { visibility: askedValue($event, a.visibility) })">
+              <AskedState :busy="busyUnder(a.id)" :saved="!!saved?.startsWith(a.id)" />
+              <select :value="shown(`${a.id}:visibility`, a.visibility)" class="select select-sm w-auto" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:visibility`) }" :aria-busy="busy(`${a.id}:visibility`)" :aria-label="`${t('settings.visibility')}: ${a.name}`" @change="ask($event, `${a.id}:visibility`, (visibility: string) => patchArea(a.id, { visibility }))">
                 <option value="members">{{ t('settings.visibilityMembers') }}</option><option value="all_internal">{{ t('settings.visibilityAll') }}</option>
               </select>
               <button v-if="!a.isMember" class="btn btn-sm" @click="setAreaMember(a.id, me!.id, true)">{{ t('settings.join') }}</button>
               <button class="btn btn-ghost btn-sm" @click="patchArea(a.id, { archived: !a.archivedAt })">{{ a.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
             </template>
           </div>
-          <div v-if="a.kind === 'business'" class="flex flex-wrap gap-1 items-center text-sm">
-            <span class="muted">{{ t('settings.members') }}:</span>
-            <span v-for="m in a.members" :key="m.userId" class="badge gap-1">{{ m.name }}<button v-if="isAdmin" class="text-xs" :aria-label="`${t('common.remove')} ${m.name}`" @click="setAreaMember(a.id, m.userId, false)">✕</button></span>
-            <form v-if="isAdmin" class="flex gap-1" v-submit="() => addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
-              <select v-model="addTo[a.id]" class="select select-sm w-44" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
+          <p v-if="a.kind === 'personal'" class="text-sm muted">{{ t('settings.personalHelp') }}</p>
+          <div v-if="a.kind === 'business'" class="flex flex-wrap gap-1.5 items-center text-sm">
+            <span class="muted mr-1">{{ t('settings.members') }}</span>
+            <span v-for="m in a.members" :key="m.userId" class="badge gap-1">{{ m.name }}<button v-if="isAdmin" type="button" class="grid place-items-center size-6 -mr-1.5 rounded-full hover:bg-[var(--hover)]" :aria-label="`${t('common.remove')} ${m.name}`" :title="`${t('common.remove')} ${m.name}`" @click="setAreaMember(a.id, m.userId, false)"><AppIcon name="close" :size="12" /></button></span>
+            <form v-if="isAdmin" class="flex gap-1.5 ml-auto" v-submit="() => addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
+              <select :value="addTo[a.id] ?? ''" class="select select-sm w-48" @change="addTo[a.id] = ($event.target as HTMLSelectElement).value" :aria-label="`${t('settings.addMember')}: ${a.name}`"><option value="">{{ t('settings.addMember') }}…</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
               <button class="btn btn-sm">{{ t('common.add') }}</button>
             </form>
           </div>
         </div>
       </div>
-      <form v-if="isAdmin" class="flex flex-wrap gap-2" v-submit="createArea">
-        <input v-model="newArea.name" required class="input input-sm" :placeholder="t('settings.newArea')" :aria-label="t('settings.newArea')">
-        <select v-model="newArea.visibility" class="select select-sm w-auto" :aria-label="t('settings.visibility')"><option value="members">{{ t('settings.visibilityMembers') }}</option><option value="all_internal">{{ t('settings.visibilityAll') }}</option></select>
-        <button class="btn btn-sm">{{ t('common.create') }}</button>
+      <form v-if="isAdmin" class="card bg-base-100" v-submit="createArea">
+        <div class="card-body gap-4">
+        <h2 class="section-title">{{ t('settings.newAreaTitle') }}</h2>
+        <div class="flex flex-wrap gap-3 items-end">
+        <label class="form-control flex-1 min-w-48"><span class="label">{{ t('common.name') }}</span><input v-model="newArea.name" required class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('settings.visibility') }}</span><select v-model="newArea.visibility" class="select select-sm w-auto"><option value="members">{{ t('settings.visibilityMembers') }}</option><option value="all_internal">{{ t('settings.visibilityAll') }}</option></select></label>
+        <button class="btn btn-primary btn-sm">{{ t('common.create') }}</button>
+        </div>
+        </div>
       </form>
     </section>
 
     <section v-else-if="tab === 'people' && isAdmin" class="flex flex-col gap-4">
       <form class="card bg-base-100" v-submit="createInvite">
-        <div class="card-body flex flex-row flex-wrap gap-2 items-end">
-          <label class="form-control"><span class="label">{{ t('common.email') }} ({{ t('common.optional') }})</span><input v-model="invite.email" type="email" class="input input-sm"></label>
+        <div class="card-body gap-4">
+          <div><h2 class="section-title">{{ t('settings.inviteTitle') }}</h2><p class="text-sm muted mt-1">{{ t('settings.inviteHelp') }}</p></div>
+          <div class="flex flex-wrap gap-3 items-end">
+          <label class="form-control flex-1 min-w-56"><span class="label">{{ t('common.email') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="invite.email" type="email" class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.inviteRole') }}</span>
             <select v-model="invite.role" class="select select-sm"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select>
           </label>
           <button class="btn btn-primary btn-sm">{{ t('settings.invite') }}</button>
+          </div>
         </div>
       </form>
       <div v-if="inviteLink" role="alert" class="alert alert-info block">
         <span class="text-sm">{{ t('settings.inviteLinkHelp') }}</span>
         <div class="flex gap-2 w-full mt-2"><input :value="inviteLink" readonly class="input input-sm flex-1 font-mono text-base-content" :aria-label="t('settings.inviteLink')"><button class="btn btn-sm" @click="copy(inviteLink)">{{ t('common.copy') }}</button></div>
       </div>
-      <div v-if="invitations?.length" class="card bg-base-100">
+      <div v-if="invitationsError" class="card bg-base-100"><div class="card-body"><LoadError compact :text="t('settings.invitationsFailed')" @retry="refreshInvites()" /></div></div>
+      <div v-else-if="invitations?.length" class="card bg-base-100">
         <div class="card-body">
           <h2 class="section-title">{{ t('settings.invitations') }}</h2>
           <ul class="rows"><li v-for="i in invitations" :key="i.id" class="flex gap-3 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="muted">{{ t('settings.expires') }} {{ day(i.expiresAt) }}</span><button class="btn btn-ghost btn-sm" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
         </div>
       </div>
-      <div class="card bg-base-100 overflow-x-auto">
-        <table class="table">
-          <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('settings.inviteRole') }}</th><th>{{ t('settings.finance') }}</th><th>{{ t('settings.publish') }}</th><th>{{ t('settings.editTime') }}</th><th>{{ t('common.status') }}</th></tr></thead>
-          <tbody>
-            <tr v-for="u in people" :key="u.id" :class="{ 'opacity-70': u.banned }">
-              <td><div class="font-semibold">{{ u.name }}</div><div class="text-meta muted">{{ u.email }}</div></td>
-              <td><select :value="u.role" class="select select-sm field-quiet w-auto" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="patchUser(u.id, { role: askedValue($event, u.role) })"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: askedChecked($event, !!u.canViewFinance) })"></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canPublish" :aria-label="`${t('settings.publish')}: ${u.name}`" @change="patchUser(u.id, { canPublish: askedChecked($event, !!u.canPublish) })"></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canEditOthersTime" :aria-label="`${t('settings.editTime')}: ${u.name}`" @change="patchUser(u.id, { canEditOthersTime: askedChecked($event, !!u.canEditOthersTime) })"></td>
-              <td class="flex flex-wrap gap-1 items-start"><button class="btn btn-ghost btn-sm" @click="patchUser(u.id, { active: !!u.banned })">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button><ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" /></td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- The team as rows, not a table: every permission carries its name, and a row wraps on a narrow screen
+           instead of scrolling sideways. -->
+      <div class="card bg-base-100">
+        <div class="card-body gap-3">
+          <div><h2 class="section-title">{{ t('settings.peopleTitle') }}</h2><p class="text-sm muted mt-1">{{ t('settings.permHelp') }}</p></div>
+          <LoadError v-if="usersError" compact @retry="refreshUsers()" />
+          <ul v-else class="rows">
+            <li v-for="u in people" :key="u.id" class="flex flex-wrap items-center gap-x-6 gap-y-3" :class="{ 'opacity-70': u.banned }">
+              <div class="min-w-48 flex-1">
+                <div class="font-semibold">{{ u.name }} <span v-if="u.id === me?.id" class="badge badge-sm ml-1 align-middle">{{ t('settings.you') }}</span> <span v-if="u.banned" class="badge badge-sm status-pill pstatus-archived ml-1 align-middle">{{ t('settings.deactivated') }}</span></div>
+                <div class="text-meta muted break-all">{{ u.email }}</div>
+                <!-- What happened to the last change on this row, where the eye is (the page's status region says it too). -->
+                <div class="min-h-5"><AskedState :busy="busyUnder(u.id)" :saved="!!saved?.startsWith(u.id)" /></div>
+              </div>
+              <select :value="shown(`${u.id}:role`, u.role ?? 'member')" class="select select-sm w-auto" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:role`) }" :aria-busy="busy(`${u.id}:role`)" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="ask($event, `${u.id}:role`, (role: string) => patchUser(u.id, { role }))"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select>
+              <fieldset class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                <legend class="sr-only">{{ t('settings.permissions') }}: {{ u.name }}</legend>
+                <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canViewFinance`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canViewFinance`, !!u.canViewFinance)" :aria-busy="busy(`${u.id}:canViewFinance`)" @change="ask($event, `${u.id}:canViewFinance`, (canViewFinance: boolean) => patchUser(u.id, { canViewFinance }))">{{ t('settings.finance') }}</label>
+                <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canPublish`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canPublish`, !!u.canPublish)" :aria-busy="busy(`${u.id}:canPublish`)" @change="ask($event, `${u.id}:canPublish`, (canPublish: boolean) => patchUser(u.id, { canPublish }))">{{ t('settings.publish') }}</label>
+                <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canEditOthersTime`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canEditOthersTime`, !!u.canEditOthersTime)" :aria-busy="busy(`${u.id}:canEditOthersTime`)" @change="ask($event, `${u.id}:canEditOthersTime`, (canEditOthersTime: boolean) => patchUser(u.id, { canEditOthersTime }))">{{ t('settings.editTime') }}</label>
+              </fieldset>
+              <div class="flex flex-wrap gap-1 ml-auto">
+                <ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" />
+                <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${u.banned ? t('settings.reactivate') : t('settings.deactivate')}: ${u.name}`" @click="setActive(u)">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button>
+              </div>
+            </li>
+          </ul>
+        </div>
       </div>
       <CalendarConnections />
     </section>
 
-    <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100">
-      <div class="card-body">
-        <ul class="rows"><li v-for="e in entities" :key="e.id" class="text-sm"><span class="font-semibold">{{ e.name }}</span> <span class="muted">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
-        <form class="flex flex-wrap gap-2 mt-2" v-submit="addEntity">
-          <input v-model="entity.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
-          <input v-model="entity.taxId" class="input input-sm w-36" :placeholder="t('settings.taxId')" :aria-label="t('settings.taxId')">
-          <input v-model="entity.country" pattern="[A-Z]{2}" class="input input-sm w-20" :aria-label="t('settings.country')">
-          <input v-model="entity.currency" pattern="[A-Z]{3}" class="input input-sm w-20" :aria-label="t('settings.currency')">
-          <button class="btn btn-sm">{{ t('common.add') }}</button>
-        </form>
+    <section v-else-if="tab === 'entities' && isAdmin" class="flex flex-col gap-4">
+      <div class="card bg-base-100">
+        <div class="card-body">
+          <LoadError v-if="entitiesError" compact @retry="refreshEntities()" />
+          <p v-else-if="!entities.length" class="text-sm muted">{{ t('settings.noEntities') }}</p>
+          <ul v-else class="rows">
+            <li v-for="e in entities" :key="e.id" class="flex flex-wrap items-baseline gap-x-4 gap-y-0.5"><span class="font-semibold flex-1 min-w-40">{{ e.name }}</span><span class="text-sm muted">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li>
+          </ul>
+        </div>
       </div>
+      <form class="card bg-base-100" v-submit="addEntity">
+        <div class="card-body gap-4">
+          <h2 class="section-title">{{ t('settings.newEntityTitle') }}</h2>
+          <!-- Wraps by the room there is: the two long fields never go under a readable width. -->
+          <div class="flex flex-wrap gap-3 items-end">
+            <label class="form-control flex-[2] min-w-56"><span class="label">{{ t('common.name') }}</span><input v-model="entity.name" required class="input input-sm w-full"></label>
+            <label class="form-control flex-1 min-w-52"><span class="label">{{ t('settings.taxId') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="entity.taxId" class="input input-sm w-full"></label>
+            <label class="form-control w-24"><span class="label">{{ t('settings.country') }}</span><input v-model="entity.country" required pattern="[A-Z]{2}" maxlength="2" class="input input-sm w-full uppercase"></label>
+            <label class="form-control w-40"><span class="label whitespace-nowrap">{{ t('settings.currency') }}</span><input v-model="entity.currency" required pattern="[A-Z]{3}" maxlength="3" class="input input-sm w-full uppercase"></label>
+            <button class="btn btn-primary btn-sm">{{ t('common.add') }}</button>
+          </div>
+        </div>
+      </form>
     </section>
 
-    <NotificationPrefs v-else-if="tab === 'notifications'" />
+    <NotificationPrefs v-else-if="tab === 'notifications'" :email-configured="emailOn" />
     <CsvImport v-else-if="tab === 'import'" />
 
     <section v-else-if="tab === 'calendar'" class="flex flex-col gap-4">
@@ -265,22 +367,27 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
       </div>
       <ConnectModel />
       <ApiGrants />
-      <div v-if="isAdmin" class="card bg-base-100">
-        <div class="card-body gap-2">
-          <h2 class="section-title">{{ t('api.agents') }}</h2>
-          <p class="text-sm">{{ t('api.agentsHelp') }}</p>
-          <ApiAgents />
-        </div>
+    </section>
+
+    <section v-else-if="tab === 'agents' && isAdmin" class="card bg-base-100">
+      <div class="card-body gap-3">
+        <ApiAgents />
       </div>
     </section>
 
     <section v-else-if="tab === 'integrations'" class="card bg-base-100">
-      <ul class="card-body rows">
-        <li v-for="i in integrations" :key="i.key" class="py-2">
-          <div class="font-medium">{{ t(`settings.integration.${i.key}`) }}</div>
-          <div class="text-sm muted">{{ t(`settings.integration.${i.status}`) }}</div>
+      <LoadError v-if="integrationsError" @retry="refreshIntegrations()" />
+      <ul v-else class="card-body rows">
+        <li v-for="i in integrations" :key="i.key" class="flex flex-wrap items-start gap-x-4 gap-y-1">
+          <div class="flex-1 min-w-56">
+            <div class="font-semibold">{{ t(`settings.integration.${i.key}`) }}</div>
+            <div class="text-sm muted mt-0.5">{{ t(`settings.integration.${i.status}`) }}</div>
+          </div>
+          <span class="badge badge-sm status-pill whitespace-nowrap" :class="integrationState(i.status) === 'on' ? 'pstatus-active' : integrationState(i.status) === 'partial' ? 'pstatus-on_hold' : 'pstatus-draft'">{{ t(`settings.integrationState.${integrationState(i.status)}`) }}</span>
         </li>
       </ul>
     </section>
+      </div>
+    </div>
   </div>
 </template>

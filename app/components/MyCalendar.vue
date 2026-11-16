@@ -8,7 +8,7 @@ const { t, te } = useI18n()
 const toasts = useToasts()
 const route = useRoute()
 interface Mine { available: { google: boolean, caldav: boolean }, connection: Conn | null }
-const { data, refresh } = await useFetch<Mine>('/api/v1/me/calendar')
+const { data, refresh, error } = await useFetch<Mine>('/api/v1/me/calendar')
 const conn = computed(() => data.value?.connection ?? null)
 const fmt = useFormat()
 const when = (iso: string | null) => (iso ? fmt.when(iso) : t('calendar.never'))
@@ -39,16 +39,25 @@ async function connectCaldav() {
   catch (e) { toasts.error(e) }
   finally { busy.value = false }
 }
+// One change at a time per control, shown as asked while it is on its way (useAsked).
+const { ask, shown, busy: asking, busyUnder: askingUnder, saved: lastSaved, anyBusy: anyAsking } = useAsked()
 async function setTargets(body: { calendarId?: string, busyCalendars?: string[] | null }) {
-  try { data.value = await $fetch<Mine>('/api/v1/me/calendar/targets' as string, { method: 'PUT', body }) }
-  catch (e) { toasts.error(e) }
+  try { data.value = await $fetch<Mine>('/api/v1/me/calendar/targets' as string, { method: 'PUT', body }); return true }
+  catch (e) { toasts.error(e); return false }
 }
 const busySet = computed(() => new Set(conn.value?.busyCalendars ?? (conn.value?.calendars ?? []).filter(c => c.url !== conn.value?.calendarId).map(c => c.url)))
+// Changes to the calendars go one after the other (the API takes the whole list of busy ones, and every answer is the
+// whole connection): each is built on what the server answered to the one before, so two boxes ticked in a row never
+// undo each other and an older answer never lands on top of a newer one.
+let queue: Promise<boolean> = Promise.resolve(true)
+const inTurn = (body: () => Parameters<typeof setTargets>[0]) => (queue = queue.then(() => setTargets(body())))
 function toggleBusy(url: string, on: boolean) {
-  const next = new Set(busySet.value)
-  if (on) next.add(url)
-  else next.delete(url)
-  setTargets({ busyCalendars: [...next] })
+  return inTurn(() => {
+    const next = new Set(busySet.value)
+    if (on) next.add(url)
+    else next.delete(url)
+    return { busyCalendars: [...next] }
+  })
 }
 async function syncNow() {
   busy.value = true
@@ -72,7 +81,9 @@ async function disconnect() {
     <div class="card-body gap-3">
       <h2 class="section-title">{{ t('calendar.title') }}</h2>
       <p class="text-sm">{{ t('calendar.help') }}</p>
-      <p v-if="!data?.available.google && !data?.available.caldav" class="text-sm muted">{{ t('calendar.unavailable') }}</p>
+      <p class="sr-only" role="status">{{ anyAsking ? t('common.saving') : lastSaved ? t('common.saved') : '' }}</p>
+      <LoadError v-if="error" compact @retry="refresh()" />
+      <p v-else-if="!data?.available.google && !data?.available.caldav" class="text-sm muted">{{ t('calendar.unavailable') }}</p>
 
       <template v-else-if="!conn">
         <div class="flex flex-wrap gap-2">
@@ -103,16 +114,16 @@ async function disconnect() {
         </p>
         <template v-if="conn.provider === 'caldav'">
           <label v-if="!conn.calendarReady || conn.calendars.length" class="form-control">
-            <span class="label">{{ t('calendar.target') }}</span>
-            <select class="select select-sm w-full" :value="conn.calendarId ?? ''" @change="setTargets({ calendarId: askedValue($event, conn.calendarId ?? '') })">
+            <span class="label">{{ t('calendar.target') }} <AskedState :busy="asking('target')" :saved="lastSaved === 'target'" /></span>
+            <select class="select select-sm w-full" :class="{ 'opacity-60 pointer-events-none': asking('target') }" :value="shown('target', conn.calendarId ?? '')" :aria-busy="asking('target')" @change="ask($event, 'target', (calendarId: string) => inTurn(() => ({ calendarId })))">
               <option value="" disabled>{{ t('calendar.chooseTarget') }}</option>
               <option v-for="c in conn.calendars" :key="c.url" :value="c.url">{{ c.name }}</option>
             </select>
           </label>
           <fieldset class="flex flex-col gap-1">
-            <legend class="text-sm mb-1">{{ t('calendar.busyFrom') }}</legend>
-            <label v-for="c in conn.calendars.filter(x => x.url !== conn!.calendarId)" :key="c.url" class="flex items-center gap-2 text-sm">
-              <input type="checkbox" class="checkbox checkbox-sm" :checked="busySet.has(c.url)" @change="toggleBusy(c.url, askedChecked($event, busySet.has(c.url)))">{{ c.name }}
+            <legend class="text-sm mb-1">{{ t('calendar.busyFrom') }} <AskedState :busy="askingUnder('busy:')" :saved="!!lastSaved?.startsWith('busy:')" /></legend>
+            <label v-for="c in conn.calendars.filter(x => x.url !== conn!.calendarId)" :key="c.url" class="flex items-center gap-2 text-sm" :class="{ 'opacity-60 pointer-events-none': asking(`busy:${c.url}`) }">
+              <input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`busy:${c.url}`, busySet.has(c.url))" :aria-busy="asking(`busy:${c.url}`)" @change="ask($event, `busy:${c.url}`, (on: boolean) => toggleBusy(c.url, on))">{{ c.name }}
             </label>
           </fieldset>
         </template>

@@ -24,7 +24,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 ### Instal·lació i accés
 - Instal·lació amb `docker compose up -d --wait`, servei `migrate` one-shot, `/health` i `/ready`. Cap credencial predefinida ni registre públic.
 - Invitacions d'un sol ús amb caducitat; restabliment de contrasenya per correu (si hi ha SMTP) o per enllaç que genera l'admin.
-- Configuració → General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), idioma, moneda, zona horària, entitats de facturació, text legal (`/legal`).
+- Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
+- Menú: mostra què espera resposta (sol·licituds noves, propostes per decidir, converses sense llegir; `GET /api/v1/me/attention`), es pot reduir a un rail d'icones i, al mòbil, és una barra de pestanyes amb un calaix.
 - Spec: [nucli-intern](../product/specs/nucli-intern.md).
 
 ### Clients, projectes i tasques

@@ -7,6 +7,7 @@ import { loadActor, type Actor } from '../server/services/access/actor'
 import {
   addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage,
 } from '../server/services/agent-threads'
+import { attention } from '../server/services/attention'
 import { createAgent, updateAgent } from '../server/services/agents'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { listNotifications } from '../server/services/notifications'
@@ -60,6 +61,19 @@ describe('conversations (agents-actius 02)', () => {
     expect((await inbox(ana)).messages).toEqual([])
     expect((await listNotifications(ana, { unread: true })).filter(n => n.kind === 'agent_message')).toEqual([])
     expect((await listThreads(ana))[0]).toMatchObject({ id: t.id, unread: 0 })
+  })
+
+  it('counts what waits for a person on the server: unread conversations and proposals to decide', async () => {
+    const { ana, pau, agent, web } = await setup()
+    expect(await attention(ana)).toEqual({ requests: 0, proposals: 0, conversations: 0 })
+    const t = await createThread(ana, { with: agent.userId, title: 'Portada', body: 'Hola' })
+    expect((await attention(ana)).conversations).toBe(0) // her own message is not unread for her
+    const p = await createProposal(agent, { title: 'Pregunta', reason: 'r', operations: [{ operation: 'createRequestForClient', params: { id: web.id }, body: { kind: 'question', title: 'T', body: 'B' } }] })
+    await postMessage(agent, t.id, { body: 'Resposta', proposalId: p.id })
+    expect(await attention(ana)).toMatchObject({ proposals: 1, conversations: 1 })
+    expect((await attention(pau)).conversations).toBe(0) // not his conversation
+    await markThreadRead(ana, { threadId: t.id })
+    expect((await attention(ana)).conversations).toBe(0)
   })
 
   it('only participants see a thread: not other members, not the admin', async () => {

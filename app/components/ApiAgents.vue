@@ -4,7 +4,7 @@ interface Agent { id: string, name: string, banned: boolean | null, canViewFinan
 
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: agents, refresh } = await useFetch<Agent[]>('/api/v1/agents', { default: () => [] })
+const { data: agents, refresh, error } = await useFetch<Agent[]>('/api/v1/agents', { default: () => [] })
 // People who can be told about an agent's proposals (agents-actius 01).
 const { data: people } = await useFetch<{ id: string, name: string, kind: string, active: boolean }[]>('/api/v1/users', { default: () => [] })
 const form = reactive({ name: '', scope: 'write' as 'read' | 'write', expiresInDays: 'never' })
@@ -24,10 +24,14 @@ async function create() {
   }
   catch (e) { toasts.error(e) }
 }
+// One change at a time per control, shown as asked while it is on its way (useAsked).
+const { ask, shown, busy, busyUnder, saved, anyBusy } = useAsked()
 async function patch(id: string, body: Record<string, unknown>) {
+  let ok = true
   try { await $fetch(`/api/v1/agents/${id}` as string, { method: 'PATCH', body }) }
-  catch (e) { toasts.error(e) }
+  catch (e) { ok = false; toasts.error(e) }
   await refresh()
+  return ok
 }
 async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); toasts.success(t('common.copied')) }
@@ -56,16 +60,20 @@ async function copy(text: string) {
       <span class="text-sm">{{ t('api.secretOnce') }}</span>
       <div class="flex gap-2 w-full mt-2"><input :value="secret" readonly class="input input-sm flex-1 font-mono text-base-content" :aria-label="t('api.token')"><button type="button" class="btn btn-sm" @click="copy(secret)">{{ t('common.copy') }}</button></div>
     </div>
-    <p v-if="!agents.length" class="text-sm muted">{{ t('api.noAgents') }}</p>
-    <ul v-else class="flex flex-col gap-2">
+    <LoadError v-if="error" compact @retry="refresh()" />
+    <p v-else-if="!agents.length" class="text-sm muted">{{ t('api.noAgents') }}</p>
+    <p class="sr-only" role="status">{{ anyBusy ? t('common.saving') : saved ? t('common.saved') : '' }}</p>
+    <ul v-if="!error && agents.length" class="flex flex-col gap-2">
       <li v-for="a in agents" :key="a.id" class="border border-base-300 rounded-box p-3" :class="{ 'opacity-70': a.banned }">
         <div class="flex flex-wrap items-center gap-3">
-          <span class="font-medium mr-auto">{{ a.name }} <span class="badge badge-sm badge-outline">{{ t('api.agent') }}</span> <span v-if="a.banned" class="badge badge-sm">{{ t('settings.deactivated') }}</span></span>
-          <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canViewFinance" @change="patch(a.id, { canViewFinance: askedChecked($event, a.canViewFinance) })">{{ t('settings.finance') }}</label>
-          <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canPublish" @change="patch(a.id, { canPublish: askedChecked($event, a.canPublish) })">{{ t('settings.publish') }}</label>
-          <label class="flex items-center gap-1 text-sm"><input type="checkbox" class="checkbox checkbox-sm" :checked="a.canEditOthersTime" @change="patch(a.id, { canEditOthersTime: askedChecked($event, a.canEditOthersTime) })">{{ t('settings.editTime') }}</label>
+          <span class="font-medium mr-auto">{{ a.name }} <span class="badge badge-sm badge-outline">{{ t('api.agent') }}</span> <span v-if="a.banned" class="badge badge-sm">{{ t('settings.deactivated') }}</span>
+            <AskedState class="ml-1" :busy="busyUnder(a.id)" :saved="!!saved?.startsWith(a.id)" />
+          </span>
+          <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canViewFinance`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canViewFinance`, !!a.canViewFinance)" :aria-busy="busy(`${a.id}:canViewFinance`)" @change="ask($event, `${a.id}:canViewFinance`, (canViewFinance: boolean) => patch(a.id, { canViewFinance }))">{{ t('settings.finance') }}</label>
+          <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canPublish`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canPublish`, !!a.canPublish)" :aria-busy="busy(`${a.id}:canPublish`)" @change="ask($event, `${a.id}:canPublish`, (canPublish: boolean) => patch(a.id, { canPublish }))">{{ t('settings.publish') }}</label>
+          <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canEditOthersTime`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canEditOthersTime`, !!a.canEditOthersTime)" :aria-busy="busy(`${a.id}:canEditOthersTime`)" @change="ask($event, `${a.id}:canEditOthersTime`, (canEditOthersTime: boolean) => patch(a.id, { canEditOthersTime }))">{{ t('settings.editTime') }}</label>
           <label class="flex items-center gap-1 text-sm">{{ t('api.agentOwner') }}
-            <select class="select select-sm w-auto" :value="a.ownerId ?? ''" @change="patch(a.id, { ownerId: askedValue($event, a.ownerId ?? '') || null })">
+            <select class="select select-sm w-auto" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:ownerId`) }" :value="shown(`${a.id}:ownerId`, a.ownerId ?? '')" :aria-busy="busy(`${a.id}:ownerId`)" @change="ask($event, `${a.id}:ownerId`, (ownerId: string) => patch(a.id, { ownerId: ownerId || null }))">
               <option value="">{{ t('api.agentOwnerAdmins') }}</option>
               <option v-for="u in people.filter(x => x.kind === 'person')" :key="u.id" :value="u.id">{{ u.name }}</option>
             </select>

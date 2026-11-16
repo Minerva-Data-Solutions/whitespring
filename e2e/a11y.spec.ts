@@ -31,7 +31,8 @@ const VIEWS: View[] = [
   { name: 'planning-dialog', role: 'admin', path: '/planning', open: 'Nou bloc' },
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
-  ...['General', 'Persones', 'Avisos', 'Importació', 'API'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: '/settings', tab })),
+  // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },

@@ -169,6 +169,9 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Paleta de colors](../product/plans/ui-ux/decisions/02-paleta-de-colors.md) | CONFIRMAT (propietari, 2026-11-16: «Minerva afinada») | la paleta de marca amb tres tons de categoria moguts perquè es distingeixin (sàlvia `#C6D9BA`, lila `#E1C4E5`, turquesa `#A7D7D3`), tons foscos amb color i focus de teclat en indi `#4D5575`; el corall queda per a les incidències. Alternatives documentades a `product/design/paletes/` (Plànol, Taller, Pirineu) |
 | Formularis | INICIAL | `v-submit` (`app/plugins/forms.ts`): un enviament cada cop a tots els formularis; el text queda de només lectura mentre viatja i s'anuncia «S'està enviant…»; el formulari no surt de l'arbre d'accessibilitat |
 | Controls en línia | INICIAL | estat, responsable, venciment i permisos mostren el valor demanat mentre es desa i després el del servidor; un canvi rebutjat no té conseqüències |
+| [Menú i Configuració](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | INICIAL | el menú mostra el que espera resposta (comptadors de `GET /api/v1/me/attention`), ensenya les dreceres, es pot reduir a un rail i al mòbil es fa servir amb teclat; Configuració s'ordena en «El meu compte» i «Empresa», cada secció amb adreça pròpia (`/settings?tab=…`) |
+| Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
+| Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
 
 ## ADR
 

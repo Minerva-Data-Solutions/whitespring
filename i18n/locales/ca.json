@@ -22,7 +22,12 @@
     "conversations": "Converses",
     "groupDaily": "Dia a dia",
     "groupWork": "Projectes i clients",
-    "groupAdmin": "Administració"
+    "groupAdmin": "Empresa",
+    "collapse": "Redueix el menú",
+    "expand": "Amplia el menú",
+    "account": "El meu compte",
+    "waiting": "{n} per atendre",
+    "close": "Tanca"
   },
   "common": {
     "save": "Desa",
@@ -62,6 +67,7 @@
     "next": "Següent",
     "thisWeek": "Aquesta setmana",
     "saved": "Desat",
+    "saving": "S'està desant…",
     "person": "Persona",
     "project": "Projecte",
     "task": "Tasca",
@@ -369,7 +375,12 @@
     "publish": "Publicació",
     "editTime": "Edita hores alienes",
     "active": "Actiu",
+    "invitationsFailed": "No s'han pogut carregar les invitacions pendents.",
     "deactivate": "Desactiva",
+    "deactivateTitle": "Vols desactivar {name}?",
+    "deactivateText": "Deixarà de poder entrar: se li tanquen les sessions, es revoquen els seus tokens i es desconnecta el seu calendari. La seva feina i les seves hores es conserven, i el pots reactivar quan vulguis.",
+    "you": "Tu",
+    "personalHelp": "Només la veus tu: ningú més en veu els projectes, ni tan sols l'administració.",
     "reactivate": "Reactiva",
     "deactivated": "Desactivat",
     "taxId": "Dades fiscals",
@@ -399,7 +410,7 @@
       "configured_antivirus": "Configurat: cada fitxer que es puja s'analitza abans de desar-lo; si l'antivirus no respon, la pujada es rebutja.",
       "not_configured_antivirus": "No configurat (opcional, variable CLAMD_HOST). Els fitxers es comproven pel contingut però no s'analitzen: es marquen «no analitzat».",
       "mcp_oauth": "Connexió d'assistents (OAuth per a MCP)",
-      "configured_mcp_oauth": "Activat: Claude i Codex es poden connectar amb el compte de cada persona (Configuració → API). claude.ai necessita que la instal·lació sigui pública per HTTPS.",
+      "configured_mcp_oauth": "Activat: Claude i Codex es poden connectar amb el compte de cada persona (Configuració → Accés per API). claude.ai necessita que la instal·lació sigui pública per HTTPS.",
       "not_configured_mcp_oauth": "No activat (opcional, variable MCP_OAUTH=on). Els clients MCP es connecten amb un token ws_….",
       "calendar_google_caldav": "Calendari real: cada persona pot connectar Google Calendar o iCloud/CalDAV a Configuració → Calendari. També hi ha l'exportació i la subscripció ICS.",
       "calendar_caldav": "Calendari real: cada persona pot connectar iCloud/CalDAV a Configuració → Calendari (Google no està configurat: variables GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET). També hi ha l'exportació i la subscripció ICS."
@@ -412,7 +423,70 @@
     "sectionBrand": "Marca",
     "sectionRegion": "Regió i moneda",
     "sectionLimits": "Límits",
-    "sectionLegal": "Textos legals"
+    "sectionLegal": "Textos legals",
+    "sections": "Seccions de configuració",
+    "groupMine": "El meu compte",
+    "groupCompany": "Empresa",
+    "integrationState": {
+      "on": "Actiu",
+      "partial": "Parcial",
+      "off": "No configurat"
+    },
+    "section": {
+      "notifications": {
+        "title": "Avisos",
+        "hint": "Com t'arriben els avisos de la feina, dels clients i dels agents."
+      },
+      "calendar": {
+        "title": "Calendari",
+        "hint": "Connecta el teu calendari, subscriu-t'hi o descarrega les teves dades."
+      },
+      "api": {
+        "title": "Accés per API",
+        "hint": "Tokens i assistents que actuen en nom teu, amb els teus permisos."
+      },
+      "general": {
+        "title": "General",
+        "hint": "Nom, marca, regió i límits d'aquesta instal·lació."
+      },
+      "areas": {
+        "title": "Àrees",
+        "hint": "Els espais on viuen els projectes i qui en forma part."
+      },
+      "people": {
+        "title": "Persones",
+        "hint": "Qui té accés, amb quina funció i quins permisos."
+      },
+      "entities": {
+        "title": "Entitats de facturació",
+        "hint": "Les societats amb què es contracten els projectes."
+      },
+      "rates": {
+        "title": "Tarifes",
+        "hint": "El cost per hora de cada persona, per períodes."
+      },
+      "agents": {
+        "title": "Agents",
+        "hint": "Comptes per a automatismes: entren amb token i queden a l'auditoria amb nom propi."
+      },
+      "import": {
+        "title": "Importació",
+        "hint": "Clients, projectes i tasques des d'un fitxer CSV."
+      },
+      "integrations": {
+        "title": "Integracions",
+        "hint": "Què té connectat aquesta instal·lació. Es configuren al servidor, no des d'aquí."
+      }
+    },
+    "inviteTitle": "Convida algú",
+    "inviteHelp": "Rebrà un enllaç d'un sol ús per crear el seu compte. Sense correu, l'enllaç el copies tu.",
+    "permHelp": "Imports: veu l'economia. Publicació: publica al portal del client. Hores alienes: corregeix sessions d'altres persones.",
+    "newAreaTitle": "Nova àrea",
+    "newEntityTitle": "Nova entitat",
+    "noEntities": "Encara no hi ha cap entitat de facturació.",
+    "peopleTitle": "Equip",
+    "addMember": "Afegeix un membre",
+    "permissions": "Permisos"
   },
   "errors": {
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
@@ -839,7 +913,7 @@
     "due_soon": "Tens {title} tasques que vencen aquesta setmana",
     "long_session": "El temporitzador porta molta estona en marxa ({title})",
     "prefs": "Avisos per correu",
-    "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu (només si la instal·lació té correu configurat).",
+    "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "kind": {
       "task_assigned": "Tasca assignada",
       "client_comment": "Comentari del client",
@@ -872,7 +946,16 @@
     "proposal_resolved": "Ha acabat la proposta «{title}»",
     "agent_message": "Missatge nou: {title}",
     "calendar_reauth": "Torna a connectar el calendari ({title})",
-    "calendar_rejected_move": "No s'ha pogut moure el bloc «{title}» des del calendari"
+    "calendar_rejected_move": "No s'ha pogut moure el bloc «{title}» des del calendari",
+    "topic": {
+      "work": "La teva feina",
+      "clients": "Clients",
+      "project": "El projecte",
+      "agents": "Agents",
+      "calendar": "Calendari",
+      "other": "Altres"
+    },
+    "noEmail": "Aquesta instal·lació no té correu configurat: ara mateix tots els avisos arriben només a la campaneta. La tria es desa igualment per quan n'hi hagi."
   },
   "palette": {
     "title": "Paleta d'ordres",
@@ -1188,7 +1271,7 @@
     "talk": "Parla amb un agent",
     "help": "Demana feina a un agent i segueix-ne la resposta aquí. L'agent contesta quan es connecta —pot trigar— i actua amb els permisos que té.",
     "agentHelp": "L'agent llegeix els missatges quan es connecta; pot trigar a respondre. El que escriu és text, no una ordre.",
-    "noAgents": "No hi ha cap agent actiu. L'administració en pot crear a Configuració → API.",
+    "noAgents": "No hi ha cap agent actiu. L'administració en pot crear a Configuració → Agents.",
     "agent": "Agent",
     "subject": "Tema",
     "about": "Sobre",
@@ -1258,7 +1341,7 @@
     "access": "Què hi podrà fer",
     "read": "Només llegir (recomanat)",
     "write": "Llegir i escriure, amb els teus permisos",
-    "outward": "Tot el que vegi el client o toqui imports ho haurà de proposar, i ho confirmaràs tu a Whitespring. Ho pots desconnectar quan vulguis a Configuració → API.",
+    "outward": "Tot el que vegi el client o toqui imports ho haurà de proposar, i ho confirmaràs tu a Whitespring. Ho pots desconnectar quan vulguis a Configuració → Accés per API.",
     "allow": "Permet",
     "deny": "No permetis",
     "failed": "No s'ha pogut completar. Torna-ho a provar des de l'assistent.",

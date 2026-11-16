@@ -93,6 +93,12 @@ export const PlanningLoad = z.object({
   from: date, to: date, timezone: z.string(),
   people: z.array(z.object({ userId: uid, userName: z.string(), days: z.array(z.object({ date, minutes: z.number().int() })) })),
 }).meta({ id: 'PlanningLoad', description: 'Planned minutes per person and local day; only blocks the caller may see count' })
+export const Attention = z.object({
+  requests: z.number().int().meta({ description: 'New client requests in visible projects' }),
+  proposals: z.number().int().meta({ description: 'Pending proposals waiting for a decision' }),
+  conversations: z.number().int().meta({ description: 'Conversations with unread messages' }),
+}).meta({ id: 'Attention' })
+
 export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,

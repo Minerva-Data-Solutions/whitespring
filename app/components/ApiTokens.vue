@@ -6,7 +6,7 @@ const props = withDefaults(defineProps<{ base: string, allowNoExpiry?: boolean, 
 const { t } = useI18n()
 const toasts = useToasts()
 
-const { data: tokens, refresh } = await useFetch<ApiToken[]>(() => props.base, { default: () => [] })
+const { data: tokens, refresh, error } = await useFetch<ApiToken[]>(() => props.base, { default: () => [] })
 const form = reactive({ name: '', scope: 'read' as 'read' | 'write', expiresInDays: '90' })
 const secret = ref('')
 
@@ -55,7 +55,8 @@ const state = (k: ApiToken) => (k.revokedAt ? t('api.revoked') : k.expiresAt && 
       <span class="text-sm">{{ t('api.secretOnce') }}</span>
       <div class="flex gap-2 w-full mt-2"><input :value="secret" readonly class="input input-sm flex-1 font-mono text-base-content" :aria-label="t('api.token')"><button type="button" class="btn btn-sm" @click="copy(secret)">{{ t('common.copy') }}</button></div>
     </div>
-    <p v-if="!tokens.length" class="text-sm muted">{{ t('api.noTokens') }}</p>
+    <LoadError v-if="error" compact @retry="refresh()" />
+    <p v-else-if="!tokens.length" class="text-sm muted">{{ t('api.noTokens') }}</p>
     <div v-else class="overflow-x-auto">
       <table class="table">
         <thead><tr><th>{{ t('api.tokenName') }}</th><th>{{ t('api.scope') }}</th><th>{{ t('settings.expires') }}</th><th>{{ t('api.lastUsed') }}</th><th>{{ t('common.status') }}</th><th /></tr></thead>

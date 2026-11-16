@@ -3,7 +3,7 @@
 interface Grant { id: string, clientId: string, clientName: string, scope: 'read' | 'write', redirectHost: string | null, createdAt: string, lastUsedAt: string | null, revokedAt: string | null }
 const { t } = useI18n()
 const toasts = useToasts()
-const { data: grants, refresh } = await useFetch<Grant[]>('/api/v1/me/oauth-grants', { default: () => [] })
+const { data: grants, refresh, error } = await useFetch<Grant[]>('/api/v1/me/oauth-grants', { default: () => [] })
 const { when } = useFormat()
 async function revoke(g: Grant) {
   try { await $fetch(`/api/v1/me/oauth-grants/${g.id}` as string, { method: 'DELETE' }); toasts.success(t('oauth.revoked')) }
@@ -17,7 +17,8 @@ async function revoke(g: Grant) {
     <div class="card-body gap-2">
       <h2 class="section-title">{{ t('oauth.grants') }}</h2>
       <p class="text-sm">{{ t('oauth.grantsHelp') }}</p>
-      <p v-if="!grants.length" class="text-sm muted">{{ t('oauth.noGrants') }}</p>
+      <LoadError v-if="error" compact @retry="refresh()" />
+      <p v-else-if="!grants.length" class="text-sm muted">{{ t('oauth.noGrants') }}</p>
       <ul v-else class="flex flex-col gap-2">
         <li v-for="g in grants" :key="g.id" class="border border-base-300 rounded-box p-3 flex flex-wrap items-center gap-3" :class="{ 'opacity-70': g.revokedAt }">
           <span class="mr-auto">
