@@ -54,7 +54,9 @@ describe('curated tools (agents-actius 04)', () => {
 
   it('weekly summary of a project: done, in progress, blocked, due, hours clipped to the week, budget, requests', async () => {
     const { admin, ana, out, agent, web } = await setup()
-    const week = isoWeekOf(toZoned(new Date(), TZ).date)
+    // Last week, so every session is in the past whatever day and hour the suite runs (on a Monday morning the current
+    // week's Monday 09:00–11:00 would still be in the future).
+    const week = isoWeekOf(toZoned(new Date(Date.now() - 7 * 86_400_000), TZ).date)
     const monday = mondayOfIsoWeek(week)
     const done = await createTask(admin, web.id, { title: 'Fet', status: 'done', assigneeId: ana.userId })
     await createTask(admin, web.id, { title: 'En curs', status: 'in_progress', assigneeId: ana.userId })
@@ -63,8 +65,9 @@ describe('curated tools (agents-actius 04)', () => {
     // 2 h on Monday, and a session that started the Sunday before: only its part inside the week counts.
     await createEntry(ana, { taskId: done.id, startedAt: at(monday, '09:00'), endedAt: at(monday, '11:00') })
     await createEntry(ana, { taskId: done.id, startedAt: new Date(at(monday, '00:00').getTime() - 30 * 60_000), endedAt: new Date(at(monday, '00:00').getTime() + 30 * 60_000) })
+    await getDb().update(tasks).set({ updatedAt: at(monday, '12:00') }).where(eq(tasks.id, done.id)) // finished that week
     const r = await createRequestForClient(admin, web.id, { kind: 'question', title: 'Dubte', body: 'x' })
-    const s = await weeklySummary(agent, { scope: 'project', id: web.id })
+    const s = await weeklySummary(agent, { scope: 'project', id: web.id, week })
     expect(s).toMatchObject({ scope: 'project', label: 'Web', week })
     expect(s.done.map(t => t.title)).toEqual(['Fet'])
     expect(s.inProgress.map(t => t.title)).toEqual(['En curs'])
@@ -75,7 +78,7 @@ describe('curated tools (agents-actius 04)', () => {
     expect(s.requests.map(x => x.id)).toEqual([r.id])
     expect(JSON.stringify(s)).not.toContain('4321') // no amounts
     // Person scope: me by default; agents must name the person; invisible project → 404; bad week → 400.
-    expect((await weeklySummary(ana, { scope: 'person' })).done.map(t => t.title)).toEqual(['Fet'])
+    expect((await weeklySummary(ana, { scope: 'person', week })).done.map(t => t.title)).toEqual(['Fet'])
     await expectFail(weeklySummary(agent, { scope: 'person' }), 400, 'invalid_user')
     await expectFail(weeklySummary(agent, { scope: 'person', id: agent.userId }), 400, 'invalid_user')
     await expectFail(weeklySummary(out, { scope: 'project', id: web.id }), 404)

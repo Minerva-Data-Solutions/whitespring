@@ -64,7 +64,7 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
 ### Connexions sortints
 
 Per als agents, l'única petició que Whitespring fa a internet és la lectura del document de metadades d'un client OAuth
-(CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades. Res més: ni
+(CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades (la comprovació es fa en connectar, sobre l'adreça resolta, de manera que una resposta DNS que canvia no hi pot arribar; des de la v0.8.2). Res més: ni
 webhooks ni avisos cap als agents.
 
 ### Seguretat

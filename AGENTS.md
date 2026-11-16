@@ -80,6 +80,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | `markdown-it` 15.0.3 per al Markdown del portal (HTML cru i imatges desactivats) | INICIAL (spec `economia-i-portal`, OR-6) |
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 | `tsdav` 2.5.0 (MIT) per a CalDAV (iCloud), amb el `fetch` protegit de `server/services/net.ts`; Google Calendar per REST propi, sense `googleapis` | INICIAL (spec `calendari-real`, OR-1) |
+| `undici` 8.12.4 (MIT, ja dependència de Nuxt) per a les connexions sortints protegides de `server/services/net.ts`: el socket connecta a l'adreça que s'acaba de validar (sense DNS rebinding) | INICIAL (automatitzacions, recerca 01) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
 
