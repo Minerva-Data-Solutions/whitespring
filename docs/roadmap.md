@@ -17,14 +17,13 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.8.0 | 2026-11-11 | Calendari real: Google i iCloud/CalDAV, ocupació, publicació de blocs i sincronització en dos sentits |
 | v0.8.1 | 2026-11-11 | Disseny neobrutalista, navegació amb icones i nova pàgina Avui |
 | v0.8.2 | 2026-11-16 | Connexions sortints protegides contra DNS rebinding |
+| v0.9.0 | 2026-11-16 | Automatitzacions (regles, programades, webhooks signats, propostes d'agents) i revisió d'UI/UX |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-### v0.9.0 — Automatitzacions (construïda, per publicar)
-
-Regles «quan passa X, fes Y» dins de Whitespring (per exemple: quan el client aprova una versió, crea una tasca o avisa algú) i, opcionalment, avisos signats cap a agents o sistemes externs (webhooks). Decisions preses (2026-11-16): [mapa](../product/plans/automatitzacions/map.md), [brief](../product/features/automatitzacions.md) i [spec](../product/specs/automatitzacions.md), amb vuit tiquets de construcció (OR-1–OR-8), tots fets el 2026-11-16 en una branca pròpia; falta fusionar-la amb el redisseny en curs i publicar-la.
+La següent versió està pendent de decidir amb el propietari.
 
 ## Pendent del propietari
 

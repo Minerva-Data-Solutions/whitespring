@@ -1,10 +1,12 @@
 # Changelog — v0.9.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada** (en construcció).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-16).
 
-## [Unreleased]
+## [0.9.0] — 2026-11-16
 
 ### Added
+
+- Revisió d'UI/UX (publicada amb aquesta versió; detall a `product/plans/ui-ux/` i a `docs/verification.md`): tema «brutalisme suau» amb la paleta Minerva afinada, menú que mostra el que espera (sol·licituds, propostes i converses per decidir, comptades pel servidor) i rail d'icones, Configuració per seccions amb adreça pròpia, formularis d'un en un, errors de càrrega explicats i reintentables, diàleg de confirmació propi (cap `confirm()` del navegador), dates i imports en format humà.
 
 - Automatitzacions: regles «quan passa X, fes Y» sobre tasques, portal, venciments, hores i programacions, amb accions de tasques, avisos, missatges a agents i webhooks signats ([brief](../features/automatitzacions.md)).
 - Regles sobre tasques (OR-1): pestanya «Automatitzacions» al projecte (responsable i admin) i a Configuració (regles de tota la instal·lació, admin). Editor guiat amb plantilles; disparadors «es crea una tasca», «canvia d'estat» i «canvia de responsable»; condicions «és un de / no és cap de»; accions «avisa», «crea una tasca» i «canvia la tasca» amb marcadors com `{data.title}`. La regla neix desactivada, es prova en sec i té registre. Actua com qui la crea, amb els permisos revisats a cada execució; el que fa no dispara cap altra regla. API: `/api/v1/automations…` (10 rutes). Migració 0025.
@@ -24,4 +26,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada**
 
 - Migracions 0025 (regles, esdeveniments, execucions, marques) i 0026 (destinacions i enviaments de webhooks), no destructives. Cap dependència nova.
 - `e2e`: `E2E_DB_NAME` i `E2E_PORT` per executar la suite al costat d'una altra còpia.
-- Proves: `bun run test` 322/322, `bun run test:e2e` 259/259, tipus nets (en la branca, abans de fusionar amb el redisseny).
+- Proves: `bun run test` 324/324 i `bun run test:e2e` 330 en verd (4 omeses a propòsit per mida de pantalla), tipus nets, sobre la versió fusionada amb el redisseny.

@@ -148,7 +148,7 @@ Decisions d'implementació de la v0.8.0 (INICIAL, preses en construir-la; ajusta
 
 Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidireccional de calendaris entra per a Google Calendar i iCloud/CalDAV, connectats per cada persona.
 
-## Automatitzacions (mapa [automatitzacions](../product/plans/automatitzacions/map.md), v0.9.0, construïda)
+## Automatitzacions (mapa [automatitzacions](../product/plans/automatitzacions/map.md), v0.9.0, publicada 2026-11-16)
 
 | Decisió | Estat | Gist |
 |---|---|---|

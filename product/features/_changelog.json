@@ -1,8 +1,8 @@
 {
   "v0.9.0": {
-    "status": "unreleased",
-    "date": null,
-    "theme": "Automatitzacions",
+    "status": "released",
+    "date": "2026-11-16",
+    "theme": "Automatitzacions i revisió d'UI/UX",
     "features": [
       "automatitzacions"
     ]

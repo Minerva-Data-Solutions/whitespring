@@ -2,7 +2,9 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.9.0 — automatitzacions (construïda en una branca, sense publicar)
+## v0.9.0 — automatitzacions (publicada 2026-11-16)
+
+Fusionada amb la revisió d'UI/UX (seccions següents): `bun run test` 324/324, `bun run build && bun run test:e2e` 330 en verd (4 omeses a propòsit), tipus nets. Una prova de la v0.7 (`assist › client update draft`) va fallar un cop en tres execucions de la suite completa i no s'ha pogut reproduir en 11 execucions més: queda anotada per investigar.
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
@@ -15,7 +17,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | OR-2 portal i agents com a disparadors; missatge a un agent | `tests/automations-portal.test.ts` (6 proves: el client demana canvis → tasca de revisió per al responsable amb el text omplert, i cap esdeveniment porta el comentari del client; sol·licituds del client i de l'equip (filtrables per `actor.kind`) i canvis d'estat amb etiquetes en català, sense el cos; comentaris del client en lliurables i sol·licituds i fitxers pujats són esdeveniments sense el text ni el nom del fitxer, i el comentari d'una decisió no és un esdeveniment a part; `agent.message` obre una conversa amb l'agent sobre la sol·licitud, amb els valors escapats perquè no puguin injectar Markdown; missatge en una conversa existent i validació (conversa o agent, agent inexistent, conversa on el creador no participa); una proposta rebutjada avisa per regla amb el nom de qui la va proposar, sense el comentari de la decisió) + catàleg de 10 tipus a l'harness de contractes + navegador en dev: plantilla «sol·licitud nova → passa-la a un agent», el treballador real obre la conversa enllaçada a la sol·licitud i el Markdown del títol surt literal | `bun run test` 302/302 (amb una BD de proves pròpia, `TEST_DATABASE_URL`, perquè una altra sessió feia servir la compartida), tipus nets |
 | OR-1 regles sobre tasques, amb avisos i registre | `tests/automations.test.ts` (9 proves: una regla de projecte neix desactivada i, activada, avisa el responsable amb el text omplert, i registra l'execució; les condicions que no es compleixen no es registren; qui pot gestionar i veure regles (admin, responsable; un altre membre, un agent o algú que no veu el projecte, no), edició amb `version` i auditada, arxivades congelades; validació contra el catàleg amb el camí exacte (camp, valor, persona, marcador, acció impossible, projecte aliè); `task.create` com a creador sense encadenament (cap esdeveniment de l'automatització; enganxar una llista emet un esdeveniment per tasca); una acció fallada atura les següents sense desfer les fetes, amb codi i comptador de fallades; el creador que deixa de ser responsable pausa la regla abans de fer res i no es pot reactivar; una regla d'instal·lació no veu àrees privades ni personals alienes, ni al registre; tres treballadors alhora executen un sol cop i un canvi refusat (`stale`) no emet res; prova en sec amb exemple i amb l'últim esdeveniment real, sense efectes, i cap esdeveniment porta la descripció) + harness de contractes (10 rutes noves) + navegador en dev amb una BD pròpia: crear la regla des d'una plantilla, provar-la, activar-la, bloquejar una tasca i veure l'execució del treballador real al registre | `bun run test` 296/296, tipus nets. `bun run test:e2e` no executat en aquest tiquet (la matriu A19 amb les vistes noves és l'OR-7; una altra sessió feia servir la mateixa BD d'e2e) |
 
-## Revisió d'UI/UX — menú i Configuració (no publicada, 2026-11-16)
+## Revisió d'UI/UX — menú i Configuració (publicada amb la v0.9.0, 2026-11-16)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -27,7 +29,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Accessibilitat i teclat amb el menú i la Configuració nous | `bun run typecheck` net. `bun run build && bun run test:e2e`: **292/292** al build final (4 omeses per disseny: proves només d'escriptori o només de mòbil). La matriu A19 amb axe cobreix ara les 10 seccions de Configuració per adreça (58 vistes × escriptori/375 px × clar/fosc) i el menú nou a totes les vistes, sense cap violació greu ni crítica; recorreguts amb teclat i resiliència en verd | Complert |
 | Revisió externa amb el `nasty-judge` (Codex, només lectura, diff + captures) | Tres rondes: 8,2 → 9,1 → **9,2** (menú 9,3 · Configuració 9,2; «cap P0/P1/P2»). L'únic P3 (calendari de destinació fora de la cua) s'ha resolt després. El jutge revisa codi i captures; no reexecuta les proves. Detall al tiquet [ui-ux 03](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | Complert |
 
-## Revisió d'UI/UX — brutalisme suau (no publicada, 2026-11-16)
+## Revisió d'UI/UX — brutalisme suau (publicada amb la v0.9.0, 2026-11-16)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
