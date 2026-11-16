@@ -1,0 +1,47 @@
+# Full de ruta
+
+Què s'ha publicat, què ve ara i què queda per més endavant. El comportament vigent és a [product-spec.md](product-spec.md); les decisions, a [decisions.md](decisions.md). Res d'aquesta pàgina és una promesa de data.
+
+## Publicat
+
+| Versió | Data | Tema |
+|---|---|---|
+| v0.1.0 | 2026-11-09 | Nucli intern en ús diari: projectes, tasques, planificació, temporitzador, ICS, Dokploy i còpies |
+| v0.2.0 | 2026-11-09 | Accés per API i agents: tokens, comptes de servei, OpenAPI |
+| v0.3.0 | 2026-11-09 | Economia operativa i portal de client; criteris A01–A20 |
+| v0.4.0 | 2026-11-10 | Agents i MCP: servidor MCP, límits per token, esquemes de resposta |
+| v0.5.0 | 2026-11-10 | Ús diari i pilot: correu, avisos, ⌘K, projectes per hores, importador CSV, accessibilitat automatitzada |
+| v0.5.1 | 2026-11-10 | Contrast del color de marca |
+| v0.6.0 | 2026-11-10 | Portal de client: aprovació de versions, sol·licituds, pujades del client, antivirus opcional |
+| v0.7.0 | 2026-11-10 | Agents actius: propostes amb aprovació, converses, OAuth per a MCP, eines curades |
+| v0.8.0 | 2026-11-11 | Calendari real: Google i iCloud/CalDAV, ocupació, publicació de blocs i sincronització en dos sentits |
+| v0.8.1 | 2026-11-11 | Disseny neobrutalista, navegació amb icones i nova pàgina Avui |
+| v0.8.2 | 2026-11-16 | Connexions sortints protegides contra DNS rebinding |
+
+Changelogs a `product/v<versió>/changelog.md`.
+
+## Ara
+
+### v0.9.0 — Automatitzacions (en planificació)
+
+Regles «quan passa X, fes Y» dins de Whitespring (per exemple: quan el client aprova una versió, crea una tasca o avisa algú) i, opcionalment, avisos signats cap a agents o sistemes externs (webhooks). Les decisions es prenen amb el propietari abans de construir-la; el mapa serà a `product/plans/automatitzacions/`.
+
+## Pendent del propietari
+
+No són feina de desenvolupament, però en depenen funcions ja publicades:
+
+- Provar el calendari amb comptes reals de Google i iCloud i decidir si s'activa a producció.
+- Decidir si s'activen OAuth per a MCP i l'antivirus a producció.
+- Text legal, SMTP i obertura del portal al client pilot.
+
+## Més endavant (FUTUR)
+
+- **Desplegador** sobre l'API de Dokploy, amb especificació pròpia ([ADR-2](decisions.md#adr-2--límit-del-futur-desplegador-futur)).
+- **OAuth per a aplicacions de tercers** en general (avui només per a l'MCP).
+- **Importador CSV genèric**, quan una altra empresa adopti Whitespring.
+- **Integracions reals** amb Minervaly i Akaunting, quan hi hagi una API verificada; mentrestant, només enllaços externs.
+- **Multimoneda** dins d'un projecte i hores publicades al client: fora fins que el propietari ho demani.
+
+## Fora del producte
+
+Comptabilitat i facturació fiscal, pagaments i subscripcions, CRM, signatura electrònica, IA pròpia, xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).

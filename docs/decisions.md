@@ -173,7 +173,7 @@ Format de Nitro per defecte (`statusCode`, `statusMessage`, `data.code`) en lloc
 
 ### ADR-4 — Aspecte per defecte (CONFIRMAT pel propietari, 2026-11-09)
 
-Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes), vores suaus sense ombres i sense tracking afegit. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
+Whitespring segueix el llenguatge visual de minerva-ds.com/brand: neutres de pedra (#F2ECE0), text grafit (#342F2B), accions en indi pissarra (#4D5575), accent coral (#E56343) usat amb mesura, DM Sans autoallotjada (OFL, sense peticions externes) i sense tracking afegit. Des de la v0.8.1 l'estil és neobrutalista calmat (vores de tinta i ombres dures; vegeu «Disseny neobrutalista»), que substitueix les «vores suaus sense ombres» inicials. És el tema per defecte del producte (`app/assets/css/main.css`, temes DaisyUI `whitespring` i `whitespring-dark`). Cada instal·lació en canvia el nom, el logotip i el color d'acció des de Configuració: no hi ha cap nom ni logotip de Minerva al codi (C03).
 
 ### C18 — Llicència Apache-2.0 (CONFIRMAT pel propietari, 2026-11-09)
 

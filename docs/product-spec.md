@@ -1,0 +1,86 @@
+# Especificació del producte
+
+Què fa Whitespring avui (v0.8.1). Descriu comportament vigent i provat; el detall de cada àrea és a l'spec enllaçada, les decisions a [decisions.md](decisions.md), els permisos a [permissions.md](permissions.md), l'esquema a [data-model.md](data-model.md) i les proves a [verification.md](verification.md). El que encara no existeix és a [roadmap.md](roadmap.md).
+
+## Què és
+
+Aplicació d'operacions oberta (Apache-2.0) per a empreses de serveis: clients, projectes, tasques, planificació setmanal, temporitzador, hores vs pressupost, economia operativa i portal de client. **Una instal·lació per empresa** (no és SaaS multiempresa), autoallotjada amb Docker Compose (primer desplegament: Dokploy). Nom, marca, logotip i colors es configuren sense tocar codi.
+
+Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs`) i per agents (MCP a `/mcp`). La UI és un client més.
+
+## Qui l'usa
+
+| Qui | Com entra | Què veu |
+|---|---|---|
+| **Administrador** | invitació; el primer, amb un enllaç d'un sol ús (`whitespring-bootstrap`) | configuració, persones, agents, àrees d'empresa (noms i membres, no el contingut si no n'és membre), auditoria |
+| **Membre de l'equip** | invitació (correu o enllaç copiat) | els projectes de les seves àrees; economia, publicar i editar temps aliè només amb permís explícit |
+| **Usuari de client** | invitació lligada a un compte de client | només el portal: els projectes concedits i el que s'hi ha publicat |
+| **Agent** | token `ws_…` (o OAuth per a l'MCP) | el mateix que una persona membre amb els seus permisos; el que surt cap al client o toca imports ho proposa |
+
+L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
+
+## Àrees funcionals
+
+### Instal·lació i accés
+- Instal·lació amb `docker compose up -d --wait`, servei `migrate` one-shot, `/health` i `/ready`. Cap credencial predefinida ni registre públic.
+- Invitacions d'un sol ús amb caducitat; restabliment de contrasenya per correu (si hi ha SMTP) o per enllaç que genera l'admin.
+- Configuració → General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), idioma, moneda, zona horària, entitats de facturació, text legal (`/legal`).
+- Spec: [nucli-intern](../product/specs/nucli-intern.md).
+
+### Clients, projectes i tasques
+- Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
+- Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals) o **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min).
+- Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
+- Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
+
+### Avui, planificació i temps
+- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), blocs del dia, què ve després, què necessita una decisió, venciments i tasques bloquejades.
+- **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
+- **Temporitzador:** iniciar, pausar, reprendre, aturar i canviar de tasca, transaccional i idempotent; una sola sessió oberta per persona; el comptador del navegador només pinta marques del servidor; avís de sessió llarga.
+- **Temps:** entrades manuals i correccions sense solapaments ni intervals negatius; editar hores d'altri demana permís i queda auditat.
+- Exportacions CSV (projectes, tasques, sessions), descàrrega ICS de blocs i de sessions, feed ICS de blocs amb token revocable.
+- Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
+
+### Calendari real (opcional)
+- Cada persona connecta Google Calendar o iCloud/CalDAV a Configuració → Calendari. Whitespring en llegeix només l'**ocupació** (intervals, sense text), hi publica els seus blocs a un calendari propi «Whitespring» i segueix els moviments i esborrats fets allà (guanya el canvi més recent).
+- Apagat si no hi ha `CALENDAR_ENCRYPTION_KEY` (i, per a Google, `GOOGLE_CLIENT_ID`/`SECRET`). Encara no provat amb comptes reals.
+- Spec: [calendari-real](../product/specs/calendari-real.md).
+
+### Economia operativa (amb permís financer)
+- Pressupost inicial i revisions conservades; tarifes de cost per persona i general per períodes (un canvi no recalcula l'històric; la correcció retroactiva és explícita, amb motiu i auditada); costos directes.
+- Resum per projecte: hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
+- Resum econòmic global. No és comptabilitat ni facturació.
+- Spec: [economia-i-portal](../product/specs/economia-i-portal.md).
+
+### Portal de client
+- Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
+- El client veu, només dels projectes concedits amb portal actiu: objectiu i estat publicats, fites compartides, novetats, entregables i versions publicades.
+- El client aprova versions o demana canvis, obre sol·licituds (pregunta, canvi, incidència), porta fitxers (amb antivirus ClamAV opcional i quota) i rep avisos. Comentaris interns i de client són audiències separades i immutables.
+- Les respostes del portal són projeccions explícites: mai costos, marges, estimacions, tasques internes ni hores detallades.
+- Specs: [economia-i-portal](../product/specs/economia-i-portal.md), [portal-client](../product/specs/portal-client.md).
+
+### Avisos i correu
+- Avisos dins l'app (campana) i, si hi ha SMTP, per correu, amb preferències per tipus. Correu per bústia de sortida a PostgreSQL: un error de correu mai fa fallar l'acció.
+- Spec: [us-diari](../product/specs/us-diari.md).
+
+### API, agents i MCP
+- `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
+- Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
+- **Propostes:** el que un agent no pot fer sol (publicar al client, imports) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
+- **Converses** entre persones i agents, amb safata per als agents (ells hi passen a llegir; Whitespring no els crida).
+- Whitespring no crida mai cap model d'IA.
+- Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
+
+### Còpies i portabilitat
+- Exportació JSON de dades amb referències a fitxers; còpies de BD i fitxers a Dokploy; restauració provada en una instal·lació neta. Vegeu [deployment.md](deployment.md).
+
+## Interfície
+
+- Català via i18n (cap text dur). Aspecte neobrutalista calmat sobre la paleta per defecte (pedra, paper, tinta, pissarra, corall), mode clar i fosc.
+- Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
+- Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
+- Les integracions absents (SMTP, calendari, antivirus, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+
+## Fora del producte
+
+Comptabilitat i facturació fiscal, pagaments, CRM, signatura electrònica, IA pròpia, xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

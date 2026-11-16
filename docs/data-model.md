@@ -1,0 +1,120 @@
+# Model de dades
+
+Esquema vigent de PostgreSQL (v0.8.1, migracions 0000–0024). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+
+## Convencions
+
+- **Instants** `timestamptz` en UTC (`ts()`); **dates civils** `date` (`YYYY-MM-DD`): venciments, períodes de tarifes, dates de pressupost.
+- **Diners** `numeric(14,2)` o `numeric(12,2)` amb `char(3)` de moneda, mai float. Una moneda per projecte.
+- **Durades** amb unitat al nom (`_minutes`, `_seconds`, `_bytes`).
+- **Desconegut ≠ zero:** pressupost, tarifa, estimació o quota absents són `NULL`, no `0`.
+- `created_at` / `updated_at` a gairebé totes les taules (`stamps()`).
+- **Concurrència optimista:** les taules que s'editen des de diversos llocs porten `version` (409 `stale` si no coincideix): `projects`, `tasks`, `planned_blocks`, `cost_rates`, `project_hourly_rates`, `project_updates`, `client_requests`, `proposals`.
+- **Arxivar abans d'esborrar:** `archived_at`, `revoked_at`, `deleted_at`, `status = 'inactive'`. Revocar un accés conserva la fila i l'historial.
+- **Secrets** només com a hash (`token_hash`, `code_hash`) o xifrats (`secret_enc`, AES-256-GCM). Mai en clar.
+- Ids `uuid` (`defaultRandom()`), excepte les taules de Better Auth (`text`).
+
+## Dominis
+
+### Autenticació i persones (`auth.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins) |
+| `session`, `account`, `verification`, `rate_limit` | Taules de Better Auth (sense plugins) | contrasenyes a `account.password` (hash de Better Auth) |
+
+### Instal·lació, àrees i accés (`core.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal | configurable sense fork |
+| `legal_entities` | Societats emissores d'un projecte | desactivar, no esborrar |
+| `internal_memberships` | Permisos extra d'una persona interna: `can_view_finance`, `can_publish`, `can_edit_others_time` | detall a [permissions.md](permissions.md) |
+| `work_areas` / `work_area_members` | Àrees d'empresa (`business`) i personals (`personal`) | una àrea personal per persona (índex únic parcial); la personal és invisible per a tothom excepte el propietari |
+| `invitations` | Enllaços d'un sol ús (hash) per a l'equip o per a un client | com a màxim una invitació de bootstrap pendent; `scope = 'client'` ⇔ `role = 'client'` ⇔ compte de client (check) |
+| `password_resets` | Enllaços de restabliment d'1 h (hash) | d'un sol ús |
+| `api_tokens` | Tokens personals, d'agent i d'accés OAuth (`ws_…`, hash + prefix) | `read` \| `write`; mai s'esborren (`revoked_at`); `grant_id` per als d'OAuth |
+| `api_rate_windows` | Comptadors per token i minut | límits de peticions (v0.4.0) |
+| `email_outbox` | Correus pendents, enviats o fallits | s'escriu a la mateixa transacció que l'acció; reintents amb espera |
+| `notifications` / `notification_preferences` | Avisos dins l'app (i per correu) per persona | `dedupe_key` els fa idempotents; tipus d'equip i de client separats |
+| `audit_events` | Qui (persona o token), quina acció, sobre què i quins canvis | append-only per convenció; accés, temps aliè, pressupostos, publicacions, propostes |
+
+### Clients, projectes i tasques (`work.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `client_accounts` / `client_contacts` | Clients i contactes | `active` \| `inactive`; quota de fitxers pròpia opcional |
+| `projects` | Projecte dins d'una àrea, amb client i societat opcionals | estat intern (`draft`…`archived`) independent de l'estat per al client; `fixed_price` \| `hourly` amb increment de facturació 1/6/15/30 min (check); seguiment publicat (`published_*`) separat de l'esborrany |
+| `budget_revisions` | Pressupost inicial i revisions (import i/o minuts) | numerades per projecte, mai sobreescrites |
+| `project_members` | Membres d'un projecte | |
+| `milestones` | Fites | `shared_with_client` és una publicació (permís i auditoria) |
+| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001) |
+| `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
+| `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
+
+### Planificació i temps (`time.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `planned_blocks` | Blocs planificats d'una persona sobre una tasca | `ends_at > starts_at`; un bloc no és una sessió ni un venciment |
+| `time_entries` | Sessions reals (temporitzador o manuals) | **una sessió oberta per persona** (índex únic parcial), **sense solapaments** (`EXCLUDE USING gist`, migració 0001), sense intervals negatius; `duration_seconds` generat; `needs_review` per a sessions llargues |
+| `idempotency_keys` | Resposta desada per (persona, `Idempotency-Key`) | les ordres amb efectes es poden repetir sense duplicar |
+| `calendar_feeds` | Feed ICS de subscripció (hash del token) | un feed actiu per persona |
+
+### Economia (`finance.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `cost_rates` | Cost intern per hora, general (`user_id` null) o per persona, per períodes | períodes sense solapament (`EXCLUDE`, migració 0004); un canvi obre un període nou, mai recalcula l'històric |
+| `project_hourly_rates` | Preu per hora d'un projecte `hourly`, per períodes | sense solapament (`EXCLUDE`, migració 0013) |
+| `direct_costs` | Costos directes d'un projecte | en la moneda del projecte; retirar = `deleted_at`, fora de les sumes però conservat |
+
+### Portal de client (`portal.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `client_access` / `client_project_access` | Accés d'un usuari de client al seu compte: tots els projectes amb portal o una llista | un compte per usuari; revocar conserva la fila |
+| `project_updates` | Novetats per al client | `draft` → `published` → `withdrawn`; publicat = autor i data (check), text immutable |
+| `deliverables` / `deliverable_versions` | Entregables i versions numerades | versió publicada immutable; arxivar, no esborrar |
+| `files` | Metadades de fitxers (bytes al volum privat amb clau generada) | sha256, mida, `scan_status` (`clean` \| `not_scanned`); mai servits estàticament; els infectats no es guarden |
+| `comments` | Comentaris d'entregables i sol·licituds | audiències `internal` i `client` separades; **append-only** (trigger, migració 0009) |
+| `version_decisions` | Aprovació o petició de canvis del client sobre una versió | append-only (trigger, migració 0016); petició de canvis amb comentari obligatori |
+| `client_requests` / `client_request_tasks` | Preguntes, canvis i incidències del client, i les tasques internes que en surten | `new` → `in_progress` → `resolved` \| `discarded` (descartar amb motiu); el client no veu les tasques |
+| `client_documents` / `client_document_tasks` | Fitxers que porta el client | neixen pendents de revisar; arxivar els treu del portal i els conserva |
+
+### Agents (`agents.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `proposals` / `proposal_edits` | Operacions de `/api/v1` que un agent no pot executar sol (publicar, imports), pendents d'aprovació | estats `pending` → `executing` → `approved` \| `rejected` \| `failed` \| `expired`; rebutjar demana comentari; les edicions prèvies són append-only (trigger, migració 0020) |
+| `agent_threads` / `agent_thread_participants` / `agent_messages` | Converses entre persones i agents, opcionalment sobre un projecte, tasca o sol·licitud | només els participants les veuen; missatges append-only (trigger, migració 0021) amb `seq` global per a la safata dels agents |
+| `oauth_grants` / `oauth_codes` / `oauth_refresh_tokens` | Servidor OAuth mínim per a l'MCP (`MCP_OAUTH=on`) | consentiment per persona i client (CIMD); codis PKCE d'un sol ús; refresh rotatiu per família (un reús revoca el grant) |
+
+### Calendari real (`calendar.ts`)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `calendar_connections` | Connexió de cada persona a Google o CalDAV | una per persona; credencial només xifrada (`CALENDAR_ENCRYPTION_KEY`); estat `ok` \| `syncing` \| `reauth` \| `error` |
+| `calendar_event_links` | Bloc ↔ esdeveniment al calendari «Whitespring» | `published_version` evita l'eco |
+| `calendar_busy` | Intervals ocupats llegits dels calendaris | **cap text**: ni títol ni assistents; `tentative` |
+| `calendar_jobs` | Cua de sincronització sobre PostgreSQL | `SKIP LOCKED`, reintents amb espera; mai bloqueja una acció de l'usuari |
+
+## Restriccions fora de Drizzle
+
+| Migració | Restricció |
+|---|---|
+| 0001 | `time_entries_no_overlap` (`EXCLUDE USING gist`); FK composta de fita amb `SET NULL (milestone_id)` |
+| 0004 | `cost_rates_no_overlap` |
+| 0009 | `comments` append-only |
+| 0013 | `project_hourly_rates_no_overlap` |
+| 0016 | `version_decisions` append-only |
+| 0020 | `proposal_edits` append-only |
+| 0021 | `agent_messages` append-only |
+| 0022 | FK `api_tokens.grant_id` → `oauth_grants` |
+| 0024 | color primari per defecte `#4d5575` |
+
+## Migracions
+
+- `bun run db:generate` genera una migració des de l'esquema; les restriccions que Drizzle no expressa van a una migració `--custom`.
+- El servei one-shot `migrate` les aplica abans d'arrencar l'app. Una arrencada mai esborra, migra destructivament ni re-seedeja dades.
+- Les proves buiden totes les taules i per això mai fan servir `DATABASE_URL` (vegeu `tests/env.ts`).
