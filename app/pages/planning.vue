@@ -12,16 +12,23 @@ const SNAP = 15
 const { weekStart, days, range } = useWeekRange('planning')
 const who = usePersistedRef('planning.who', '')
 const { data: users } = await useFetch('/api/v1/users')
-const { data: blocks, refresh: refreshBlocks } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
+const { data: blocks, refresh: refreshBlocks, error } = await useFetch<Block[]>('/api/v1/planned-blocks', { query: computed(() => ({ ...range.value, userId: who.value || undefined })) })
 interface Load { people: { userId: string, userName: string, days: { date: string, minutes: number }[] }[] }
-const { data: load, refresh: refreshLoad } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
+const { data: load, refresh: refreshLoad, error: loadError } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
 // Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
-const { data: calendarBusy, refresh: refreshBusy } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
+const { data: calendarBusy, refresh: refreshBusy, error: busyError } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
 const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy()])
 const shownLoad = computed(() => load.value?.people.find(p => p.userId === (who.value || me.value?.id)))
 const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date)?.minutes ?? 0
-const hours = (min: number) => (min ? formatDuration(min * 60) : '—')
+// Unknown load (the request failed) is not «nothing planned»: it shows as «?» and the page says why.
+const hours = (min: number) => (loadError.value ? '?' : min ? formatDuration(min * 60) : '—')
 
+// A phone shows one day at a time (see `.plan` in main.css); wider screens show the whole week and ignore this.
+const todayIndex = computed(() => days.value.indexOf(todayInTz(tz.value)))
+const focusDay = ref(Math.max(todayIndex.value, 0))
+watch(weekStart, () => (focusDay.value = Math.max(todayIndex.value, 0)))
+const focusOn = (date: string) => { const i = days.value.indexOf(date); if (i >= 0) focusDay.value = i }
+const weekdayShort = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const toneOf = computed(() => projectTones((blocks.value ?? []).map(b => b.projectId)))
 const placed = computed(() => (blocks.value ?? []).map((b) => {
@@ -48,28 +55,56 @@ const scroller = ref<HTMLElement>()
 const drag = ref<{ id: string, mode: 'move' | 'resize', x: number, y: number, dMin: number, dDay: number, moved: boolean } | null>(null)
 onMounted(() => scroller.value?.scrollTo({ top: 8 * 60 * PX }))
 
+const HOLD_MS = 350
+const hold = ref<{ id: string, timer: ReturnType<typeof setTimeout>, x: number, y: number } | null>(null)
+function cancelHold() {
+  if (hold.value) clearTimeout(hold.value.timer)
+  hold.value = null
+}
 function onDown(ev: PointerEvent, b: { id: string }, mode: 'move' | 'resize') {
   if (ev.button !== 0) return
-  ;(ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId)
-  drag.value = { id: b.id, mode, x: ev.clientX, y: ev.clientY, dMin: 0, dDay: 0, moved: false }
+  const el = ev.currentTarget as HTMLElement
+  const begin = () => {
+    hold.value = null
+    try { el.setPointerCapture(ev.pointerId) }
+    catch { /* the pointer is already gone: nothing to capture */ }
+    drag.value = { id: b.id, mode, x: ev.clientX, y: ev.clientY, dMin: 0, dDay: 0, moved: false }
+  }
+  if (ev.pointerType !== 'touch') return begin()
+  // Touch: the page must stay scrollable with a finger on a block, so the drag starts only after a short hold.
+  cancelHold()
+  hold.value = { id: b.id, timer: setTimeout(begin, HOLD_MS), x: ev.clientX, y: ev.clientY }
 }
+// Once a touch drag has started, the finger moves the block and not the page (needs a non-passive listener).
+const stopScroll = (ev: TouchEvent) => { if (drag.value) ev.preventDefault() }
+onMounted(() => grid.value?.addEventListener('touchmove', stopScroll, { passive: false }))
+onBeforeUnmount(() => { grid.value?.removeEventListener('touchmove', stopScroll); cancelHold() })
 function onMove(ev: PointerEvent) {
+  // Moving before the hold completes means the person is scrolling: let them.
+  if (hold.value && (Math.abs(ev.clientX - hold.value.x) > 8 || Math.abs(ev.clientY - hold.value.y) > 8)) cancelHold()
   const d = drag.value
   if (!d) return
-  const colW = (grid.value?.clientWidth ?? 700) / 7
+  // One column on a phone: a drag there only changes the time.
+  const cols = Number(grid.value ? getComputedStyle(grid.value).getPropertyValue('--plan-cols') : 7) || 7
+  const colW = (grid.value?.clientWidth ?? 700) / cols
   d.dMin = Math.round((ev.clientY - d.y) / PX / SNAP) * SNAP
-  d.dDay = d.mode === 'move' ? Math.round((ev.clientX - d.x) / colW) : 0
+  d.dDay = d.mode === 'move' && cols > 1 ? Math.round((ev.clientX - d.x) / colW) : 0
   if (Math.abs(ev.clientY - d.y) > 3 || Math.abs(ev.clientX - d.x) > 3) d.moved = true
 }
 async function onUp(b: Block & { day: number, start: number, end: number }) {
   const d = drag.value
   drag.value = null
+  // A tap (touch released before the hold) opens the block, like a click.
+  if (!d && hold.value?.id === b.id) { cancelHold(); return openEdit(b) }
+  cancelHold()
   if (!d) return
   if (!d.moved) return openEdit(b)
   // Duration comes from the stored instants, not the height clipped at midnight.
   const dDay = Math.min(Math.max(b.day + d.dDay, 0), 6) - b.day
   await save({ id: b.id, version: b.version }, movedBlock(b, d.mode, d.dMin, dDay, tz.value, SNAP))
 }
+/** Text lines that fit in a block (12 px text, 16.5 px line, 8 px of padding). */
+const lines = (b: { start: number, end: number }) => Math.max(1, Math.floor(((b.end - b.start) * PX - 8) / 16.5))
 const view = (b: { id: string, day: number, start: number, end: number }) => {
   const d = drag.value?.id === b.id ? drag.value : null
   const start = b.start + (d?.mode === 'move' ? d.dMin : 0)
@@ -89,12 +124,13 @@ async function onBlockKey(ev: KeyboardEvent, b: Block & { day: number, start: nu
   if (busy.value) return
   busy.value = true
   try {
-    if (k === 'Delete' || k === 'Backspace') { if (confirm(t('common.confirmDelete'))) await removeBlock(b.id); return }
+    if (k === 'Delete' || k === 'Backspace') { if (await confirmDelete(b.taskTitle)) await removeBlock(b.id); return }
     if (k === 'd') { await copy(b.id, [1]); return }
     const vertical = k === 'ArrowUp' || k === 'ArrowDown'
     const sign = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1
     if (!vertical && (b.day + sign < 0 || b.day + sign > 6)) return
     await save({ id: b.id, version: b.version }, movedBlock(b, vertical && ev.shiftKey ? 'resize' : 'move', vertical ? sign * SNAP : 0, vertical ? 0 : sign, tz.value, SNAP))
+    if (!vertical) focusDay.value = b.day + sign // the day view follows the block
     await nextTick()
     document.querySelector<HTMLElement>(`[data-block="${b.id}"]`)?.focus()
   }
@@ -127,6 +163,7 @@ async function copyFromForm() {
 
 // ---- form (keyboard-accessible alternative)
 const dialog = ref<HTMLDialogElement>()
+const saving = ref(false)
 const form = reactive({ id: '', version: 0, taskId: '', originalTaskId: '', date: '', time: '09:00', duration: 60, note: '' })
 function openNew(date = todayInTz(tz.value), minutes = 9 * 60) {
   Object.assign(form, { id: '', version: 0, taskId: '', originalTaskId: '', date, time: hhmm(minutes), duration: 60, note: '' })
@@ -154,40 +191,61 @@ async function save(target: { id?: string, version?: number }, body: Record<stri
     if (res.hasOverlap) toasts.warning(t('planning.overlap'))
     if ((res as { overlapsBusy?: boolean }).overlapsBusy) toasts.warning(t('planning.busyWarning'))
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    toasts.error(e)
+    await refresh()
+    // `stale` (changed by someone else) and `not_found` (deleted) come from the server; anything else is a failure.
+    const code = errorCode(e)
+    return code === 'stale' || code === 'not_found' ? 'gone' as const : 'failed' as const
+  }
   await refresh()
+  return 'saved' as const
 }
 async function submitForm() {
   const start = fromZoned(form.date, parseHhmm(form.time), tz.value)
   const end = new Date(start.getTime() + form.duration * 60000)
+  // The dialog closes only once the server has accepted the block: on error it stays, with what was typed.
+  saving.value = true
+  const result = await save(form.id ? { id: form.id, version: form.version } : {}, { ...(form.id && form.taskId === form.originalTaskId ? {} : { taskId: form.taskId }), startsAt: start.toISOString(), endsAt: end.toISOString(), note: form.note || null })
+  saving.value = false
+  // A failure (validation, network, server error) leaves the dialog open with what was typed, to fix or retry.
+  if (result === 'failed') return
+  // Saved — or the server said the block changed or is gone: the calendar, just reloaded, is the truth.
   dialog.value?.close()
-  await save(form.id ? { id: form.id, version: form.version } : {}, { ...(form.id && form.taskId === form.originalTaskId ? {} : { taskId: form.taskId }), startsAt: start.toISOString(), endsAt: end.toISOString(), note: form.note || null })
+  if (result === 'gone') return
+  focusOn(form.date)
 }
+const { confirm } = useConfirm()
+const confirmDelete = (title: string | null | undefined) => confirm({ title: t('planning.deleteTitle'), text: title ?? undefined, confirmLabel: t('common.delete'), danger: true })
 async function removeBlock(id: string) {
   try { await $fetch(`/api/v1/planned-blocks/${id}` as string, { method: 'DELETE' }) }
   catch (e) { toasts.error(e) }
   await refresh()
 }
 async function remove() {
-  if (!confirm(t('common.confirmDelete'))) return
+  if (!await confirmDelete(form.id ? placed.value.find(b => b.id === form.id)?.taskTitle : null)) return
   dialog.value?.close()
   await removeBlock(form.id)
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="text-2xl font-semibold mr-auto">{{ t('planning.title') }}</h1>
-      <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
-      <button class="btn btn-primary btn-sm" @click="openNew()">{{ t('planning.newBlock') }}</button>
-    </div>
-    <p class="text-xs opacity-70">{{ t('planning.keyboardHint') }} {{ t('planning.dueUnchanged') }}</p>
+  <div class="flex flex-col gap-6">
+    <PageHeader :title="t('planning.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
+      <template #actions>
+        <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
+        <button class="btn btn-primary btn-sm gap-2" @click="openNew()"><AppIcon name="plus" :size="16" />{{ t('planning.newBlock') }}</button>
+      </template>
+    </PageHeader>
+    <details class="text-sm -mt-2">
+      <summary class="cursor-pointer w-fit inline-flex items-center gap-2 font-medium muted hover:text-base-content"><AppIcon name="help" :size="16" />{{ t('planning.howTo') }}</summary>
+      <p class="mt-2 max-w-3xl">{{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
+    </details>
 
-    <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100 border border-base-300">
-      <summary class="cursor-pointer px-4 py-2 text-sm font-medium">{{ t('planning.teamLoad') }}</summary>
+    <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100">
+      <summary class="cursor-pointer px-5 py-3 text-sm font-semibold">{{ t('planning.teamLoad') }}</summary>
       <div class="overflow-x-auto px-2 pb-2">
-        <table class="table table-xs">
+        <table class="table">
           <caption class="sr-only">{{ t('planning.teamLoad') }}</caption>
           <thead><tr><th scope="col">{{ t('planning.person') }}</th><th v-for="d in days" :key="d" scope="col" class="text-right">{{ dayLabel(d) }}</th><th scope="col" class="text-right">{{ t('planning.week') }}</th></tr></thead>
           <tbody>
@@ -198,46 +256,67 @@ async function remove() {
             </tr>
           </tbody>
         </table>
-        <p class="text-xs opacity-70 px-2">{{ t('planning.loadHelp') }}</p>
+        <p class="text-meta muted px-2">{{ t('planning.loadHelp') }}</p>
       </div>
     </details>
 
-    <div class="card bg-base-100 border border-base-300 overflow-hidden">
-      <div class="overflow-x-auto">
-        <div class="min-w-[720px]">
-          <div class="grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-xs font-medium">
+    <!-- The calendar is drawn from three requests. If the load or the connected calendar's busy time is missing, say it:
+         an empty column must not pass for a free day. -->
+    <div v-if="!error && (busyError || loadError)" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3 flex flex-col gap-2">
+      <LoadError v-if="busyError" compact :text="t('planning.busyFailed')" @retry="refreshBusy()" />
+      <LoadError v-if="loadError" compact :text="t('planning.loadFailed')" @retry="refreshLoad()" />
+    </div>
+    <div v-if="error" class="card bg-base-100"><LoadError @retry="refreshBlocks()" /></div>
+    <div v-else class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay }">
+      <!-- Phone: pick a day; the grid below shows only that one, at full width. -->
+      <div class="md:hidden border-b border-base-300">
+        <div class="grid grid-cols-7" role="group" :aria-label="t('planning.pickDay')">
+          <!-- The accessible name starts with the visible text (weekday and day) and then says the full date and the load. -->
+          <button v-for="(d, i) in days" :key="d" type="button" class="py-2 flex flex-col items-center gap-0.5 text-xs" :class="i === focusDay ? 'bg-base-content text-base-100 font-bold' : ''" :aria-pressed="i === focusDay" :aria-current="i === todayIndex ? 'date' : undefined" @click="focusDay = i">
+            <span>{{ weekdayShort(d) }}</span>
+            <span class="num text-sm font-bold" :class="{ 'underline underline-offset-4 decoration-2': i === todayIndex }">{{ Number(d.slice(8)) }}</span>
+            <span class="size-1.5 rounded-full" :class="loadOf(d) ? 'bg-current' : ''" aria-hidden="true" />
+            <span class="sr-only">{{ formatLongDay(d, locale) }} · {{ t('planning.planned') }}: {{ hours(loadOf(d)) }}</span>
+          </button>
+        </div>
+        <p class="px-4 py-2.5 text-sm border-t border-[var(--line)] flex flex-wrap justify-between gap-x-3"><span class="font-semibold">{{ formatLongDay(days[focusDay]!, locale) }}</span><span class="muted num">{{ t('planning.planned') }}: {{ hours(loadOf(days[focusDay]!)) }}</span></p>
+      </div>
+      <div class="md:overflow-x-auto">
+        <div class="md:min-w-[720px]">
+          <div class="max-md:hidden grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-meta font-medium">
             <div />
-            <div v-for="d in days" :key="d" class="p-2 text-center" :class="{ 'font-extrabold bg-base-content text-base-100': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
+            <div v-for="d in days" :key="d" class="px-2 py-2.5 text-center" :class="{ 'font-bold bg-base-content text-base-100': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
               <div>{{ dayLabel(d) }}</div>
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
           </div>
           <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
-              <div class="relative text-[10px] opacity-70">
+              <div class="relative text-[11px] muted num">
                 <div v-for="h in 24" :key="h" class="absolute right-1" :style="{ top: `${(h - 1) * 60 * PX}px` }">{{ hhmm((h - 1) * 60) }}</div>
               </div>
-              <div ref="grid" class="grid grid-cols-7 relative" @pointermove="onMove">
-                <div v-for="d in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" @click="onGridClick($event, d)" />
+              <div ref="grid" class="grid grid-cols-1 md:grid-cols-7 relative" @pointermove="onMove">
+                <div v-for="(d, i) in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" :class="{ 'max-md:hidden': i !== focusDay }" @click="onGridClick($event, d)" />
                 <!-- Busy time from the connected calendar: drawn under the blocks, not interactive, text says it (not only colour). -->
                 <div
                   v-for="b in busyPlaced" :key="b.key"
-                  class="absolute pointer-events-none rounded-sm busy-hatch text-[10px] font-bold px-1 overflow-hidden"
-                  :style="{ top: `${b.start * PX}px`, height: `${Math.max((b.end - b.start) * PX, 8)}px`, left: `calc(${b.day} * 100% / 7 + 1px)`, width: 'calc(100% / 7 - 2px)' }"
+                  class="absolute pointer-events-none rounded-sm busy-hatch text-[11px] font-bold px-1 overflow-hidden" :class="{ 'max-md:hidden': b.day !== focusDay }"
+                  :style="{ top: `${b.start * PX}px`, height: `${Math.max((b.end - b.start) * PX, 8)}px`, left: `calc((${b.day} - var(--plan-first)) * 100% / var(--plan-cols) + 1px)`, width: 'calc(100% / var(--plan-cols) - 2px)' }"
                 >
                   <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
                 </div>
                 <button
                   v-for="b in placed" :key="b.id" :data-block="b.id" type="button" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter"
-                  class="absolute flex flex-col items-stretch justify-start rounded-sm text-left text-xs leading-snug px-1.5 py-1 overflow-hidden touch-none cursor-grab"
-                  :class="[toneOf(b.projectId), { 'outline-3 outline-dashed outline-[var(--focus)]': b.overlap, 'opacity-70': drag?.id === b.id }]"
-                  :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc(${view(b).day} * 100% / 7 + 2px)`, width: 'calc(100% / 7 - 6px)' }"
-                  @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @keydown="onBlockKey($event, b)"
+                  class="absolute flex flex-col items-stretch justify-start rounded-md text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none cursor-grab"
+                  :class="[toneOf(b.projectId), lines(b) > 1 ? 'py-1' : 'py-0', { 'outline-3 outline-dashed outline-[var(--focus)]': b.overlap, 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay }]"
+                  :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc((${view(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 2px)`, width: 'calc(100% / var(--plan-cols) - 6px)' }"
+                  @pointerdown="onDown($event, b, 'move')" @pointerup="onUp(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @keydown="onBlockKey($event, b)"
                 >
-                  <div class="font-semibold truncate" :class="{ 'italic opacity-85': !b.taskTitle }">{{ b.taskTitle ?? t('common.hidden') }}</div>
-                  <div class="truncate opacity-85">{{ b.projectName }}</div>
-                  <span v-if="!(b.end - b.start >= 75 || b.overlap)" class="sr-only">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
-                  <div v-if="b.end - b.start >= 75 || b.overlap" class="opacity-85">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
+                  <!-- What fits by height: title; then the project; from four lines, two of title and the time. -->
+                  <div class="font-semibold" :class="[lines(b) >= 3 ? 'line-clamp-2' : 'truncate', { 'italic opacity-85': !b.taskTitle }]">{{ b.taskTitle ?? t('common.hidden') }}</div>
+                  <div v-if="lines(b) >= 2" class="truncate opacity-85">{{ b.projectName }}</div>
+                  <span v-if="!(lines(b) >= 4 || b.overlap)" class="sr-only">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
+                  <div v-if="lines(b) >= 4 || b.overlap" class="opacity-85 truncate">{{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }} <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
                   <span class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
               </div>
@@ -248,17 +327,17 @@ async function remove() {
     </div>
 
     <dialog ref="dialog" class="modal" :aria-label="form.id ? t('planning.editBlock') : t('planning.newBlock')">
-      <form class="modal-box flex flex-col gap-2" @submit.prevent="submitForm">
-        <h2 class="font-semibold">{{ form.id ? t('planning.editBlock') : t('planning.newBlock') }}</h2>
-        <label class="form-control"><span class="label text-sm">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="form-control"><span class="label text-sm">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
+      <form class="modal-box flex flex-col gap-4" @submit.prevent="submitForm">
+        <h2 class="section-title">{{ form.id ? t('planning.editBlock') : t('planning.newBlock') }}</h2>
+        <label class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
+        <div class="grid grid-cols-3 gap-3">
+          <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
         </div>
-        <label class="form-control"><span class="label text-sm">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
         <div v-if="form.id" class="flex items-end gap-2 border-t border-base-300 pt-2">
-          <label class="form-control flex-1"><span class="label text-sm">{{ t('planning.copyTo') }}</span>
+          <label class="form-control flex-1"><span class="label">{{ t('planning.copyTo') }}</span>
             <select v-model="copyPreset" class="select select-sm w-full">
               <option value="1">{{ t('planning.copyTomorrow') }}</option>
               <option value="7">{{ t('planning.copyNextWeek') }}</option>
@@ -271,7 +350,7 @@ async function remove() {
         <div class="modal-action">
           <button v-if="form.id" type="button" class="btn btn-ghost btn-sm mr-auto" @click="remove">{{ t('common.delete') }}</button>
           <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary btn-sm">{{ t('common.save') }}</button>
+          <button class="btn btn-primary btn-sm" :disabled="saving">{{ t('common.save') }}</button>
         </div>
       </form>
       <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>

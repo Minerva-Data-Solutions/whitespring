@@ -19,14 +19,14 @@ async function remove(id: string) {
 </script>
 
 <template>
-  <section class="card bg-base-100 border border-base-300" aria-labelledby="h-links">
-    <div class="card-body p-4">
-      <h2 id="h-links" class="card-title text-base">{{ t('projects.links') }}</h2>
+  <section class="card bg-base-100" aria-labelledby="h-links">
+    <div class="card-body">
+      <h2 id="h-links" class="card-title">{{ t('projects.links') }}</h2>
       <ul>
         <li v-for="l in links" :key="l.id" class="py-1 flex items-center gap-2">
           <span class="badge badge-sm">{{ l.provider }}</span>
           <a :href="l.url" target="_blank" rel="noopener noreferrer" class="link truncate flex-1">{{ l.label || l.url }}</a>
-          <button class="btn btn-ghost btn-xs" @click="remove(l.id)">{{ t('common.remove') }}</button>
+          <button class="btn btn-ghost btn-sm" @click="remove(l.id)">{{ t('common.remove') }}</button>
         </li>
       </ul>
       <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="add">

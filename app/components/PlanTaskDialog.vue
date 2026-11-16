@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // "Plan" from a task row, Today or the palette: a block in two steps (choose, confirm). The block belongs to a person
 // (me by default); due dates and time entries never change.
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const tz = useTz()
 const me = useMe()
 const toasts = useToasts()
@@ -33,7 +33,7 @@ async function submit() {
       taskId: form.taskId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + form.duration * 60000).toISOString(),
       note: form.note || null, ...(form.userId ? { userId: form.userId } : {}),
     } })
-    toasts.success(t('planning.plannedAt', { date: form.date, time: form.time }))
+    toasts.success(t('planning.plannedAt', { date: formatDay(form.date, locale.value, todayInTz(tz.value), false), time: form.time }))
     if (res.hasOverlap) toasts.warning(t('planning.overlap'))
     if (res.overlapsBusy) toasts.warning(t('planning.busyWarning'))
     target.value = null
@@ -46,23 +46,23 @@ async function submit() {
 
 <template>
   <dialog ref="dialog" class="modal" :aria-label="t('planning.planTask')" @close="target = null">
-    <form v-if="target" class="modal-box flex flex-col gap-2" @submit.prevent="submit">
-      <h2 class="font-semibold">{{ t('planning.planTask') }}<span v-if="form.title" class="font-normal">: {{ form.title }}</span></h2>
-      <label v-if="!target.taskId" class="form-control"><span class="label text-sm">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" required /></label>
+    <form v-if="target" class="modal-box flex flex-col gap-4" @submit.prevent="submit">
+      <h2 class="section-title">{{ t('planning.planTask') }}<span v-if="form.title" class="font-normal">: {{ form.title }}</span></h2>
+      <label v-if="!target.taskId" class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" required /></label>
       <label v-if="users.length > 1" class="form-control">
-        <span class="label text-sm">{{ t('planning.whose') }}</span>
+        <span class="label">{{ t('planning.whose') }}</span>
         <select v-model="form.userId" class="select select-sm w-full">
           <option value="">{{ me?.name }}</option>
           <option v-for="u in users.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
         </select>
       </label>
-      <div class="grid grid-cols-3 gap-2">
-        <label class="form-control"><span class="label text-sm">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
+      <div class="grid grid-cols-3 gap-3">
+        <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
       </div>
-      <label class="form-control"><span class="label text-sm">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
-      <p class="text-xs opacity-70">{{ t('planning.dueUnchanged') }}</p>
+      <label class="form-control"><span class="label">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
+      <p class="text-meta muted">{{ t('planning.dueUnchanged') }}</p>
       <div class="modal-action">
         <button type="button" class="btn btn-sm" @click="target = null">{{ t('common.cancel') }}</button>
         <button class="btn btn-primary btn-sm" :disabled="busy">{{ t('planning.planIt') }}</button>

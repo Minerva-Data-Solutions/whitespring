@@ -7,8 +7,8 @@ useHead({ title: () => data.value?.title ?? t('proposals.title') })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <NuxtLink to="/proposals" class="link text-sm">← {{ t('proposals.title') }}</NuxtLink>
+  <div class="flex flex-col gap-6">
+    <NuxtLink to="/proposals" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('proposals.title') }}</NuxtLink>
     <ProposalDetail :id="id" />
   </div>
 </template>

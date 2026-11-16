@@ -115,16 +115,16 @@ watch(active, () => nextTick(() => document.getElementById(`palette-${items.valu
       >
       <ul id="palette-list" role="listbox" class="max-h-[50vh] overflow-y-auto p-2">
         <template v-for="(it, i) in items" :key="it.id">
-          <li v-if="i === 0 || items[i - 1]!.group !== it.group" role="presentation" class="px-2 pt-2 pb-1 text-xs opacity-70">{{ it.group }}</li>
+          <li v-if="i === 0 || items[i - 1]!.group !== it.group" role="presentation" class="px-2 pt-2 pb-1 text-meta muted">{{ it.group }}</li>
           <li :id="`palette-${it.id}`" role="option" :aria-selected="i === active" class="px-2 py-2 rounded-box flex items-center gap-2 cursor-pointer" :class="{ 'bg-base-200': i === active }" @mouseenter="active = i" @click="it.run()">
             <span class="flex-1 truncate">{{ it.label }}</span>
-            <span v-if="it.hint" class="text-xs opacity-70 truncate max-w-[40%]">{{ it.hint }}</span>
+            <span v-if="it.hint" class="text-meta muted truncate max-w-[40%]">{{ it.hint }}</span>
           </li>
         </template>
-        <li v-if="!items.length && !(mode === 'newTask' && pickedProject)" class="px-2 py-3 text-sm opacity-70">{{ q.trim().length < 2 ? t('palette.typeMore') : t('palette.noResults') }}</li>
-        <li v-if="mode === 'newTask' && pickedProject" class="px-2 py-3 text-sm opacity-70">{{ t('palette.enterToCreate') }}</li>
+        <li v-if="!items.length && !(mode === 'newTask' && pickedProject)" class="px-2 py-3 text-sm muted">{{ q.trim().length < 2 ? t('palette.typeMore') : t('palette.noResults') }}</li>
+        <li v-if="mode === 'newTask' && pickedProject" class="px-2 py-3 text-sm muted">{{ t('palette.enterToCreate') }}</li>
       </ul>
-      <p class="px-3 py-2 text-xs opacity-70 border-t border-base-300">{{ t('palette.footer') }}</p>
+      <p class="px-3 py-2 text-meta muted border-t border-base-300">{{ t('palette.footer') }}</p>
     </div>
     <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
   </dialog>

@@ -7,10 +7,10 @@ const running = computed(() => timer.state.value?.current?.taskId === props.task
 
 <template>
   <button
-    class="btn btn-xs" :class="running ? 'btn-primary' : 'btn-ghost'"
-    :aria-label="`${running ? t('timer.pause') : t('timer.start')}: ${label ?? ''}`"
+    type="button" class="btn btn-sm btn-circle shrink-0" :class="running ? 'btn-primary' : ''"
+    :aria-label="`${running ? t('timer.pause') : t('timer.start')}: ${label ?? ''}`" :title="running ? t('timer.pause') : t('timer.start')"
     @click="running ? timer.stop() : timer.start(taskId)"
   >
-    {{ running ? '⏸' : '▶' }}
+    <AppIcon :name="running ? 'pause' : 'play'" :size="14" />
   </button>
 </template>

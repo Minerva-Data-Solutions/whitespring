@@ -4,9 +4,8 @@ useHead({ title: t('requests.title') })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <h1 class="text-2xl font-semibold">{{ t('requests.title') }}</h1>
-    <p class="text-sm opacity-70">{{ t('requests.inboxHelp') }}</p>
+  <div class="flex flex-col gap-6">
+    <PageHeader :title="t('requests.title')" :subtitle="t('requests.inboxHelp')" />
     <RequestList />
   </div>
 </template>

@@ -2,6 +2,18 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## Revisió d'UI/UX — brutalisme suau (no publicada, 2026-11-16)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Tema «brutalisme suau», carcassa, capçaleres de pàgina, estats buits i d'error, dates i imports en format humà, diàleg de confirmació propi, taules i formularis adaptats al mòbil, vista d'un dia a Planificació (375 px) | `bun run typecheck` net. `bun run build && bun run test:e2e`: **237/237** al build final. Matriu A19 amb axe: 53 vistes (s'hi afegeix el diàleg de confirmació) × escriptori i 375 px × clar i fosc, zero violacions serious/critical i sense desplaçament horitzontal; recorreguts només amb teclat a escriptori i mòbil. Una passada intermèdia va donar 204/221 i va caçar dues regressions d'aquesta mateixa feina al mòbil (capçalera del portal 24 px massa ampla; nom accessible del selector de dia sense el text visible), corregides abans de la passada final | Complert |
+| Condicions desfavorables: una consulta que falla s'explica i es pot reintentar (mai «no hi ha res», «0 h» ni «no trobat»); els formularis i diàlegs conserven el que s'ha escrit si el desament falla; un canvi rebutjat no té conseqüències i el control torna al valor real; amb el dit, un bloc de Planificació només es mou si es manté premut | `e2e/resilience.spec.ts` (12 proves, dins dels 237), amb fallades simulades a la xarxa: llista amb 500 i reintent; totals de Temps fallits sense «0 h 00 min»; avisos d'ocupació i càrrega a Planificació; diàleg de bloc nou (POST) i d'edició (PATCH) oberts amb el text escrit; formulari del projecte que conserva el text després d'un PATCH fallit i d'una recàrrega per una altra targeta, i desa al reintent; canvi d'estat rebutjat sense oferir aturar el temporitzador; conversa amb missatges fallits; filtre «per revisar» buit; projecte que no carrega ≠ «no trobat»; canvi d'estat lent amb `aria-busy`; gestos tàctils reals a 375 px (lliscar desplaça el calendari i no mou el bloc, mantenir premut i arrossegar el mou i persisteix després de recarregar, un toc l'obre) | Complert |
+| `GET /api/v1/projects/{id}/summary` retorna `tasks.open` i `tasks.blocked` (la pàgina del projecte no compta res) | `tests/planning.test.ts` («counts open and blocked tasks on the server») i `tests/contracts.test.ts` (l'esquema `HoursSummary` inclou `tasks`). `bun run test`: 288/288 | Complert |
+| Cap `confirm()`/`prompt()` del navegador; cap data ISO ni import cru a les pantalles | Cerca al codi (`grep -rn "confirm(\|prompt(" app` només troba `useConfirm`); revisió visual de 24 captures (escriptori, fosc, mòbil) | Complert |
+| Revisió externa amb el `nasty-judge` (Codex, només lectura, diff + captures) | Cinc rondes: 6,9 → 7,9 → 8,5 → 8,8 → **9,0** (UI 9,0 · UX 9,0, «cap P0/P1; ho publicaria»). Notes i troballes al tiquet [ui-ux 01](../product/plans/ui-ux/decisions/01-estil-visual.md). Els tres P2 de l'última ronda es van corregir després i estan coberts per proves, però no s'han tornat a puntuar | 9,0/10 |
+
+A19 es manté «Complert» amb l'evidència d'aquesta passada.
+
 ## v0.8.2 — connexions sortints protegides (publicada 2026-11-16)
 
 | Canvi | Prova | Resultat |

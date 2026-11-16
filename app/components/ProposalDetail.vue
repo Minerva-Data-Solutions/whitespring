@@ -14,12 +14,11 @@ interface Detail {
 }
 const { t, te } = useI18n()
 const toasts = useToasts()
-const tz = useTz()
 const props = withDefaults(defineProps<{ id: string, headingLevel?: 1 | 2 | 3 }>(), { headingLevel: 1 })
 const emit = defineEmits<{ changed: [status: string] }>()
 const id = props.id
 const { data: p, error, refresh } = await useFetch<Detail>(`/api/v1/proposals/${id}`, { key: `proposal-${id}` })
-const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
+const { when } = useFormat()
 const opLabel = (s: Step) => (te(`proposals.op.${s.operation}`) ? t(`proposals.op.${s.operation}`) : s.summary)
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 const bodyEntries = (s: Step) => (s.body && typeof s.body === 'object' && !Array.isArray(s.body) ? Object.entries(s.body as Record<string, unknown>) : s.body === null ? [] : [['body', s.body]] as [string, unknown][])
@@ -79,7 +78,7 @@ async function reject() {
     <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
     <template v-else-if="p">
       <div class="flex flex-wrap items-center gap-2">
-        <component :is="`h${headingLevel}`" class="font-semibold mr-auto" :class="headingLevel === 1 ? 'text-2xl' : 'text-lg'">{{ p.title }}</component>
+        <component :is="`h${headingLevel}`" class="mr-auto" :class="headingLevel === 1 ? 'page-title' : 'section-title'">{{ p.title }}</component>
         <ProposalStatus :status="p.status" />
       </div>
       <p class="text-sm opacity-80">
@@ -90,9 +89,9 @@ async function reject() {
         <template v-if="p.status === 'pending'"> · {{ t('proposals.expires') }} {{ when(p.expiresAt) }}</template>
       </p>
 
-      <section class="card bg-base-100 border border-base-300" :aria-labelledby="`h-reason-${id}`">
-        <div class="card-body p-4 gap-1">
-          <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-reason-${id}`" class="font-semibold">{{ t('proposals.reason') }}</component>
+      <section class="card bg-base-100" :aria-labelledby="`h-reason-${id}`">
+        <div class="card-body gap-1">
+          <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-reason-${id}`" class="section-title">{{ t('proposals.reason') }}</component>
           <p class="whitespace-pre-line text-sm">{{ p.reason }}</p>
         </div>
       </section>
@@ -104,14 +103,14 @@ async function reject() {
         </span>
       </div>
 
-      <section :aria-labelledby="`h-ops-${id}`" class="flex flex-col gap-3">
-        <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-ops-${id}`" class="font-semibold">{{ t('proposals.operations') }}</component>
-        <p class="text-xs opacity-70">{{ t('proposals.operationsHelp') }}</p>
-        <ol class="flex flex-col gap-3">
-          <li v-for="s in p.operations" :key="s.step" class="card bg-base-100 border border-base-300">
-            <div class="card-body p-4 gap-2">
+      <section :aria-labelledby="`h-ops-${id}`" class="flex flex-col gap-4">
+        <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-ops-${id}`" class="section-title">{{ t('proposals.operations') }}</component>
+        <p class="text-meta muted">{{ t('proposals.operationsHelp') }}</p>
+        <ol class="flex flex-col gap-4">
+          <li v-for="s in p.operations" :key="s.step" class="card bg-base-100">
+            <div class="card-body gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <component :is="`h${Math.min(headingLevel + 2, 6)}`" class="font-medium mr-auto">{{ s.step + 1 }}. {{ opLabel(s) }}</component>
+                <component :is="`h${Math.min(headingLevel + 2, 6)}`" class="font-bold mr-auto">{{ s.step + 1 }}. {{ opLabel(s) }}</component>
                 <span v-if="s.outward" class="badge badge-sm badge-outline">{{ t('proposals.outward') }}</span>
                 <span v-if="s.result" class="badge badge-sm" :class="{ 'badge-success': s.result.status === 'done', 'badge-error': s.result.status === 'failed', 'badge-ghost': s.result.status === 'skipped' }">
                   {{ t(`proposals.result.${s.result.status}`) }}<template v-if="s.result.status === 'failed'">: {{ te(`errors.${s.result.code}`) ? t(`errors.${s.result.code}`) : s.result.code }}</template>
@@ -120,14 +119,14 @@ async function reject() {
               <p class="text-xs font-mono opacity-70 break-all">{{ s.method }} /api/v1{{ s.path }}</p>
               <dl class="grid sm:grid-cols-[10rem_1fr] gap-x-3 gap-y-1 text-sm">
                 <template v-for="(v, k) in { ...(s.params ?? {}), ...(s.query ?? {}) }" :key="`p-${k}`">
-                  <dt class="font-mono text-xs opacity-70">{{ k }}</dt><dd class="font-mono text-xs break-all">{{ show(v) }}</dd>
+                  <dt class="font-mono text-meta muted">{{ k }}</dt><dd class="font-mono text-xs break-all">{{ show(v) }}</dd>
                 </template>
                 <template v-for="[k, v] in bodyEntries(s)" :key="`b-${k}`">
-                  <dt class="font-mono text-xs opacity-70"><label v-if="p.canApprove && s.editable.includes(k)" :for="`f-${id}-${s.step}-${k}`">{{ k }}</label><template v-else>{{ k }}</template></dt>
+                  <dt class="font-mono text-meta muted"><label v-if="p.canApprove && s.editable.includes(k)" :for="`f-${id}-${s.step}-${k}`">{{ k }}</label><template v-else>{{ k }}</template></dt>
                   <dd>
                     <template v-if="p.canApprove && s.editable.includes(k)">
                       <textarea :id="`f-${id}-${s.step}-${k}`" v-model="drafts[`${s.step}.${k}`]" rows="3" maxlength="20000" class="textarea textarea-sm w-full" :aria-describedby="`fh-${id}-${s.step}-${k}`" />
-                      <span :id="`fh-${id}-${s.step}-${k}`" class="text-xs opacity-70">{{ t('proposals.editable') }}</span>
+                      <span :id="`fh-${id}-${s.step}-${k}`" class="text-meta muted">{{ t('proposals.editable') }}</span>
                     </template>
                     <p v-else class="whitespace-pre-line break-words">{{ show(v) }}</p>
                   </dd>
@@ -138,28 +137,28 @@ async function reject() {
         </ol>
       </section>
 
-      <section v-if="p.edits.length" class="card bg-base-100 border border-base-300" :aria-labelledby="`h-edits-${id}`">
-        <div class="card-body p-4 gap-2">
-          <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-edits-${id}`" class="font-semibold">{{ t('proposals.edits') }}</component>
+      <section v-if="p.edits.length" class="card bg-base-100" :aria-labelledby="`h-edits-${id}`">
+        <div class="card-body gap-2">
+          <component :is="`h${Math.min(headingLevel + 1, 6)}`" :id="`h-edits-${id}`" class="section-title">{{ t('proposals.edits') }}</component>
           <ul class="flex flex-col gap-2 text-sm">
             <li v-for="(e, i) in p.edits" :key="i">
               <span class="font-medium">{{ t('proposals.editBy', { name: e.editedByName, field: e.field, step: e.step + 1 }) }}</span>
-              <span class="text-xs opacity-70"> · {{ when(e.createdAt) }}</span>
+              <span class="text-meta muted"> · {{ when(e.createdAt) }}</span>
             </li>
           </ul>
         </div>
       </section>
 
       <div v-if="p.status === 'pending'" class="flex flex-col gap-2">
-        <p v-if="!p.canApprove" class="text-sm opacity-70">{{ t('proposals.cannotApprove') }}</p>
+        <p v-if="!p.canApprove" class="text-sm muted">{{ t('proposals.cannotApprove') }}</p>
         <div v-else class="flex flex-wrap gap-2">
           <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="approve">{{ t('proposals.approve') }}</button>
           <button v-if="changed.length" type="button" class="btn btn-sm" :disabled="busy" @click="onSave">{{ t('proposals.saveEdits') }}</button>
           <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="rejecting" :disabled="busy" @click="rejecting = !rejecting">{{ t('proposals.reject') }}</button>
         </div>
-        <form v-if="rejecting" class="card bg-base-100 border border-base-300" @submit.prevent="reject">
-          <div class="card-body p-4 gap-2">
-            <label class="form-control"><span class="label text-sm">{{ t('proposals.rejectComment') }}</span>
+        <form v-if="rejecting" class="card bg-base-100" @submit.prevent="reject">
+          <div class="card-body gap-2">
+            <label class="form-control"><span class="label">{{ t('proposals.rejectComment') }}</span>
               <textarea v-model="comment" required maxlength="2000" rows="2" class="textarea textarea-sm w-full" />
             </label>
             <div><button class="btn btn-sm" :disabled="busy">{{ t('proposals.confirmReject') }}</button></div>

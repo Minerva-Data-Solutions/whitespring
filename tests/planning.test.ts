@@ -96,6 +96,15 @@ describe('hours summary (A10 hours, B25–B27)', () => {
     await updateProject(admin, p.id, cur.version, { estimatedRemainingMinutes: 120 })
     expect((await projectHoursSummary(ana, p.id)).forecastSeconds).toBe(3 * 3600)
   })
+
+  it('counts open and blocked tasks on the server (the page only shows them)', async () => {
+    const { admin, ana, p } = await setup()
+    const before = (await projectHoursSummary(ana, p.id)).tasks
+    await createTask(admin, p.id, { title: 'Waiting on client', status: 'blocked' })
+    await createTask(admin, p.id, { title: 'Shipped', status: 'done' })
+    await createTask(admin, p.id, { title: 'Dropped', status: 'cancelled' })
+    expect((await projectHoursSummary(ana, p.id)).tasks).toEqual({ open: before.open + 1, blocked: before.blocked + 1 })
+  })
 })
 
 describe('today (B38)', () => {

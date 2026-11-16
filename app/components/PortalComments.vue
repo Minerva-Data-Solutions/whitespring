@@ -2,6 +2,7 @@
 // Client thread of a deliverable in the portal. Bodies arrive as server-rendered, sanitised HTML.
 const props = defineProps<{ deliverableId: string, readOnly?: boolean }>()
 const { t } = useI18n()
+const { day } = useFormat()
 const toasts = useToasts()
 const { data: list, refresh } = await useFetch(() => `/api/v1/portal/deliverables/${props.deliverableId}/comments`, { default: () => [] })
 const body = ref('')
@@ -21,7 +22,7 @@ async function send() {
       <li v-for="c in list" :key="c.id" class="text-sm">
         <span class="font-medium">{{ c.authorName }}</span>
         <span v-if="c.fromTeam" class="badge badge-xs badge-primary ml-1">{{ t('comments.team') }}</span>
-        <span class="text-xs opacity-70 ml-1">{{ String(c.createdAt).slice(0, 10) }}</span>
+        <span class="text-meta muted ml-1">{{ day(c.createdAt) }}</span>
         <!-- Rendered and sanitised on the server (services/markdown.ts). -->
         <div class="[&_a]:link" v-html="c.bodyHtml" />
       </li>

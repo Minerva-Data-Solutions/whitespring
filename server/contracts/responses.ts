@@ -57,6 +57,7 @@ export const HoursSummary = z.object({
   budgetMinutes: n(z.number().int()), initialBudgetMinutes: n(z.number().int()), consumption: n(z.number()).meta({ description: 'Fraction of the budget consumed (0.5 = 50 %); null without a budget' }),
   deviationSeconds: n(z.number().int()), initialDeviationSeconds: n(z.number().int()), revisions: z.number().int(),
   estimatedRemainingMinutes: n(z.number().int()), forecastSeconds: n(z.number().int()),
+  tasks: z.object({ open: z.number().int(), blocked: z.number().int() }).meta({ description: 'Open work: tasks that are not done or cancelled, and how many of those are blocked' }),
 }).meta({ id: 'HoursSummary' })
 
 export const Task = z.object({

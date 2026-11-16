@@ -41,8 +41,7 @@ const withdraw = (v: Version) => act(() => $fetch<unknown>(`/api/v1/deliverable-
 const archive = (d: Deliverable) => act(() => $fetch<unknown>(`/api/v1/deliverables/${d.id}` as string, { method: 'PATCH', body: { archived: !d.archivedAt } }))
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 const badge = { draft: 'badge-ghost', published: 'badge-primary', withdrawn: 'badge-outline' } as const
-const tz = useTz()
-const day = (iso: string) => toZoned(iso, tz.value).date
+const { day } = useFormat()
 const history = reactive<Record<string, DecisionRow[]>>({})
 async function loadHistory(d: Deliverable, e: Event) {
   if (!(e.target as HTMLDetailsElement).open) return
@@ -53,15 +52,15 @@ async function loadHistory(d: Deliverable, e: Event) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <p v-if="!portalEnabled" class="text-sm opacity-70">{{ t('deliverables.portalOff') }}</p>
-    <section v-for="d in list" :key="d.id" class="card bg-base-100 border border-base-300" :class="{ 'opacity-70': d.archivedAt }">
-      <div class="card-body p-4 gap-3">
+    <p v-if="!portalEnabled" class="text-sm muted">{{ t('deliverables.portalOff') }}</p>
+    <section v-for="d in list" :key="d.id" class="card bg-base-100" :class="{ 'opacity-70': d.archivedAt }">
+      <div class="card-body gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="card-title text-base mr-auto">{{ d.title }}</h2>
+          <h2 class="card-title mr-auto">{{ d.title }}</h2>
           <span v-if="d.archivedAt" class="badge badge-sm">{{ t('deliverables.archived') }}</span>
-          <button class="btn btn-ghost btn-xs" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
+          <button class="btn btn-ghost btn-sm" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
         </div>
-        <p v-if="d.description" class="text-sm opacity-70 whitespace-pre-line">{{ d.description }}</p>
+        <p v-if="d.description" class="text-sm muted whitespace-pre-line">{{ d.description }}</p>
         <ul class="flex flex-col gap-2">
           <li v-for="v in d.versions" :key="v.id" class="flex flex-wrap items-center gap-2 text-sm">
             <span class="font-mono">v{{ v.number }}</span>
@@ -70,11 +69,11 @@ async function loadHistory(d: Deliverable, e: Event) {
               {{ t(`decision.state.${v.decision.state}`) }}<span v-if="v.decision.decidedByName" class="sr-only"> · {{ t('decision.by', { name: v.decision.decidedByName, date: day(v.decision.decidedAt!) }) }}</span>
             </span>
             <a v-if="v.file" :href="`/api/v1/files/${v.file.id}`" class="link">{{ v.file.name }}</a>
-            <span v-if="v.file" class="opacity-70">{{ kb(v.file.size) }}</span>
+            <span v-if="v.file" class="muted">{{ kb(v.file.size) }}</span>
             <span class="opacity-70 flex-1 min-w-0 truncate">{{ v.note }}</span>
-            <span class="text-xs opacity-70">{{ v.authorName }} · {{ String(v.createdAt).slice(0, 10) }}</span>
-            <button v-if="canPublish && v.status === 'draft'" class="btn btn-primary btn-xs" @click="publish(v)">{{ t('portalCard.publish') }}</button>
-            <button v-if="canPublish && v.status === 'published'" class="btn btn-ghost btn-xs" @click="withdraw(v)">{{ t('updates.withdraw') }}</button>
+            <span class="text-meta muted">{{ v.authorName }} · {{ day(v.createdAt) }}</span>
+            <button v-if="canPublish && v.status === 'draft'" class="btn btn-primary btn-sm" @click="publish(v)">{{ t('portalCard.publish') }}</button>
+            <button v-if="canPublish && v.status === 'published'" class="btn btn-ghost btn-sm" @click="withdraw(v)">{{ t('updates.withdraw') }}</button>
           </li>
         </ul>
         <details v-if="d.versions.some(v => v.decision && v.decision.state !== 'pending')" class="text-sm" @toggle="loadHistory(d, $event)">
@@ -91,19 +90,19 @@ async function loadHistory(d: Deliverable, e: Event) {
           <DeliverableComments :deliverable-id="d.id" :can-publish="canPublish" />
         </details>
         <form v-if="!d.archivedAt" class="flex flex-wrap gap-2 items-end border-t border-base-300 pt-3" @submit.prevent="upload(d, $event)">
-          <label class="form-control"><span class="label text-sm">{{ t('deliverables.file') }}</span><input name="file" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.zip,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv"></label>
-          <label class="form-control flex-1 min-w-48"><span class="label text-sm">{{ t('deliverables.note') }} ({{ t('common.optional') }})</span><input v-model="notes[d.id]" name="note" maxlength="5000" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('deliverables.file') }}</span><input name="file" type="file" class="file-input file-input-sm" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.zip,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv"></label>
+          <label class="form-control flex-1 min-w-48"><span class="label">{{ t('deliverables.note') }} ({{ t('common.optional') }})</span><input v-model="notes[d.id]" name="note" maxlength="5000" class="input input-sm w-full"></label>
           <button class="btn btn-sm" :disabled="uploading === d.id">{{ uploading === d.id ? t('deliverables.uploading') : t('deliverables.newVersion') }}</button>
         </form>
       </div>
     </section>
-    <p v-if="!list.length" class="text-sm opacity-70">{{ t('deliverables.empty') }}</p>
-    <form class="card bg-base-100 border border-base-300" @submit.prevent="create">
-      <div class="card-body p-4 gap-2">
-        <h2 class="card-title text-base">{{ t('deliverables.new') }}</h2>
+    <p v-if="!list.length" class="text-sm muted">{{ t('deliverables.empty') }}</p>
+    <form class="card bg-base-100" @submit.prevent="create">
+      <div class="card-body gap-2">
+        <h2 class="card-title">{{ t('deliverables.new') }}</h2>
         <input v-model="fresh.title" required maxlength="200" class="input input-sm" :placeholder="t('updates.title')" :aria-label="t('updates.title')">
         <textarea v-model="fresh.description" rows="2" maxlength="5000" class="textarea textarea-sm" :placeholder="t('deliverables.description')" :aria-label="t('deliverables.description')" />
-        <p class="text-xs opacity-70">{{ t('deliverables.help') }}</p>
+        <p class="text-meta muted">{{ t('deliverables.help') }}</p>
         <div><button class="btn btn-sm">{{ t('common.create') }}</button></div>
       </div>
     </form>

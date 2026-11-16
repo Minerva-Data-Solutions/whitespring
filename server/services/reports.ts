@@ -9,12 +9,16 @@ export async function projectHoursSummary(actor: Actor, projectId: string) {
   const db = getDb()
   const project = await requireVisibleProject(actor, projectId)
   const onProject = sql`${timeEntries.taskId} in (select ${tasks.id} from ${tasks} where ${tasks.projectId} = ${projectId})`
-  const [[closed], [open], revs] = await Promise.all([
+  const [[closed], [open], revs, [work]] = await Promise.all([
     db.select({ s: sql<number>`coalesce(sum(${timeEntries.durationSeconds}), 0)::int` }).from(timeEntries).where(and(onProject, isNotNull(timeEntries.endedAt))),
     db.select({ s: sql<number>`coalesce(sum(extract(epoch from now() - ${timeEntries.startedAt})), 0)::int`, n: sql<number>`count(*)::int` })
       .from(timeEntries).where(and(onProject, isNull(timeEntries.endedAt))),
     db.select({ revision: budgetRevisions.revision, budgetMinutes: budgetRevisions.budgetMinutes }).from(budgetRevisions)
       .where(eq(budgetRevisions.projectId, projectId)).orderBy(desc(budgetRevisions.revision)),
+    db.select({
+      open: sql<number>`count(*) filter (where ${tasks.status} not in ('done', 'cancelled'))::int`,
+      blocked: sql<number>`count(*) filter (where ${tasks.status} = 'blocked')::int`,
+    }).from(tasks).where(eq(tasks.projectId, projectId)),
   ])
   const closedSeconds = closed!.s
   const budgetMinutes = revs[0]?.budgetMinutes ?? null
@@ -32,5 +36,7 @@ export async function projectHoursSummary(actor: Actor, projectId: string) {
     revisions: revs.length,
     estimatedRemainingMinutes: remaining,
     forecastSeconds: remaining == null ? null : closedSeconds + remaining * 60,
+    /** Open work in the project: tasks not done or cancelled, and how many of those are blocked. */
+    tasks: { open: work!.open, blocked: work!.blocked },
   }
 }

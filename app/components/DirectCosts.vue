@@ -4,6 +4,7 @@ interface Cost { id: string, description: string, amount: string, currency: stri
 
 const props = defineProps<{ projectId: string, currency: string }>()
 const { t } = useI18n()
+const { day, money } = useFormat()
 const toasts = useToasts()
 const { data: costs, refresh } = await useFetch<Cost[]>(() => `/api/v1/projects/${props.projectId}/direct-costs`, { default: () => [] })
 const form = reactive({ description: '', amount: '', incurredOn: new Date().toISOString().slice(0, 10) })
@@ -27,15 +28,15 @@ async function remove(id: string) {
 </script>
 
 <template>
-  <section class="card bg-base-100 border border-base-300">
-    <div class="card-body p-4 gap-2">
-      <h2 class="card-title text-base">{{ t('costs.title') }}</h2>
-      <p v-if="!costs.length" class="text-sm opacity-70">{{ t('costs.empty') }}</p>
+  <section class="card bg-base-100">
+    <div class="card-body gap-2">
+      <h2 class="card-title">{{ t('costs.title') }}</h2>
+      <p v-if="!costs.length" class="text-sm muted">{{ t('costs.empty') }}</p>
       <ul v-else>
         <li v-for="c in costs" :key="c.id" class="py-1 flex items-center gap-2 text-sm">
-          <span class="flex-1">{{ c.description }} <span class="opacity-70">· {{ c.incurredOn }}</span></span>
-          <span class="font-mono">{{ c.amount }} {{ c.currency }}</span>
-          <button class="btn btn-ghost btn-xs" :aria-label="`${t('costs.withdraw')}: ${c.description}`" @click="remove(c.id)">{{ t('costs.withdraw') }}</button>
+          <span class="flex-1">{{ c.description }} <span class="muted">· {{ day(c.incurredOn) }}</span></span>
+          <span class="num font-semibold">{{ money(c.amount, c.currency) }}</span>
+          <button class="btn btn-ghost btn-sm" :aria-label="`${t('costs.withdraw')}: ${c.description}`" @click="remove(c.id)">{{ t('costs.withdraw') }}</button>
         </li>
       </ul>
       <form class="flex flex-wrap gap-2 items-end" @submit.prevent="add">

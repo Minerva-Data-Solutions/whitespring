@@ -4,11 +4,10 @@ interface Row { id: string, projectId: string, projectName: string, kind: 'quest
 const props = defineProps<{ projectId?: string, canPublish?: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
-const tz = useTz()
 const status = usePersistedRef(`requests.status${props.projectId ? '.project' : ''}`, 'new,in_progress')
 const kind = ref('')
-const { data: rows, refresh } = await useFetch<Row[]>('/api/v1/requests', { query: computed(() => ({ status: status.value || undefined, kind: kind.value || undefined, projectId: props.projectId })), default: () => [] })
-const day = (iso: string) => toZoned(iso, tz.value).date
+const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/requests', { query: computed(() => ({ status: status.value || undefined, kind: kind.value || undefined, projectId: props.projectId })), default: () => [] })
+const { day } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const
 
 const fresh = reactive({ open: false, kind: 'question' as Row['kind'], title: '', body: '' })
@@ -24,8 +23,8 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div class="flex flex-wrap gap-2 items-center">
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-wrap gap-3 items-center">
       <select v-model="status" class="select select-sm w-auto" :aria-label="t('common.status')">
         <option value="new,in_progress">{{ t('requests.openOnes') }}</option>
         <option value="">{{ t('common.all') }}</option>
@@ -37,30 +36,31 @@ async function create() {
       </select>
       <button v-if="projectId && canPublish" type="button" class="btn btn-sm ml-auto" :aria-expanded="fresh.open" @click="fresh.open = !fresh.open">{{ t('requests.registerForClient') }}</button>
     </div>
-    <form v-if="fresh.open" class="card bg-base-100 border border-base-300" @submit.prevent="create">
-      <div class="card-body p-4 gap-2">
-        <p class="text-xs opacity-70">{{ t('requests.registerHelp') }}</p>
-        <div class="grid sm:grid-cols-[10rem_1fr] gap-2">
-          <label class="form-control"><span class="label text-sm">{{ t('requests.kindLabel') }}</span>
+    <form v-if="fresh.open" class="card bg-base-100" @submit.prevent="create">
+      <div class="card-body gap-4">
+        <div><h2 class="card-title">{{ t('requests.registerForClient') }}</h2><p class="text-sm muted mt-1">{{ t('requests.registerHelp') }}</p></div>
+        <div class="grid sm:grid-cols-[10rem_1fr] gap-4">
+          <label class="form-control"><span class="label">{{ t('requests.kindLabel') }}</span>
             <select v-model="fresh.kind" class="select select-sm w-full"><option v-for="k in ['question', 'change', 'issue']" :key="k" :value="k">{{ t(`requests.kind.${k}`) }}</option></select>
           </label>
-          <label class="form-control"><span class="label text-sm">{{ t('requests.titleLabel') }}</span><input v-model="fresh.title" required maxlength="200" class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('requests.titleLabel') }}</span><input v-model="fresh.title" required maxlength="200" class="input input-sm w-full"></label>
         </div>
-        <label class="form-control"><span class="label text-sm">{{ t('requests.bodyLabel') }}</span><textarea v-model="fresh.body" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" /></label>
+        <label class="form-control"><span class="label">{{ t('requests.bodyLabel') }}</span><textarea v-model="fresh.body" required maxlength="5000" rows="3" class="textarea textarea-sm w-full" /></label>
         <div><button class="btn btn-primary btn-sm">{{ t('common.create') }}</button></div>
       </div>
     </form>
-    <div class="card bg-base-100 border border-base-300 overflow-x-auto">
-      <table class="table table-sm">
+    <div class="card bg-base-100 overflow-x-auto">
+      <LoadError v-if="error" @retry="refresh()" />
+      <EmptyState v-else-if="!rows.length" icon="inbox" :title="t('requests.empty')" :text="t('requests.emptyText')" />
+      <table v-else class="table">
         <thead><tr><th>{{ t('requests.titleLabel') }}</th><th v-if="!projectId">{{ t('common.project') }}</th><th>{{ t('requests.kindLabel') }}</th><th>{{ t('common.status') }}</th><th>{{ t('requests.from') }}</th><th>{{ t('requests.updated') }}</th></tr></thead>
         <tbody>
-          <tr v-if="!rows.length"><td :colspan="projectId ? 5 : 6" class="opacity-70">{{ t('requests.empty') }}</td></tr>
           <tr v-for="r in rows" :key="r.id">
-            <td class="min-w-48"><NuxtLink :to="`/requests/${r.id}`" class="link link-hover font-medium">{{ r.title }}</NuxtLink></td>
+            <td class="min-w-48"><NuxtLink :to="`/requests/${r.id}`" class="link link-hover font-semibold">{{ r.title }}</NuxtLink></td>
             <td v-if="!projectId"><NuxtLink :to="`/projects/${r.projectId}`" class="link link-hover">{{ r.projectName }}</NuxtLink></td>
             <td>{{ t(`requests.kind.${r.kind}`) }}</td>
             <td><span class="badge badge-sm" :class="badge[r.status]">{{ t(`requests.status.${r.status}`) }}</span></td>
-            <td>{{ r.createdByName }}<span v-if="r.createdByTeam" class="text-xs opacity-70"> · {{ t('requests.byTeam') }}</span></td>
+            <td>{{ r.createdByName }}<span v-if="r.createdByTeam" class="text-meta muted"> · {{ t('requests.byTeam') }}</span></td>
             <td class="whitespace-nowrap">{{ day(r.updatedAt) }}</td>
           </tr>
         </tbody>

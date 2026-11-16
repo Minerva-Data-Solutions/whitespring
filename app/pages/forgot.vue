@@ -19,11 +19,11 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <h1 class="text-lg font-semibold">{{ t('reset.forgotTitle') }}</h1>
+  <div class="flex flex-col gap-6">
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ t('reset.forgotTitle') }}</h1>
     <template v-if="pub?.emailEnabled">
       <div v-if="sent" role="status" class="alert alert-info text-sm">{{ t('reset.sent') }}</div>
-      <form v-else class="flex flex-col gap-3" @submit.prevent="submit">
+      <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
         <p class="text-sm">{{ t('reset.forgotHelp') }}</p>
         <label class="floating-label">
           <span>{{ t('common.email') }}</span>
@@ -34,6 +34,6 @@ async function submit() {
       </form>
     </template>
     <p v-else class="text-sm">{{ t('reset.noEmail') }}</p>
-    <NuxtLink to="/login" class="link text-sm">← {{ t('auth.signIn') }}</NuxtLink>
+    <NuxtLink to="/login" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ t('auth.signIn') }}</NuxtLink>
   </div>
 </template>

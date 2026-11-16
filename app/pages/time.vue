@@ -6,12 +6,13 @@ useHead({ title: t('time.title') })
 const tz = useTz()
 const me = useMe()
 const toasts = useToasts()
+const { ask } = useConfirm()
 const timer = useTimer()
 const { weekStart, range } = useWeekRange('time')
 const who = usePersistedRef('time.who', '')
 const onlyReview = usePersistedRef('time.review', false)
 const { data: users } = await useFetch('/api/v1/users')
-const { data: entries, refresh } = await useFetch<Entry[]>('/api/v1/time-entries', {
+const { data: entries, refresh, error } = await useFetch<Entry[]>('/api/v1/time-entries', {
   query: computed(() => ({ ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined })),
 })
 watch(() => timer.state.value?.current?.id, () => { refresh(); refreshTotals() })
@@ -27,12 +28,20 @@ const byDay = computed(() => {
 })
 const seconds = (e: Entry) => e.durationSeconds ?? (Date.now() - new Date(e.startedAt).getTime()) / 1000
 // Totals come from the API (split at local midnight, clipped to the week) — the same numbers an agent gets.
-const { data: totals, refresh: refreshTotals } = await useFetch('/api/v1/time-entries/totals', {
+const { data: totals, refresh: refreshTotals, error: totalsError } = await useFetch('/api/v1/time-entries/totals', {
   query: computed(() => ({ fromDate: weekStart.value, toDate: addDays(weekStart.value, 7), userId: who.value || undefined })),
 })
 const dailyTotals = computed(() => new Map((totals.value?.days ?? []).map(d => [d.date, d.seconds])))
 const closedTotal = computed(() => totals.value?.totalSeconds ?? 0)
-const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
+const hasOpen = computed(() => (entries.value ?? []).some(e => !e.endedAt))
+// One bar per day of the week, scaled to the busiest day. Drawing only: the seconds are the API's.
+const hours = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}`
+const weekDays = computed(() => {
+  const today = todayInTz(tz.value)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart.value, i)).map(date => ({ date, seconds: dailyTotals.value.get(date) ?? 0 }))
+  const max = Math.max(...days.map(d => d.seconds), 1)
+  return days.map(d => ({ ...d, pct: Math.round(d.seconds / max * 100), today: d.date === today, label: new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${d.date}T00:00:00Z`)) }))
+})
 const time = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
 
 // ---- form
@@ -90,8 +99,9 @@ async function submit() {
   }
 }
 async function remove(e: Entry) {
-  if (!confirm(t('common.confirmDelete'))) return
-  const reason = e.userId !== me.value?.id ? prompt(t('time.reason')) ?? '' : ''
+  const other = e.userId !== me.value?.id
+  const { ok, reason } = await ask({ title: t('time.deleteTitle'), text: `${e.taskTitle ?? t('common.hidden')} · ${time(e.startedAt)}–${e.endedAt ? time(e.endedAt) : ''}`, confirmLabel: t('common.delete'), danger: true, ...(other ? { reason: { label: t('time.reason'), help: t('time.reasonHelp'), required: true } } : {}) })
+  if (!ok) return
   try { await $fetch(`/api/v1/time-entries/${e.id}`, { method: 'DELETE', query: reason ? { reason } : {} }); await Promise.all([refresh(), refreshTotals()]) }
   catch (err) { toasts.error(err) }
 }
@@ -99,34 +109,65 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="text-2xl font-semibold mr-auto">{{ t('time.title') }}</h1>
-      <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('time.ofPerson')" />
-      <a :href="csvUrl" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
-      <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-primary btn-sm" @click="openNew">{{ t('time.add') }}</button>
-    </div>
-    <div class="flex flex-wrap items-center gap-4 text-sm">
-      <span>{{ weekStart }} → {{ addDays(weekStart, 6) }}</span>
-      <span class="font-semibold">{{ t('time.total') }}: {{ formatDuration(closedTotal) }}</span>
-      <label class="label cursor-pointer gap-2"><input v-model="onlyReview" type="checkbox" class="checkbox checkbox-sm">{{ t('time.onlyReview') }}</label>
-    </div>
+  <div class="flex flex-col gap-6">
+    <PageHeader :title="t('time.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
+      <template #actions>
+        <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('time.ofPerson')" />
+        <a :href="csvUrl" class="btn btn-ghost btn-sm gap-2 max-sm:btn-circle" :aria-label="t('time.export')" :title="t('time.export')"><AppIcon name="download" :size="16" /><span class="max-sm:hidden">{{ t('time.export') }}</span></a>
+        <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-primary btn-sm gap-2" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('time.add') }}</button>
+      </template>
+    </PageHeader>
 
-    <p v-if="!byDay.length" class="opacity-70">{{ t('common.empty') }}</p>
-    <section v-for="[day, list] in byDay" :key="day" class="card bg-base-100 border border-base-300">
-      <div class="card-body p-3">
-        <h2 class="flex justify-between text-sm font-semibold"><span class="first-letter:uppercase">{{ dayLabel(day) }}</span><span>{{ t('time.dayTotal') }}: {{ formatDuration(dailyTotals.get(day) ?? 0) }}</span></h2>
-        <ul class="divide-y divide-base-200">
-          <li v-for="e in list" :key="e.id" class="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span class="font-mono tabular-nums w-32 whitespace-nowrap">{{ time(e.startedAt) }}–{{ e.endedAt ? time(e.endedAt) : t('time.running') }}</span>
-            <span class="w-24 font-medium" :class="{ 'opacity-70': !e.endedAt }">{{ formatDuration(seconds(e)) }}</span>
-            <span class="flex-1 min-w-40"><template v-if="e.projectId"><span class="font-medium">{{ e.taskTitle }}</span> <NuxtLink :to="`/projects/${e.projectId}`" class="opacity-70 link link-hover">· {{ e.projectName }}</NuxtLink></template><span v-else class="italic opacity-70">{{ t('common.hidden') }}</span></span>
-            <span v-if="e.needsReview" class="badge badge-warning badge-sm">⚠ {{ t('time.needsReview') }}</span>
-            <span v-if="!e.billable" class="badge badge-ghost badge-sm">no {{ t('time.billable').toLowerCase() }}</span>
-            <span class="text-xs opacity-70">{{ t(`time.${e.source}`) }}</span>
-            <span v-if="e.userId === me?.id || me?.canEditOthersTime" class="flex gap-1">
-              <button class="btn btn-ghost btn-xs" @click="openEdit(e)">{{ t('common.edit') }}</button>
-              <button v-if="e.endedAt" class="btn btn-ghost btn-xs" @click="remove(e)">{{ t('common.delete') }}</button>
+    <!-- The week at a glance: total and one bar per day (the API's totals, drawn). -->
+    <section class="card bg-base-100" :aria-label="t('time.week')">
+      <div v-if="totalsError" class="card-body"><LoadError compact @retry="refreshTotals()" /></div>
+      <div v-else class="card-body sm:flex-row sm:items-end gap-6">
+        <div class="shrink-0">
+          <div class="muted text-sm font-semibold">{{ t('time.totalClosed') }}</div>
+          <div class="num text-3xl font-extrabold tracking-tight">{{ formatDuration(closedTotal) }}</div>
+          <!-- The API's total counts closed sessions of the whole week: say so next to the number. -->
+          <p class="muted text-meta mt-1 max-w-56">{{ hasOpen ? t('time.totalNoteOpen') : t('time.totalNote') }}</p>
+        </div>
+        <!-- No bars for a week with nothing closed: seven empty boxes say nothing. -->
+        <ol v-if="closedTotal > 0" class="grid grid-cols-7 gap-2 flex-1 min-w-0">
+          <li v-for="d in weekDays" :key="d.date" class="flex flex-col items-center gap-1.5 min-w-0">
+            <div class="h-10 sm:h-16 w-full max-w-12 flex items-end rounded-md bg-base-200 overflow-hidden" aria-hidden="true">
+              <div v-if="d.seconds" class="w-full rounded-md bg-[var(--tone-sage)] border border-base-300" :style="{ height: `${Math.max(d.pct, 8)}%` }" />
+            </div>
+            <div class="text-xs text-center leading-tight" :class="{ 'font-bold': d.today }"><span class="block first-letter:uppercase">{{ d.label }}</span><span class="num muted block">{{ d.seconds ? hours(d.seconds) : '—' }}</span></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <label class="label cursor-pointer gap-2 text-sm text-base-content w-fit"><input v-model="onlyReview" type="checkbox" class="checkbox checkbox-sm">{{ t('time.onlyReview') }}</label>
+
+    <div v-if="error" class="card bg-base-100"><LoadError @retry="refresh(); refreshTotals()" /></div>
+    <div v-else-if="!byDay.length" class="card bg-base-100">
+      <!-- With the filter on, «nothing» only means nothing needs review: the week may well have sessions. -->
+      <EmptyState v-if="onlyReview" icon="check" :title="t('time.noReviewTitle')" :text="t('time.noReviewText')">
+        <button type="button" class="btn btn-sm" @click="onlyReview = false">{{ t('time.showAll') }}</button>
+      </EmptyState>
+      <EmptyState v-else icon="time" :title="t('time.emptyTitle')" :text="t('time.emptyText')">
+        <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-sm gap-2" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('time.add') }}</button>
+      </EmptyState>
+    </div>
+    <section v-for="[day, list] in byDay" :key="day" class="card bg-base-100">
+      <div class="card-body">
+        <h2 class="flex flex-wrap justify-between gap-x-4 items-baseline"><span class="section-title">{{ formatLongDay(day, locale) }}</span><span v-if="!totalsError" class="muted text-sm num">{{ t('time.dayTotal') }}: <span class="font-bold text-base-content">{{ formatDuration(dailyTotals.get(day) ?? 0) }}</span></span></h2>
+        <ul class="rows">
+          <li v-for="e in list" :key="e.id" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="num text-sm w-28 whitespace-nowrap max-sm:flex-1">{{ time(e.startedAt) }}–{{ e.endedAt ? time(e.endedAt) : t('time.running') }}</span>
+            <span class="flex-1 min-w-40 max-sm:order-3"><template v-if="e.projectId"><span class="font-semibold block">{{ e.taskTitle }}</span><NuxtLink :to="`/projects/${e.projectId}`" class="muted text-meta link link-hover">{{ e.projectName }}</NuxtLink></template><span v-else class="italic muted">{{ t('common.hidden') }}</span></span>
+            <span v-if="e.needsReview" class="badge badge-warning badge-sm gap-1 max-sm:order-3"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
+            <span v-if="!e.billable" class="badge badge-ghost badge-sm max-sm:order-3">{{ t('time.notBillable') }}</span>
+            <span class="text-xs muted max-sm:hidden">{{ t(`time.${e.source}`) }}</span>
+            <span class="num font-bold w-24 text-right max-sm:order-2 max-sm:w-auto" :class="{ muted: !e.endedAt }">{{ formatDuration(seconds(e)) }}</span>
+            <span class="flex w-[4.75rem] justify-end max-sm:order-4 max-sm:w-auto">
+              <template v-if="e.userId === me?.id || me?.canEditOthersTime">
+                <button class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.edit')}: ${e.taskTitle ?? ''} ${time(e.startedAt)}`" :title="t('common.edit')" @click="openEdit(e)"><AppIcon name="edit" :size="16" /></button>
+                <button v-if="e.endedAt" class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.delete')}: ${e.taskTitle ?? ''} ${time(e.startedAt)}`" :title="t('common.delete')" @click="remove(e)"><AppIcon name="trash" :size="16" /></button>
+              </template>
             </span>
           </li>
         </ul>
@@ -134,26 +175,26 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
     </section>
 
     <dialog ref="dialog" class="modal" aria-labelledby="time-dialog-title">
-      <form class="modal-box flex flex-col gap-2" @submit.prevent="submit">
+      <form class="modal-box flex flex-col gap-4" @submit.prevent="submit">
         <h2 id="time-dialog-title" class="font-semibold">{{ form.id ? t('time.edit') : t('time.add') }}</h2>
-        <label class="form-control"><span class="label text-sm">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="form-control"><span class="label text-sm">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('time.start') }}</span><input v-model="form.start" type="time" required class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('time.start') }}</span><input v-model="form.start" type="time" required class="input input-sm w-full"></label>
         </div>
-        <label v-if="startAmbiguous" class="form-control"><span class="label text-sm">{{ t('time.repeatedHour', { time: form.start }) }}</span>
+        <label v-if="startAmbiguous" class="form-control"><span class="label">{{ t('time.repeatedHour', { time: form.start }) }}</span>
           <select v-model.number="folds.start" class="select select-sm w-full"><option :value="0">{{ t('time.summerTime') }}</option><option :value="1">{{ t('time.winterTime') }}</option></select>
         </label>
-        <div v-if="!form.open" class="grid grid-cols-3 gap-2">
-          <label class="form-control"><span class="label text-sm">{{ t('time.endDate') }}</span><input v-model="form.endDate" type="date" required class="input input-sm w-full"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('time.end') }}</span><input v-model="form.end" type="time" required class="input input-sm w-full"></label>
+        <div v-if="!form.open" class="grid grid-cols-2 gap-3">
+          <label class="form-control"><span class="label">{{ t('time.endDate') }}</span><input v-model="form.endDate" type="date" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('time.end') }}</span><input v-model="form.end" type="time" required class="input input-sm w-full"></label>
         </div>
-        <label v-if="endAmbiguous" class="form-control"><span class="label text-sm">{{ t('time.repeatedHour', { time: form.end }) }}</span>
+        <label v-if="endAmbiguous" class="form-control"><span class="label">{{ t('time.repeatedHour', { time: form.end }) }}</span>
           <select v-model.number="folds.end" class="select select-sm w-full"><option :value="0">{{ t('time.summerTime') }}</option><option :value="1">{{ t('time.winterTime') }}</option></select>
         </label>
-        <label class="form-control"><span class="label text-sm">{{ t('common.notes') }}</span><input v-model="form.note" maxlength="2000" class="input input-sm w-full"></label>
+        <label class="form-control"><span class="label">{{ t('common.notes') }}</span><input v-model="form.note" maxlength="2000" class="input input-sm w-full"></label>
         <label class="label cursor-pointer gap-2 w-fit text-sm"><input v-model="form.billable" type="checkbox" class="checkbox checkbox-sm">{{ t('time.billable') }}</label>
-        <label v-if="forOther" class="form-control"><span class="label text-sm">{{ t('time.reason') }}</span><input v-model="form.reason" required maxlength="500" class="input input-sm w-full" aria-describedby="reason-help"><span id="reason-help" class="text-xs opacity-70">{{ t('time.reasonHelp') }}</span></label>
+        <label v-if="forOther" class="form-control"><span class="label">{{ t('time.reason') }}</span><input v-model="form.reason" required maxlength="500" class="input input-sm w-full" aria-describedby="reason-help"><span id="reason-help" class="text-meta muted">{{ t('time.reasonHelp') }}</span></label>
         <div class="modal-action">
           <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
           <button class="btn btn-primary btn-sm">{{ t('common.save') }}</button>

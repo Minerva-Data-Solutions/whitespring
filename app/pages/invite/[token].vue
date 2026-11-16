@@ -28,8 +28,8 @@ async function submit() {
 
 <template>
   <div v-if="invalid" role="alert" class="alert alert-warning">{{ t('auth.inviteInvalid') }}</div>
-  <form v-else class="flex flex-col gap-3" @submit.prevent="submit">
-    <h1 class="text-lg font-semibold">{{ t('auth.inviteTitle') }}</h1>
+  <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ t('auth.inviteTitle') }}</h1>
     <p v-if="inv?.role === 'admin'" class="text-sm">{{ t('auth.inviteAdmin') }}</p>
     <p v-else-if="inv?.role === 'client'" class="text-sm">{{ t('auth.inviteClient', { client: inv.clientName }) }}</p>
     <label class="floating-label">
@@ -45,7 +45,7 @@ async function submit() {
       <span>{{ t('auth.password') }}</span>
       <input v-model="password" type="password" minlength="10" maxlength="128" required autocomplete="new-password" class="input w-full" :placeholder="t('auth.password')" aria-describedby="pw-hint">
     </label>
-    <p id="pw-hint" class="text-xs opacity-70">{{ t('auth.passwordHint') }}</p>
+    <p id="pw-hint" class="text-meta muted">{{ t('auth.passwordHint') }}</p>
     <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
     <button class="btn btn-primary" :disabled="busy">{{ t('auth.inviteAccept') }}</button>
   </form>

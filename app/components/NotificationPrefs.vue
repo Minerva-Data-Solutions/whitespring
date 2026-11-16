@@ -14,10 +14,10 @@ async function toggle(p: Pref) {
 </script>
 
 <template>
-  <div class="card bg-base-100 border border-base-300">
-    <div class="card-body p-4 gap-2">
-      <h2 class="font-semibold">{{ t('notify.prefs') }}</h2>
-      <p class="text-sm opacity-70">{{ t('notify.prefsHelp') }}</p>
+  <div class="card bg-base-100">
+    <div class="card-body gap-2">
+      <h2 class="section-title">{{ t('notify.prefs') }}</h2>
+      <p class="text-sm muted">{{ t('notify.prefsHelp') }}</p>
       <ul class="flex flex-col gap-2">
         <li v-for="p in prefs" :key="p.kind">
           <label class="flex items-center gap-2 text-sm">

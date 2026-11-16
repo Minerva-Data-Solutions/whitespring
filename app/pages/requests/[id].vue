@@ -9,11 +9,10 @@ interface Detail {
 const { t } = useI18n()
 const me = useMe()
 const toasts = useToasts()
-const tz = useTz()
 const id = String(useRoute().params.id)
 const { data: r, error, refresh } = await useFetch<Detail>(`/api/v1/requests/${id}`)
 useHead({ title: () => r.value?.title ?? t('requests.title') })
-const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
+const { when } = useFormat()
 const badge = { new: 'badge-info', in_progress: 'badge-warning', resolved: 'badge-success', discarded: 'badge-ghost' } as const
 
 const next = reactive({ status: '' as Detail['status'] | '', reason: '' })
@@ -57,76 +56,77 @@ async function unlink(taskId: string) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <NuxtLink to="/requests" class="link text-sm">← {{ t('requests.title') }}</NuxtLink>
-    <div v-if="error" role="alert" class="alert">{{ t('errors.not_found') }}</div>
+  <div class="flex flex-col gap-6">
+    <PageError v-if="error" :error="error" :back="{ to: '/requests', label: t('requests.title') }" @retry="refresh()" />
     <template v-else-if="r">
-      <div class="flex flex-wrap items-center gap-2">
-        <h1 class="text-2xl font-semibold mr-auto">{{ r.title }}</h1>
-        <span class="badge">{{ t(`requests.kind.${r.kind}`) }}</span>
-        <span class="badge" :class="badge[r.status]">{{ t(`requests.status.${r.status}`) }}</span>
-        <TalkToAgent type="client_request" :id="r.id" :label="r.title" />
-      </div>
-      <p class="text-sm opacity-80">
-        <NuxtLink :to="`/projects/${r.projectId}`" class="link">{{ r.projectName }}</NuxtLink> · {{ r.createdByName }}<span v-if="r.createdByTeam"> ({{ t('requests.byTeam') }})</span> · {{ when(r.createdAt) }}
-      </p>
-      <div class="grid gap-4 lg:grid-cols-[1fr_20rem]">
-        <section class="card bg-base-100 border border-base-300" aria-labelledby="h-conv">
-          <div class="card-body p-4 gap-3">
+      <PageHeader :title="r.title" :back="{ to: '/requests', label: t('requests.title') }">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          <span class="badge badge-sm">{{ t(`requests.kind.${r.kind}`) }}</span>
+          <span class="badge badge-sm" :class="badge[r.status]">{{ t(`requests.status.${r.status}`) }}</span>
+          <NuxtLink :to="`/projects/${r.projectId}`" class="link link-hover font-medium">{{ r.projectName }}</NuxtLink>
+          <span aria-hidden="true">·</span><span>{{ r.createdByName }}<template v-if="r.createdByTeam"> ({{ t('requests.byTeam') }})</template></span>
+          <span aria-hidden="true">·</span><span>{{ when(r.createdAt) }}</span>
+        </div>
+        <template #actions><TalkToAgent type="client_request" :id="r.id" :label="r.title" responsive /></template>
+      </PageHeader>
+      <div class="grid gap-6 lg:grid-cols-[1fr_22rem] items-start">
+        <section class="card bg-base-100" aria-labelledby="h-conv">
+          <div class="card-body gap-4">
             <h2 id="h-conv" class="sr-only">{{ t('requests.conversation') }}</h2>
-            <p class="whitespace-pre-line">{{ r.body }}</p>
-            <div role="tablist" class="tabs tabs-border tabs-sm" @keydown="tabKeydown($event, ['client', 'internal'] as const, audience, a => (audience = a))">
+            <p class="whitespace-pre-line rounded-field bg-base-200 border border-[var(--line)] px-4 py-3">{{ r.body }}</p>
+            <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, ['client', 'internal'] as const, audience, a => (audience = a))">
               <button v-for="a in (['client', 'internal'] as const)" :key="a" role="tab" class="tab" :class="{ 'tab-active': audience === a }" :aria-selected="audience === a" :tabindex="audience === a ? 0 : -1" @click="audience = a">
                 {{ t(`requests.thread.${a}`) }} ({{ r.comments.filter(c => c.audience === a).length }})
               </button>
             </div>
-            <p class="text-xs opacity-70">{{ t(`requests.threadHelp.${audience}`) }}</p>
-            <ul class="flex flex-col gap-2">
-              <li v-for="c in shown" :key="c.id" class="text-sm">
-                <span class="font-medium">{{ c.authorName }}</span>
-                <span v-if="c.fromClient" class="badge badge-xs badge-outline ml-1">{{ t('comments.client') }}</span>
-                <span class="text-xs opacity-70 ml-1">{{ when(c.createdAt) }}</span>
-                <p class="whitespace-pre-line">{{ c.body }}</p>
+            <p class="text-meta muted">{{ t(`requests.threadHelp.${audience}`) }}</p>
+            <ul class="rows">
+              <li v-for="c in shown" :key="c.id" class="flex gap-3 items-start">
+                <span class="grid place-items-center size-8 shrink-0 rounded-full border border-base-300 font-bold text-sm" :class="c.fromClient ? 'bg-[var(--tone-sky)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ c.authorName.trim().charAt(0).toUpperCase() }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm flex flex-wrap items-center gap-x-2"><span class="font-semibold">{{ c.authorName }}</span><span v-if="c.fromClient" class="badge badge-sm">{{ t('comments.client') }}</span><span class="text-meta muted">{{ when(c.createdAt) }}</span></p>
+                  <p class="whitespace-pre-line mt-0.5">{{ c.body }}</p>
+                </div>
               </li>
-              <li v-if="!shown.length" class="text-sm opacity-70">{{ t('comments.empty') }}</li>
+              <li v-if="!shown.length" class="text-sm muted">{{ t('comments.empty') }}</li>
             </ul>
-            <form v-if="audience === 'internal' || me?.canPublish" class="flex gap-2" @submit.prevent="send">
+            <form v-if="audience === 'internal' || me?.canPublish" class="flex gap-3" @submit.prevent="send">
               <textarea v-model="message" required maxlength="5000" rows="2" class="textarea textarea-sm flex-1" :aria-label="t(`requests.write.${audience}`)" :placeholder="t(`requests.write.${audience}`)" />
               <button class="btn btn-sm self-end">{{ t('comments.send') }}</button>
             </form>
           </div>
         </section>
-        <div class="flex flex-col gap-4">
-          <form v-if="me?.canPublish" class="card bg-base-100 border border-base-300" @submit.prevent="saveStatus">
-            <div class="card-body p-4 gap-2">
-              <h2 class="card-title text-base">{{ t('common.status') }}</h2>
+        <div class="flex flex-col gap-6">
+          <form v-if="me?.canPublish" class="card bg-base-100" @submit.prevent="saveStatus">
+            <div class="card-body gap-3">
+              <h2 class="card-title">{{ t('common.status') }}</h2>
               <select v-model="next.status" class="select select-sm w-full" :aria-label="t('common.status')">
                 <option v-for="s in ['new', 'in_progress', 'resolved', 'discarded']" :key="s" :value="s">{{ t(`requests.status.${s}`) }}</option>
               </select>
-              <label v-if="next.status === 'resolved' || next.status === 'discarded'" class="form-control"><span class="label text-sm">{{ next.status === 'discarded' ? t('requests.reasonRequired') : t('requests.reasonOptional') }}</span>
+              <label v-if="next.status === 'resolved' || next.status === 'discarded'" class="form-control"><span class="label">{{ next.status === 'discarded' ? t('requests.reasonRequired') : t('requests.reasonOptional') }}</span>
                 <textarea v-model="next.reason" :required="next.status === 'discarded'" maxlength="2000" rows="2" class="textarea textarea-sm w-full" />
               </label>
-              <p class="text-xs opacity-70">{{ t('requests.statusHelp') }}</p>
+              <p class="text-meta muted">{{ t('requests.statusHelp') }}</p>
               <div><button class="btn btn-primary btn-sm" :disabled="next.status === r.status && (next.reason || '') === (r.closedReason ?? '')">{{ t('common.save') }}</button></div>
             </div>
           </form>
-          <p v-else-if="r.closedReason" class="text-sm"><span class="opacity-70">{{ t('requests.reasonShown') }}:</span> {{ r.closedReason }}</p>
-          <section class="card bg-base-100 border border-base-300" aria-labelledby="h-tasks">
-            <div class="card-body p-4 gap-2">
-              <h2 id="h-tasks" class="card-title text-base">{{ t('requests.linkedTasks') }}</h2>
-              <ul class="flex flex-col gap-1 text-sm">
+          <p v-else-if="r.closedReason" class="text-sm"><span class="muted">{{ t('requests.reasonShown') }}:</span> {{ r.closedReason }}</p>
+          <section class="card bg-base-100" aria-labelledby="h-tasks">
+            <div class="card-body gap-3">
+              <h2 id="h-tasks" class="card-title">{{ t('requests.linkedTasks') }}</h2>
+              <ul class="flex flex-col gap-2 text-sm">
                 <li v-for="x in r.tasks" :key="x.id" class="flex items-center gap-2">
                   <NuxtLink :to="`/projects/${r.projectId}`" class="link link-hover flex-1 min-w-0 truncate">{{ x.title }}</NuxtLink>
                   <TaskStatusBadge :status="x.status" />
-                  <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(x.id)">{{ t('requests.unlink') }}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(x.id)">{{ t('requests.unlink') }}</button>
                 </li>
-                <li v-if="!r.tasks.length" class="opacity-70">{{ t('requests.noTasks') }}</li>
+                <li v-if="!r.tasks.length" class="muted">{{ t('requests.noTasks') }}</li>
               </ul>
               <form class="flex gap-2" @submit.prevent="createTask">
                 <input v-model="taskTitle" maxlength="300" class="input input-sm flex-1 min-w-0" :placeholder="r.title" :aria-label="t('requests.taskTitle')">
                 <button class="btn btn-sm">{{ t('requests.createTask') }}</button>
               </form>
-              <p class="text-xs opacity-70">{{ t('requests.tasksHelp') }}</p>
+              <p class="text-meta muted">{{ t('requests.tasksHelp') }}</p>
             </div>
           </section>
         </div>

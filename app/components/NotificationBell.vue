@@ -23,8 +23,7 @@ async function readAll() {
   await refresh()
 }
 const text = (n: Notice) => t(`notify.${n.kind}`, { title: n.title })
-const tz = useTz()
-const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.date} ${hhmm(z.minutes)}` }
+const { when } = useFormat()
 </script>
 
 <template>
@@ -34,20 +33,20 @@ const when = (iso: string) => { const z = toZoned(iso, tz.value); return `${z.da
       <AppIcon name="bell" :size="18" />
       <span v-if="unread" class="indicator-item badge badge-xs bg-[var(--tone-rose)] text-base-content num">{{ unread }}<span class="sr-only"> {{ t('notify.unread') }}</span></span>
     </button>
-    <div v-if="open" class="dropdown-content z-40 mt-2 w-80 max-w-[90vw] card bg-base-100 border border-base-300 shadow-sm" @keydown.esc="open = false">
+    <div v-if="open" class="dropdown-content z-40 mt-2 w-96 max-w-[90vw] card raised bg-base-100" @keydown.esc="open = false">
       <div class="card-body p-2 gap-1">
         <div class="flex items-center px-2 py-1">
-          <span class="font-medium text-sm mr-auto">{{ t('notify.title') }}</span>
-          <button v-if="unread" type="button" class="btn btn-ghost btn-xs" @click="readAll">{{ t('notify.markAll') }}</button>
+          <span class="font-bold mr-auto">{{ t('notify.title') }}</span>
+          <button v-if="unread" type="button" class="btn btn-ghost btn-sm" @click="readAll">{{ t('notify.markAll') }}</button>
         </div>
-        <p v-if="!list.length" class="text-sm opacity-70 px-2 py-3">{{ t('notify.empty') }}</p>
+        <p v-if="!list.length" class="text-sm muted px-2 py-3">{{ t('notify.empty') }}</p>
         <ul v-else class="max-h-96 overflow-y-auto">
           <li v-for="n in list" :key="n.id">
-            <button type="button" class="w-full text-left px-2 py-2 rounded-box hover:bg-base-200 focus-visible:bg-base-200 flex gap-2" @click="go(n)">
+            <button type="button" class="w-full text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @click="go(n)">
               <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="n.readAt ? 'bg-transparent' : 'bg-primary'" :aria-label="n.readAt ? undefined : t('notify.unread')" />
               <span class="flex-1 min-w-0">
-                <span class="block text-sm" :class="{ 'font-medium': !n.readAt }">{{ text(n) }}</span>
-                <span class="block text-xs opacity-70">{{ when(n.createdAt) }}</span>
+                <span class="block text-sm" :class="{ 'font-semibold': !n.readAt }">{{ text(n) }}</span>
+                <span class="block text-meta muted">{{ when(n.createdAt) }}</span>
               </span>
             </button>
           </li>

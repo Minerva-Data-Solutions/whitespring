@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { day } = useFormat()
 useHead({ title: t('settings.title') })
 const me = useMe()
 const settings = useSettings()
@@ -100,50 +101,63 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <h1 class="text-2xl font-semibold">{{ t('settings.title') }}</h1>
+  <div class="flex flex-col gap-6">
+    <PageHeader :title="t('settings.title')" />
     <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">{{ t(tabLabel[k]!) }}</button>
     </div>
 
-    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 border border-base-300" @submit.prevent="saveGeneral">
-      <div class="card-body p-4 grid sm:grid-cols-2 gap-2">
-        <label class="form-control"><span class="label text-sm">{{ t('settings.companyName') }}</span><input v-model="general.companyName" required class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.brandName') }}</span><input v-model="general.brandName" required class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.logoUrl') }}</span><input v-model="general.logoUrl" type="url" class="input input-sm w-full" placeholder="https://"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.clientQuota') }}</span><input v-model.number="general.quotaGb" type="number" min="0" step="0.1" class="input input-sm w-32"></label>
-        <label class="form-control"><span class="label text-sm">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
-        <label class="form-control sm:col-span-2"><span class="label text-sm">{{ t('legal.settingLabel') }}</span>
-          <textarea v-model="general.legalText" rows="8" maxlength="20000" class="textarea textarea-sm w-full font-mono" :placeholder="t('legal.placeholder')" />
-          <span class="text-xs opacity-70 mt-1">{{ t('legal.settingHelp') }} <NuxtLink to="/legal" target="_blank" class="link">/legal</NuxtLink></span>
-        </label>
-        <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
+    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100 max-w-4xl" @submit.prevent="saveGeneral">
+      <div class="card-body gap-8">
+        <!-- A <legend> is laid out on the fieldset's border, outside its grid: floated and full width it becomes the first row. -->
+        <fieldset class="grid sm:grid-cols-2 gap-4">
+          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionBrand') }}</legend>
+          <label class="form-control"><span class="label">{{ t('settings.companyName') }}</span><input v-model="general.companyName" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('settings.brandName') }}</span><input v-model="general.brandName" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('settings.logoUrl') }}</span><input v-model="general.logoUrl" type="url" class="input input-sm w-full" placeholder="https://"></label>
+          <label class="form-control"><span class="label">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
+        </fieldset>
+        <fieldset class="grid sm:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
+          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionRegion') }}</legend>
+          <label class="form-control"><span class="label">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
+          <label class="form-control"><span class="label">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
+        </fieldset>
+        <fieldset class="grid sm:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
+          <legend class="section-title mb-3 float-left w-full sm:col-span-2">{{ t('settings.sectionLimits') }}</legend>
+          <label class="form-control"><span class="label">{{ t('settings.clientQuota') }}</span><input v-model.number="general.quotaGb" type="number" min="0" step="0.1" class="input input-sm w-32"></label>
+          <label class="form-control"><span class="label">{{ t('settings.longSession') }}</span><input v-model.number="general.longSessionMinutes" type="number" min="30" max="1440" class="input input-sm w-32"></label>
+        </fieldset>
+        <fieldset class="border-t border-[var(--line)] pt-6">
+          <legend class="section-title mb-3 float-left w-full">{{ t('settings.sectionLegal') }}</legend>
+          <label class="form-control clear-both"><span class="label">{{ t('legal.settingLabel') }}</span>
+            <textarea v-model="general.legalText" rows="8" maxlength="20000" class="textarea textarea-sm w-full font-mono" :placeholder="t('legal.placeholder')" />
+            <span class="text-meta muted">{{ t('legal.settingHelp') }} <NuxtLink to="/legal" target="_blank" class="link">/legal</NuxtLink></span>
+          </label>
+        </fieldset>
+        <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
       </div>
     </form>
 
-    <section v-else-if="tab === 'areas'" class="flex flex-col gap-3">
-      <p v-if="isAdmin" class="text-sm opacity-70">{{ t('settings.adminNote') }}</p>
-      <div v-for="a in areas" :key="a.id" class="card bg-base-100 border border-base-300">
-        <div class="card-body p-3 gap-2">
+    <section v-else-if="tab === 'areas'" class="flex flex-col gap-4">
+      <p v-if="isAdmin" class="text-sm muted">{{ t('settings.adminNote') }}</p>
+      <div v-for="a in areas" :key="a.id" class="card bg-base-100">
+        <div class="card-body gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="font-semibold mr-auto">{{ a.kind === 'personal' ? t('settings.personal') : a.name }} <span v-if="a.archivedAt" class="badge badge-sm">{{ t('settings.archive') }}</span></h2>
+            <h2 class="section-title mr-auto">{{ a.kind === 'personal' ? t('settings.personal') : a.name }} <span v-if="a.archivedAt" class="badge badge-sm">{{ t('settings.archive') }}</span></h2>
             <template v-if="isAdmin && a.kind === 'business'">
-              <select :value="a.visibility" class="select select-xs w-auto" :aria-label="t('settings.visibility')" @change="patchArea(a.id, { visibility: ($event.target as HTMLSelectElement).value })">
+              <select :value="a.visibility" class="select select-sm w-auto" :aria-label="t('settings.visibility')" @change="patchArea(a.id, { visibility: askedValue($event, a.visibility) })">
                 <option value="members">{{ t('settings.visibilityMembers') }}</option><option value="all_internal">{{ t('settings.visibilityAll') }}</option>
               </select>
-              <button v-if="!a.isMember" class="btn btn-xs" @click="setAreaMember(a.id, me!.id, true)">{{ t('settings.join') }}</button>
-              <button class="btn btn-ghost btn-xs" @click="patchArea(a.id, { archived: !a.archivedAt })">{{ a.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
+              <button v-if="!a.isMember" class="btn btn-sm" @click="setAreaMember(a.id, me!.id, true)">{{ t('settings.join') }}</button>
+              <button class="btn btn-ghost btn-sm" @click="patchArea(a.id, { archived: !a.archivedAt })">{{ a.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
             </template>
           </div>
           <div v-if="a.kind === 'business'" class="flex flex-wrap gap-1 items-center text-sm">
-            <span class="opacity-70">{{ t('settings.members') }}:</span>
+            <span class="muted">{{ t('settings.members') }}:</span>
             <span v-for="m in a.members" :key="m.userId" class="badge gap-1">{{ m.name }}<button v-if="isAdmin" class="text-xs" :aria-label="`${t('common.remove')} ${m.name}`" @click="setAreaMember(a.id, m.userId, false)">✕</button></span>
             <form v-if="isAdmin" class="flex gap-1" @submit.prevent="addTo[a.id] && setAreaMember(a.id, addTo[a.id]!, true)">
-              <select v-model="addTo[a.id]" class="select select-xs w-auto" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
-              <button class="btn btn-xs">{{ t('common.add') }}</button>
+              <select v-model="addTo[a.id]" class="select select-sm w-44" :aria-label="t('common.add')"><option value="">—</option><option v-for="u in users?.filter(u => !u.banned && !a.members.some(m => m.userId === u.id))" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
+              <button class="btn btn-sm">{{ t('common.add') }}</button>
             </form>
           </div>
         </div>
@@ -155,11 +169,11 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
       </form>
     </section>
 
-    <section v-else-if="tab === 'people' && isAdmin" class="flex flex-col gap-3">
-      <form class="card bg-base-100 border border-base-300" @submit.prevent="createInvite">
-        <div class="card-body p-3 flex flex-row flex-wrap gap-2 items-end">
-          <label class="form-control"><span class="label text-sm">{{ t('common.email') }} ({{ t('common.optional') }})</span><input v-model="invite.email" type="email" class="input input-sm"></label>
-          <label class="form-control"><span class="label text-sm">{{ t('settings.inviteRole') }}</span>
+    <section v-else-if="tab === 'people' && isAdmin" class="flex flex-col gap-4">
+      <form class="card bg-base-100" @submit.prevent="createInvite">
+        <div class="card-body flex flex-row flex-wrap gap-2 items-end">
+          <label class="form-control"><span class="label">{{ t('common.email') }} ({{ t('common.optional') }})</span><input v-model="invite.email" type="email" class="input input-sm"></label>
+          <label class="form-control"><span class="label">{{ t('settings.inviteRole') }}</span>
             <select v-model="invite.role" class="select select-sm"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select>
           </label>
           <button class="btn btn-primary btn-sm">{{ t('settings.invite') }}</button>
@@ -169,23 +183,23 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
         <span class="text-sm">{{ t('settings.inviteLinkHelp') }}</span>
         <div class="flex gap-2 w-full mt-2"><input :value="inviteLink" readonly class="input input-sm flex-1 font-mono text-base-content" :aria-label="t('settings.inviteLink')"><button class="btn btn-sm" @click="copy(inviteLink)">{{ t('common.copy') }}</button></div>
       </div>
-      <div v-if="invitations?.length" class="card bg-base-100 border border-base-300">
-        <div class="card-body p-3">
-          <h2 class="font-semibold text-sm">{{ t('settings.invitations') }}</h2>
-          <ul><li v-for="i in invitations" :key="i.id" class="py-1 flex gap-2 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="opacity-70">{{ t('settings.expires') }} {{ String(i.expiresAt).slice(0, 10) }}</span><button class="btn btn-ghost btn-xs" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
+      <div v-if="invitations?.length" class="card bg-base-100">
+        <div class="card-body">
+          <h2 class="section-title">{{ t('settings.invitations') }}</h2>
+          <ul class="rows"><li v-for="i in invitations" :key="i.id" class="flex gap-3 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="muted">{{ t('settings.expires') }} {{ day(i.expiresAt) }}</span><button class="btn btn-ghost btn-sm" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
         </div>
       </div>
-      <div class="card bg-base-100 border border-base-300 overflow-x-auto">
-        <table class="table table-sm">
+      <div class="card bg-base-100 overflow-x-auto">
+        <table class="table">
           <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('settings.inviteRole') }}</th><th>{{ t('settings.finance') }}</th><th>{{ t('settings.publish') }}</th><th>{{ t('settings.editTime') }}</th><th>{{ t('common.status') }}</th></tr></thead>
           <tbody>
             <tr v-for="u in people" :key="u.id" :class="{ 'opacity-70': u.banned }">
-              <td><div class="font-medium">{{ u.name }}</div><div class="text-xs opacity-70">{{ u.email }}</div></td>
-              <td><select :value="u.role" class="select select-xs" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="patchUser(u.id, { role: ($event.target as HTMLSelectElement).value })"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: ($event.target as HTMLInputElement).checked })"></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canPublish" :aria-label="`${t('settings.publish')}: ${u.name}`" @change="patchUser(u.id, { canPublish: ($event.target as HTMLInputElement).checked })"></td>
-              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canEditOthersTime" :aria-label="`${t('settings.editTime')}: ${u.name}`" @change="patchUser(u.id, { canEditOthersTime: ($event.target as HTMLInputElement).checked })"></td>
-              <td class="flex flex-wrap gap-1 items-start"><button class="btn btn-ghost btn-xs" @click="patchUser(u.id, { active: !!u.banned })">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button><ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" /></td>
+              <td><div class="font-semibold">{{ u.name }}</div><div class="text-meta muted">{{ u.email }}</div></td>
+              <td><select :value="u.role" class="select select-sm field-quiet w-auto" :aria-label="`${t('settings.inviteRole')}: ${u.name}`" @change="patchUser(u.id, { role: askedValue($event, u.role) })"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select></td>
+              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canViewFinance" :aria-label="`${t('settings.finance')}: ${u.name}`" @change="patchUser(u.id, { canViewFinance: askedChecked($event, !!u.canViewFinance) })"></td>
+              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canPublish" :aria-label="`${t('settings.publish')}: ${u.name}`" @change="patchUser(u.id, { canPublish: askedChecked($event, !!u.canPublish) })"></td>
+              <td><input type="checkbox" class="checkbox checkbox-sm" :checked="!!u.canEditOthersTime" :aria-label="`${t('settings.editTime')}: ${u.name}`" @change="patchUser(u.id, { canEditOthersTime: askedChecked($event, !!u.canEditOthersTime) })"></td>
+              <td class="flex flex-wrap gap-1 items-start"><button class="btn btn-ghost btn-sm" @click="patchUser(u.id, { active: !!u.banned })">{{ u.banned ? t('settings.reactivate') : t('settings.deactivate') }}</button><ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" /></td>
             </tr>
           </tbody>
         </table>
@@ -193,9 +207,9 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
       <CalendarConnections />
     </section>
 
-    <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100 border border-base-300">
-      <div class="card-body p-3">
-        <ul><li v-for="e in entities" :key="e.id" class="py-1 text-sm">{{ e.name }} <span class="opacity-70">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
+    <section v-else-if="tab === 'entities' && isAdmin" class="card bg-base-100">
+      <div class="card-body">
+        <ul class="rows"><li v-for="e in entities" :key="e.id" class="text-sm"><span class="font-semibold">{{ e.name }}</span> <span class="muted">{{ [e.taxId, e.country, e.currency].filter(Boolean).join(' · ') }}</span></li></ul>
         <form class="flex flex-wrap gap-2 mt-2" @submit.prevent="addEntity">
           <input v-model="entity.name" required class="input input-sm" :placeholder="t('common.name')" :aria-label="t('common.name')">
           <input v-model="entity.taxId" class="input input-sm w-36" :placeholder="t('settings.taxId')" :aria-label="t('settings.taxId')">
@@ -209,13 +223,13 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
     <NotificationPrefs v-else-if="tab === 'notifications'" />
     <CsvImport v-else-if="tab === 'import'" />
 
-    <section v-else-if="tab === 'calendar'" class="flex flex-col gap-3">
+    <section v-else-if="tab === 'calendar'" class="flex flex-col gap-4">
       <MyCalendar />
-      <div class="card bg-base-100 border border-base-300">
-        <div class="card-body p-4 gap-2">
-          <h2 class="font-semibold">{{ t('settings.feedTitle') }}</h2>
+      <div class="card bg-base-100">
+        <div class="card-body gap-2">
+          <h2 class="section-title">{{ t('settings.feedTitle') }}</h2>
           <p class="text-sm">{{ t('settings.feedHelp') }}</p>
-          <p v-if="feed?.active" class="text-sm">{{ t('settings.feedActive', { date: String(feed.createdAt).slice(0, 10) }) }}</p>
+          <p v-if="feed?.active" class="text-sm">{{ t('settings.feedActive', { date: day(feed.createdAt) }) }}</p>
           <div v-if="feedUrl" role="alert" class="alert alert-warning block">
             <span class="text-sm">{{ t('settings.feedSecret') }}</span>
             <div class="flex gap-2 w-full mt-2"><input :value="feedUrl" readonly class="input input-sm flex-1 font-mono text-base-content" :aria-label="t('settings.feedTitle')"><button class="btn btn-sm" @click="copy(feedUrl)">{{ t('common.copy') }}</button></div>
@@ -226,10 +240,10 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
           </div>
         </div>
       </div>
-      <div class="card bg-base-100 border border-base-300">
-        <div class="card-body p-4 gap-2">
-          <h2 class="font-semibold">{{ t('settings.downloads') }}</h2>
-          <p class="text-sm opacity-70">{{ t('settings.downloadsHelp') }}</p>
+      <div class="card bg-base-100">
+        <div class="card-body gap-2">
+          <h2 class="section-title">{{ t('settings.downloads') }}</h2>
+          <p class="text-sm muted">{{ t('settings.downloadsHelp') }}</p>
           <div class="flex flex-wrap gap-2">
             <a href="/api/v1/exports/planned-blocks.ics" class="btn btn-sm">{{ t('settings.downloadPlan') }}</a>
             <a href="/api/v1/exports/time-entries.ics" class="btn btn-sm">{{ t('settings.downloadTime') }}</a>
@@ -241,30 +255,30 @@ const tabLabel: Record<string, string> = { general: 'settings.general', areas: '
 
     <CostRates v-else-if="tab === 'rates' && me?.canViewFinance" :people="people.filter(p => !p.banned)" :default-currency="settings?.currency ?? 'EUR'" />
 
-    <section v-else-if="tab === 'api'" class="flex flex-col gap-3">
-      <div class="card bg-base-100 border border-base-300">
-        <div class="card-body p-4 gap-2">
-          <h2 class="font-semibold">{{ t('api.myTokens') }}</h2>
+    <section v-else-if="tab === 'api'" class="flex flex-col gap-4">
+      <div class="card bg-base-100">
+        <div class="card-body gap-2">
+          <h2 class="section-title">{{ t('api.myTokens') }}</h2>
           <p class="text-sm">{{ t('api.help') }} <a href="/api/docs" class="link">{{ t('api.docs') }}</a></p>
           <ApiTokens base="/api/v1/me/tokens" />
         </div>
       </div>
       <ConnectModel />
       <ApiGrants />
-      <div v-if="isAdmin" class="card bg-base-100 border border-base-300">
-        <div class="card-body p-4 gap-2">
-          <h2 class="font-semibold">{{ t('api.agents') }}</h2>
+      <div v-if="isAdmin" class="card bg-base-100">
+        <div class="card-body gap-2">
+          <h2 class="section-title">{{ t('api.agents') }}</h2>
           <p class="text-sm">{{ t('api.agentsHelp') }}</p>
           <ApiAgents />
         </div>
       </div>
     </section>
 
-    <section v-else-if="tab === 'integrations'" class="card bg-base-100 border border-base-300">
-      <ul class="card-body p-4 divide-y divide-base-200">
+    <section v-else-if="tab === 'integrations'" class="card bg-base-100">
+      <ul class="card-body rows">
         <li v-for="i in integrations" :key="i.key" class="py-2">
           <div class="font-medium">{{ t(`settings.integration.${i.key}`) }}</div>
-          <div class="text-sm opacity-70">{{ t(`settings.integration.${i.status}`) }}</div>
+          <div class="text-sm muted">{{ t(`settings.integration.${i.status}`) }}</div>
         </li>
       </ul>
     </section>

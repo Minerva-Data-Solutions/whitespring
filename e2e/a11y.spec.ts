@@ -22,6 +22,8 @@ const VIEWS: View[] = [
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
   ...['Llista', 'Tauler', 'Fites', 'Actualitzacions', 'Lliurables', 'Sol·licituds', 'Documents del client', 'Hores', 'Economia', 'Edita'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: P, tab })),
+  // The in-app confirmation dialog (useConfirm), opened from a milestone's delete button.
+  { name: 'confirm-dialog', role: 'admin', path: P, tab: 'Fites', open: '~Elimina: Primera versió' },
   { name: 'tasks', role: 'admin', path: '/tasks' },
   { name: 'requests', role: 'admin', path: '/requests' },
   { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },

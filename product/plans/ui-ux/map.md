@@ -1,0 +1,28 @@
+# Revisió d'UI/UX
+
+## Destination
+
+Whitespring còmode i agradable per treballar-hi cada dia: sense sensació d'atapeïment, amb un estil visual coherent amb la marca i una nota d'UI/UX de 9/10 o més.
+
+## Notes
+
+- Encàrrec del propietari (2026-11-16): auditar la UI i la UX, recomanar un estil, aplicar millores i iterar amb el `nasty-judge` fins a 9/10.
+- Cap canvi de regles ni de permisos. Un sol afegit a l'API: `tasks.open` i `tasks.blocked` al resum del projecte (la UI no compta res).
+- Dades de prova fictícies en una base de dades a part (`whitespring_ui`); res de Minerva al codi.
+
+## Decisions so far
+
+- [Estil visual: brutalisme suau](./decisions/01-estil-visual.md) — evolució del neobrutalisme calmat: mateixa paleta i tinta, més aire, text més gran i ombra només on s'actua. INICIAL, pendent de confirmació del propietari.
+
+## Assets
+
+- [Auditoria d'UI/UX i estil recomanat](./assets/01-auditoria-ui-ux.md)
+
+## Not yet specified
+
+- Fitxa de tasca pròpia (avui una tasca s'edita des de la fila).
+- Agrupar les deu pestanyes del projecte.
+
+## Out of scope
+
+- Landing pública (`/`): té el seu propi llenguatge i no s'ha tocat.

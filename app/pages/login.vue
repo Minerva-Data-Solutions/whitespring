@@ -28,8 +28,8 @@ async function submit() {
 </script>
 
 <template>
-  <form class="flex flex-col gap-3" @submit.prevent="submit">
-    <h1 class="text-lg font-semibold">{{ t('auth.title') }}</h1>
+  <form class="flex flex-col gap-4" @submit.prevent="submit">
+    <h1 class="text-2xl font-extrabold tracking-tight">{{ t('auth.title') }}</h1>
     <label class="floating-label">
       <span>{{ t('common.email') }}</span>
       <input v-model="email" type="email" autocomplete="username" required class="input w-full" :placeholder="t('common.email')">
@@ -41,6 +41,6 @@ async function submit() {
     <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
     <button class="btn btn-primary" :disabled="busy">{{ t('auth.signIn') }}</button>
     <NuxtLink to="/forgot" class="link text-sm">{{ t('reset.forgotTitle') }}</NuxtLink>
-    <p class="text-xs opacity-70">{{ t('auth.noSignup') }}</p>
+    <p class="text-meta muted">{{ t('auth.noSignup') }}</p>
   </form>
 </template>

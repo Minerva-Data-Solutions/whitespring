@@ -76,7 +76,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ## Interfície
 
-- Català via i18n (cap text dur). Aspecte neobrutalista calmat sobre la paleta per defecte (pedra, paper, tinta, pissarra, corall), mode clar i fosc.
+- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte (pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; mode clar i fosc.
+- Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
 - Les integracions absents (SMTP, calendari, antivirus, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
