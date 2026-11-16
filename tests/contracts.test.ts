@@ -49,6 +49,10 @@ import { getDb } from '../server/database'
 import { calendarBusy, calendarConnections } from '../server/database/schema'
 import { eq } from 'drizzle-orm'
 import { syncMyCalendar, connectCaldav, getMyCalendar, listCalendarConnections, setCalendarProviders, setCalendarTargets, startGoogle } from '../server/services/calendar-sync/connections'
+import { catalog } from '../server/services/automations/catalog'
+import { createRule, getRule, listRules, listRuns, setRuleStatus, testRule, updateRule } from '../server/services/automations/rules'
+import { runAutomations } from '../server/services/automations/runner'
+import { createWebhook, listDeliveries, listWebhooks, processWebhookDeliveries, rotateWebhookSecret, setWebhookStatus, setWebhookTransport, testWebhook, updateWebhook } from '../server/services/automations/webhooks'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -283,6 +287,43 @@ beforeAll(async () => {
 
   // Calendar connections (calendari-real 04), with fake providers
   process.env.CALENDAR_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64')
+  // ---- automations (v0.9.0)
+  r('automationCatalog', catalog())
+  const rule = r('createAutomation', await createRule(admin, {
+    name: 'Bloquejades', scope: 'project', projectId: project.id, trigger: { type: 'task.status_changed', params: {} },
+    conditions: [{ field: 'data.to', op: 'in', values: ['blocked'] }],
+    actions: [{ kind: 'notify', userIds: [admin.userId], roles: ['project_owner'], text: 'Bloquejada: {data.title}' }, { kind: 'task.create', title: 'Desbloquejar {data.title}', priority: 'high', dueInDays: 1 }],
+  })) as { id: string, version: number }
+  const renamed = r('updateAutomation', await updateRule(admin, rule.id, { version: rule.version, name: 'Tasques bloquejades' })) as { version: number }
+  const on = r('enableAutomation', await setRuleStatus(admin, rule.id, renamed.version, 'enabled')) as { version: number }
+  const blockedTask = await createTask(admin, project.id, { title: 'Bloc' })
+  await updateTask(admin, blockedTask.id, blockedTask.version, { status: 'blocked' })
+  await runAutomations()
+  r('testAutomation', await testRule(admin, rule.id))
+  r('listAutomationRuns', await listRuns(admin, rule.id))
+  r('getAutomation', await getRule(admin, rule.id))
+  r('listAutomations', await listRules(admin))
+  // ---- signed webhooks (v0.9.0)
+  process.env.ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64')
+  setWebhookTransport(async () => ({ status: 204, retryAfter: null }))
+  const hook = r('createWebhook', await createWebhook(admin, { name: 'n8n', url: 'https://8.8.8.8/hook', headerName: 'X-Api-Key', headerValue: 'k' })) as { destination: { id: string, version: number } }
+  const hook2 = r('updateWebhook', await updateWebhook(admin, hook.destination.id, { version: hook.destination.version, name: 'n8n (prod)' })) as { version: number }
+  const hook3 = r('rotateWebhookSecret', await rotateWebhookSecret(admin, hook.destination.id, { version: hook2.version })) as { destination: { version: number } }
+  r('testWebhook', await testWebhook(admin, hook.destination.id))
+  const hookRule = await createRule(admin, { name: 'Webhook', scope: 'project', projectId: project.id, trigger: { type: 'task.created', params: {} }, conditions: [], actions: [{ kind: 'webhook', destinationId: hook.destination.id }] })
+  await setRuleStatus(admin, hookRule.id, hookRule.version, 'enabled')
+  await createTask(admin, project.id, { title: 'Per al webhook' })
+  await runAutomations()
+  await processWebhookDeliveries()
+  r('listWebhookDeliveries', await listDeliveries(admin, hook.destination.id))
+  r('listWebhooks', [...await listWebhooks(admin), ...await listWebhooks(await makeUser('member', 'Wm'))])
+  const hOff = r('disableWebhook', await setWebhookStatus(admin, hook.destination.id, { version: hook3.destination.version }, 'disabled')) as { version: number }
+  const hOn = r('enableWebhook', await setWebhookStatus(admin, hook.destination.id, { version: hOff.version }, 'enabled')) as { version: number }
+  r('archiveWebhook', await setWebhookStatus(admin, hook.destination.id, { version: hOn.version }, 'archived'))
+  setWebhookTransport(null)
+  delete process.env.ENCRYPTION_KEY
+  const off = r('disableAutomation', await setRuleStatus(admin, rule.id, on.version, 'disabled')) as { version: number }
+  r('archiveAutomation', await setRuleStatus(admin, rule.id, off.version, 'archived'))
   setCalendarProviders({ caldav: {
     discover: async c => ({ homeUrl: `${c.serverUrl}/h/`, calendars: [{ url: `${c.serverUrl}/h/a/`, name: 'Casa' }] }),
     makeCalendar: async (_c, home) => `${home}ws/`,

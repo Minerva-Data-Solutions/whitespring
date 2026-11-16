@@ -14,9 +14,11 @@ const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? []
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
-const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'details'>('project.tab', 'tasks')
-type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'details'
-const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), 'details'])
+// Automations (v0.9.0): the project owner and admins manage this project's rules.
+const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.role === 'admin' || project.value?.ownerId === me.value?.id))
+const tab = usePersistedRef<'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'automations' | 'details'>('project.tab', 'tasks')
+type ProjectTab = 'tasks' | 'board' | 'milestones' | 'updates' | 'deliverables' | 'requests' | 'clientDocs' | 'summary' | 'finance' | 'automations' | 'details'
+const tabs = computed<ProjectTab[]>(() => ['tasks', 'board', 'milestones', 'updates', 'deliverables', ...(project.value?.client ? ['requests' as const, 'clientDocs' as const] : []), 'summary', ...(me.value?.canViewFinance ? ['finance' as const] : []), ...(canAutomate.value ? ['automations' as const] : []), 'details'])
 watch(tab, (v) => { if (!tabs.value.includes(v)) tab.value = 'tasks' }, { immediate: true })
 const { data: finance, refresh: refreshFinance } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const statuses = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
@@ -140,7 +142,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
     <div role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :tabindex="tab === k ? 0 : -1" @click="tab = k">
-        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), requests: t('requests.tab'), clientDocs: t('clientDocs.tab'), summary: t('projects.summary'), finance: t('finance.tab'), details: t('common.edit') }[k] }}
+        {{ { tasks: t('projects.list'), board: t('projects.board'), milestones: t('projects.milestones'), updates: t('updates.tab'), deliverables: t('deliverables.tab'), requests: t('requests.tab'), clientDocs: t('clientDocs.tab'), summary: t('projects.summary'), finance: t('finance.tab'), automations: t('automations.tab'), details: t('common.edit') }[k] }}
       </button>
     </div>
 
@@ -272,6 +274,8 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
     <ProjectUpdates v-else-if="tab === 'updates'" :project-id="id" :can-publish="!!me?.canPublish" :portal-enabled="project.portalEnabled" />
 
     <FinanceSummary v-else-if="tab === 'finance' && finance" :f="finance" />
+
+    <AutomationRules v-else-if="tab === 'automations'" :project-id="id" :can-manage="canAutomate" />
 
     <div v-else-if="tab === 'details'" class="grid gap-4 lg:grid-cols-2">
       <form class="card bg-base-100 border border-base-300" @submit.prevent="saveDetails">

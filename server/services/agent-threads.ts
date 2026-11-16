@@ -98,7 +98,9 @@ interface Participant { userId: string, name: string, kind: 'person' | 'agent', 
 async function participantsOf(db: DbOrTx, threadIds: string[]) {
   const rows = await db.select({ threadId: agentThreadParticipants.threadId, userId: user.id, name: user.name, kind: user.kind, removedAt: agentThreadParticipants.removedAt, banned: user.banned, lastReadSeq: agentThreadParticipants.lastReadSeq })
     .from(agentThreadParticipants).innerJoin(user, eq(user.id, agentThreadParticipants.userId))
-    .where(inArray(agentThreadParticipants.threadId, threadIds)).orderBy(asc(agentThreadParticipants.createdAt))
+    // Same-instant rows (the first two are inserted together): whoever opened the thread (added themself) comes first.
+    .where(inArray(agentThreadParticipants.threadId, threadIds))
+    .orderBy(asc(agentThreadParticipants.createdAt), sql`${agentThreadParticipants.userId} <> ${agentThreadParticipants.addedBy}`, asc(agentThreadParticipants.userId))
   const out = new Map<string, Participant[]>()
   for (const r of rows) {
     const list = out.get(r.threadId) ?? []

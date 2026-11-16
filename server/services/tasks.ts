@@ -10,6 +10,7 @@ import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { taskTitlesFromLines } from '../../shared/utils/task-lines'
 import { requireVisibleProject } from './projects'
+import { emitEvent, taskEventData } from './automations/events'
 
 type Status = typeof TASK_STATUSES[number]
 type Priority = typeof TASK_PRIORITIES[number]
@@ -82,7 +83,13 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   await requireVisibleProject(actor, projectId)
   if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
   let t: typeof tasks.$inferSelect
-  try { t = (await db.insert(tasks).values({ ...input, projectId }).returning())[0]! }
+  try {
+    t = await db.transaction(async (tx) => {
+      const [row] = await tx.insert(tasks).values({ ...input, projectId }).returning()
+      await emitEvent(tx, actor, 'task.created', projectId, taskEventData(row!))
+      return row!
+    })
+  }
   catch (err) { return mapRelationError(err) }
   await notifyTaskAssigned(actor, t)
   return t
@@ -94,8 +101,9 @@ export async function createTasksFromLines(actor: Actor, projectId: string, line
   const titles = taskTitlesFromLines(lines)
   if (!titles.length) fail(400, 'empty_list')
   return onceByKey(actor.userId, key, `tasks.bulk:${projectId}`, async (tx) => {
-    const rows = await tx.insert(tasks).values(titles.map(title => ({ projectId, title }))).returning({ id: tasks.id, title: tasks.title })
-    return rows
+    const rows = await tx.insert(tasks).values(titles.map(title => ({ projectId, title }))).returning()
+    for (const row of rows) await emitEvent(tx, actor, 'task.created', projectId, taskEventData(row))
+    return rows.map(r => ({ id: r.id, title: r.title }))
   })
 }
 
@@ -105,9 +113,15 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
   const current = await requireVisibleTask(actor, id)
   if (patch.assigneeId) await requireInternalUser(db, patch.assigneeId)
   try {
-    const [t] = await db.update(tasks).set({ ...patch, version: sql`${tasks.version} + 1`, updatedAt: new Date() })
-      .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
-    if (!t) fail(409, 'stale', { current })
+    const t = await db.transaction(async (tx) => {
+      const [row] = await tx.update(tasks).set({ ...patch, version: sql`${tasks.version} + 1`, updatedAt: new Date() })
+        .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
+      if (!row) fail(409, 'stale', { current })
+      // Only real changes are events (automatitzacions 04).
+      if (row!.status !== current.status) await emitEvent(tx, actor, 'task.status_changed', row!.projectId, { ...taskEventData(row!), from: current.status, to: row!.status })
+      if (row!.assigneeId !== current.assigneeId) await emitEvent(tx, actor, 'task.assignee_changed', row!.projectId, { ...taskEventData(row!), from: current.assigneeId, to: row!.assigneeId })
+      return row
+    })
     if (patch.assigneeId && patch.assigneeId !== current.assigneeId) await notifyTaskAssigned(actor, t!)
     // Published blocks carry the task title (calendari-real 02).
     if (patch.title && patch.title !== current.title) await queuePublishForTask(db, id)

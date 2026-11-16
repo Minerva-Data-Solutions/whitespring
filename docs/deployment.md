@@ -22,14 +22,17 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations and password resets (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
-| `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time). On by default; safe with several replicas (idempotent). |
+| `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time, automation rules and webhook deliveries every 5 seconds). On by default; safe with several replicas (idempotent). With it off, no automation rule runs. |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
-| `CALENDAR_ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Turns on real calendars: it encrypts each person's calendar credentials at rest. Keep it with your secrets (not in the database backup); losing or rotating it only means people reconnect. |
+| `ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts secrets at rest: webhook signing secrets and headers (and calendar credentials when `CALENDAR_ENCRYPTION_KEY` is not set). Without it (and without `CALENDAR_ENCRYPTION_KEY`) signed webhooks are off. One key is enough for everything. Keep it with your secrets, not in the database backup. |
+| `CALENDAR_ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Turns on real calendars: it encrypts each person's calendar credentials at rest. Webhooks use it too when `ENCRYPTION_KEY` is not set. Keep it with your secrets (not in the database backup); losing or rotating it only means people reconnect. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Your own Google Cloud OAuth client (web application) for Google Calendar; authorised redirect URI `APP_URL/calendar/google/callback`. Without them only iCloud/CalDAV is offered. See *Optional real calendars*. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
-External telemetry is off (Nuxt and Better Auth). No outbound service is required.
+External telemetry is off (Nuxt and Better Auth). No outbound service is required; the only outbound requests are the
+ones you configure (CalDAV/Google calendars, OAuth client documents, webhook destinations), always HTTPS to public
+addresses, checked when connecting.
 
 ## First install
 
@@ -135,6 +138,46 @@ Claude Code and Codex work with any install reachable from the computer running 
 **claude.ai and Claude Desktop need a public HTTPS install**: their servers call the authorization and MCP endpoints
 from the internet. Turning `MCP_OAUTH` off stops every OAuth token at the next request; `ws_…` tokens keep working.
 
+## Optional signed webhooks (automations)
+
+Automation rules (Project → Automatitzacions, Settings → Automatitzacions) work without any configuration. To let them
+send events out — to n8n, Zapier, Make or your own server — set `ENCRYPTION_KEY` (or reuse `CALENDAR_ENCRYPTION_KEY`):
+Settings → Integrations then shows webhooks as on, and admins add destinations in Settings → Webhooks.
+
+- **Destination:** a public `https://` URL (no internal or loopback addresses, no redirects). Each destination gets a
+  signing secret `whsec_…`, shown once. *Rotate secret* shows a new one; the old one keeps signing for 7 days so the
+  receiver can switch without losing messages.
+- **Message:** `POST` with `content-type: application/json` and the [Standard Webhooks](https://www.standardwebhooks.com/)
+  headers `webhook-id` (stable across retries: use it to drop duplicates), `webhook-timestamp` (Unix seconds) and
+  `webhook-signature` (`v1,<base64>`, two of them during a rotation). The body is
+  `{ "type", "timestamp", "data" }` where `data` is the event (ids, titles, statuses, dates; never client-written text,
+  internal comments or amounts) plus the rule that sent it.
+- **Delivery:** any `2xx` is success; anything else (including `3xx` and a 15 s timeout) is retried with exponential
+  backoff for about 3 days (at most 10 attempts), honouring `Retry-After`. `410 Gone`, or 3 days of failures, disables
+  the destination and tells the admins. The log keeps attempts, status codes and times for 90 days, never response bodies.
+
+**Verifying on the receiver.** Compute `HMAC-SHA256(key, "<webhook-id>.<webhook-timestamp>.<raw body>")` where `key`
+is the base64-decoded part of the secret after `whsec_`, encode it in base64 and compare (constant time) with any
+`v1,` signature in the header; reject timestamps more than 5 minutes away. The official Standard Webhooks libraries
+(JavaScript, Python, Go, …) do exactly this with the `whsec_` secret.
+
+- **n8n:** a *Webhook* node with *Header Auth* using the destination's optional secret header (e.g. `X-Api-Key` or
+  `Authorization`) is the simplest check; to verify the signature too, add a *Crypto* node (HMAC-SHA256, base64) over
+  `{{$json.headers["webhook-id"]}}.{{$json.headers["webhook-timestamp"]}}.` plus the raw body (enable *Raw Body*).
+- **Zapier:** *Webhooks by Zapier → Catch Raw Hook* receives headers and body; Zapier cannot check an HMAC by itself, so
+  treat the hook URL as a secret and, if needed, verify in a *Code by Zapier* step.
+- **Make:** a *Custom webhook* with *API key authentication* (header `x-make-apikey`): set that as the destination's
+  secret header. Enable *Get request headers* to read the signature.
+
+**Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
+rotate each secret (or recreate the destination). Nothing else is affected.
+
+## Upgrading to v0.9.0
+
+Nothing manual: `migrate` applies migrations 0025 (automation rules, events, runs, marks) and 0026 (webhook
+destinations and deliveries) before `app` starts; existing data does not change. Rules are created disabled and nothing
+runs until someone enables one. Webhooks stay off until you set `ENCRYPTION_KEY` (or `CALENDAR_ENCRYPTION_KEY`).
+
 ## Upgrading to v0.8.0
 
 Nothing manual: `migrate` applies migration 0023 (calendar connections, links, busy time, sync queue) before `app`
@@ -231,8 +274,9 @@ a schedule and retention. Dokploy runs `pg_dump -Fc` inside the container.
 docker compose exec -T db pg_dump -Fc -U whitespring whitespring > whitespring-$(date +%F).dump
 ```
 
-**Calendar key:** if real calendars are on, keep `CALENDAR_ENCRYPTION_KEY` with your secrets (not in the dump). A
-restore with the same key keeps people's calendars connected; with another key they reconnect.
+**Encryption keys:** if real calendars or webhooks are on, keep `CALENDAR_ENCRYPTION_KEY` / `ENCRYPTION_KEY` with your
+secrets (not in the dump). A restore with the same keys keeps calendars connected and webhook secrets valid; with other
+keys people reconnect their calendars and admins rotate webhook secrets.
 
 **Files:** Dokploy *Volume Backups* on `app_files` (named volume), or:
 

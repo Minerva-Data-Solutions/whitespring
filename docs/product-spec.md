@@ -1,6 +1,6 @@
 # Especificació del producte
 
-Què fa Whitespring avui (v0.8.1). Descriu comportament vigent i provat; el detall de cada àrea és a l'spec enllaçada, les decisions a [decisions.md](decisions.md), els permisos a [permissions.md](permissions.md), l'esquema a [data-model.md](data-model.md) i les proves a [verification.md](verification.md). El que encara no existeix és a [roadmap.md](roadmap.md).
+Què fa Whitespring avui (v0.8.2; la v0.9.0, construïda i sense publicar, hi afegeix les automatitzacions). Descriu comportament vigent i provat; el detall de cada àrea és a l'spec enllaçada, les decisions a [decisions.md](decisions.md), els permisos a [permissions.md](permissions.md), l'esquema a [data-model.md](data-model.md) i les proves a [verification.md](verification.md). El que encara no existeix és a [roadmap.md](roadmap.md).
 
 ## Què és
 
@@ -73,6 +73,20 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ### Còpies i portabilitat
 - Exportació JSON de dades amb referències a fitxers; còpies de BD i fitxers a Dokploy; restauració provada en una instal·lació neta. Vegeu [deployment.md](deployment.md).
+
+### Automatitzacions (v0.9.0, sense publicar)
+- Regles «quan passa X, fes Y» per projecte (el responsable) o per a tota la instal·lació (l'administració). Disparadors:
+  tasques (creada, canvi d'estat o de responsable), portal (el client aprova o demana canvis, sol·licitud nova o que
+  canvia d'estat, fitxer, comentari), venciments (a punt de vèncer, vençuda), llindar d'hores del pressupost, propostes
+  resoltes i programacions (dia, setmana o mes). Condicions «és un de / no és cap de»; d'1 a 5 accions en ordre: avisar,
+  crear o canviar una tasca, escriure a un agent i enviar un webhook signat.
+- Actuen com qui les crea, amb els permisos revisats a cada execució; el que fa una regla no en dispara cap altra; cap
+  acció publica res al client. Neixen desactivades, es proven en sec i tenen registre de 90 dies.
+- Es pausen soles si el creador perd permisos, si fallen 10 cops seguits o si passen de 100 execucions per hora, i
+  avisen el creador i l'administració.
+- Els agents les llegeixen i en proposen; les aprova qui les podria crear.
+- Webhooks: Configuració → Webhooks (administració), opcionals amb `ENCRYPTION_KEY`.
+- Spec: [automatitzacions](../product/specs/automatitzacions.md).
 
 ## Interfície
 

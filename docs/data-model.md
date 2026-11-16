@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (v0.8.1, migracions 0000–0024). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (v0.8.2, migracions 0000–0024; la 0025 d'automatitzacions és de la v0.9.0, en construcció). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -89,6 +89,17 @@ Esquema vigent de PostgreSQL (v0.8.1, migracions 0000–0024). La font és el co
 | `proposals` / `proposal_edits` | Operacions de `/api/v1` que un agent no pot executar sol (publicar, imports), pendents d'aprovació | estats `pending` → `executing` → `approved` \| `rejected` \| `failed` \| `expired`; rebutjar demana comentari; les edicions prèvies són append-only (trigger, migració 0020) |
 | `agent_threads` / `agent_thread_participants` / `agent_messages` | Converses entre persones i agents, opcionalment sobre un projecte, tasca o sol·licitud | només els participants les veuen; missatges append-only (trigger, migració 0021) amb `seq` global per a la safata dels agents |
 | `oauth_grants` / `oauth_codes` / `oauth_refresh_tokens` | Servidor OAuth mínim per a l'MCP (`MCP_OAUTH=on`) | consentiment per persona i client (CIMD); codis PKCE d'un sol ús; refresh rotatiu per família (un reús revoca el grant) |
+
+### Automatitzacions (`automations.ts`, v0.9.0, migració 0025)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `automation_rules` | Regles: àmbit (`project` amb `project_id` o `installation`, check), creador, estat, disparador, condicions i accions (jsonb validat contra el catàleg) | neixen `disabled`; `paused` sempre amb motiu (check); `version`; arxivar en lloc d'esborrar |
+| `automation_events` | Bústia d'esdeveniments, escrita a la mateixa transacció que el canvi | només camps del catàleg (mai descripcions ni imports); `processed_at` quan s'han aparellat amb regles |
+| `automation_runs` | Una execució per regla i esdeveniment | **únic (`rule_id`, `event_id`)**; `steps` amb el resultat de cada acció; una execució interrompuda no es repeteix (`interrupted`) |
+| `automation_marks` | Marques perquè programades, venciments i llindars no es repeteixin | clau primària (`rule_id`, `key`); les de programades i venciments es netegen als 90 dies, les del llindar mai |
+| `webhook_destinations` | Destinacions de webhook (migració 0026) | secret de signatura i valor de la capçalera opcional només xifrats; secret anterior vàlid 7 dies després d'una rotació; `disabled_reason` `gone` \| `failing` \| `manual`; capçalera ⇔ valor (check) |
+| `webhook_deliveries` | Cua d'enviaments | el cos exacte (només camps del catàleg) perquè cada reintent signi els mateixos bytes; mai la resposta del receptor; fins a 10 intents |
 
 ### Calendari real (`calendar.ts`)
 

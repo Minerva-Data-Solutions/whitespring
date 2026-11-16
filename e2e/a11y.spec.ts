@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
 
@@ -46,6 +46,17 @@ const VIEWS: View[] = [
   { name: 'calendar-disconnected', role: 'member', path: '/settings?tab=calendar' },
   { name: 'calendar-caldav-form', role: 'member', path: '/settings?tab=calendar', open: 'Connecta iCloud o CalDAV' },
   { name: 'calendar-reauth', role: 'admin', path: '/settings?tab=calendar', mockFetch: { url: '**/api/v1/me/calendar', json: { available: { google: false, caldav: true }, connection: { provider: 'caldav', serverUrl: 'https://caldav.example.test', username: 'admin@e2e.test', calendarId: null, calendarReady: false, calendars: [{ url: 'https://caldav.example.test/h/a/', name: 'Casa' }], busyCalendars: null, status: 'reauth', lastErrorCode: 'calendar_auth_failed', lastSyncedAt: null, createdAt: '2026-11-11T08:00:00.000Z' } } } },
+  // v0.9.0 automatitzacions: rules of a project (enabled with a run, paused), the editor, the dry run, the log, the
+  // installation rules, webhook destinations and an agent's rule proposal.
+  { name: 'project-Automatitzacions', role: 'admin', path: P, tab: 'Automatitzacions' },
+  { name: 'automation-editor', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Nova regla' },
+  { name: 'automation-edit', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Edita' },
+  { name: 'automation-test', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Prova' },
+  { name: 'automation-runs', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Registre' },
+  { name: 'settings-Automatitzacions', role: 'admin', path: '/settings', tab: 'Automatitzacions' },
+  { name: 'settings-Webhooks', role: 'admin', path: '/settings', tab: 'Webhooks' },
+  { name: 'settings-Webhooks-log', role: 'admin', path: '/settings', tab: 'Webhooks', open: 'Registre' },
+  { name: 'proposal-rule', role: 'admin', path: `/proposals/${state.ruleProposalId}` },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },

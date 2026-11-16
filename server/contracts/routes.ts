@@ -5,6 +5,8 @@ import * as R from './responses'
 import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
 import { CLIENT_STATUSES } from '../database/schema/work'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
+import { AUTOMATION_STATUSES } from '../database/schema/automations'
+import { RuleInput, RulePatch } from '../services/automations/schemas'
 import { TokenInput } from '../services/access/tokens'
 import { AgentInput, AgentPatch } from '../services/agents'
 import {
@@ -40,12 +42,19 @@ export interface Contract {
    * directly (403 `approval_required`); they propose it and a person with that permission approves (POST /proposals).
    * `approvalIf` narrows it to some bodies (e.g. only the client audience).
    */
-  approval?: 'publish' | 'finance'
+  approval?: 'publish' | 'finance' | 'automation'
   /** Only people may call it (agents get 403 `agent_not_allowed`); hidden from agents' MCP tools. */
   personOnly?: boolean
   approvalIf?: (body: any) => boolean
 }
 const op = <const C extends Contract>(c: C) => c
+
+const WebhookBody = z.object({
+  name: z.string().trim().min(1).max(120),
+  url: z.string().trim().max(2000).meta({ description: 'Public https URL (no internal addresses, no redirects)' }),
+  headerName: z.string().max(64).nullish().meta({ description: 'Optional extra header (e.g. X-Api-Key, Authorization) for receivers that cannot check signatures' }),
+  headerValue: z.string().max(512).nullish().meta({ description: 'Its value: write-only, stored encrypted' }),
+})
 
 // ---- proposals (agents-actius 01)
 export const ProposalOperationInput = z.object({
@@ -167,6 +176,29 @@ export const routes = {
   editProposal: op({ personOnly: true, method: 'patch', path: '/proposals/{id}', tag: 'Proposals', auth: 'any', summary: 'Retouch the texts of a pending proposal before approving (optimistic `version`); every change is kept', params: P.id, body: ProposalEdit, response: R.Proposal, errors: ['forbidden', 'agent_not_allowed', 'stale', 'not_pending', 'expired', 'operation_not_allowed', 'operation_invalid'] }),
   approveProposal: op({ personOnly: true, method: 'post', path: '/proposals/{id}/approve', tag: 'Proposals', auth: 'any', summary: 'Approve and run: each operation in order, as the approver on behalf of the proposer; stops at the first failure (no undo)', params: P.id, body: version, response: R.Proposal, errors: ['forbidden', 'agent_not_allowed', 'stale', 'not_pending', 'expired'] }),
   rejectProposal: op({ personOnly: true, method: 'post', path: '/proposals/{id}/reject', tag: 'Proposals', auth: 'any', summary: 'Reject a pending proposal with a comment the proposer sees', params: P.id, body: version.extend({ comment: text(2000) }), response: R.Proposal, errors: ['forbidden', 'agent_not_allowed', 'stale', 'not_pending', 'expired'] }),
+  // ---- automations (v0.9.0, automatitzacions): rules run as their creator; managing them is for admins (any) and
+  // project owners (their projects). Agents read them; creating, editing or enabling one is a proposal a person who could
+  // do it approves (it then runs as that person). Disabling and archiving are for people only.
+  automationCatalog: op({ method: 'get', path: '/automations/catalog', tag: 'Automations', auth: 'any', summary: 'What a rule can use: event types with their condition fields and placeholders, actions, recipient roles, templates and limits', response: R.AutomationCatalog }),
+  listAutomations: op({ method: 'get', path: '/automations', tag: 'Automations', auth: 'any', summary: 'Rules I can see: installation rules (admins) and rules of projects I own or rules I created; archived ones only when asked', query: z.object({ projectId: id.optional(), status: csvList(AUTOMATION_STATUSES) }), response: z.array(R.AutomationRule) }),
+  getAutomation: op({ method: 'get', path: '/automations/{id}', tag: 'Automations', auth: 'any', summary: 'A rule', params: P.id, response: R.AutomationRule }),
+  createAutomation: op({ approval: 'automation', method: 'post', path: '/automations', tag: 'Automations', auth: 'any', idempotencyKey: true, summary: 'Create a rule (born disabled): a trigger event, conditions that must all hold, 1–5 actions in order. It runs as me, with my permissions checked on every run, and never triggers other rules', body: RuleInput, response: R.AutomationRule, errors: ['automation_invalid', 'automation_scope_forbidden', 'agent_not_allowed'] }),
+  updateAutomation: op({ approval: 'automation', method: 'patch', path: '/automations/{id}', tag: 'Automations', auth: 'any', summary: 'Edit a rule (optimistic `version`); each run records the version that made it', params: P.id, body: RulePatch, response: R.AutomationRule, errors: ['automation_invalid', 'automation_scope_forbidden', 'automation_archived', 'stale', 'agent_not_allowed'] }),
+  enableAutomation: op({ approval: 'automation', method: 'post', path: '/automations/{id}/enable', tag: 'Automations', auth: 'any', summary: 'Enable (or re-enable a paused) rule; its creator must still be allowed. Events from while it was off are not replayed', params: P.id, body: version, response: R.AutomationRule, errors: ['automation_creator_not_allowed', 'automation_scope_forbidden', 'automation_archived', 'stale', 'agent_not_allowed'] }),
+  disableAutomation: op({ personOnly: true, method: 'post', path: '/automations/{id}/disable', tag: 'Automations', auth: 'any', summary: 'Disable a rule', params: P.id, body: version, response: R.AutomationRule, errors: ['automation_scope_forbidden', 'automation_archived', 'stale', 'agent_not_allowed'] }),
+  archiveAutomation: op({ personOnly: true, method: 'post', path: '/automations/{id}/archive', tag: 'Automations', auth: 'any', summary: 'Archive a rule (kept with its log, never deleted)', params: P.id, body: version, response: R.AutomationRule, errors: ['automation_scope_forbidden', 'automation_archived', 'stale', 'agent_not_allowed'] }),
+  testAutomation: op({ method: 'post', path: '/automations/{id}/test', tag: 'Automations', auth: 'any', summary: 'Dry run with no effect: conditions and the texts each action would write, on the last matching event (or `eventId`) or a sample', params: P.id, body: z.object({ eventId: id.nullish() }), response: R.AutomationTest }),
+  listAutomationRuns: op({ method: 'get', path: '/automations/{id}/runs', tag: 'Automations', auth: 'any', summary: 'Run log of a rule, newest first (kept 90 days): the event, the rule version and the result of each action', params: P.id, query: z.object({ before: instant.optional(), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.AutomationRun) }),
+  // ---- signed webhooks (v0.9.0, automatitzacions 06): admins manage destinations with a browser session
+  listWebhooks: op({ method: 'get', path: '/webhooks', tag: 'Automations', auth: 'any', summary: 'Webhook destinations: everything but secrets for admins; the names of enabled ones for others (to pick one in a rule)', response: z.array(R.WebhookDestination) }),
+  createWebhook: op({ method: 'post', path: '/webhooks', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Add a destination (public https). Returns the signing secret once', body: WebhookBody, response: R.WebhookWithSecret, errors: ['webhooks_unavailable', 'webhook_invalid_url'] }),
+  updateWebhook: op({ method: 'patch', path: '/webhooks/{id}', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Rename, change the URL or the extra header (its value is write-only; `headerName: null` removes it)', params: P.id, body: WebhookBody.partial().extend({ version: z.number().int().positive(), headerName: z.string().max(64).nullable().optional() }), response: R.WebhookDestination, errors: ['webhooks_unavailable', 'webhook_invalid_url', 'webhook_archived', 'stale'] }),
+  rotateWebhookSecret: op({ method: 'post', path: '/webhooks/{id}/rotate-secret', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'New signing secret, returned once; the previous one keeps signing for 7 days', params: P.id, body: version, response: R.WebhookWithSecret, errors: ['webhooks_unavailable', 'webhook_archived', 'stale'] }),
+  enableWebhook: op({ method: 'post', path: '/webhooks/{id}/enable', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Enable a destination again', params: P.id, body: version, response: R.WebhookDestination, errors: ['webhook_archived', 'stale'] }),
+  disableWebhook: op({ method: 'post', path: '/webhooks/{id}/disable', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Disable a destination (rules sending to it fail with webhook_destination_disabled)', params: P.id, body: version, response: R.WebhookDestination, errors: ['webhook_archived', 'stale'] }),
+  archiveWebhook: op({ method: 'post', path: '/webhooks/{id}/archive', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Archive a destination (kept with its log)', params: P.id, body: version, response: R.WebhookDestination, errors: ['webhook_archived', 'stale'] }),
+  testWebhook: op({ method: 'post', path: '/webhooks/{id}/test', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Send a signed webhook.test message now (no retries): HTTP status and time', params: P.id, response: R.WebhookTest, errors: ['webhooks_unavailable', 'webhook_archived'] }),
+  listWebhookDeliveries: op({ method: 'get', path: '/webhooks/{id}/deliveries', tag: 'Webhooks', auth: 'session', adminOnly: true, summary: 'Delivery log of a destination (90 days): attempts, HTTP status or error, time. Never response bodies', params: P.id, query: z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.WebhookDelivery) }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),

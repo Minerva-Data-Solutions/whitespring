@@ -26,6 +26,8 @@ export interface Actor {
   via?: { proposalId: string, proposedBy: string }
   /** OAuth access token (agents-actius 06): an assistant acting for this person. Outward actions become proposals. */
   oauth?: { grantId: string, clientName: string }
+  /** Set while an automation rule runs as its creator (automatitzacions 04): its changes emit no events (no chaining). */
+  automation?: { ruleId: string }
 }
 
 // Proposal execution (agents-actius 01): each approved operation goes through its own /api/v1 route in-process, as

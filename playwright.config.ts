@@ -3,8 +3,9 @@
 // Run: `bun run test:e2e` (needs `bun run test:db:up` and, once, `bunx playwright install chromium`).
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 38400
-const DB = 'postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e'
+// E2E_PORT / E2E_DB_NAME: run a second checkout's suite alongside (same names in e2e/seed.ts).
+const PORT = Number(process.env.E2E_PORT ?? 38400)
+const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
 const matrix = [
   { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
   { name: 'desktop-dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' as const } },
@@ -31,6 +32,8 @@ export default defineConfig({
     { name: 'keyboard-agents-mobile', testMatch: /keyboard-agents\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.7' } } },
     { name: 'keyboard-calendar', testMatch: /keyboard-calendar\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.8' } } },
     { name: 'keyboard-calendar-mobile', testMatch: /keyboard-calendar\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.9' } } },
+    { name: 'keyboard-automations', testMatch: /keyboard-automations\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.10' } } },
+    { name: 'keyboard-automations-mobile', testMatch: /keyboard-automations\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.11' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: {

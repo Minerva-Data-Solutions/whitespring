@@ -13,6 +13,7 @@ import { requireVisibleProject } from './projects'
 import { requirePublisher } from './publishing'
 import { createTask } from './tasks'
 import { notifyRequestReplyToClient } from './notifications'
+import { emitEvent } from './automations/events'
 
 export type RequestKind = 'question' | 'change' | 'issue'
 export type RequestStatus = typeof REQUEST_STATUSES[number]
@@ -72,6 +73,7 @@ export async function createRequestForClient(actor: Actor, projectId: string, in
   return getDb().transaction(async (tx) => {
     const [r] = await tx.insert(clientRequests).values({ projectId, ...input, createdBy: actor.userId, createdByTeam: true }).returning({ id: clientRequests.id })
     await audit(tx, actor, 'client_request.create', 'client_request', r!.id, { projectId, kind: input.kind, byTeam: true })
+    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: r!.id, kind: input.kind, title: input.title, status: 'new', createdByTeam: true })
     return getRequestRow(tx, r!.id)
   })
 }
@@ -97,6 +99,7 @@ export async function setRequestStatus(actor: Actor, id: string, input: { versio
     }).where(and(eq(clientRequests.id, id), eq(clientRequests.version, input.version))).returning({ id: clientRequests.id })
     if (!r) fail(409, 'stale')
     await audit(tx, actor, 'client_request.status', 'client_request', id, { from: current.status, to: input.status, withReason: !!reason })
+    if (current.status !== input.status) await emitEvent(tx, actor, 'client_request.status_changed', current.projectId, { requestId: id, kind: current.kind, title: current.title, from: current.status, to: input.status })
     return getRequestRow(tx, id)
   }).then(async (row) => {
     // Closing with a message counts as an answer to the client (portal-client 05).

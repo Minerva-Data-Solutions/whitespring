@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../database'
 import {
-  clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectUpdates, proposalEdits, proposals, projects, tasks, user,
+  automationRules, clientRequests, deliverableVersions, deliverables, internalMemberships, oauthGrants, projectUpdates, proposalEdits, proposals, projects, tasks, user,
   type ProposalOperation, type ProposalStatus,
 } from '../database/schema'
 import { ProposalEdit, ProposalInput, routes, type Contract } from '../contracts/routes'
@@ -17,6 +17,7 @@ import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { notify, recipient } from './notifications'
 import { requireVisibleProject } from './projects'
+import { emitEvent } from './automations/events'
 
 export const PROPOSAL_TTL_DAYS = 7
 /** Body fields a person may retouch before approving: free text, never ids, amounts, dates or states. */
@@ -26,8 +27,9 @@ const NOT_PROPOSABLE_TAGS = new Set(['Proposals'])
 
 export type ProposalInput = z.infer<typeof ProposalInput>
 
-type Permission = 'publish' | 'finance'
-const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : a.canViewFinance)
+type Permission = 'publish' | 'finance' | 'automation'
+// `automation` depends on the rule (admin, or owner of its project): checked per operation in `approvable`.
+const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : true)
 const shapeOf = (s: z.ZodType | undefined) => (s && 'shape' in s ? (s as z.ZodObject).shape as Record<string, z.ZodType> : undefined)
 
 function contractOf(name: string): Contract | undefined {
@@ -64,6 +66,15 @@ function checkOperation(op: ProposalOperation, step: number): { contract: Contra
 async function projectOf(db: DbOrTx, c: Contract, op: ProposalOperation): Promise<string | null | undefined> {
   const id = typeof op.params?.id === 'string' ? op.params.id : undefined
   const root = c.path.split('/')[1]
+  if (root === 'automations') {
+    // A new rule names its project in the body; an existing one has it (null for installation rules).
+    if (!id) {
+      const body = op.body as { scope?: string, projectId?: string } | undefined
+      return body?.scope === 'project' && typeof body.projectId === 'string' ? body.projectId : null
+    }
+    const [r] = await db.select({ projectId: automationRules.projectId }).from(automationRules).where(eq(automationRules.id, id))
+    return r ? r.projectId : undefined
+  }
   if (!id) return null
   const one = async (q: Promise<{ projectId: string }[]>) => (await q)[0]?.projectId
   switch (root) {
@@ -119,17 +130,32 @@ function canSeeRow(actor: Actor): SQL {
   const own = or(eq(proposals.proposedBy, actor.userId),
     sql`exists (select 1 from ${user} where ${user.id} = ${proposals.proposedBy} and ${user.agentOwnerId} = ${actor.userId})`)!
   if (actor.kind !== 'person' || actor.role === 'client') return own
-  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null].filter(Boolean) as string[]
+  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null, 'automation'].filter(Boolean) as string[]
   const permsOk = sql`${proposals.required} <@ ${sql.raw(`ARRAY[${perms.map(p => `'${p}'`).join(',')}]::text[]`)}`
   const projectOk = or(sql`${proposals.projectId} is null`, sql`${proposals.projectId} in (${visibleProjectIds(actor)})`)
-  return or(own, and(permsOk, projectOk))!
+  // Rules: admins, or the owner of the rule's project.
+  const ruleOk = actor.role === 'admin' ? sql`true`
+    : sql`(not ('automation' = any(${proposals.required})) or ${proposals.projectId} in (select ${projects.id} from ${projects} where ${projects.ownerId} = ${actor.userId}))`
+  return or(own, and(permsOk, projectOk, ruleOk))!
+}
+
+/** Automation event when a proposal ends (approved, rejected, failed or expired), inside the transaction that ends it. */
+async function emitResolved(db: DbOrTx, actor: Actor | null, ids: string[]) {
+  if (!ids.length) return
+  const rows = await db.select({ id: proposals.id, title: proposals.title, status: proposals.status, proposedBy: proposals.proposedBy, projectId: proposals.projectId })
+    .from(proposals).where(inArray(proposals.id, ids))
+  for (const r of rows) await emitEvent(db, actor, 'proposal.resolved', r.projectId, { proposalId: r.id, title: r.title, status: r.status, proposedBy: r.proposedBy })
 }
 
 /** Lazily close what is past due, so reads are right even when the scheduler is off. */
 export async function expireProposals(now = new Date()) {
   const db = getDb()
-  const expired = await db.update(proposals).set({ status: 'expired', version: sql`${proposals.version} + 1`, updatedAt: now })
-    .where(and(eq(proposals.status, 'pending'), lt(proposals.expiresAt, now))).returning({ id: proposals.id })
+  const expired = await db.transaction(async (tx) => {
+    const rows = await tx.update(proposals).set({ status: 'expired', version: sql`${proposals.version} + 1`, updatedAt: now })
+      .where(and(eq(proposals.status, 'pending'), lt(proposals.expiresAt, now))).returning({ id: proposals.id })
+    await emitResolved(tx, null, rows.map(r => r.id))
+    return rows
+  })
   for (const p of expired) {
     await audit(db, null, 'proposal.expire', 'proposal', p.id)
     await notifyProposalResolved(p.id).catch(() => undefined)
@@ -139,8 +165,11 @@ export async function expireProposals(now = new Date()) {
     .where(and(eq(proposals.status, 'executing'), lt(proposals.updatedAt, new Date(now.getTime() - 10 * 60_000))))
   for (const p of stuck) {
     const step = Math.max(0, p.operations.findIndex(o => !o.result))
-    await db.update(proposals).set({ status: 'failed', failedStep: step, version: sql`${proposals.version} + 1`, updatedAt: now })
-      .where(and(eq(proposals.id, p.id), eq(proposals.status, 'executing')))
+    await db.transaction(async (tx) => {
+      const done = await tx.update(proposals).set({ status: 'failed', failedStep: step, version: sql`${proposals.version} + 1`, updatedAt: now })
+        .where(and(eq(proposals.id, p.id), eq(proposals.status, 'executing'))).returning({ id: proposals.id })
+      await emitResolved(tx, null, done.map(r => r.id))
+    })
     await audit(db, null, 'proposal.fail', 'proposal', p.id, { step, code: 'interrupted' })
   }
   return expired.length
@@ -181,9 +210,21 @@ async function approvable(actor: Actor, p: typeof proposals.$inferSelect) {
   if (!(p.required as Permission[]).every(r => hasPermission(actor, r))) return false
   try {
     await touchedProjects(getDb(), actor, p.operations)
-    return true
   }
   catch { return false }
+  for (const op of p.operations) if (contractOf(op.operation)?.approval === 'automation' && !(await mayManageRuleOf(actor, op))) return false
+  return true
+}
+
+/** Rules (automatitzacions, OR-6): only who could create that rule approves it, and becomes its creator. */
+async function mayManageRuleOf(actor: Actor, op: ProposalOperation) {
+  if (actor.role === 'admin') return true
+  const db = getDb()
+  const c = contractOf(op.operation)!
+  const projectId = await projectOf(db, c, op)
+  if (!projectId) return false // installation rules: admins only
+  const [proj] = await db.select({ ownerId: projects.ownerId }).from(projects).where(eq(projects.id, projectId))
+  return proj?.ownerId === actor.userId
 }
 
 export async function getProposal(actor: Actor, id: string) {
@@ -268,6 +309,7 @@ export async function rejectProposal(actor: Actor, id: string, input: { version:
       .where(and(eq(proposals.id, id), eq(proposals.version, input.version), eq(proposals.status, 'pending'))).returning({ id: proposals.id })
     if (!u) fail(409, 'stale')
     await audit(tx, actor, 'proposal.reject', 'proposal', id)
+    await emitResolved(tx, actor, [id])
   })
   await notifyProposalResolved(id).catch(() => undefined)
   return getProposal(actor, id)
@@ -304,9 +346,12 @@ export async function approveProposal(actor: Actor, id: string, input: { version
     if (!r.ok) failedStep = step
     await db.update(proposals).set({ operations: ops, updatedAt: new Date() }).where(eq(proposals.id, id))
   }
-  await db.update(proposals).set({
-    status: failedStep === null ? 'approved' : 'failed', failedStep, operations: ops, version: sql`${proposals.version} + 1`, updatedAt: new Date(),
-  }).where(eq(proposals.id, id))
+  await db.transaction(async (tx) => {
+    await tx.update(proposals).set({
+      status: failedStep === null ? 'approved' : 'failed', failedStep, operations: ops, version: sql`${proposals.version} + 1`, updatedAt: new Date(),
+    }).where(eq(proposals.id, id))
+    await emitResolved(tx, actor, [id])
+  })
   if (failedStep !== null) {
     const f = ops[failedStep]!.result as { code: string }
     await audit(db, actor, 'proposal.fail', 'proposal', id, { step: failedStep, code: f.code })

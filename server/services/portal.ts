@@ -13,6 +13,7 @@ import type { Readable } from 'node:stream'
 import { onceByKey } from './idempotency'
 import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference } from './notifications'
 import { renderMarkdown } from './markdown'
+import { emitEvent } from './automations/events'
 
 /** The client user's active grant, or 401 (revoked between requests). */
 async function grantOf(actor: Actor) {
@@ -167,6 +168,8 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
   return onceByKey(actor.userId, key, `portal.comment:${deliverableId}`, async (tx) => {
     const [c] = await tx.insert(comments).values({ resourceType: 'deliverable', resourceId: deliverableId, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
+    const [d] = await tx.select({ projectId: deliverables.projectId, title: deliverables.title }).from(deliverables).where(eq(deliverables.id, deliverableId))
+    await emitEvent(tx, actor, 'client_comment.created', d!.projectId, { resourceType: 'deliverable', resourceId: deliverableId, resourceTitle: d!.title, commentId: c!.id })
     return c!
   }).then(async (c) => { await notifyClientComment(deliverableId); return c })
 }
@@ -180,7 +183,7 @@ export async function portalComment(actor: Actor, deliverableId: string, input: 
 export async function portalDecide(actor: Actor, versionId: string, input: { decision: 'approved' | 'changes_requested', comment?: string | null }, key?: string) {
   const a = await grantOf(actor)
   const db = getDb()
-  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, projectId: deliverables.projectId })
+  const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId, number: deliverableVersions.number, projectId: deliverables.projectId, title: deliverables.title })
     .from(deliverableVersions).innerJoin(deliverables, eq(deliverables.id, deliverableVersions.deliverableId))
     .where(and(eq(deliverableVersions.id, versionId), eq(deliverableVersions.status, 'published'), isNull(deliverables.archivedAt)))
   if (!v) notFound()
@@ -199,6 +202,8 @@ export async function portalDecide(actor: Actor, versionId: string, input: { dec
     const [d] = await tx.insert(versionDecisions).values({ versionId, decision: input.decision, commentId: c?.id ?? null, decidedBy: actor.userId })
       .returning({ id: versionDecisions.id, decidedAt: versionDecisions.decidedAt })
     await audit(tx, actor, 'deliverable_version.decision', 'deliverable_version', versionId, { decision: input.decision, deliverableId: v!.deliverableId, withComment: !!c })
+    // The comment written with a decision travels as part of the decision, not as a separate client comment event.
+    await emitEvent(tx, actor, `deliverable.version.${input.decision}`, v!.projectId, { deliverableId: v!.deliverableId, deliverableTitle: v!.title, versionId, versionNumber: v!.number })
     return { id: d!.id, versionId, decision: input.decision, decidedAt: d!.decidedAt }
   })
   await notifyVersionDecision(versionId, input.decision, result.id)
@@ -255,6 +260,7 @@ export async function portalCreateRequest(actor: Actor, projectId: string, input
   const r = await onceByKey(actor.userId, key, `portal.request:${projectId}`, async (tx) => {
     const [row] = await tx.insert(clientRequests).values({ projectId, ...input, createdBy: actor.userId }).returning({ id: clientRequests.id, createdAt: clientRequests.createdAt })
     await audit(tx, actor, 'client_request.create', 'client_request', row!.id, { projectId, kind: input.kind })
+    await emitEvent(tx, actor, 'client_request.created', projectId, { requestId: row!.id, kind: input.kind, title: input.title, status: 'new', createdByTeam: false })
     return { id: row!.id, status: 'new' as const, createdAt: row!.createdAt }
   })
   await notifyRequestEvent(r.id, 'client_request', `request:${r.id}`)
@@ -270,7 +276,8 @@ export async function portalReplyRequest(actor: Actor, id: string, input: { body
   const c = await onceByKey(actor.userId, key, `portal.request_reply:${id}`, async (tx) => {
     const [row] = await tx.insert(comments).values({ resourceType: 'client_request', resourceId: id, audience: 'client', authorId: actor.userId, body: input.body })
       .returning({ id: comments.id, createdAt: comments.createdAt })
-    await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id))
+    const [req] = await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, id)).returning({ title: clientRequests.title })
+    await emitEvent(tx, actor, 'client_comment.created', r.projectId, { resourceType: 'client_request', resourceId: id, resourceTitle: req!.title, commentId: row!.id })
     return row!
   })
   await notifyRequestEvent(id, 'client_request_reply', `reply:${c.id}`)
@@ -310,6 +317,7 @@ export async function portalStoreDocument(actor: Actor, ctx: UploadContext, stre
       await tx.insert(files).values({ ...stored, ownerType: 'client_document', ownerId: d!.id, createdBy: actor.userId, clientAccountId: ctx.clientAccountId })
       if (ctx.requestId) await tx.update(clientRequests).set({ updatedAt: new Date() }).where(eq(clientRequests.id, ctx.requestId))
       await audit(tx, actor, 'client_document.upload', 'client_document', d!.id, { projectId: ctx.projectId, requestId: ctx.requestId, type: stored.mimeType, size: stored.sizeBytes, scan: stored.scanStatus })
+      await emitEvent(tx, actor, 'client_document.uploaded', ctx.projectId, { documentId: d!.id, requestId: ctx.requestId })
       return d!
     })
     await notifyClientFiles(ctx.projectId, actor.userId)

@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { CLIENT_STATUSES, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
+import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
+import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
 const dt = z.iso.datetime()
 const date = z.iso.date()
@@ -184,7 +186,7 @@ export const ClientDocument = z.object({
 
 // ---- proposals (v0.7.0, agents-actius 01)
 const ProposalStatus = z.enum(PROPOSAL_STATUSES)
-const Permission = z.enum(['publish', 'finance'])
+const Permission = z.enum(['publish', 'finance', 'automation'])
 export const ProposalListItem = z.object({
   id, title: z.string(), status: ProposalStatus, required: z.array(Permission), projectId: n(id), projectName: n(z.string()),
   proposedBy: uid, proposedByName: z.string(), steps: z.number().int(), operations: z.array(z.string()).meta({ description: 'operationIds, in order' }),
@@ -299,3 +301,67 @@ export const MyCalendar = z.object({
 export const CalendarConnection = z.object({
   userId: uid, name: z.string(), provider: z.enum(['google', 'caldav']), status: CalendarStatus, lastErrorCode: n(z.string()), lastSyncedAt: n(dt), createdAt: dt,
 }).meta({ id: 'CalendarConnection' })
+
+// ---- signed webhooks (v0.9.0, automatitzacions 06): never a secret in a response, except the one returned once
+export const WebhookDestination = z.object({
+  id, name: z.string(), status: z.enum(['enabled', 'disabled', 'archived']),
+  url: z.string().optional().meta({ description: 'Admins only' }),
+  disabledReason: n(z.string()).optional().meta({ description: 'gone | failing | manual (admins only)' }),
+  headerName: n(z.string()).optional().meta({ description: 'Extra secret header name; its value is never returned (admins only)' }),
+  rotating: z.boolean().optional().meta({ description: 'The previous secret still signs (7 days after a rotation)' }),
+  failingSince: n(dt).optional(), version: z.number().int().optional(), createdAt: dt.optional(), updatedAt: dt.optional(),
+}).meta({ id: 'WebhookDestination' })
+export const WebhookWithSecret = z.object({
+  destination: WebhookDestination,
+  secret: z.string().meta({ description: 'Signing secret (whsec_…). Returned once: store it now in the receiver.' }),
+}).meta({ id: 'WebhookWithSecret' })
+export const WebhookDelivery = z.object({
+  id, type: z.string(), eventId: n(id), ruleId: n(id), ruleName: n(z.string()), status: z.enum(['pending', 'delivered', 'failed']),
+  attempts: z.number().int(), nextAttemptAt: dt, lastStatusCode: n(z.number().int()), lastErrorCode: n(z.string()), lastDurationMs: n(z.number().int()),
+  deliveredAt: n(dt), createdAt: dt,
+}).meta({ id: 'WebhookDelivery' })
+export const WebhookTest = z.object({ ok: z.boolean(), status: n(z.number().int()), errorCode: n(z.string()), durationMs: z.number().int() }).meta({ id: 'WebhookTest' })
+
+// ---- automations (v0.9.0, automatitzacions)
+const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()])
+export const AutomationRule = z.object({
+  id, name: z.string(), description: n(z.string()), scope: z.enum(['project', 'installation']),
+  projectId: n(id), projectName: n(z.string()),
+  createdBy: uid.meta({ description: 'The rule runs as this person, with their permissions checked on every run' }), createdByName: z.string(),
+  status: z.enum(AUTOMATION_STATUSES), pausedReason: n(z.string()).meta({ description: 'creator_inactive | creator_not_owner | project_not_visible' }),
+  trigger: AutomationTriggerSchema, conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema),
+  version: z.number().int(), lastRunAt: n(dt), ...stamps,
+}).meta({ id: 'AutomationRule' })
+
+export const AutomationRun = z.object({
+  id, eventId: id, eventType: z.string(), ruleVersion: z.number().int(), status: z.enum(AUTOMATION_RUN_STATUSES),
+  failedStep: n(z.number().int()), errorCode: n(z.string()),
+  steps: z.array(z.object({ kind: z.string(), status: z.enum(['done', 'failed', 'skipped']), result: z.union([z.string(), z.number()]).nullish(), code: z.string().optional() })),
+  taskId: n(z.string()), taskTitle: n(z.string()), createdAt: dt, finishedAt: n(dt),
+}).meta({ id: 'AutomationRun' })
+
+export const AutomationEvent = z.object({
+  id: n(id), type: z.string(), occurredAt: dt, actor: z.object({ id: n(uid), kind: z.enum(['person', 'agent', 'client']) }),
+  origin: z.enum(['user', 'automation']), projectId: n(id), clientId: n(id),
+  data: z.record(z.string(), Scalar).meta({ description: 'Catalogue fields only: ids, titles, statuses, dates' }),
+}).meta({ id: 'AutomationEvent' })
+
+export const AutomationTest = z.object({
+  source: z.enum(['event', 'sample']).meta({ description: 'The last matching real event, or a sample when there is none' }),
+  event: AutomationEvent,
+  conditions: z.array(z.object({ field: z.string(), op: z.enum(['in', 'not_in']), values: z.array(z.string().nullable()), actual: n(z.string()), passed: z.boolean() })),
+  passed: z.boolean(),
+  actions: z.array(z.object({ kind: z.string(), text: n(z.string()).meta({ description: 'Text as it would be written' }), recipients: n(z.number().int()) })),
+  creatorProblem: n(z.string()).meta({ description: 'Why the rule would pause now (creator no longer allowed), or null' }),
+}).meta({ id: 'AutomationTest' })
+
+export const AutomationCatalog = z.object({
+  events: z.array(z.object({
+    type: z.string(), group: z.string(), hasTask: z.boolean(), params: n(z.enum(['schedule', 'days', 'percent'])),
+    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status']), options: n(z.array(z.string())) })),
+    placeholders: z.array(z.string()),
+  })),
+  actions: z.array(z.string()), recipientRoles: z.array(z.string()),
+  templates: z.array(z.object({ key: z.string(), trigger: z.object({ type: z.string(), params: z.union([ScheduleParams, DueParams, ThresholdParams]).optional() }), conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })),
+  limits: z.object({ actions: z.number().int(), conditions: z.number().int(), values: z.number().int() }),
+}).meta({ id: 'AutomationCatalog' })

@@ -7,12 +7,15 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 
-const url = new URL(process.env.E2E_DATABASE_URL ?? 'postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e')
-if (url.pathname !== '/whitespring_e2e') throw new Error('e2e seed only runs against whitespring_e2e')
+// E2E_DB_NAME lets two checkouts run the suite at the same time (e.g. whitespring_e2e_feature); it must start with whitespring_e2e.
+const dbName = process.env.E2E_DB_NAME ?? 'whitespring_e2e'
+if (!/^whitespring_e2e\w*$/.test(dbName)) throw new Error('e2e seed only runs against a whitespring_e2e* database')
+const url = new URL(process.env.E2E_DATABASE_URL ?? `postgres://whitespring:whitespring@127.0.0.1:54329/${dbName}`)
+if (url.pathname !== `/${dbName}`) throw new Error('e2e seed only runs against a whitespring_e2e* database')
 const admin = new pg.Client({ connectionString: Object.assign(new URL(url), { pathname: '/whitespring' }).toString() })
 await admin.connect()
-await admin.query('DROP DATABASE IF EXISTS whitespring_e2e WITH (FORCE)')
-await admin.query('CREATE DATABASE whitespring_e2e')
+await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+await admin.query(`CREATE DATABASE ${dbName}`)
 await admin.end()
 const pool = new pg.Pool({ connectionString: url.toString(), max: 1 })
 await migrate(drizzle({ client: pool }), { migrationsFolder: './server/database/migrations' })
@@ -60,7 +63,7 @@ const acme = await saveClient(adm, { name: 'Acme Fictícia', locale: 'ca', statu
 const web = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Web Acme', agreedAmount: '4000.00', budgetMinutes: 2400, dueDate: addDays(monday, 30) })
 const support = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Suport Acme', contractType: 'hourly', billingIncrementMinutes: 15 })
 const t1 = await createTask(adm, web.id, { title: 'Maqueta de la portada', assigneeId: mia.userId, dueDate: addDays(monday, 2), status: 'in_progress' })
-await createTask(adm, web.id, { title: 'Textos legals', status: 'blocked' })
+const legal = await createTask(adm, web.id, { title: 'Textos legals', status: 'blocked' })
 const t3 = await createTask(adm, support.id, { title: 'Incidències del mes', assigneeId: adm.userId })
 await saveMilestone(adm, web.id, { title: 'Primera versió', dueDate: addDays(monday, 14) })
 await createBlock(adm, { taskId: t3.id, startsAt: at(0, 9), endsAt: at(0, 11) })
@@ -125,9 +128,35 @@ await getDb().insert(calendarBusy).values([
   { connectionId: conn!.id, startsAt: new Date(nowMs + 24 * 3600_000), endsAt: new Date(nowMs + 25 * 3600_000), tentative: true },
 ])
 
+// v0.9.0 automatitzacions: an enabled project rule with one run, a paused one, an installation schedule, a webhook
+// destination (never contacted: the worker is off and its address is not reached by the suite) and a rule proposal.
+const { createRule, setRuleStatus } = await import('../server/services/automations/rules')
+const { runAutomations } = await import('../server/services/automations/runner')
+const { createWebhook } = await import('../server/services/automations/webhooks')
+const { updateTask } = await import('../server/services/tasks')
+const { automationRules } = await import('../server/database/schema')
+const { eq } = await import('drizzle-orm')
+const hook = await createWebhook(adm, { name: 'n8n (proves)', url: 'https://8.8.8.8/hook', headerName: 'X-Api-Key', headerValue: 'e2e-only' })
+const blockedRule = {
+  name: 'Tasca bloquejada → avisa el responsable', scope: 'project' as const, projectId: web.id,
+  trigger: { type: 'task.status_changed', params: {} }, conditions: [{ field: 'data.to', op: 'in' as const, values: ['blocked'] }],
+  actions: [{ kind: 'notify' as const, userIds: [], roles: ['project_owner' as const], text: 'Bloquejada: {data.title}' }, { kind: 'webhook' as const, destinationId: hook.destination.id }],
+}
+const r1 = await createRule(adm, blockedRule)
+await setRuleStatus(adm, r1.id, r1.version, 'enabled')
+const ready = await updateTask(adm, legal.id, legal.version, { status: 'ready' })
+await updateTask(adm, legal.id, ready.version, { status: 'blocked' })
+await runAutomations()
+const r2 = await createRule(adm, { name: 'Venciments de demà', scope: 'project', projectId: web.id, trigger: { type: 'task.due_soon', params: { days: 1 } }, conditions: [], actions: [{ kind: 'notify', userIds: [], roles: ['task_assignee'], text: 'Venç demà: {data.title}' }] })
+await getDb().update(automationRules).set({ status: 'paused', pausedReason: 'too_many_failures' }).where(eq(automationRules.id, r2.id))
+await createRule(adm, { name: 'Resum setmanal', scope: 'installation', trigger: { type: 'schedule.fired', params: { frequency: 'weekly', time: '09:00', weekdays: [1] } }, conditions: [], actions: [{ kind: 'agent.message', agentId: bot.agent.id, title: 'Resum {data.scheduledFor}', text: 'Prepara el resum setmanal.' }] })
+const ruleProposal = await createProposal(agent, { title: 'Avisar quan arriba una sol·licitud', reason: 'L\'equip vol saber-ho de seguida.', operations: [
+  { operation: 'createAutomation', body: { name: 'Sol·licitud nova → avisa el responsable', scope: 'project', projectId: web.id, trigger: { type: 'client_request.created', params: {} }, conditions: [{ field: 'actor.kind', op: 'in', values: ['client'] }], actions: [{ kind: 'notify', userIds: [], roles: ['project_owner'], text: 'Sol·licitud nova: {data.title}' }] } },
+] })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id }, null, 2), { mode: 0o600 })
 await closeDb()
-console.log('[e2e] seeded whitespring_e2e')
+console.log(`[e2e] seeded ${dbName}`)

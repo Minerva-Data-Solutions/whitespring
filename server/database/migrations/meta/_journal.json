@@ -176,6 +176,20 @@
       "when": 1794417080624,
       "tag": "0024_default_primary_color",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794825366099,
+      "tag": "0025_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794828556055,
+      "tag": "0026_webhooks",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@ interface Step {
   result: { status: 'done' } | { status: 'failed', httpStatus: number, code: string } | { status: 'skipped' } | null
 }
 interface Detail {
-  id: string, title: string, reason: string, status: string, required: ('publish' | 'finance')[], version: number
+  id: string, title: string, reason: string, status: string, required: ('publish' | 'finance' | 'automation')[], version: number
   projectId: string | null, projectName: string | null, proposedByName: string, proposedByKind: 'person' | 'agent', viaClient: string | null
   decidedByName: string | null, decidedAt: string | null, decisionComment: string | null, failedStep: number | null
   expiresAt: string, createdAt: string, canApprove: boolean, operations: Step[]
@@ -118,6 +118,7 @@ async function reject() {
                 </span>
               </div>
               <p class="text-xs font-mono opacity-70 break-all">{{ s.method }} /api/v1{{ s.path }}</p>
+              <AutomationSummary v-if="(s.operation === 'createAutomation' || s.operation === 'updateAutomation') && s.body" :rule="s.body as Record<string, any>" />
               <dl class="grid sm:grid-cols-[10rem_1fr] gap-x-3 gap-y-1 text-sm">
                 <template v-for="(v, k) in { ...(s.params ?? {}), ...(s.query ?? {}) }" :key="`p-${k}`">
                   <dt class="font-mono text-xs opacity-70">{{ k }}</dt><dd class="font-mono text-xs break-all">{{ show(v) }}</dd>

@@ -64,8 +64,23 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
 ### Connexions sortints
 
 Per als agents, l'única petició que Whitespring fa a internet és la lectura del document de metadades d'un client OAuth
-(CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades (la comprovació es fa en connectar, sobre l'adreça resolta, de manera que una resposta DNS que canvia no hi pot arribar; des de la v0.8.2). Res més: ni
-webhooks ni avisos cap als agents.
+(CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades (la comprovació es fa en connectar, sobre l'adreça resolta, de manera que una resposta DNS que canvia no hi pot arribar; des de la v0.8.2). Els agents no reben cap avís: llegeixen la seva safata. Si un servidor d'agent vol rebre esdeveniments, l'administració hi pot apuntar un webhook signat (secció següent).
+
+## Webhooks signats (v0.9.0, opcional)
+
+Destinacions https on les regles d'automatització envien esdeveniments (n8n, Zapier, Make o un servidor propi). Real,
+no simulat: és una petició HTTP signada amb [Standard Webhooks](https://www.standardwebhooks.com/).
+
+- **Activació:** cal `ENCRYPTION_KEY` (o `CALENDAR_ENCRYPTION_KEY`) per xifrar els secrets. Sense, Configuració →
+  Integracions diu que estan apagats i les regles amb webhook fallen amb `webhooks_unavailable`; la resta funciona.
+- **Qui:** l'administració dona d'alta les destinacions (Configuració → Webhooks); els responsables només les trien en
+  les seves regles. Secret `whsec_` mostrat un sol cop, rotació amb 7 dies de convivència, capçalera secreta opcional.
+- **Què s'envia:** el sobre de l'esdeveniment del catàleg (ids, títols, estats, dates) i la regla; mai text del client,
+  comentaris interns, imports ni hores per persona.
+- **Lliurament:** reintents durant ~3 dies (10 intents), desactivació per `410` o 3 dies fallant, registre de 90 dies
+  sense respostes. Connexió amb la mateixa protecció que la resta (https públic, adreça comprovada en connectar, sense
+  redireccions, 15 s).
+- Com verificar la signatura a n8n, Zapier i Make: [deployment.md](deployment.md#optional-signed-webhooks-automations).
 
 ### Seguretat
 

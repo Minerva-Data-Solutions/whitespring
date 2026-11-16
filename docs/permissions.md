@@ -167,6 +167,21 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Canvis des del calendari:** només el calendari de la persona pot moure o esborrar els seus blocs, i queda a l'auditoria amb ella com a actor i `via: calendar`. Mai canvia venciments ni sessions reals. La ruta pública d'avisos de Google no fa res sense el token secret del canal i respon sempre igual.
 - **Ocupació** (`GET /planned-blocks/busy`): només l'interval i si és provisional, mai títols ni cap altre detall (ni a la BD). La veu qualsevol actor intern que pot planificar aquella persona (persones i agents), com ja en veu la càrrega planificada; els clients mai. Els esdeveniments lliures i cancel·lats no compten, i els de tot el dia només si estan marcats com a ocupats.
 
+## Automatitzacions (v0.9.0, en construcció)
+
+Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../product/plans/automatitzacions/decisions/03-cataleg-d-esdeveniments.md), [forma d'una regla](../product/plans/automatitzacions/decisions/04-forma-d-una-regla.md), [execució](../product/plans/automatitzacions/decisions/05-execucio-fiabilitat-i-registre.md).
+
+- **Qui gestiona regles:** l'admin, les de tota la instal·lació i les de qualsevol projecte que veu; el responsable d'un projecte, les d'aquell projecte. Un altre membre del projecte rep `automation_scope_forbidden`.
+- **Agents:** crear, editar o activar una regla els respon `approval_required` i ho proposen (requisit `automation`); l'aprova qui la podria crear i en passa a ser el creador; la regla neix desactivada. Desactivar i arxivar són només de persones. Els assistents amb OAuth van pel mateix camí.
+- **Qui les veu:** l'admin (instal·lació i projectes que veu), el responsable del projecte i qui la va crear, sempre que vegin el projecte; els agents, les dels projectes que veuen (mai les d'instal·lació). Ningú veu una regla d'un projecte que no veu (404).
+- **Amb quina identitat actuen:** com a qui la va crear, amb els seus permisos llegits de nou a cada execució. Si ja no és actiu, admin (instal·lació) o responsable del projecte, o ja no el veu, la regla es pausa abans de fer res. Cada canvi que fa porta `via: automation` i el `ruleId` a l'auditoria.
+- **Abast de les dades:** una regla només rep esdeveniments de projectes que el creador veu en aquell moment: mai d'àrees privades on no és ni d'àrees personals alienes. Els esdeveniments porten ids i camps segurs (títol, estat, prioritat, responsable, venciment), mai descripcions ni cap import.
+- **Accions:** passen pels serveis de sempre. Un avís només arriba a persones actives que veuen el projecte. Cap acció publica res al client.
+- **Aturades:** una regla es pausa sola si el creador ja no pot, si falla 10 cops seguits o si passa de 100 execucions en una hora. L'avís (`automation_paused`) només arriba al creador i als admins que veuen la regla; reactivar-la és com activar-la (mateixos permisos, creador revalidat).
+- **Escriure a un agent:** el missatge el signa el creador de la regla, en una conversa on ja participa o en una de nova amb l'agent; l'agent ha de veure la sol·licitud o el projecte. Els valors que hi posa l'esdeveniment s'escapen (cap format, enllaç ni HTML), i per a l'agent el missatge és contingut, no instruccions.
+- **Webhooks:** només l'admin (amb sessió de navegador, cap token) dona d'alta, edita, prova, roda i arxiva destinacions; la resta de persones en veuen el nom de les actives per triar-les en una regla. El secret de signatura es mostra un sol cop i el valor de la capçalera opcional mai; tots dos es guarden xifrats i no surten a l'API, a l'auditoria ni al registre d'enviaments, que tampoc guarda cap resposta del receptor. Les sortides passen per `safeFetch` (https públic, adreça comprovada en connectar, sense redireccions).
+- **Esdeveniments del portal i de propostes:** mai porten el text del client (cos de sol·licituds, comentaris, notes de decisió) ni noms de fitxers, ni el comentari amb què es rebutja una proposta.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).
