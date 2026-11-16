@@ -17,7 +17,7 @@ Whitespring còmode i agradable per treballar-hi cada dia: sense sensació d'ata
 
 - [Paleta de colors](./decisions/02-paleta-de-colors.md) — CONFIRMAT pel propietari (2026-11-16): Minerva afinada, aplicada al tema per defecte. Plànol, Taller i Pirineu queden documentades com a alternatives.
 
-- [Menú i Configuració](./decisions/03-menu-i-configuracio.md) — INICIAL: comptadors del que espera (API), dreceres a la vista, rail, calaix del mòbil amb teclat; Configuració en dos grups de seccions amb adreça pròpia, canvis immediats amb estat i errors de càrrega explícits. Nota del jutge: 9,2.
+- [Menú i Configuració](./decisions/03-menu-i-configuracio.md) — CONFIRMAT pel propietari (2026-11-16): comptadors del que espera (API), dreceres a la vista, rail, calaix del mòbil amb teclat; Configuració en dos grups de seccions amb adreça pròpia, canvis immediats amb estat i errors de càrrega explícits. Nota del jutge: 9,2.
 
 ## Assets
 

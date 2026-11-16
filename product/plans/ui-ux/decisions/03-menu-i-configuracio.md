@@ -31,7 +31,7 @@ Claude (sessió 2026-11-16)
 
 ## Answer
 
-Estat: **INICIAL** (aplicat i verificat; pendent que el propietari el revisi).
+Estat: **CONFIRMAT** pel propietari (2026-11-16: «revisat»). Aplicat i verificat.
 
 ### Què fallava (auditoria, nota pròpia 6,5)
 
