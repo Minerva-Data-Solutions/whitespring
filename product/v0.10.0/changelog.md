@@ -17,6 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2
 ### Changed
 
 - Documentació (OR-7): especificació de producte, model de dades, permisos, integracions, decisions i full de ruta al dia; criteris A04, A12–A14, A17, A19 i A20 revisats amb les proves del pipeline.
+
+### Notes
+
 - Migracions 0027 (etapes i dades comercials, amb la col·locació dels clients actuals), 0028 (seguiment), 0029 (propers passos) i 0030 (projectes plantejats), no destructives. Cap dependència nova.
 - Els tipus de `$fetch` de Nitro ja no inclouen els camins sense GET (passaven de la profunditat de TypeScript); les escriptures de la UI porten la URL com a `string`.
 - Proves: `bun run test` 348/348 i `bun run test:e2e` 380 en verd (4 omeses a propòsit per mida de pantalla), tipus nets.
