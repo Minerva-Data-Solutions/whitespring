@@ -1,0 +1,93 @@
+<script setup lang="ts">
+// One row of the quick list (quick-list-goals 02–03): done checkbox, title with «carried N days», links, and the
+// «Move…», Edit and Delete actions. Alt+↑/↓ anywhere in the row asks the list to reorder it; the list does the work.
+import type { QuickDraft } from './QuickItemFields.vue'
+export interface Item {
+  id: string, title: string, note: string | null, noteHtml: string | null, day: string | null, plannedOn: string | null, status: 'open' | 'done',
+  doneOn: string | null, carriedDays: number, client: { id: string, name: string } | null, project: { id: string, name: string } | null, version: number,
+}
+const props = defineProps<{ item: Item, today: string, decide?: boolean }>()
+const emit = defineEmits<{ toggle: [Item], move: [Item, string | null], reorder: [Item, -1 | 1], save: [Item, QuickDraft], remove: [Item], dragstart: [Item], dragend: [] }>()
+const { t, locale } = useI18n()
+const menu = ref(false)
+const picking = ref(false)
+const picked = ref('')
+const editing = ref(false)
+const showNote = ref(false)
+const draft = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '' })
+const open = computed(() => props.item.status === 'open')
+const choices = computed(() => [
+  { key: 'today', day: props.today }, { key: 'tomorrow', day: addDays(props.today, 1) },
+  { key: 'nextMonday', day: mondayOf(addDays(props.today, 7)) }, { key: 'noDay', day: null },
+].filter(c => c.day !== props.item.day || props.item.carriedDays > 0))
+function pick(day: string | null) { menu.value = false; picking.value = false; emit('move', props.item, day) }
+function startEdit() {
+  Object.assign(draft, { title: props.item.title, day: props.item.day ?? '', note: props.item.note ?? '', clientId: props.item.client?.id ?? '', projectId: props.item.project?.id ?? '' })
+  editing.value = true
+}
+function onKey(e: KeyboardEvent) {
+  if (!e.altKey || !open.value || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+  if ((e.target as HTMLElement).closest('input:not([type=checkbox]), textarea, select')) return
+  e.preventDefault()
+  emit('reorder', props.item, e.key === 'ArrowUp' ? -1 : 1)
+}
+function menuKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') { menu.value = false; document.getElementById(`qmove-${props.item.id}`)?.focus() }
+}
+const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase(locale.value)
+</script>
+
+<template>
+  <li class="flex flex-col gap-2 py-2" :draggable="open && !editing" @keydown="onKey" @dragstart="emit('dragstart', item)" @dragend="emit('dragend')">
+    <div class="flex items-start gap-3">
+      <input
+        :id="`qi-${item.id}`" type="checkbox" class="checkbox checkbox-sm mt-0.5" :checked="!open"
+        :aria-label="`${open ? t('quickList.markDone') : t('quickList.undo')}: ${item.title}`" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" @change="emit('toggle', item)"
+      >
+      <div class="min-w-0 flex-1">
+        <p class="break-words" :class="{ 'line-through muted': !open }">{{ item.title }}</p>
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta">
+          <span v-if="item.carriedDays" class="badge badge-sm badge-warning gap-1 whitespace-nowrap"><AppIcon name="time" :size="12" />{{ t('quickList.carried', { n: item.carriedDays }, item.carriedDays) }}</span>
+          <span v-if="!open" class="muted">{{ t('quickList.done') }}</span>
+          <NuxtLink v-if="item.client" :to="`/clients/${item.client.id}`" class="link link-hover muted">{{ item.client.name }}</NuxtLink>
+          <NuxtLink v-if="item.project" :to="`/projects/${item.project.id}`" class="link link-hover muted">{{ item.project.name }}</NuxtLink>
+          <button v-if="item.noteHtml" type="button" class="link link-hover muted" :aria-expanded="showNote" @click="showNote = !showNote">{{ showNote ? t('quickList.hideNote') : t('quickList.showNote') }}</button>
+        </p>
+        <div v-if="showNote && item.noteHtml" class="prose prose-sm max-w-none mt-1" v-html="item.noteHtml" />
+      </div>
+      <div v-if="!decide" class="flex items-center gap-1 shrink-0">
+        <div v-if="open" class="relative">
+          <button
+            :id="`qmove-${item.id}`" type="button" class="btn btn-ghost btn-xs" aria-haspopup="true" :aria-expanded="menu" :aria-controls="`qmenu-${item.id}`"
+            :aria-label="`${t('quickList.move')} ${item.title}`" @click="menu = !menu; picking = false"
+          >{{ t('quickList.move') }}</button>
+          <div v-if="menu" :id="`qmenu-${item.id}`" class="absolute right-0 z-10 mt-1 w-56 bg-base-100 border border-base-300 rounded-box shadow p-1" @keydown="menuKey">
+            <ul class="menu menu-sm p-0" :aria-label="t('quickList.moveTo', { title: item.title })">
+              <li v-for="c in choices" :key="c.key"><button type="button" @click="pick(c.day)">{{ t(`quickList.to.${c.key}`) }}</button></li>
+              <li><button type="button" :aria-expanded="picking" @click="picking = !picking">{{ t('quickList.to.pick') }}</button></li>
+            </ul>
+            <form v-if="picking" class="flex gap-1 p-1" @submit.prevent="picked && pick(picked)">
+              <input v-model="picked" type="date" required class="input input-xs flex-1" :aria-label="t('quickList.day')">
+              <button class="btn btn-primary btn-xs">{{ t('quickList.moveOk') }}</button>
+            </form>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-xs" :aria-expanded="editing" :aria-label="`${t('common.edit')}: ${item.title}`" @click="editing ? (editing = false) : startEdit()">{{ t('common.edit') }}</button>
+        <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.delete')}: ${item.title}`" @click="emit('remove', item)"><AppIcon name="trash" :size="14" /></button>
+      </div>
+    </div>
+    <div v-if="decide" class="flex flex-wrap items-center gap-2 pl-7">
+      <form class="flex gap-1" @submit.prevent="picked && pick(picked)">
+        <input v-model="picked" type="date" required class="input input-xs" :aria-label="`${t('quickList.day')}: ${item.title}`">
+        <button class="btn btn-xs" :aria-label="`${t('quickList.plan')}: ${item.title}`">{{ t('quickList.plan') }}</button>
+      </form>
+      <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('quickList.to.noDay')}: ${item.title}`" @click="pick(null)">{{ t('quickList.to.noDay') }}</button>
+      <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.delete')}: ${item.title}`" @click="emit('remove', item)">{{ t('common.delete') }}</button>
+      <span class="text-meta muted">{{ t('quickList.plannedFor', { day: dayLabel(item.day!) }) }}</span>
+    </div>
+    <form v-if="editing" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" @submit.prevent="emit('save', item, { ...draft }); editing = false">
+      <QuickItemFields v-model="draft" with-title />
+      <div class="flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing = false">{{ t('common.cancel') }}</button></div>
+    </form>
+  </li>
+</template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Today: what is happening now, what comes next, what needs a decision, then the day's blocks, due dates and
-// blocked work. Everything comes from the API (today, assist/next-task, proposals, requests); nothing is computed here
+// Today: what is happening now, my quick list, what comes next, what needs a decision, then the day's blocks, due
+// dates and blocked work. Everything comes from the API (today, assist/next-task, proposals, requests); nothing is computed here
 // beyond formatting.
 interface NextItem { id: string, title: string, projectId: string, projectName: string, dueDate: string | null, reasons: string[] }
 interface NextTask { task: NextItem | null, alternatives: NextItem[] }
@@ -83,6 +83,9 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
         </div>
       </div>
     </section>
+
+    <!-- My quick list (v0.11.0): private, loaded on its own so a failure here never hides the rest of Today. -->
+    <QuickList />
 
     <div v-if="!error" class="grid gap-6 grid-cols-1 lg:grid-cols-3 [&>*]:min-w-0">
       <section class="card bg-base-100" aria-labelledby="h-blocks">

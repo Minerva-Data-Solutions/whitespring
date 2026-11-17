@@ -58,6 +58,7 @@ import { getBoard, moveStage, updateSales } from '../server/services/pipeline/bo
 import { archiveActivity, createActivity, listActivities, stageHistory, updateActivity } from '../server/services/pipeline/activities'
 import { cancelStep, completeStep, convertStep, createStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
 import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned, winPlanned } from '../server/services/pipeline/planned-projects'
+import { completeItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, updateItem } from '../server/services/quick-list/items'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -141,6 +142,15 @@ beforeAll(async () => {
   await createPlanned(admin, client.id, { name: 'Obert sense import' })
   r('listPlannedProjects', await listPlanned(admin, client.id, { includeArchived: true }))
   r('getPipeline', await getBoard(admin, { includeInactive: true }))
+  const qi = r('createQuickItem', await createItem(admin, { title: 'Revisar correus', day: '2026-11-17', note: '**Tots**', clientId: client.id, projectId: project.id })) as { id: string, version: number }
+  const qi2 = r('updateQuickItem', await updateItem(admin, qi.id, { title: 'Revisar tots els correus', version: qi.version })) as { version: number }
+  const qi3 = r('moveQuickItem', await moveItem(admin, qi.id, { day: null, version: qi2.version })) as { version: number }
+  const qi4 = r('completeQuickItem', await completeItem(admin, qi.id, { version: qi3.version })) as { version: number }
+  r('listDoneQuickItems', await listDone(admin))
+  r('reopenQuickItem', await reopenItem(admin, qi.id, { version: qi4.version }))
+  await createItem(admin, { title: 'Ahir', day: '2026-11-01' })
+  r('getQuickList', await getQuickList(admin))
+  r('deleteQuickItem', await deleteItem(admin, qi.id))
   r('addProjectRef', await addExternalRef(admin, 'project', project.id, { provider: 'other', label: 'Drive', url: 'https://example.com/d' }))
   const ms = r('createMilestone', await saveMilestone(admin, project.id, { title: 'Design', dueDate: '2026-12-01' })) as { id: string }
   r('updateMilestone', await saveMilestone(admin, project.id, { title: 'Design approved', dueDate: '2026-12-01' }, ms.id))

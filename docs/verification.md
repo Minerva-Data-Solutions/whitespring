@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.11.0 — llista ràpida i objectius (en construcció)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 llista ràpida a Avui | `tests/quick-list.test.ts` (5 proves: privada — una altra persona i l'admin no la veuen i qualsevol id aliè respon 404 com un d'inexistent (llegir, editar, moure, fer, esborrar); un agent de l'empresa rep 403 `agent_not_allowed` i un assistent OAuth de la persona hi escriu com ella; un usuari de client rep 403; ni l'exportació de dades de l'admin ni la cerca no en porten res —; arrossegament calculat en llegir: un obert d'un dia passat surt a avui amb «arrossegat N dies» i, amb 5 o més, a «Cal decidir»; avui + 7 dies, «més endavant» i «sense dia»; moure'l a mà reinicia el comptador i conserva el primer dia previst; reordenar abans o després d'un altre element obert propi (mai d'un d'aliè), versió caducada 409 i dos moviments alhora sense posicions repetides; fet al seu dia, ratllat al final, desfer, historial per dies i esborrar de debò; vincles a un client o a un projecte visible, i el nom del projecte desapareix si se'n perd l'accés) + harness de contractes (8 rutes noves) + navegador en dev: afegir amb Retorn, Alt+↑ amb anunci i focus a l'element, «Mou…» → Demà (el dia plegat es desplega per mantenir el focus), fet amb el focus al «Desfés», «Cal decidir» amb Planifica / Sense dia / Elimina, pàgina «Fets», 375 px sense desplaçament | `bun run test` 353/353 (la prova `assist` del resum setmanal va esgotar els 20 s un cop amb el servidor de dev en marxa i passa sola), tipus nets. e2e a l'OR-6 |
+
 ## v0.10.0 — clients i pipeline (publicada 2026-11-17)
 
 | Tiquet | Prova | Resultat |

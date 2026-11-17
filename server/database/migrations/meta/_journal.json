@@ -218,6 +218,13 @@
       "when": 1794843262131,
       "tag": "0030_planned_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794930679186,
+      "tag": "0031_quick_items",
+      "breakpoints": true
     }
   ]
 }

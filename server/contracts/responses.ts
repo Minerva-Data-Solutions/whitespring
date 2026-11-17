@@ -114,6 +114,23 @@ export const NextStep = z.object({
   doneAt: n(dt).meta({ description: 'When it was done or cancelled' }), activityId: n(id), taskId: n(id), cancelReason: n(z.string()), version: z.number().int(), ...stamps,
 }).meta({ id: 'NextStep' })
 
+export const QuickItem = z.object({
+  id, title: z.string(), note: n(z.string()), noteHtml: n(z.string()).meta({ description: 'The note rendered from Markdown, without raw HTML or images' }),
+  day: n(date).meta({ description: 'The civil day it belongs to; null = no day' }), plannedOn: n(date).meta({ description: 'The first day it was planned for' }),
+  status: z.enum(['open', 'done']), doneOn: n(date), doneAt: n(dt),
+  carriedDays: z.number().int().meta({ description: 'Days an open item of a past day has carried over to today (today − day); 0 otherwise' }),
+  client: n(z.object({ id, name: z.string() })), project: n(z.object({ id, name: z.string() }).meta({ description: 'Only while the owner can see the project' })),
+  version: z.number().int(), ...stamps,
+}).meta({ id: 'QuickItem', description: 'An item of the caller\'s private quick list' })
+
+export const QuickList = z.object({
+  today: date,
+  decide: z.array(QuickItem).meta({ description: 'Open items carried over 5 days or more: they wait for a decision (plan, no day or delete)' }),
+  days: z.array(z.object({ day: date, items: z.array(QuickItem) })).meta({ description: 'Today (with what carried over and what was done today) and the next 7 days' }),
+  later: z.array(QuickItem).meta({ description: 'Open items for a day after the next 7' }),
+  noDay: z.array(QuickItem),
+}).meta({ id: 'QuickList' })
+
 export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,

@@ -109,6 +109,13 @@ Per ordre de risc:
 - **Deps:** cap.
 - **Done means:** a Avui puc apuntar un element amb una línia, demà el veig amb «arrossegat 1 dia» i als 5 dies a «Cal decidir», el puc moure i reordenar només amb teclat, i cap altre usuari (admin inclòs) ni cap agent de l'empresa no el pot veure per cap ruta.
 - **Checklist:** proves de privacitat (404 per a id aliè, 403 per a agents, res a exportacions d'admin); arrossegament amb canvi de dia a la zona de l'empresa; posicions coherents amb moviments concurrents; contractes i respostes.
+- **Fet (2026-11-17).** Decisions de construcció, INICIALS:
+  - Un id aliè respon `not_found` (el mateix codi que un d'inexistent), en lloc d'un `quick_item_not_found` propi; moure un element fet respon 409 `quick_item_done`.
+  - Les rutes no són `personOnly` (això deixaria fora els assistents OAuth): el servei exigeix una persona, i els assistents hi arriben com ella.
+  - Reordenar amb `beforeId` / `afterId` sobre un ordre global de la persona (posicions renumerades amb un bloqueig per persona); dins d'avui, un element arrossegat conserva el seu dia i només canvia de lloc.
+  - La vista porta també `later` (oberts més enllà dels 7 dies), perquè cap element amb data quedi amagat.
+  - Res de la llista s'audita: és privada i res no surt fora.
+  - Fets: un element fet avui surt a avui encara que fos d'un dia passat o sense dia.
 
 ### OR-2 — Repeticions
 
