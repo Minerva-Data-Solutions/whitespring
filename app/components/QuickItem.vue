@@ -69,10 +69,10 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
           <span v-if="item.carriedDays" class="badge badge-sm badge-warning gap-1 whitespace-nowrap"><AppIcon name="time" :size="12" />{{ t('quickList.carried', { n: item.carriedDays }, item.carriedDays) }}</span>
           <span v-if="item.series" class="muted whitespace-nowrap">↻ {{ ruleLabel }}</span>
           <span v-if="!open" class="muted">{{ item.taskId ? t('quickList.convertedLabel') : t('quickList.done') }}</span>
- <NuxtLink v-if="item.goal" :to="`/goals/${item.goal.id}`" class="link link-hover muted">◎ {{ item.goal.title }}</NuxtLink>
-          <NuxtLink v-if="item.client" :to="`/clients/${item.client.id}`" class="link link-hover muted">{{ item.client.name }}</NuxtLink>
-          <NuxtLink v-if="item.project" :to="`/projects/${item.project.id}`" class="link link-hover muted">{{ item.project.name }}</NuxtLink>
-          <button v-if="item.noteHtml" type="button" class="link link-hover muted" :aria-expanded="showNote" @click="showNote = !showNote">{{ showNote ? t('quickList.hideNote') : t('quickList.showNote') }}</button>
+ <NuxtLink v-if="item.goal" :to="`/goals/${item.goal.id}`" class="link link-hover muted inline-flex items-center min-h-6">◎ {{ item.goal.title }}</NuxtLink>
+          <NuxtLink v-if="item.client" :to="`/clients/${item.client.id}`" class="link link-hover muted inline-flex items-center min-h-6">{{ item.client.name }}</NuxtLink>
+          <NuxtLink v-if="item.project" :to="`/projects/${item.project.id}`" class="link link-hover muted inline-flex items-center min-h-6">{{ item.project.name }}</NuxtLink>
+          <button v-if="item.noteHtml" type="button" class="link link-hover muted inline-flex items-center min-h-6" :aria-expanded="showNote" @click="showNote = !showNote">{{ showNote ? t('quickList.hideNote') : t('quickList.showNote') }}</button>
         </p>
         <div v-if="showNote && item.noteHtml" class="prose prose-sm max-w-none mt-1" v-html="item.noteHtml" />
       </div>
@@ -105,11 +105,11 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
     </div>
     <div v-if="decide" class="flex flex-wrap items-center gap-2 pl-7">
       <form class="flex gap-1" @submit.prevent="picked && pick(picked)">
-        <input v-model="picked" type="date" required class="input input-xs" :aria-label="`${t('quickList.day')}: ${item.title}`">
-        <button class="btn btn-xs" :aria-label="`${t('quickList.plan')}: ${item.title}`">{{ t('quickList.plan') }}</button>
+        <input v-model="picked" type="date" required class="input input-sm" :aria-label="`${t('quickList.day')}: ${item.title}`">
+        <button class="btn btn-sm" :aria-label="`${t('quickList.plan')}: ${item.title}`">{{ t('quickList.plan') }}</button>
       </form>
-      <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('quickList.to.noDay')}: ${item.title}`" @click="pick(null)">{{ t('quickList.to.noDay') }}</button>
-      <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('common.delete')}: ${item.title}`" @click="emit('remove', item, false)">{{ t('common.delete') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('quickList.to.noDay')}: ${item.title}`" @click="pick(null)">{{ t('quickList.to.noDay') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('common.delete')}: ${item.title}`" @click="emit('remove', item, false)">{{ t('common.delete') }}</button>
       <span class="text-meta muted">{{ t('quickList.plannedFor', { day: dayLabel(item.day!) }) }}</span>
     </div>
     <form v-if="editing" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" @submit.prevent="emit('save', item, { ...draft }, applySeries); editing = false">

@@ -74,9 +74,9 @@ async function create() {
         <button type="button" class="btn btn-sm join-item" :aria-pressed="period === 'week'" :class="{ 'btn-active': period === 'week' }" @click="period = 'week'">{{ t('goals.week') }}</button>
         <button type="button" class="btn btn-sm join-item" :aria-pressed="period === 'month'" :class="{ 'btn-active': period === 'month' }" @click="period = 'month'">{{ t('goals.month') }}</button>
       </div>
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1 min-w-0">
         <button type="button" class="btn btn-ghost btn-sm btn-square" :aria-label="t(period === 'week' ? 'goals.prevWeek' : 'goals.prevMonth')" @click="shift(-1)"><AppIcon name="left" :size="16" /></button>
-        <h2 class="font-semibold min-w-40 text-center" aria-live="polite">{{ label }}</h2>
+        <h2 class="font-semibold text-center" aria-live="polite">{{ label }}</h2>
         <button type="button" class="btn btn-ghost btn-sm btn-square" :aria-label="t(period === 'week' ? 'goals.nextWeekArrow' : 'goals.nextMonthArrow')" @click="shift(1)"><AppIcon name="right" :size="16" /></button>
         <button v-if="!isCurrent" type="button" class="btn btn-ghost btn-sm" @click="start = startOf(period, today)">{{ t(period === 'week' ? 'goals.thisWeek' : 'goals.thisMonth') }}</button>
       </div>

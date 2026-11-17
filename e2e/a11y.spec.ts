@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
 
@@ -74,6 +74,23 @@ const VIEWS: View[] = [
   { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nou projecte plantejat' },
   { name: 'client-planned-win', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga' },
   { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
+  // v0.11.0 llista ràpida i objectius: Today with the goals strip and the list (decide, carried, done, repetition), every
+  // form and menu of an item, the Done history, the Goals page (week, month, new, a past period's summary) and goals.
+  { name: 'quick-more', role: 'admin', path: '/today', open: 'Opcions' },
+  { name: 'quick-edit', role: 'admin', path: '/today', open: '~Edita: Revisar els correus' },
+  { name: 'quick-edit-series', role: 'admin', path: '/today', open: '~Edita: Mirar la bústia compartida', then: 'Converteix en tasca' },
+  { name: 'quick-move', role: 'admin', path: '/today', open: '~Mou… Trucar al gestor' },
+  { name: 'quick-delete-series', role: 'admin', path: '/today', open: '~Elimina: Mirar la bústia compartida' },
+  { name: 'quick-done', role: 'admin', path: '/quick-list/done' },
+  { name: 'goals', role: 'admin', path: '/goals' },
+  { name: 'goals-month', role: 'admin', path: '/goals', open: 'Mes' },
+  { name: 'goals-new', role: 'admin', path: '/goals', open: 'Nou objectiu' },
+  { name: 'goals-past', role: 'admin', path: `/goals?period=week&start=${state.lastMonday}` },
+  { name: 'goals-member', role: 'member', path: '/goals' },
+  { name: 'goal-counter', role: 'admin', path: `/goals/${state.goalId}` },
+  { name: 'goal-counter-edit', role: 'admin', path: `/goals/${state.goalId}`, open: 'Edita' },
+  { name: 'goal-items', role: 'admin', path: `/goals/${state.itemsGoalId}` },
+  { name: 'goal-items-member', role: 'member', path: `/goals/${state.itemsGoalId}` },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },

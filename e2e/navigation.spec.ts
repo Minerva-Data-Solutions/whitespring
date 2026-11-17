@@ -109,7 +109,7 @@ test('on a phone the open menu takes the keyboard: focus goes in, the page under
   await expect(menu(page).getByRole('link', { name: 'Avui', exact: true })).toBeFocused() // the page you are on
   await expect(page.locator('.drawer-content')).toHaveAttribute('inert', '')
   await page.keyboard.press('Tab')
-  await expect(menu(page).getByRole('link', { name: 'Tasques', exact: true })).toBeFocused()
+  await expect(menu(page).getByRole('link', { name: 'Objectius', exact: true })).toBeFocused() // next in the daily group (v0.11.0)
   await page.keyboard.press('Escape')
   await expect(more).toBeFocused()
   await expect(more).toHaveAttribute('aria-expanded', 'false')

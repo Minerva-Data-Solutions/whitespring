@@ -172,9 +172,31 @@ const fusteria = await saveClient(adm, { name: 'Fusteria Prova', locale: 'ca', s
 const bosc = await saveClient(adm, { name: 'Bosc Arquitectes', locale: 'ca', status: 'active' })
 await moveStage(adm, bosc.id, { stage: 'lost', lostReason: 'competitor', version: (await getCard(adm, bosc.id)).version })
 
+// v0.11.0 llista ràpida i objectius: the admin's list has today's items (one with a note and links), one carried over,
+// one waiting for a decision, tomorrow's, one with no day, a done one and a weekday repetition; goals: a repeating
+// company counter, a company goal broken down into items, a personal one and last week's, to close.
+const { createItem, completeItem } = await import('../server/services/quick-list/items')
+const { createGoal, countGoal } = await import('../server/services/goals/goals')
+const thisMonday = mondayOf(today)
+const counter = await createGoal(adm, { scope: 'company', period: 'month', startsOn: `${today.slice(0, 7)}-01`, title: 'Trobar tres clients nous', measure: 'counter', target: 3, ownerId: adm.userId, repeats: true })
+await countGoal(adm, counter.id, { delta: 1 })
+const launch = await createGoal(adm, { scope: 'company', period: 'week', startsOn: thisMonday, title: 'Llançar la web nova', description: 'Portada, textos i **fotos**.', measure: 'items', ownerId: mia.userId })
+await createGoal(adm, { scope: 'personal', period: 'week', startsOn: thisMonday, title: 'Preparar la formació de seguretat', measure: 'binary' })
+await createGoal(adm, { scope: 'company', period: 'week', startsOn: addDays(thisMonday, -7), title: 'Fer la declaració trimestral', measure: 'binary', ownerId: adm.userId })
+await createItem(adm, { title: 'Revisar els correus', day: today, note: 'Inclou **la bústia de suport**.', clientId: acme.id, projectId: web.id })
+await createItem(adm, { title: 'Revisar els textos de la portada', day: today, goalId: launch.id })
+await createItem(adm, { title: 'Trucar al gestor', day: addDays(today, -2) })
+await createItem(adm, { title: 'Actualitzar la intranet', day: addDays(today, -6) })
+await createItem(adm, { title: 'Comprar tòner', day: addDays(today, 1) })
+await createItem(adm, { title: 'Idea: butlletí mensual' })
+const sent = await createItem(adm, { title: 'Enviar l\'acta del kick-off', day: today })
+await completeItem(adm, sent.id, { version: sent.version })
+await createItem(adm, { title: 'Mirar la bústia compartida', day: today, repeat: { freq: 'weekdays', interval: 1 } })
+await createItem(mia, { title: 'Preparar les fotos', day: today, goalId: launch.id })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, lastMonday: addDays(thisMonday, -7) }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

@@ -179,6 +179,11 @@ Per ordre de risc:
 - **Scope:** matriu A19 amb Avui (llista amb dies, «Cal decidir», fets, franja d'objectius, targeta de resum), formulari d'element amb repetició, menú «Mou…», historial, pàgina i fitxa d'Objectius, diàleg de tancament; recorregut amb teclat: afegir un element, reordenar-lo amb Alt+↑↓, moure'l a demà amb «Mou…», marcar-lo fet; crear un objectiu de comptador i sumar-hi.
 - **Deps:** OR-1–OR-5.
 - **Done means:** zero violacions a escriptori i 375 px, clar i fosc, i el recorregut passa.
+- **Fet (2026-11-17).** 15 vistes noves a la matriu i `e2e/keyboard-goals.spec.ts` (escriptori i 375 px). Decisions de construcció, INICIALS:
+  - La franja d'objectius és un desplegable amb l'enllaç «Tots» fora del `summary` (cap control niat).
+  - Els enllaços petits d'un element (client, projecte, objectiu, nota) i els botons de «Cal decidir» tenen com a mínim 24 px d'alt (WCAG 2.5.8).
+  - El botó que obre els camps de l'element nou es diu «Opcions» (el nom visible és el nom accessible i no es confon amb el «Més» de la barra del mòbil).
+  - L'enllaç d'exportació JSON comença el seu nom accessible per «JSON».
 
 ### OR-7 — Docs i verificació
 
