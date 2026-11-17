@@ -5,7 +5,7 @@
 // Carry-over and grouping come from the API; this only draws them.
 import type { Item } from './QuickItem.vue'
 import type { QuickDraft } from './QuickItemFields.vue'
-interface List { today: string, decide: Item[], days: { day: string, items: Item[] }[], later: Item[], noDay: Item[] }
+interface List { today: string, decide: Item[], days: { day: string, items: Item[], upcoming: { seriesId: string, title: string }[] }[], later: Item[], noDay: Item[] }
 const { t, locale } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
@@ -13,9 +13,9 @@ const { data, refresh, error } = useFetch<List>('/api/v1/quick-list')
 const announce = ref('')
 const title = ref('')
 const more = ref(false)
-const extra = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '' })
+const extra = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', repeat: null })
 const todayGroup = computed(() => data.value?.days[0])
-const ahead = computed(() => (data.value?.days.slice(1) ?? []).filter(d => d.items.length))
+const ahead = computed(() => (data.value?.days.slice(1) ?? []).filter(d => d.items.length || d.upcoming.length))
 const dayName = (d: string) => formatLongDay(d, locale.value)
 const whereLabel = (day: string | null) => !day ? t('quickList.to.noDay') : day === data.value?.today ? t('quickList.to.today') : dayName(day)
 
@@ -34,9 +34,9 @@ async function add() {
   if (!name) return
   const day = more.value ? (extra.day || null) : data.value?.today
   try {
-    await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null } : {}) } })
+    await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, repeat: extra.repeat } : {}) } })
     title.value = ''
-    Object.assign(extra, { day: data.value?.today ?? '', note: '', clientId: '', projectId: '' })
+    Object.assign(extra, { day: data.value?.today ?? '', note: '', clientId: '', projectId: '', repeat: null })
     more.value = false
     await refresh()
     announce.value = t('quickList.added', { title: name, where: whereLabel(day ?? null) })
@@ -69,17 +69,28 @@ function reorder(group: Item[], it: Item, dir: -1 | 1) {
   if (!other) { announce.value = t(dir < 0 ? 'quickList.alreadyFirst' : 'quickList.alreadyLast', { title: it.title }); return }
   void move(it, dir < 0 ? { beforeId: other.id } : { afterId: other.id }, t('quickList.reordered', { title: it.title, n: i + dir + 1, total: open.length }))
 }
-async function save(it: Item, d: QuickDraft) {
+// Saving a repetition can also change the following ones (the series), which take effect from the next.
+async function save(it: Item, d: QuickDraft, applySeries: boolean) {
+  const links = { note: d.note || null, clientId: d.clientId || null, projectId: d.projectId || null }
   try {
-    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'PATCH', body: { title: d.title, day: d.day || null, note: d.note || null, clientId: d.clientId || null, projectId: d.projectId || null, version: it.version } })
-    await after(it.id, t('common.saved'))
+    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'PATCH', body: { title: d.title, day: d.day || null, ...links, version: it.version } })
+    if (applySeries && it.series) await $fetch(`/api/v1/quick-series/${it.series.id}` as string, { method: 'PATCH', body: { title: d.title, ...links, ...(d.repeat ? { repeat: d.repeat } : {}), version: it.series.version } })
+    await after(it.id, t(applySeries ? 'quickList.savedSeries' : 'common.saved'))
+  }
+  catch (e) { toasts.error(e); await refresh() }
+}
+async function stop(it: Item) {
+  if (!it.series || !await confirm({ title: t('quickList.stopTitle', { title: it.title }), text: t('quickList.stopText'), confirmLabel: t('quickList.stopRepeat') })) return
+  try {
+    await $fetch(`/api/v1/quick-series/${it.series.id}/stop` as string, { method: 'POST', body: { version: it.series.version } })
+    await after(it.id, t('quickList.stopped', { title: it.title }))
   }
   catch (e) { toasts.error(e) }
 }
-async function remove(it: Item) {
-  if (!await confirm({ title: t('quickList.deleteTitle', { title: it.title }), text: t('quickList.deleteText'), confirmLabel: t('common.delete'), danger: true })) return
+async function remove(it: Item, series: boolean) {
+  if (!await confirm({ title: t(series ? 'quickList.deleteSeriesTitle' : 'quickList.deleteTitle', { title: it.title }), text: t(series ? 'quickList.deleteSeriesText' : 'quickList.deleteText'), confirmLabel: t('common.delete'), danger: true })) return
   try {
-    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'DELETE' })
+    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'DELETE', query: series ? { series: 'true' } : undefined })
     await refresh()
     announce.value = t('quickList.deleted', { title: it.title })
   }
@@ -122,7 +133,7 @@ const zone = (key: string, day: string | null) => ({
           <button class="btn btn-primary btn-sm gap-1"><AppIcon name="plus" :size="16" /><span class="max-sm:sr-only">{{ t('quickList.add') }}</span></button>
           <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="more" aria-controls="quick-more" @click="toggleMore">{{ t('quickList.more') }}</button>
         </div>
-        <div v-if="more" id="quick-more" class="border border-[var(--line)] rounded-box p-3"><QuickItemFields v-model="extra" /></div>
+        <div v-if="more" id="quick-more" class="border border-[var(--line)] rounded-box p-3"><QuickItemFields v-model="extra" with-repeat /></div>
       </form>
 
       <LoadError v-if="error" @retry="refresh()" />
@@ -140,7 +151,7 @@ const zone = (key: string, day: string | null) => ({
           <ul v-else class="rows" :aria-label="t('quickList.to.today')">
             <QuickItem
               v-for="it in todayGroup.items" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @stop="stop" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(data.today, 'today', it)"
             />
           </ul>
@@ -151,15 +162,16 @@ const zone = (key: string, day: string | null) => ({
           <ul class="rows">
             <QuickItem
               v-for="it in g.items" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(g.items, i, d)" @save="save" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(g.items, i, d)" @save="save" @stop="stop" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(g.day, g.day, it)"
             />
+            <li v-for="u in g.upcoming" :key="`up-${u.seriesId}`" class="py-2 pl-7 text-sm muted">↻ {{ u.title }} <span class="text-meta">· {{ t('quickList.upcoming') }}</span></li>
           </ul>
         </details>
         <details v-if="data.later.length" class="rounded-box">
           <summary class="cursor-pointer font-semibold py-1">{{ t('quickList.later') }} <span class="badge badge-sm num">{{ data.later.length }}</span></summary>
           <ul class="rows">
-            <QuickItem v-for="it in data.later" :key="`${it.id}-${it.version}`" :item="it" :today="data.today" @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.later, i, d)" @save="save" @remove="remove" />
+            <QuickItem v-for="it in data.later" :key="`${it.id}-${it.version}`" :item="it" :today="data.today" @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.later, i, d)" @save="save" @stop="stop" @remove="remove" />
           </ul>
         </details>
         <details class="rounded-box" :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)]': over === 'none' }" v-bind="zone('none', null)">
@@ -168,7 +180,7 @@ const zone = (key: string, day: string | null) => ({
           <ul v-else class="rows">
             <QuickItem
               v-for="it in data.noDay" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.noDay, i, d)" @save="save" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.noDay, i, d)" @save="save" @stop="stop" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(null, 'none', it)"
             />
           </ul>

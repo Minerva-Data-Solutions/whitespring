@@ -58,7 +58,7 @@ import { getBoard, moveStage, updateSales } from '../server/services/pipeline/bo
 import { archiveActivity, createActivity, listActivities, stageHistory, updateActivity } from '../server/services/pipeline/activities'
 import { cancelStep, completeStep, convertStep, createStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
 import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned, winPlanned } from '../server/services/pipeline/planned-projects'
-import { completeItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, updateItem } from '../server/services/quick-list/items'
+import { completeItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -146,9 +146,13 @@ beforeAll(async () => {
   const qi2 = r('updateQuickItem', await updateItem(admin, qi.id, { title: 'Revisar tots els correus', version: qi.version })) as { version: number }
   const qi3 = r('moveQuickItem', await moveItem(admin, qi.id, { day: null, version: qi2.version })) as { version: number }
   const qi4 = r('completeQuickItem', await completeItem(admin, qi.id, { version: qi3.version })) as { version: number }
-  r('listDoneQuickItems', await listDone(admin))
+  r('listDoneQuickItems', await listDone(admin, { status: ['done', 'missed'] }))
   r('reopenQuickItem', await reopenItem(admin, qi.id, { version: qi4.version }))
   await createItem(admin, { title: 'Ahir', day: '2026-11-01' })
+  const rep = r('createQuickItem', await createItem(admin, { title: 'Revisar correus', day: '2026-11-02', repeat: { freq: 'weekly', interval: 1, weekdays: [1, 3] } })) as { series: { id: string, version: number } }
+  const qs = r('updateQuickSeries', await updateSeries(admin, rep.series.id, { title: 'Revisar tots els correus', repeat: { freq: 'monthly', interval: 1, monthDay: 'last' }, version: rep.series.version })) as { version: number }
+  r('stopQuickSeries', await stopSeries(admin, rep.series.id, { version: qs.version }))
+  await createItem(admin, { title: 'Cada dia', day: '2026-11-01', repeat: { freq: 'daily', interval: 1 } })
   r('getQuickList', await getQuickList(admin))
   r('deleteQuickItem', await deleteItem(admin, qi.id))
   r('addProjectRef', await addExternalRef(admin, 'project', project.id, { provider: 'other', label: 'Drive', url: 'https://example.com/d' }))

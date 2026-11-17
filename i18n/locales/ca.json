@@ -655,7 +655,54 @@
     "alreadyLast": "«{title}» ja és l'últim.",
     "deleteTitle": "Esborrar «{title}»?",
     "deleteText": "S'esborra del tot: no es podrà recuperar.",
-    "deleted": "«{title}» esborrat."
+    "deleted": "«{title}» esborrat.",
+    "deleteWhich": "Què vols esborrar?",
+    "deleteThis": "Només aquesta repetició",
+    "deleteSeries": "Tota la repetició",
+    "deleteSeriesTitle": "Esborrar la repetició «{title}»?",
+    "deleteSeriesText": "No en vindran més i s'esborra la que hi ha oberta. Les fetes i les no fetes es queden a l'historial.",
+    "applySeries": "Aplica-ho també a les repeticions següents",
+    "savedSeries": "Desat. Les repeticions següents ja ho porten.",
+    "stopRepeat": "Atura la repetició",
+    "stopTitle": "Aturar la repetició de «{title}»?",
+    "stopText": "No en vindran més. La d'ara es queda a la llista com un element normal.",
+    "stopped": "«{title}» ja no es repeteix.",
+    "upcoming": "prevista",
+    "missed": "No feta"
+  },
+  "repeat": {
+    "label": "Es repeteix",
+    "none": "No es repeteix",
+    "everyN": "Cada",
+    "freq": {
+      "daily": "Cada dia",
+      "weekdays": "Dies laborables (dl–dv)",
+      "weekly": "Cada setmana",
+      "monthly": "Cada mes",
+      "quarterly": "Cada trimestre",
+      "yearly": "Cada any"
+    },
+    "unit": {
+      "daily": "dia | dies",
+      "weekdays": "setmana | setmanes",
+      "weekly": "setmana | setmanes",
+      "monthly": "mes | mesos",
+      "quarterly": "trimestre | trimestres",
+      "yearly": "any | anys"
+    },
+    "every": {
+      "daily": "Cada dia | Cada {n} dies",
+      "weekdays": "Cada dia laborable | Dies laborables, cada {n} setmanes",
+      "weekly": "Cada setmana | Cada {n} setmanes",
+      "monthly": "Cada mes | Cada {n} mesos",
+      "quarterly": "Cada trimestre | Cada {n} trimestres",
+      "yearly": "Cada any | Cada {n} anys"
+    },
+    "weekdays": "Dies de la setmana",
+    "monthDay": "Dia del mes",
+    "lastDay": "l'últim dia",
+    "dayN": "el dia {n}",
+    "help": "Només n'hi ha una d'oberta alhora: si no la fas, la següent la substitueix i queda com a no feta."
   },
   "pipeline": {
     "view": "Vista",
@@ -829,6 +876,9 @@
     "activity_archived": "Aquesta entrada està arxivada i ja no es pot canviar.",
     "next_step_closed": "Aquest pas ja està tancat.",
     "quick_item_done": "Aquest element ja està fet: desfés-lo abans de moure'l.",
+    "quick_series_open": "Aquesta repetició ja té una altra oberta: fes o esborra aquella primer.",
+    "quick_series_stopped": "Aquesta repetició ja està aturada.",
+    "invalid_repeat": "La repetició no és vàlida: revisa els dies.",
     "planned_project_closed": "Aquest projecte plantejat ja està tancat (guanyat, perdut o arxivat).",
     "lost_reason_required": "Per passar un client a «Perdut» cal triar-ne el motiu.",
     "sales_owner_invalid": "El responsable comercial ha de ser una persona activa de l'equip.",

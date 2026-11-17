@@ -123,6 +123,14 @@ Per ordre de risc:
 - **Scope:** `quick_series` i camps de sèrie a `quick_items`; sis patrons amb «cada N»; materialització en llegir amb substitució (`missed`); editar la sèrie, aturar-la, esborrar «només aquesta» o «tota la sèrie»; la de demà com a «prevista»; UI `RepeatFields`.
 - **Deps:** OR-1.
 - **Done means:** «revisar correus» cada dia laborable surt cada dia de dl a dv, si un dia no es fa queda «no feta» a l'historial i l'endemà n'hi ha una sola, i dues lectures alhora no en creen dues.
+- **Fet (2026-11-17).** Decisions de construcció, INICIALS:
+  - La primera repetició es crea en el moment (el primer dia de la regla a partir del dia triat, o d'avui); les següents, en llegir la llista, sota el bloqueig de la persona.
+  - Si passen dies sense llegir la llista, només es crea l'última repetició que toca: les dels dies no llegits no queden com a «no fetes».
+  - Una repetició oberta d'un dia passat surt a avui amb «arrossegat N dies», però mai a «Cal decidir»: l'espera la següent.
+  - Una «no feta» es pot fer més tard; reobrir-la amb una altra d'oberta de la mateixa sèrie respon 409 `quick_series_open`.
+  - Canviar la regla compta «cada N» des d'avui; editar la sèrie es fa des de l'edició d'una repetició amb «Aplica-ho també a les repeticions següents».
+  - «Previstes»: només la propera de cada sèrie dins dels 7 dies, sense crear-la.
+  - Dies laborables amb «cada N setmanes»; sense calendari de festius.
 
 ### OR-3 — Objectius
 

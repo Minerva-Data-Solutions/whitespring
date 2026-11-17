@@ -1,10 +1,12 @@
 // Quick list (v0.11.0, quick-list-goals 02–03): small things for a day, private to their owner. Only the owner and
 // the assistants acting as that person reach them; company agent identities get 403 and anyone else's id answers like
 // one that does not exist. Carry-over and «needs a decision» are computed when read, in the installation time zone,
-// never by a nightly job. Nothing here is audited: the list is private and nothing in it is outward.
-import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm'
+// never by a nightly job, and so are repeating items (quick-list-goals 07): reading the list creates the occurrence
+// that is due and marks the previous open one «missed». Nothing here is audited: the list is private and nothing in it
+// is outward.
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, projects, quickItems } from '../../database/schema'
+import { clientAccounts, projects, quickItems, quickSeries, type RepeatRule } from '../../database/schema'
 import { addDays } from '../../../shared/utils/tz'
 import { requirePerson, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
@@ -13,13 +15,15 @@ import { onceByKey } from '../idempotency'
 import { renderMarkdown } from '../markdown'
 import { localNow } from '../pipeline/next-steps'
 import { requireVisibleProject } from '../projects'
+import { firstOnOrAfter, latestOnOrBefore } from './repeat'
 
 /** Days an open item may carry over before it waits for a decision (quick-list-goals 03). */
 export const DECIDE_AFTER_DAYS = 5
 /** Days after today shown on Today, folded (quick-list-goals 03). */
 export const DAYS_AHEAD = 7
 
-export interface ItemInput { title: string, note?: string | null, day?: string | null, clientId?: string | null, projectId?: string | null }
+export interface ItemInput { title: string, note?: string | null, day?: string | null, clientId?: string | null, projectId?: string | null, repeat?: RepeatRule | null }
+export interface SeriesInput { title?: string, note?: string | null, repeat?: RepeatRule, clientId?: string | null, projectId?: string | null, version: number }
 export interface MoveInput { day?: string | null, beforeId?: string | null, afterId?: string | null, version: number }
 
 function requireOwner(actor: Actor) {
@@ -34,8 +38,10 @@ const select = (db: DbOrTx, actor: Actor) => db.select({
   id: quickItems.id, title: quickItems.title, note: quickItems.note, day: quickItems.day, plannedOn: quickItems.plannedOn,
   position: quickItems.position, status: quickItems.status, doneOn: quickItems.doneOn, doneAt: quickItems.doneAt,
   clientId: quickItems.clientId, clientName: clientAccounts.name, projectId: projects.id, projectName: projects.name,
+  seriesId: quickSeries.id, seriesRule: quickSeries.rule, seriesVersion: quickSeries.version, occurrenceOn: quickItems.occurrenceOn,
   version: quickItems.version, createdAt: quickItems.createdAt, updatedAt: quickItems.updatedAt,
 }).from(quickItems)
+  .leftJoin(quickSeries, and(eq(quickSeries.id, quickItems.seriesId), isNull(quickSeries.stoppedAt)))
   .leftJoin(clientAccounts, eq(clientAccounts.id, quickItems.clientId))
   .leftJoin(projects, and(eq(projects.id, quickItems.projectId), projectVisible(actor)))
 
@@ -48,6 +54,8 @@ function view(r: Row, today: string) {
     status: r.status, doneOn: r.doneOn, doneAt: r.doneAt, carriedDays: carried,
     client: r.clientId && r.clientName ? { id: r.clientId, name: r.clientName } : null,
     project: r.projectId && r.projectName ? { id: r.projectId, name: r.projectName } : null,
+    series: r.seriesId && r.seriesRule ? { id: r.seriesId, rule: r.seriesRule, version: r.seriesVersion! } : null,
+    occurrenceOn: r.occurrenceOn,
     version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
   }
 }
@@ -59,19 +67,24 @@ const order = [sql`${quickItems.status} = 'done'`, asc(quickItems.position), asc
  * Today's view: today (with what carried over and what was done today, struck through at the end), the next 7 days,
  * later days, items with no day, and the ones carried 5 days or more, which wait for a decision.
  */
-export async function getQuickList(actor: Actor) {
+export async function getQuickList(actor: Actor, now = new Date()) {
   requireOwner(actor)
-  const { date: today } = await localNow()
+  const { date: today } = await localNow(now)
+  const upcoming = await materialize(actor.userId, today)
   const horizon = addDays(today, DAYS_AHEAD)
   const rows = await select(getDb(), actor).where(and(
     eq(quickItems.ownerId, actor.userId),
     or(eq(quickItems.status, 'open'), eq(quickItems.doneOn, today), and(gte(quickItems.day, today), lte(quickItems.day, horizon))),
   )).orderBy(...order)
-  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => ({ day: addDays(today, i), items: [] as QuickItem[] }))
+  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => {
+    const day = addDays(today, i)
+    return { day, items: [] as QuickItem[], upcoming: upcoming.filter(u => u.day === day && i > 0).map(({ seriesId, title }) => ({ seriesId, title })) }
+  })
   const out = { today, decide: [] as QuickItem[], days, later: [] as QuickItem[], noDay: [] as QuickItem[] }
   for (const r of rows) {
     const it = view(r, today)
-    if (it.status === 'open' && it.carriedDays >= DECIDE_AFTER_DAYS) out.decide.push(it)
+    // A repeating item is replaced by its next occurrence instead of waiting for a decision.
+    if (it.status === 'open' && it.carriedDays >= DECIDE_AFTER_DAYS && !it.series) out.decide.push(it)
     else if (!it.day) (it.status === 'done' ? days[0]!.items : out.noDay).push(it)
     else if (it.day <= today) days[0]!.items.push(it)
     else if (it.day <= horizon) days[daysBetween(today, it.day)]!.items.push(it)
@@ -80,16 +93,17 @@ export async function getQuickList(actor: Actor) {
   return out
 }
 
-export interface DoneFilter { from?: string, to?: string, limit?: number }
+export interface DoneFilter { status?: ('done' | 'missed')[], from?: string, to?: string, limit?: number }
 
-/** The «Done» history, newest first, filterable by the day it was done. */
+/** The «Done» history (and missed repetitions), newest first, by the day it was done or was due. */
 export async function listDone(actor: Actor, f: DoneFilter = {}) {
   requireOwner(actor)
   const { date: today } = await localNow()
+  const on = sql<string>`coalesce(${quickItems.doneOn}, ${quickItems.occurrenceOn}, ${quickItems.day})`
   const rows = await select(getDb(), actor).where(and(
-    eq(quickItems.ownerId, actor.userId), eq(quickItems.status, 'done'),
-    f.from ? gte(quickItems.doneOn, f.from) : undefined, f.to ? lte(quickItems.doneOn, f.to) : undefined,
-  )).orderBy(desc(quickItems.doneOn), desc(quickItems.doneAt)).limit(Math.min(f.limit ?? 200, 500))
+    eq(quickItems.ownerId, actor.userId), inArray(quickItems.status, f.status?.length ? f.status : ['done']),
+    f.from ? sql`${on} >= ${f.from}` : undefined, f.to ? sql`${on} <= ${f.to}` : undefined,
+  )).orderBy(sql`${on} desc`, desc(quickItems.doneAt)).limit(Math.min(f.limit ?? 200, 500))
   return rows.map(r => view(r, today))
 }
 
@@ -128,6 +142,7 @@ export async function createItem(actor: Actor, input: ItemInput, key?: string) {
   await checkLinks(actor, db, input)
   const id = await onceByKey(actor.userId, key, 'quick-items.create', async (tx) => {
     await lockList(tx, actor.userId)
+    if (input.repeat) return insertSeries(tx, actor, input as ItemInput & { repeat: RepeatRule })
     const [row] = await tx.insert(quickItems).values({
       ownerId: actor.userId, title: input.title.trim(), note: input.note?.trim() || null, day: input.day ?? null, plannedOn: input.day ?? null,
       position: await nextPosition(tx, actor.userId), clientId: input.clientId ?? null, projectId: input.projectId ?? null,
@@ -202,6 +217,7 @@ export async function completeItem(actor: Actor, id: string, input: { version: n
     const r = await ownRow(tx, actor, id)
     if (r.version !== input.version) fail(409, 'stale')
     if (r.status === 'done') return
+    // A missed repetition can still be done later: it leaves the history as done.
     await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
   })
   return getItem(actor, id)
@@ -214,17 +230,134 @@ export async function reopenItem(actor: Actor, id: string, input: { version: num
     const r = await ownRow(tx, actor, id)
     if (r.version !== input.version) fail(409, 'stale')
     if (r.status === 'open') return
+    if (r.seriesId) {
+      const [other] = await tx.select({ id: quickItems.id }).from(quickItems).where(and(eq(quickItems.seriesId, r.seriesId), eq(quickItems.status, 'open'), ne(quickItems.id, id)))
+      if (other) fail(409, 'quick_series_open')
+    }
     await tx.update(quickItems).set({ status: 'open', doneOn: null, doneAt: null, position: await nextPosition(tx, actor.userId), version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
   })
   return getItem(actor, id)
 }
 
-/** Deleted for real (quick-list-goals 02): nothing of it is kept. */
-export async function deleteItem(actor: Actor, id: string) {
+/**
+ * Deleted for real (quick-list-goals 02): nothing of it is kept. For a repetition, `series` deletes the whole series
+ * too (its open occurrence included; done and missed ones stay in the history, unlinked); otherwise only this one goes
+ * and the series carries on with the next.
+ */
+export async function deleteItem(actor: Actor, id: string, opts: { series?: boolean } = {}) {
   requireOwner(actor)
   await getDb().transaction(async (tx) => {
-    await ownRow(tx, actor, id)
+    await lockList(tx, actor.userId)
+    const r = await ownRow(tx, actor, id)
     await tx.delete(quickItems).where(eq(quickItems.id, id))
+    if (opts.series && r.seriesId) {
+      await tx.delete(quickItems).where(and(eq(quickItems.seriesId, r.seriesId), eq(quickItems.status, 'open')))
+      await tx.delete(quickSeries).where(and(eq(quickSeries.id, r.seriesId), eq(quickSeries.ownerId, actor.userId)))
+    }
   })
   return { ok: true as const }
+}
+
+// ── Repetitions (quick-list-goals 07) ────────────────────────────────────────────────────────────────────────────
+
+/** A new series and its first occurrence: the first day of the rule on or after the given day (default today). */
+async function insertSeries(tx: DbOrTx, actor: Actor, input: ItemInput & { repeat: RepeatRule }) {
+  const { date: today } = await localNow()
+  const startsOn = input.day ?? today
+  const first = firstOnOrAfter(input.repeat, startsOn, startsOn)
+  if (!first) fail(400, 'invalid_repeat')
+  const [series] = await tx.insert(quickSeries).values({
+    ownerId: actor.userId, title: input.title.trim(), note: input.note?.trim() || null, rule: input.repeat, startsOn, lastOn: first,
+    clientId: input.clientId ?? null, projectId: input.projectId ?? null,
+  }).returning({ id: quickSeries.id })
+  const [row] = await tx.insert(quickItems).values({
+    ownerId: actor.userId, title: input.title.trim(), note: input.note?.trim() || null, day: first, plannedOn: first, occurrenceOn: first,
+    seriesId: series!.id, position: await nextPosition(tx, actor.userId), clientId: input.clientId ?? null, projectId: input.projectId ?? null,
+  }).returning({ id: quickItems.id })
+  return row!.id
+}
+
+/**
+ * Bring the owner's series up to `today`: where an occurrence is due that was not created yet, the open one (if any)
+ * becomes «missed» and the new one is created, in one transaction under the owner's lock, so two reads at once create
+ * it once. Returns the next occurrence of each series within the next 7 days, shown as «planned».
+ */
+export async function materialize(ownerId: string, today: string) {
+  const db = getDb()
+  const active = await db.select().from(quickSeries).where(and(eq(quickSeries.ownerId, ownerId), isNull(quickSeries.stoppedAt)))
+  const due = active.map(s => ({ s, at: latestOnOrBefore(s.rule, s.startsOn, today) })).filter(x => x.at && (!x.s.lastOn || x.at > x.s.lastOn))
+  if (due.length) {
+    await db.transaction(async (tx) => {
+      await lockList(tx, ownerId)
+      for (const { s, at } of due) {
+        const [fresh] = await tx.select({ lastOn: quickSeries.lastOn, stoppedAt: quickSeries.stoppedAt }).from(quickSeries).where(eq(quickSeries.id, s.id))
+        if (!fresh || fresh.stoppedAt || (fresh.lastOn && fresh.lastOn >= at!)) continue
+        await tx.update(quickItems).set({ status: 'missed', version: sql`${quickItems.version} + 1`, updatedAt: new Date() })
+          .where(and(eq(quickItems.seriesId, s.id), eq(quickItems.status, 'open')))
+        await tx.insert(quickItems).values({
+          ownerId, title: s.title, note: s.note, day: at, plannedOn: at, occurrenceOn: at, seriesId: s.id,
+          position: await nextPosition(tx, ownerId), clientId: s.clientId, projectId: s.projectId,
+        }).onConflictDoNothing()
+        await tx.update(quickSeries).set({ lastOn: at, updatedAt: new Date() }).where(eq(quickSeries.id, s.id))
+      }
+    })
+  }
+  const horizon = addDays(today, DAYS_AHEAD)
+  return active.flatMap((s) => {
+    const last = due.find(d => d.s.id === s.id)?.at ?? s.lastOn ?? today
+    const next = firstOnOrAfter(s.rule, s.startsOn, addDays(last > today ? last : today, 1))
+    return next && next <= horizon ? [{ seriesId: s.id, title: s.title, day: next }] : []
+  })
+}
+
+async function ownSeries(tx: DbOrTx, actor: Actor, id: string) {
+  const [s] = await tx.select().from(quickSeries).where(and(eq(quickSeries.id, id), eq(quickSeries.ownerId, actor.userId))).for('update')
+  if (!s) notFound()
+  if (s!.stoppedAt) fail(409, 'quick_series_stopped')
+  return s!
+}
+
+/**
+ * Edit a series: what, the note, the links or the rule. It applies from the next occurrence; the open one stays as it
+ * is. A new rule is anchored at today, so «every N» counts from now.
+ */
+export async function updateSeries(actor: Actor, id: string, input: SeriesInput) {
+  requireOwner(actor)
+  const db = getDb()
+  await checkLinks(actor, db, input)
+  const { date: today } = await localNow()
+  await db.transaction(async (tx) => {
+    const s = await ownSeries(tx, actor, id)
+    if (s.version !== input.version) fail(409, 'stale')
+    if (input.repeat && !firstOnOrAfter(input.repeat, today, today)) fail(400, 'invalid_repeat')
+    await tx.update(quickSeries).set({
+      ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+      ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
+      ...(input.repeat ? { rule: input.repeat, startsOn: today } : {}),
+      ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
+      ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+      version: sql`${quickSeries.version} + 1`, updatedAt: new Date(),
+    }).where(eq(quickSeries.id, id))
+  })
+  return getSeries(actor, id)
+}
+
+/** Stop repeating: no more occurrences; the open one stays as a plain item. */
+export async function stopSeries(actor: Actor, id: string, input: { version: number }) {
+  requireOwner(actor)
+  await getDb().transaction(async (tx) => {
+    const s = await ownSeries(tx, actor, id)
+    if (s.version !== input.version) fail(409, 'stale')
+    await tx.update(quickSeries).set({ stoppedAt: new Date(), version: sql`${quickSeries.version} + 1`, updatedAt: new Date() }).where(eq(quickSeries.id, id))
+    await tx.update(quickItems).set({ seriesId: null, occurrenceOn: null, version: sql`${quickItems.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(quickItems.seriesId, id), eq(quickItems.status, 'open')))
+  })
+  return getSeries(actor, id)
+}
+
+export async function getSeries(actor: Actor, id: string) {
+  requireOwner(actor)
+  const [s] = await getDb().select().from(quickSeries).where(and(eq(quickSeries.id, id), eq(quickSeries.ownerId, actor.userId)))
+  if (!s) notFound()
+  return { id: s!.id, title: s!.title, note: s!.note, rule: s!.rule, startsOn: s!.startsOn, lastOn: s!.lastOn, clientId: s!.clientId, projectId: s!.projectId, stoppedAt: s!.stoppedAt, version: s!.version, createdAt: s!.createdAt, updatedAt: s!.updatedAt }
 }

@@ -1,19 +1,20 @@
 <script setup lang="ts">
-// The «Done» history of my quick list (quick-list-goals 03): newest first, grouped by the day each item was done,
-// filterable by dates; an item can be reopened from here.
+// The «Done» history of my quick list (quick-list-goals 03, 07): newest first, grouped by the day each item was done
+// (or was due, for a missed repetition), filterable by dates; an item can be reopened from here.
 import type { Item } from '~/components/QuickItem.vue'
 const { t, locale } = useI18n()
 useHead({ title: t('quickList.historyTitle') })
 const toasts = useToasts()
 const from = ref('')
 const to = ref('')
-const { data, refresh, error } = await useFetch<Item[]>('/api/v1/quick-items', { query: computed(() => ({ from: from.value || undefined, to: to.value || undefined })), default: () => [] })
+const { data, refresh, error } = await useFetch<Item[]>('/api/v1/quick-items', { query: computed(() => ({ status: 'done,missed', from: from.value || undefined, to: to.value || undefined })), default: () => [] })
 const groups = computed(() => {
   const out: { day: string, items: Item[] }[] = []
   for (const it of data.value) {
     const last = out.at(-1)
-    if (last?.day === it.doneOn) last.items.push(it)
-    else out.push({ day: it.doneOn!, items: [it] })
+    const day = it.doneOn ?? it.occurrenceOn ?? it.day!
+    if (last?.day === day) last.items.push(it)
+    else out.push({ day, items: [it] })
   }
   return out
 })
@@ -44,7 +45,8 @@ async function reopen(it: Item) {
           <h2 :id="`done-${g.day}`" class="font-semibold">{{ formatLongDay(g.day, locale) }}</h2>
           <ul class="rows">
             <li v-for="it in g.items" :key="it.id" class="flex items-center gap-3 py-2">
-              <span class="flex-1 min-w-0 break-words line-through muted">{{ it.title }}</span>
+              <span class="flex-1 min-w-0 break-words" :class="it.status === 'done' ? 'line-through muted' : ''">{{ it.title }}</span>
+              <span v-if="it.status === 'missed'" class="badge badge-sm">{{ t('quickList.missed') }}</span>
               <span v-if="it.client" class="text-meta muted max-sm:hidden">{{ it.client.name }}</span>
               <button type="button" class="btn btn-ghost btn-xs" :aria-label="`${t('quickList.undo')}: ${it.title}`" @click="reopen(it)">{{ t('quickList.undo') }}</button>
             </li>

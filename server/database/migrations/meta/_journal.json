@@ -225,6 +225,13 @@
       "when": 1794930679186,
       "tag": "0031_quick_items",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794931482038,
+      "tag": "0032_quick_series",
+      "breakpoints": true
     }
   ]
 }
