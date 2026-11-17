@@ -43,7 +43,10 @@ Esquema vigent de PostgreSQL (v0.8.2, migracions 0000–0024; la 0025 d'automati
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `client_accounts` / `client_contacts` | Clients i contactes | `active` \| `inactive`; quota de fitxers pròpia opcional |
+| `client_accounts` / `client_contacts` | Clients i contactes | `active` \| `inactive`; quota de fitxers pròpia opcional; v0.10.0: etapa del pipeline (`prospect`…`lost`, check; Perdut ⇒ motiu), instant d'entrada a l'etapa, responsable comercial (persona), origen, web i `version` (migració 0027, que col·loca els clients existents segons els seus projectes) |
+| `client_activities` | Seguiment del client (v0.10.0): reunió, trucada, nota o correu enganxat | Markdown; `occurred_at`; assistents com a llistes d'ids (`user_ids` persones, `contact_ids` contactes del client); sentit només per a correus (check); autor; arxivada amb qui (check de parella), mai esborrada; `version` (migració 0028) |
+| `client_next_steps` | Propers passos amb un client (v0.10.0) | títol; persona responsable (mai un agent); `due_date` + `due_time` opcional `HH:MM` (check) al fus de la instal·lació; `open` · `done` · `cancelled` (check: tancat ⇔ `done_at`); nota com a entrada de `client_activities`, tasca creada (`ON DELETE SET NULL`), motiu de cancel·lació; `version` (migració 0029) |
+| `planned_projects` | Projectes plantejats a un client (v0.10.0) | `idea` · `sent` · `won` · `lost` (checks: guanyat ⇔ `project_id`, perdut ⇒ motiu); `estimated_amount numeric(14,2)` (≥ 0, nul = desconegut) + moneda ISO; minuts i data prevista; data d'enviament; arxivat; `version` (migració 0030) |
 | `projects` | Projecte dins d'una àrea, amb client i societat opcionals | estat intern (`draft`…`archived`) independent de l'estat per al client; `fixed_price` \| `hourly` amb increment de facturació 1/6/15/30 min (check); seguiment publicat (`published_*`) separat de l'esborrany |
 | `budget_revisions` | Pressupost inicial i revisions (import i/o minuts) | numerades per projecte, mai sobreescrites |
 | `project_members` | Membres d'un projecte | |

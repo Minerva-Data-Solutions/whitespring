@@ -42,7 +42,7 @@ async function createTask() {
   const sent = { ...newTask }
   creating.value = true
   try {
-    await $fetch(`/api/v1/projects/${id}/tasks`, {
+    await $fetch(`/api/v1/projects/${id}/tasks` as string, {
       method: 'POST',
       body: { title: sent.title, assigneeId: nul(sent.assigneeId), milestoneId: nul(sent.milestoneId), dueDate: nul(sent.dueDate), estimateMinutes: sent.estimate ? Number(sent.estimate) : null },
     })
@@ -76,7 +76,7 @@ const pasteKey = ref(newKey())
 const pasteLines = computed(() => taskTitlesFromLines(paste.value))
 async function createFromPaste() {
   try {
-    await $fetch(`/api/v1/projects/${id}/tasks/bulk`, { method: 'POST', body: { lines: paste.value.split('\n') }, headers: { 'Idempotency-Key': pasteKey.value } })
+    await $fetch(`/api/v1/projects/${id}/tasks/bulk` as string, { method: 'POST', body: { lines: paste.value.split('\n') }, headers: { 'Idempotency-Key': pasteKey.value } })
     paste.value = ''
     pasteKey.value = newKey()
     await refreshTasks()
@@ -88,20 +88,20 @@ async function createFromPaste() {
 const ms = reactive({ title: '', dueDate: '' })
 async function addMilestone() {
   try {
-    await $fetch(`/api/v1/projects/${id}/milestones`, { method: 'POST', body: { title: ms.title, dueDate: nul(ms.dueDate) } })
+    await $fetch(`/api/v1/projects/${id}/milestones` as string, { method: 'POST', body: { title: ms.title, dueDate: nul(ms.dueDate) } })
     Object.assign(ms, { title: '', dueDate: '' })
     await refresh()
   }
   catch (e) { toasts.error(e) }
 }
 async function toggleMilestone(m: { id: string, title: string, dueDate: string | null, status: string }) {
-  try { await $fetch(`/api/v1/projects/${id}/milestones/${m.id}`, { method: 'PUT', body: { title: m.title, dueDate: m.dueDate, status: m.status === 'done' ? 'open' : 'done' } }); await refresh() }
+  try { await $fetch(`/api/v1/projects/${id}/milestones/${m.id}` as string, { method: 'PUT', body: { title: m.title, dueDate: m.dueDate, status: m.status === 'done' ? 'open' : 'done' } }); await refresh() }
   catch (e) { toasts.error(e) }
 }
 const { confirm } = useConfirm()
 async function removeMilestone(mid: string) {
   if (!await confirm({ title: t('projects.deleteMilestoneTitle'), text: project.value?.milestones.find(m => m.id === mid)?.title, confirmLabel: t('common.delete'), danger: true })) return
-  try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}`, { method: 'DELETE' }); await refresh() }
+  try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}` as string, { method: 'DELETE' }); await refresh() }
   catch (e) { toasts.error(e) }
 }
 
@@ -154,7 +154,7 @@ async function saveDetails() {
 }
 
 async function shareMilestone(mid: string, shared: boolean) {
-  try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}/sharing`, { method: 'PUT', body: { shared } }) }
+  try { await $fetch(`/api/v1/projects/${id}/milestones/${mid}/sharing` as string, { method: 'PUT', body: { shared } }) }
   catch (e) { toasts.error(e) }
   await refresh()
 }
@@ -162,7 +162,7 @@ const reloadAll = () => Promise.all([refresh(), refreshSummary(), ...(me.value?.
 
 const newMember = ref('')
 async function setMember(userId: string, member: boolean) {
-  try { await $fetch(`/api/v1/projects/${id}/members/${userId}`, { method: member ? 'PUT' : 'DELETE' }); newMember.value = ''; await refresh() }
+  try { await $fetch(`/api/v1/projects/${id}/members/${userId}` as string, { method: member ? 'PUT' : 'DELETE' }); newMember.value = ''; await refresh() }
   catch (e) { toasts.error(e) }
 }
 

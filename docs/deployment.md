@@ -172,6 +172,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.10.0
+
+Nothing manual: `migrate` applies migrations 0027 (pipeline stage and sales fields), 0028 (client activities), 0029
+(next steps) and 0030 (planned projects) before `app` starts. 0027 places each existing client on a stage from its
+projects (an active or on-hold project → active; else a draft → talking; else any project → on hold; none → prospect)
+and picks the person who owns its most recent open project as sales owner; nothing else changes. No new environment variable.
+
 ## Upgrading to v0.9.0
 
 Nothing manual: `migrate` applies migrations 0025 (automation rules, events, runs, marks) and 0026 (webhook

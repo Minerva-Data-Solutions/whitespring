@@ -19,7 +19,7 @@ async function send(p: Pref, email: boolean) {
 // Presentation only: which heading each kind sits under. A kind this list does not know goes under «other».
 const TOPICS: Record<string, string[]> = {
   work: ['task_assigned', 'due_soon', 'long_session'],
-  clients: ['client_comment', 'client_request', 'client_request_reply', 'client_files', 'version_approved', 'version_changes_requested'],
+  clients: ['next_step', 'next_step_overdue', 'client_comment', 'client_request', 'client_request_reply', 'client_files', 'version_approved', 'version_changes_requested'],
   project: ['update_published', 'version_published', 'request_reply'],
   agents: ['proposal_received', 'proposal_resolved', 'agent_message'],
   calendar: ['calendar_reauth', 'calendar_rejected_move'],

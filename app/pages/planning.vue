@@ -305,7 +305,7 @@ async function remove() {
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
           </div>
-          <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto">
+          <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto" tabindex="0" role="region" :aria-label="t('planning.title')">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
               <div class="relative text-[11px] muted num">
                 <div v-for="h in 24" :key="h" class="absolute right-1" :style="{ top: `${(h - 1) * 60 * PX}px` }">{{ hhmm((h - 1) * 60) }}</div>

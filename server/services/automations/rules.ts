@@ -12,7 +12,7 @@ import { getThread } from '../agent-threads'
 import { onceByKey } from '../idempotency'
 import { notify, recipient } from '../notifications'
 import { requireVisibleProject } from '../projects'
-import { EVENTS, VALUE_OPTIONS } from './catalog'
+import { EVENTS, VALUE_OPTIONS, rolesFor } from './catalog'
 import { envelopeOf, escapeMarkdown, evaluateConditions, placeholdersIn, render, renderContext, type Envelope } from './evaluate'
 import type { ActionT, RuleInputT, RulePatchT } from './schemas'
 
@@ -48,6 +48,8 @@ function visibleRules(actor: Actor) {
 async function validate(db: DbOrTx, input: { trigger: RuleInputT['trigger'], conditions: RuleInputT['conditions'], actions: RuleInputT['actions'] }, scope: 'project' | 'installation', projectId: string | null, creator: Actor | null) {
   const ev = EVENTS[input.trigger.type]
   if (!ev) return invalid('trigger.type', 'unknown_event')
+  if (ev.installationOnly && scope === 'project') invalid('trigger.type', 'installation_only')
+  const roles = new Set(rolesFor(ev))
   const allowed = new Set(ev.placeholders)
   // Trigger parameters (07): exactly the ones the event needs.
   const params = (input.trigger.params ?? {}) as Record<string, unknown>
@@ -78,7 +80,10 @@ async function validate(db: DbOrTx, input: { trigger: RuleInputT['trigger'], con
     for (const [k, txt] of texts) {
       for (const ph of placeholdersIn(txt ?? '')) if (!allowed.has(ph)) invalid(`actions.${i}.${k}`, `unknown_placeholder:${ph}`)
     }
-    if ((a.kind === 'task.update' || ('assigneeRole' in a && a.assigneeRole === 'task_assignee') || (a.kind === 'notify' && a.roles.includes('task_assignee'))) && !ev.hasTask) invalid(`actions.${i}`, 'needs_task_event')
+    if (a.kind === 'task.update' && !ev.hasTask) invalid(`actions.${i}`, 'needs_task_event')
+    for (const r of [...(a.kind === 'notify' ? a.roles : []), ...('assigneeRole' in a && a.assigneeRole ? [a.assigneeRole] : [])]) {
+      if (!roles.has(r)) invalid(`actions.${i}`, r === 'task_assignee' ? 'needs_task_event' : `role_not_for_event:${r}`)
+    }
     if (a.kind === 'task.update' && !a.status && !a.priority && a.assigneeId === undefined && !a.assigneeRole) invalid(`actions.${i}`, 'nothing_to_change')
     if ((a.kind === 'task.create' || a.kind === 'task.update') && a.assigneeId) await requireInternalUser(db, a.assigneeId).catch(() => invalid(`actions.${i}.assigneeId`, 'unknown_user'))
     if (a.kind === 'notify') {
@@ -102,7 +107,7 @@ async function validate(db: DbOrTx, input: { trigger: RuleInputT['trigger'], con
       }
     }
     // An installation-wide schedule has no project: a new task needs one named.
-    if (a.kind === 'task.create' && !a.projectId && scope === 'installation' && ev.params === 'schedule') invalid(`actions.${i}.projectId`, 'required')
+    if (a.kind === 'task.create' && !a.projectId && scope === 'installation' && (ev.params === 'schedule' || ev.installationOnly)) invalid(`actions.${i}.projectId`, 'required')
     if (a.kind === 'task.create' && a.projectId) {
       if (scope === 'project' && a.projectId !== projectId) invalid(`actions.${i}.projectId`, 'outside_rule_project')
       const [p] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, a.projectId))

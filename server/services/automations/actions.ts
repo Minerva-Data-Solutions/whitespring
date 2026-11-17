@@ -16,10 +16,11 @@ import { escapeMarkdown, render, type RenderContext } from './evaluate'
 import type { ActionT } from './schemas'
 import { enqueueWebhook } from './webhooks'
 
-type Role = 'project_owner' | 'task_assignee' | 'actor'
+type Role = 'project_owner' | 'task_assignee' | 'actor' | 'sales_owner'
 
 function personFor(role: Role, ctx: RenderContext): string | null {
   if (role === 'project_owner') return ctx.project?.ownerId ?? null
+  if (role === 'sales_owner') return ctx.salesOwner?.id ?? null
   if (role === 'task_assignee') return typeof ctx.env.data.assigneeId === 'string' ? ctx.env.data.assigneeId : null
   return ctx.env.actor.kind === 'client' ? null : ctx.env.actor.id
 }
@@ -28,7 +29,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : null)
 const eventTaskId = (ctx: RenderContext) => str(ctx.env.data.taskId) ?? fail(400, 'automation_no_task')
 
 /** What an event is about, for the notice link and the resource of a new conversation. */
-export function eventResource(ctx: RenderContext): { type: 'task' | 'client_request' | 'proposal' | 'project', id: string, path: string } | null {
+export function eventResource(ctx: RenderContext): { type: 'task' | 'client_request' | 'proposal' | 'project' | 'client', id: string, path: string } | null {
   const d = ctx.env.data
   const p = ctx.env.projectId
   if (str(d.taskId) && p) return { type: 'task', id: str(d.taskId)!, path: `/projects/${p}` }
@@ -36,6 +37,7 @@ export function eventResource(ctx: RenderContext): { type: 'task' | 'client_requ
   if (requestId) return { type: 'client_request', id: requestId, path: `/requests/${requestId}` }
   if (str(d.proposalId)) return { type: 'proposal', id: str(d.proposalId)!, path: `/proposals/${str(d.proposalId)}` }
   if (p) return { type: 'project', id: p, path: `/projects/${p}` }
+  if (ctx.env.clientId) return { type: 'client', id: ctx.env.clientId, path: `/clients/${ctx.env.clientId}` }
   return null
 }
 
@@ -77,10 +79,10 @@ export async function runAction(actor: Actor, a: ActionT, ctx: RenderContext): P
       return a.threadId
     }
     const res = eventResource(ctx)
-    const resource = res && res.type !== 'proposal' ? { type: res.type, id: res.id } : null
+    const resource = res && res.type !== 'proposal' && res.type !== 'client' ? { type: res.type, id: res.id } : null
     const t = await createThread(actor, {
       with: a.agentId ?? fail(400, 'automation_no_agent'),
-      title: (a.title ? render(a.title, ctx) : '').slice(0, 200) || render('{project.name}', ctx) || '—',
+      title: (a.title ? render(a.title, ctx) : '').slice(0, 200) || render('{project.name}', ctx) || render('{client.name}', ctx) || '—',
       resource, body,
     })
     return t.id

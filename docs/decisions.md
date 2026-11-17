@@ -148,6 +148,33 @@ Decisions d'implementació de la v0.8.0 (INICIAL, preses en construir-la; ajusta
 
 Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidireccional de calendaris entra per a Google Calendar i iCloud/CalDAV, connectats per cada persona.
 
+## Clients i pipeline (mapa [clients-pipeline](../product/plans/clients-pipeline/map.md), v0.10.0, publicada)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Abast i principis ([mapa](../product/plans/clients-pipeline/map.md#notes)) | CONFIRMAT | CRM lleuger dins (canvi respecte del macro prompt); targeta = client; columnes fixes; tot l'equip intern; responsable comercial; imports amb permís; propers passos propis; guanyar = projecte real |
+| [CRM lleuger en eines comparables](../product/plans/clients-pipeline/decisions/01-crm-lleuger-en-eines-comparables.md) | INICIAL (recerca) | etapes que descriuen la relació; kanban accessible amb menú «Mou…» |
+| [Etapes i moviment](../product/plans/clients-pipeline/decisions/02-etapes-i-moviment-al-kanban.md) | CONFIRMAT | 6 etapes; només guanyar mou sol; Perdut amb motiu; clients actuals segons projectes |
+| [Fitxa i activitat](../product/plans/clients-pipeline/decisions/03-fitxa-i-activitat-del-client.md) | CONFIRMAT | responsable, origen, web; reunió/trucada/nota/correu; autor i admin editen; arxivar |
+| [Propers passos i avisos](../product/plans/clients-pipeline/decisions/04-propers-passos-i-avisos.md) | CONFIRMAT | data i hora opcional; avís el dia i l'endemà; Avui, targeta i llista; fet amb nota |
+| [Projectes plantejats i valor](../product/plans/clients-pipeline/decisions/05-projectes-plantejats-i-valor.md) | CONFIRMAT | Idea/Enviada/Guanyada/Perduda; import (permís), hores, data; conversió; sumes per moneda |
+| [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
+| Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
+
+## Llista ràpida i objectius (mapa [quick-list-goals](../product/plans/quick-list-goals/map.md), v0.11.0, per construir)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/quick-list-goals/map.md#notes)) | CONFIRMAT | v0.11.0; llista ràpida i tasques de projecte són entitats separades; convertir en tasca, recurrència i resum entren |
+| [Llistes i objectius en eines comparables](../product/plans/quick-list-goals/decisions/01-llistes-i-objectius-en-eines-comparables.md) | INICIAL (recerca) | arrossegament marcat; l'acumulació és la trampa; reordenar amb Alt+fletxes |
+| [Element de la llista ràpida](../product/plans/quick-list-goals/decisions/02-element-de-la-llista-rapida.md) | CONFIRMAT | privat (ni l'admin); títol, dia opcional, nota; vincles a objectiu, client, projecte; s'esborra de debò |
+| [Dies, arrossegament i ordre](../product/plans/quick-list-goals/decisions/03-dies-arrossegament-i-ordre.md) | CONFIRMAT | passa sol a avui amb «arrossegat N dies»; «Cal decidir» als 5 dies; avui + 7 dies; teclat i «Mou…» |
+| [Objectius](../product/plans/quick-list-goals/decisions/04-objectius-periode-propietari-i-progres.md) | CONFIRMAT | empresa o personal; setmana o mes; tres mesures; vincular = compartir; tancament a mà i «Porta'l» |
+| [Avui i objectius](../product/plans/quick-list-goals/decisions/05-avui-i-on-es-veuen-els-objectius.md) | CONFIRMAT | franja d'objectius i llista sota el temporitzador; pàgina «Objectius» |
+| [API, agents, avisos i automatitzacions](../product/plans/quick-list-goals/decisions/06-api-agents-avisos-i-automatitzacions.md) | CONFIRMAT | privat = persona i els seus assistents; agents: objectius d'empresa sense tancar; dos avisos i dos esdeveniments |
+| [Recurrència](../product/plans/quick-list-goals/decisions/07-recurrencia.md) | CONFIRMAT | sis patrons; una repetició oberta alhora; objectius recurrents |
+| [Resum de període](../product/plans/quick-list-goals/decisions/08-resum-de-periode.md) | CONFIRMAT | empresa i personal separats; Objectius i Avui el primer dia; sense correu |
+
 ## Automatitzacions (mapa [automatitzacions](../product/plans/automatitzacions/map.md), v0.9.0, publicada 2026-11-16)
 
 | Decisió | Estat | Gist |

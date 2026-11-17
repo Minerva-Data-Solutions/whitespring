@@ -8,6 +8,7 @@ const { t, locale } = useI18n()
 useHead({ title: t('today.title') })
 const tz = useTz()
 const { data, refresh, error } = await useFetch('/api/v1/today')
+const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 const { data: next, refresh: refreshNext, error: nextError } = await useFetch<NextTask>('/api/v1/assist/next-task', { default: () => ({ task: null, alternatives: [] }) })
 const { data: proposals, refresh: refreshProposals, error: proposalsError } = await useFetch<{ id: string, title: string, proposedByName: string, projectName: string | null }[]>('/api/v1/proposals', { query: { mine: 'to_approve' }, default: () => [] })
 const { data: requests, refresh: refreshRequests, error: requestsError } = await useFetch<{ id: string, title: string, projectName: string, createdByName: string }[]>('/api/v1/requests', { query: { status: 'new', limit: 5 }, default: () => [] })
@@ -154,6 +155,15 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
               <DueDate :date="task.dueDate" class="text-sm" />
               <PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
             </li>
+          </ul>
+        </div>
+      </section>
+      <section class="card bg-base-100" aria-labelledby="h-today-steps">
+        <div class="card-body">
+          <h2 id="h-today-steps" class="card-title">{{ t('nextStep.mine') }}</h2>
+          <p v-if="!data?.nextSteps.length" class="muted text-sm">{{ t('nextStep.noneMine') }}</p>
+          <ul v-else class="rows">
+            <NextStepItem v-for="s in data.nextSteps" :key="`${s.id}-${s.version}`" :step="s" :persons="people" show-client @changed="refresh()" />
           </ul>
         </div>
       </section>

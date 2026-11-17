@@ -25,13 +25,13 @@ export function useTimer() {
 
   async function start(taskId: string) {
     try {
-      await $fetch('/api/v1/timer/start', { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } })
+      await $fetch('/api/v1/timer/start' as string, { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } })
     }
     catch (e) {
       if (errorCode(e) !== 'timer_running') return toasts.error(e)
       const running = state.value?.current?.taskTitle ?? ''
       if (!await confirm({ title: t('timer.switch'), text: t('timer.switchConfirm', { task: running }), confirmLabel: t('timer.switch') })) return
-      try { await $fetch('/api/v1/timer/switch', { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } }) }
+      try { await $fetch('/api/v1/timer/switch' as string, { method: 'POST', body: { taskId }, headers: { 'Idempotency-Key': key() } }) }
       catch (e2) { toasts.error(e2) }
     }
     await refresh()

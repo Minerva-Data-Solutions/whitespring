@@ -7,6 +7,7 @@ import { listBlocks } from './planning'
 import { getSettings } from './settings'
 import { listTasks, OPEN_STATUSES } from './tasks'
 import { getTimer } from './time'
+import { listSteps } from './pipeline/next-steps'
 
 /** Today in the installation time zone: own blocks, own due tasks for the next 7 days, relevant blocked tasks, timer. */
 export async function getToday(actor: Actor) {
@@ -18,7 +19,7 @@ export async function getToday(actor: Actor) {
            (now() at time zone ${timezone})::date::text as today,
            ((now() at time zone ${timezone})::date + 7)::text as week`)).rows
   const { start, end, today, week } = bounds!
-  const [blocks, due, blocked, timer] = await Promise.all([
+  const [blocks, due, blocked, timer, nextSteps] = await Promise.all([
     listBlocks(actor, { from: new Date(start), to: new Date(end) }),
     listTasks(actor, { assigneeId: actor.userId, status: OPEN_STATUSES, dueBefore: week, limit: 50 }),
     db.select({ id: tasks.id, title: tasks.title, projectId: tasks.projectId, projectName: projects.name, assigneeId: tasks.assigneeId })
@@ -27,7 +28,8 @@ export async function getToday(actor: Actor) {
         or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId))))
       .orderBy(asc(tasks.title)).limit(50),
     getTimer(actor),
+    actor.role === 'client' ? [] : listSteps(actor, { assigneeId: actor.userId, to: week, limit: 50 }),
   ])
-  return { today, timezone, blocks, due: due.filter(t => t.dueDate), blocked, timer }
+  return { today, timezone, blocks, due: due.filter(t => t.dueDate), blocked, timer, nextSteps }
 }
 

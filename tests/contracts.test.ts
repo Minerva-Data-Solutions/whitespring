@@ -54,6 +54,10 @@ import { catalog } from '../server/services/automations/catalog'
 import { createRule, getRule, listRules, listRuns, setRuleStatus, testRule, updateRule } from '../server/services/automations/rules'
 import { runAutomations } from '../server/services/automations/runner'
 import { createWebhook, listDeliveries, listWebhooks, processWebhookDeliveries, rotateWebhookSecret, setWebhookStatus, setWebhookTransport, testWebhook, updateWebhook } from '../server/services/automations/webhooks'
+import { getBoard, moveStage, updateSales } from '../server/services/pipeline/board'
+import { archiveActivity, createActivity, listActivities, stageHistory, updateActivity } from '../server/services/pipeline/activities'
+import { cancelStep, completeStep, convertStep, createStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
+import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned, winPlanned } from '../server/services/pipeline/planned-projects'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -88,6 +92,16 @@ beforeAll(async () => {
   r('listAreas', await listAreas(admin))
   const client = r('createClient', await saveClient(admin, { name: 'Acme', locale: 'ca', status: 'active' })) as { id: string }
   r('updateClient', await saveClient(admin, { name: 'Acme SL', locale: 'ca', status: 'active' }, client.id))
+  // ---- light CRM (v0.10.0)
+  const moved = r('moveClientStage', await moveStage(admin, client.id, { stage: 'lost', lostReason: 'timing', lostNote: 'Més endavant', version: 1 })) as { version: number }
+  r('updateClientSales', await updateSales(admin, client.id, { salesOwnerId: admin.userId, source: 'website', website: 'https://acme.example', version: moved.version }))
+  const contactAcme = await saveContact(admin, client.id, { name: 'Marta' })
+  const act = r('createClientActivity', await createActivity(admin, client.id, { kind: 'meeting', subject: 'Kick-off', body: '**Acords**', userIds: [admin.userId], contactIds: [contactAcme.id] })) as { id: string, version: number }
+  const act2 = r('updateClientActivity', await updateActivity(admin, act.id, { version: act.version, body: 'Acords revisats' })) as { version: number }
+  await createActivity(admin, client.id, { kind: 'email', body: 'Bon dia', emailDirection: 'received' })
+  r('archiveClientActivity', await archiveActivity(admin, act.id, { version: act2.version }))
+  r('listClientActivities', await listActivities(admin, client.id, { includeArchived: true }))
+  r('clientStageHistory', await stageHistory(admin, client.id))
   const contact = r('createContact', await saveContact(admin, client.id, { name: 'Carla', email: 'carla@acme.test' })) as { id: string }
   r('updateContact', await saveContact(admin, client.id, { name: 'Carla R', email: 'carla@acme.test' }, contact.id))
   r('addClientRef', await addExternalRef(admin, 'client', client.id, { provider: 'notion', url: 'https://notion.so/x' }))
@@ -105,6 +119,28 @@ beforeAll(async () => {
 
   const project = r('createProject', await createProject(admin, { areaId: area.id, clientId: client.id, name: 'Web', agreedAmount: '1000.00', budgetMinutes: 600 })) as { id: string, version: number }
   r('updateProject', await updateProject(admin, project.id, project.version, { description: 'Corporate site' }))
+  // ---- next steps (v0.10.0)
+  const st = r('createNextStep', await createStep(admin, client.id, { title: 'Enviar proposta', dueDate: '2026-11-20', dueTime: '10:30' })) as { id: string, version: number }
+  const st2 = r('updateNextStep', await updateStep(admin, st.id, { version: st.version, title: 'Enviar la proposta' })) as { version: number }
+  r('completeNextStep', await completeStep(admin, st.id, { version: st2.version, note: 'Enviada', next: { title: 'Trucar', dueDate: '2026-11-25' } }))
+  const st3 = await createStep(admin, client.id, { title: 'Preparar kick-off', dueDate: '2026-11-21' })
+  r('convertNextStep', await convertStep(admin, st3.id, { version: st3.version, projectId: project.id }))
+  const st4 = await createStep(admin, client.id, { title: 'Ja no cal', dueDate: '2026-11-22' })
+  r('cancelNextStep', await cancelStep(admin, st4.id, { version: st4.version, reason: 'Duplicat' }))
+  r('listNextSteps', await listSteps(admin, { status: ['open', 'done', 'cancelled'] }))
+  r('listClientNextSteps', await listSteps(admin, { clientId: client.id }))
+  // ---- planned projects (v0.10.0)
+  const pp = r('createPlannedProject', await createPlanned(admin, client.id, { name: 'Botiga', description: '**Fase 1**', estimatedAmount: '1000', estimatedMinutes: 600, expectedOn: '2026-12-01' })) as { id: string, version: number }
+  const pp2 = r('updatePlannedProject', await updatePlanned(admin, pp.id, { version: pp.version, name: 'Botiga en línia' })) as { version: number }
+  const pp3 = r('sendPlannedProject', await sendPlanned(admin, pp.id, { version: pp2.version })) as { version: number }
+  r('winPlannedProject', await winPlanned(admin, pp.id, { version: pp3.version, areaId: area.id }))
+  const lost = await createPlanned(admin, client.id, { name: 'App' })
+  r('losePlannedProject', await losePlanned(admin, lost.id, { version: lost.version, lostReason: 'price' }))
+  const old = await createPlanned(admin, client.id, { name: 'Vell' })
+  r('archivePlannedProject', await archivePlanned(admin, old.id, { version: old.version }))
+  await createPlanned(admin, client.id, { name: 'Obert sense import' })
+  r('listPlannedProjects', await listPlanned(admin, client.id, { includeArchived: true }))
+  r('getPipeline', await getBoard(admin, { includeInactive: true }))
   r('addProjectRef', await addExternalRef(admin, 'project', project.id, { provider: 'other', label: 'Drive', url: 'https://example.com/d' }))
   const ms = r('createMilestone', await saveMilestone(admin, project.id, { title: 'Design', dueDate: '2026-12-01' })) as { id: string }
   r('updateMilestone', await saveMilestone(admin, project.id, { title: 'Design approved', dueDate: '2026-12-01' }, ms.id))

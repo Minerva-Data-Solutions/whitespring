@@ -2,6 +2,8 @@
 const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
+const timeline = ref<{ refresh: () => Promise<unknown>, refreshStages: () => Promise<unknown> } | null>(null)
+const steps = ref<{ refresh: () => Promise<unknown> } | null>(null)
 const me = useMe()
 const id = String(route.params.id)
 const { data: client, refresh, error } = await useFetch(`/api/v1/clients/${id}`)
@@ -26,7 +28,7 @@ async function save() {
 const contact = reactive({ name: '', email: '', phone: '', role: '' })
 async function addContact() {
   try {
-    await $fetch(`/api/v1/clients/${id}/contacts`, { method: 'POST', body: { name: contact.name, email: nul(contact.email), phone: nul(contact.phone), role: nul(contact.role) } })
+    await $fetch(`/api/v1/clients/${id}/contacts` as string, { method: 'POST', body: { name: contact.name, email: nul(contact.email), phone: nul(contact.phone), role: nul(contact.role) } })
     Object.assign(contact, { name: '', email: '', phone: '', role: '' })
     await refresh()
   }
@@ -35,7 +37,7 @@ async function addContact() {
 const { confirm } = useConfirm()
 async function removeContact(cid: string) {
   if (!await confirm({ title: t('clients.deleteContactTitle'), text: client.value?.contacts.find(c => c.id === cid)?.name, confirmLabel: t('common.delete'), danger: true })) return
-  try { await $fetch(`/api/v1/clients/${id}/contacts/${cid}`, { method: 'DELETE' }); await refresh() }
+  try { await $fetch(`/api/v1/clients/${id}/contacts/${cid}` as string, { method: 'DELETE' }); await refresh() }
   catch (e) { toasts.error(e) }
 }
 </script>
@@ -45,6 +47,9 @@ async function removeContact(cid: string) {
   <div v-else-if="client" class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="client.name" :back="{ to: '/clients', label: t('clients.title') }" />
     <div class="grid gap-6 lg:grid-cols-2 items-start">
+      <ClientSalesCard :client="client" @changed="refresh(); timeline?.refreshStages(); steps?.refresh()" />
+      <ClientNextSteps ref="steps" :client-id="id" :projects="client.projects" @changed="timeline?.refresh()" />
+      <PlannedProjects :client="client" @changed="refresh(); timeline?.refreshStages()" />
       <form class="card bg-base-100" v-submit="save">
         <div class="card-body grid sm:grid-cols-2 gap-4">
           <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required class="input input-sm w-full"></label>
@@ -87,6 +92,7 @@ async function removeContact(cid: string) {
       </section>
       <ExternalLinks resource="clients" :resource-id="id" :links="client.externalRefs" @changed="refresh" />
       <ClientAccess v-if="me?.canPublish" :client-id="id" :projects="client.projects" />
+      <ClientTimeline ref="timeline" :client-id="id" :contacts="client.contacts" :reload-client="refresh" @step-created="steps?.refresh()" />
     </div>
   </div>
 </template>

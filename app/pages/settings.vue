@@ -72,13 +72,13 @@ async function createArea() {
 /** Resolves to whether the server accepted the change; either way the list is read again. */
 async function patchArea(id: string, body: Record<string, unknown>) {
   let ok = true
-  try { await $fetch(`/api/v1/areas/${id}`, { method: 'PATCH', body }) }
+  try { await $fetch(`/api/v1/areas/${id}` as string, { method: 'PATCH', body }) }
   catch (e) { ok = false; toasts.error(e) }
   await refreshAreas()
   return ok
 }
 async function setAreaMember(areaId: string, userId: string, member: boolean) {
-  try { await $fetch(`/api/v1/areas/${areaId}/members/${userId}`, { method: member ? 'PUT' : 'DELETE' }); await refreshAreas() }
+  try { await $fetch(`/api/v1/areas/${areaId}/members/${userId}` as string, { method: member ? 'PUT' : 'DELETE' }); await refreshAreas() }
   catch (e) { toasts.error(e) }
 }
 const addTo = reactive<Record<string, string>>({})
@@ -97,7 +97,7 @@ async function createInvite() {
   catch (e) { toasts.error(e) }
 }
 async function revokeInvite(id: string) {
-  try { await $fetch(`/api/v1/invitations/${id}`, { method: 'DELETE' }); await refreshInvites() }
+  try { await $fetch(`/api/v1/invitations/${id}` as string, { method: 'DELETE' }); await refreshInvites() }
   catch (e) { toasts.error(e) }
 }
 /** Taking someone's access away is asked first: it signs them out everywhere. Giving it back is not. */
@@ -107,7 +107,7 @@ async function setActive(u: { id: string, name: string, banned?: boolean | null 
 }
 async function patchUser(id: string, body: Record<string, unknown>) {
   let ok = true
-  try { await $fetch(`/api/v1/users/${id}`, { method: 'PATCH', body }) }
+  try { await $fetch(`/api/v1/users/${id}` as string, { method: 'PATCH', body }) }
   catch (e) { ok = false; toasts.error(e) }
   await refreshUsers()
   return ok

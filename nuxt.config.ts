@@ -22,6 +22,15 @@ export default defineNuxtConfig({
     head: { htmlAttrs: { lang: 'ca' }, meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }] },
   },
   nitro: {
+    // Nitro types every route path for `$fetch`; past ~190 paths, matching a plain string against all of them exceeds
+    // TypeScript's depth. Pages infer what they read (GET); writes name their own types, so paths without a GET are
+    // left untyped (any string is still accepted) and keep the count down.
+    hooks: {
+      'types:extend': (types) => {
+        const routes = types.routes as Record<string, Record<string, string[]>>
+        for (const [path, methods] of Object.entries(routes)) if (!methods.get && !methods.default) delete routes[path]
+      },
+    },
     routeRules: {
       '/**': {
         headers: {

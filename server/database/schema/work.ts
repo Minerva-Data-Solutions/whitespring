@@ -6,6 +6,10 @@ import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
 
 
+export const CLIENT_STAGES = ['prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost'] as const
+export const LOST_REASONS = ['price', 'timing', 'competitor', 'no_response', 'other'] as const
+export const CLIENT_SOURCES = ['referral', 'website', 'social', 'event', 'other'] as const
+
 export const clientAccounts = pgTable('client_accounts', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
@@ -18,8 +22,22 @@ export const clientAccounts = pgTable('client_accounts', {
   notes: text('notes'),
   /** Own quota for files uploaded by this client's users (bytes); null = the installation default (portal-client 03). */
   fileQuotaBytes: bigint('file_quota_bytes', { mode: 'number' }),
+  // Light CRM (v0.10.0, clients-pipeline 02/03): where the relationship is, who carries it, and how they found us.
+  // Internal only: never in any portal projection.
+  stage: text('stage', { enum: CLIENT_STAGES }).notNull().default('prospect'),
+  stageChangedAt: ts('stage_changed_at').notNull().defaultNow(),
+  lostReason: text('lost_reason', { enum: LOST_REASONS }),
+  lostNote: text('lost_note'),
+  salesOwnerId: text('sales_owner_id').references(() => user.id),
+  source: text('source', { enum: CLIENT_SOURCES }),
+  website: text('website'),
+  version: integer('version').notNull().default(1),
   ...stamps(),
-})
+}, t => [
+  index('client_accounts_stage').on(t.stage),
+  check('client_accounts_stage_check', sql`${t.stage} in ('prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost')`),
+  check('client_accounts_lost_reason', sql`${t.stage} <> 'lost' or ${t.lostReason} is not null`),
+])
 
 export const clientContacts = pgTable('client_contacts', {
   id: uuid('id').primaryKey().defaultRandom(),

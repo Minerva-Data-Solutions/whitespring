@@ -4,9 +4,9 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string }
 type Role = 'admin' | 'member' | 'client' | null
-interface View { name: string, role: Role, path: string, tab?: string, open?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
+interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
 
 // OAuth consent with a valid request: the page's data call is answered by the test (no client document is fetched),
 // so the view is reached by client-side navigation from another page.
@@ -60,6 +60,20 @@ const VIEWS: View[] = [
   { name: 'settings-webhooks', role: 'admin', path: '/settings?tab=webhooks' },
   { name: 'settings-webhooks-log', role: 'admin', path: '/settings?tab=webhooks', open: 'Registre' },
   { name: 'proposal-rule', role: 'admin', path: `/proposals/${state.ruleProposalId}` },
+  // v0.10.0 clients i pipeline: the board with amounts (admin) and without (member), the list, the team's next steps,
+  // the lost dialog, the client record with its timeline and every form on it.
+  { name: 'clients-member', role: 'member', path: '/clients' },
+  { name: 'clients-list', role: 'admin', path: '/clients', open: 'Llista' },
+  { name: 'clients-steps', role: 'admin', path: '/clients', open: 'Propers passos' },
+  { name: 'clients-lost-dialog', role: 'admin', path: '/clients', open: '~Mou… Fusteria Prova', then: 'Perdut' },
+  { name: 'client-record', role: 'admin', path: `/clients/${state.clientId}` },
+  { name: 'client-record-member', role: 'member', path: `/clients/${state.clientId}` },
+  { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },
+  { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
+  { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Fet: Trucar per la factura' },
+  { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nou projecte plantejat' },
+  { name: 'client-planned-win', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga' },
+  { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
   { name: 'portal', role: 'client', path: '/portal' },
   { name: 'portal-project', role: 'client', path: `/portal/projects/${state.projectId}` },
   { name: 'portal-change-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Demana canvis' },
@@ -107,6 +121,7 @@ for (const v of VIEWS) {
       else if (v.open?.startsWith('summary:')) await page.locator('summary', { hasText: v.open.slice(8) }).first().click()
       else if (v.open?.startsWith('~')) await page.getByRole('button', { name: v.open.slice(1) }).first().click()
       else if (v.open) await page.getByRole('button', { name: v.open, exact: true }).first().click()
+      if (v.then) await page.getByRole('button', { name: v.then, exact: true }).first().click()
       await page.waitForTimeout(300)
       expect(await audit(page)).toEqual([])
       // 375 px: no horizontal page scroll (wide tables scroll inside their own container).

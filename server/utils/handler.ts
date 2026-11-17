@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import type { H3Event } from 'h3'
 import type { z } from 'zod'
-import { authorize, needsApproval } from '../contracts/authorize'
+import { authorize, needsApprovalFor } from '../contracts/authorize'
 import { routes, type Contract } from '../contracts/routes'
 import { fail } from '../services/errors'
 import { requireActor, type Actor } from '../services/access/actor'
@@ -39,7 +39,7 @@ export function defineApi<const C extends Contract, R>(contract: C, fn: (ctx: Ap
         body: contract.body && !contract.multipart ? contract.body.parse(await readBody(event)) : undefined,
         key: contract.idempotencyKey ? getHeader(event, 'idempotency-key') ?? undefined : undefined,
       } as ApiContext<C>
-      if (needsApproval(contract, actor, ctx.body)) {
+      if (await needsApprovalFor(contract, actor, ctx.params, ctx.body)) {
         fail(403, 'approval_required', { proposeWith: { operation: operationName(contract), ...pick({ params: ctx.params, query: ctx.query, body: ctx.body }) } })
       }
       return await fn(ctx)

@@ -2,14 +2,20 @@
 // validating rules, for the editor and for agents (GET /automations/catalog). Events carry ids and safe fields only:
 // never client-written text, internal comments, amounts or per-person hours.
 import { REQUEST_KINDS, REQUEST_STATUSES } from '../../database/schema/portal'
-import { TASK_PRIORITIES, TASK_STATUSES } from '../../database/schema/work'
+import { ACTIVITY_KINDS, PLANNED_STATUSES } from '../../database/schema/pipeline'
+import { CLIENT_STAGES, LOST_REASONS, TASK_PRIORITIES, TASK_STATUSES } from '../../database/schema/work'
 
 /** What a condition value is: drives validation and the editor's picker. */
 export type ValueKind = 'task_status' | 'task_priority' | 'user' | 'actor_kind' | 'request_kind' | 'request_status' | 'comment_resource' | 'proposal_status'
+  | 'client_stage' | 'lost_reason' | 'planned_status' | 'activity_kind'
 
 export interface FieldDef { field: string, kind: ValueKind }
 export interface EventDef {
-  group: 'tasks' | 'portal' | 'time' | 'agents' | 'schedule'
+  group: 'tasks' | 'portal' | 'time' | 'agents' | 'schedule' | 'clients'
+  /** Not about a project (light CRM, v0.10.0): installation rules only; recipients by role are the sales owner and the actor. */
+  installationOnly?: boolean
+  /** The event names a person responsible for it (`data.assigneeId`) without being a task: the `task_assignee` role applies. */
+  hasAssignee?: boolean
   fields: FieldDef[]
   placeholders: string[]
   /** Actions that need the event's task (task.update, assignee: event) are allowed. */
@@ -27,6 +33,10 @@ export const VALUE_OPTIONS: Record<Exclude<ValueKind, 'user'>, readonly string[]
   request_status: REQUEST_STATUSES,
   comment_resource: ['deliverable', 'client_request'],
   proposal_status: ['approved', 'rejected', 'failed', 'expired'],
+  client_stage: CLIENT_STAGES,
+  lost_reason: LOST_REASONS,
+  planned_status: PLANNED_STATUSES,
+  activity_kind: ACTIVITY_KINDS,
 }
 
 const actorKind: FieldDef = { field: 'actor.kind', kind: 'actor_kind' }
@@ -47,6 +57,15 @@ const versionDef: EventDef = {
   sample: { deliverableId: null, deliverableTitle: 'Logotip', versionId: null, versionNumber: 2 },
 }
 const requestSample = { requestId: null, kind: 'change', title: 'Canviar el color del menú', status: 'new', createdByTeam: false }
+
+// ---- light CRM (v0.10.0, clients-pipeline 06): never amounts, never the text of an activity
+const clientCommon = ['client.name', 'owner.name', 'actor.name']
+const stepDef = (days: boolean): EventDef => ({
+  group: 'clients', installationOnly: true, hasTask: false, hasAssignee: true, ...(days ? { params: 'days' as const } : {}),
+  fields: [{ field: 'data.assigneeId', kind: 'user' }],
+  placeholders: ['data.title', 'data.dueDate', 'assignee.name', 'client.name', 'owner.name'],
+  sample: { stepId: null, title: 'Trucar per la proposta', clientId: null, clientName: 'Acme', assigneeId: null, dueDate: days ? '2026-12-01' : '2026-11-01' },
+})
 
 export const EVENTS: Record<string, EventDef> = {
   // ---- tasks
@@ -105,6 +124,27 @@ export const EVENTS: Record<string, EventDef> = {
     placeholders: ['data.title', 'data.status', 'proposer.name', 'project.name', 'actor.name'],
     sample: { proposalId: null, title: 'Publicar la novetat de la setmana', status: 'rejected', proposedBy: null },
   },
+  // ---- clients (v0.10.0): installation rules only
+  'client.stage_changed': {
+    group: 'clients', installationOnly: true, hasTask: false,
+    fields: [{ field: 'data.from', kind: 'client_stage' }, { field: 'data.to', kind: 'client_stage' }, { field: 'data.lostReason', kind: 'lost_reason' }, actorKind],
+    placeholders: ['data.from', 'data.to', 'data.lostReason', ...clientCommon],
+    sample: { clientId: null, clientName: 'Acme', from: 'proposal_sent', to: 'lost', lostReason: 'price' },
+  },
+  'client.next_step_due': stepDef(true),
+  'client.next_step_overdue': stepDef(false),
+  'planned_project.status_changed': {
+    group: 'clients', installationOnly: true, hasTask: false,
+    fields: [{ field: 'data.from', kind: 'planned_status' }, { field: 'data.to', kind: 'planned_status' }, { field: 'data.lostReason', kind: 'lost_reason' }, actorKind],
+    placeholders: ['data.name', 'data.from', 'data.to', 'data.lostReason', ...clientCommon],
+    sample: { plannedProjectId: null, name: 'Botiga en línia', clientId: null, clientName: 'Acme', from: 'sent', to: 'won', lostReason: null },
+  },
+  'client.activity_logged': {
+    group: 'clients', installationOnly: true, hasTask: false,
+    fields: [{ field: 'data.kind', kind: 'activity_kind' }, actorKind],
+    placeholders: ['data.kind', ...clientCommon],
+    sample: { activityId: null, kind: 'meeting', clientId: null, clientName: 'Acme' },
+  },
   // ---- schedule
   'schedule.fired': {
     group: 'schedule', hasTask: false, fields: [], params: 'schedule',
@@ -118,7 +158,13 @@ export const ACTION_KINDS = ['notify', 'task.create', 'task.update', 'agent.mess
 export type ActionKind = typeof ACTION_KINDS[number]
 
 /** Who a `notify` action (or a created task's assignee) can point to besides named people. */
-export const RECIPIENT_ROLES = ['project_owner', 'task_assignee', 'actor'] as const
+export const RECIPIENT_ROLES = ['project_owner', 'task_assignee', 'actor', 'sales_owner'] as const
+
+/** The roles an event can resolve to a person. */
+export function rolesFor(e: EventDef): typeof RECIPIENT_ROLES[number][] {
+  if (e.group === 'clients') return [...(e.hasAssignee ? ['task_assignee' as const] : []), 'sales_owner', 'actor']
+  return ['project_owner', ...(e.hasTask ? ['task_assignee' as const] : []), 'actor']
+}
 
 /** Templates: starting points for the editor (data, not code). `agent.message` ones need an agent chosen first. */
 export const TEMPLATES = [
@@ -153,6 +199,18 @@ export const TEMPLATES = [
     actions: [{ kind: 'notify', roles: ['project_owner'], userIds: [], text: '{project.name} ha arribat al {data.percent}% de les hores ({data.closedHours} de {data.budgetHours} h)' }],
   },
   {
+    key: 'client_lost_notify_admin',
+    trigger: { type: 'client.stage_changed' },
+    conditions: [{ field: 'data.to', op: 'in', values: ['lost'] }],
+    actions: [{ kind: 'notify', roles: ['sales_owner'], userIds: [], text: 'Client perdut: {client.name} ({data.lostReason})' }],
+  },
+  {
+    key: 'next_step_overdue_notify_owner',
+    trigger: { type: 'client.next_step_overdue' },
+    conditions: [],
+    actions: [{ kind: 'notify', roles: ['sales_owner'], userIds: [], text: 'Pas endarrerit amb {client.name}: {data.title} ({assignee.name})' }],
+  },
+  {
     key: 'weekly_agent_summary',
     trigger: { type: 'schedule.fired', params: { frequency: 'weekly', time: '09:00', weekdays: [1] } },
     conditions: [],
@@ -181,7 +239,7 @@ export const TEMPLATES = [
 export function catalog() {
   return {
     events: Object.entries(EVENTS).map(([type, e]) => ({
-      type, group: e.group, hasTask: e.hasTask, params: e.params ?? null,
+      type, group: e.group, hasTask: e.hasTask, params: e.params ?? null, installationOnly: !!e.installationOnly, roles: rolesFor(e),
       fields: e.fields.map(f => ({ field: f.field, kind: f.kind, options: f.kind === 'user' ? null : [...VALUE_OPTIONS[f.kind]] })),
       placeholders: e.placeholders.map(p => `{${p}}`),
     })),

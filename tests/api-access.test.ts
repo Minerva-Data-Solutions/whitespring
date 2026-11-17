@@ -77,7 +77,7 @@ describe('OR-2 personal tokens', () => {
     expect(created.token).toMatch(/^ws_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{43}$/)
     expect(created.token.startsWith(created.prefix)).toBe(true)
     const [row] = await getDb().select().from(apiTokens).where(eq(apiTokens.id, created.id))
-    expect(JSON.stringify(row)).not.toContain(created.token.split('_').pop())
+    expect(JSON.stringify(row)).not.toContain(created.token.slice(-43)) // the secret (it may itself contain `_`)
     const listed = await listOwnTokens(ana)
     expect(listed).toHaveLength(1)
     expect(JSON.stringify(listed)).not.toContain(created.token)

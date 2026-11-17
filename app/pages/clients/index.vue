@@ -2,9 +2,13 @@
 const { t } = useI18n()
 useHead({ title: t('clients.title') })
 const toasts = useToasts()
+const me = useMe()
 const q = usePersistedRef('clients.q', '')
-const status = usePersistedRef<'' | 'active' | 'inactive'>('clients.status', 'active')
-const { data, refresh, error } = await useFetch('/api/v1/clients', { query: computed(() => ({ q: q.value || undefined, status: status.value || undefined })) })
+// Light CRM (v0.10.0): every client by stage, as a board or a list; mine or everyone's; inactive ones on request.
+const view = usePersistedRef<'board' | 'list' | 'steps'>('clients.view', 'board')
+const mine = usePersistedRef('clients.mine', false)
+const inactive = usePersistedRef('clients.inactive', false)
+const { data, refresh, error } = await useFetch('/api/v1/pipeline', { query: computed(() => ({ ownerId: mine.value ? me.value?.id : undefined, includeInactive: inactive.value ? 'true' : undefined })) })
 const showNew = ref(false)
 const form = reactive({ name: '', email: '' })
 
@@ -36,26 +40,20 @@ async function create() {
       </div>
     </form>
     <div class="flex flex-wrap gap-3 items-center">
+      <div class="join" role="group" :aria-label="t('pipeline.view')">
+        <button type="button" class="btn btn-sm join-item" :class="{ 'btn-active': view === 'board' }" :aria-pressed="view === 'board'" @click="view = 'board'">{{ t('pipeline.viewBoard') }}</button>
+        <button type="button" class="btn btn-sm join-item" :class="{ 'btn-active': view === 'list' }" :aria-pressed="view === 'list'" @click="view = 'list'">{{ t('pipeline.viewList') }}</button>
+        <button type="button" class="btn btn-sm join-item" :class="{ 'btn-active': view === 'steps' }" :aria-pressed="view === 'steps'" @click="view = 'steps'">{{ t('nextStep.title') }}</button>
+      </div>
+      <template v-if="view !== 'steps'">
       <label class="input input-sm w-full sm:w-72"><AppIcon name="search" :size="16" /><span class="sr-only">{{ t('common.search') }}</span><input v-model="q" type="search" :placeholder="t('common.search')"></label>
-      <select v-model="status" class="select select-sm w-auto" :aria-label="t('common.status')">
-        <option value="">{{ t('common.all') }}</option>
-        <option value="active">{{ t('clients.active') }}</option>
-        <option value="inactive">{{ t('clients.inactive') }}</option>
-      </select>
+      <label class="flex items-center gap-2 text-sm"><input v-model="mine" type="checkbox" class="checkbox checkbox-sm"> {{ t('pipeline.mine') }}</label>
+      <label class="flex items-center gap-2 text-sm"><input v-model="inactive" type="checkbox" class="checkbox checkbox-sm"> {{ t('pipeline.showInactive') }}</label>
+      <a href="/api/v1/exports/pipeline.csv" class="btn btn-ghost btn-sm gap-2" download><AppIcon name="download" :size="16" />CSV</a>
+      </template>
     </div>
-    <div class="card bg-base-100 overflow-x-auto">
-      <LoadError v-if="error" @retry="refresh()" />
-      <EmptyState v-else-if="!data?.length" icon="clients" :title="t('clients.emptyTitle')" :text="t('clients.emptyText')" />
-      <table v-else class="table">
-        <thead><tr><th>{{ t('common.name') }}</th><th>{{ t('common.email') }}</th><th>{{ t('common.status') }}</th></tr></thead>
-        <tbody>
-          <tr v-for="c in data" :key="c.id">
-            <td class="min-w-56"><NuxtLink :to="`/clients/${c.id}`" class="link link-hover font-semibold">{{ c.name }}</NuxtLink></td>
-            <td><a v-if="c.email" :href="`mailto:${c.email}`" class="link link-hover">{{ c.email }}</a><span v-else class="muted">—</span></td>
-            <td><span class="badge badge-sm status-pill" :class="c.status === 'active' ? 'pstatus-active' : 'pstatus-archived'">{{ t(`clients.${c.status}`) }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <NextStepTeamList v-if="view === 'steps'" />
+    <LoadError v-else-if="error" @retry="refresh()" />
+    <PipelineBoard v-else-if="data" :board="data" :view="view" :q="q" :reload="refresh" />
   </div>
 </template>

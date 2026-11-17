@@ -6,7 +6,7 @@ const toasts = useToasts()
 const form = reactive({ provider: 'notion' as 'notion' | 'akaunting' | 'other', label: '', url: '' })
 async function add() {
   try {
-    await $fetch(`/api/v1/${props.resource}/${props.resourceId}/external-refs`, { method: 'POST', body: { ...form, label: form.label || null } })
+    await $fetch(`/api/v1/${props.resource}/${props.resourceId}/external-refs` as string, { method: 'POST', body: { ...form, label: form.label || null } })
     Object.assign(form, { label: '', url: '' })
     emit('changed')
   }

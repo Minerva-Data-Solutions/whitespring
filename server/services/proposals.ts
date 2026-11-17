@@ -2,6 +2,7 @@
 // it proposes an ordered bundle of /api/v1 operations, and any person who could run them and sees what they touch
 // approves (after editing the texts if needed), rejects or lets it expire (7 days). Approved operations run in order
 // through their own HTTP routes as the approver on behalf of the agent; the first failure stops the run (no undo).
+import { isOutward } from '../contracts/authorize'
 import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../database'
@@ -42,7 +43,7 @@ function proposable(c: Contract) {
 }
 
 /** Validate one operation against its contract; returns what it requires. */
-function checkOperation(op: ProposalOperation, step: number): { contract: Contract, required: Permission | null } {
+async function checkOperation(op: ProposalOperation, step: number): Promise<{ contract: Contract, required: Permission | null }> {
   const c = contractOf(op.operation)
   if (!c || !proposable(c)) fail(400, 'operation_not_allowed', { step, operation: op.operation })
   const issues: { path: string, code: string }[] = []
@@ -58,8 +59,7 @@ function checkOperation(op: ProposalOperation, step: number): { contract: Contra
   check('query', c!.query, op.query)
   check('body', c!.body, op.body)
   if (issues.length) fail(400, 'operation_invalid', { step, issues })
-  const outward = c!.approval && (!c!.approvalIf || c!.approvalIf(op.body))
-  return { contract: c!, required: outward ? c!.approval! : null }
+  return { contract: c!, required: await isOutward(c!, op.params, op.body) ? c!.approval! : null }
 }
 
 /** The project an operation touches, from its path (null for installation-wide routes such as cost rates). */
@@ -108,7 +108,7 @@ const requireInternal = (actor: Actor) => { if (actor.role === 'client') fail(40
 export async function createProposal(actor: Actor, input: ProposalInput, key?: string) {
   requireInternal(actor)
   const ops = input.operations.map(o => ({ operation: o.operation, ...(o.params ? { params: o.params } : {}), ...(o.query ? { query: o.query } : {}), ...(o.body !== undefined ? { body: o.body } : {}) }))
-  const required = [...new Set(ops.map((o, i) => checkOperation(o, i).required).filter(Boolean) as Permission[])].sort()
+  const required = [...new Set((await Promise.all(ops.map((o, i) => checkOperation(o, i)))).map(r => r.required).filter(Boolean) as Permission[])].sort()
   const db = getDb()
   const touched = await touchedProjects(db, actor, ops)
   const created = await onceByKey(actor.userId, key, 'proposals.create', async (tx) => {
@@ -245,16 +245,16 @@ export async function getProposal(actor: Actor, id: string) {
     decidedBy: p.decidedBy, decidedByName: p.decidedBy ? names.get(p.decidedBy)?.name ?? null : null, decidedAt: p.decidedAt, decisionComment: p.decisionComment,
     failedStep: p.failedStep, expiresAt: p.expiresAt, createdAt: p.createdAt,
     canApprove: p.status === 'pending' && await approvable(actor, p),
-    operations: p.operations.map((o, step) => {
+    operations: await Promise.all(p.operations.map(async (o, step) => {
       const c = contractOf(o.operation)
       return {
         step, operation: o.operation, method: c?.method.toUpperCase() ?? '', path: c?.path ?? '', summary: c?.summary ?? '',
-        outward: !!c?.approval && (!c.approvalIf || c.approvalIf(o.body)),
+        outward: await isOutward(c, o.params, o.body),
         params: o.params ?? null, query: o.query ?? null, body: o.body ?? null,
         editable: editableFields(c, o),
         result: o.result ?? null,
       }
-    }),
+    })),
     edits,
   }
 }
@@ -288,7 +288,7 @@ export async function editProposal(actor: Actor, id: string, input: z.infer<type
     const body = op!.body as Record<string, unknown>
     changes.push({ step: e.step, field: e.field, before: (body[e.field] as string) ?? null, after: e.value })
     body[e.field] = e.value
-    checkOperation(op!, e.step)
+    await checkOperation(op!, e.step)
   }
   await getDb().transaction(async (tx) => {
     const [u] = await tx.update(proposals).set({ operations: ops, version: sql`${proposals.version} + 1`, updatedAt: new Date() })

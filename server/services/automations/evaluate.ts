@@ -49,6 +49,8 @@ export interface RenderContext {
   actorName: string | null
   assigneeName: string | null
   proposerName: string | null
+  /** The client's sales owner (light CRM). */
+  salesOwner: { id: string, name: string } | null
 }
 
 const nameOf = async (db: DbOrTx, id: unknown) => {
@@ -59,9 +61,11 @@ const nameOf = async (db: DbOrTx, id: unknown) => {
 
 export async function renderContext(db: DbOrTx, env: Envelope): Promise<RenderContext> {
   const [p] = env.projectId ? await db.select({ name: projects.name, ownerId: projects.ownerId }).from(projects).where(eq(projects.id, env.projectId)) : []
-  const [c] = env.clientId ? await db.select({ name: clientAccounts.name }).from(clientAccounts).where(eq(clientAccounts.id, env.clientId)) : []
+  const [c] = env.clientId ? await db.select({ name: clientAccounts.name, ownerId: clientAccounts.salesOwnerId }).from(clientAccounts).where(eq(clientAccounts.id, env.clientId)) : []
+  const ownerName = await nameOf(db, c?.ownerId)
   return {
     env, project: p ?? null, clientName: c?.name ?? null, actorName: await nameOf(db, env.actor.id),
+    salesOwner: c?.ownerId && ownerName ? { id: c.ownerId, name: ownerName } : null,
     assigneeName: await nameOf(db, env.data.assigneeId), proposerName: await nameOf(db, env.data.proposedBy),
   }
 }
@@ -70,6 +74,9 @@ const L = ca as unknown as {
   tasks: { status: Record<string, string>, priorities: Record<string, string> }
   requests: { kind: Record<string, string>, status: Record<string, string> }
   proposals: { status: Record<string, string> }
+  pipeline: { stage: Record<string, string>, reason: Record<string, string> }
+  planned: { status: Record<string, string> }
+  activity: { kind: Record<string, string> }
 }
 /** Status-like values read as people say them; which table depends on the event. */
 function label(type: string, key: string, v: string) {
@@ -82,6 +89,10 @@ function label(type: string, key: string, v: string) {
     if (key === 'status' || key === 'from' || key === 'to') return L.requests.status[v] ?? v
   }
   if (type === 'proposal.resolved' && key === 'status') return L.proposals.status[v] ?? v
+  if (key === 'lostReason') return L.pipeline.reason[v] ?? v
+  if (type === 'client.stage_changed' && (key === 'from' || key === 'to')) return L.pipeline.stage[v] ?? v
+  if (type === 'planned_project.status_changed' && (key === 'from' || key === 'to')) return L.planned.status[v] ?? v
+  if (type === 'client.activity_logged' && key === 'kind') return L.activity.kind[v] ?? v
   return v
 }
 
@@ -102,6 +113,7 @@ export function render(text: string, ctx: RenderContext, escape: (s: string) => 
     else if (path === 'actor.name') v = ctx.actorName
     else if (path === 'assignee.name') v = ctx.assigneeName
     else if (path === 'proposer.name') v = ctx.proposerName
+    else if (path === 'owner.name') v = ctx.salesOwner?.name
     return v == null ? '' : escape(String(v))
   })
 }

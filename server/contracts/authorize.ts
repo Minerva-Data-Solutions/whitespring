@@ -29,3 +29,16 @@ export function needsApproval(contract: Contract, actor: Actor | undefined, body
   if (!actor || (actor.kind !== 'agent' && !actor.oauth) || !contract.approval) return false
   return !contract.approvalIf || contract.approvalIf(body)
 }
+
+/** `needsApproval`, plus the checks that read stored data (`approvalWhen`). */
+export async function needsApprovalFor(contract: Contract, actor: Actor | undefined, params: unknown, body: unknown) {
+  if (!needsApproval(contract, actor, body)) return false
+  return !contract.approvalWhen || await contract.approvalWhen({ params, body })
+}
+
+/** Whether an operation is outward for whoever proposes it (proposals): the marker and its conditions. */
+export async function isOutward(contract: Contract | undefined, params: unknown, body: unknown) {
+  if (!contract?.approval) return false
+  if (contract.approvalIf && !contract.approvalIf(body)) return false
+  return !contract.approvalWhen || await contract.approvalWhen({ params, body })
+}

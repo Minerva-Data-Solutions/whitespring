@@ -60,6 +60,9 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   setmana, cadascuna amb el seu prompt MCP en català (`weekly-summary`, `client-update`, `next-task`, `plan-week`).
 - Grups d'eines MCP per defecte: Projects, Tasks, Planning, Time, Proposals, Conversations i Assist. La resta es demana
   amb `?toolsets=`.
+- **Pipeline (v0.10.0):** el grup `Pipeline` (no per defecte) dona el kanban, la fitxa, l'activitat, els propers
+  passos i els projectes plantejats. Els agents ho fan tot directament excepte posar o canviar un import i guanyar un
+  plantejat que en té, que són propostes `finance`. Mai poden ser responsables comercials ni de passos.
 
 ### Connexions sortints
 
@@ -77,6 +80,9 @@ no simulat: és una petició HTTP signada amb [Standard Webhooks](https://www.st
   les seves regles. Secret `whsec_` mostrat un sol cop, rotació amb 7 dies de convivència, capçalera secreta opcional.
 - **Què s'envia:** el sobre de l'esdeveniment del catàleg (ids, títols, estats, dates) i la regla; mai text del client,
   comentaris interns, imports ni hores per persona.
+- **Esdeveniments de clients (v0.10.0):** canvi d'etapa, proper pas a punt de vèncer i endarrerit, canvi d'estat d'un
+  projecte plantejat i activitat registrada, només en regles d'instal·lació; porten ids, noms i estats, mai imports,
+  assumptes ni el text de l'activitat o de les notes.
 - **Lliurament:** reintents durant ~3 dies (10 intents), desactivació per `410` o 3 dies fallant, registre de 90 dies
   sense respostes. Connexió amb la mateixa protecció que la resta (https públic, adreça comprovada en connectar, sense
   redireccions, 15 s).

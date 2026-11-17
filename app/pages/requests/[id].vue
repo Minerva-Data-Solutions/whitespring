@@ -30,7 +30,7 @@ const audience = ref<'client' | 'internal'>('client')
 const message = ref('')
 async function send() {
   try {
-    await $fetch(`/api/v1/requests/${id}/comments`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { audience: audience.value, body: message.value } })
+    await $fetch(`/api/v1/requests/${id}/comments` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { audience: audience.value, body: message.value } })
     message.value = ''
   }
   catch (e) { toasts.error(e) }
@@ -41,7 +41,7 @@ const shown = computed(() => (r.value?.comments ?? []).filter(c => c.audience ==
 const taskTitle = ref('')
 async function createTask() {
   try {
-    await $fetch(`/api/v1/requests/${id}/tasks`, { method: 'POST', body: { title: taskTitle.value || null } })
+    await $fetch(`/api/v1/requests/${id}/tasks` as string, { method: 'POST', body: { title: taskTitle.value || null } })
     taskTitle.value = ''
     toasts.success(t('requests.taskCreated'))
   }
@@ -49,7 +49,7 @@ async function createTask() {
   await refresh()
 }
 async function unlink(taskId: string) {
-  try { await $fetch(`/api/v1/requests/${id}/tasks/${taskId}`, { method: 'DELETE' }) }
+  try { await $fetch(`/api/v1/requests/${id}/tasks/${taskId}` as string, { method: 'DELETE' }) }
   catch (e) { toasts.error(e) }
   await refresh()
 }

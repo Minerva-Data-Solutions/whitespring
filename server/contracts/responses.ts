@@ -2,7 +2,7 @@
 // `YYYY-MM-DD`, money as decimal strings. tests/contracts.test.ts checks every service result against these, including
 // that nothing undocumented is returned. Fields that depend on permissions are optional (e.g. amounts).
 import { z } from 'zod'
-import { CLIENT_STATUSES, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
+import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -20,7 +20,13 @@ export const ExternalRef = z.object({ id, resourceType: z.enum(['project', 'clie
 export const Area = z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']), ownerUserId: n(uid), visibility: z.enum(['members', 'all_internal']), archivedAt: n(dt), ...stamps }).meta({ id: 'Area' })
 export const AreaListItem = z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']), visibility: z.enum(['members', 'all_internal']), archivedAt: n(dt), isMember: z.boolean(), members: z.array(z.object({ userId: uid, name: z.string() })) }).meta({ id: 'AreaListItem' })
 
-export const Client = z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), email: n(z.string()), phone: n(z.string()), locale: z.string(), status: z.enum(['active', 'inactive']), notes: n(z.string()), fileQuotaBytes: n(z.number().int()).meta({ description: 'Own file quota (bytes); null = installation default' }), ...stamps }).meta({ id: 'Client' })
+export const ClientStage = z.enum(CLIENT_STAGES).meta({ description: 'prospect · talking · proposal_sent · active · on_hold · lost' })
+export const LostReason = z.enum(LOST_REASONS)
+export const ClientSource = z.enum(CLIENT_SOURCES)
+export const Client = z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), email: n(z.string()), phone: n(z.string()), locale: z.string(), status: z.enum(['active', 'inactive']), notes: n(z.string()), fileQuotaBytes: n(z.number().int()).meta({ description: 'Own file quota (bytes); null = installation default' }),
+  stage: ClientStage, stageChangedAt: dt, lostReason: n(LostReason), lostNote: n(z.string()),
+  salesOwnerId: n(uid).meta({ description: 'Sales owner (a person of the team)' }), source: n(ClientSource), website: n(z.string()), version: z.number().int(),
+  ...stamps }).meta({ id: 'Client' })
 export const ClientListItem = z.object({ id, name: z.string(), status: z.enum(['active', 'inactive']), email: n(z.string()) }).meta({ id: 'ClientListItem' })
 export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z.string()), phone: n(z.string()), role: n(z.string()), ...stamps }).meta({ id: 'Contact' })
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
@@ -101,9 +107,17 @@ export const Attention = z.object({
   conversations: z.number().int().meta({ description: 'Conversations with unread messages' }),
 }).meta({ id: 'Attention' })
 
+export const NextStepState = z.enum(['overdue', 'today', 'upcoming']).meta({ description: 'Against today in the installation time zone' })
+export const NextStep = z.object({
+  id, clientId: id, clientName: z.string(), title: z.string(), assigneeId: uid, assigneeName: z.string(), dueDate: date,
+  dueTime: n(z.string()).meta({ description: 'Local HH:MM in the installation time zone' }), status: z.enum(['open', 'done', 'cancelled']), state: n(NextStepState),
+  doneAt: n(dt).meta({ description: 'When it was done or cancelled' }), activityId: n(id), taskId: n(id), cancelReason: n(z.string()), version: z.number().int(), ...stamps,
+}).meta({ id: 'NextStep' })
+
 export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
+  nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
 }).meta({ id: 'Today' })
 
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
@@ -365,10 +379,43 @@ export const AutomationTest = z.object({
 export const AutomationCatalog = z.object({
   events: z.array(z.object({
     type: z.string(), group: z.string(), hasTask: z.boolean(), params: n(z.enum(['schedule', 'days', 'percent'])),
-    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status']), options: n(z.array(z.string())) })),
+    installationOnly: z.boolean().meta({ description: 'Not about a project: installation rules only' }), roles: z.array(z.string()).meta({ description: 'Recipient roles this event resolves to a person' }),
+    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status', 'client_stage', 'lost_reason', 'planned_status', 'activity_kind']), options: n(z.array(z.string())) })),
     placeholders: z.array(z.string()),
   })),
   actions: z.array(z.string()), recipientRoles: z.array(z.string()),
   templates: z.array(z.object({ key: z.string(), trigger: z.object({ type: z.string(), params: z.union([ScheduleParams, DueParams, ThresholdParams]).optional() }), conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })),
   limits: z.object({ actions: z.number().int(), conditions: z.number().int(), values: z.number().int() }),
 }).meta({ id: 'AutomationCatalog' })
+
+// ---- light CRM (v0.10.0, clients-pipeline): internal only, never in a portal projection
+export const PipelineValue = z.object({
+  totals: z.array(z.object({ currency: z.string(), amount: money })), withoutAmount: z.number().int().meta({ description: 'Open planned projects without an amount (never counted as 0)' }),
+}).meta({ id: 'PipelineValue', description: 'Open planned projects (idea, sent) summed per currency; finance permission only' })
+export const PlannedProject = z.object({
+  id, clientId: id, name: z.string(), description: n(z.string()), descriptionHtml: n(z.string()), status: z.enum(['idea', 'sent', 'won', 'lost']),
+  estimatedAmount: n(money).optional().meta({ description: 'Finance permission only: absent otherwise' }), currency: z.string(),
+  estimatedMinutes: n(z.number().int()), expectedOn: n(date), sentOn: n(date), lostReason: n(LostReason), lostNote: n(z.string()),
+  projectId: n(id).meta({ description: 'The project it became when won' }), archivedAt: n(dt), version: z.number().int(), ...stamps,
+}).meta({ id: 'PlannedProject' })
+export const PipelineCard = z.object({
+  id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
+  lostReason: n(LostReason), salesOwnerId: n(uid), salesOwnerName: n(z.string()),
+  openProjects: z.number().int().meta({ description: 'Open projects of the client that the caller can see' }), version: z.number().int(),
+  nextStep: n(z.object({ id, title: z.string(), dueDate: date, dueTime: n(z.string()), state: NextStepState })).meta({ description: 'The nearest open next step' }),
+  openPlanned: z.number().int().meta({ description: 'Open planned projects (idea, sent)' }), plannedValue: PipelineValue.optional(),
+}).meta({ id: 'PipelineCard' })
+export const PipelineBoard = z.object({
+  stages: z.array(z.object({ stage: ClientStage, count: z.number().int(), clients: z.array(PipelineCard), value: PipelineValue.optional() })),
+}).meta({ id: 'PipelineBoard' })
+
+export const ActivityKind = z.enum(['meeting', 'call', 'note', 'email'])
+export const ClientActivity = z.object({
+  id, clientId: id, kind: ActivityKind, occurredAt: dt, subject: n(z.string()),
+  body: z.string().meta({ description: 'Markdown as written' }), bodyHtml: z.string().meta({ description: 'Sanitised HTML (no raw HTML, no images)' }),
+  emailDirection: n(z.enum(['received', 'sent'])),
+  users: z.array(z.object({ id: uid, name: z.string() })), contacts: z.array(z.object({ id, name: z.string() })),
+  authorId: uid, authorName: z.string(), authorKind: z.enum(['person', 'agent']),
+  archivedAt: n(dt), version: z.number().int(), canEdit: z.boolean().meta({ description: 'The caller is its author or an admin, and it is not archived' }), ...stamps,
+}).meta({ id: 'ClientActivity' })
+export const StageChange = z.object({ at: dt, from: n(ClientStage), to: n(ClientStage), reason: n(LostReason), actorName: n(z.string()) }).meta({ id: 'StageChange' })

@@ -4,7 +4,7 @@
 // `threshold:<revision>:<percent>`. Always in the installation's time zone.
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { getDb, type Tx } from '../../database'
-import { automationEvents, automationMarks, automationRules, automationRuns, budgetRevisions, projects, tasks, timeEntries } from '../../database/schema'
+import { automationEvents, automationMarks, automationRules, automationRuns, budgetRevisions, clientAccounts, clientNextSteps, projects, tasks, timeEntries } from '../../database/schema'
 import { addDays, toZoned, zonedCandidates } from '../../../shared/utils/tz'
 import { getSettings } from '../settings'
 import { OPEN_STATUSES } from '../tasks'
@@ -17,10 +17,10 @@ const DUE_CHECK_MINUTES = 8 * 60 // 08:00 local
 const CATCH_UP_MS = 24 * 3600_000
 
 /** Mark + event + run in one transaction; nothing if this rule already fired for `key`. */
-async function fire(tx: Tx, rule: Rule, key: string, type: string, projectId: string | null, data: Record<string, unknown>, at: Date) {
+async function fire(tx: Tx, rule: Rule, key: string, type: string, projectId: string | null, data: Record<string, unknown>, at: Date, forClient: string | null = null) {
   const [mark] = await tx.insert(automationMarks).values({ ruleId: rule.id, key }).onConflictDoNothing().returning({ key: automationMarks.key })
   if (!mark) return false
-  let clientId: string | null = null
+  let clientId: string | null = forClient
   if (projectId) clientId = (await tx.select({ c: projects.clientId }).from(projects).where(eq(projects.id, projectId)))[0]?.c ?? null
   const [ev] = await tx.insert(automationEvents).values({ type, actorId: null, actorKind: 'person', projectId, clientId, data, occurredAt: at, processedAt: at }).returning({ id: automationEvents.id })
   await tx.insert(automationRuns).values({ ruleId: rule.id, eventId: ev!.id, eventType: type, ruleVersion: rule.version })
@@ -96,6 +96,19 @@ export async function runDueRules(now = new Date()) {
       )).limit(500)
       for (const t of rows) {
         if (await getDb().transaction(tx => fire(tx, rule, `due:${t.id}:${date}`, type, t.projectId, taskEventData(t), now))) fired++
+      }
+    }
+  }
+  // Next steps with clients (clients-pipeline 06): the same rhythm, installation rules only.
+  for (const type of ['client.next_step_due', 'client.next_step_overdue'] as const) {
+    for (const rule of await enabledRules(type)) {
+      const date = type === 'client.next_step_overdue' ? addDays(z.date, -1) : addDays(z.date, Number((rule.trigger.params as { days?: number }).days ?? 0))
+      const rows = await getDb().select({ id: clientNextSteps.id, title: clientNextSteps.title, clientId: clientNextSteps.clientId, clientName: clientAccounts.name, assigneeId: clientNextSteps.assigneeId, dueDate: clientNextSteps.dueDate })
+        .from(clientNextSteps).innerJoin(clientAccounts, eq(clientAccounts.id, clientNextSteps.clientId))
+        .where(and(eq(clientNextSteps.dueDate, date), eq(clientNextSteps.status, 'open'))).limit(500)
+      for (const s of rows) {
+        const data = { stepId: s.id, title: s.title, clientId: s.clientId, clientName: s.clientName, assigneeId: s.assigneeId, dueDate: s.dueDate }
+        if (await getDb().transaction(tx => fire(tx, rule, `nstep:${s.id}:${date}`, type, null, data, now, s.clientId))) fired++
       }
     }
   }

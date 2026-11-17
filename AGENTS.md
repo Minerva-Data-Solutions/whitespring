@@ -57,8 +57,9 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - Respostes: cada ruta JSON té esquema a `server/contracts/responses.ts`; `tests/contracts.test.ts` falla si un servei retorna una forma que no hi encaixa o camps no documentats. Si canvies el que retorna un servei, actualitza l'esquema.
 - Límits per token (v0.4.0): `server/services/access/rate-limit.ts`, aplicat a `defineApi`.
 - MCP (v0.4.0): `server/routes/mcp.ts` + `server/mcp/` (eines generades des dels contractes; cada crida passa per la ruta HTTP). Una ruta nova de `/api/v1` apareix com a eina automàticament si és `auth: 'any'`, interna i JSON: revisa'n `summary` i `errors`, que el model llegeix.
-- Propostes (v0.7.0): una ruta nova que el client veu o que toca imports porta `approval: 'publish' | 'finance'` (i `approvalIf` si depèn del cos). Els agents i els assistents OAuth reben `403 approval_required` i la proposen (`server/services/proposals.ts`). `tests/proposals.test.ts` té la llista tancada i falla si en falta una. Les rutes que només pot fer una persona (aprovar, editar o rebutjar propostes) porten `personOnly`.
+- Propostes (v0.7.0): una ruta nova que el client veu o que toca imports porta `approval: 'publish' | 'finance'` (i `approvalIf` si depèn del cos, o `approvalWhen` si depèn de dades desades, com guanyar un projecte plantejat amb import). Els agents i els assistents OAuth reben `403 approval_required` i la proposen (`server/services/proposals.ts`). `tests/proposals.test.ts` té la llista tancada i falla si en falta una. Les rutes que només pot fer una persona (aprovar, editar o rebutjar propostes) porten `personOnly`.
 - OAuth (v0.7.0, opcional amb `MCP_OAUTH=on`): `server/services/oauth.ts` + `server/routes/oauth/*`. Els tokens d'accés són files d'`api_tokens` amb `grant_id`; l'`Actor` hi porta `oauth`.
+- UI: les escriptures amb `$fetch` porten el tipus i la URL com a `string` (`$fetch<T>(url as string, …)`): `nuxt.config.ts` treu dels tipus de Nitro els camins sense GET perquè més de 190 superen la profunditat de TypeScript (v0.10.0). `defineExpose` va abans de qualsevol `await` del `<script setup>`.
 - Proves: ignoren `DATABASE_URL` (fan servir `TEST_DATABASE_URL` o la BD de `compose.test.yaml`) perquè buiden totes les taules.
 
 ## Stack
@@ -148,7 +149,7 @@ Totes apliquen excepte on diu el contrari. Si una regla xoca amb l'especificaci�
 
 ## Fora del MVP (no construir, ni taules buides)
 
-Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM, signatura electrònica, IA pròpia / xat IA (les converses amb agents externs sí, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, Proton. (La sincronització bidireccional de calendaris hi entra a la v0.8.0 per a Google i iCloud/CalDAV: CONFIRMAT 2026-11-10.)
+Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM complet (automatització de vendes, correu massiu, previsions; un CRM lleuger —pipeline de clients, reunions, propers passos i projectes plantejats— hi entra a la v0.10.0: CONFIRMAT 2026-11-16), signatura electrònica, IA pròpia / xat IA (les converses amb agents externs sí, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, Proton. (La sincronització bidireccional de calendaris hi entra a la v0.8.0 per a Google i iCloud/CalDAV: CONFIRMAT 2026-11-10.)
 
 ## Verificació
 

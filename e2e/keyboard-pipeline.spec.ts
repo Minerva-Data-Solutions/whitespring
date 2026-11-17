@@ -1,0 +1,86 @@
+// A19 keyboard walk for the light CRM (clients-pipeline OR-6): move a client with «Mou…», log a meeting with its next
+// step, and mark the step done with a note — keyboard only, with visible focus. Runs at desktop width and 375 px.
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { fusteriaId: string }
+const STAGES: Record<string, string> = { prospect: 'Potencial', talking: 'En conversa', proposal_sent: 'Proposta enviada', active: 'Client actiu', on_hold: 'En pausa', lost: 'Perdut' }
+
+interface Focused { tag: string, type: string | null, text: string, label: string }
+async function focused(page: Page): Promise<Focused> {
+  return page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null
+    return { tag: a?.tagName ?? '', type: a?.getAttribute('type') ?? null, text: (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim().replace(/\s+/g, ' '), label: (a?.closest('label')?.textContent ?? '').trim().replace(/\s+/g, ' ') }
+  })
+}
+async function tabTo(page: Page, match: (el: Focused) => boolean, max = 250) {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab')
+    if (match(await focused(page))) return
+  }
+  throw new Error('focus target not reached with Tab')
+}
+async function expectVisibleFocus(page: Page) {
+  const shown = await page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement as HTMLElement)
+    return (s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+  })
+  expect(shown, 'focused element has a visible focus indicator').toBe(true)
+}
+const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+async function open(page: Page, path: string) {
+  await page.goto(path)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+}
+
+test('pipeline, keyboard only: move a client, log a meeting with a next step, mark it done', async ({ page }) => {
+  // The desktop and phone runs share the fixture: move Fusteria one stage on from wherever it is.
+  const now = (await (await page.request.get(`/api/v1/clients/${state.fusteriaId}`)).json()) as { stage: string }
+  const from = STAGES[now.stage]!
+  const to = now.stage === 'prospect' ? 'En conversa' : 'Proposta enviada'
+
+  await open(page, '/clients')
+  await tabTo(page, el => el.text === 'Mou… Fusteria Prova')
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await tabTo(page, el => el.text === to, 10)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: `Fusteria Prova: de ${from} a ${to}.` })).toBeAttached()
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe(`card-${state.fusteriaId}`)
+
+  // A meeting with «and now what?»: the next step is due the day after tomorrow.
+  const title = `Enviar pressupost ${test.info().project.name}`
+  const due = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Andorra' })
+  await open(page, `/clients/${state.fusteriaId}`)
+  await tabTo(page, el => el.text === 'Registra')
+  await page.keyboard.press('Enter')
+  await tabTo(page, el => el.label.startsWith('Assumpte'), 20)
+  await page.keyboard.type('Visita al taller')
+  await tabTo(page, el => el.tag === 'TEXTAREA', 20)
+  await page.keyboard.type('Volen **mobles a mida** per a la botiga.')
+  await tabTo(page, el => el.label.startsWith('Què cal fer'), 20)
+  await page.keyboard.type(title)
+  await tabTo(page, el => el.type === 'date', 5)
+  await page.keyboard.type(`${due.slice(8, 10)}${due.slice(5, 7)}${due.slice(0, 4)}`)
+  await tabTo(page, el => el.text === 'Desa', 20)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  const timeline = page.locator('section', { has: page.getByRole('heading', { name: 'Seguiment' }) })
+  await expect(timeline.getByRole('heading', { name: 'Reunió: Visita al taller' }).first()).toBeVisible()
+  const steps = page.locator('section', { has: page.getByRole('heading', { name: 'Propers passos', exact: true }) })
+  await expect(steps.getByText(title)).toBeVisible()
+
+  // Done, with a note that goes to the timeline.
+  await page.locator('body').focus()
+  await tabTo(page, el => el.text === `Fet: ${title} · Fusteria Prova`)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await tabTo(page, el => el.tag === 'TEXTAREA' && el.label.startsWith('Com ha anat'), 10)
+  await page.keyboard.type('Enviat per correu.')
+  await tabTo(page, el => el.text === 'Marca\'l com a fet', 20)
+  await page.keyboard.press('Enter')
+  await expect(steps.getByText(title)).toHaveCount(0)
+  await expect(timeline.getByText('Enviat per correu.').first()).toBeVisible()
+})

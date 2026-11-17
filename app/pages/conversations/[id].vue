@@ -32,7 +32,7 @@ async function markRead() {
   if (!last || !th.value) return
   const mine = th.value.participants.find(p => p.userId === me.value?.id)
   if (mine && mine.lastReadSeq >= last.seq) return
-  try { await $fetch('/api/v1/me/threads/read', { method: 'POST', body: { threadId: id, upTo: last.seq } }) }
+  try { await $fetch('/api/v1/me/threads/read' as string, { method: 'POST', body: { threadId: id, upTo: last.seq } }) }
   catch (e) { console.error('[conversations] mark read failed', (e as { statusCode?: number }).statusCode) }
 }
 onMounted(markRead)

@@ -168,6 +168,18 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Canvis des del calendari:** només el calendari de la persona pot moure o esborrar els seus blocs, i queda a l'auditoria amb ella com a actor i `via: calendar`. Mai canvia venciments ni sessions reals. La ruta pública d'avisos de Google no fa res sense el token secret del canal i respon sempre igual.
 - **Ocupació** (`GET /planned-blocks/busy`): només l'interval i si és provisional, mai títols ni cap altre detall (ni a la BD). La veu qualsevol actor intern que pot planificar aquella persona (persones i agents), com ja en veu la càrrega planificada; els clients mai. Els esdeveniments lliures i cancel·lats no compten, i els de tot el dia només si estan marcats com a ocupats.
 
+## Clients i pipeline (v0.10.0)
+
+- **Qui:** tot l'equip intern (persones i agents) veu el kanban i la fitxa comercial de tots els clients i hi escriu: moure d'etapa, responsable, origen i web. Els usuaris de client no hi arriben (403) i cap projecció del portal porta camps comercials.
+- **Projectes oberts a la targeta:** només els que qui mira pot veure; mai un recompte que reveli àrees privades.
+- **Responsable comercial:** una persona activa de l'equip, mai un agent.
+- **Auditoria:** cada canvi d'etapa (origen, destinació, motiu) i de dades comercials.
+- **Propers passos:** tot l'equip intern (persones i agents) els crea, edita, tanca, cancel·la i converteix; el responsable és sempre una persona activa. Convertir en tasca demana veure el projecte. Els avisos només arriben a la persona responsable si és activa, i porten el títol del pas i el nom del client. Usuaris de client: 403.
+- **Agents al pipeline:** directes en tot excepte els imports: posar, canviar o buidar l'import d'un projecte plantejat, o guanyar-ne un que en té, els respon `approval_required` i ho proposen (`finance`); guanyar-ne un sense import és directe. Les eines MCP són al grup `Pipeline`, fora dels grups per defecte.
+- **Seguiment (activitat):** tot l'equip intern el llegeix i hi escriu; edita o arxiva només l'autor (persona o agent) o un admin persona. Res s'esborra. L'auditoria d'una edició diu quins camps han canviat, mai el text. Els usuaris de client no hi arriben (403).
+- **Imports dels projectes plantejats:** només amb permís d'imports: sense, l'API no retorna `estimatedAmount` (ni les sumes del kanban ni les columnes del CSV) i no l'accepta en crear, editar, buidar ni canviar la moneda (`finance_forbidden`; els agents, `approval_required` → proposta `finance`). Guanyar-ne un sense permís crea el projecte amb l'import desconegut.
+- **Projectes plantejats:** tot l'equip intern en crea, edita, envia, guanya, perd i arxiva; guanyar demana poder crear el projecte a l'àrea triada.
+
 ## Automatitzacions (v0.9.0, en construcció)
 
 Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../product/plans/automatitzacions/decisions/03-cataleg-d-esdeveniments.md), [forma d'una regla](../product/plans/automatitzacions/decisions/04-forma-d-una-regla.md), [execució](../product/plans/automatitzacions/decisions/05-execucio-fiabilitat-i-registre.md).
@@ -181,6 +193,7 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
 - **Aturades:** una regla es pausa sola si el creador ja no pot, si falla 10 cops seguits o si passa de 100 execucions en una hora. L'avís (`automation_paused`) només arriba al creador i als admins que veuen la regla; reactivar-la és com activar-la (mateixos permisos, creador revalidat).
 - **Escriure a un agent:** el missatge el signa el creador de la regla, en una conversa on ja participa o en una de nova amb l'agent; l'agent ha de veure la sol·licitud o el projecte. Els valors que hi posa l'esdeveniment s'escapen (cap format, enllaç ni HTML), i per a l'agent el missatge és contingut, no instruccions.
 - **Webhooks:** només l'admin (amb sessió de navegador, cap token) dona d'alta, edita, prova, roda i arxiva destinacions; la resta de persones en veuen el nom de les actives per triar-les en una regla. El secret de signatura es mostra un sol cop i el valor de la capçalera opcional mai; tots dos es guarden xifrats i no surten a l'API, a l'auditoria ni al registre d'enviaments, que tampoc guarda cap resposta del receptor. Les sortides passen per `safeFetch` (https públic, adreça comprovada en connectar, sense redireccions).
+- **Esdeveniments dels clients (v0.10.0):** `client.stage_changed`, `client.next_step_due`, `client.next_step_overdue`, `planned_project.status_changed` i `client.activity_logged` només a regles d'instal·lació (una regla de projecte rep `installation_only`); porten ids, noms i estats, mai imports ni el text de l'activitat o de la nota. Destinataris per rol: el responsable comercial del client, el responsable del pas i qui ho ha fet (mai el responsable del projecte). Crear una tasca demana indicar el projecte.
 - **Esdeveniments del portal i de propostes:** mai porten el text del client (cos de sol·licituds, comentaris, notes de decisió) ni noms de fitxers, ni el comentari amb què es rebutja una proposta.
 
 ## Avisos (v0.5.0)

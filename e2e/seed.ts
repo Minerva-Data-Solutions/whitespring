@@ -154,9 +154,27 @@ const ruleProposal = await createProposal(agent, { title: 'Avisar quan arriba un
   { operation: 'createAutomation', body: { name: 'Sol·licitud nova → avisa el responsable', scope: 'project', projectId: web.id, trigger: { type: 'client_request.created', params: {} }, conditions: [{ field: 'actor.kind', op: 'in', values: ['client'] }], actions: [{ kind: 'notify', userIds: [], roles: ['project_owner'], text: 'Sol·licitud nova: {data.title}' }] } },
 ] })
 
+// v0.10.0 clients i pipeline: Acme is an active client with a sales owner, a meeting, an overdue and a today's step and
+// open planned projects (one with an amount); Fusteria Prova is a prospect for the keyboard walk; Bosc is lost.
+const { getCard, updateSales, moveStage } = await import('../server/services/pipeline/board')
+const { createActivity } = await import('../server/services/pipeline/activities')
+const { createStep } = await import('../server/services/pipeline/next-steps')
+const { createPlanned, sendPlanned } = await import('../server/services/pipeline/planned-projects')
+const today = toZoned(new Date(), tz).date
+await updateSales(adm, acme.id, { salesOwnerId: adm.userId, source: 'referral', website: 'https://acme.example', version: (await getCard(adm, acme.id)).version })
+await moveStage(adm, acme.id, { stage: 'active', version: (await getCard(adm, acme.id)).version })
+await createActivity(adm, acme.id, { kind: 'meeting', subject: 'Kick-off', body: '**Acords:** proposta abans de divendres.', userIds: [adm.userId, mia.userId], nextStep: { title: 'Enviar l\'acta', dueDate: today } })
+await createStep(adm, acme.id, { title: 'Trucar per la factura', dueDate: addDays(today, -3), dueTime: '10:00' })
+const shop = await createPlanned(adm, acme.id, { name: 'Botiga en línia', description: 'Catàleg i pagament.', estimatedAmount: '6500.00', estimatedMinutes: 3600, expectedOn: addDays(today, 20) })
+await sendPlanned(adm, shop.id, { version: shop.version })
+await createPlanned(adm, acme.id, { name: 'Manteniment anual' })
+const fusteria = await saveClient(adm, { name: 'Fusteria Prova', locale: 'ca', status: 'active' })
+const bosc = await saveClient(adm, { name: 'Bosc Arquitectes', locale: 'ca', status: 'active' })
+await moveStage(adm, bosc.id, { stage: 'lost', lostReason: 'competitor', version: (await getCard(adm, bosc.id)).version })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

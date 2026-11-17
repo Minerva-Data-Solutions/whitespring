@@ -12,7 +12,7 @@ const busy = ref(false)
 async function send() {
   busy.value = true
   try {
-    await $fetch(`/api/v1/portal/requests/${id}/replies`, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: reply.value } })
+    await $fetch(`/api/v1/portal/requests/${id}/replies` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { body: reply.value } })
     reply.value = ''
   }
   catch (e) { toasts.error(e) }

@@ -34,8 +34,17 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 
+### Clients i pipeline (v0.10.0)
+- **Kanban:** Clients mostra tots els clients en sis etapes que descriuen la relació (Potencial, En conversa, Proposta enviada, Client actiu, En pausa, Perdut), o en llista. Es mouen arrossegant, amb el menú «Mou…» de cada targeta (teclat), des de la llista o des de la fitxa; Perdut demana motiu; cada moviment queda a l'auditoria. Només guanyar un projecte plantejat mou un client sol (a Client actiu). Filtres «només els meus» i «mostra els inactius»; CSV.
+- **Fitxa comercial:** responsable comercial (una persona), origen, web i «Seguiment»: reunions, trucades, notes i correus enganxats (Markdown), amb assistents de l'equip i del client, barrejats amb els canvis d'etapa. Només l'autor o l'admin edita o arxiva; res s'esborra.
+- **Propers passos:** què, qui (per defecte el responsable comercial) i quan, amb hora opcional; avís el dia (08:00 o a l'hora) i «endarrerit» l'endemà, a l'app i per correu. A Avui, a la targeta del kanban («Endarrerit», «Sense proper pas») i a la vista «Propers passos» de l'equip. Fet amb nota (que va al seguiment) i el següent pas; cancel·lar amb motiu; convertir en tasca.
+- **Projectes plantejats:** Idea, Enviada, Guanyada, Perduda (amb motiu), amb hores, data prevista i, amb permís d'imports, import estimat. Guanyar-ne un crea el projecte en esborrany amb l'import i les hores com a pressupost inicial. Amb permís d'imports, el kanban suma el valor obert per moneda, amb «N sense import» a part.
+- **Agents i automatitzacions:** els agents hi treballen directament excepte en imports (proposta `finance`); grup MCP `Pipeline` (no per defecte); cinc esdeveniments nous per a regles d'instal·lació i el destinatari «Responsable comercial del client».
+- Res de la zona comercial surt al portal ni a cap usuari de client.
+- Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
+
 ### Avui, planificació i temps
-- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), blocs del dia, què ve després, què necessita una decisió, venciments i tasques bloquejades.
+- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
 - **Temporitzador:** iniciar, pausar, reprendre, aturar i canviar de tasca, transaccional i idempotent; una sola sessió oberta per persona; el comptador del navegador només pinta marques del servidor; avís de sessió llarga.
 - **Temps:** entrades manuals i correccions sense solapaments ni intervals negatius; editar hores d'altri demana permís i queda auditat.
@@ -99,4 +108,4 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments, CRM, signatura electrònica, IA pròpia, xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat i facturació fiscal, pagaments, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia, xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

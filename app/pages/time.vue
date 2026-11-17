@@ -92,7 +92,7 @@ async function submit() {
     note: form.note || null, billable: form.billable, ...(form.reason ? { reason: form.reason } : {}),
   }
   try {
-    if (form.id) await $fetch(`/api/v1/time-entries/${form.id}`, { method: 'PATCH', body })
+    if (form.id) await $fetch(`/api/v1/time-entries/${form.id}` as string, { method: 'PATCH', body })
     else await $fetch('/api/v1/time-entries', { method: 'POST', body: { ...body, ...(forOther.value ? { userId: who.value } : {}) } })
     if (mine === opening) dialog.value?.close()
     await Promise.all([refresh(), refreshTotals()])
@@ -110,7 +110,7 @@ async function remove(e: Entry) {
   const other = e.userId !== me.value?.id
   const { ok, reason } = await ask({ title: t('time.deleteTitle'), text: `${e.taskTitle ?? t('common.hidden')} · ${time(e.startedAt)}–${e.endedAt ? time(e.endedAt) : ''}`, confirmLabel: t('common.delete'), danger: true, ...(other ? { reason: { label: t('time.reason'), help: t('time.reasonHelp'), required: true } } : {}) })
   if (!ok) return
-  try { await $fetch(`/api/v1/time-entries/${e.id}`, { method: 'DELETE', query: reason ? { reason } : {} }); await Promise.all([refresh(), refreshTotals()]) }
+  try { await $fetch(`/api/v1/time-entries/${e.id}` as string, { method: 'DELETE', query: reason ? { reason } : {} }); await Promise.all([refresh(), refreshTotals()]) }
   catch (err) { toasts.error(err) }
 }
 const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchParams({ ...range.value, ...(who.value ? { userId: who.value } : {}) })}`)

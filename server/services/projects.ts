@@ -115,9 +115,14 @@ async function assertAreaUsable(actor: Actor, db: DbOrTx, areaId: string) {
 }
 
 export async function createProject(actor: Actor, input: ProjectInput) {
+  return getDb().transaction(tx => insertProject(tx, actor, input))
+}
+
+/** Create a project inside the caller's transaction (e.g. winning a planned project, clients-pipeline 05). */
+export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInput) {
   if (input.agreedAmount != null && !actor.canViewFinance) fail(403, 'finance_forbidden')
   const settings = await getSettings()
-  return getDb().transaction(async (tx) => {
+  {
     await assertAreaUsable(actor, tx, input.areaId)
     const ownerId = input.ownerId ?? actor.userId
     await requireInternalUser(tx, ownerId, { personOnly: true })
@@ -141,7 +146,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
       if (pgCode(err) === '23503') fail(400, 'invalid_relation')
       throw err
     }
-  })
+  }
 }
 
 export type ProjectPatch = Partial<Omit<ProjectInput, 'agreedAmount' | 'budgetMinutes' | 'contractType' | 'billingIncrementMinutes'>>

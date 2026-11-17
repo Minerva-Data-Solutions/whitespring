@@ -3,7 +3,7 @@
 // what the server accepts. The server validates again and answers with the exact path of anything wrong.
 interface CatalogField { field: string, kind: string, options: string[] | null }
 type ParamKind = 'schedule' | 'days' | 'percent' | null
-interface CatalogEvent { type: string, group: string, hasTask: boolean, params: ParamKind, fields: CatalogField[], placeholders: string[] }
+interface CatalogEvent { type: string, group: string, hasTask: boolean, params: ParamKind, installationOnly: boolean, roles: string[], fields: CatalogField[], placeholders: string[] }
 interface Catalog { events: CatalogEvent[], recipientRoles: string[], templates: { key: string, trigger: { type: string, params?: Params }, conditions: Cond[], actions: Act[] }[], limits: { actions: number, conditions: number } }
 interface Cond { field: string, op: 'in' | 'not_in', values: (string | null)[] }
 type Act = Record<string, any> & { kind: 'task.create' | 'task.update' | 'notify' | 'agent.message' | 'webhook' }
@@ -37,8 +37,11 @@ const form = reactive({
 const template = ref('')
 const event = computed(() => cat.value?.events.find(e => e.type === form.type))
 const fieldDef = (f: string) => event.value?.fields.find(x => x.field === f)
-// «Responsable de la tasca» only exists for task events.
-const roles = computed(() => (cat.value?.recipientRoles ?? []).filter(r => event.value?.hasTask || r !== 'task_assignee'))
+// The people an event can name (catalogue): e.g. «Responsable de la tasca» only for task events, the sales owner for clients.
+const roles = computed(() => event.value?.roles ?? [])
+// Client events are not about a project: only installation rules can use them (and their templates).
+const events = computed(() => (cat.value?.events ?? []).filter(e => !props.projectId || !e.installationOnly))
+const templates = computed(() => (cat.value?.templates ?? []).filter(tpl => events.value.some(e => e.type === tpl.trigger.type)))
 const uid = useId()
 // Catalogue names have dots (task.created); i18n keys use underscores.
 const k = (s: string) => s.replace(/\./g, '_')
@@ -60,6 +63,10 @@ watch(() => form.type, () => {
   form.conditions = form.conditions.filter(c => fieldDef(c.field))
   const kind = event.value?.params ?? null
   if (!fits(form.params, kind)) form.params = kind ? clone(defaults[kind]) : {}
+  for (const a of form.actions) {
+    if (Array.isArray(a.roles)) a.roles = a.roles.filter((r: string) => roles.value.includes(r))
+    if (a.assigneeRole && !roles.value.includes(a.assigneeRole)) a.assigneeRole = null
+  }
 })
 function setFrequency(f: string) {
   form.params = { frequency: f, time: form.params.time ?? '09:00', ...(f === 'weekly' ? { weekdays: [1] } : f === 'monthly' ? { dayOfMonth: 1 } : {}) }
@@ -74,6 +81,10 @@ function optionLabel(kind: CatalogField['kind'], v: string) {
   if (kind === 'request_status') return t(`requests.status.${v}`)
   if (kind === 'comment_resource') return t(`automations.commentResources.${v}`)
   if (kind === 'proposal_status') return t(`proposals.status.${v}`)
+  if (kind === 'client_stage') return t(`pipeline.stage.${v}`)
+  if (kind === 'lost_reason') return t(`pipeline.reason.${v}`)
+  if (kind === 'planned_status') return t(`planned.status.${v}`)
+  if (kind === 'activity_kind') return t(`activity.kind.${v}`)
   return v
 }
 function addCondition() {
@@ -154,7 +165,7 @@ async function save() {
           <span class="label text-sm">{{ t('automations.template') }}</span>
           <select v-model="template" class="select select-sm w-full">
             <option value="">{{ t('automations.templateNone') }}</option>
-            <option v-for="tpl in cat?.templates ?? []" :key="tpl.key" :value="tpl.key">{{ t(`automations.templates.${tpl.key}`) }}</option>
+            <option v-for="tpl in templates" :key="tpl.key" :value="tpl.key">{{ t(`automations.templates.${tpl.key}`) }}</option>
           </select>
         </label>
         <label class="form-control md:col-span-2">
@@ -168,7 +179,7 @@ async function save() {
         <label class="form-control max-w-md">
           <span class="sr-only">{{ t('automations.when') }}</span>
           <select v-model="form.type" class="select select-sm w-full">
-            <option v-for="e in cat?.events ?? []" :key="e.type" :value="e.type">{{ t(`automations.events.${k(e.type)}`) }}</option>
+            <option v-for="e in events" :key="e.type" :value="e.type">{{ t(`automations.events.${k(e.type)}`) }}</option>
           </select>
         </label>
         <div v-if="event?.params" class="flex flex-wrap gap-3 items-end">
@@ -324,7 +335,7 @@ async function save() {
               <span class="label text-xs">{{ t('automations.assignee') }}</span>
               <select :value="assigneeValue(a)" class="select select-sm w-full" @change="setAssignee(a, ($event.target as HTMLSelectElement).value)">
                 <option value="">{{ a.kind === 'task.update' ? t('automations.noChange') : t('automations.nobody') }}</option>
-                <option v-for="r in (event?.hasTask ? cat?.recipientRoles ?? [] : ['project_owner', 'actor'])" :key="r" :value="`role:${r}`">{{ t(`automations.roles.${r}`) }}</option>
+                <option v-for="r in roles" :key="r" :value="`role:${r}`">{{ t(`automations.roles.${r}`) }}</option>
                 <option v-for="p in persons" :key="p.id" :value="`user:${p.id}`">{{ p.name }}</option>
               </select>
             </label>
