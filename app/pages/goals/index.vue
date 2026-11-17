@@ -10,14 +10,18 @@ const toasts = useToasts()
 const today = computed(() => todayInTz(tz.value))
 const period = usePersistedRef<'week' | 'month'>('goals.period', 'week')
 const scope = usePersistedRef<'' | 'company' | 'personal'>('goals.scope', '')
+const route = useRoute()
 const start = ref('')
 const startOf = (p: 'week' | 'month', d: string) => (p === 'week' ? mondayOf(d) : `${d.slice(0, 7)}-01`)
-watch(period, p => (start.value = startOf(p, today.value)), { immediate: true })
+// A link from Today's summary opens that period (?period=week&start=…).
+if (route.query.period === 'week' || route.query.period === 'month') period.value = route.query.period
+watch(period, p => (start.value = startOf(p, typeof route.query.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.start) && start.value === '' ? route.query.start : today.value)), { immediate: true })
 function shift(dir: -1 | 1) {
   if (period.value === 'week') start.value = addDays(start.value, 7 * dir)
   else { const [y, m] = start.value.split('-').map(Number) as [number, number]; start.value = new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10) }
 }
 const isCurrent = computed(() => start.value === startOf(period.value, today.value))
+const isPast = computed(() => start.value < startOf(period.value, today.value))
 const label = computed(() => (period.value === 'week'
   ? formatDayRange(start.value, addDays(start.value, 6), locale.value)
   : new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${start.value}T00:00:00Z`))))
@@ -81,6 +85,7 @@ async function create() {
       </label>
     </div>
 
+    <PeriodSummary v-if="isPast" :key="`${period}-${start}`" :period="period" :start="start" />
     <LoadError v-if="error" @retry="refresh()" />
     <EmptyState v-else-if="!data.length" icon="check" :title="t('goals.emptyTitle')" :text="t('goals.emptyText')" />
     <div v-else class="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">

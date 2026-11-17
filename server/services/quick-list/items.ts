@@ -6,16 +6,18 @@
 // is outward.
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, goals, projects, quickItems, quickSeries, type RepeatRule } from '../../database/schema'
+import { clientAccounts, goals, projects, quickItems, quickSeries, tasks, type RepeatRule } from '../../database/schema'
 import { addDays } from '../../../shared/utils/tz'
-import { requirePerson, type Actor } from '../access/actor'
+import { requireInternalUser, requirePerson, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
 import { renderMarkdown } from '../markdown'
 import { localNow } from '../pipeline/next-steps'
 import { requireVisibleProject } from '../projects'
+import { emitEvent, taskEventData } from '../automations/events'
 import { checkReached, goalVisible, requireItemGoal } from '../goals/goals'
+import { notifyTaskAssigned } from '../notifications'
 import { firstOnOrAfter, latestOnOrBefore } from './repeat'
 
 /** Days an open item may carry over before it waits for a decision (quick-list-goals 03). */
@@ -39,7 +41,7 @@ const select = (db: DbOrTx, actor: Actor) => db.select({
   id: quickItems.id, title: quickItems.title, note: quickItems.note, day: quickItems.day, plannedOn: quickItems.plannedOn,
   position: quickItems.position, status: quickItems.status, doneOn: quickItems.doneOn, doneAt: quickItems.doneAt,
   clientId: quickItems.clientId, clientName: clientAccounts.name, projectId: projects.id, projectName: projects.name,
-  goalId: goals.id, goalTitle: goals.title, goalScope: goals.scope,
+  goalId: goals.id, goalTitle: goals.title, goalScope: goals.scope, taskId: quickItems.taskId,
   seriesId: quickSeries.id, seriesRule: quickSeries.rule, seriesVersion: quickSeries.version, occurrenceOn: quickItems.occurrenceOn,
   version: quickItems.version, createdAt: quickItems.createdAt, updatedAt: quickItems.updatedAt,
 }).from(quickItems)
@@ -57,6 +59,7 @@ function view(r: Row, today: string) {
     status: r.status, doneOn: r.doneOn, doneAt: r.doneAt, carriedDays: carried,
     client: r.clientId && r.clientName ? { id: r.clientId, name: r.clientName } : null,
     project: r.projectId && r.projectName ? { id: r.projectId, name: r.projectName } : null,
+    taskId: r.taskId,
     goal: r.goalId && r.goalTitle ? { id: r.goalId, title: r.goalTitle, scope: r.goalScope! } : null,
     series: r.seriesId && r.seriesRule ? { id: r.seriesId, rule: r.seriesRule, version: r.seriesVersion! } : null,
     occurrenceOn: r.occurrenceOn,
@@ -368,4 +371,36 @@ export async function getSeries(actor: Actor, id: string) {
   const [s] = await getDb().select().from(quickSeries).where(and(eq(quickSeries.id, id), eq(quickSeries.ownerId, actor.userId)))
   if (!s) notFound()
   return { id: s!.id, title: s!.title, note: s!.note, rule: s!.rule, startsOn: s!.startsOn, lastOn: s!.lastOn, clientId: s!.clientId, projectId: s!.projectId, stoppedAt: s!.stoppedAt, version: s!.version, createdAt: s!.createdAt, updatedAt: s!.updatedAt }
+}
+
+// ── Convert to a task ────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The item becomes a task of a project the person sees (open, not completed): its title, its note as the description,
+ * the person (default the owner) and the due date (default the item's day). In one transaction the item is done and
+ * points to the task; the task is a normal project task from then on (event, notice to the assignee).
+ */
+export async function convertItem(actor: Actor, id: string, input: { projectId: string, assigneeId?: string | null, dueDate?: string | null, version: number }, key?: string) {
+  requireOwner(actor)
+  const db = getDb()
+  await requireVisibleProject(actor, input.projectId, db)
+  const [p] = await db.select({ status: projects.status }).from(projects).where(eq(projects.id, input.projectId))
+  if (p?.status === 'completed' || p?.status === 'archived') fail(409, 'project_closed')
+  if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
+  const { date: today } = await localNow()
+  const task = await onceByKey(actor.userId, key, `quick-items.convert:${id}`, async (tx) => {
+    await lockList(tx, actor.userId)
+    const r = await ownRow(tx, actor, id)
+    if (r.version !== input.version) fail(409, 'stale')
+    if (r.status !== 'open') fail(409, 'quick_item_done')
+    const [t] = await tx.insert(tasks).values({
+      projectId: input.projectId, title: r.title, description: r.note, assigneeId: input.assigneeId ?? actor.userId, dueDate: input.dueDate !== undefined ? input.dueDate : r.day,
+    }).returning()
+    await emitEvent(tx, actor, 'task.created', input.projectId, taskEventData(t!))
+    await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), taskId: t!.id, version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
+    await checkReached(tx, r.goalId)
+    return t!
+  })
+  if (task.assigneeId && task.assigneeId !== actor.userId) await notifyTaskAssigned(actor, task)
+  return getItem(actor, id)
 }

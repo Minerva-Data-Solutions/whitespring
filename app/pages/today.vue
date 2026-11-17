@@ -85,6 +85,7 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
     </section>
 
     <!-- My goals and my quick list (v0.11.0): each loaded on its own so a failure here never hides the rest of Today. -->
+    <SummaryCard />
     <GoalStrip />
     <QuickList />
 

@@ -154,6 +154,12 @@ Per ordre de risc:
 - **Scope:** `POST /quick-items/{id}/convert`; `GET /goals/summary` (empresa i personal); resum a la pàgina Objectius; targeta a Avui el dilluns i el dia 1, que es pot tancar (recordat per persona i període).
 - **Deps:** OR-1, OR-3.
 - **Done means:** un element es converteix en tasca d'un projecte que veig i queda fet; el dilluns veig a Avui el resum de la setmana passada, i el resum d'empresa no conté res personal.
+- **Fet (2026-11-17).** Decisions de construcció, INICIALS:
+  - Convertir: la persona per defecte és qui converteix i el venciment, el dia de l'element; l'element queda fet amb `task_id`. Un projecte acabat o arxivat respon 409 `project_closed`. L'objectiu de l'element no passa a la tasca.
+  - Resum personal: «esperant una decisió» compta el que hi ha ara a «Cal decidir», no el que hi havia en acabar el període; els esborrats no es compten.
+  - Els agents només tenen resum d'empresa.
+  - La targeta d'Avui (`GET /goals/summary/due`) no surt si el resum és buit; tancar-la es desa a `summary_dismissals` per persona i període.
+  - A Objectius, el resum surt en mirar un període ja acabat.
 
 ### OR-5 — Agents, MCP, avisos i automatitzacions
 

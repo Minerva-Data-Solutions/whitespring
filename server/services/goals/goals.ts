@@ -95,7 +95,7 @@ export async function checkReached(tx: DbOrTx, goalId: string | null | undefined
 
 // ── Views ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-async function views(db: DbOrTx, actor: Actor, rows: Goal[], today: string) {
+export async function views(db: DbOrTx, actor: Actor, rows: Goal[], today: string) {
   const t = await tallies(db, rows.map(r => r.id))
   const people = rows.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, [...new Set(rows.flatMap(r => [r.ownerId, r.closedBy].filter((x): x is string => !!x)))])) : []
   const name = (id: string | null) => (id ? people.find(p => p.id === id)?.name ?? null : null)

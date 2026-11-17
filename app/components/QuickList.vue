@@ -80,6 +80,13 @@ async function save(it: Item, d: QuickDraft, applySeries: boolean) {
   }
   catch (e) { toasts.error(e); await refresh() }
 }
+async function convert(it: Item, x: { projectId: string, assigneeId: string | null, dueDate: string | null }) {
+  try {
+    await $fetch(`/api/v1/quick-items/${it.id}/convert` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { ...x, version: it.version } })
+    await after(it.id, t('quickList.converted', { title: it.title }))
+  }
+  catch (e) { toasts.error(e) }
+}
 async function stop(it: Item) {
   if (!it.series || !await confirm({ title: t('quickList.stopTitle', { title: it.title }), text: t('quickList.stopText'), confirmLabel: t('quickList.stopRepeat') })) return
   try {
@@ -153,18 +160,18 @@ const zone = (key: string, day: string | null) => ({
           <ul v-else class="rows" :aria-label="t('quickList.to.today')">
             <QuickItem
               v-for="it in todayGroup.items" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @stop="stop" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(data.today, 'today', it)"
             />
           </ul>
         </div>
 
         <details v-for="g in ahead" :key="g.day" class="rounded-box" :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)]': over === g.day }" v-bind="zone(g.day, g.day)">
-          <summary class="cursor-pointer font-semibold py-1">{{ dayName(g.day) }} <span class="badge badge-sm num">{{ g.items.length }}</span></summary>
+          <summary class="cursor-pointer font-semibold py-1">{{ dayName(g.day) }} <span class="badge badge-sm num">{{ g.items.length + g.upcoming.length }}</span></summary>
           <ul class="rows">
             <QuickItem
               v-for="it in g.items" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(g.items, i, d)" @save="save" @stop="stop" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(g.items, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(g.day, g.day, it)"
             />
             <li v-for="u in g.upcoming" :key="`up-${u.seriesId}`" class="py-2 pl-7 text-sm muted">↻ {{ u.title }} <span class="text-meta">· {{ t('quickList.upcoming') }}</span></li>
@@ -173,7 +180,7 @@ const zone = (key: string, day: string | null) => ({
         <details v-if="data.later.length" class="rounded-box">
           <summary class="cursor-pointer font-semibold py-1">{{ t('quickList.later') }} <span class="badge badge-sm num">{{ data.later.length }}</span></summary>
           <ul class="rows">
-            <QuickItem v-for="it in data.later" :key="`${it.id}-${it.version}`" :item="it" :today="data.today" @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.later, i, d)" @save="save" @stop="stop" @remove="remove" />
+            <QuickItem v-for="it in data.later" :key="`${it.id}-${it.version}`" :item="it" :today="data.today" @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.later, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove" />
           </ul>
         </details>
         <details class="rounded-box" :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)]': over === 'none' }" v-bind="zone('none', null)">
@@ -182,7 +189,7 @@ const zone = (key: string, day: string | null) => ({
           <ul v-else class="rows">
             <QuickItem
               v-for="it in data.noDay" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
-              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.noDay, i, d)" @save="save" @stop="stop" @remove="remove"
+              @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.noDay, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(null, 'none', it)"
             />
           </ul>

@@ -59,7 +59,8 @@ import { archiveActivity, createActivity, listActivities, stageHistory, updateAc
 import { cancelStep, completeStep, convertStep, createStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
 import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned, winPlanned } from '../server/services/pipeline/planned-projects'
 import { activeGoals, archiveGoal, carryGoal, closeGoal, countGoal, createGoal, getGoal, listGoals, setGoalDone, stopGoalRepeat, updateGoal } from '../server/services/goals/goals'
-import { completeItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
+import { dismissSummary, dueSummaries, getSummary } from '../server/services/goals/summary'
+import { completeItem, convertItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -159,6 +160,12 @@ beforeAll(async () => {
   r('activeGoals', await activeGoals(admin))
   const gone = await createGoal(admin, { scope: 'company', period: 'month', startsOn: '2026-11-01', title: 'Esborrany', measure: 'binary' }) as { id: string, version: number }
   r('archiveGoal', await archiveGoal(admin, gone.id, { version: gone.version }))
+  const conv = await createItem(admin, { title: 'Convertir', note: 'Nota' }) as { id: string, version: number }
+  r('convertQuickItem', await convertItem(admin, conv.id, { projectId: project.id, version: conv.version }))
+  r('goalSummary', await getSummary(admin, { period: 'week', start: '2026-11-09', scope: 'company' }))
+  r('goalSummary', await getSummary(admin, { period: 'week', start: '2026-11-16', scope: 'personal' }))
+  r('dueSummaries', await dueSummaries(admin, new Date('2026-11-16T12:00:00+01:00')))
+  r('dismissSummary', await dismissSummary(admin, { period: 'week', start: '2026-11-09' }))
   const qi = r('createQuickItem', await createItem(admin, { title: 'Revisar correus', day: '2026-11-17', note: '**Tots**', clientId: client.id, projectId: project.id })) as { id: string, version: number }
   const qi2 = r('updateQuickItem', await updateItem(admin, qi.id, { title: 'Revisar tots els correus', version: qi.version })) as { version: number }
   const qi3 = r('moveQuickItem', await moveItem(admin, qi.id, { day: null, version: qi2.version })) as { version: number }

@@ -5,7 +5,7 @@ import { check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } 
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { goals } from './goals'
-import { clientAccounts, projects } from './work'
+import { clientAccounts, projects, tasks } from './work'
 
 export const QUICK_ITEM_STATUSES = ['open', 'done', 'missed'] as const
 export const REPEAT_FREQS = ['daily', 'weekdays', 'weekly', 'monthly', 'quarterly', 'yearly'] as const
@@ -67,6 +67,8 @@ export const quickItems = pgTable('quick_items', {
   /** Links only: the item never shows on the client's record or the project. */
   clientId: uuid('client_id').references(() => clientAccounts.id, { onDelete: 'set null' }),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  /** The task it became (quick-list-goals, convert): the item is done and the work goes on in the project. */
+  taskId: uuid('task_id').references(() => tasks.id, { onDelete: 'set null' }),
   /** The goal it helps with (quick-list-goals 04); linking it to a company goal shares its title and state there. */
   goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
   /** The series it is an occurrence of, and the day of that occurrence. */

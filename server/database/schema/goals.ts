@@ -2,7 +2,7 @@
 // personal (private to their owner, like the personal area). Measured by a counter with a target, by the items and
 // tasks linked to them, or as done / not done. Closed by hand; «to close» is derived (open and its period is over).
 import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, boolean, check, date, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, boolean, check, date, index, integer, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 
@@ -57,3 +57,11 @@ export const goals = pgTable('goals', {
   check('goals_outcome', sql`${t.outcome} is null or ${t.outcome} in ('achieved', 'partial', 'missed', 'dropped')`),
   check('goals_title', sql`length(${t.title}) between 1 and 300`),
 ])
+
+/** A period summary card closed on Today, per person and period (quick-list-goals 08). */
+export const summaryDismissals = pgTable('summary_dismissals', {
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  period: text('period', { enum: GOAL_PERIODS }).notNull(),
+  startsOn: date('starts_on', { mode: 'string' }).notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.userId, t.period, t.startsOn] })])

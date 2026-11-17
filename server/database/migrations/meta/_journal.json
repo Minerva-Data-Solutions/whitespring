@@ -239,6 +239,13 @@
       "when": 1794935624353,
       "tag": "0033_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794936774092,
+      "tag": "0034_quick_convert_summary",
+      "breakpoints": true
     }
   ]
 }

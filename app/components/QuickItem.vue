@@ -8,11 +8,11 @@ import type { RepeatRule } from '~/utils/repeat'
 export interface Item {
   id: string, title: string, note: string | null, noteHtml: string | null, day: string | null, plannedOn: string | null, status: 'open' | 'done' | 'missed',
   doneOn: string | null, carriedDays: number, client: { id: string, name: string } | null, project: { id: string, name: string } | null,
-  goal: { id: string, title: string, scope: 'company' | 'personal' } | null,
+  goal: { id: string, title: string, scope: 'company' | 'personal' } | null, taskId: string | null,
   series: { id: string, rule: RepeatRule, version: number } | null, occurrenceOn: string | null, version: number,
 }
 const props = defineProps<{ item: Item, today: string, decide?: boolean }>()
-const emit = defineEmits<{ toggle: [Item], move: [Item, string | null], reorder: [Item, -1 | 1], save: [Item, QuickDraft, boolean], remove: [Item, boolean], stop: [Item], dragstart: [Item], dragend: [] }>()
+const emit = defineEmits<{ toggle: [Item], move: [Item, string | null], reorder: [Item, -1 | 1], save: [Item, QuickDraft, boolean], remove: [Item, boolean], stop: [Item], convert: [Item, { projectId: string, assigneeId: string | null, dueDate: string | null }], dragstart: [Item], dragend: [] }>()
 const { t, locale } = useI18n()
 const menu = ref(false)
 const picking = ref(false)
@@ -21,6 +21,7 @@ const editing = ref(false)
 const showNote = ref(false)
 const draft = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
 const applySeries = ref(false)
+const converting = ref(false)
 const deleting = ref(false)
 const open = computed(() => props.item.status === 'open')
 const choices = computed(() => [
@@ -67,7 +68,7 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta">
           <span v-if="item.carriedDays" class="badge badge-sm badge-warning gap-1 whitespace-nowrap"><AppIcon name="time" :size="12" />{{ t('quickList.carried', { n: item.carriedDays }, item.carriedDays) }}</span>
           <span v-if="item.series" class="muted whitespace-nowrap">↻ {{ ruleLabel }}</span>
-          <span v-if="!open" class="muted">{{ t('quickList.done') }}</span>
+          <span v-if="!open" class="muted">{{ item.taskId ? t('quickList.convertedLabel') : t('quickList.done') }}</span>
  <NuxtLink v-if="item.goal" :to="`/goals/${item.goal.id}`" class="link link-hover muted">◎ {{ item.goal.title }}</NuxtLink>
           <NuxtLink v-if="item.client" :to="`/clients/${item.client.id}`" class="link link-hover muted">{{ item.client.name }}</NuxtLink>
           <NuxtLink v-if="item.project" :to="`/projects/${item.project.id}`" class="link link-hover muted">{{ item.project.name }}</NuxtLink>
@@ -117,8 +118,10 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
       <div class="flex flex-wrap gap-2">
         <button class="btn btn-primary btn-sm">{{ t('common.save') }}</button>
         <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" :class="{ 'ml-auto': !item.series }" @click="editing = false; converting = true">{{ t('quickList.convert') }}</button>
         <button v-if="item.series" type="button" class="btn btn-ghost btn-sm ml-auto" @click="editing = false; emit('stop', item)">{{ t('quickList.stopRepeat') }}</button>
       </div>
     </form>
+    <QuickConvert v-if="converting && open" :title="item.title" :day="item.day" @convert="(x) => { converting = false; emit('convert', item, x) }" @cancel="converting = false" />
   </li>
 </template>
