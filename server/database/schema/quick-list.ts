@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
+import { goals } from './goals'
 import { clientAccounts, projects } from './work'
 
 export const QUICK_ITEM_STATUSES = ['open', 'done', 'missed'] as const
@@ -66,6 +67,8 @@ export const quickItems = pgTable('quick_items', {
   /** Links only: the item never shows on the client's record or the project. */
   clientId: uuid('client_id').references(() => clientAccounts.id, { onDelete: 'set null' }),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  /** The goal it helps with (quick-list-goals 04); linking it to a company goal shares its title and state there. */
+  goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
   /** The series it is an occurrence of, and the day of that occurrence. */
   seriesId: uuid('series_id').references(() => quickSeries.id, { onDelete: 'set null' }),
   occurrenceOn: date('occurrence_on', { mode: 'string' }),

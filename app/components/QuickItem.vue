@@ -8,6 +8,7 @@ import type { RepeatRule } from '~/utils/repeat'
 export interface Item {
   id: string, title: string, note: string | null, noteHtml: string | null, day: string | null, plannedOn: string | null, status: 'open' | 'done' | 'missed',
   doneOn: string | null, carriedDays: number, client: { id: string, name: string } | null, project: { id: string, name: string } | null,
+  goal: { id: string, title: string, scope: 'company' | 'personal' } | null,
   series: { id: string, rule: RepeatRule, version: number } | null, occurrenceOn: string | null, version: number,
 }
 const props = defineProps<{ item: Item, today: string, decide?: boolean }>()
@@ -18,7 +19,7 @@ const picking = ref(false)
 const picked = ref('')
 const editing = ref(false)
 const showNote = ref(false)
-const draft = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', repeat: null })
+const draft = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
 const applySeries = ref(false)
 const deleting = ref(false)
 const open = computed(() => props.item.status === 'open')
@@ -28,7 +29,7 @@ const choices = computed(() => [
 ].filter(c => c.day !== props.item.day || props.item.carriedDays > 0))
 function pick(day: string | null) { menu.value = false; picking.value = false; emit('move', props.item, day) }
 function startEdit() {
-  Object.assign(draft, { title: props.item.title, day: props.item.day ?? '', note: props.item.note ?? '', clientId: props.item.client?.id ?? '', projectId: props.item.project?.id ?? '', repeat: props.item.series ? { ...props.item.series.rule } : null })
+  Object.assign(draft, { title: props.item.title, day: props.item.day ?? '', note: props.item.note ?? '', clientId: props.item.client?.id ?? '', projectId: props.item.project?.id ?? '', goalId: props.item.goal?.id ?? '', repeat: props.item.series ? { ...props.item.series.rule } : null })
   applySeries.value = false
   editing.value = true
 }
@@ -67,6 +68,7 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
           <span v-if="item.carriedDays" class="badge badge-sm badge-warning gap-1 whitespace-nowrap"><AppIcon name="time" :size="12" />{{ t('quickList.carried', { n: item.carriedDays }, item.carriedDays) }}</span>
           <span v-if="item.series" class="muted whitespace-nowrap">↻ {{ ruleLabel }}</span>
           <span v-if="!open" class="muted">{{ t('quickList.done') }}</span>
+ <NuxtLink v-if="item.goal" :to="`/goals/${item.goal.id}`" class="link link-hover muted">◎ {{ item.goal.title }}</NuxtLink>
           <NuxtLink v-if="item.client" :to="`/clients/${item.client.id}`" class="link link-hover muted">{{ item.client.name }}</NuxtLink>
           <NuxtLink v-if="item.project" :to="`/projects/${item.project.id}`" class="link link-hover muted">{{ item.project.name }}</NuxtLink>
           <button v-if="item.noteHtml" type="button" class="link link-hover muted" :aria-expanded="showNote" @click="showNote = !showNote">{{ showNote ? t('quickList.hideNote') : t('quickList.showNote') }}</button>

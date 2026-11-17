@@ -58,6 +58,7 @@ import { getBoard, moveStage, updateSales } from '../server/services/pipeline/bo
 import { archiveActivity, createActivity, listActivities, stageHistory, updateActivity } from '../server/services/pipeline/activities'
 import { cancelStep, completeStep, convertStep, createStep, listSteps, updateStep } from '../server/services/pipeline/next-steps'
 import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, updatePlanned, winPlanned } from '../server/services/pipeline/planned-projects'
+import { activeGoals, archiveGoal, carryGoal, closeGoal, countGoal, createGoal, getGoal, listGoals, setGoalDone, stopGoalRepeat, updateGoal } from '../server/services/goals/goals'
 import { completeItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
 import { makeUser, resetDb } from './helpers'
 
@@ -142,6 +143,22 @@ beforeAll(async () => {
   await createPlanned(admin, client.id, { name: 'Obert sense import' })
   r('listPlannedProjects', await listPlanned(admin, client.id, { includeArchived: true }))
   r('getPipeline', await getBoard(admin, { includeInactive: true }))
+  const goal = r('createGoal', await createGoal(admin, { scope: 'company', period: 'month', startsOn: '2026-11-01', title: 'Tres clients', description: '**Nous**', measure: 'counter', target: 3, repeats: true })) as { id: string, version: number }
+  const goal2 = r('updateGoal', await updateGoal(admin, goal.id, { title: 'Trobar tres clients', version: goal.version })) as { version: number }
+  r('countGoal', await countGoal(admin, goal.id, { delta: 1 }))
+  const bin = await createGoal(admin, { scope: 'personal', period: 'week', startsOn: '2026-11-16', title: 'Declaració', measure: 'binary' }) as { id: string }
+  r('doneGoal', await setGoalDone(admin, bin.id, true))
+  r('undoGoal', await setGoalDone(admin, bin.id, false))
+  const items = await createGoal(admin, { scope: 'company', period: 'week', startsOn: '2026-11-09', title: 'Formació', measure: 'items' }) as { id: string, version: number }
+  await createItem(admin, { title: 'Temari', goalId: items.id })
+  r('carryGoal', await carryGoal(admin, items.id))
+  r('closeGoal', await closeGoal(admin, items.id, { outcome: 'partial', note: 'Mig', version: (await getGoal(admin, items.id)).version }))
+  r('stopGoalRepeat', await stopGoalRepeat(admin, goal.id, { version: goal2.version + 1 }))
+  r('getGoal', await getGoal(admin, items.id))
+  r('listGoals', await listGoals(admin, { includeArchived: true }))
+  r('activeGoals', await activeGoals(admin))
+  const gone = await createGoal(admin, { scope: 'company', period: 'month', startsOn: '2026-11-01', title: 'Esborrany', measure: 'binary' }) as { id: string, version: number }
+  r('archiveGoal', await archiveGoal(admin, gone.id, { version: gone.version }))
   const qi = r('createQuickItem', await createItem(admin, { title: 'Revisar correus', day: '2026-11-17', note: '**Tots**', clientId: client.id, projectId: project.id })) as { id: string, version: number }
   const qi2 = r('updateQuickItem', await updateItem(admin, qi.id, { title: 'Revisar tots els correus', version: qi.version })) as { version: number }
   const qi3 = r('moveQuickItem', await moveItem(admin, qi.id, { day: null, version: qi2.version })) as { version: number }

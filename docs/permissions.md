@@ -174,6 +174,14 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Assistents sí, agents de l'empresa no:** la sessió de la persona, els seus tokens personals i els assistents que ha connectat amb OAuth hi arriben com ella; una identitat d'agent rep 403 `agent_not_allowed`. Els usuaris de client, 403.
 - **Vincles:** a un client qualsevol o a un projecte que la persona veu; és només un enllaç (l'element no surt a la fitxa del client ni al projecte), i el nom del projecte deixa de sortir si la persona en perd l'accés.
 
+## Objectius (v0.11.0, en construcció)
+
+- **D'empresa:** tot l'equip intern (persones i agents) els veu, hi suma al comptador, els marca com a fets i hi vincula tasques; editar-los, tancar-los, portar-los al període següent i arxivar-los és del responsable o d'un admin, i tancar i portar només ho fa una persona. Els agents en creen per a una persona responsable (mai un agent). Els canvis queden a l'auditoria.
+- **Personals:** com la llista ràpida, només els veu el seu propietari (i els assistents que actuen com ell); per a qualsevol altre, admin inclòs, un id respon 404. No s'auditen.
+- **Compartir per vincle:** un element de la llista vinculat a un objectiu d'empresa mostra el seu títol i si està fet dins de l'objectiu (a qualsevol usuari intern); la resta de la llista continua privada, i desvincular-lo el torna privat.
+- **Tasques:** un objectiu d'empresa només pren tasques d'àrees d'empresa visibles per a tot l'equip; si el projecte es mou a una altra àrea o l'àrea passa a «només membres», les tasques es desvinculen (auditat). Un objectiu personal pren tasques que el seu propietari veu.
+- Els usuaris de client no hi arriben (403) i res surt al portal.
+
 ## Clients i pipeline (v0.10.0)
 
 - **Qui:** tot l'equip intern (persones i agents) veu el kanban i la fitxa comercial de tots els clients i hi escriu: moure d'etapa, responsable, origen i web. Els usuaris de client no hi arriben (403) i cap projecció del portal porta camps comercials.

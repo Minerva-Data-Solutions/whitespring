@@ -176,6 +176,8 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       const [p] = await tx.update(projects).set({ ...patch, version: sql`${projects.version} + 1`, updatedAt: new Date() })
         .where(and(eq(projects.id, id), eq(projects.version, version))).returning()
       if (!p) fail(409, 'stale', { current })
+      // A company goal never counts tasks of an area not visible to everyone (quick-list-goals 04).
+      if (patch.areaId && patch.areaId !== current.areaId) await (await import('./goals/goals')).unlinkHiddenTasks(tx, actor, { projectId: id })
       // Published blocks carry the project name (calendari-real 02).
       if (patch.name && patch.name !== current.name) await queuePublishForProject(tx, id)
       return p!

@@ -13,7 +13,7 @@ const { data, refresh, error } = useFetch<List>('/api/v1/quick-list')
 const announce = ref('')
 const title = ref('')
 const more = ref(false)
-const extra = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', repeat: null })
+const extra = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
 const todayGroup = computed(() => data.value?.days[0])
 const ahead = computed(() => (data.value?.days.slice(1) ?? []).filter(d => d.items.length || d.upcoming.length))
 const dayName = (d: string) => formatLongDay(d, locale.value)
@@ -34,9 +34,9 @@ async function add() {
   if (!name) return
   const day = more.value ? (extra.day || null) : data.value?.today
   try {
-    await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, repeat: extra.repeat } : {}) } })
+    await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, goalId: extra.goalId || null, repeat: extra.repeat } : {}) } })
     title.value = ''
-    Object.assign(extra, { day: data.value?.today ?? '', note: '', clientId: '', projectId: '', repeat: null })
+    Object.assign(extra, { day: data.value?.today ?? '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
     more.value = false
     await refresh()
     announce.value = t('quickList.added', { title: name, where: whereLabel(day ?? null) })
@@ -72,8 +72,9 @@ function reorder(group: Item[], it: Item, dir: -1 | 1) {
 // Saving a repetition can also change the following ones (the series), which take effect from the next.
 async function save(it: Item, d: QuickDraft, applySeries: boolean) {
   const links = { note: d.note || null, clientId: d.clientId || null, projectId: d.projectId || null }
+  const goal = { goalId: d.goalId || null }
   try {
-    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'PATCH', body: { title: d.title, day: d.day || null, ...links, version: it.version } })
+    await $fetch(`/api/v1/quick-items/${it.id}` as string, { method: 'PATCH', body: { title: d.title, day: d.day || null, ...links, ...goal, version: it.version } })
     if (applySeries && it.series) await $fetch(`/api/v1/quick-series/${it.series.id}` as string, { method: 'PATCH', body: { title: d.title, ...links, ...(d.repeat ? { repeat: d.repeat } : {}), version: it.series.version } })
     await after(it.id, t(applySeries ? 'quickList.savedSeries' : 'common.saved'))
   }
@@ -122,6 +123,7 @@ const zone = (key: string, day: string | null) => ({
     <div class="card-body gap-3">
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="h-quick" class="card-title mr-auto">{{ t('quickList.title') }}</h2>
+        <NuxtLink to="/goals" class="btn btn-ghost btn-sm">{{ t('goals.title') }}</NuxtLink>
         <NuxtLink to="/quick-list/done" class="btn btn-ghost btn-sm">{{ t('quickList.history') }}</NuxtLink>
       </div>
       <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>

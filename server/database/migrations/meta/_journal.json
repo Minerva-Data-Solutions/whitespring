@@ -232,6 +232,13 @@
       "when": 1794931482038,
       "tag": "0032_quick_series",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794935624353,
+      "tag": "0033_goals",
+      "breakpoints": true
     }
   ]
 }

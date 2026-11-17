@@ -6,7 +6,7 @@ const timer = useTimer()
 const { show, help } = usePalette()
 const weekNav = useWeekNav()
 const dialog = ref<HTMLDialogElement>()
-const GO: Record<string, string> = { a: '/today', p: '/projects', t: '/tasks', l: '/planning', h: '/time', c: '/clients', e: '/finance', s: '/settings' }
+const GO: Record<string, string> = { a: '/today', o: '/goals', p: '/projects', t: '/tasks', l: '/planning', h: '/time', c: '/clients', e: '/finance', s: '/settings' }
 let pendingG = 0
 
 function onKey(e: KeyboardEvent) {

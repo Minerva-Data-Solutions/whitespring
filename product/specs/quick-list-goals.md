@@ -138,6 +138,15 @@ Per ordre de risc:
 - **Scope:** migració 0032 (`goals`, `tasks.goal_id`); CRUD, visibilitat empresa / personal, tres mesures, comptador, fet, vincular elements i tasques amb les regles de compartir i d'àrea, «Per tancar», tancar, «Porta'l», recurrents; pàgina «Objectius» (setmana i mes, fletxes, filtre, historial) i fitxa; franja a Avui; entrada al menú.
 - **Deps:** OR-1.
 - **Done means:** creo «Trobar 3 clients» d'empresa per a aquest mes, hi sumo +1 des d'Avui, l'equip el veu i un company no veu cap element privat meu que no hi hagi vinculat; en acabar el mes surt «Per tancar» i el tanco com a parcial, i el mes següent en neix un de nou si es repeteix.
+- **Fet (2026-11-17).** Decisions de construcció, INICIALS:
+  - Qualsevol persona interna crea un objectiu d'empresa i en tria el responsable (una persona activa); editar-lo, tancar-lo, portar-lo i arxivar-lo és del responsable o d'un admin. Comptar i marcar com a fet ho pot fer tothom qui el veu.
+  - Període, mesura i abast no canvien un cop creat; la meta sí.
+  - Comptar no demana `version` (és atòmic i concurrent) i accepta `Idempotency-Key`; marcar com a fet un objectiu binari tampoc.
+  - `reached_at` guarda la primera vegada que arriba a la meta (comptador ≥ meta, tot el desglossament fet o fet); l'esdeveniment arriba a l'OR-5.
+  - Recurrents: el període nou neix en llegir, només per al període actual (no es creen períodes saltats), i el flag `repeats` passa a l'últim de la sèrie; aturar o arxivar talla la sèrie.
+  - «Porta'l» es pot fer un cop per objectiu, abans o després de tancar-lo; mou els elements oberts i les tasques no acabades i no compta les fetes.
+  - Les sèries de la llista ràpida encara no porten objectiu (només els elements); FUTUR si cal.
+  - A la barra inferior del mòbil «Objectius» no hi cap: és al calaix «Més», a la paleta i a `g o`.
 
 ### OR-4 — Convertir en tasca i resum de període
 

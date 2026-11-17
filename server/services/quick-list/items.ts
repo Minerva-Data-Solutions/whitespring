@@ -6,7 +6,7 @@
 // is outward.
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, projects, quickItems, quickSeries, type RepeatRule } from '../../database/schema'
+import { clientAccounts, goals, projects, quickItems, quickSeries, type RepeatRule } from '../../database/schema'
 import { addDays } from '../../../shared/utils/tz'
 import { requirePerson, type Actor } from '../access/actor'
 import { projectVisible } from '../access/scope'
@@ -15,6 +15,7 @@ import { onceByKey } from '../idempotency'
 import { renderMarkdown } from '../markdown'
 import { localNow } from '../pipeline/next-steps'
 import { requireVisibleProject } from '../projects'
+import { checkReached, goalVisible, requireItemGoal } from '../goals/goals'
 import { firstOnOrAfter, latestOnOrBefore } from './repeat'
 
 /** Days an open item may carry over before it waits for a decision (quick-list-goals 03). */
@@ -22,7 +23,7 @@ export const DECIDE_AFTER_DAYS = 5
 /** Days after today shown on Today, folded (quick-list-goals 03). */
 export const DAYS_AHEAD = 7
 
-export interface ItemInput { title: string, note?: string | null, day?: string | null, clientId?: string | null, projectId?: string | null, repeat?: RepeatRule | null }
+export interface ItemInput { title: string, note?: string | null, day?: string | null, clientId?: string | null, projectId?: string | null, goalId?: string | null, repeat?: RepeatRule | null }
 export interface SeriesInput { title?: string, note?: string | null, repeat?: RepeatRule, clientId?: string | null, projectId?: string | null, version: number }
 export interface MoveInput { day?: string | null, beforeId?: string | null, afterId?: string | null, version: number }
 
@@ -38,11 +39,13 @@ const select = (db: DbOrTx, actor: Actor) => db.select({
   id: quickItems.id, title: quickItems.title, note: quickItems.note, day: quickItems.day, plannedOn: quickItems.plannedOn,
   position: quickItems.position, status: quickItems.status, doneOn: quickItems.doneOn, doneAt: quickItems.doneAt,
   clientId: quickItems.clientId, clientName: clientAccounts.name, projectId: projects.id, projectName: projects.name,
+  goalId: goals.id, goalTitle: goals.title, goalScope: goals.scope,
   seriesId: quickSeries.id, seriesRule: quickSeries.rule, seriesVersion: quickSeries.version, occurrenceOn: quickItems.occurrenceOn,
   version: quickItems.version, createdAt: quickItems.createdAt, updatedAt: quickItems.updatedAt,
 }).from(quickItems)
   .leftJoin(quickSeries, and(eq(quickSeries.id, quickItems.seriesId), isNull(quickSeries.stoppedAt)))
   .leftJoin(clientAccounts, eq(clientAccounts.id, quickItems.clientId))
+  .leftJoin(goals, and(eq(goals.id, quickItems.goalId), goalVisible(actor)))
   .leftJoin(projects, and(eq(projects.id, quickItems.projectId), projectVisible(actor)))
 
 type Row = Awaited<ReturnType<ReturnType<typeof select>['where']>>[number]
@@ -54,6 +57,7 @@ function view(r: Row, today: string) {
     status: r.status, doneOn: r.doneOn, doneAt: r.doneAt, carriedDays: carried,
     client: r.clientId && r.clientName ? { id: r.clientId, name: r.clientName } : null,
     project: r.projectId && r.projectName ? { id: r.projectId, name: r.projectName } : null,
+    goal: r.goalId && r.goalTitle ? { id: r.goalId, title: r.goalTitle, scope: r.goalScope! } : null,
     series: r.seriesId && r.seriesRule ? { id: r.seriesId, rule: r.seriesRule, version: r.seriesVersion! } : null,
     occurrenceOn: r.occurrenceOn,
     version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
@@ -120,7 +124,8 @@ async function ownRow(tx: DbOrTx, actor: Actor, id: string) {
   return r ?? notFound()
 }
 
-async function checkLinks(actor: Actor, db: DbOrTx, input: { clientId?: string | null, projectId?: string | null }) {
+async function checkLinks(actor: Actor, db: DbOrTx, input: { clientId?: string | null, projectId?: string | null, goalId?: string | null }) {
+  if (input.goalId) await requireItemGoal(db, actor, input.goalId)
   if (input.clientId) {
     const [c] = await db.select({ id: clientAccounts.id }).from(clientAccounts).where(eq(clientAccounts.id, input.clientId))
     if (!c) fail(400, 'invalid_relation')
@@ -145,7 +150,7 @@ export async function createItem(actor: Actor, input: ItemInput, key?: string) {
     if (input.repeat) return insertSeries(tx, actor, input as ItemInput & { repeat: RepeatRule })
     const [row] = await tx.insert(quickItems).values({
       ownerId: actor.userId, title: input.title.trim(), note: input.note?.trim() || null, day: input.day ?? null, plannedOn: input.day ?? null,
-      position: await nextPosition(tx, actor.userId), clientId: input.clientId ?? null, projectId: input.projectId ?? null,
+      position: await nextPosition(tx, actor.userId), clientId: input.clientId ?? null, projectId: input.projectId ?? null, goalId: input.goalId ?? null,
     }).returning({ id: quickItems.id })
     return row!.id
   })
@@ -168,8 +173,10 @@ export async function updateItem(actor: Actor, id: string, input: Partial<ItemIn
       ...(dayChanged ? { day: input.day ?? null, plannedOn: r.plannedOn ?? input.day ?? null, position: await nextPosition(tx, actor.userId) } : {}),
       ...(input.clientId !== undefined ? { clientId: input.clientId } : {}),
       ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+      ...(input.goalId !== undefined ? { goalId: input.goalId } : {}),
       version: sql`${quickItems.version} + 1`, updatedAt: new Date(),
     }).where(eq(quickItems.id, id))
+    if (input.goalId) await checkReached(tx, input.goalId)
   })
   return getItem(actor, id)
 }
@@ -219,6 +226,7 @@ export async function completeItem(actor: Actor, id: string, input: { version: n
     if (r.status === 'done') return
     // A missed repetition can still be done later: it leaves the history as done.
     await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
+    await checkReached(tx, r.goalId)
   })
   return getItem(actor, id)
 }

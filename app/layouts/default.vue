@@ -85,6 +85,7 @@ interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?:
 const nav = computed<{ label: string, items: Item[] }[]>(() => [
   { label: t('nav.groupDaily'), items: [
     { to: '/today', label: t('nav.today'), icon: 'today', keys: 'g a' },
+    { to: '/goals', label: t('nav.goals'), icon: 'check', keys: 'g o' },
     { to: '/tasks', label: t('nav.tasks'), icon: 'tasks', keys: 'g t' },
     { to: '/planning', label: t('nav.planning'), icon: 'week', keys: 'g l' },
     { to: '/time', label: t('nav.time'), icon: 'time', keys: 'g h' },
@@ -102,7 +103,8 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
   ] },
 ])
 // Mobile: the four daily destinations at hand, the rest behind «Més» (the drawer).
-const tabs = computed(() => nav.value[0]!.items)
+// The phone tab bar keeps the four daily places plus «More»; Goals lives in the drawer there.
+const tabs = computed(() => nav.value[0]!.items.filter(i => i.to !== '/goals'))
 const isCurrent = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
 const shown = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n))
 const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waiting', { n: item.waiting })}` : item.label)

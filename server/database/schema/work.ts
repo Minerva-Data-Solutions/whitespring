@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, char, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
+import { goals } from './goals'
 import { stamps, ts } from './columns'
 import { legalEntities, workAreas } from './core'
 
@@ -131,6 +132,8 @@ export const tasks = pgTable('tasks', {
   assigneeId: text('assignee_id').references(() => user.id),
   estimateMinutes: integer('estimate_minutes'),
   dueDate: date('due_date', { mode: 'string' }),
+  /** The goal it helps with (quick-list-goals 04): a company goal only for tasks in a business area visible to everyone. */
+  goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [

@@ -52,6 +52,8 @@ export async function updateArea(actor: Actor, id: string, patch: { name?: strin
     .set({ ...rest, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }), updatedAt: new Date() })
     .where(eq(workAreas.id, id)).returning()
   await audit(getDb(), actor, archived ? 'area.archive' : 'area.update', 'area', id, { fields: Object.keys(patch) })
+  // Closing an area to members only: its tasks leave company goals (quick-list-goals 04).
+  if (patch.visibility === 'members') await (await import('./goals/goals')).unlinkHiddenTasks(getDb(), actor, { areaId: id })
   return a!
 }
 

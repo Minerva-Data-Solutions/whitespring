@@ -61,6 +61,7 @@ const pages = computed<Item[]>(() => [
   { id: 'p-projects', label: t('nav.projects'), hint: 'g p', group: t('palette.goTo'), run: go('/projects') },
   { id: 'p-tasks', label: t('nav.tasks'), hint: 'g t', group: t('palette.goTo'), run: go('/tasks') },
   { id: 'p-planning', label: t('nav.planning'), hint: 'g l', group: t('palette.goTo'), run: go('/planning') },
+  { id: 'p-goals', label: t('nav.goals'), hint: 'g o', group: t('palette.goTo'), run: go('/goals') },
   { id: 'p-time', label: t('nav.time'), hint: 'g h', group: t('palette.goTo'), run: go('/time') },
   { id: 'p-clients', label: t('nav.clients'), hint: 'g c', group: t('palette.goTo'), run: go('/clients') },
   ...(me.value?.canViewFinance ? [{ id: 'p-finance', label: t('nav.finance'), hint: 'g e', group: t('palette.goTo'), run: go('/finance') }] : []),

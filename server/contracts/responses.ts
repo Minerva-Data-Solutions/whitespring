@@ -70,7 +70,7 @@ export const HoursSummary = z.object({
 
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), version: z.number().int(), ...stamps,
+  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
 export const TaskDetail = Task.extend({ projectName: z.string() }).meta({ id: 'TaskDetail' })
 export const TaskListItem = z.object({
@@ -114,6 +114,21 @@ export const NextStep = z.object({
   doneAt: n(dt).meta({ description: 'When it was done or cancelled' }), activityId: n(id), taskId: n(id), cancelReason: n(z.string()), version: z.number().int(), ...stamps,
 }).meta({ id: 'NextStep' })
 
+const GoalProgress = z.object({ done: z.number().int(), total: z.number().int() }).meta({ description: 'By the goal\'s measure: count of target, done of linked items and tasks, or done of 1' })
+export const Goal = z.object({
+  id, scope: z.enum(['company', 'personal']), ownerId: uid, ownerName: z.string(), title: z.string(), description: n(z.string()), descriptionHtml: n(z.string()),
+  period: z.enum(['week', 'month']), startsOn: date, endsOn: date, measure: z.enum(['counter', 'items', 'binary']), target: n(z.number().int()), count: z.number().int(), doneAt: n(dt),
+  progress: n(GoalProgress).meta({ description: 'null: nothing to measure yet (no linked items or tasks) — never 0 %' }), reached: z.boolean(),
+  status: z.enum(['open', 'closed']), state: z.enum(['upcoming', 'open', 'to_close', 'closed']).meta({ description: '`to_close`: open and its period is over; nothing closes itself' }),
+  outcome: n(z.enum(['achieved', 'partial', 'missed', 'dropped'])), closeNote: n(z.string()), closedAt: n(dt), closedByName: n(z.string()),
+  repeats: z.boolean(), carriedFromId: n(id), carriedToId: n(id), archivedAt: n(dt),
+  canManage: z.boolean().meta({ description: 'Whether the caller may edit, close, carry or archive it' }), version: z.number().int(), ...stamps,
+}).meta({ id: 'Goal' })
+export const GoalDetail = Goal.extend({
+  items: z.array(z.object({ id, title: z.string(), status: z.enum(['open', 'done', 'missed']), day: n(date), ownerId: uid, ownerName: z.string() })).meta({ description: 'Quick-list items linked to it (their title and state are shared by linking)' }),
+  tasks: z.array(z.object({ id, title: z.string(), status: z.enum(TASK_STATUSES), projectId: id, projectName: z.string(), assigneeId: n(uid), dueDate: n(date) })).meta({ description: 'Linked tasks the caller can see' }),
+}).meta({ id: 'GoalDetail' })
+
 export const RepeatRule = z.object({
   freq: z.enum(['daily', 'weekdays', 'weekly', 'monthly', 'quarterly', 'yearly']),
   interval: z.number().int().min(1).max(12).meta({ description: 'Every N days, weeks, months, quarters or years' }),
@@ -132,6 +147,7 @@ export const QuickItem = z.object({
   status: z.enum(['open', 'done', 'missed']).meta({ description: '`missed`: a repetition replaced by the next one before it was done' }), doneOn: n(date), doneAt: n(dt),
   carriedDays: z.number().int().meta({ description: 'Days an open item of a past day has carried over to today (today − day); 0 otherwise' }),
   client: n(z.object({ id, name: z.string() })), project: n(z.object({ id, name: z.string() }).meta({ description: 'Only while the owner can see the project' })),
+  goal: n(z.object({ id, title: z.string(), scope: z.enum(['company', 'personal']) })).meta({ description: 'The goal it helps with; linking it to a company goal shares its title and state there' }),
   series: n(z.object({ id, rule: RepeatRule, version: z.number().int() })).meta({ description: 'The active series this item repeats from' }),
   occurrenceOn: n(date).meta({ description: 'The day of this repetition' }),
   version: z.number().int(), ...stamps,
