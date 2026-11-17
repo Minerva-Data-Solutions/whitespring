@@ -51,6 +51,8 @@ export interface RenderContext {
   proposerName: string | null
   /** The client's sales owner (light CRM). */
   salesOwner: { id: string, name: string } | null
+  /** The person responsible for a company goal (goal events). */
+  goalOwnerName: string | null
 }
 
 const nameOf = async (db: DbOrTx, id: unknown) => {
@@ -67,6 +69,7 @@ export async function renderContext(db: DbOrTx, env: Envelope): Promise<RenderCo
     env, project: p ?? null, clientName: c?.name ?? null, actorName: await nameOf(db, env.actor.id),
     salesOwner: c?.ownerId && ownerName ? { id: c.ownerId, name: ownerName } : null,
     assigneeName: await nameOf(db, env.data.assigneeId), proposerName: await nameOf(db, env.data.proposedBy),
+    goalOwnerName: env.type.startsWith('goal.') ? await nameOf(db, env.data.ownerId) : null,
   }
 }
 
@@ -77,6 +80,7 @@ const L = ca as unknown as {
   pipeline: { stage: Record<string, string>, reason: Record<string, string> }
   planned: { status: Record<string, string> }
   activity: { kind: Record<string, string> }
+  goals: { week: string, month: string, outcomes: Record<string, string> }
 }
 /** Status-like values read as people say them; which table depends on the event. */
 function label(type: string, key: string, v: string) {
@@ -93,6 +97,8 @@ function label(type: string, key: string, v: string) {
   if (type === 'client.stage_changed' && (key === 'from' || key === 'to')) return L.pipeline.stage[v] ?? v
   if (type === 'planned_project.status_changed' && (key === 'from' || key === 'to')) return L.planned.status[v] ?? v
   if (type === 'client.activity_logged' && key === 'kind') return L.activity.kind[v] ?? v
+  if (type.startsWith('goal.') && key === 'period') return (v === 'week' ? L.goals.week : L.goals.month).toLowerCase()
+  if (type.startsWith('goal.') && key === 'outcome') return (L.goals.outcomes[v] ?? v).toLowerCase()
   return v
 }
 
@@ -113,7 +119,7 @@ export function render(text: string, ctx: RenderContext, escape: (s: string) => 
     else if (path === 'actor.name') v = ctx.actorName
     else if (path === 'assignee.name') v = ctx.assigneeName
     else if (path === 'proposer.name') v = ctx.proposerName
-    else if (path === 'owner.name') v = ctx.salesOwner?.name
+    else if (path === 'owner.name') v = ctx.salesOwner?.name ?? ctx.goalOwnerName
     return v == null ? '' : escape(String(v))
   })
 }

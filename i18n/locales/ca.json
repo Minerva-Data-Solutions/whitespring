@@ -646,6 +646,7 @@
     "historyHelp": "El que has fet, per dies. Només ho veus tu.",
     "historyEmpty": "Encara no hi ha res fet en aquestes dates.",
     "backToday": "Torna a Avui",
+    "exportJson": "Exporta la meva llista i els meus objectius personals (JSON)",
     "added": "«{title}» afegit: {where}.",
     "markedDone": "«{title}» fet.",
     "reopened": "«{title}» torna a estar obert.",
@@ -865,7 +866,7 @@
     "tab": "Automatitzacions",
     "title": "Automatitzacions",
     "help": "Regles «quan passa X, fes Y». Actuen amb els permisos de qui les crea, que es tornen a comprovar a cada execució, i el que fa una regla no en dispara cap altra.",
-    "helpInstallation": "Regles de tota la instal·lació: només actuen sobre els projectes que veu qui les crea. Els esdeveniments dels clients (etapes, propers passos, projectes plantejats i seguiment) només es poden fer servir aquí.",
+    "helpInstallation": "Regles de tota la instal·lació: només actuen sobre els projectes que veu qui les crea. Els esdeveniments dels clients (etapes, propers passos, projectes plantejats i seguiment) i dels objectius d'empresa només es poden fer servir aquí.",
     "empty": "Encara no hi ha cap regla.",
     "new": "Nova regla",
     "edit": "Edita la regla",
@@ -933,7 +934,9 @@
       "client_next_step_due": "Un proper pas amb un client està a punt de vèncer",
       "client_next_step_overdue": "Un proper pas amb un client ha vençut (l'endemà)",
       "planned_project_status_changed": "Un projecte plantejat canvia d'estat",
-      "client_activity_logged": "Es registra una reunió, trucada, nota o correu d'un client"
+      "client_activity_logged": "Es registra una reunió, trucada, nota o correu d'un client",
+      "goal_target_reached": "Un objectiu d'empresa arriba a la meta",
+      "goal_closed": "Es tanca un objectiu d'empresa"
     },
     "fields": {
       "data_status": "Estat",
@@ -945,7 +948,10 @@
       "data_kind": "Tipus",
       "data_lostReason": "Motiu de pèrdua",
       "data_resourceType": "On",
-      "data_proposedBy": "Proposada per"
+      "data_proposedBy": "Proposada per",
+      "data_period": "Període",
+      "data_outcome": "Resultat",
+      "data_ownerId": "Responsable de l'objectiu"
     },
     "ops": { "in": "és un de", "not_in": "no és cap de" },
     "actorKinds": { "person": "Una persona", "agent": "Un agent", "client": "El client" },
@@ -956,7 +962,7 @@
       "agent_message": "Escriu a un agent",
       "webhook": "Envia un webhook"
     },
-    "roles": { "project_owner": "Responsable del projecte", "task_assignee": "Responsable de la tasca o del pas", "actor": "Qui ho ha fet", "sales_owner": "Responsable comercial del client" },
+    "roles": { "project_owner": "Responsable del projecte", "task_assignee": "Responsable de la tasca o del pas", "actor": "Qui ho ha fet", "sales_owner": "Responsable comercial del client", "goal_owner": "Responsable de l'objectiu" },
     "people": "Persones",
     "text": "Text de l'avís",
     "taskTitle": "Títol de la tasca",
@@ -990,7 +996,9 @@
       "hours_80_notify": "Projecte al 80% de les hores → avisa el responsable",
       "weekly_agent_summary": "Cada dilluns a les 9 → demana el resum setmanal a un agent",
       "client_lost_notify_admin": "Client perdut → avisa el responsable comercial",
-      "next_step_overdue_notify_owner": "Pas endarrerit amb un client → avisa el responsable comercial"
+      "next_step_overdue_notify_owner": "Pas endarrerit amb un client → avisa el responsable comercial",
+      "goal_closed_notify_owner": "Objectiu d'empresa tancat com a parcial o no assolit → avisa el responsable",
+      "goal_reached_notify_owner": "Objectiu d'empresa a la meta → avisa el responsable"
     }
   },
   "errors": {
@@ -1447,6 +1455,8 @@
     "webhook_disabled": "S'ha desactivat el webhook «{title}»",
     "next_step": "Proper pas per avui: {title}",
     "next_step_overdue": "Proper pas endarrerit: {title}",
+    "goal_to_close": "Objectiu per tancar: {title}",
+    "goal_closed": "Objectiu tancat: {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "kind": {
@@ -1459,6 +1469,8 @@
       "webhook_disabled": "Un webhook s'ha desactivat",
       "next_step": "Propers passos amb clients (el dia)",
       "next_step_overdue": "Propers passos endarrerits",
+      "goal_to_close": "Objectius per tancar (en acabar el període)",
+      "goal_closed": "Objectius d'empresa tancats",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",

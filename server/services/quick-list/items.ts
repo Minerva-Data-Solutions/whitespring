@@ -179,7 +179,7 @@ export async function updateItem(actor: Actor, id: string, input: Partial<ItemIn
       ...(input.goalId !== undefined ? { goalId: input.goalId } : {}),
       version: sql`${quickItems.version} + 1`, updatedAt: new Date(),
     }).where(eq(quickItems.id, id))
-    if (input.goalId) await checkReached(tx, input.goalId)
+    if (input.goalId) await checkReached(tx, input.goalId, actor)
   })
   return getItem(actor, id)
 }
@@ -229,7 +229,7 @@ export async function completeItem(actor: Actor, id: string, input: { version: n
     if (r.status === 'done') return
     // A missed repetition can still be done later: it leaves the history as done.
     await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
-    await checkReached(tx, r.goalId)
+    await checkReached(tx, r.goalId, actor)
   })
   return getItem(actor, id)
 }
@@ -398,7 +398,7 @@ export async function convertItem(actor: Actor, id: string, input: { projectId: 
     }).returning()
     await emitEvent(tx, actor, 'task.created', input.projectId, taskEventData(t!))
     await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), taskId: t!.id, version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))
-    await checkReached(tx, r.goalId)
+    await checkReached(tx, r.goalId, actor)
     return t!
   })
   if (task.assigneeId && task.assigneeId !== actor.userId) await notifyTaskAssigned(actor, task)

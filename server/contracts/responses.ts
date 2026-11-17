@@ -440,7 +440,7 @@ export const AutomationCatalog = z.object({
   events: z.array(z.object({
     type: z.string(), group: z.string(), hasTask: z.boolean(), params: n(z.enum(['schedule', 'days', 'percent'])),
     installationOnly: z.boolean().meta({ description: 'Not about a project: installation rules only' }), roles: z.array(z.string()).meta({ description: 'Recipient roles this event resolves to a person' }),
-    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status', 'client_stage', 'lost_reason', 'planned_status', 'activity_kind']), options: n(z.array(z.string())) })),
+    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status', 'client_stage', 'lost_reason', 'planned_status', 'activity_kind', 'goal_period', 'goal_outcome']), options: n(z.array(z.string())) })),
     placeholders: z.array(z.string()),
   })),
   actions: z.array(z.string()), recipientRoles: z.array(z.string()),

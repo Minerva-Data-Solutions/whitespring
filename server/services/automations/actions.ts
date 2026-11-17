@@ -16,11 +16,12 @@ import { escapeMarkdown, render, type RenderContext } from './evaluate'
 import type { ActionT } from './schemas'
 import { enqueueWebhook } from './webhooks'
 
-type Role = 'project_owner' | 'task_assignee' | 'actor' | 'sales_owner'
+type Role = 'project_owner' | 'task_assignee' | 'actor' | 'sales_owner' | 'goal_owner'
 
 function personFor(role: Role, ctx: RenderContext): string | null {
   if (role === 'project_owner') return ctx.project?.ownerId ?? null
   if (role === 'sales_owner') return ctx.salesOwner?.id ?? null
+  if (role === 'goal_owner') return ctx.env.type.startsWith('goal.') && typeof ctx.env.data.ownerId === 'string' ? ctx.env.data.ownerId : null
   if (role === 'task_assignee') return typeof ctx.env.data.assigneeId === 'string' ? ctx.env.data.assigneeId : null
   return ctx.env.actor.kind === 'client' ? null : ctx.env.actor.id
 }

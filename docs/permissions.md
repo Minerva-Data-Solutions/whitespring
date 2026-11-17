@@ -180,6 +180,8 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Personals:** com la llista ràpida, només els veu el seu propietari (i els assistents que actuen com ell); per a qualsevol altre, admin inclòs, un id respon 404. No s'auditen.
 - **Compartir per vincle:** un element de la llista vinculat a un objectiu d'empresa mostra el seu títol i si està fet dins de l'objectiu (a qualsevol usuari intern); la resta de la llista continua privada, i desvincular-lo el torna privat.
 - **Tasques:** un objectiu d'empresa només pren tasques d'àrees d'empresa visibles per a tot l'equip; si el projecte es mou a una altra àrea o l'àrea passa a «només membres», les tasques es desvinculen (auditat). Un objectiu personal pren tasques que el seu propietari veu.
+- **Avisos:** «per tancar» al responsable o propietari en acabar el període (un cop); tancar un objectiu d'empresa avisa la resta de l'equip intern (persones). La llista ràpida no avisa mai.
+- **Exportació personal:** `GET /exports/quick-list.json|csv` dona només la llista, les sèries i els objectius personals de qui la demana (persones; els agents, 403). L'exportació de dades de l'admin no en porta res.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
 ## Clients i pipeline (v0.10.0)

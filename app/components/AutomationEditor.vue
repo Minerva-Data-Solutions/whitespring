@@ -85,6 +85,8 @@ function optionLabel(kind: CatalogField['kind'], v: string) {
   if (kind === 'lost_reason') return t(`pipeline.reason.${v}`)
   if (kind === 'planned_status') return t(`planned.status.${v}`)
   if (kind === 'activity_kind') return t(`activity.kind.${v}`)
+  if (kind === 'goal_period') return t(`goals.${v}`)
+  if (kind === 'goal_outcome') return t(`goals.outcomes.${v}`)
   return v
 }
 function addCondition() {

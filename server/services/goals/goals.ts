@@ -10,6 +10,7 @@ import { addDays, mondayOf } from '../../../shared/utils/tz'
 import { requireInternalUser, type Actor } from '../access/actor'
 import { visibleTaskIds } from '../access/scope'
 import { audit } from '../audit'
+import { emitEvent } from '../automations/events'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
 import { renderMarkdown } from '../markdown'
@@ -85,12 +86,20 @@ function progressOf(g: Goal, t: Tally | undefined) {
 }
 const reached = (p: { done: number, total: number } | null) => !!p && p.done >= p.total
 
-/** Records the first time a goal reaches its target (one-off; the event comes with the agents ticket). */
-export async function checkReached(tx: DbOrTx, goalId: string | null | undefined) {
+/** The safe fields of a company goal for its events (quick-list-goals 06): never a description or a linked item. */
+const goalEventData = (g: Goal) => ({ goalId: g.id, title: g.title, period: g.period, startsOn: g.startsOn, measure: g.measure, ownerId: g.ownerId })
+
+/**
+ * Records the first time a goal reaches its target; for a company goal that is the `goal.target_reached` event, once.
+ * Personal goals never fire anything.
+ */
+export async function checkReached(tx: DbOrTx, goalId: string | null | undefined, actor: Actor | null = null) {
   if (!goalId) return
   const [g] = await tx.select().from(goals).where(eq(goals.id, goalId))
   if (!g || g.reachedAt) return
-  if (reached(progressOf(g, (await tallies(tx, [g.id])).get(g.id)))) await tx.update(goals).set({ reachedAt: new Date() }).where(and(eq(goals.id, g.id), isNull(goals.reachedAt)))
+  if (!reached(progressOf(g, (await tallies(tx, [g.id])).get(g.id)))) return
+  const [won] = await tx.update(goals).set({ reachedAt: new Date() }).where(and(eq(goals.id, g.id), isNull(goals.reachedAt))).returning({ id: goals.id })
+  if (won && g.scope === 'company') await emitEvent(tx, actor, 'goal.target_reached', null, goalEventData(g))
 }
 
 // ── Views ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -239,7 +248,7 @@ export async function updateGoal(actor: Actor, id: string, patch: GoalPatch) {
       version: sql`${goals.version} + 1`, updatedAt: new Date(),
     }).where(eq(goals.id, id))
     if (g.scope === 'company') await audit(tx, actor, 'goal.update', 'goal', id, { fields: Object.keys(patch).filter(k => k !== 'version'), ...(patch.ownerId && patch.ownerId !== g.ownerId ? { owner: { from: g.ownerId, to: patch.ownerId } } : {}) })
-    await checkReached(tx, id)
+    await checkReached(tx, id, actor)
   })
   return getGoal(actor, id)
 }
@@ -252,7 +261,7 @@ export async function countGoal(actor: Actor, id: string, input: { delta: number
     requireOpen(g)
     if (g.measure !== 'counter') fail(409, 'goal_measure_mismatch')
     await tx.update(goals).set({ count: sql`greatest(0, ${goals.count} + ${input.delta})`, version: sql`${goals.version} + 1`, updatedAt: new Date() }).where(eq(goals.id, id))
-    await checkReached(tx, id)
+    await checkReached(tx, id, actor)
     return null
   })
   return getGoal(actor, id)
@@ -266,7 +275,7 @@ export async function setGoalDone(actor: Actor, id: string, done: boolean) {
     requireOpen(g)
     if (g.measure !== 'binary') fail(409, 'goal_measure_mismatch')
     await tx.update(goals).set({ doneAt: done ? (g.doneAt ?? new Date()) : null, version: sql`${goals.version} + 1`, updatedAt: new Date() }).where(eq(goals.id, id))
-    await checkReached(tx, id)
+    await checkReached(tx, id, actor)
   })
   return getGoal(actor, id)
 }
@@ -280,7 +289,11 @@ export async function closeGoal(actor: Actor, id: string, input: { outcome: Outc
     requireOpen(g)
     if (g.version !== input.version) fail(409, 'stale')
     await tx.update(goals).set({ status: 'closed', outcome: input.outcome, closeNote: input.note?.trim() || null, closedAt: new Date(), closedBy: actor.userId, version: sql`${goals.version} + 1`, updatedAt: new Date() }).where(eq(goals.id, id))
-    if (g.scope === 'company') await audit(tx, actor, 'goal.close', 'goal', id, { outcome: input.outcome })
+    if (g.scope === 'company') {
+      await audit(tx, actor, 'goal.close', 'goal', id, { outcome: input.outcome })
+      await emitEvent(tx, actor, 'goal.closed', null, { ...goalEventData(g), outcome: input.outcome })
+      await (await import('./notices')).notifyGoalClosed(tx, actor.userId, { id, title: g.title, outcome: input.outcome })
+    }
   })
   return getGoal(actor, id)
 }

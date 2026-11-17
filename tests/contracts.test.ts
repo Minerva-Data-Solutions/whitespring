@@ -421,7 +421,7 @@ beforeAll(async () => {
 })
 
 // Self-describing documents: kept open on purpose.
-const OPEN = new Set<Op>(['openapi', 'exportData'])
+const OPEN = new Set<Op>(['openapi', 'exportData', 'exportQuickList'])
 // Proposals carry other routes' inputs and responses (each documented on its own route): those parts stay open.
 const OPEN_PARTS = new Set<Op>(['createProposal', 'getProposal', 'editProposal', 'approveProposal', 'rejectProposal'])
 

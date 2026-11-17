@@ -64,6 +64,11 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   passos i els projectes plantejats. Els agents ho fan tot directament excepte posar o canviar un import i guanyar un
   plantejat que en té, que són propostes `finance`. Mai poden ser responsables comercials ni de passos.
 
+- **Llista ràpida i objectius (v0.11.0):** grups `QuickList` i `Goals` (no per defecte). La llista ràpida i els
+  objectius personals només els toquen la persona i els assistents que ha connectat (tokens personals, OAuth), que hi
+  escriuen com ella; una identitat d'agent rep 403. Els objectius d'empresa, els agents els llegeixen, en creen (amb una
+  persona responsable), hi sumen i hi vinculen tasques; tancar-los i portar-los al període següent és només de persones.
+
 ### Connexions sortints
 
 Per als agents, l'única petició que Whitespring fa a internet és la lectura del document de metadades d'un client OAuth
@@ -80,6 +85,9 @@ no simulat: és una petició HTTP signada amb [Standard Webhooks](https://www.st
   les seves regles. Secret `whsec_` mostrat un sol cop, rotació amb 7 dies de convivència, capçalera secreta opcional.
 - **Què s'envia:** el sobre de l'esdeveniment del catàleg (ids, títols, estats, dates) i la regla; mai text del client,
   comentaris interns, imports ni hores per persona.
+- **Esdeveniments d'objectius d'empresa (v0.11.0):** arriba a la meta (un cop) i es tanca (amb el resultat), només en
+  regles d'instal·lació; porten id, títol, període, mesura i responsable, mai la descripció ni els elements vinculats.
+  Els objectius personals i la llista ràpida no disparen mai res.
 - **Esdeveniments de clients (v0.10.0):** canvi d'etapa, proper pas a punt de vèncer i endarrerit, canvi d'estat d'un
   projecte plantejat i activitat registrada, només en regles d'instal·lació; porten ids, noms i estats, mai imports,
   assumptes ni el text de l'activitat o de les notes.

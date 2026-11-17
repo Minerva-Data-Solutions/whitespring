@@ -2,6 +2,7 @@
 // daily due-soon digest (idempotent per day, so repeated runs and several replicas never send twice). No external cron.
 import { toZoned } from '../../shared/utils/tz'
 import { runDueDigest, runLongSessionCheck } from '../services/notifications'
+import { runGoalNotices } from '../services/goals/notices'
 import { runNextStepNotices } from '../services/pipeline/next-steps'
 import { expireProposals } from '../services/proposals'
 import { getSettings } from '../services/settings'
@@ -16,6 +17,7 @@ export default defineNitroPlugin(() => {
       await runLongSessionCheck()
       await expireProposals()
       await runNextStepNotices()
+      await runGoalNotices()
       const { timezone } = await getSettings()
       if (toZoned(new Date(), timezone).minutes >= 7 * 60) await runDueDigest()
     }

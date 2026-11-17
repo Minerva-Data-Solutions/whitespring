@@ -167,6 +167,12 @@ Per ordre de risc:
 - **Scope:** grups MCP `QuickList` i `Goals` (no per defecte); identitats d'agent: 403 a la llista, objectius d'empresa sense tancar; avisos `goal_to_close` i `goal_closed` (planificador, preferències, correu); esdeveniments `goal.target_reached` i `goal.closed` (només instal·lació, sense títols d'elements); exportació personal JSON i CSV.
 - **Deps:** OR-3.
 - **Done means:** un assistent OAuth m'afegeix un element i suma +1 a un objectiu; un agent de l'empresa no arriba a la meva llista però crea un objectiu d'empresa i no el pot tancar; una regla «objectiu d'empresa tancat → avisa l'admin» funciona.
+- **Fet (2026-11-17).** Decisions de construcció, INICIALS:
+  - Rol de destinatari nou `goal_owner` (responsable de l'objectiu); en esdeveniments d'objectius, els rols vàlids són aquest i qui ho ha fet; `{owner.name}` dona el responsable.
+  - «Meta assolida» es dispara des de `reached_at` (un sol cop, encara que després baixi); també quan s'hi arriba fent un element o una tasca vinculats.
+  - «Per tancar» també avisa el propietari d'un objectiu personal (és seu); dedupe per objectiu.
+  - «Objectiu tancat» va a totes les persones internes actives excepte qui el tanca; es pot treure del correu a les preferències.
+  - L'exportació personal (`/exports/quick-list.json` i `.csv`) és un document propi com l'exportació de dades, sense esquema tancat; els enllaços són a «Fets».
 
 ### OR-6 — Accessibilitat
 

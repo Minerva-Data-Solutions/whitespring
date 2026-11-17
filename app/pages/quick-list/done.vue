@@ -31,7 +31,11 @@ async function reopen(it: Item) {
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('quickList.historyTitle')" :subtitle="t('quickList.historyHelp')">
-      <template #actions><NuxtLink to="/today" class="btn btn-sm gap-2"><AppIcon name="back" :size="16" />{{ t('quickList.backToday') }}</NuxtLink></template>
+      <template #actions>
+        <a href="/api/v1/exports/quick-list.csv" class="btn btn-ghost btn-sm gap-2" download><AppIcon name="download" :size="16" />CSV</a>
+        <a href="/api/v1/exports/quick-list.json" class="btn btn-ghost btn-sm gap-2" download :aria-label="t('quickList.exportJson')"><AppIcon name="download" :size="16" />JSON</a>
+        <NuxtLink to="/today" class="btn btn-sm gap-2"><AppIcon name="back" :size="16" />{{ t('quickList.backToday') }}</NuxtLink>
+      </template>
     </PageHeader>
     <div class="flex flex-wrap gap-3 items-end">
       <label class="form-control"><span class="label">{{ t('nextStep.from') }}</span><input v-model="from" type="date" class="input input-sm"></label>

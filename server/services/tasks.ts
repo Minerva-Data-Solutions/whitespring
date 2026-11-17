@@ -123,7 +123,7 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
       // Only real changes are events (automatitzacions 04).
       if (row!.status !== current.status) await emitEvent(tx, actor, 'task.status_changed', row!.projectId, { ...taskEventData(row!), from: current.status, to: row!.status })
       if (row!.assigneeId !== current.assigneeId) await emitEvent(tx, actor, 'task.assignee_changed', row!.projectId, { ...taskEventData(row!), from: current.assigneeId, to: row!.assigneeId })
-      if (goalsService && row!.goalId && (row!.status !== current.status || row!.goalId !== current.goalId)) await goalsService.checkReached(tx, row!.goalId)
+      if (goalsService && row!.goalId && (row!.status !== current.status || row!.goalId !== current.goalId)) await goalsService.checkReached(tx, row!.goalId, actor)
       return row
     })
     if (patch.assigneeId && patch.assigneeId !== current.assigneeId) await notifyTaskAssigned(actor, t!)

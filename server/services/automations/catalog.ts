@@ -4,14 +4,15 @@
 import { REQUEST_KINDS, REQUEST_STATUSES } from '../../database/schema/portal'
 import { ACTIVITY_KINDS, PLANNED_STATUSES } from '../../database/schema/pipeline'
 import { CLIENT_STAGES, LOST_REASONS, TASK_PRIORITIES, TASK_STATUSES } from '../../database/schema/work'
+import { GOAL_OUTCOMES, GOAL_PERIODS } from '../../database/schema/goals'
 
 /** What a condition value is: drives validation and the editor's picker. */
 export type ValueKind = 'task_status' | 'task_priority' | 'user' | 'actor_kind' | 'request_kind' | 'request_status' | 'comment_resource' | 'proposal_status'
-  | 'client_stage' | 'lost_reason' | 'planned_status' | 'activity_kind'
+  | 'client_stage' | 'lost_reason' | 'planned_status' | 'activity_kind' | 'goal_period' | 'goal_outcome'
 
 export interface FieldDef { field: string, kind: ValueKind }
 export interface EventDef {
-  group: 'tasks' | 'portal' | 'time' | 'agents' | 'schedule' | 'clients'
+  group: 'tasks' | 'portal' | 'time' | 'agents' | 'schedule' | 'clients' | 'goals'
   /** Not about a project (light CRM, v0.10.0): installation rules only; recipients by role are the sales owner and the actor. */
   installationOnly?: boolean
   /** The event names a person responsible for it (`data.assigneeId`) without being a task: the `task_assignee` role applies. */
@@ -37,6 +38,8 @@ export const VALUE_OPTIONS: Record<Exclude<ValueKind, 'user'>, readonly string[]
   lost_reason: LOST_REASONS,
   planned_status: PLANNED_STATUSES,
   activity_kind: ACTIVITY_KINDS,
+  goal_period: GOAL_PERIODS,
+  goal_outcome: GOAL_OUTCOMES,
 }
 
 const actorKind: FieldDef = { field: 'actor.kind', kind: 'actor_kind' }
@@ -145,6 +148,19 @@ export const EVENTS: Record<string, EventDef> = {
     placeholders: ['data.kind', ...clientCommon],
     sample: { activityId: null, kind: 'meeting', clientId: null, clientName: 'Acme' },
   },
+  // ---- company goals (v0.11.0, quick-list-goals 06): installation rules only; never personal goals or item titles
+  'goal.target_reached': {
+    group: 'goals', installationOnly: true, hasTask: false,
+    fields: [{ field: 'data.period', kind: 'goal_period' }, { field: 'data.ownerId', kind: 'user' }, actorKind],
+    placeholders: ['data.title', 'data.period', 'data.startsOn', 'owner.name', 'actor.name'],
+    sample: { goalId: null, title: 'Trobar tres clients', period: 'month', startsOn: '2026-11-01', measure: 'counter', ownerId: null },
+  },
+  'goal.closed': {
+    group: 'goals', installationOnly: true, hasTask: false,
+    fields: [{ field: 'data.outcome', kind: 'goal_outcome' }, { field: 'data.period', kind: 'goal_period' }, { field: 'data.ownerId', kind: 'user' }, actorKind],
+    placeholders: ['data.title', 'data.period', 'data.startsOn', 'data.outcome', 'owner.name', 'actor.name'],
+    sample: { goalId: null, title: 'Trobar tres clients', period: 'month', startsOn: '2026-11-01', measure: 'counter', ownerId: null, outcome: 'partial' },
+  },
   // ---- schedule
   'schedule.fired': {
     group: 'schedule', hasTask: false, fields: [], params: 'schedule',
@@ -158,11 +174,12 @@ export const ACTION_KINDS = ['notify', 'task.create', 'task.update', 'agent.mess
 export type ActionKind = typeof ACTION_KINDS[number]
 
 /** Who a `notify` action (or a created task's assignee) can point to besides named people. */
-export const RECIPIENT_ROLES = ['project_owner', 'task_assignee', 'actor', 'sales_owner'] as const
+export const RECIPIENT_ROLES = ['project_owner', 'task_assignee', 'actor', 'sales_owner', 'goal_owner'] as const
 
 /** The roles an event can resolve to a person. */
 export function rolesFor(e: EventDef): typeof RECIPIENT_ROLES[number][] {
   if (e.group === 'clients') return [...(e.hasAssignee ? ['task_assignee' as const] : []), 'sales_owner', 'actor']
+  if (e.group === 'goals') return ['goal_owner', 'actor']
   return ['project_owner', ...(e.hasTask ? ['task_assignee' as const] : []), 'actor']
 }
 
@@ -209,6 +226,18 @@ export const TEMPLATES = [
     trigger: { type: 'client.next_step_overdue' },
     conditions: [],
     actions: [{ kind: 'notify', roles: ['sales_owner'], userIds: [], text: 'Pas endarrerit amb {client.name}: {data.title} ({assignee.name})' }],
+  },
+  {
+    key: 'goal_closed_notify_owner',
+    trigger: { type: 'goal.closed' },
+    conditions: [{ field: 'data.outcome', op: 'in', values: ['missed', 'partial'] }],
+    actions: [{ kind: 'notify', roles: ['goal_owner'], userIds: [], text: 'Objectiu tancat: {data.title} ({data.outcome})' }],
+  },
+  {
+    key: 'goal_reached_notify_owner',
+    trigger: { type: 'goal.target_reached' },
+    conditions: [],
+    actions: [{ kind: 'notify', roles: ['goal_owner'], userIds: [], text: 'Meta assolida: {data.title}' }],
   },
   {
     key: 'weekly_agent_summary',
