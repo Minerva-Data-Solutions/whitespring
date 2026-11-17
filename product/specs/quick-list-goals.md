@@ -188,3 +188,4 @@ Per ordre de risc:
 ### OR-7 — Docs i verificació
 
 - **Done means:** `docs/product-spec.md`, `data-model.md`, `permissions.md` (privacitat de la llista i compartir per vincle), `integrations.md`, `roadmap.md` i `decisions.md` al dia; `docs/verification.md` amb les proves i els criteris A04, A13, A17, A19 i A20 revisats; changelog de la v0.11.0.
+- **Fet (2026-11-17).** Docs al dia; criteris A04, A13, A17, A19 i A20 revisats a `docs/verification.md`; el full de ruta marca la v0.11.0 com a construïda.

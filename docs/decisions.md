@@ -161,7 +161,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
-## Llista ràpida i objectius (mapa [quick-list-goals](../product/plans/quick-list-goals/map.md), v0.11.0, per construir)
+## Llista ràpida i objectius (mapa [quick-list-goals](../product/plans/quick-list-goals/map.md), v0.11.0)
 
 | Decisió | Estat | Resum |
 |---|---|---|
@@ -174,6 +174,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents, avisos i automatitzacions](../product/plans/quick-list-goals/decisions/06-api-agents-avisos-i-automatitzacions.md) | CONFIRMAT | privat = persona i els seus assistents; agents: objectius d'empresa sense tancar; dos avisos i dos esdeveniments |
 | [Recurrència](../product/plans/quick-list-goals/decisions/07-recurrencia.md) | CONFIRMAT | sis patrons; una repetició oberta alhora; objectius recurrents |
 | [Resum de període](../product/plans/quick-list-goals/decisions/08-resum-de-periode.md) | CONFIRMAT | empresa i personal separats; Objectius i Avui el primer dia; sense correu |
+| Decisions de construcció ([spec, «Fet»](../product/specs/quick-list-goals.md#build-tickets)) | INICIAL | arrossegament i repeticions calculats en llegir; reordenar amb `beforeId`/`afterId`; res de la llista s'audita; objectius d'empresa auditats; tasques desvinculades si deixen de ser visibles per a tothom; rol `goal_owner`; exportació personal pròpia |
 
 ## Automatitzacions (mapa [automatitzacions](../product/plans/automatitzacions/map.md), v0.9.0, publicada 2026-11-16)
 

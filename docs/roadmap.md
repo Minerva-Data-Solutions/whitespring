@@ -19,18 +19,13 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.8.2 | 2026-11-16 | Connexions sortints protegides contra DNS rebinding |
 | v0.9.0 | 2026-11-16 | Automatitzacions (regles, programades, webhooks signats, propostes d'agents) i revisió d'UI/UX |
 | v0.10.0 | 2026-11-17 | Clients i pipeline: kanban per etapa, seguiment, propers passos amb avís i projectes plantejats |
+| v0.11.0 | 2026-11-17 | Llista ràpida a Avui (arrossegament, repeticions, convertir en tasca) i objectius setmanals o mensuals amb resum |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-### v0.11.0 — Llista ràpida i objectius (spec feta, per construir)
-
-A Avui, una llista ràpida privada de coses petites per dia, que s'arrossega sola i es pot repetir, i objectius setmanals o mensuals d'empresa o personals, desglossats en elements i tasques, amb tancament a mà i resum de cada període. [Mapa](../product/plans/quick-list-goals/map.md), [brief](../product/features/quick-list-goals.md) i [spec](../product/specs/quick-list-goals.md), amb set tiquets de construcció (OR-1–OR-7).
-
-### Després (peticions del propietari, sense pathfinder)
-
-Editor de descripcions tipus Notion amb `/` i crida a un agent, hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
+Peticions del propietari, encara sense pathfinder; la primera és l'editor de descripcions tipus Notion amb `/` i crida a un agent. Després: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

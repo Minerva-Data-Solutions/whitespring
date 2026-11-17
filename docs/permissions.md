@@ -168,13 +168,13 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Canvis des del calendari:** només el calendari de la persona pot moure o esborrar els seus blocs, i queda a l'auditoria amb ella com a actor i `via: calendar`. Mai canvia venciments ni sessions reals. La ruta pública d'avisos de Google no fa res sense el token secret del canal i respon sempre igual.
 - **Ocupació** (`GET /planned-blocks/busy`): només l'interval i si és provisional, mai títols ni cap altre detall (ni a la BD). La veu qualsevol actor intern que pot planificar aquella persona (persones i agents), com ja en veu la càrrega planificada; els clients mai. Els esdeveniments lliures i cancel·lats no compten, i els de tot el dia només si estan marcats com a ocupats.
 
-## Llista ràpida (v0.11.0, en construcció)
+## Llista ràpida (v0.11.0)
 
 - **Privada:** cada element és només de qui el crea. Ningú més el veu ni el toca, tampoc l'administració: les rutes responen 404 a un id aliè, igual que a un d'inexistent, i res de la llista surt a la cerca, a l'exportació de dades, a l'auditoria ni als avisos.
 - **Assistents sí, agents de l'empresa no:** la sessió de la persona, els seus tokens personals i els assistents que ha connectat amb OAuth hi arriben com ella; una identitat d'agent rep 403 `agent_not_allowed`. Els usuaris de client, 403.
 - **Vincles:** a un client qualsevol o a un projecte que la persona veu; és només un enllaç (l'element no surt a la fitxa del client ni al projecte), i el nom del projecte deixa de sortir si la persona en perd l'accés.
 
-## Objectius (v0.11.0, en construcció)
+## Objectius (v0.11.0)
 
 - **D'empresa:** tot l'equip intern (persones i agents) els veu, hi suma al comptador, els marca com a fets i hi vincula tasques; editar-los, tancar-los, portar-los al període següent i arxivar-los és del responsable o d'un admin, i tancar i portar només ho fa una persona. Els agents en creen per a una persona responsable (mai un agent). Els canvis queden a l'auditoria.
 - **Personals:** com la llista ràpida, només els veu el seu propietari (i els assistents que actuen com ell); per a qualsevol altre, admin inclòs, un id respon 404. No s'auditen.
@@ -196,7 +196,7 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Imports dels projectes plantejats:** només amb permís d'imports: sense, l'API no retorna `estimatedAmount` (ni les sumes del kanban ni les columnes del CSV) i no l'accepta en crear, editar, buidar ni canviar la moneda (`finance_forbidden`; els agents, `approval_required` → proposta `finance`). Guanyar-ne un sense permís crea el projecte amb l'import desconegut.
 - **Projectes plantejats:** tot l'equip intern en crea, edita, envia, guanya, perd i arxiva; guanyar demana poder crear el projecte a l'àrea triada.
 
-## Automatitzacions (v0.9.0, en construcció)
+## Automatitzacions (v0.9.0)
 
 Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../product/plans/automatitzacions/decisions/03-cataleg-d-esdeveniments.md), [forma d'una regla](../product/plans/automatitzacions/decisions/04-forma-d-una-regla.md), [execució](../product/plans/automatitzacions/decisions/05-execucio-fiabilitat-i-registre.md).
 

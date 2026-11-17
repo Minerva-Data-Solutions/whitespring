@@ -1,8 +1,8 @@
 # Changelog — v0.11.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada** (spec feta, per construir).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-17).
 
-## [Unreleased]
+## [0.11.0] — 2026-11-17
 
 ### Added
 
@@ -13,3 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada**
 - Convertir en tasca i resum de període (OR-4): un element de la llista es converteix en tasca d'un projecte (títol, nota com a descripció, persona i venciment) i queda fet. Cada setmana i cada mes tenen un resum d'empresa (objectius i resultat) i un de personal (els meus objectius i la meva llista: fets, repeticions no fetes, esperant una decisió), separats; es veuen a Objectius en mirar un període passat i, el dilluns i el dia 1, en una targeta a Avui que es pot tancar. Sense correu. API `/api/v1/quick-items/{id}/convert`, `/goals/summary`. Migració 0034.
 - Agents, avisos i automatitzacions (OR-5): els assistents que connectes (OAuth o token personal) treballen la teva llista com tu; els agents de l'empresa no hi arriben, però treballen els objectius d'empresa (crear, sumar, vincular tasques) sense poder-los tancar. Grups d'eines MCP `QuickList` i `Goals` (s'activen a part). Avisos «Objectiu per tancar» al responsable i «Objectiu tancat» a l'equip (a l'app i per correu, segons les preferències). Dos esdeveniments nous per a regles d'instal·lació, «un objectiu d'empresa arriba a la meta» i «es tanca un objectiu d'empresa», amb el destinatari «Responsable de l'objectiu» i dues plantilles. Exportació personal de la llista i dels objectius personals (JSON i CSV) des de «Fets».
 - Accessibilitat (OR-6): la llista ràpida, «Fets», Objectius i la fitxa d'un objectiu passen axe sense violacions a escriptori i mòbil, en clar i fosc, i el recorregut «afegir, reordenar, moure a demà, fer; crear un objectiu i sumar-hi» es pot fer només amb el teclat. El botó per obrir els camps de l'element nou es diu «Opcions».
+
+### Changed
+
+- Documentació (OR-7): especificació de producte, model de dades, permisos, integracions, decisions i full de ruta al dia; criteris A04, A13, A17, A19 i A20 revisats amb les proves de la llista i els objectius.
+
+### Notes
+
+- Migracions 0031 (llista), 0032 (repeticions), 0033 (objectius, `goal_id` a tasques i elements) i 0034 (conversió en tasca i resums tancats), no destructives. Cap dependència nova.
+- Proves: `bun run test` 370/370 i `bun run test:e2e` 442 en verd (4 omeses a propòsit per mida de pantalla), tipus nets.

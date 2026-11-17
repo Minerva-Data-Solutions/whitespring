@@ -43,8 +43,17 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Res de la zona comercial surt al portal ni a cap usuari de client.
 - Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
 
+### Llista ràpida i objectius (v0.11.0)
+- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Cal decidir» (planificar, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia amb «Mou…». Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
+- **Repeticions:** cada dia, dies laborables, cada setmana (dies triats), cada mes, trimestre o any, «cada N». Una sola oberta alhora: la següent substitueix la no feta, que queda com a «no feta». Editar pot aplicar-se a les següents; es poden aturar.
+- **Convertir en tasca:** un element passa a ser una tasca d'un projecte que la persona veu i queda fet.
+- **Objectius** (menú «Objectius»): setmanals (de dilluns a diumenge) o mensuals, d'empresa (tot l'equip els veu, amb un responsable) o personals (privats). Es mesuren amb un comptador amb meta, amb els elements i les tasques vinculats, o com a fet / no fet; sense res per mesurar no mostren 0 %. Vincular un element a un objectiu d'empresa en comparteix el títol i l'estat; un objectiu d'empresa només pren tasques d'àrees que veu tot l'equip. En acabar el període queden «per tancar» i es tanquen a mà (assolit, parcial, no assolit, descartat) o es porten al període següent; es poden repetir.
+- **Resum** de cada setmana i mes: d'empresa i personal, separats, a Objectius i, el primer dia, a Avui.
+- Avisos «per tancar» i «objectiu tancat»; dos esdeveniments d'objectius d'empresa per a les automatitzacions; grups MCP `QuickList` i `Goals`.
+- Spec: [quick-list-goals](../product/specs/quick-list-goals.md).
+
 ### Avui, planificació i temps
-- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
+- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
 - **Temporitzador:** iniciar, pausar, reprendre, aturar i canviar de tasca, transaccional i idempotent; una sola sessió oberta per persona; el comptador del navegador només pinta marques del servidor; avís de sessió llarga.
 - **Temps:** entrades manuals i correccions sense solapaments ni intervals negatius; editar hores d'altri demana permís i queda auditat.

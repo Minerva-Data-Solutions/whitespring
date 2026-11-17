@@ -172,6 +172,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.11.0
+
+Nothing manual: `migrate` applies migrations 0031 (quick list), 0032 (repeating items), 0033 (goals, plus a nullable
+`goal_id` on tasks and quick-list items) and 0034 (quick-list item → task link, closed period summaries) before `app`
+starts; existing data does not change. No new environment variable. Goal notices run in the same in-process scheduler
+as the others (`WHITESPRING_SCHEDULER=off` turns it off).
+
 ## Upgrading to v0.10.0
 
 Nothing manual: `migrate` applies migrations 0027 (pipeline stage and sales fields), 0028 (client activities), 0029
