@@ -8,9 +8,23 @@ const timer = useTimer()
 const mine = usePersistedRef('tasks.mine', true)
 const status = usePersistedRef('tasks.status', 'pending,ready,in_progress,blocked,in_review')
 const q = usePersistedRef('tasks.q', '')
+const projectId = usePersistedRef('tasks.project', '')
+const personId = usePersistedRef('tasks.person', '')
 const statuses = TASK_STATUSES
+// List or board (task-board 02): `?view=board` in the address, remembered for next time.
+const route = useRoute()
+const router = useRouter()
+const savedView = usePersistedRef<'list' | 'board'>('tasks.view', 'list')
+const view = computed<'list' | 'board'>(() => (route.query.view === 'board' || route.query.view === 'list' ? route.query.view : savedView.value))
+function setView(v: 'list' | 'board') {
+  savedView.value = v
+  void router.replace({ query: { ...route.query, view: v } })
+}
+const { data: projects } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/projects', { default: () => [] })
+const { data: people } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
+const assignee = computed(() => (mine.value ? me.value?.id : personId.value || undefined))
 const { data, refresh, error } = await useFetch('/api/v1/tasks', {
-  query: computed(() => ({ assigneeId: mine.value ? me.value?.id : undefined, status: status.value || undefined, q: q.value || undefined })),
+  query: computed(() => ({ assigneeId: assignee.value, projectId: projectId.value || undefined, status: status.value || undefined, q: q.value || undefined })),
 })
 
 async function setStatus(task: { id: string, version: number }, value: string) {
@@ -33,15 +47,26 @@ async function setStatus(task: { id: string, version: number }, value: string) {
     </PageHeader>
     <div class="flex flex-wrap gap-3 items-center">
       <label class="input input-sm w-full sm:w-72"><AppIcon name="search" :size="16" /><span class="sr-only">{{ t('common.search') }}</span><input v-model="q" type="search" :placeholder="t('common.search')"></label>
-      <select v-model="status" class="select select-sm w-auto" :aria-label="t('common.status')">
+      <div class="join" role="group" :aria-label="t('board.view')">
+        <button type="button" class="btn btn-sm join-item" :class="{ 'btn-active': view === 'list' }" :aria-pressed="view === 'list'" @click="setView('list')">{{ t('board.list') }}</button>
+        <button type="button" class="btn btn-sm join-item" :class="{ 'btn-active': view === 'board' }" :aria-pressed="view === 'board'" @click="setView('board')">{{ t('board.board') }}</button>
+      </div>
+      <select v-model="projectId" class="select select-sm w-auto max-w-56" :aria-label="t('board.project')">
+        <option value="">{{ t('board.allProjects') }}</option><option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+      <select v-model="personId" class="select select-sm w-auto max-w-48" :aria-label="t('board.person')" :disabled="mine">
+        <option value="">{{ t('board.everyone') }}</option><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+      <select v-if="view === 'list'" v-model="status" class="select select-sm w-auto" :aria-label="t('common.status')">
         <option value="pending,ready,in_progress,blocked,in_review">{{ t('tasks.open') }}</option>
         <option value="">{{ t('common.all') }}</option>
         <option v-for="s in statuses" :key="s" :value="s">{{ t(`tasks.status.${s}`) }}</option>
       </select>
       <label class="label cursor-pointer gap-2 text-sm text-base-content"><input v-model="mine" type="checkbox" class="toggle toggle-sm">{{ t('tasks.mine') }}</label>
-      <span class="muted text-sm sm:ml-auto num" aria-live="polite">{{ t('tasks.count', { n: data?.length ?? 0 }, data?.length ?? 0) }}</span>
+      <span v-if="view === 'list'" class="muted text-sm sm:ml-auto num" aria-live="polite">{{ t('tasks.count', { n: data?.length ?? 0 }, data?.length ?? 0) }}</span>
     </div>
-    <div class="card bg-base-100 overflow-x-auto">
+    <TaskBoard v-if="view === 'board'" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :q="q" show-project />
+    <div v-else class="card bg-base-100 overflow-x-auto">
       <LoadError v-if="error" @retry="refresh()" />
       <EmptyState v-else-if="!data?.length" icon="tasks" :title="t('tasks.emptyTitle')" :text="t('tasks.emptyText')" />
       <!-- Phone: fixed layout (start · task · status) so the table can never be wider than the card. -->

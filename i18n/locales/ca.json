@@ -778,6 +778,26 @@
     "accepted": "Descripció desada amb els canvis acceptats.",
     "rejected": "Suggeriment rebutjat: la descripció no ha canviat."
   },
+  "board": {
+    "label": "Tauler de tasques per estat",
+    "list": "Llista",
+    "board": "Tauler",
+    "view": "Vista",
+    "emptyTitle": "Cap tasca amb aquests filtres",
+    "emptyText": "Canvia els filtres o crea tasques des d'un projecte.",
+    "emptyColumn": "Cap tasca.",
+    "openColumn": "{status} {n} en 2 setmanes: desplega la columna",
+    "fold": "Plega {status}",
+    "recent": "{n} en 2 setmanes",
+    "truncated": "Se'n mostren {shown} de {n}. Filtra per veure la resta.",
+    "subtasks": "{done}/{total} subtasques",
+    "goal": "Objectiu: {title}",
+    "hoursHelp": "Hores registrades (sessions tancades) / estimació",
+    "project": "Projecte",
+    "allProjects": "Tots els projectes",
+    "person": "Persona",
+    "everyone": "Tothom"
+  },
   "taskSheet": {
     "close": "Tanca la tasca",
     "loading": "Carregant la tasca…",

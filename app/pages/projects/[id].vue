@@ -10,7 +10,8 @@ const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}
 const { data: tasks, refresh: reloadTasks, error: tasksError } = await useFetch('/api/v1/tasks', { query: { projectId: id } })
 const { data: summary, refresh: refreshSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
 // Every change to the tasks also changes the summary's counters (open, blocked): they are reloaded together.
-const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary()])
+const board = ref<{ refresh: () => Promise<unknown> } | null>(null)
+const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary(), board.value?.refresh()])
 // Agents can be task assignees and members, never project owners.
 const { data: users } = await useFetch('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
@@ -290,24 +291,10 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         </table>
       </div>
 
-      <!-- Board: simple columns; moving a card = choosing its status (keyboard friendly). -->
-      <div v-else-if="tab === 'board'" class="grid gap-4 grid-flow-col auto-cols-[minmax(16rem,1fr)] overflow-x-auto pb-2">
-        <section v-for="s in statuses.filter(s => showClosed || (s !== 'done' && s !== 'cancelled'))" :key="s" class="rounded-box p-3 border border-base-300 bg-base-100 flex flex-col gap-3" :aria-label="t(`tasks.status.${s}`)">
-          <h2 class="flex justify-between items-center"><span class="badge badge-sm status-pill" :class="`status-${s}`">{{ t(`tasks.status.${s}`) }}</span><span class="muted text-sm num">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
-          <ul class="flex flex-col gap-2">
-            <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="rounded-field border border-[var(--field-line)] bg-base-100 p-3 text-sm flex flex-col gap-2">
-              <NuxtLink :to="sheetLink(task.id)" class="font-semibold link link-hover inline-flex items-center min-h-6">{{ task.title }}</NuxtLink>
-              <div v-if="task.assigneeName || task.dueDate" class="muted text-meta flex flex-wrap gap-x-2">{{ task.assigneeName }}<DueDate v-if="task.dueDate" :date="task.dueDate" :closed="s === 'done' || s === 'cancelled'" /></div>
-              <div class="flex items-center gap-1">
-                <StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
-                <StatusSelect class="ml-auto" :status="task.status" :label="task.title" :change="status => setStatus(task, status)" />
-              </div>
-            </li>
-          </ul>
-        </section>
-      </div>
+      <!-- Board (task-board 02): the shared component, this project only. -->
+      <TaskBoard v-else-if="tab === 'board'" ref="board" :project-id="id" />
       <!-- «Show finished» sits under the list, where finished work would appear. -->
-      <label class="label cursor-pointer gap-2 w-fit text-sm text-base-content"><input v-model="showClosed" type="checkbox" class="checkbox checkbox-sm">{{ t('projects.showClosed') }}</label>
+      <label v-if="tab === 'tasks'" class="label cursor-pointer gap-2 w-fit text-sm text-base-content"><input v-model="showClosed" type="checkbox" class="checkbox checkbox-sm">{{ t('projects.showClosed') }}</label>
     </div>
 
     <!-- Milestones -->

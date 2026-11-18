@@ -151,6 +151,20 @@ Per ordre de risc:
   - la vista i els filtres es conserven en recarregar;
   - estat buit i error de càrrega;
   - 375 px sense scroll de pàgina.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - `TaskBoard.vue` fa servir `useFetch` sense `await`, perquè es munta en canviar de vista. El tauler és una
+    `region` que rep el focus i té l'scroll horitzontal a dins: la pàgina mai no en té.
+  - Feta i Cancel·lada plegades són un botó estret amb el nom i el comptador, i es despleguen amb un clic.
+  - Quines columnes estan desplegades es desa al navegador (`board.openClosed`).
+  - A Tasques, la vista és a l'URL (`?view=board`) i també es desa. Hi ha filtres nous de projecte i persona, que
+    serveixen per a la llista i per al tauler. «Assignades a mi» desactiva el filtre de persona, i el d'estat només
+    surt a la llista.
+  - Al projecte, la pestanya «Tauler» és el component, i crear tasques també el refresca. «Mostra les acabades» només
+    queda a la llista.
+  - Correcció d'accessibilitat: el nom accessible del botó d'una columna plegada comença pel text visible
+    («Feta 2 en 2 setmanes: desplega la columna»), per `label-content-name-mismatch`.
+  - Comprovat al navegador a escriptori i a 375 px, sense scroll de pàgina. Les vistes `tasks` i `project-Tauler` de
+    la matriu d'axe passen.
 
 ### OR-3 — Moure targetes
 
