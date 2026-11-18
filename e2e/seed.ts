@@ -111,6 +111,9 @@ const thread = await createThread(adm, { with: bot.agent.id, title: 'Textos de l
 await postMessage(agent, thread.id, { body: 'Aquí la tens, **revisa-la** abans d\'aprovar-la.', proposalId: proposal.id })
 // v0.12.0 block-editor 04: per keyboard project, a task with a description and an agent's open suggestion to review.
 const { suggestDescription } = await import('../server/services/description-suggestions')
+// …and one for the a11y matrix, reviewed but never decided there.
+const styleA11y = await createTask(adm, web.id, { title: 'Guia d\'estil a11y', description: 'Colors de la marca\n\n- Blau\n- Gris' })
+await suggestDescription(agent, { resource: { type: 'task', id: styleA11y.id }, body: 'Colors i tipografia de la marca\n\n- Blau\n- Verd', baseVersion: styleA11y.version, note: 'He afegit la tipografia' })
 for (const project of ['keyboard-task-sheet', 'keyboard-task-sheet-mobile']) {
   const g = await createTask(adm, web.id, { title: `Guia d'estil ${project}`, description: 'Colors de la marca\n\n- Blau\n- Gris' })
   await suggestDescription(agent, { resource: { type: 'task', id: g.id }, body: 'Colors i tipografia de la marca\n\n- Blau\n- Verd', baseVersion: g.version, note: 'He afegit la tipografia' })
@@ -203,6 +206,6 @@ await createItem(mia, { title: 'Preparar les fotos', day: today, goalId: launch.
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, lastMonday: addDays(thisMonday, -7) }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7) }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

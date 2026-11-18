@@ -17,6 +17,14 @@ async function tabToLink(page: Page, name: string, max = 250) {
   throw new Error(`link «${name}» not reached with Tab`)
 }
 
+async function expectVisibleFocus(page: Page) {
+  const shown = await page.evaluate(() => {
+    const st = getComputedStyle(document.activeElement as HTMLElement)
+    return (st.outlineStyle !== 'none' && Number.parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none'
+  })
+  expect(shown, 'focused element has a visible focus indicator').toBe(true)
+}
+
 test('task sheet: open from Tasks with the keyboard, Esc and «back» close it, a shared link opens it', async ({ page }) => {
   const sheet = page.locator('dialog.task-sheet')
   await open(page, '/tasks')
@@ -96,6 +104,26 @@ test('block editor: Markdown round trip, «/» menu and Alt+Shift+↑ with the k
   const after = await api(`/api/v1/tasks/${task!.id}`) as { description: string, descriptionHtml: string }
   for (const part of ['- [ ] pendent', '- [x] fet', '~~ratllat~~', '| a | b |', '1. primer', '---']) expect(after.description).toContain(part)
   expect(after.descriptionHtml).toContain('type="checkbox" checked disabled')
+
+  // «/ Ask an agent» with the keyboard: the dialog takes the focus, the request is sent, the focus comes back.
+  await doc.locator('h1').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/agent')
+  await expect(sheet.getByRole('option', { name: 'Demana a un agent', selected: true })).toBeVisible()
+  await page.keyboard.press('Enter')
+  const ask = page.getByRole('dialog', { name: /Demana a un agent/ })
+  await expect(ask.getByLabel('Agent')).toBeFocused()
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Revisa els passos')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(ask.getByRole('button', { name: 'Envia' })).toBeFocused()
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await expect(sheet.getByText(/Enviat a Ajudant E2E\./)).toBeVisible()
+  await expect(doc).toBeFocused()
 })
 
 // block-editor OR-4: an agent's suggestion reviewed with the keyboard — accept one change, reject another — and saved.

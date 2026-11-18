@@ -294,6 +294,24 @@ Per ordre de risc:
 - **Checklist:**
   - `bun run build && bun run test:e2e` en verd;
   - prova manual amb VoiceOver del menú `/` (l'asset ho deixava sense verificar).
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - Sis vistes noves a la matriu d'axe, a escriptori i a 375 px, en clar i en fosc: `task-sheet`, `editor-slash`,
+    `editor-block-menu`, `editor-shortcuts`, `editor-ask-agent` i `editor-review`. La de la revisió fa servir una tasca
+    pròpia de la llavor, «Guia d'estil a11y», que es revisa però mai es decideix.
+  - Correccions:
+    - El menú `/` ja no té barra de desplaçament, perquè una llista amb scroll ha de ser accessible amb el teclat
+      (`scrollable-region-focusable`). Amb les 13 opcions hi cap sense.
+    - El títol de la revisió és un `h3` (`heading-order`).
+  - El recorregut amb teclat (`keyboard-task-sheet`) cobreix:
+    - obrir i tancar la fitxa;
+    - escriure amb `/` i moure un bloc amb Alt+Maj+↑;
+    - desar amb Ctrl/⌘+S;
+    - demanar a un agent, comprovant que el focus és visible al diàleg i que torna a l'editor;
+    - revisar un suggeriment, acceptant-ne un canvi i rebutjant-ne els altres.
+
+    Tot plegat, a escriptori i a 375 px.
+  - Enviar una petició ja no torna a muntar l'editor: només s'actualitzen els comptadors, i el focus torna on era.
+  - **Pendent del propietari:** la prova manual amb VoiceOver del menú `/` i de la revisió. No la puc fer des d'aquí.
 
 ### OR-6 — Docs i verificació
 

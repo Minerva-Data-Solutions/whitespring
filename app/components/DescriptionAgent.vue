@@ -6,7 +6,7 @@
 interface Suggestion { id: string, authorId: string, authorName: string, note: string | null, body: string, stale: boolean, threadId: string | null }
 interface EditorApi { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void }
 const props = defineProps<{ resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: [], sent: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const uid = useId()
@@ -40,7 +40,7 @@ async function send() {
     })
     dialog.value?.close()
     sent.value = { agent: active.value.find(a => a.id === form.agentId)?.name ?? '', threadId: r.threadId }
-    emit('changed')
+    emit('sent')
   }
   catch (e) { toasts.error(e) }
   finally { sending.value = false }

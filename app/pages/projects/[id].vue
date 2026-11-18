@@ -384,7 +384,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <ClientOnly>
               <DescriptionAgent
                 ref="agentPanel" :resource="{ type: 'project', id: project.id }" :label="project.name" :version="detailsBase?.version ?? project.version"
-                :open-requests="project.openRequests" :open-suggestions="project.openSuggestions" :editor="editorRef" @changed="afterAgent"
+                :open-requests="project.openRequests" :open-suggestions="project.openSuggestions" :editor="editorRef" @changed="afterAgent" @sent="refresh()"
               />
               <LazyBlockEditor
                 ref="editorRef" :key="editorSeq" :source="details.description || null" :format="details.description === (project.description ?? '') ? project.descriptionFormat : 'markdown'" :label="t('common.description')"

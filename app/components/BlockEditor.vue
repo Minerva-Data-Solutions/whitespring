@@ -362,7 +362,7 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, startReview, 
 
     <ul
       v-show="slash.open && filtered.length" :id="listboxId" role="listbox" :aria-label="t('editor.slashLabel')"
-      class="absolute z-20 w-64 max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg p-1 text-sm"
+      class="absolute z-20 w-64 rounded-box border border-base-300 bg-base-100 shadow-lg p-1 text-sm"
       :style="{ top: `${slash.top}px`, left: `${slash.left}px` }"
     >
       <li
@@ -376,7 +376,7 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, startReview, 
     <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
     <section v-if="review.active" class="mt-3 border-t border-[var(--line)] pt-3 flex flex-col gap-2" :aria-label="t('editor.reviewTitle')">
-      <h4 class="text-sm font-semibold">{{ t('editor.reviewTitle') }} <span class="font-normal muted num">({{ t('editor.reviewLeft', { n: left }, left) }})</span></h4>
+      <h3 class="text-sm font-semibold">{{ t('editor.reviewTitle') }} <span class="font-normal muted num">({{ t('editor.reviewLeft', { n: left }, left) }})</span></h3>
       <ol class="flex flex-col gap-2 text-sm">
         <li v-for="(c, i) in review.changes" :key="`${i}-${c.removed}-${c.added}`" class="flex flex-wrap items-center gap-2 rounded-field border border-base-300 p-2">
           <span class="flex-1 min-w-48">

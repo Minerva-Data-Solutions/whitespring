@@ -4,9 +4,9 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
-interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown } }
+interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
 
 // OAuth consent with a valid request: the page's data call is answered by the test (no client document is fetched),
 // so the view is reached by client-side navigation from another page.
@@ -97,8 +97,27 @@ const VIEWS: View[] = [
   { name: 'portal-new-request', role: 'client', path: `/portal/projects/${state.projectId}`, open: 'Nova sol·licitud' },
   { name: 'portal-request', role: 'client', path: `/portal/requests/${state.requestId}` },
   { name: 'portal-notifications', role: 'client', path: '/portal/notifications' },
+  // v0.12.0 block-editor: the task sheet, the block editor's «/» menu, block menu, shortcuts, «ask an agent» and a review.
+  { name: 'task-sheet', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: sheetReady },
+  { name: 'editor-slash', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/') ; await page.getByRole('listbox', { name: 'Blocs' }).waitFor() } },
+  { name: 'editor-block-menu', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.press('Escape'); await page.keyboard.press('Enter'); await page.getByRole('menu', { name: 'Opcions del bloc' }).waitFor() } },
+  { name: 'editor-shortcuts', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/dreceres'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: 'Dreceres' }).waitFor() } },
+  { name: 'editor-ask-agent', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/agent'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: /Demana a un agent/ }).waitFor() } },
+  { name: 'editor-review', role: 'admin', path: `/tasks?task=${state.reviewTaskId}`, act: async (page) => { await sheetReady(page); await page.getByRole('button', { name: 'Revisa: Ajudant E2E' }).click(); await page.getByRole('region', { name: 'Canvis suggerits' }).waitFor() } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
 ]
+
+async function sheetReady(page: Page) {
+  await page.locator('dialog.task-sheet .be-doc').waitFor()
+}
+/** The cursor at the end of the description, in a new empty paragraph (where «/» opens the menu). */
+async function editorAtEnd(page: Page) {
+  await sheetReady(page)
+  const doc = page.locator('dialog.task-sheet .be-doc')
+  await doc.click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Enter')
+}
 
 /** Accepted moderate/minor rules, each with a reason. Serious and critical are never accepted. */
 const EXCEPTIONS: Record<string, string> = {}
@@ -139,6 +158,7 @@ for (const v of VIEWS) {
       else if (v.open?.startsWith('~')) await page.getByRole('button', { name: v.open.slice(1) }).first().click()
       else if (v.open) await page.getByRole('button', { name: v.open, exact: true }).first().click()
       if (v.then) await page.getByRole('button', { name: v.then, exact: true }).first().click()
+      if (v.act) await v.act(page)
       await page.waitForTimeout(300)
       expect(await audit(page)).toEqual([])
       // 375 px: no horizontal page scroll (wide tables scroll inside their own container).

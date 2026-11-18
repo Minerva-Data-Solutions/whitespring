@@ -28,6 +28,16 @@ async function afterAgent() {
   changed = true
   if (task.value) await load(task.value.id)
 }
+/** A request was sent: only the counts and the version move (the editor stays as it is, with the focus). */
+async function afterSent() {
+  const s = task.value
+  if (!s) return
+  try {
+    const fresh = await $fetch<Sheet>(`/api/v1/tasks/${s.id}` as string)
+    Object.assign(s, { openRequests: fresh.openRequests, openSuggestions: fresh.openSuggestions, version: fresh.version, description: fresh.description })
+  }
+  catch { /* the counts stay as they were */ }
+}
 const savedNote = ref('')
 const milestones = ref<{ id: string, title: string }[]>([])
 const goals = ref<{ id: string, title: string }[]>([])
@@ -170,7 +180,7 @@ const goalOptions = computed(() => {
             <ClientOnly>
               <DescriptionAgent
                 ref="agentPanel" :resource="{ type: 'task', id: task.id }" :label="task.title" :version="task.version"
-                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" @changed="afterAgent"
+                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" @changed="afterAgent" @sent="afterSent"
               />
               <LazyBlockEditor
                 ref="editorRef" :key="`${task.id}-${loads}`" :source="task.description" :format="task.descriptionFormat" :label="`${t('common.description')}: ${task.title}`"
