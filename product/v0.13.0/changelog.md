@@ -1,8 +1,8 @@
 # Changelog — v0.13.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada** (2026-11-18).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-18).
 
-## [0.13.0] — sense publicar
+## [0.13.0] — 2026-11-18
 
 ### Added
 
@@ -22,3 +22,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada** 
 
 - Sense migració, variable d'entorn ni dependència noves. Una ruta nova de només lectura: `GET /api/v1/task-board` (224 camins a l'OpenAPI).
 - L'arrossegament amb el ratolí s'ha provat disparant els esdeveniments `drag*`; amb un ratolí real no s'ha automatitzat ni verificat.
+- Proves: `bun run test` 382/382 i `bun run test:e2e` 495 en verd (5 omeses a propòsit per mida de pantalla), tipus nets.
