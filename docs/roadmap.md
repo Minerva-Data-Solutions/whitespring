@@ -26,7 +26,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Peticions del propietari, encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
+**v0.13.0 Tauler de tasques per estat** (planificada): al projecte i a Tasques, moure arrossegant o amb «Mou…», i un minimapa per desplaçar-lo ([spec](../product/specs/task-board.md)).
+
+Després, peticions del propietari encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, i canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

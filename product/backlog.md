@@ -22,3 +22,4 @@ toqui. Ordre d'arribada, no de prioritat.
 6. **Tasques en tauler per estat:** moure-les arrossegant d'un estat a un altre; clicar-les per obrir-les i
    afegir-hi més coses (amb l'editor del punt 1); i, a sota, un minimapa com el de Jira amb tots els estats que, en
    arrossegar-lo, desplaça el tauler real (per a qui no té trackpad). Alternativa de teclat obligatòria.
+   → En marxa: [mapa `task-board`](plans/task-board/map.md) (2026-11-18).
