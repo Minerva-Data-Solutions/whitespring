@@ -215,6 +215,27 @@ Per ordre de risc:
   - redimensionar la finestra;
   - el rectangle segueix el desplaçament fet amb la roda o el teclat;
   - 375 px.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - `BoardMinimap.vue`:
+    - mesura les seccions del tauler (`offsetLeft` i `offsetWidth` respecte de l'`scrollWidth`) amb un
+      `ResizeObserver` i l'esdeveniment `scroll`, i el rectangle segueix el desplaçament fet amb la roda, el teclat o la
+      barra;
+    - arrossegar el rectangle mou el tauler en la mateixa proporció, i un clic al rectangle sense arrossegar salta a
+      la columna que hi ha a sota;
+    - mostra 30 ratlletes com a màxim per columna. Les vençudes són més altes, rodones i vermelles, de manera que la
+      forma ja les distingeix.
+  - Quan el minimapa és visible, el document té `scroll-padding-bottom: 7rem` (WCAG 2.4.11).
+  - Saltar a una columna plegada (Feta o Cancel·lada) la desplega.
+  - Mòbil (menys de 768 px): una columna alhora (`board.current`, desat al navegador), amb un `tablist` de botons per
+    estat. Les fletxes, Inici i Fi canvien de pestanya. La pestanya triada es distingeix en negreta i subratllada, no
+    només amb color.
+  - En moure una targeta des del mòbil, la vista va a l'estat nou i el focus segueix la targeta. Al mòbil, Feta i
+    Cancel·lada no es pleguen.
+  - Comprovat al navegador: arrossegar el rectangle, botó «Ves a…» amb el focus a la capçalera, i pestanyes amb
+    fletxes a 375 px. Prova `e2e/keyboard-task-board.spec.ts › minimap`, a escriptori i a 375 px; l'e2e de
+    moviment s'ha adaptat al mode d'una columna.
+  - Correcció d'accessibilitat: el nom dels botons del minimapa conté el text visible («Ves a Preparada 0: cap
+    tasca»), per `label-content-name-mismatch`.
 
 ### OR-5 — Accessibilitat
 

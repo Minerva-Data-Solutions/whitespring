@@ -801,7 +801,10 @@
     "moveTo": "Mou «{title}» a",
     "moved": "{title}: de {from} a {to}.",
     "cancelled": "«{title}» cancel·lada.",
-    "undo": "Desfés"
+    "undo": "Desfés",
+    "minimap": "Minimapa del tauler",
+    "goTo": "Ves a {status} {n}: cap tasca | Ves a {status} {n}: 1 tasca | Ves a {status} {n}: {n} tasques",
+    "statuses": "Estats"
   },
   "taskSheet": {
     "close": "Tanca la tasca",

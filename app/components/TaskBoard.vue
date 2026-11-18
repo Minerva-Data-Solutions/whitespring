@@ -14,10 +14,16 @@ const query = computed(() => ({ projectId: props.projectId, assigneeId: props.mi
 const { data, error, refresh, status: loadState } = useFetch<{ columns: Column[] }>('/api/v1/task-board', { query })
 const openClosed = usePersistedRef<string[]>('board.openClosed', [])
 const CLOSED = ['done', 'cancelled']
-const folded = (s: string) => CLOSED.includes(s) && !openClosed.value.includes(s)
+const folded = (s: string) => !narrow.value && CLOSED.includes(s) && !openClosed.value.includes(s)
 const toggle = (s: string) => { openClosed.value = openClosed.value.includes(s) ? openClosed.value.filter(x => x !== s) : [...openClosed.value, s] }
 const empty = computed(() => !!data.value && data.value.columns.every(c => !c.count))
 
+const narrow = ref(false)
+let media: MediaQueryList | null = null
+const onMedia = () => { narrow.value = !!media?.matches }
+onMounted(() => { media = window.matchMedia('(max-width: 767px)'); onMedia(); media.addEventListener('change', onMedia) })
+onBeforeUnmount(() => media?.removeEventListener('change', onMedia))
+const current = usePersistedRef('board.current', 'pending')
 // ---- moving (task-board 03): drag with a mouse, or «Mou…» (keyboard, touch). Same PATCH with `version`; the move is
 // announced, the focus follows the card, and a refusal (409 stale…) reloads so the card is back where it really is.
 const announce = ref('')
@@ -26,7 +32,7 @@ const undo = ref<{ card: BoardCard, from: string, version: number } | null>(null
 const statusName = (s: string) => t(`tasks.status.${s}`)
 async function focusCard(id: string, status: string) {
   await nextTick()
-  const el = document.getElementById(`board-card-${id}`) ?? document.getElementById(`board-col-${status}`)
+  const el = document.getElementById(`board-card-${id}`) ?? document.getElementById(`board-col-${status}`) ?? document.getElementById(`board-tab-${status}`)
   el?.focus()
 }
 async function move(card: BoardCard, status: string, opts: { undoing?: boolean } = {}) {
@@ -37,6 +43,7 @@ async function move(card: BoardCard, status: string, opts: { undoing?: boolean }
     const r = await $fetch<{ version: number }>(`/api/v1/tasks/${card.id}` as string, { method: 'PATCH', body: { version: card.version, status } })
     announce.value = t('board.moved', { title: card.title, from: statusName(from), to: statusName(status) })
     undo.value = status === 'cancelled' && !opts.undoing ? { card: { ...card, status, version: r.version }, from, version: r.version } : null
+    if (narrow.value) current.value = status // on a phone the view follows the card
     await refresh()
     await focusCard(card.id, status)
     await timer.afterStatusChange(card.id, status)
@@ -66,6 +73,26 @@ function drop(status: string) {
   over.value = null
   if (c) void move(c, status)
 }
+// ---- minimap (wide screens) and one column at a time with status tabs (phones), task-board 04
+const scroller = ref<HTMLElement | null>(null)
+const minis = computed(() => (data.value?.columns ?? []).map(c => ({ status: c.status, count: c.count, ticks: folded(c.status) ? [] : c.tasks.slice(0, 30).map(x => x.overdue) })))
+async function jump(status: string) {
+  if (folded(status)) toggle(status)
+  await nextTick()
+  const head = document.getElementById(`board-col-${status}`)
+  head?.closest('section')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' })
+  head?.focus({ preventScroll: true })
+}
+const shown = computed(() => (data.value?.columns ?? []).filter(c => !narrow.value || c.status === current.value))
+function tabKey(e: KeyboardEvent, i: number) {
+  const list = data.value?.columns ?? []
+  const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null
+  if (n === null) return
+  e.preventDefault()
+  const next = list[(n + list.length) % list.length]!
+  current.value = next.status
+  void nextTick(() => document.getElementById(`board-tab-${next.status}`)?.focus())
+}
 defineExpose({ refresh })
 </script>
 
@@ -79,13 +106,23 @@ defineExpose({ refresh })
     </div>
     <LoadError v-if="error" @retry="refresh()" />
     <EmptyState v-else-if="empty" icon="tasks" :title="t('board.emptyTitle')" :text="t('board.emptyText')" />
+    <div v-if="data && !error && !empty && narrow" role="tablist" :aria-label="t('board.statuses')" class="flex flex-wrap gap-1">
+      <button
+        v-for="(col, i) in data.columns" :id="`board-tab-${col.status}`" :key="col.status" type="button" role="tab" class="btn btn-sm"
+        :class="{ 'btn-active font-bold underline underline-offset-4': current === col.status }" :aria-selected="current === col.status" :tabindex="current === col.status ? 0 : -1"
+        :aria-controls="`board-panel`" @click="current = col.status" @keydown="tabKey($event, i)"
+      >
+        {{ t(`tasks.status.${col.status}`) }} <span class="num">{{ col.count }}</span>
+      </button>
+    </div>
     <div
-      v-else-if="data" class="board grid gap-3 grid-flow-col auto-cols-max overflow-x-auto pb-2 focus-visible:outline-2" tabindex="0" role="region"
-      :aria-label="t('board.label')" :aria-busy="loadState === 'pending'"
+      v-if="data && !error && !empty" id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col overflow-x-auto pb-2 focus-visible:outline-2"
+      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" tabindex="0" :role="narrow ? 'tabpanel' : 'region'"
+      :aria-label="narrow ? undefined : t('board.label')" :aria-labelledby="narrow ? `board-tab-${current}` : undefined" :aria-busy="loadState === 'pending'"
     >
       <section
-        v-for="col in data.columns" :key="col.status" :aria-labelledby="`board-col-${col.status}`"
-        class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
+        v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`"
+        class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
         @dragover.prevent="dragging && (over = col.status)" @dragleave="over === col.status && (over = null)" @drop.prevent="drop(col.status)"
       >
         <template v-if="folded(col.status)">
@@ -130,5 +167,6 @@ defineExpose({ refresh })
         </template>
       </section>
     </div>
+    <BoardMinimap v-if="data && !error && !empty && !narrow" :scroller="scroller" :columns="minis" @jump="jump" />
   </div>
 </template>
