@@ -2,7 +2,7 @@
 // `YYYY-MM-DD`, money as decimal strings. tests/contracts.test.ts checks every service result against these, including
 // that nothing undocumented is returned. Fields that depend on permissions are optional (e.g. amounts).
 import { z } from 'zod'
-import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
+import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -36,8 +36,11 @@ export const Settings = z.object({ id: z.number().int(), companyName: z.string()
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
+/** block-editor 02: read only; what is written through the API is always `markdown`. */
+const DescriptionFormat = z.enum(DESCRIPTION_FORMATS).meta({ description: '`markdown`: CommonMark + GFM, a single newline is a space. `plain`: written before v0.12.0 (or copied from a note), a single newline is a line break. Writing `description` makes it `markdown`.' })
+const DescriptionHtml = n(z.string()).meta({ description: 'The description as sanitised HTML (no raw HTML, no images; task list items as disabled checkboxes); null when empty' })
 export const Project = z.object({
-  id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), status: z.enum(PROJECT_STATUSES), ownerId: uid,
+  id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(PROJECT_STATUSES), ownerId: uid,
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(['fixed_price', 'hourly']), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
   portalEnabled: z.boolean(), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
@@ -46,6 +49,7 @@ export const Project = z.object({
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
 export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
+  descriptionHtml: DescriptionHtml,
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
   client: n(z.object({ id, name: z.string() })), legalEntity: n(z.object({ id, name: z.string() })),
   milestones: z.array(Milestone), members: z.array(z.object({ userId: uid, name: z.string() })), externalRefs: z.array(ExternalRef),
@@ -69,10 +73,10 @@ export const HoursSummary = z.object({
 }).meta({ id: 'HoursSummary' })
 
 export const Task = z.object({
-  id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
+  id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
   assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
-export const TaskDetail = Task.extend({ projectName: z.string() }).meta({ id: 'TaskDetail' })
+export const TaskDetail = Task.extend({ projectName: z.string(), descriptionHtml: DescriptionHtml }).meta({ id: 'TaskDetail' })
 export const TaskListItem = z.object({
   id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), estimateMinutes: n(z.number().int()),
   assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(), milestoneId: n(id), parentId: n(id), version: z.number().int(),

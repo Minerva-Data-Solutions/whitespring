@@ -52,6 +52,9 @@ export const clientContacts = pgTable('client_contacts', {
 
 export const PROJECT_STATUSES = ['draft', 'active', 'on_hold', 'completed', 'archived'] as const
 
+/** How a task or project description renders (block-editor 02). */
+export const DESCRIPTION_FORMATS = ['plain', 'markdown'] as const
+
 /** Status as told to the client; independent from the internal project status. */
 export const CLIENT_STATUSES = ['planned', 'in_progress', 'on_hold', 'in_review', 'delivered'] as const
 
@@ -62,6 +65,8 @@ export const projects = pgTable('projects', {
   legalEntityId: uuid('legal_entity_id').references(() => legalEntities.id),
   name: text('name').notNull(),
   description: text('description'),
+  /** How `description` renders (block-editor 02): `plain` = written before v0.12.0 or copied from a field that keeps line breaks; `markdown` = CommonMark + GFM. */
+  descriptionFormat: text('description_format', { enum: DESCRIPTION_FORMATS }).notNull().default('markdown'),
   status: text('status', { enum: PROJECT_STATUSES }).notNull().default('draft'),
   ownerId: text('owner_id').notNull().references(() => user.id),
   startDate: date('start_date', { mode: 'string' }),
@@ -127,6 +132,7 @@ export const tasks = pgTable('tasks', {
   parentId: uuid('parent_id'),
   title: text('title').notNull(),
   description: text('description'),
+  descriptionFormat: text('description_format', { enum: DESCRIPTION_FORMATS }).notNull().default('markdown'),
   status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
   priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('normal'),
   assigneeId: text('assignee_id').references(() => user.id),

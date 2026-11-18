@@ -394,7 +394,7 @@ export async function convertItem(actor: Actor, id: string, input: { projectId: 
     if (r.version !== input.version) fail(409, 'stale')
     if (r.status !== 'open') fail(409, 'quick_item_done')
     const [t] = await tx.insert(tasks).values({
-      projectId: input.projectId, title: r.title, description: r.note, assigneeId: input.assigneeId ?? actor.userId, dueDate: input.dueDate !== undefined ? input.dueDate : r.day,
+      projectId: input.projectId, title: r.title, description: r.note, descriptionFormat: 'plain', assigneeId: input.assigneeId ?? actor.userId, dueDate: input.dueDate !== undefined ? input.dueDate : r.day,
     }).returning()
     await emitEvent(tx, actor, 'task.created', input.projectId, taskEventData(t!))
     await tx.update(quickItems).set({ status: 'done', doneOn: today, doneAt: new Date(), taskId: t!.id, version: sql`${quickItems.version} + 1`, updatedAt: new Date() }).where(eq(quickItems.id, id))

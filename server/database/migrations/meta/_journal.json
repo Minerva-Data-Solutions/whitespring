@@ -246,6 +246,13 @@
       "when": 1794936774092,
       "tag": "0034_quick_convert_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794994142542,
+      "tag": "0035_description_format",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { requireInternalUser, type Actor } from './access/actor'
 import { projectVisible, visibleAreaIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
+import { renderDescription, type DescriptionFormat } from './markdown'
 import { getSettings } from './settings'
 
 type Status = typeof PROJECT_STATUSES[number]
@@ -80,7 +81,7 @@ export async function getProject(actor: Actor, id: string) {
   const b = revs.get(id)
   const [publisher] = p.publishedBy ? await db.select({ name: user.name }).from(user).where(eq(user.id, p.publishedBy)) : []
   return {
-    ...p, area: area!,
+    ...p, descriptionHtml: renderDescription(p.description, p.descriptionFormat), area: area!,
     portal: {
       enabled: p.portalEnabled, clientObjective: p.clientObjective, clientStatus: p.clientStatus,
       published: p.publishedAt ? { objective: p.publishedObjective, status: p.publishedStatus, at: p.publishedAt, byName: publisher?.name ?? null } : null,
@@ -95,6 +96,8 @@ export interface ProjectInput {
   legalEntityId?: string | null
   name: string
   description?: string | null
+  /** Internal only: `plain` when the text comes from a field that keeps line breaks (block-editor 02). */
+  descriptionFormat?: DescriptionFormat
   status?: Status
   ownerId?: string
   startDate?: string | null
@@ -129,7 +132,7 @@ export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInpu
     try {
       const [p] = await tx.insert(projects).values({
         areaId: input.areaId, clientId: input.clientId ?? null, legalEntityId: input.legalEntityId ?? null,
-        name: input.name, description: input.description ?? null, status: input.status ?? 'active', ownerId,
+        name: input.name, description: input.description ?? null, descriptionFormat: input.descriptionFormat ?? 'markdown', status: input.status ?? 'active', ownerId,
         startDate: input.startDate ?? null, dueDate: input.dueDate ?? null, currency: input.currency ?? settings.currency,
         estimatedRemainingMinutes: input.estimatedRemainingMinutes ?? null,
         contractType: input.contractType ?? 'fixed_price', billingIncrementMinutes: input.billingIncrementMinutes ?? 1,
@@ -173,7 +176,7 @@ export async function updateProject(actor: Actor, id: string, version: number, p
     }
     if (patch.ownerId) await requireInternalUser(tx, patch.ownerId, { personOnly: true })
     try {
-      const [p] = await tx.update(projects).set({ ...patch, version: sql`${projects.version} + 1`, updatedAt: new Date() })
+      const [p] = await tx.update(projects).set({ ...patch, ...(patch.description !== undefined ? { descriptionFormat: 'markdown' as const } : {}), version: sql`${projects.version} + 1`, updatedAt: new Date() })
         .where(and(eq(projects.id, id), eq(projects.version, version))).returning()
       if (!p) fail(409, 'stale', { current })
       // A company goal never counts tasks of an area not visible to everyone (quick-list-goals 04).

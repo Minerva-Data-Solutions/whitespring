@@ -203,7 +203,7 @@ export async function importCsv(actor: Actor, input: { csv: string, preview?: bo
           const area = areas.find(a => (r.area!.toLowerCase() === 'personal' ? a.kind === 'personal' : a.kind === 'business' && a.name.toLowerCase() === r.area!.toLowerCase()))!
           const hourly = r.contract_type === 'hourly' && area.kind === 'business'
           const [row] = await tx.insert(projects).values({
-            areaId: area.id, clientId: r.client_key ? ids.get(`client:${r.client_key}`)! : null, name: r.name!, description: r.description ?? null,
+            areaId: area.id, clientId: r.client_key ? ids.get(`client:${r.client_key}`)! : null, name: r.name!, description: r.description ?? null, descriptionFormat: 'plain',
             status: (r.status as typeof projects.$inferInsert.status) ?? 'active', ownerId: r.owner_email ? person(r.owner_email)!.id : actor.userId,
             startDate: r.start_date ?? null, dueDate: r.due_date ?? null, currency: r.currency ?? settings.currency,
             contractType: hourly ? 'hourly' : 'fixed_price', billingIncrementMinutes: hourly && r.billing_increment ? Number(r.billing_increment) : 1,
@@ -217,7 +217,7 @@ export async function importCsv(actor: Actor, input: { csv: string, preview?: bo
         }
         if (type === 'task') {
           const [t] = await tx.insert(tasks).values({
-            projectId: ids.get(`project:${r.project_key}`)!, title: r.name!, description: r.description ?? null,
+            projectId: ids.get(`project:${r.project_key}`)!, title: r.name!, description: r.description ?? null, descriptionFormat: 'plain',
             status: (r.status as typeof tasks.$inferInsert.status) ?? 'pending', priority: (r.priority as typeof tasks.$inferInsert.priority) ?? 'normal',
             assigneeId: r.assignee_email ? person(r.assignee_email)!.id : null,
             estimateMinutes: r.estimate_hours ? Math.round(Number(r.estimate_hours) * 60) : null, dueDate: r.due_date ?? null,

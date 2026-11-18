@@ -133,6 +133,15 @@ Per ordre de risc:
   - proves de no-regressió amb un corpus de textos d'ara;
   - les caselles surten desactivades i no hi passa cap HTML cru;
   - l'OpenAPI s'actualitza.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - La migració 0035 afegeix la columna amb `plain` per a les files que ja hi ha i després canvia el valor per defecte
+    a `markdown`, amb un `CHECK`. No es toca cap text.
+  - També són `plain` les descripcions que vénen de camps que conserven els salts de línia: la nota d'un element de la
+    llista convertit en tasca, la descripció d'un projecte plantejat que es guanya, i les importacions CSV.
+  - `descriptionFormat` surt a totes les respostes `Task` i `Project`; `descriptionHtml`, només a la fitxa
+    (`GET /tasks/{id}`, `GET /projects/{id}`).
+  - Les caselles de les llistes de tasques es pinten a totes les sortides Markdown (notes, portal, objectius…), amb
+    una regla pròpia de markdown-it, sense dependència nova.
 
 ### OR-2 — Fitxa de tasca
 

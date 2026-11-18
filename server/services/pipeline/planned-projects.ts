@@ -172,7 +172,7 @@ export async function winPlanned(actor: Actor, id: string, input: { version: num
     const ownerId = input.ownerId ?? c.salesOwnerId ?? (actor.kind === 'person' ? actor.userId : null)
     if (!ownerId) fail(400, 'validation_error', { issues: [{ path: 'ownerId', code: 'required' }] })
     const project = await insertProject(tx, actor, {
-      areaId: input.areaId, clientId: r.clientId, name: r.name, description: r.description, status: 'draft', ownerId: ownerId!, currency: r.currency,
+      areaId: input.areaId, clientId: r.clientId, name: r.name, description: r.description, descriptionFormat: 'plain', status: 'draft', ownerId: ownerId!, currency: r.currency,
       agreedAmount: actor.canViewFinance ? r.estimatedAmount : null, budgetMinutes: r.estimatedMinutes,
     })
     await update(tx, id, input.version, { status: 'won', projectId: project.id })

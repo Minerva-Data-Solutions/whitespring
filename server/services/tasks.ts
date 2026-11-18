@@ -7,6 +7,7 @@ import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
 import { fail, notFound, pgCode } from './errors'
+import { renderDescription } from './markdown'
 import { onceByKey } from './idempotency'
 import { taskTitlesFromLines } from '../../shared/utils/task-lines'
 import { requireVisibleProject } from './projects'
@@ -57,7 +58,7 @@ export async function listTasks(actor: Actor, f: TaskFilter = {}) {
 export async function getTask(actor: Actor, id: string) {
   const t = await requireVisibleTask(actor, id)
   const [p] = await getDb().select({ name: projects.name }).from(projects).where(eq(projects.id, t.projectId))
-  return { ...t, projectName: p!.name }
+  return { ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat) }
 }
 
 export interface TaskInput {
@@ -117,7 +118,7 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
   if (patch.goalId) await goalsService!.requireTaskGoal(db, actor, current.projectId, patch.goalId)
   try {
     const t = await db.transaction(async (tx) => {
-      const [row] = await tx.update(tasks).set({ ...patch, version: sql`${tasks.version} + 1`, updatedAt: new Date() })
+      const [row] = await tx.update(tasks).set({ ...patch, ...(patch.description !== undefined ? { descriptionFormat: 'markdown' as const } : {}), version: sql`${tasks.version} + 1`, updatedAt: new Date() })
         .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
       if (!row) fail(409, 'stale', { current })
       // Only real changes are events (automatitzacions 04).
