@@ -71,6 +71,16 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   - No es desa res sense acceptar-ho, i Whitespring no crida cap model.
 - Spec: [block-editor](../product/specs/block-editor.md).
 
+### Tauler de tasques per estat (v0.13.0)
+- **On:** a la pestanya «Tauler» del projecte i com a vista «Llista · Tauler» a Tasques (`?view=board`, es recorda). A Tasques es filtra per projecte, persona, «les meves» i cerca; el filtre d'estat només és a la llista.
+- **Columnes:** una per estat. Pendent, Preparada, En curs, Bloquejada i En revisió estan obertes; Feta i Cancel·lada porten les tasques dels últims 14 dies, surten plegades amb el comptador («Feta 12 en 2 setmanes») i es despleguen amb un clic.
+- **Ordre fix:** prioritat, venciment (sense venciment al final) i última actualització. No hi ha ordre manual. Cada columna mostra 200 targetes com a màxim i ho diu si en falten.
+- **Targeta:** títol (obre la fitxa), persona, venciment (vençuda, amb text), prioritat si és alta o urgent, hores registrades contra l'estimació, projecte (a Tasques), subtasques fetes del total i objectiu (si qui mira el veu).
+- **Moure:** amb el ratolí, arrossegant la targeta a una altra columna, que s'il·lumina; amb el teclat i al mòbil, amb el menú «Mou…» de la targeta. El canvi va amb `version`: si algú l'havia canviada, avís i la targeta torna on és de debò. Cada moviment s'anuncia i el focus segueix la targeta. Cancel·lar ofereix «Desfés», i fer o cancel·lar amb el temporitzador en marxa ofereix aturar-lo.
+- **Minimapa:** quan el tauler no hi cap, a sota hi ha les columnes en miniatura (nom, comptador, una ratlleta per tasca i les vençudes marcades amb una forma diferent) i un rectangle de la part visible. El rectangle s'arrossega, i clicar una columna hi salta. Amb el teclat, cada columna és un botó «Ves a…» que hi porta el focus. El minimapa no tapa mai el focus.
+- **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
+- Spec: [task-board](../product/specs/task-board.md).
+
 ### Avui, planificació i temps
 - **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.

@@ -65,6 +65,10 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   - No canvia res fins que una persona ho revisa i ho accepta. Un suggeriment nou substitueix l'anterior del mateix
     agent i caduca als 7 dies.
   - Les eines són al grup per defecte `Conversations`.
+- **Tauler de tasques (v0.13.0):** `getTaskBoard` (`GET /task-board`, grup per defecte `Tasks`) torna les set
+  columnes per estat amb comptador i fins a 200 targetes, amb els filtres `projectId`, `assigneeId`, `mine` i `q`. Feta
+  i Cancel·lada només porten els últims 14 dies. Per moure una tasca, l'agent fa servir `updateTask` amb `status` i
+  `version`, com fins ara.
 - **Eines d'alt nivell** (grup `Assist`): resum setmanal, esborrany per al client, propera tasca i planificar la
   setmana, cadascuna amb el seu prompt MCP en català (`weekly-summary`, `client-update`, `next-task`, `plan-week`).
 - Grups d'eines MCP per defecte: Projects, Tasks, Planning, Time, Proposals, Conversations i Assist. La resta es demana

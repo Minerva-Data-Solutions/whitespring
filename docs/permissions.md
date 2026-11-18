@@ -225,6 +225,16 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
 - **Avís** «suggeriment per a la descripció» a qui ho va demanar, si encara veu el recurs.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
+## Tauler de tasques (v0.13.0)
+
+- `GET /task-board` torna les mateixes tasques que la llista per a aquell actor: només de projectes que veu, mai de
+  l'àrea personal d'una altra persona. Un `projectId` que no veu respon 404, com un d'inexistent.
+- L'objectiu d'una targeta només hi surt si qui mira el veu: el personal d'una altra persona hi és com a `null`.
+- Les hores de la targeta són el total de sessions tancades de la tasca, sense detall per persona.
+- Moure una targeta és un `PATCH` de la tasca, amb els permisos, la `version`, l'auditoria i els esdeveniments
+  d'automatització de sempre.
+- Els usuaris de client no hi arriben (403) i res surt al portal.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

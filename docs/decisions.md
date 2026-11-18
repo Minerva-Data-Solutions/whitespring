@@ -161,6 +161,17 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Tauler de tasques per estat (mapa [task-board](../product/plans/task-board/map.md), v0.13.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/task-board/map.md#notes)) | CONFIRMAT | v0.13.0; arrossegar entre estats, obrir la fitxa i un minimapa; sense límits WIP ni carrils |
+| [Taulers en eines comparables](../product/plans/task-board/decisions/01-taulers-per-estat-en-eines-comparables.md) | INICIAL (recerca) | el «minimapa de Jira» no existeix; model: el minimapa de VS Code; alternativa d'un clic (WCAG 2.5.7); cap biblioteca |
+| [On viu i què mostra](../product/plans/task-board/decisions/02-on-viu-el-tauler-i-que-mostra.md) | CONFIRMAT | projecte i Tasques; cinc columnes obertes i Feta i Cancel·lada plegades (14 dies); persona, venciment, prioritat, hores, projecte, subtasques i objectiu |
+| [Moure i ordenar](../product/plans/task-board/decisions/03-moure-i-ordenar-targetes.md) | CONFIRMAT | arrossegament HTML5 i «Mou…»; ordre fix per prioritat, venciment i actualització; estats especials com ara |
+| [Minimapa](../product/plans/task-board/decisions/04-minimapa.md) | CONFIRMAT | columnes en miniatura i rectangle; botons «Ves a…» en un `nav`; només si no hi cap; al mòbil, pestanyes |
+| Decisions de construcció ([spec, «Fet»](../product/specs/task-board.md#build-tickets)) | INICIAL | servei `task-board` amb una consulta per columna; `mine` mana sobre `assigneeId`; «Mou…» substitueix el selector d'estat; `scroll-padding-bottom` mentre surt el minimapa |
+
 ## Editor de blocs (mapa [block-editor](../product/plans/block-editor/map.md), v0.12.0)
 
 | Decisió | Estat | Resum |

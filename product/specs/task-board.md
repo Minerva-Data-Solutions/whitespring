@@ -246,6 +246,21 @@ Per ordre de risc:
 - **Deps:** OR-3, OR-4.
 - **Done means:** axe no troba cap violació a les vistes noves, i tot el recorregut es pot fer només amb el teclat, amb el focus visible.
 - **Checklist:** `bun run build && bun run test:e2e` en verd.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - Quatre vistes noves a la matriu d'axe, a escriptori i a 375 px, en clar i en fosc:
+    - `board-tasks`: el tauler de Tasques;
+    - `board-move-menu`: «Mou…» obert al tauler del projecte;
+    - `board-open-done`: Feta desplegada, o la seva pestanya al mòbil;
+    - `board-minimap-jump`: un salt amb el minimapa, o una pestanya al mòbil.
+
+    A més, la vista `project-Tauler`, que ja existia. Totes passen sense violacions sense haver de tocar res més.
+  - Recorregut amb teclat a `e2e/keyboard-task-board.spec.ts`, a escriptori i a 375 px:
+    - Tab fins a «Mou…», tria «Bloquejada» i comprova l'anunci i el focus a la targeta;
+    - a escriptori, el botó «Ves a Bloquejada…» del minimapa, amb el focus a la capçalera; al mòbil, la pestanya amb
+      les fletxes;
+    - Tab fins al títol, Retorn obre la fitxa, i Esc la tanca i torna el focus al títol.
+
+    El focus és visible a cada pas.
 
 ### OR-6 — Docs i verificació
 
@@ -260,3 +275,9 @@ Per ordre de risc:
 - **Checklist:**
   - proves, tipus i e2e en verd;
   - el recompte de camins de l'OpenAPI coincideix amb el codi.
+- **Fet (2026-11-18).**
+  - `docs/product-spec.md` té una secció nova, «Tauler de tasques per estat». També s'han actualitzat
+    `permissions.md`, `integrations.md`, `decisions.md`, `deployment.md` («Upgrading to v0.13.0») i
+    `verification.md` (v0.13.0, A04 i A19).
+  - `data-model.md` no canvia, perquè no hi ha cap migració.
+  - L'OpenAPI té 224 camins (223 + `/task-board`).

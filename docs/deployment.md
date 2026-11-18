@@ -172,6 +172,11 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.13.0
+
+Nothing manual: there is no migration, no new environment variable and no new dependency. The release adds one
+read-only route, `GET /api/v1/task-board`.
+
 ## Upgrading to v0.12.0
 
 Nothing manual: `migrate` applies migrations 0035 and 0036 before `app` starts.
