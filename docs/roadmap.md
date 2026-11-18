@@ -25,7 +25,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Peticions del propietari, encara sense pathfinder; la primera és l'editor de descripcions tipus Notion amb `/` i crida a un agent. Després: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
+**v0.12.0 Editor de blocs** (planificada): descripcions de tasques i projectes tipus Notion, fitxa de tasca amb URL i «Demana a un agent» amb suggeriments revisables ([spec](../product/specs/block-editor.md)).
+
+Després, peticions del propietari encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

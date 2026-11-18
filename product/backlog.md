@@ -10,6 +10,7 @@ toqui. Ordre d'arribada, no de prioritat.
    pròpia fora del MVP» d'AGENTS.md (els agents externs sí, des de la v0.7.0): decidir-ho amb el propietari. La nota
    de la llista ràpida (v0.11.0) en podria fer servir el mateix. El propietari el vol com a pathfinder just després
    de `quick-list-goals`.
+   → En marxa: [mapa `block-editor`](plans/block-editor/map.md) (2026-11-18).
 2. **Hores d'una tasca repartides per dies:** posar el total d'hores d'una tasca i repartir-les en dies.
 3. **Calendari de planificació més maco:** canviar el widget per un de lliure (OSS), bonic i molt fàcil de fer
    servir.
