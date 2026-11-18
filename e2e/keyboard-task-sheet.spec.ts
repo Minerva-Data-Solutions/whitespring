@@ -97,3 +97,31 @@ test('block editor: Markdown round trip, «/» menu and Alt+Shift+↑ with the k
   for (const part of ['- [ ] pendent', '- [x] fet', '~~ratllat~~', '| a | b |', '1. primer', '---']) expect(after.description).toContain(part)
   expect(after.descriptionHtml).toContain('type="checkbox" checked disabled')
 })
+
+// block-editor OR-4: an agent's suggestion reviewed with the keyboard — accept one change, reject another — and saved.
+test('a suggestion from an agent: review change by change with the keyboard, then saved', async ({ page }) => {
+  const sheet = page.locator('dialog.task-sheet')
+  const title = `Guia d'estil ${test.info().project.name}`
+  await open(page, '/tasks')
+  const [task] = await page.evaluate(async q => (await fetch(`/api/v1/tasks?q=${encodeURIComponent(q)}`)).json(), title) as { id: string }[]
+  await open(page, `/tasks?task=${task!.id}`)
+  await expect(sheet.getByText('Ajudant E2E suggereix canvis a la descripció')).toBeVisible()
+  await expect(sheet.getByText('He afegit la tipografia')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Revisa: Ajudant E2E' }).focus()
+  await page.keyboard.press('Enter')
+  const changes = sheet.getByRole('region', { name: 'Canvis suggerits' })
+  await expect(changes.getByRole('listitem')).not.toHaveCount(0)
+  const n = await changes.getByRole('listitem').count()
+  // Accept the first change, reject every other one, all with the keyboard.
+  await changes.getByRole('button', { name: 'Accepta el canvi 1' }).focus()
+  await page.keyboard.press('Enter')
+  for (let i = 2; i <= n; i++) {
+    await changes.getByRole('button', { name: `Rebutja el canvi ${i}` }).focus()
+    await page.keyboard.press('Enter')
+  }
+  await expect(page.getByText('Descripció desada amb els canvis acceptats.')).toBeVisible()
+  const saved = await page.evaluate(async id => (await fetch(`/api/v1/tasks/${id}`)).json(), task!.id) as { description: string, openSuggestions: number }
+  expect(saved.openSuggestions).toBe(0)
+  expect(saved.description).toContain('tipografia') // the accepted change
+  expect(saved.description).toContain('- Gris') // a rejected removal keeps the text
+})

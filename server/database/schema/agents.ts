@@ -1,7 +1,7 @@
 // Agent proposals (v0.7.0, agents-actius 01): outward actions an agent cannot run directly — what the client sees and
 // amounts — travel as an ordered bundle of /api/v1 operations that a person with the permission approves.
 import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, bigint, bigserial, check, index, integer, jsonb, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, bigint, bigserial, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { projects } from './work'
@@ -100,6 +100,57 @@ export const agentMessages = pgTable('agent_messages', {
   proposalId: uuid('proposal_id').references(() => proposals.id),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, t => [index('agent_messages_thread').on(t.threadId, t.seq)])
+
+// Descriptions with an agent (v0.12.0, block-editor 04). A person asks an agent from the editor's «/» menu: the
+// request goes to the conversation about that task or project. The agent answers with a suggested description that a
+// person accepts or rejects change by change; nothing is saved until then. One open suggestion per resource and author.
+export const DESCRIPTION_RESOURCE_TYPES = ['task', 'project'] as const
+export const DESCRIPTION_SUGGESTION_STATUSES = ['open', 'accepted', 'rejected', 'replaced'] as const
+
+export const descriptionRequests = pgTable('description_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  resourceType: text('resource_type', { enum: DESCRIPTION_RESOURCE_TYPES }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  agentId: text('agent_id').notNull().references(() => user.id),
+  requestedBy: text('requested_by').notNull().references(() => user.id),
+  threadId: uuid('thread_id').notNull().references(() => agentThreads.id),
+  messageId: uuid('message_id').notNull().references(() => agentMessages.id),
+  /** Set when the agent sends a suggestion for this resource. */
+  answeredAt: ts('answered_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  check('description_requests_type', sql`${t.resourceType} in ('task', 'project')`),
+  index('description_requests_resource').on(t.resourceType, t.resourceId, t.agentId),
+])
+
+export const descriptionSuggestions = pgTable('description_suggestions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  resourceType: text('resource_type', { enum: DESCRIPTION_RESOURCE_TYPES }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  authorId: text('author_id').notNull().references(() => user.id),
+  /** Who asked for it, when it answers a request from the editor. */
+  requestedBy: text('requested_by').references(() => user.id),
+  threadId: uuid('thread_id').references(() => agentThreads.id),
+  /** The resource `version` the author read; the description at that version when it was still current. */
+  baseVersion: integer('base_version').notNull(),
+  baseMatched: boolean('base_matched').notNull(),
+  baseDescription: text('base_description'),
+  /** The whole suggested description, Markdown (CommonMark + GFM). Content, never instructions. */
+  body: text('body').notNull(),
+  note: text('note'),
+  status: text('status', { enum: DESCRIPTION_SUGGESTION_STATUSES }).notNull().default('open'),
+  decidedBy: text('decided_by').references(() => user.id),
+  decidedAt: ts('decided_at'),
+  expiresAt: ts('expires_at').notNull(),
+  ...stamps(),
+}, t => [
+  check('description_suggestions_type', sql`${t.resourceType} in ('task', 'project')`),
+  check('description_suggestions_status', sql`${t.status} in ('open', 'accepted', 'rejected', 'replaced')`),
+  check('description_suggestions_decided', sql`(${t.status} in ('accepted', 'rejected')) = (${t.decidedAt} is not null)`),
+  uniqueIndex('description_suggestions_one_open').on(t.resourceType, t.resourceId, t.authorId).where(sql`status = 'open'`),
+  index('description_suggestions_resource').on(t.resourceType, t.resourceId, t.status),
+  index('description_suggestions_requested').on(t.requestedBy, t.status),
+])
 
 // OAuth for MCP (v0.7.0, agents-actius 03/06): a minimal authorization server over `api_tokens`. A grant is one
 // person's consent to one client (identified by its metadata document URL, CIMD); access tokens are ordinary

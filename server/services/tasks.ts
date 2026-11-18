@@ -74,6 +74,7 @@ export async function getTask(actor: Actor, id: string, now = new Date()) {
   return {
     ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat),
     subtasks, loggedMinutes: Math.floor(Number(logged?.seconds ?? 0) / 60), upcomingBlocks,
+    ...(await (await import('./description-suggestions')).descriptionActivity(db, 'task', id, now)),
   }
 }
 

@@ -109,6 +109,12 @@ await ask('Teclat: preguntar al client')
 await ask('Teclat: preguntar al client (mòbil)')
 const thread = await createThread(adm, { with: bot.agent.id, title: 'Textos de la portada', resource: { type: 'project', id: web.id }, body: 'Pots preparar la pregunta per al client?' })
 await postMessage(agent, thread.id, { body: 'Aquí la tens, **revisa-la** abans d\'aprovar-la.', proposalId: proposal.id })
+// v0.12.0 block-editor 04: per keyboard project, a task with a description and an agent's open suggestion to review.
+const { suggestDescription } = await import('../server/services/description-suggestions')
+for (const project of ['keyboard-task-sheet', 'keyboard-task-sheet-mobile']) {
+  const g = await createTask(adm, web.id, { title: `Guia d'estil ${project}`, description: 'Colors de la marca\n\n- Blau\n- Gris' })
+  await suggestDescription(agent, { resource: { type: 'task', id: g.id }, body: 'Colors i tipografia de la marca\n\n- Blau\n- Verd', baseVersion: g.version, note: 'He afegit la tipografia' })
+}
 await getDb().insert(oauthGrants).values({ userId: adm.userId, clientId: 'https://claude.ai/oauth/claude-code-client-metadata', clientName: 'Claude Code', scope: 'read', redirectUri: 'http://127.0.0.1:53682/callback' })
 
 // v0.8.0 calendari-real: the admin has a CalDAV calendar connected (fictitious server, never contacted: the sync worker

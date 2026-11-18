@@ -81,7 +81,7 @@ export async function getProject(actor: Actor, id: string) {
   const b = revs.get(id)
   const [publisher] = p.publishedBy ? await db.select({ name: user.name }).from(user).where(eq(user.id, p.publishedBy)) : []
   return {
-    ...p, descriptionHtml: renderDescription(p.description, p.descriptionFormat), area: area!,
+    ...p, descriptionHtml: renderDescription(p.description, p.descriptionFormat), ...(await (await import('./description-suggestions')).descriptionActivity(db, 'project', id)), area: area!,
     portal: {
       enabled: p.portalEnabled, clientObjective: p.clientObjective, clientStatus: p.clientStatus,
       published: p.publishedAt ? { objective: p.publishedObjective, status: p.publishedStatus, at: p.publishedAt, byName: publisher?.name ?? null } : null,

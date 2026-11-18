@@ -3,11 +3,13 @@
 // and out (CommonMark + GFM); a `plain` description is converted on opening and only saved once someone edits it.
 // The «/» menu follows the APG combobox pattern on the editable element (aria-controls, aria-activedescendant on a
 // listbox); blocks move with Alt+Shift+↑/↓ or from the block button, and dragging the grip is only a mouse shortcut.
-import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, remarkStringifyOptionsCtx, rootCtx } from '@milkdown/kit/core'
+import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx, remarkStringifyOptionsCtx, rootCtx } from '@milkdown/kit/core'
 import { block, BlockProvider } from '@milkdown/kit/plugin/block'
 import { clipboard } from '@milkdown/kit/plugin/clipboard'
 import { history } from '@milkdown/kit/plugin/history'
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener'
+import { clearDiffReviewCmd, computeDocDiff, diff, diffConfig, startDiffReviewFromDocCmd } from '@milkdown/kit/plugin/diff'
+import { diffComponent } from '@milkdown/kit/component/diff'
 import {
   commonmark, createCodeBlockCommand, insertHrCommand, toggleLinkCommand, turnIntoTextCommand, wrapInBlockquoteCommand,
   wrapInBulletListCommand, wrapInHeadingCommand, wrapInOrderedListCommand,
@@ -15,11 +17,13 @@ import {
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
 import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
+import type { Node as PmNode } from '@milkdown/kit/prose/model'
 import { $prose, callCommand, getMarkdown } from '@milkdown/kit/utils'
 import { plainToMarkdown } from '../../shared/utils/plain-markdown'
 
-const props = defineProps<{ source: string | null, format: 'plain' | 'markdown', label: string, maxLength?: number }>()
-const emit = defineEmits<{ change: [markdown: string | null], commit: [] }>()
+// `askAgent`: offer «Ask an agent» (block-editor 04); `agents` = how many active agents there are (0: explained, inert).
+const props = defineProps<{ source: string | null, format: 'plain' | 'markdown', label: string, askAgent?: boolean, agents?: number }>()
+const emit = defineEmits<{ change: [markdown: string | null], commit: [], ask: [quote: string | null], reviewed: [markdown: string | null], reviewCancelled: [] }>()
 const { t } = useI18n()
 const uid = useId()
 const root = ref<HTMLElement>()
@@ -33,14 +37,16 @@ const ready = ref(false)
 let editor: Editor | null = null
 let baseline = ''
 let dirty = false
+// Empty paragraphs come out as raw `<br />`, which the server would show as text: drop them.
+const clean = (markdown: string) => markdown.replace(/^(\s*(?:[-*+]|\d+[.)])(?: \[[ x]\])?) <br \/>$/gm, '$1').replace(/^\s*<br \/>\s*$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
 /** Tell the page what the document is now (the listener is debounced; saving flushes it first). */
 function publish(markdown: string) {
   dirty = markdown !== baseline
-  // Empty paragraphs come out as raw `<br />`, which the server would show as text: drop them.
-  const md = markdown.replace(/^(\s*(?:[-*+]|\d+[.)])(?: \[[ x]\])?) <br \/>$/gm, '$1').replace(/^\s*<br \/>\s*$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
+  const md = clean(markdown)
   if (dirty) emit('change', md.trim() ? md : null)
 }
 function commit() {
+  if (review.active) return // a review ends with its own decision
   if (editor) publish(editor.action(getMarkdown()))
   if (dirty) emit('commit')
 }
@@ -63,8 +69,15 @@ const items = computed<Item[]>(() => [
   { id: 'code', label: t('editor.blocks.code'), keywords: 'codi', run: () => cmd(createCodeBlockCommand.key) },
   { id: 'divider', label: t('editor.blocks.divider'), keywords: 'separador linia', run: () => cmd(insertHrCommand.key) },
   { id: 'table', label: t('editor.blocks.table'), keywords: 'taula', run: () => cmd(insertTableCommand.key, { row: 3, col: 3 }) },
+  ...(props.askAgent ? [{ id: 'agent', label: props.agents ? t('editor.askAgent') : t('editor.askAgentNone'), keywords: 'agent ia demana ajuda', run: () => ask(null) }] : []),
   { id: 'shortcuts', label: t('editor.shortcuts'), keywords: 'dreceres ajuda teclat', run: () => helpDialog.value?.showModal() },
 ])
+function ask(quote: string | null) {
+  if (!props.agents) { announce.value = t('editor.askAgentNone'); return }
+  commit() // the agent reads the saved description
+  emit('ask', quote)
+}
+const blockText = () => { const v = view(); const b = v && blockAt(v.state.selection.$from); return b ? b.node.textContent.trim() || null : null }
 const filtered = computed(() => {
   const q = fold(slash.query)
   return q ? items.value.filter(i => fold(i.label).includes(q) || i.keywords.includes(q)) : items.value
@@ -112,6 +125,63 @@ function choose(i: number) {
   item.run()
   v.focus()
   announce.value = t('editor.inserted', { what: item.label })
+}
+
+// ---- review of a suggestion (block-editor 04). The diff plugin only marks the changes in the document; the decisions
+// are kept here (its own reject cannot undo a pure deletion), and when every change is decided the accepted ones are
+// applied to the original document in one transaction.
+interface Change { fromA: number, toA: number, fromB: number, toB: number, removed: string, added: string, decision: 'accept' | 'reject' | null }
+const review = reactive({ active: false, original: '', changes: [] as Change[] })
+let newDoc: PmNode | null = null
+const left = computed(() => review.changes.filter(c => !c.decision).length)
+function startReview(markdown: string) {
+  const v = view()
+  if (!editor || !v) return
+  review.original = editor.action(getMarkdown())
+  newDoc = editor.action(ctx => ctx.get(parserCtx)(markdown)) as PmNode
+  const ignoreAttrs = editor.action(ctx => ctx.get(diffConfig.key)).ignoreAttrs
+  review.changes = computeDocDiff(v.state.doc, newDoc, { ignoreAttrs }).map(c => ({
+    fromA: c.fromA, toA: c.toA, fromB: c.fromB, toB: c.toB, decision: null,
+    removed: v.state.doc.textBetween(c.fromA, c.toA, ' ', ' ').trim(), added: newDoc!.textBetween(c.fromB, c.toB, ' ', ' ').trim(),
+  }))
+  if (!review.changes.length) { emit('reviewed', null); return }
+  review.active = true
+  cmd(startDiffReviewFromDocCmd.key, newDoc)
+  announce.value = t('editor.reviewStart', { n: review.changes.length })
+}
+function decide(i: number, decision: 'accept' | 'reject') {
+  review.changes[i]!.decision = decision
+  announce.value = `${decision === 'accept' ? t('editor.changeAccepted') : t('editor.changeRejected')} ${t('editor.reviewLeft', { n: left.value }, left.value)}`
+  if (!left.value) finishReview()
+}
+function decideAll(decision: 'accept' | 'reject') {
+  for (const c of review.changes) c.decision ??= decision
+  finishReview()
+}
+function stopMarking() {
+  cmd(clearDiffReviewCmd.key)
+  review.active = false
+}
+function finishReview() {
+  stopMarking()
+  const v = view()!
+  let tr = v.state.tr
+  for (const c of [...review.changes].reverse()) {
+    if (c.decision === 'accept') tr = tr.replace(c.fromA, c.toA, newDoc!.slice(c.fromB, c.toB))
+  }
+  if (tr.docChanged) v.dispatch(tr)
+  review.changes = []
+  // The decision saves it (accept or reject), not the ordinary save on leaving the editor.
+  baseline = editor!.action(getMarkdown())
+  dirty = false
+  const md = clean(baseline)
+  announce.value = t('editor.reviewDone')
+  emit('reviewed', md === clean(review.original) ? null : (md.trim() ? md : null))
+}
+function postpone() {
+  stopMarking()
+  review.changes = []
+  emit('reviewCancelled')
 }
 
 // ---- blocks
@@ -247,6 +317,8 @@ onMounted(async () => {
     .use(listener)
     .use(clipboard)
     .use(block)
+    .use(diff)
+    .use(diffComponent)
     .create()
   baseline = editor.action(getMarkdown())
   ready.value = true
@@ -261,7 +333,7 @@ function onFocusOut(ev: FocusEvent) {
   slash.open = false
   commit()
 }
-defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
+defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, startReview, reviewing: () => review.active })
 </script>
 
 <template>
@@ -281,9 +353,10 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
         <AppIcon name="more" :size="16" />
       </button>
       <BlockMenu
-        v-if="menuOpen" :id="`${uid}-blockmenu`" :can-up="blockPos.canUp" :can-down="blockPos.canDown" :items="items.filter(i => i.id !== 'shortcuts' && i.id !== 'divider' && i.id !== 'table')"
+        v-if="menuOpen" :id="`${uid}-blockmenu`" :can-up="blockPos.canUp" :can-down="blockPos.canDown" :items="items.filter(i => i.id !== 'shortcuts' && i.id !== 'divider' && i.id !== 'table' && i.id !== 'agent')"
         @up="fromMenu(up)" @down="fromMenu(down)" @duplicate="fromMenu(() => act(duplicateBlock, t('editor.duplicated')))"
         @remove="fromMenu(() => act(deleteBlock, t('editor.removed')))" @turn="item => fromMenu(item.run)" @close="menuOpen = false; blockBtn?.focus()"
+        @ask="fromMenu(() => ask(blockText()))" :ask-agent="!!props.askAgent && !!props.agents"
       />
     </div>
 
@@ -302,6 +375,27 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
     </ul>
     <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
+    <section v-if="review.active" class="mt-3 border-t border-[var(--line)] pt-3 flex flex-col gap-2" :aria-label="t('editor.reviewTitle')">
+      <h4 class="text-sm font-semibold">{{ t('editor.reviewTitle') }} <span class="font-normal muted num">({{ t('editor.reviewLeft', { n: left }, left) }})</span></h4>
+      <ol class="flex flex-col gap-2 text-sm">
+        <li v-for="(c, i) in review.changes" :key="`${i}-${c.removed}-${c.added}`" class="flex flex-wrap items-center gap-2 rounded-field border border-base-300 p-2">
+          <span class="flex-1 min-w-48">
+            <span v-if="c.removed" class="block"><span class="font-semibold">{{ t('editor.removedText') }}</span> <del class="be-del">{{ c.removed }}</del></span>
+            <span v-if="c.added" class="block"><span class="font-semibold">{{ t('editor.addedText') }}</span> <ins class="be-ins">{{ c.added }}</ins></span>
+          </span>
+          <span v-if="c.decision" class="badge badge-sm" :class="c.decision === 'accept' ? 'badge-success' : ''">{{ c.decision === 'accept' ? t('editor.accepted') : t('editor.rejected') }}</span>
+          <button type="button" class="btn btn-xs" :class="{ 'btn-primary': c.decision !== 'accept' }" :aria-pressed="c.decision === 'accept'" :aria-label="t('editor.acceptN', { n: i + 1 })" @click="decide(i, 'accept')">{{ t('editor.accept') }}</button>
+          <button type="button" class="btn btn-xs" :aria-pressed="c.decision === 'reject'" :aria-label="t('editor.rejectN', { n: i + 1 })" @click="decide(i, 'reject')">{{ t('editor.reject') }}</button>
+        </li>
+      </ol>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-primary" @click="decideAll('accept')">{{ left < review.changes.length ? t('editor.acceptRest') : t('editor.acceptAll') }}</button>
+        <button type="button" class="btn btn-sm" @click="decideAll('reject')">{{ left < review.changes.length ? t('editor.rejectRest') : t('editor.rejectAll') }}</button>
+        <button type="button" class="btn btn-sm btn-ghost" @click="postpone">{{ t('editor.postpone') }}</button>
+      </div>
+    </section>
+
+    <Teleport to="body">
     <dialog ref="linkDialog" class="modal" :aria-label="t('editor.link')">
       <form class="modal-box flex flex-col gap-3" @submit.prevent="applyLink">
         <h2 class="section-title">{{ t('editor.link') }}</h2>
@@ -312,7 +406,9 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
         </div>
       </form>
     </dialog>
+    </Teleport>
 
+    <Teleport to="body">
     <dialog ref="helpDialog" class="modal" :aria-label="t('editor.shortcuts')" @close="view()?.focus()">
       <div class="modal-box flex flex-col gap-3">
         <h2 class="section-title">{{ t('editor.shortcuts') }}</h2>
@@ -324,6 +420,7 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
         <div class="modal-action"><form method="dialog"><button class="btn btn-sm">{{ t('common.close') }}</button></form></div>
       </div>
     </dialog>
+    </Teleport>
   </div>
 </template>
 
@@ -345,4 +442,9 @@ defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty })
   content: '✓'; font-size: .8em; line-height: 1.1em; text-align: center; background: var(--color-base-content); color: var(--color-base-100);
 }
 .be-doc li[data-item-type="task"][data-checked="true"] > p { text-decoration: line-through; opacity: .75 }
+/* Suggested changes: struck through or underlined, not only coloured. */
+.be-wrap .milkdown-diff-removed, .be-wrap .milkdown-diff-removed-block, .be-del { text-decoration: line-through; background: color-mix(in oklab, var(--color-error) 18%, transparent) }
+.be-wrap .milkdown-diff-added, .be-ins { text-decoration: underline; background: color-mix(in oklab, var(--color-success) 18%, transparent) }
+/* Decisions are taken in the list under the editor (keyboard and screen readers); the inline buttons are not used. */
+.be-wrap .milkdown-diff-controls { display: none }
 </style>

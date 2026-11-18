@@ -253,6 +253,13 @@
       "when": 1794994142542,
       "tag": "0035_description_format",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794999629607,
+      "tag": "0036_description_suggestions",
+      "breakpoints": true
     }
   ]
 }

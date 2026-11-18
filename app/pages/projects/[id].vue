@@ -120,6 +120,13 @@ const detailsOf = (p: NonNullable<typeof project.value>): Details => ({
 const detailsBase = ref<{ fields: string, version: number } | null>(null)
 /** Remounts the description editor whenever the form is copied again from the server. */
 const editorSeq = ref(0)
+const editorRef = ref<{ startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void } | null>(null)
+const agentPanel = ref<{ open: (quote: string | null) => void, decide: (markdown: string | null) => void, postponed: () => void, agents: number } | null>(null)
+/** A suggestion was decided on the server: the form follows the server again. */
+async function afterAgent() {
+  detailsBase.value = null
+  await refresh()
+}
 watch(project, (p) => {
   if (!p) return
   const server = JSON.stringify(detailsOf(p))
@@ -374,7 +381,17 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <fieldset class="card-body grid sm:grid-cols-2 gap-4 min-w-0" :disabled="savingDetails" :aria-busy="savingDetails">
           <label class="form-control sm:col-span-2"><span class="label">{{ t('common.name') }}</span><input v-model="details.name" required class="input input-sm w-full"></label>
           <div class="form-control sm:col-span-2 min-w-0"><span class="label" aria-hidden="true">{{ t('common.description') }}</span>
-            <ClientOnly><LazyBlockEditor :key="editorSeq" :source="details.description || null" :format="details.description === (project.description ?? '') ? project.descriptionFormat : 'markdown'" :label="t('common.description')" @change="md => (details.description = md ?? '')" @commit="() => {}" /></ClientOnly>
+            <ClientOnly>
+              <DescriptionAgent
+                ref="agentPanel" :resource="{ type: 'project', id: project.id }" :label="project.name" :version="detailsBase?.version ?? project.version"
+                :open-requests="project.openRequests" :open-suggestions="project.openSuggestions" :editor="editorRef" @changed="afterAgent"
+              />
+              <LazyBlockEditor
+                ref="editorRef" :key="editorSeq" :source="details.description || null" :format="details.description === (project.description ?? '') ? project.descriptionFormat : 'markdown'" :label="t('common.description')"
+                ask-agent :agents="agentPanel?.agents ?? 0" @change="md => (details.description = md ?? '')" @commit="() => {}"
+                @ask="q => agentPanel?.open(q)" @reviewed="md => agentPanel?.decide(md)" @review-cancelled="agentPanel?.postponed()"
+              />
+            </ClientOnly>
           </div>
           <label class="form-control"><span class="label">{{ t('common.status') }}</span>
             <select v-model="details.status" class="select select-sm w-full"><option v-for="s in ['draft', 'active', 'on_hold', 'completed', 'archived']" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option></select>

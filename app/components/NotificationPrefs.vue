@@ -21,7 +21,7 @@ const TOPICS: Record<string, string[]> = {
   work: ['task_assigned', 'due_soon', 'long_session', 'goal_to_close', 'goal_closed'],
   clients: ['next_step', 'next_step_overdue', 'client_comment', 'client_request', 'client_request_reply', 'client_files', 'version_approved', 'version_changes_requested'],
   project: ['update_published', 'version_published', 'request_reply'],
-  agents: ['proposal_received', 'proposal_resolved', 'agent_message'],
+  agents: ['proposal_received', 'proposal_resolved', 'agent_message', 'description_suggestion'],
   calendar: ['calendar_reauth', 'calendar_rejected_move'],
 }
 const groups = computed(() => {

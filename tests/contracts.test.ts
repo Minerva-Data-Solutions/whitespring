@@ -40,6 +40,7 @@ import { completePasswordReset, createResetLink, peekPasswordReset } from '../se
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
+import { acceptSuggestion, getSuggestion, listSuggestions, rejectSuggestion, requestDescription, suggestDescription } from '../server/services/description-suggestions'
 import { clientUpdateDraft } from '../server/services/assist/client-update-draft'
 import { nextTask } from '../server/services/assist/next-task'
 import { planWeek } from '../server/services/assist/plan-week'
@@ -342,6 +343,14 @@ beforeAll(async () => {
   r('getThread', await getThread(admin, th.id))
   r('listThreads', await listThreads(admin))
   r('myAttention', await attention(admin))
+  // Descriptions with an agent (block-editor 04)
+  r('requestDescription', await requestDescription(admin, { resource: { type: 'task', id: task.id }, agentId: bot.userId, instruction: 'Ordena-ho', quote: 'Build' }))
+  const sug = r('suggestDescription', await suggestDescription(bot, { resource: { type: 'task', id: task.id }, body: '- [ ] Pas', baseVersion: (await getTask(admin, task.id)).version, note: 'Nota' })) as { id: string }
+  r('listDescriptionSuggestions', await listSuggestions(admin, { resourceType: 'task', resourceId: task.id }))
+  r('getDescriptionSuggestion', await getSuggestion(admin, sug.id))
+  r('acceptDescriptionSuggestion', await acceptSuggestion(admin, sug.id, { description: '- [ ] Pas', version: (await getTask(admin, task.id)).version }))
+  const sug2 = await suggestDescription(bot, { resource: { type: 'project', id: project.id }, body: 'Altre', baseVersion: 1 })
+  r('rejectDescriptionSuggestion', await rejectSuggestion(admin, sug2.id, { note: 'No' }))
   r('archiveThread', await archiveThread(admin, th.id, { archived: true }))
 
   // Curated tools (agents-actius 04): with work assigned, so every list in the answers has items.

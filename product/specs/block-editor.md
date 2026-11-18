@@ -249,6 +249,38 @@ Per ordre de risc:
   - `personOnly` a `accept` i `reject`;
   - `proposals.test`, `mcp.test` i `contracts.test`;
   - el text de l'agent es tracta com a contingut.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - Dues taules (migració 0036):
+    - `description_requests`: la petició des de l'editor, que queda contestada quan arriba el suggeriment de
+      l'agent;
+    - `description_suggestions`: el suggeriment, amb `base_version`, `base_matched` i `base_description` per saber
+      si és `stale`.
+  - `POST /description-requests` respon `{ id, threadId, messageId }`. El cos del missatge és l'encàrrec i el bloc
+    citat, sense cap text afegit pel servidor.
+  - `stale` vol dir que la descripció ha canviat respecte de la que va llegir l'agent. Si la versió ja no coincidia
+    quan va arribar el suggeriment, sempre és `stale`. Un canvi en un altre camp (l'estat, per exemple) no el fa
+    `stale`.
+  - Rebutjar escriu a la conversa només si qui rebutja hi participa (normalment, qui ho va demanar). Si no, l'agent
+    veu l'estat a `GET /description-suggestions`.
+  - Les sis rutes van al grup MCP `Conversations`, el mateix que la safata, que és per defecte. `accept` i
+    `reject` són `personOnly`, i també ho és `description-requests`, perquè un agent no s'encarrega feina a si
+    mateix.
+  - `GET /tasks/{id}` i `GET /projects/{id}` porten `openSuggestions` i `openRequests`.
+  - Revisió: el connector de diferències de Milkdown (`plugin/diff` i `component/diff`) només marca els canvis a
+    l'editor (ratllat o subratllat, no només amb color). Les decisions es prenen a la llista de sota l'editor, amb
+    botons per a cada canvi i «Accepta-ho tot», «Rebutja-ho tot» i «Deixa-ho per després». Quan tots els canvis
+    estan decidits, els acceptats s'apliquen al document original en una sola transacció. El `reject` del
+    connector no pot desfer un canvi que només treu text, per això les decisions no les porta el connector.
+  - Si la revisió acaba sense cap canvi acceptat, el suggeriment es rebutja. Si n'hi ha algun, s'accepta amb el text
+    resultant. El resultat d'una revisió no el desa també el desat normal de l'editor.
+  - Les cometes es posen des del menú del bloc («Demana a un agent sobre aquest bloc»). Des del menú `/` s'envia
+    l'encàrrec sense cometes. Abans d'enviar, es desa la descripció perquè l'agent llegeixi la versió actual.
+  - Els diàlegs de l'editor van a `<body>` (`Teleport`), perquè a Detalls del projecte l'editor és dins d'un
+    `<form>`.
+  - Pendent: rebutjar sols els suggeriments oberts quan s'arxiva o s'esborra la tasca o el projecte. Ara, si la
+    tasca deixa de ser visible, el suggeriment tampoc no es veu, i caduca als 7 dies.
+  - Proves: `tests/descriptions-agents.test.ts`, `contracts.test.ts` (les sis rutes) i l'e2e de revisió amb el teclat
+    a escriptori i a 375 px.
 
 ### OR-5 — Accessibilitat
 

@@ -49,7 +49,7 @@ export const Project = z.object({
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
 export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
-  descriptionHtml: DescriptionHtml,
+  descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
   client: n(z.object({ id, name: z.string() })), legalEntity: n(z.object({ id, name: z.string() })),
   milestones: z.array(Milestone), members: z.array(z.object({ userId: uid, name: z.string() })), externalRefs: z.array(ExternalRef),
@@ -81,6 +81,8 @@ export const TaskDetail = Task.extend({
   subtasks: z.array(z.object({ id, title: z.string(), status: z.enum(TASK_STATUSES) })),
   loggedMinutes: z.number().int().meta({ description: 'Minutes in closed sessions, everyone\'s (a running session is not counted)' }),
   upcomingBlocks: z.array(z.object({ id, userId: uid, userName: z.string(), startsAt: dt, endsAt: dt })).meta({ description: 'The next 5 planned blocks for this task (not yet ended)' }),
+  openSuggestions: z.number().int().meta({ description: 'Open description suggestions from agents' }),
+  openRequests: z.number().int().meta({ description: 'Requests to an agent from the editor not answered yet' }),
 }).meta({ id: 'TaskDetail' })
 export const TaskListItem = z.object({
   id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), estimateMinutes: n(z.number().int()),
@@ -488,3 +490,13 @@ export const ClientActivity = z.object({
   archivedAt: n(dt), version: z.number().int(), canEdit: z.boolean().meta({ description: 'The caller is its author or an admin, and it is not archived' }), ...stamps,
 }).meta({ id: 'ClientActivity' })
 export const StageChange = z.object({ at: dt, from: n(ClientStage), to: n(ClientStage), reason: n(LostReason), actorName: n(z.string()) }).meta({ id: 'StageChange' })
+
+// block-editor 04: descriptions with an agent.
+export const DescriptionRequest = z.object({ id, threadId: id, messageId: id }).meta({ id: 'DescriptionRequest' })
+export const DescriptionSuggestion = z.object({
+  id, resource: z.object({ type: z.enum(['task', 'project']), id, label: z.string(), projectId: id }),
+  authorId: uid, authorName: z.string(), requestedBy: n(uid), requestedByName: n(z.string()), threadId: n(id),
+  body: z.string().meta({ description: 'The suggested description, Markdown' }), bodyHtml: n(z.string()), note: n(z.string()),
+  baseVersion: z.number().int(), stale: z.boolean().meta({ description: 'The description changed since the author read it' }),
+  status: z.enum(['open', 'accepted', 'rejected', 'replaced', 'expired']), expiresAt: dt, decidedAt: n(dt), decidedByName: n(z.string()), createdAt: dt,
+}).meta({ id: 'DescriptionSuggestion' })

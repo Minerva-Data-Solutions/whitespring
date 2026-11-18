@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The block button's menu (block-editor 03): move up or down, turn into another block, duplicate, delete. A menu of
 // buttons: ↑/↓, Home/End move between them, Esc closes and gives the focus back to the block button.
-defineProps<{ id: string, canUp: boolean, canDown: boolean, items: { id: string, label: string }[] }>()
-const emit = defineEmits<{ up: [], down: [], duplicate: [], remove: [], turn: [item: { id: string, label: string, run: () => void }], close: [] }>()
+defineProps<{ id: string, canUp: boolean, canDown: boolean, items: { id: string, label: string }[], askAgent?: boolean }>()
+const emit = defineEmits<{ up: [], down: [], duplicate: [], remove: [], turn: [item: { id: string, label: string, run: () => void }], close: [], ask: [] }>()
 const { t } = useI18n()
 const menu = ref<HTMLElement>()
 const entries = () => [...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])]
@@ -29,6 +29,7 @@ const turn = (item: { id: string, label: string }) => emit('turn', item as { id:
     <span class="px-2 pt-1 text-xs muted" aria-hidden="true">{{ t('editor.turnInto') }}</span>
     <button v-for="item in items" :key="item.id" type="button" role="menuitem" class="be-mi" :aria-label="t('editor.turnIntoItem', { what: item.label })" @click="turn(item)">{{ item.label }}</button>
     <div role="separator" class="my-1 border-t border-base-300" />
+    <button v-if="askAgent" type="button" role="menuitem" class="be-mi" @click="emit('ask')">{{ t('editor.askAgentBlock') }}</button>
     <button type="button" role="menuitem" class="be-mi" @click="emit('duplicate')">{{ t('editor.duplicate') }}</button>
     <button type="button" role="menuitem" class="be-mi text-error" @click="emit('remove')">{{ t('editor.remove') }}</button>
   </div>

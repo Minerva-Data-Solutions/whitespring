@@ -144,7 +144,7 @@ const messageColumns = {
   id: agentMessages.id, seq: agentMessages.seq, threadId: agentMessages.threadId, authorId: agentMessages.authorId, authorName: user.name, authorKind: user.kind,
   body: agentMessages.body, proposalId: agentMessages.proposalId, createdAt: agentMessages.createdAt,
 }
-async function project(actor: Actor, rows: { proposalId: string | null, body: string }[]) {
+async function project<T extends { proposalId: string | null, body: string }>(actor: Actor, rows: T[]) {
   return Promise.all(rows.map(async ({ proposalId, ...m }) => ({ ...m, bodyHtml: renderMarkdown(m.body), proposal: await proposalSummary(actor, proposalId) })))
 }
 

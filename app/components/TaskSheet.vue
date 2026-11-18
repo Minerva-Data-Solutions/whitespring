@@ -7,7 +7,7 @@ interface Sheet {
   id: string, projectId: string, projectName: string, title: string, description: string | null, descriptionFormat: 'plain' | 'markdown', status: string, priority: string,
   assigneeId: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
   subtasks: { id: string, title: string, status: string }[], loggedMinutes: number,
-  upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[]
+  upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[], openSuggestions: number, openRequests: number
 }
 const { t } = useI18n()
 const toasts = useToasts()
@@ -19,6 +19,15 @@ const task = ref<Sheet | null>(null)
 const failed = ref(false)
 const description = ref<string | null>(null)
 const loads = ref(0) // remounts the editor after a (re)load
+type EditorApi = { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void }
+type AgentPanel = { open: (quote: string | null) => void, decide: (markdown: string | null) => void, postponed: () => void, agents: number }
+const editorRef = ref<EditorApi | null>(null)
+const agentPanel = ref<AgentPanel | null>(null)
+/** After a suggestion was decided: the sheet (and the page under it) reload. */
+async function afterAgent() {
+  changed = true
+  if (task.value) await load(task.value.id)
+}
 const savedNote = ref('')
 const milestones = ref<{ id: string, title: string }[]>([])
 const goals = ref<{ id: string, title: string }[]>([])
@@ -159,7 +168,15 @@ const goalOptions = computed(() => {
           <section class="flex flex-col gap-2">
             <span class="label" aria-hidden="true">{{ t('common.description') }}</span>
             <ClientOnly>
-              <LazyBlockEditor :key="`${task.id}-${loads}`" :source="task.description" :format="task.descriptionFormat" :label="`${t('common.description')}: ${task.title}`" @change="onDescription" @commit="saveDescription" />
+              <DescriptionAgent
+                ref="agentPanel" :resource="{ type: 'task', id: task.id }" :label="task.title" :version="task.version"
+                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" @changed="afterAgent"
+              />
+              <LazyBlockEditor
+                ref="editorRef" :key="`${task.id}-${loads}`" :source="task.description" :format="task.descriptionFormat" :label="`${t('common.description')}: ${task.title}`"
+                ask-agent :agents="agentPanel?.agents ?? 0" @change="onDescription" @commit="saveDescription"
+                @ask="q => agentPanel?.open(q)" @reviewed="md => agentPanel?.decide(md)" @review-cancelled="agentPanel?.postponed()"
+              />
             </ClientOnly>
             <p class="text-meta muted">{{ t('taskSheet.descriptionHelp') }} <span role="status">{{ savedNote }}</span></p>
             <p v-if="tooLong" class="text-meta text-error" role="alert">{{ t('taskSheet.tooLong') }}</p>
