@@ -104,9 +104,17 @@ const VIEWS: View[] = [
   { name: 'editor-shortcuts', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/dreceres'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: 'Dreceres' }).waitFor() } },
   { name: 'editor-ask-agent', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/agent'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: /Demana a un agent/ }).waitFor() } },
   { name: 'editor-review', role: 'admin', path: `/tasks?task=${state.reviewTaskId}`, act: async (page) => { await sheetReady(page); await page.getByRole('button', { name: 'Revisa: Ajudant E2E' }).click(); await page.getByRole('region', { name: 'Canvis suggerits' }).waitFor() } },
+  // v0.13.0 task-board: the board on Tasks, «Mou…» open, a folded column opened, and the minimap (wide) / tabs (phone).
+  { name: 'board-tasks', role: 'admin', path: '/tasks?view=board', act: boardReady },
+  { name: 'board-move-menu', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); await page.getByRole('button', { name: /^Mou… / }).first().click(); await page.getByRole('list', { name: /^Mou «/ }).first().waitFor() } },
+  { name: 'board-open-done', role: 'admin', path: '/tasks?view=board', act: async (page) => { await boardReady(page); const open = page.getByRole('button', { name: /^Feta \d+ en 2 setmanes: desplega/ }); if (await open.count()) await open.click(); const tab = page.getByRole('tab', { name: /^Feta \d+$/ }); if (await tab.count()) await tab.click() } },
+  { name: 'board-minimap-jump', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); const go = page.getByRole('button', { name: /^Ves a En revisió/ }); if (await go.count()) await go.click(); else await page.getByRole('tab', { name: /^En revisió \d+$/ }).click() } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
 ]
 
+async function boardReady(page: Page) {
+  await page.locator('.board').waitFor()
+}
 async function sheetReady(page: Page) {
   await page.locator('dialog.task-sheet .be-doc').waitFor()
 }

@@ -103,3 +103,61 @@ test('minimap: a column button scrolls the board there and focuses it; dragging 
   await page.mouse.up()
   await expect.poll(() => board.evaluate(el => el.scrollLeft)).toBe(0)
 })
+
+async function expectVisibleFocus(page: Page) {
+  const shown = await page.evaluate(() => {
+    const st = getComputedStyle(document.activeElement as HTMLElement)
+    return (st.outlineStyle !== 'none' && Number.parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none'
+  })
+  expect(shown, 'focused element has a visible focus indicator').toBe(true)
+}
+async function tabTo(page: Page, match: (el: { text: string, id: string }) => boolean, max = 80) {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab')
+    const f = await page.evaluate(() => ({ text: (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '').trim().replace(/\s+/g, ' '), id: document.activeElement?.id ?? '' }))
+    if (match(f)) return
+  }
+  throw new Error('focus target not reached with Tab')
+}
+
+// task-board OR-5: the whole walk with the keyboard only — move with «Mou…», reach the column (minimap on a wide
+// screen, the card's new tab on a phone), open the task sheet and close it, with visible focus.
+test('board, keyboard only: move a card, reach its column, open and close the task', async ({ page }) => {
+  const title = `Moure ${test.info().project.name}`
+  const mobile = test.info().project.name.endsWith('-mobile')
+  await open(page, `/tasks?view=board`)
+  await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
+  await page.getByRole('searchbox').fill(title)
+  await page.getByRole('searchbox').focus()
+  if (mobile) {
+    // A phone shows one status: walk the tabs with the arrows until the card's column is in view.
+    await tabTo(page, f => f.id.startsWith('board-tab-'))
+    for (let i = 0; i < 7 && !(await page.getByRole('link', { name: title, exact: true }).count()); i++) await page.keyboard.press('ArrowRight')
+  }
+  await tabTo(page, f => f.text === `Mou… ${title}`)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await tabTo(page, f => f.text === 'Bloquejada', 8)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[role="status"]').filter({ hasText: new RegExp(`${title}: de .+ a Bloquejada\\.`) })).toBeAttached()
+  const card = page.locator('article', { has: page.getByRole('link', { name: title, exact: true }) })
+  await expect(card).toBeFocused()
+
+  if (!mobile) {
+    // The minimap's «Ves a…» button for the column, then into the column.
+    await tabTo(page, f => /^Ves a Bloquejada \d+:/.test(f.text))
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#board-col-blocked')).toBeFocused()
+  }
+  await tabTo(page, f => f.text === title)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  const sheet = page.locator('dialog.task-sheet')
+  await expect(sheet).toHaveJSProperty('open', true)
+  await expect(page.locator('#task-sheet-heading')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveJSProperty('open', false)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).toBe(title)
+})
