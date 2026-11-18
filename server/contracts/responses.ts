@@ -76,7 +76,12 @@ export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
   assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
-export const TaskDetail = Task.extend({ projectName: z.string(), descriptionHtml: DescriptionHtml }).meta({ id: 'TaskDetail' })
+export const TaskDetail = Task.extend({
+  projectName: z.string(), descriptionHtml: DescriptionHtml,
+  subtasks: z.array(z.object({ id, title: z.string(), status: z.enum(TASK_STATUSES) })),
+  loggedMinutes: z.number().int().meta({ description: 'Minutes in closed sessions, everyone\'s (a running session is not counted)' }),
+  upcomingBlocks: z.array(z.object({ id, userId: uid, userName: z.string(), startsAt: dt, endsAt: dt })).meta({ description: 'The next 5 planned blocks for this task (not yet ended)' }),
+}).meta({ id: 'TaskDetail' })
 export const TaskListItem = z.object({
   id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), estimateMinutes: n(z.number().int()),
   assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(), milestoneId: n(id), parentId: n(id), version: z.number().int(),

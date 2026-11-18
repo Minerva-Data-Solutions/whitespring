@@ -43,3 +43,10 @@ export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
 
 /** What was typed («4800,50») as the API's decimal string («4800.50»). Text only: no number is ever built. */
 export const toApiAmount = (typed: string) => typed.trim().replace(',', '.')
+
+/** Minutes → "1 h 50 min", "45 min", "2 h". */
+export function formatMinutes(total: number) {
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`
+}

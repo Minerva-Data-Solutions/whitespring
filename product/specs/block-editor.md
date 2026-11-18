@@ -159,6 +159,23 @@ Per ordre de risc:
   - sense estimació no surt cap percentatge;
   - focus i Esc;
   - mòbil a 375 px.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - `openSuggestions` no surt fins a l'OR-4, que és quan existeixen els suggeriments; és un canvi additiu.
+  - La fitxa és un `<dialog>` modal nadiu (la pàgina de sota queda inert), muntat al layout, i `useTaskSheet()` llegeix
+    i escriu `?task`. Tancar-la torna enrere si s'havia obert des de la mateixa pàgina; si no, treu el paràmetre.
+    Quan es tanca després d'un canvi, les dades de la pàgina es tornen a carregar (`refreshNuxtData`).
+  - Les fites surten de `GET /projects/{id}` i els objectius de `GET /goals?state=open`. El servidor valida el vincle
+    (`goal_link_forbidden`).
+  - La descripció, de moment en un quadre de text, es desa en sortir del camp o amb Ctrl/⌘+S. Esc també la desa abans
+    de tancar.
+  - Punts d'entrada:
+    - el títol de la tasca és un enllaç a Tasques, a la llista i al tauler del projecte, i a Avui (blocs, a continuació,
+      venciments i bloquejades);
+    - «Obre la tasca» al diàleg d'un bloc de Planificació;
+    - la paleta;
+    - l'avís «tasca assignada» (els avisos nous enllacen amb `?task=`).
+  - Prova e2e `keyboard-task-sheet` a escriptori i a 375 px.
+  - Els enllaços dels títols i dels projectes a Avui, Tasques i al projecte són d'almenys 24 px d'alt (`target-size`).
 
 ### OR-3 — Editor de blocs
 

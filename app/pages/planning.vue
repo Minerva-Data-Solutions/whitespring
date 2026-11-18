@@ -2,6 +2,7 @@
 interface Block { id: string, userId: string, taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: string, endsAt: string, note: string | null, version: number, hasOverlap?: boolean }
 
 const { t, locale } = useI18n()
+const { sheetLink } = useTaskSheet()
 useHead({ title: t('planning.title') })
 const tz = useTz()
 const me = useMe()
@@ -345,6 +346,7 @@ async function remove() {
       <form class="modal-box flex flex-col gap-4" @submit.prevent="submitForm">
         <h2 class="section-title">{{ form.id ? t('planning.editBlock') : t('planning.newBlock') }}</h2>
         <label class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
+        <NuxtLink v-if="form.id && form.originalTaskId && placed.find(b => b.id === form.id)?.taskTitle" :to="sheetLink(form.originalTaskId)" class="link link-hover text-sm w-fit inline-flex items-center min-h-6" @click="dialog?.close()">{{ t('taskSheet.open') }}</NuxtLink>
         <div class="grid grid-cols-3 gap-3">
           <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>

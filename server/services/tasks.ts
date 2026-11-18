@@ -1,8 +1,8 @@
 import { notifyTaskAssigned } from './notifications'
 import { queuePublishForTask } from './calendar-sync/publish'
-import { and, asc, eq, ilike, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, ilike, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { projects, tasks, user, workAreas } from '../database/schema'
+import { plannedBlocks, projects, tasks, timeEntries, user, workAreas } from '../database/schema'
 import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
@@ -55,10 +55,26 @@ export async function listTasks(actor: Actor, f: TaskFilter = {}) {
     .limit(f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? 500, 1000))
 }
 
-export async function getTask(actor: Actor, id: string) {
-  const t = await requireVisibleTask(actor, id)
-  const [p] = await getDb().select({ name: projects.name }).from(projects).where(eq(projects.id, t.projectId))
-  return { ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat) }
+/**
+ * The task sheet (block-editor 05): the task, its description as HTML, its subtasks, the minutes logged in closed
+ * sessions (everyone's: whoever sees the task sees its time, as in the project summary) and the next planned blocks.
+ * Without an estimate no share is computed here or in the UI.
+ */
+export async function getTask(actor: Actor, id: string, now = new Date()) {
+  const db = getDb()
+  const t = await requireVisibleTask(actor, id, db)
+  const [[p], subtasks, [logged], upcomingBlocks] = await Promise.all([
+    db.select({ name: projects.name }).from(projects).where(eq(projects.id, t.projectId)),
+    db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(eq(tasks.parentId, id)).orderBy(asc(tasks.createdAt)),
+    db.select({ seconds: sql<string | null>`sum(${timeEntries.durationSeconds})` }).from(timeEntries).where(and(eq(timeEntries.taskId, id), isNotNull(timeEntries.endedAt))),
+    db.select({ id: plannedBlocks.id, userId: plannedBlocks.userId, userName: user.name, startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt })
+      .from(plannedBlocks).innerJoin(user, eq(user.id, plannedBlocks.userId))
+      .where(and(eq(plannedBlocks.taskId, id), gt(plannedBlocks.endsAt, now))).orderBy(asc(plannedBlocks.startsAt)).limit(5),
+  ])
+  return {
+    ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat),
+    subtasks, loggedMinutes: Math.floor(Number(logged?.seconds ?? 0) / 60), upcomingBlocks,
+  }
 }
 
 export interface TaskInput {

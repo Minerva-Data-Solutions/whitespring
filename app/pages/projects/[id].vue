@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { sheetLink } = useTaskSheet()
 const route = useRoute()
 const toasts = useToasts()
 const me = useMe()
@@ -256,7 +257,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
             <template v-for="task in visibleTasks" :key="task.id">
               <tr class="max-md:border-b-0!">
                 <td class="pr-0"><StartButton :task-id="task.id" :label="task.title" /></td>
-                <td class="md:min-w-56 font-semibold" :class="{ 'line-through muted font-normal': task.status === 'done' || task.status === 'cancelled' }">{{ task.title }}</td>
+                <td class="md:min-w-56 font-semibold" :class="{ 'line-through muted font-normal': task.status === 'done' || task.status === 'cancelled' }"><NuxtLink :to="sheetLink(task.id)" class="link link-hover inline-flex items-center min-h-6">{{ task.title }}</NuxtLink></td>
                 <td><StatusSelect :status="task.status" :label="task.title" :change="status => setStatus(task, status)" /></td>
                 <td class="max-md:hidden"><TaskFields class="w-40" :task="task" :users="users ?? []" :who="who" :patch="fields => patchTask(task, fields)" /></td>
                 <td class="max-md:hidden"><TaskFields class="w-40" :task="task" due :patch="fields => patchTask(task, fields)" /></td>
@@ -283,7 +284,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <h2 class="flex justify-between items-center"><span class="badge badge-sm status-pill" :class="`status-${s}`">{{ t(`tasks.status.${s}`) }}</span><span class="muted text-sm num">{{ visibleTasks.filter(x => x.status === s).length }}</span></h2>
           <ul class="flex flex-col gap-2">
             <li v-for="task in visibleTasks.filter(x => x.status === s)" :key="task.id" class="rounded-field border border-[var(--field-line)] bg-base-100 p-3 text-sm flex flex-col gap-2">
-              <div class="font-semibold">{{ task.title }}</div>
+              <NuxtLink :to="sheetLink(task.id)" class="font-semibold link link-hover inline-flex items-center min-h-6">{{ task.title }}</NuxtLink>
               <div v-if="task.assigneeName || task.dueDate" class="muted text-meta flex flex-wrap gap-x-2">{{ task.assigneeName }}<DueDate v-if="task.dueDate" :date="task.dueDate" :closed="s === 'done' || s === 'cancelled'" /></div>
               <div class="flex items-center gap-1">
                 <StartButton :task-id="task.id" :label="task.title" /><PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />

@@ -681,6 +681,24 @@
     "convertedLabel": "Convertit en tasca",
     "goalShared": "És un objectiu d'empresa: l'equip veurà el títol d'aquest element i si està fet, dins de l'objectiu."
   },
+  "taskSheet": {
+    "close": "Tanca la tasca",
+    "loading": "Carregant la tasca…",
+    "fields": "Camps de la tasca",
+    "title": "Títol",
+    "goal": "Objectiu",
+    "currentGoal": "Objectiu actual",
+    "descriptionHelp": "Markdown. Es desa en sortir del camp o amb Ctrl+S (⌘S).",
+    "time": "Temps",
+    "logged": "{logged} registrades",
+    "loggedOf": "{logged} registrades de {estimate} estimades",
+    "noEstimate": "Sense estimació: no es pot calcular quina part s'ha fet.",
+    "blocks": "Propers blocs",
+    "noBlocks": "Cap bloc planificat.",
+    "subtasks": "Subtasques",
+    "noSubtasks": "Cap subtasca.",
+    "open": "Obre la tasca"
+  },
   "goals": {
     "title": "Objectius",
     "subtitle": "Objectius de la setmana o del mes: de l'empresa o teus.",

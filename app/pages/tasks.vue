@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { sheetLink } = useTaskSheet()
 useHead({ title: t('tasks.title') })
 const me = useMe()
 const toasts = useToasts()
@@ -50,9 +51,9 @@ async function setStatus(task: { id: string, version: number }, value: string) {
           <tr v-for="task in data" :key="task.id">
             <td class="pr-0"><StartButton :task-id="task.id" :label="task.title" /></td>
             <td class="md:min-w-56">
-              <div class="font-semibold">{{ task.title }}</div>
+              <NuxtLink :to="sheetLink(task.id)" class="font-semibold link link-hover inline-flex items-center min-h-6">{{ task.title }}</NuxtLink>
               <div class="muted text-meta flex flex-wrap gap-x-2">
-                <NuxtLink :to="`/projects/${task.projectId}`" class="link link-hover">{{ task.projectName }}</NuxtLink>
+                <NuxtLink :to="`/projects/${task.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ task.projectName }}</NuxtLink>
                 <!-- Narrow screens: due date and assignee move under the title, the row actions under the status. -->
                 <DueDate v-if="task.dueDate" class="md:hidden" :date="task.dueDate" :closed="task.status === 'done' || task.status === 'cancelled'" />
                 <span v-if="task.assigneeName" class="md:hidden">{{ task.assigneeName }}</span>

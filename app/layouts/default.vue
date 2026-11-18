@@ -201,6 +201,7 @@ async function signOut() {
     <ToastStack />
     <CommandPalette />
     <PlanTaskDialog />
+    <TaskSheet />
     <ConfirmDialog />
     <KeyboardShortcuts />
   </div>

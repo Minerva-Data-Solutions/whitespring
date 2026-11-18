@@ -1,0 +1,191 @@
+<script setup lang="ts">
+// The task sheet (block-editor 05): a side panel (full screen on a phone) over the page you are on, opened by
+// `?task=<id>`. Fields save as they change, with `version`; subtasks, logged time and the next planned blocks come
+// computed from the API. Esc, the close button and the browser's «back» close it, and the focus goes back to the link
+// that opened it.
+interface Sheet {
+  id: string, projectId: string, projectName: string, title: string, description: string | null, status: string, priority: string,
+  assigneeId: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
+  subtasks: { id: string, title: string, status: string }[], loggedMinutes: number,
+  upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[]
+}
+const { t } = useI18n()
+const toasts = useToasts()
+const timer = useTimer()
+const { when } = useFormat()
+const { taskId, sheetLink, close } = useTaskSheet()
+const dialog = ref<HTMLDialogElement>()
+const task = ref<Sheet | null>(null)
+const failed = ref(false)
+const description = ref('')
+const savedNote = ref('')
+const milestones = ref<{ id: string, title: string }[]>([])
+const goals = ref<{ id: string, title: string }[]>([])
+const { data: users } = useLazyFetch<{ id: string, name: string, kind?: string }[]>('/api/v1/users', { query: { kind: 'all' }, default: () => [] })
+const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
+let opener: HTMLElement | null = null
+let changed = false
+
+async function load(id: string) {
+  failed.value = false
+  try {
+    const s = await $fetch<Sheet>(`/api/v1/tasks/${id}` as string)
+    if (taskId.value !== id) return // another task was opened meanwhile
+    task.value = s
+    description.value = s.description ?? ''
+    savedNote.value = ''
+    const [p, g] = await Promise.all([
+      $fetch<{ milestones: { id: string, title: string }[] }>(`/api/v1/projects/${s.projectId}` as string).catch(() => ({ milestones: [] })),
+      $fetch<{ id: string, title: string, state: string }[]>('/api/v1/goals', { query: { state: 'open' } }).catch(() => []),
+    ])
+    milestones.value = p.milestones
+    goals.value = g
+  }
+  catch { failed.value = true }
+}
+
+async function follow(id: string | null, before: string | null) {
+  if (id) {
+    if (!before) opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    task.value = null
+    await nextTick()
+    if (!dialog.value?.open) dialog.value?.showModal()
+    await load(id)
+    await nextTick()
+    document.getElementById('task-sheet-heading')?.focus()
+    return
+  }
+  dialog.value?.close()
+  task.value = null
+  if (changed) { changed = false; await refreshNuxtData() }
+  if (opener?.isConnected) opener.focus()
+  opener = null
+}
+watch(taskId, follow)
+// Opened from a shared link or a notification: the dialog exists only once mounted.
+onMounted(() => { if (taskId.value) follow(taskId.value, null) })
+
+/** One field at a time, with `version`; on refusal, the sheet reloads to show what the server has. */
+async function patch(fields: Record<string, unknown>) {
+  const s = task.value
+  if (!s) return
+  try {
+    const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, ...fields } })
+    Object.assign(s, r)
+    changed = true
+    if (typeof fields.status === 'string') await timer.afterStatusChange(s.id, fields.status)
+    return true
+  }
+  catch (e) {
+    toasts.error(e)
+    await load(s.id)
+    return false
+  }
+}
+const nul = (v: string) => (v === '' ? null : v)
+function onField(name: 'title' | 'priority' | 'assigneeId' | 'dueDate' | 'milestoneId' | 'goalId' | 'estimateMinutes', ev: Event) {
+  const v = (ev.target as HTMLInputElement | HTMLSelectElement).value
+  if (name === 'title') { if (v.trim() && v !== task.value?.title) patch({ title: v.trim() }); return }
+  if (name === 'estimateMinutes') { patch({ estimateMinutes: v === '' ? null : Math.max(0, Math.round(Number(v))) }); return }
+  patch({ [name]: name === 'priority' ? v : nul(v) })
+}
+async function saveDescription() {
+  if (!task.value || description.value === (task.value.description ?? '')) return
+  if (await patch({ description: description.value.trim() ? description.value : null })) savedNote.value = t('common.saved')
+}
+function onDescriptionKey(ev: KeyboardEvent) {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveDescription() }
+}
+async function onCancel(ev: Event) {
+  ev.preventDefault() // the route closes the dialog
+  await saveDescription()
+  close()
+}
+const closed = (s: string) => s === 'done' || s === 'cancelled'
+const goalOptions = computed(() => {
+  const s = task.value
+  return s?.goalId && !goals.value.some(g => g.id === s.goalId) ? [...goals.value, { id: s.goalId, title: t('taskSheet.currentGoal') }] : goals.value
+})
+</script>
+
+<template>
+  <dialog
+    ref="dialog" class="task-sheet bg-base-100 text-base-content p-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none sm:w-[36rem] sm:border-l sm:border-base-300 shadow-xl backdrop:bg-black/40"
+    aria-labelledby="task-sheet-heading" @cancel="onCancel"
+  >
+    <div class="flex flex-col h-full">
+      <header class="flex items-center gap-2 px-4 sm:px-6 py-3 border-b border-[var(--line)]">
+        <NuxtLink v-if="task" :to="`/projects/${task.projectId}`" class="link link-hover text-sm muted truncate inline-flex items-center min-h-6">{{ task.projectName }}</NuxtLink>
+        <span v-else class="text-sm muted">{{ t('common.task') }}</span>
+        <div class="ml-auto flex items-center gap-1">
+          <template v-if="task">
+            <StartButton :task-id="task.id" :label="task.title" />
+            <PlanButton :task-id="task.id" :label="task.title" :assignee-id="task.assigneeId" />
+          </template>
+          <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('taskSheet.close')" :title="t('taskSheet.close')" @click="onCancel"><AppIcon name="close" :size="18" /></button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-6">
+        <LoadError v-if="failed" @retry="taskId && load(taskId)" />
+        <p v-else-if="!task" class="muted text-sm" role="status">{{ t('taskSheet.loading') }}</p>
+        <template v-else>
+          <h2 id="task-sheet-heading" tabindex="-1" class="text-xl font-semibold outline-none focus-visible:outline-2" :class="{ 'line-through muted': closed(task.status) }">{{ task.title }}</h2>
+
+          <section class="grid gap-4 sm:grid-cols-2" :aria-label="t('taskSheet.fields')">
+            <label class="form-control sm:col-span-2"><span class="label">{{ t('taskSheet.title') }}</span><input :value="task.title" required maxlength="300" class="input input-sm w-full" @change="onField('title', $event)"></label>
+            <div class="form-control"><span class="label" aria-hidden="true">{{ t('common.status') }}</span><StatusSelect :status="task.status" :label="task.title" :change="status => patch({ status })" /></div>
+            <label class="form-control"><span class="label">{{ t('tasks.priority') }}</span>
+              <select :value="task.priority" class="select select-sm w-full" @change="onField('priority', $event)"><option v-for="p in ['low', 'normal', 'high', 'urgent']" :key="p" :value="p">{{ t(`tasks.priorities.${p}`) }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('tasks.assignee') }}</span>
+              <select :value="task.assigneeId ?? ''" class="select select-sm w-full" @change="onField('assigneeId', $event)"><option value="">{{ t('tasks.unassigned') }}</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('tasks.estimate') }}</span><input :value="task.estimateMinutes ?? ''" type="number" min="0" max="100000" step="15" class="input input-sm w-full" @change="onField('estimateMinutes', $event)"></label>
+            <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input :value="task.dueDate ?? ''" type="date" class="input input-sm w-full" @change="onField('dueDate', $event)"></label>
+            <label class="form-control"><span class="label">{{ t('tasks.milestone') }}</span>
+              <select :value="task.milestoneId ?? ''" class="select select-sm w-full" @change="onField('milestoneId', $event)"><option value="">—</option><option v-for="m in milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
+            </label>
+            <label class="form-control sm:col-span-2"><span class="label">{{ t('taskSheet.goal') }}</span>
+              <select :value="task.goalId ?? ''" class="select select-sm w-full" @change="onField('goalId', $event)"><option value="">—</option><option v-for="g in goalOptions" :key="g.id" :value="g.id">{{ g.title }}</option></select>
+            </label>
+          </section>
+
+          <section class="flex flex-col gap-2">
+            <label class="form-control"><span class="label">{{ t('common.description') }}</span>
+              <textarea v-model="description" rows="8" maxlength="20000" class="textarea textarea-sm w-full" aria-describedby="task-sheet-desc-help" @blur="saveDescription" @keydown="onDescriptionKey" @input="savedNote = ''" />
+            </label>
+            <p id="task-sheet-desc-help" class="text-meta muted">{{ t('taskSheet.descriptionHelp') }} <span role="status">{{ savedNote }}</span></p>
+          </section>
+
+          <section class="flex flex-col gap-2" aria-labelledby="task-sheet-time">
+            <h3 id="task-sheet-time" class="section-title">{{ t('taskSheet.time') }}</h3>
+            <p class="text-sm num">
+              {{ task.estimateMinutes ? t('taskSheet.loggedOf', { logged: formatMinutes(task.loggedMinutes), estimate: formatMinutes(task.estimateMinutes) }) : t('taskSheet.logged', { logged: formatMinutes(task.loggedMinutes) }) }}
+            </p>
+            <p v-if="!task.estimateMinutes" class="text-meta muted">{{ t('taskSheet.noEstimate') }}</p>
+          </section>
+
+          <section class="flex flex-col gap-2" aria-labelledby="task-sheet-blocks">
+            <h3 id="task-sheet-blocks" class="section-title">{{ t('taskSheet.blocks') }}</h3>
+            <p v-if="!task.upcomingBlocks.length" class="text-sm muted">{{ t('taskSheet.noBlocks') }}</p>
+            <ul v-else class="rows text-sm">
+              <li v-for="b in task.upcomingBlocks" :key="b.id" class="flex flex-wrap gap-x-2"><span class="num">{{ when(b.startsAt) }}–{{ when(b.endsAt).split(', ').pop() }}</span><span class="muted">{{ b.userName }}</span></li>
+            </ul>
+          </section>
+
+          <section class="flex flex-col gap-2" aria-labelledby="task-sheet-subtasks">
+            <h3 id="task-sheet-subtasks" class="section-title">{{ t('taskSheet.subtasks') }}</h3>
+            <p v-if="!task.subtasks.length" class="text-sm muted">{{ t('taskSheet.noSubtasks') }}</p>
+            <ul v-else class="rows text-sm">
+              <li v-for="s in task.subtasks" :key="s.id" class="flex items-center gap-2">
+                <NuxtLink :to="sheetLink(s.id)" class="link link-hover flex-1 min-w-0 inline-flex items-center min-h-6" :class="{ 'line-through muted': closed(s.status) }">{{ s.title }}</NuxtLink>
+                <span class="badge badge-sm status-pill" :class="`status-${s.status}`">{{ t(`tasks.status.${s.status}`) }}</span>
+              </li>
+            </ul>
+          </section>
+        </template>
+      </div>
+    </div>
+  </dialog>
+</template>

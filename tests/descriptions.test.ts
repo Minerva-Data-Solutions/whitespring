@@ -9,7 +9,10 @@ import { createArea } from '../server/services/areas'
 import { renderDescription, renderMarkdown } from '../server/services/markdown'
 import { createProject, getProject, updateProject } from '../server/services/projects'
 import { convertItem, createItem } from '../server/services/quick-list/items'
+import { createBlock } from '../server/services/planning'
+import { createEntry, startTimer } from '../server/services/time'
 import { createTask, getTask, updateTask } from '../server/services/tasks'
+import { expectFail } from './helpers'
 import { makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -83,5 +86,33 @@ describe('server Markdown for descriptions (block-editor OR-1)', () => {
     const done = await convertItem(admin, item.id, { projectId: p.id, version: item.version })
     const t = await getTask(admin, done.taskId!)
     expect(t).toMatchObject({ descriptionFormat: 'plain', descriptionHtml: '<p>línia 1<br>\nlínia 2</p>\n' })
+  })
+})
+
+describe('task sheet (block-editor OR-2)', () => {
+  it('carries subtasks, minutes of closed sessions and the next five planned blocks; an invisible task is 404', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const ana = await makeUser('member', 'Ana')
+    const bru = await makeUser('member', 'Bru')
+    const area = await createArea(admin, { name: 'Web', visibility: 'all_internal' })
+    const closed = await createArea(admin, { name: 'Direcció', visibility: 'members' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web nova' })
+    const t = await createTask(admin, p.id, { title: 'Maqueta', estimateMinutes: 120 })
+    await createTask(admin, p.id, { title: 'Capçalera', parentId: t.id })
+    await createTask(admin, p.id, { title: 'Peu', parentId: t.id, status: 'done' })
+    const at = (s: string) => new Date(s)
+    await createEntry(ana, { taskId: t.id, startedAt: at('2026-11-02T09:00:00Z'), endedAt: at('2026-11-02T10:30:00Z') })
+    await createEntry(bru, { taskId: t.id, startedAt: at('2026-11-03T09:00:00Z'), endedAt: at('2026-11-03T09:20:30Z') })
+    await startTimer(admin, t.id) // running: not counted
+    for (let d = 10; d <= 16; d++) await createBlock(ana, { taskId: t.id, startsAt: at(`2026-11-${d}T08:00:00Z`), endsAt: at(`2026-11-${d}T09:00:00Z`) })
+    await createBlock(bru, { taskId: t.id, startsAt: at('2026-11-09T08:00:00Z'), endsAt: at('2026-11-09T09:00:00Z') }) // ended before «now»
+    const sheet = await getTask(bru, t.id, at('2026-11-09T12:00:00Z'))
+    expect(sheet.subtasks.map(x => [x.title, x.status])).toEqual([['Capçalera', 'pending'], ['Peu', 'done']])
+    expect(sheet.loggedMinutes).toBe(110)
+    expect(sheet.upcomingBlocks.map(b => [b.userName, b.startsAt.toISOString().slice(0, 10)])).toEqual(
+      [10, 11, 12, 13, 14].map(d => ['Ana', `2026-11-${d}`]))
+    const hidden = await createProject(admin, { areaId: closed.id, name: 'Confidencial' })
+    const secret = await createTask(admin, hidden.id, { title: 'Secret' })
+    await expectFail(getTask(ana, secret.id), 404)
   })
 })

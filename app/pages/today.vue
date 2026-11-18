@@ -5,6 +5,7 @@
 interface NextItem { id: string, title: string, projectId: string, projectName: string, dueDate: string | null, reasons: string[] }
 interface NextTask { task: NextItem | null, alternatives: NextItem[] }
 const { t, locale } = useI18n()
+const { sheetLink } = useTaskSheet()
 useHead({ title: t('today.title') })
 const tz = useTz()
 const { data, refresh, error } = await useFetch('/api/v1/today')
@@ -98,8 +99,9 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
             <li v-for="b in data.blocks" :key="b.id" class="flex items-center gap-3">
               <span class="num text-sm font-semibold w-24 shrink-0">{{ time(b.startsAt) }}–{{ time(b.endsAt) }}</span>
               <div class="min-w-0 flex-1">
-                <div class="line-clamp-2 font-semibold" :class="{ 'italic opacity-80': !b.taskTitle }">{{ b.taskTitle ?? $t('common.hidden') }}</div>
-                <NuxtLink v-if="b.projectId" :to="`/projects/${b.projectId}`" class="text-meta muted link link-hover">{{ b.projectName }}</NuxtLink>
+                <NuxtLink v-if="b.taskTitle && b.taskId" :to="sheetLink(b.taskId)" class="line-clamp-2 min-h-6 font-semibold link link-hover">{{ b.taskTitle }}</NuxtLink>
+                <div v-else class="line-clamp-2 font-semibold italic opacity-80">{{ $t('common.hidden') }}</div>
+                <NuxtLink v-if="b.projectId" :to="`/projects/${b.projectId}`" class="text-meta muted link link-hover inline-flex items-center min-h-6">{{ b.projectName }}</NuxtLink>
               </div>
               <StartButton v-if="b.projectId && b.taskId" :task-id="b.taskId" :label="b.taskTitle ?? undefined" />
             </li>
@@ -115,7 +117,7 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
           <ul v-else class="rows">
             <li v-for="task in after" :key="task.id" class="flex items-center gap-2">
               <div class="min-w-0 flex-1">
-                <div class="line-clamp-2 font-semibold">{{ task.title }}</div>
+                <NuxtLink :to="sheetLink(task.id)" class="line-clamp-2 min-h-6 font-semibold link link-hover">{{ task.title }}</NuxtLink>
                 <div class="text-meta muted truncate">{{ task.projectName }}<template v-if="task.reasons.length"> · {{ task.reasons.map(reason).join(', ') }}</template></div>
               </div>
               <StartButton :task-id="task.id" :label="task.title" />
@@ -153,8 +155,8 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
             <li v-for="task in data.due" :key="task.id" class="flex items-center gap-2">
               <StartButton :task-id="task.id" :label="task.title" />
               <div class="min-w-0 flex-1">
-                <div class="line-clamp-2 font-semibold">{{ task.title }}</div>
-                <NuxtLink :to="`/projects/${task.projectId}`" class="text-meta muted link link-hover">{{ task.projectName }}</NuxtLink>
+                <NuxtLink :to="sheetLink(task.id)" class="line-clamp-2 min-h-6 font-semibold link link-hover">{{ task.title }}</NuxtLink>
+                <NuxtLink :to="`/projects/${task.projectId}`" class="text-meta muted link link-hover inline-flex items-center min-h-6">{{ task.projectName }}</NuxtLink>
               </div>
               <TaskStatusBadge :status="task.status" class="max-sm:hidden" />
               <DueDate :date="task.dueDate" class="text-sm" />
@@ -178,8 +180,8 @@ const after = computed(() => [next.value?.task, ...(next.value?.alternatives ?? 
           <p v-if="!data?.blocked.length" class="muted text-sm">{{ t('today.noBlocked') }}</p>
           <ul v-else class="rows">
             <li v-for="task in data.blocked" :key="task.id">
-              <div class="line-clamp-2 font-semibold">{{ task.title }}</div>
-              <NuxtLink :to="`/projects/${task.projectId}`" class="text-meta muted link link-hover">{{ task.projectName }}</NuxtLink>
+              <NuxtLink :to="sheetLink(task.id)" class="line-clamp-2 min-h-6 font-semibold link link-hover">{{ task.title }}</NuxtLink>
+              <NuxtLink :to="`/projects/${task.projectId}`" class="text-meta muted link link-hover inline-flex items-center min-h-6">{{ task.projectName }}</NuxtLink>
             </li>
           </ul>
         </div>

@@ -61,7 +61,7 @@ export async function notifyTaskAssigned(actor: Actor, task: { id: string, title
   if (!task.assigneeId || task.assigneeId === actor.userId) return
   const to = await recipient(task.assigneeId)
   if (!to || !(await sees(() => requireVisibleTask(to, task.id)))) return
-  await notify(getDb(), { userId: to.userId, kind: 'task_assigned', title: task.title, resourceType: 'task', resourceId: task.id, path: `/projects/${task.projectId}` })
+  await notify(getDb(), { userId: to.userId, kind: 'task_assigned', title: task.title, resourceType: 'task', resourceId: task.id, path: `/projects/${task.projectId}?task=${task.id}` })
 }
 
 /** A client commented on a deliverable: its project's owner, its creator and the team members who discussed it. */

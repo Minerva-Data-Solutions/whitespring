@@ -100,7 +100,7 @@ const items = computed<Item[]>(() => {
   if (mode.value === 'startTimer') return r.tasks.map(x => ({ id: `st-${x.id}`, label: x.title, hint: x.projectName, group: t('palette.pickTask'), run: async () => { close(); await timer.start(x.id) } }))
   if (q.value.trim().length < 2) return [...actions.value, ...pages.value]
   return [
-    ...r.tasks.map(x => ({ id: `t-${x.id}`, label: x.title, hint: x.projectName, group: t('nav.tasks'), run: go(`/projects/${x.projectId}`) })),
+    ...r.tasks.map(x => ({ id: `t-${x.id}`, label: x.title, hint: x.projectName, group: t('nav.tasks'), run: go(`/projects/${x.projectId}?task=${x.id}`) })),
     ...r.projects.map(p => ({ id: `p-${p.id}`, label: p.name, hint: p.clientName ?? undefined, group: t('nav.projects'), run: go(`/projects/${p.id}`) })),
     ...r.clients.map(c => ({ id: `c-${c.id}`, label: c.name, group: t('nav.clients'), run: go(`/clients/${c.id}`) })),
     ...pages.value.filter(p => p.label.toLowerCase().includes(q.value.trim().toLowerCase())),
