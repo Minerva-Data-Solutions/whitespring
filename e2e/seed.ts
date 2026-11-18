@@ -111,6 +111,8 @@ const thread = await createThread(adm, { with: bot.agent.id, title: 'Textos de l
 await postMessage(agent, thread.id, { body: 'Aquí la tens, **revisa-la** abans d\'aprovar-la.', proposalId: proposal.id })
 // v0.12.0 block-editor 04: per keyboard project, a task with a description and an agent's open suggestion to review.
 const { suggestDescription } = await import('../server/services/description-suggestions')
+// v0.13.0 task-board: per keyboard project, a task to move around the board.
+for (const project of ['keyboard-task-board', 'keyboard-task-board-mobile']) await createTask(adm, web.id, { title: `Moure ${project}`, priority: 'urgent' })
 // …and one for the a11y matrix, reviewed but never decided there.
 const styleA11y = await createTask(adm, web.id, { title: 'Guia d\'estil a11y', description: 'Colors de la marca\n\n- Blau\n- Gris' })
 await suggestDescription(agent, { resource: { type: 'task', id: styleA11y.id }, body: 'Colors i tipografia de la marca\n\n- Blau\n- Verd', baseVersion: styleA11y.version, note: 'He afegit la tipografia' })

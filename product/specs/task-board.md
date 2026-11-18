@@ -183,6 +183,24 @@ Per ordre de risc:
   - desfer una cancel·lació;
   - el temporitzador;
   - automatitzacions (`task.status_changed`) com ara.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - L'element que s'arrossega és el `li` de la targeta, amb `draggable` només si el punter és fi
+    (`(pointer: fine)`). Mentre s'hi passa per sobre, la columna de destinació es veu amb un contorn discontinu.
+  - També es pot deixar a Feta o Cancel·lada encara que estiguin plegades.
+  - El menú «Mou…», un per targeta, té els altres sis estats. Esc el tanca i torna el focus al botó.
+  - Després de moure:
+    - l'anunci a la regió viva diu «{títol}: de {estat} a {estat}.»;
+    - el focus va a la targeta; si va a parar a una columna plegada, a la columna;
+    - si la tasca s'ha mogut a Feta o Cancel·lada, el temporitzador s'ofereix a aturar-se (`afterStatusChange`).
+  - Si el canvi no s'accepta (409 o qualsevol error), avís d'error i recàrrega: la targeta surt on és de debò.
+  - Cancel·lar mostra un avís visible amb «Desfés», que torna la tasca a l'estat d'abans amb la `version` nova.
+  - El selector d'estat de les targetes desapareix: el reemplaça «Mou…».
+  - Proves (`e2e/keyboard-task-board.spec.ts`):
+    - «Mou…» amb el teclat, a escriptori i a 375 px, amb l'anunci i el focus;
+    - desfer una cancel·lació;
+    - un moviment amb una versió antiga, que torna la targeta on és de debò;
+    - arrossegar a escriptori, disparant els esdeveniments `drag*` amb un `DataTransfer`. En aquest mode Playwright
+      no completa l'arrossegament natiu del ratolí, així que no s'ha provat amb un ratolí real.
 
 ### OR-4 — Minimapa i mòbil
 

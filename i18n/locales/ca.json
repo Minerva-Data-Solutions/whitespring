@@ -796,7 +796,12 @@
     "project": "Projecte",
     "allProjects": "Tots els projectes",
     "person": "Persona",
-    "everyone": "Tothom"
+    "everyone": "Tothom",
+    "move": "Mou…",
+    "moveTo": "Mou «{title}» a",
+    "moved": "{title}: de {from} a {to}.",
+    "cancelled": "«{title}» cancel·lada.",
+    "undo": "Desfés"
   },
   "taskSheet": {
     "close": "Tanca la tasca",
