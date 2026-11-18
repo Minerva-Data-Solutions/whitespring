@@ -116,3 +116,23 @@ describe('task sheet (block-editor OR-2)', () => {
     await expectFail(getTask(ana, secret.id), 404)
   })
 })
+
+describe('plain descriptions opened in the block editor (block-editor OR-3)', () => {
+  it('single newlines become hard breaks, so the saved markdown renders as the plain text did', async () => {
+    const { plainToMarkdown } = await import('../shared/utils/plain-markdown')
+    const samples = [
+      'Trucar al client\nDemanar pressupost',
+      'Primer paràgraf\n\nSegon\ntercer',
+      '- un\n- dos\n\nText\n- llista just després',
+      '1. a\n2. b\n\n> cita\nlínia 2',
+      '```\nnpm i\nnpm t\n```\ndesprés del codi\ni més',
+      '# Títol\ntext sota\n---\nfinal',
+      'Veure https://example.com\nmailto:a@b.c',
+      '| a | b |\n|---|---|\n| 1 | 2 |',
+      'ja amb salt\\\nmanual',
+    ]
+    for (const s of samples) expect(renderDescription(plainToMarkdown(s), 'markdown'), s).toBe(renderDescription(s, 'plain'))
+    expect(plainToMarkdown('a\nb')).toBe('a\\\nb')
+    expect(plainToMarkdown('```\na\nb\n```')).toBe('```\na\nb\n```')
+  })
+})

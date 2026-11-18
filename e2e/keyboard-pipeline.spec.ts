@@ -63,7 +63,10 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
   await tabTo(page, el => el.label.startsWith('Què cal fer'), 20)
   await page.keyboard.type(title)
   await tabTo(page, el => el.type === 'date', 5)
-  await page.keyboard.type(`${due.slice(8, 10)}${due.slice(5, 7)}${due.slice(0, 4)}`)
+  // The segment order Chromium uses for a typed date does not follow the page locale, so typing digits gave a wrong (or
+  // empty) date depending on the day: fill the focused field with the ISO value and check it took.
+  await page.locator(':focus').fill(due)
+  await expect(page.locator(':focus')).toHaveValue(due)
   await tabTo(page, el => el.text === 'Desa', 20)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')

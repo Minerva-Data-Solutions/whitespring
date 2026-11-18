@@ -49,3 +49,51 @@ test('task sheet: open from Tasks with the keyboard, Esc and «back» close it, 
   await expect(sheet).toHaveJSProperty('open', false)
   await expect(page).toHaveURL(/\/tasks$/)
 })
+
+// block-editor OR-3: every block of the «/» menu survives a round trip, opening without editing saves nothing, and a
+// block inserted with the keyboard is saved as Markdown.
+test('block editor: Markdown round trip, «/» menu and Alt+Shift+↑ with the keyboard', async ({ page }) => {
+  const sheet = page.locator('dialog.task-sheet')
+  await open(page, '/tasks')
+  const api = (path: string, init?: { method: string, body: unknown }) => page.evaluate(async ({ path, init }) => {
+    const r = await fetch(path, init ? { method: init.method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) } : undefined)
+    return r.json()
+  }, { path, init })
+  const [task] = await api('/api/v1/tasks?q=Textos%20legals') as { id: string }[]
+  const source = [
+    '# Títol', '## Subtítol', '### Petit', 'Paràgraf amb **negreta**, _cursiva_, ~~ratllat~~ i [enllaç](https://example.com).',
+    '- un\n- dos', '1. primer\n2. segon', '- [ ] pendent\n- [x] fet', '> cita', '```\ncodi\n```', '---',
+    '| a | b |\n| - | - |\n| 1 | 2 |',
+  ].join('\n\n')
+  const before = await api(`/api/v1/tasks/${task!.id}`) as { version: number }
+  const saved = await api(`/api/v1/tasks/${task!.id}`, { method: 'PATCH', body: { version: before.version, description: source } }) as { version: number }
+
+  await open(page, `/tasks?task=${task!.id}`)
+  const doc = sheet.locator('.be-doc')
+  await expect(doc.locator('h1')).toHaveText('Títol')
+  for (const sel of ['h2', 'h3', 'strong', 'em', 'del, s', 'a[href="https://example.com"]', 'ul li', 'ol li', 'li[data-item-type="task"][data-checked="true"]', 'blockquote', 'pre', 'hr', 'table'])
+    await expect(doc.locator(sel).first(), sel).toBeAttached()
+  // Opening and leaving without a change saves nothing.
+  await doc.focus()
+  await page.keyboard.press('Escape')
+  await expect(sheet.getByRole('button', { name: 'Opcions del bloc' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  expect(((await api(`/api/v1/tasks/${task!.id}`)) as { version: number }).version).toBe(saved.version)
+
+  // «/» menu with the keyboard: a quote at the start, moved up to the top, saved with Ctrl+S.
+  await doc.locator('h1').click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/cit')
+  await expect(doc).toHaveAttribute('aria-activedescendant', /.+/)
+  await expect(sheet.getByRole('option', { name: 'Cita', selected: true })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Nota inicial')
+  await page.keyboard.press('Alt+Shift+ArrowUp')
+  await expect(sheet.locator('.be-wrap [role="status"]')).toHaveText(/Bloc mogut amunt\. És el 1 de \d+\./)
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(async () => ((await api(`/api/v1/tasks/${task!.id}`)) as { description: string }).description).toMatch(/^> Nota inicial\n\n# Títol\n/)
+  const after = await api(`/api/v1/tasks/${task!.id}`) as { description: string, descriptionHtml: string }
+  for (const part of ['- [ ] pendent', '- [x] fet', '~~ratllat~~', '| a | b |', '1. primer', '---']) expect(after.description).toContain(part)
+  expect(after.descriptionHtml).toContain('type="checkbox" checked disabled')
+})

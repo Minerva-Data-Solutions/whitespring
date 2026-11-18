@@ -4,7 +4,7 @@
 // computed from the API. Esc, the close button and the browser's «back» close it, and the focus goes back to the link
 // that opened it.
 interface Sheet {
-  id: string, projectId: string, projectName: string, title: string, description: string | null, status: string, priority: string,
+  id: string, projectId: string, projectName: string, title: string, description: string | null, descriptionFormat: 'plain' | 'markdown', status: string, priority: string,
   assigneeId: string | null, estimateMinutes: number | null, dueDate: string | null, milestoneId: string | null, goalId: string | null, version: number,
   subtasks: { id: string, title: string, status: string }[], loggedMinutes: number,
   upcomingBlocks: { id: string, userId: string, userName: string, startsAt: string, endsAt: string }[]
@@ -17,7 +17,8 @@ const { taskId, sheetLink, close } = useTaskSheet()
 const dialog = ref<HTMLDialogElement>()
 const task = ref<Sheet | null>(null)
 const failed = ref(false)
-const description = ref('')
+const description = ref<string | null>(null)
+const loads = ref(0) // remounts the editor after a (re)load
 const savedNote = ref('')
 const milestones = ref<{ id: string, title: string }[]>([])
 const goals = ref<{ id: string, title: string }[]>([])
@@ -32,7 +33,8 @@ async function load(id: string) {
     const s = await $fetch<Sheet>(`/api/v1/tasks/${id}` as string)
     if (taskId.value !== id) return // another task was opened meanwhile
     task.value = s
-    description.value = s.description ?? ''
+    description.value = s.description
+    loads.value++
     savedNote.value = ''
     const [p, g] = await Promise.all([
       $fetch<{ milestones: { id: string, title: string }[] }>(`/api/v1/projects/${s.projectId}` as string).catch(() => ({ milestones: [] })),
@@ -89,12 +91,15 @@ function onField(name: 'title' | 'priority' | 'assigneeId' | 'dueDate' | 'milest
   if (name === 'estimateMinutes') { patch({ estimateMinutes: v === '' ? null : Math.max(0, Math.round(Number(v))) }); return }
   patch({ [name]: name === 'priority' ? v : nul(v) })
 }
+const tooLong = computed(() => (description.value?.length ?? 0) > 20000)
 async function saveDescription() {
-  if (!task.value || description.value === (task.value.description ?? '')) return
-  if (await patch({ description: description.value.trim() ? description.value : null })) savedNote.value = t('common.saved')
+  if (!task.value || description.value === task.value.description || tooLong.value) return
+  savedNote.value = t('common.saving')
+  savedNote.value = await patch({ description: description.value }) ? t('common.saved') : ''
 }
-function onDescriptionKey(ev: KeyboardEvent) {
-  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveDescription() }
+function onDescription(markdown: string | null) {
+  description.value = markdown
+  savedNote.value = ''
 }
 async function onCancel(ev: Event) {
   ev.preventDefault() // the route closes the dialog
@@ -152,10 +157,12 @@ const goalOptions = computed(() => {
           </section>
 
           <section class="flex flex-col gap-2">
-            <label class="form-control"><span class="label">{{ t('common.description') }}</span>
-              <textarea v-model="description" rows="8" maxlength="20000" class="textarea textarea-sm w-full" aria-describedby="task-sheet-desc-help" @blur="saveDescription" @keydown="onDescriptionKey" @input="savedNote = ''" />
-            </label>
-            <p id="task-sheet-desc-help" class="text-meta muted">{{ t('taskSheet.descriptionHelp') }} <span role="status">{{ savedNote }}</span></p>
+            <span class="label" aria-hidden="true">{{ t('common.description') }}</span>
+            <ClientOnly>
+              <LazyBlockEditor :key="`${task.id}-${loads}`" :source="task.description" :format="task.descriptionFormat" :label="`${t('common.description')}: ${task.title}`" @change="onDescription" @commit="saveDescription" />
+            </ClientOnly>
+            <p class="text-meta muted">{{ t('taskSheet.descriptionHelp') }} <span role="status">{{ savedNote }}</span></p>
+            <p v-if="tooLong" class="text-meta text-error" role="alert">{{ t('taskSheet.tooLong') }}</p>
           </section>
 
           <section class="flex flex-col gap-2" aria-labelledby="task-sheet-time">

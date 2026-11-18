@@ -199,6 +199,34 @@ Per ordre de risc:
   - llicències comprovades;
   - versió exacta a `bun.lock`;
   - AGENTS.md (stack).
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - Fem servir el kit sense la seva interfície (`commonmark`, `gfm`, `history`, `listener`, `clipboard`, `block`).
+    El menú `/` i els moviments són un plugin propi de ProseMirror (`app/utils/block-editor.ts`), sense
+    `plugin-slash`. `plugin-block` només serveix per a la nansa d'arrossegar amb el ratolí, que s'amaga en pantalles
+    tàctils.
+  - El menú `/` és una `listbox`. L'element editable és `role="textbox"` amb `aria-controls` i
+    `aria-activedescendant`: `aria-expanded` no està permès en un `textbox`, i el que s'obre es diu amb la regió viva
+    («N opcions…»).
+  - Esc surt de l'editor cap al botó del bloc, perquè Tab sagna dins de llistes i taules i així no hi ha trampa de
+    teclat. Ctrl/⌘+Retorn marca o desmarca una casella, i Ctrl/⌘+K obre un diàleg per posar un enllaç (només http(s)
+    o mailto).
+  - El Markdown que es desa fa servir `-` per a les llistes i per al separador. Els paràgrafs buits (que Milkdown
+    escriu com a `<br />`) es treuen. Abans de desar s'agafa el text del moment, perquè l'avís de canvis arriba amb
+    retard.
+  - Una descripció `plain` es converteix en obrir-la (`shared/utils/plain-markdown.ts`, amb proves que el resultat
+    es veu igual). Si no s'edita, no es desa.
+  - Fitxa de tasca: desa en sortir de l'editor o amb Ctrl/⌘+S. Projecte: el botó «Desa» del formulari, que ara només
+    envia la descripció si ha canviat (abans l'enviava sempre i hauria passat les descripcions antigues a
+    `markdown`).
+  - Estils de Markdown propis (`.md-body` a `main.css`): l'app no té el plugin de tipografia.
+  - L'editor es carrega a part (`LazyBlockEditor`): un fragment d'uns 150 KB gzip que només baixa qui obre una
+    descripció. Al bundle no hi ha `dompurify` ni CodeMirror.
+  - Imatges: el menú no les ofereix, però el kit encara les entén si s'enganxa Markdown amb `![…]()`. El servidor les
+    mostra com a enllaç.
+  - Detalls del projecte: si canvies de pestanya, l'editor torna a obrir el text que no s'ha desat (prova `resilience`,
+    adaptada a l'editor).
+  - Proves: `tests/descriptions.test.ts` (conversió) i `e2e/keyboard-task-sheet.spec.ts`, amb tots els blocs d'anada
+    i tornada, el menú `/` i Alt+Maj+↑ amb el teclat, a escriptori i a 375 px.
 
 ### OR-4 — Demana a un agent i suggeriments
 

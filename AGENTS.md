@@ -82,6 +82,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 | `tsdav` 2.5.0 (MIT) per a CalDAV (iCloud), amb el `fetch` protegit de `server/services/net.ts`; Google Calendar per REST propi, sense `googleapis` | INICIAL (spec `calendari-real`, OR-1) |
 | `undici` 8.12.4 (MIT, ja dependència de Nuxt) per a les connexions sortints protegides de `server/services/net.ts`: el socket connecta a l'adreça que s'acaba de validar (sense DNS rebinding) | INICIAL (automatitzacions, recerca 01) |
+| `@milkdown/kit` 7.23.0 (MIT; tot el que entra al bundle és MIT) per a l'editor de blocs de les descripcions, amb UI pròpia (sense Crepe ni `@milkdown/vue`); es carrega a part (`LazyBlockEditor`). `@milkdown/components` instal·la `dompurify` i `@codemirror/*` com a dependències, però no entren al bundle | INICIAL ([block-editor 01](product/plans/block-editor/decisions/01-biblioteca-d-editor-de-blocs.md)) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
 

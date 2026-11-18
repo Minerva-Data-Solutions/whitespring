@@ -118,11 +118,14 @@ const detailsOf = (p: NonNullable<typeof project.value>): Details => ({
 })
 /** The server's fields as last copied into the form, and the project version they belong to (sent when saving). */
 const detailsBase = ref<{ fields: string, version: number } | null>(null)
+/** Remounts the description editor whenever the form is copied again from the server. */
+const editorSeq = ref(0)
 watch(project, (p) => {
   if (!p) return
   const server = JSON.stringify(detailsOf(p))
   const untouched = !detailsBase.value || JSON.stringify(details) === detailsBase.value.fields
   if (untouched) {
+    if (!detailsBase.value || details.description !== (p.description ?? '')) editorSeq.value++
     Object.assign(details, detailsOf(p))
     detailsBase.value = { fields: server, version: p.version }
   }
@@ -137,7 +140,9 @@ async function saveDetails() {
     await $fetch(`/api/v1/projects/${id}`, {
       method: 'PATCH',
       body: {
-        version: detailsBase.value?.version ?? project.value!.version, name: details.name, description: nul(details.description), status: details.status, ownerId: details.ownerId,
+        version: detailsBase.value?.version ?? project.value!.version, name: details.name, status: details.status,
+        // Only a changed description is sent: writing it makes it `markdown` (block-editor 02).
+        ...(details.description !== (project.value!.description ?? '') ? { description: nul(details.description) } : {}), ownerId: details.ownerId,
         startDate: nul(details.startDate), dueDate: nul(details.dueDate),
         estimatedRemainingMinutes: details.remainingHours === '' ? null : Math.round(Number(details.remainingHours) * 60),
       },
@@ -368,7 +373,9 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         <!-- Locked while the save is in flight: nothing typed meanwhile can be overwritten by the answer. -->
         <fieldset class="card-body grid sm:grid-cols-2 gap-4 min-w-0" :disabled="savingDetails" :aria-busy="savingDetails">
           <label class="form-control sm:col-span-2"><span class="label">{{ t('common.name') }}</span><input v-model="details.name" required class="input input-sm w-full"></label>
-          <label class="form-control sm:col-span-2"><span class="label">{{ t('common.description') }}</span><textarea v-model="details.description" rows="3" class="textarea textarea-sm w-full" /></label>
+          <div class="form-control sm:col-span-2 min-w-0"><span class="label" aria-hidden="true">{{ t('common.description') }}</span>
+            <ClientOnly><LazyBlockEditor :key="editorSeq" :source="details.description || null" :format="details.description === (project.description ?? '') ? project.descriptionFormat : 'markdown'" :label="t('common.description')" @change="md => (details.description = md ?? '')" @commit="() => {}" /></ClientOnly>
+          </div>
           <label class="form-control"><span class="label">{{ t('common.status') }}</span>
             <select v-model="details.status" class="select select-sm w-full"><option v-for="s in ['draft', 'active', 'on_hold', 'completed', 'archived']" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option></select>
           </label>

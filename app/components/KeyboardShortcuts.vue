@@ -40,6 +40,7 @@ const rows = computed(() => [
   ['← / → · w', t('shortcuts.weeks')],
   ['↑ ↓ ← → · Maj+↑ ↓', t('shortcuts.moveBlock')],
   ['d · Supr', t('shortcuts.blockActions')],
+  ['/ · Alt+Maj+↑ ↓', t('shortcuts.editor')],
   ['g a', t('nav.today')], ['g p', t('nav.projects')], ['g t', t('nav.tasks')], ['g l', t('nav.planning')],
   ['g h', t('nav.time')], ['g c', t('nav.clients')], ...(me.value?.canViewFinance ? [['g e', t('nav.finance')]] : []), ['g s', t('nav.settings')],
   ['?', t('shortcuts.help')], ['Esc', t('shortcuts.close')],
