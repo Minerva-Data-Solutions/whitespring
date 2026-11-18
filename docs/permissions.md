@@ -212,6 +212,19 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
 - **Esdeveniments dels clients (v0.10.0):** `client.stage_changed`, `client.next_step_due`, `client.next_step_overdue`, `planned_project.status_changed` i `client.activity_logged` només a regles d'instal·lació (una regla de projecte rep `installation_only`); porten ids, noms i estats, mai imports ni el text de l'activitat o de la nota. Destinataris per rol: el responsable comercial del client, el responsable del pas i qui ho ha fet (mai el responsable del projecte). Crear una tasca demana indicar el projecte.
 - **Esdeveniments del portal i de propostes:** mai porten el text del client (cos de sol·licituds, comentaris, notes de decisió) ni noms de fitxers, ni el comentari amb què es rebutja una proposta.
 
+## Descripcions amb un agent (v0.12.0)
+
+- **Demanar** (`POST /description-requests`): només persones, i només sobre una tasca o un projecte que veuen. L'agent ha
+  de ser actiu i veure el recurs (`agent_cannot_see_resource`). Cap agent no veu l'àrea personal, de manera que el que hi
+  ha a l'àrea personal no es pot encarregar.
+- **Suggerir** (`POST /description-suggestions`): qualsevol actor intern que vegi el recurs (agents, persones, assistents).
+  No canvia res.
+- **Veure suggeriments:** qui veu la tasca o el projecte. Per a qualsevol altre, un id respon 404.
+- **Acceptar o rebutjar:** només persones (`personOnly`). Acceptar desa amb `version` (409 `stale`) i ho audita amb
+  l'autor. Rebutjar ho diu a la conversa si qui rebutja hi participa.
+- **Avís** «suggeriment per a la descripció» a qui ho va demanar, si encara veu el recurs.
+- Els usuaris de client no hi arriben (403) i res surt al portal.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

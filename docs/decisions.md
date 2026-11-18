@@ -161,6 +161,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Editor de blocs (mapa [block-editor](../product/plans/block-editor/map.md), v0.12.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/block-editor/map.md#notes)) | CONFIRMAT | v0.12.0; descripcions tipus Notion amb `/`; Whitespring no crida cap model |
+| [Biblioteca d'editor de blocs](../product/plans/block-editor/decisions/01-biblioteca-d-editor-de-blocs.md) | INICIAL (recerca) | Milkdown 7.23.0 (`@milkdown/kit`, MIT) sense la seva interfície, amb la nostra; pla B Tiptap 3 |
+| [On viu l'editor i format](../product/plans/block-editor/decisions/02-on-viu-l-editor-i-format-de-desament.md) | CONFIRMAT | descripció de tasques i projectes; Markdown a la BD i a l'API; les descripcions antigues es converteixen en obrir-les |
+| [Blocs del menú /](../product/plans/block-editor/decisions/03-blocs-del-menu-barra.md) | CONFIRMAT | blocs bàsics i taula; les caselles només són text; només enllaços web; Alt+Maj+↑/↓ i menú de bloc |
+| [Crida a un agent](../product/plans/block-editor/decisions/04-crida-a-un-agent-des-del-menu-barra.md) | CONFIRMAT | agent d'empresa; conversa de la tasca; suggeriment revisable canvi per canvi; avís si el text ha canviat |
+| [Fitxa de tasca](../product/plans/block-editor/decisions/05-fitxa-de-tasca.md) | CONFIRMAT | panell amb `?task=`; camps, descripció i context; s'obre des de tot arreu; el tauler per estat va a part |
+| Decisions de construcció ([spec, «Fet»](../product/specs/block-editor.md#build-tickets)) | INICIAL | `description_format` (`plain` es veu com abans); menú `/` i moviments amb un plugin propi; decisions de la revisió fora del connector de diferències; els diàlegs van a `<body>` |
+
 ## Llista ràpida i objectius (mapa [quick-list-goals](../product/plans/quick-list-goals/map.md), v0.11.0)
 
 | Decisió | Estat | Resum |

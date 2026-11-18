@@ -52,6 +52,25 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Avisos «per tancar» i «objectiu tancat»; dos esdeveniments d'objectius d'empresa per a les automatitzacions; grups MCP `QuickList` i `Goals`.
 - Spec: [quick-list-goals](../product/specs/quick-list-goals.md).
 
+### Editor de blocs i fitxa de tasca (v0.12.0)
+- **Fitxa de tasca:** el títol d'una tasca, a qualsevol llista (Tasques, el projecte i el seu tauler, Avui, Planificació, la paleta, els avisos), obre un panell al costat, que al mòbil ocupa tota la pantalla, amb l'adreça `?task=<id>`.
+  - S'hi editen els camps i la descripció.
+  - En lectura hi ha les subtasques, les hores registrades contra l'estimació (sense estimació no hi ha percentatge) i els propers blocs.
+  - Esc i el botó enrere la tanquen, i el focus torna on era.
+- **Editor de blocs** a la descripció de les tasques i dels projectes:
+  - El menú `/` insereix text, títols 1–3, llistes (amb pics, numerada o de comprovació), una cita, codi, un separador o una taula.
+  - Funcionen les dreceres de Markdown i Ctrl/⌘+B, I i K.
+  - Els blocs es mouen amb Alt+Maj+↑/↓, des del menú del bloc o arrossegant-los, i Esc surt de l'editor.
+  - Es desa en Markdown (CommonMark + GFM).
+  - Les caselles només són text: no són subtasques.
+  - Una descripció anterior a la v0.12.0 (`plain`) es veu igual i només canvia de format si algú l'edita.
+- **Demana a un agent** (des de `/` o des del menú d'un bloc):
+  - L'encàrrec va a la conversa amb un agent de l'empresa que vegi la tasca o el projecte.
+  - L'agent hi torna una descripció suggerida.
+  - La persona en revisa els canvis un per un (o tots alhora), i es desa el resultat amb `version`, amb «suggerit per X» a l'auditoria.
+  - No es desa res sense acceptar-ho, i Whitespring no crida cap model.
+- Spec: [block-editor](../product/specs/block-editor.md).
+
 ### Avui, planificació i temps
 - **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.

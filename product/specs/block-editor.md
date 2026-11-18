@@ -326,3 +326,13 @@ Per ordre de risc:
 - **Checklist:**
   - `bun run test`, `typecheck` i e2e en verd;
   - el recompte de camins de l'OpenAPI coincideix amb el codi.
+- **Fet (2026-11-18).** `docs/` al dia:
+  - `product-spec`: secció «Editor de blocs i fitxa de tasca».
+  - `data-model`: v0.12.0, migracions 0035–0036, `description_format` i les dues taules noves.
+  - `permissions`: secció «Descripcions amb un agent».
+  - `integrations`: descripcions a la safata dels agents.
+  - `decisions`: taula del mapa.
+  - `deployment`: «Upgrading to v0.12.0».
+  - `verification`: secció v0.12.0, i A04 i A19 ampliats.
+
+  L'OpenAPI passa de 218 a 223 camins (5 de nous). `bun run test` 379/379, e2e 472 en verd, tipus nets.

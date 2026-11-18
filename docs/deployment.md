@@ -172,6 +172,17 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.12.0
+
+Nothing manual: `migrate` applies migrations 0035 and 0036 before `app` starts.
+
+- **0035** adds `description_format` to tasks and projects. Existing rows become `plain`, so they render exactly as
+  before; no text is rewritten.
+- **0036** adds the description request and suggestion tables.
+
+There is no new environment variable. The new browser dependency is `@milkdown/kit` 7.23.0 (MIT), loaded only when a
+description editor opens.
+
 ## Upgrading to v0.11.0
 
 Nothing manual: `migrate` applies migrations 0031 (quick list), 0032 (repeating items), 0033 (goals, plus a nullable

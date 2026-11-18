@@ -56,6 +56,15 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
 - **Converses:** una persona escriu a un agent a «Converses». L'agent llegeix la seva safata (`threadInbox`) quan es
   connecta, respon (`postThreadMessage`) i hi pot adjuntar una proposta. Whitespring no avisa l'agent: no obre cap
   connexió cap a ell.
+- **Descripcions (v0.12.0):**
+  - Una petició des de l'editor («Demana a un agent») arriba a la safata com un missatge a la conversa sobre la tasca o
+    el projecte.
+  - L'agent llegeix la tasca, amb la seva `version`, i respon amb `suggestDescription`
+    (`POST /description-suggestions`): la descripció sencera en Markdown i una nota opcional. També pot respondre
+    només amb text al fil.
+  - No canvia res fins que una persona ho revisa i ho accepta. Un suggeriment nou substitueix l'anterior del mateix
+    agent i caduca als 7 dies.
+  - Les eines són al grup per defecte `Conversations`.
 - **Eines d'alt nivell** (grup `Assist`): resum setmanal, esborrany per al client, propera tasca i planificar la
   setmana, cadascuna amb el seu prompt MCP en català (`weekly-summary`, `client-update`, `next-task`, `plan-week`).
 - Grups d'eines MCP per defecte: Projects, Tasks, Planning, Time, Proposals, Conversations i Assist. La resta es demana

@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (v0.11.0, migracions 0000–0034). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (v0.12.0, migracions 0000–0036). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -51,11 +51,12 @@ Esquema vigent de PostgreSQL (v0.11.0, migracions 0000–0034). La font és el c
 | `quick_series` | Elements que es repeteixen (v0.11.0) | propietari; títol, nota i enllaços que copia cada repetició; `rule` jsonb (`daily` · `weekdays` · `weekly` · `monthly` · `quarterly` · `yearly`, cada N, dies de la setmana o dia del mes / `last`); `starts_on` (àncora de «cada N»), `last_on` (última repetició creada); aturada; `version` (migració 0032) |
 | `goals` | Objectius setmanals o mensuals (v0.11.0) | `company` · `personal`; responsable o propietari (persona); `week` (comença en dilluns) · `month` (el dia 1); mesura `counter` (amb `target` > 0) · `items` · `binary` (`done_at`); `count` ≥ 0; `reached_at` (primera vegada que arriba a la meta); `open` · `closed` amb resultat `achieved` · `partial` · `missed` · `dropped` i nota (check: tancat ⇔ resultat ⇔ `closed_at`); «per tancar» es deriva; `carried_from_id`; `repeats` i `repeat_root_id` (únic per període); arxivat; `version`. També `tasks.goal_id` i `quick_items.goal_id` (`set null`) (migració 0033) |
 | `summary_dismissals` | Resums de període tancats a Avui (v0.11.0) | persona, període i inici (clau primària); res més. També `quick_items.task_id` (la tasca en què s'ha convertit, `set null`) (migració 0034) |
-| `projects` | Projecte dins d'una àrea, amb client i societat opcionals | estat intern (`draft`…`archived`) independent de l'estat per al client; `fixed_price` \| `hourly` amb increment de facturació 1/6/15/30 min (check); seguiment publicat (`published_*`) separat de l'esborrany |
+| `projects` | Projecte dins d'una àrea, amb client i societat opcionals | estat intern (`draft`…`archived`) independent de l'estat per al client; `fixed_price` \| `hourly` amb increment de facturació 1/6/15/30 min (check); seguiment publicat (`published_*`) separat de l'esborrany. `description_format` com a `tasks` (v0.12.0) |
+
 | `budget_revisions` | Pressupost inicial i revisions (import i/o minuts) | numerades per projecte, mai sobreescrites |
 | `project_members` | Membres d'un projecte | |
 | `milestones` | Fites | `shared_with_client` és una publicació (permís i auditoria) |
-| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001) |
+| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown` |
 | `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
 | `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
 
@@ -95,6 +96,8 @@ Esquema vigent de PostgreSQL (v0.11.0, migracions 0000–0034). La font és el c
 |---|---|---|
 | `proposals` / `proposal_edits` | Operacions de `/api/v1` que un agent no pot executar sol (publicar, imports), pendents d'aprovació | estats `pending` → `executing` → `approved` \| `rejected` \| `failed` \| `expired`; rebutjar demana comentari; les edicions prèvies són append-only (trigger, migració 0020) |
 | `agent_threads` / `agent_thread_participants` / `agent_messages` | Converses entre persones i agents, opcionalment sobre un projecte, tasca o sol·licitud | només els participants les veuen; missatges append-only (trigger, migració 0021) amb `seq` global per a la safata dels agents |
+| `description_requests` | Peticions a un agent des de l'editor (v0.12.0, migració 0036) | tasca o projecte, agent, persona, conversa i missatge; `answered_at` quan arriba el suggeriment |
+| `description_suggestions` | Descripcions suggerides per agents (v0.12.0) | tasca o projecte, autor, `base_version` / `base_matched` / `base_description` (per saber si és `stale`), cos Markdown, estat `open` · `accepted` · `rejected` · `replaced`, `expires_at` (7 dies; «caducat» es calcula); un sol obert per recurs i autor (índex únic parcial) |
 | `oauth_grants` / `oauth_codes` / `oauth_refresh_tokens` | Servidor OAuth mínim per a l'MCP (`MCP_OAUTH=on`) | consentiment per persona i client (CIMD); codis PKCE d'un sol ús; refresh rotatiu per família (un reús revoca el grant) |
 
 ### Automatitzacions (`automations.ts`, v0.9.0, migració 0025)
