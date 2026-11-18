@@ -1,4 +1,12 @@
 {
+  "v0.12.0": {
+    "status": "released",
+    "date": "2026-11-18",
+    "theme": "Editor de blocs",
+    "features": [
+      "block-editor"
+    ]
+  },
   "v0.11.0": {
     "status": "released",
     "date": "2026-11-17",

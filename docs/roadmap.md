@@ -20,14 +20,13 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.9.0 | 2026-11-16 | Automatitzacions (regles, programades, webhooks signats, propostes d'agents) i revisió d'UI/UX |
 | v0.10.0 | 2026-11-17 | Clients i pipeline: kanban per etapa, seguiment, propers passos amb avís i projectes plantejats |
 | v0.11.0 | 2026-11-17 | Llista ràpida a Avui (arrossegament, repeticions, convertir en tasca) i objectius setmanals o mensuals amb resum |
+| v0.12.0 | 2026-11-18 | Editor de blocs a les descripcions de tasques i projectes, fitxa de tasca amb URL i «Demana a un agent» amb suggeriments revisables |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.12.0 Editor de blocs** (planificada): descripcions de tasques i projectes tipus Notion, fitxa de tasca amb URL i «Demana a un agent» amb suggeriments revisables ([spec](../product/specs/block-editor.md)).
-
-Després, peticions del propietari encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
+Peticions del propietari, encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, canviar l'àrea d'un projecte des de la fitxa i tauler de tasques per estat amb minimapa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 
@@ -36,6 +35,7 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 - Provar el calendari amb comptes reals de Google i iCloud i decidir si s'activa a producció.
 - Decidir si s'activen OAuth per a MCP i l'antivirus a producció.
 - Text legal, SMTP i obertura del portal al client pilot.
+- Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 
 ## Més endavant (FUTUR)
 

@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.12.0 — editor de blocs (sense publicar)
+## v0.12.0 — editor de blocs (publicada 2026-11-18)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|

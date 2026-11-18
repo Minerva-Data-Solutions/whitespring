@@ -1,8 +1,8 @@
 # Changelog — v0.12.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada** (2026-11-18).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-11-18).
 
-## [0.12.0] — sense publicar
+## [0.12.0] — 2026-11-18
 
 ### Added
 
