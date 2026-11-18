@@ -500,3 +500,16 @@ export const DescriptionSuggestion = z.object({
   baseVersion: z.number().int(), stale: z.boolean().meta({ description: 'The description changed since the author read it' }),
   status: z.enum(['open', 'accepted', 'rejected', 'replaced', 'expired']), expiresAt: dt, decidedAt: n(dt), decidedByName: n(z.string()), createdAt: dt,
 }).meta({ id: 'DescriptionSuggestion' })
+
+// task-board 02: the board by status.
+export const TaskCard = z.object({
+  id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date),
+  overdue: z.boolean().meta({ description: 'Open and due before today (installation time zone)' }),
+  assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(),
+  estimateMinutes: n(z.number().int()), loggedMinutes: z.number().int().meta({ description: 'Closed sessions, everyone\'s' }),
+  subtasks: n(z.object({ done: z.number().int(), total: z.number().int() })), goal: n(z.object({ id, title: z.string() })).meta({ description: 'Only when the caller can see the goal' }),
+  version: z.number().int(),
+}).meta({ id: 'TaskCard' })
+export const TaskBoard = z.object({
+  columns: z.array(z.object({ status: z.enum(TASK_STATUSES), count: z.number().int(), truncated: z.boolean(), tasks: z.array(TaskCard) })),
+}).meta({ id: 'TaskBoard' })

@@ -40,6 +40,7 @@ import { completePasswordReset, createResetLink, peekPasswordReset } from '../se
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
 import { addParticipant, archiveThread, createThread, getThread, inbox, listMessages, listThreads, markThreadRead, postMessage } from '../server/services/agent-threads'
+import { taskBoard } from '../server/services/task-board'
 import { acceptSuggestion, getSuggestion, listSuggestions, rejectSuggestion, requestDescription, suggestDescription } from '../server/services/description-suggestions'
 import { clientUpdateDraft } from '../server/services/assist/client-update-draft'
 import { nextTask } from '../server/services/assist/next-task'
@@ -193,6 +194,7 @@ beforeAll(async () => {
   r('createTasksFromLines', await createTasksFromLines(admin, project.id, ['One', 'Two']))
   r('getTask', await getTask(admin, task.id))
   r('listTasks', await listTasks(admin, {}))
+  r('getTaskBoard', await taskBoard(admin, { projectId: project.id }))
 
   await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
   const rate = r('createRate', await createRate(admin, { userId: admin.userId, hourlyAmount: '40.00', currency: 'EUR', validFrom: '2026-01-01' })) as { id: string, version: number }

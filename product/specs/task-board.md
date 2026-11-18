@@ -126,6 +126,16 @@ Per ordre de risc:
   - objectiu invisible;
   - finestra de 14 dies;
   - `contracts.test`.
+- **Fet (2026-11-18).** Decisions de construcció, INICIALS:
+  - Servei a part, `server/services/task-board.ts`, que fa una consulta per columna (comptador i 200 targetes) i
+    afegeix els agregats de les targetes que es tornen.
+  - `mine=true` té prioritat sobre `assigneeId`.
+  - `overdue` només és cert en tasques obertes.
+  - Les hores compten només sessions tancades, de tothom.
+  - Una tasca vinculada a l'objectiu personal d'una altra persona porta `goal: null`.
+  - La ruta és `getTaskBoard` al tag `Tasks`, que és al grup MCP per defecte.
+  - Proves: `tests/task-board.test.ts` (ordre, targetes, filtres, finestra de 14 dies, visibilitat, 404 i 403) i
+    `contracts.test.ts`.
 
 ### OR-2 — Component de tauler al projecte i a Tasques
 
