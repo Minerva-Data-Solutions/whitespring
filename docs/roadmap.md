@@ -27,7 +27,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Peticions del propietari, encara sense pathfinder: hores d'una tasca repartides per dies, calendari de planificació nou i crear arrossegant, i canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
+**v0.14.0 Afegir temps fet repartit per dies** (planificada): des de la fitxa de tasca o des de Temps, el temps oblidat es reparteix en dies amb l'hora d'inici proposada sola, i es desa tot o res ([spec](../product/specs/task-hours-by-day.md)).
+
+Després, peticions del propietari encara sense pathfinder: calendari de planificació nou i crear arrossegant, i canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

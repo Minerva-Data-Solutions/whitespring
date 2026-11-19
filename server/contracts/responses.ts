@@ -32,7 +32,7 @@ export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
 
 export const LegalEntity = z.object({ id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(), ...stamps }).meta({ id: 'LegalEntity' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
@@ -95,6 +95,15 @@ export const TimeEntry = z.object({
   id, userId: uid, taskId: n(id), taskTitle: n(z.string()), projectId: n(id), projectName: n(z.string()), startedAt: dt, endedAt: n(dt),
   durationSeconds: n(z.number().int()), source: z.enum(['timer', 'manual']), billable: z.boolean(), note: n(z.string()), needsReview: z.boolean(),
 }).meta({ id: 'TimeEntry' })
+export const WorkedTimeRow = z.object({
+  index: z.number().int().meta({ description: 'Position of the row in the request' }), date: z.string(), minutes: z.number().int(),
+  startedAt: n(dt).meta({ description: 'Where the session goes; null when the row does not fit' }), endedAt: n(dt),
+  error: n(z.object({ code: z.enum(['no_gap', 'crosses_midnight', 'future_interval', 'overlap', 'invalid_interval']), largestGapMinutes: z.number().int().optional().meta({ description: 'no_gap: the largest free gap of that day' }) })),
+}).meta({ id: 'WorkedTimeRow' })
+export const WorkedTimeBatch = z.object({
+  preview: z.boolean(), totalMinutes: z.number().int(), rows: z.array(WorkedTimeRow),
+  entries: z.array(TimeEntry).meta({ description: 'The sessions added; empty for a preview' }),
+}).meta({ id: 'WorkedTimeBatch' })
 export const Timer = z.object({ current: n(TimeEntry), last: n(TimeEntry), longRunning: z.boolean(), serverNow: dt }).meta({ id: 'Timer' })
 export const TimerStopped = z.object({ stopped: n(TimeEntry) }).meta({ id: 'TimerStopped' })
 export const DailyTotals = z.object({ timezone: z.string(), days: z.array(z.object({ date, seconds: z.number().int() })), totalSeconds: z.number().int() }).meta({ id: 'DailyTotals' })

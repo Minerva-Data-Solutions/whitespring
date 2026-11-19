@@ -303,6 +303,30 @@
     "loadFailed": "No s'han pogut carregar les hores planificades per dia.",
     "continues": "continua"
   },
+  "worked": {
+    "open": "Afegeix temps fet",
+    "title": "Afegeix temps fet",
+    "intro": "Per al temps que no vas cronometrar. Una fila per dia: si no hi poses l'hora, va just després del que ja tens registrat aquell dia.",
+    "forPerson": "Temps de {name}.",
+    "total": "Total (opcional)",
+    "totalHelp": "Escriu el total i prem «Reparteix» per repartir-lo per igual entre els dies. Després pots canviar cada dia.",
+    "spread": "Reparteix",
+    "days": "Dies",
+    "day": "Dia",
+    "duration": "Durada",
+    "start": "Inici (opcional)",
+    "addDay": "Afegeix un dia",
+    "remove": "Treu el dia {day}",
+    "badDuration": "Escriu una durada, com ara 2h, 2:30 o 1.5.",
+    "placed": "Anirà de {from} a {to}.",
+    "sum": "Total de les files: {sum}",
+    "mismatch": "Les files sumen {sum} i el total era {total}. Es desarà el que diuen les files.",
+    "checking": "Calculant on va cada fila…",
+    "ready": "La fila està a punt. | Les {n} files estan a punt.",
+    "notReady": "Una fila no hi cap: revisa-la. | {n} files no hi caben: revisa-les.",
+    "save": "Afegeix {total}",
+    "saved": "S'ha afegit una sessió ({total}). | S'han afegit {n} sessions ({total})."
+  },
   "time": {
     "title": "Temps",
     "add": "Afegeix una sessió",
@@ -353,6 +377,12 @@
     "timezone": "Zona horària",
     "currency": "Moneda per defecte",
     "longSession": "Avís de sessió llarga (minuts)",
+    "workdayStart": "Inici de la jornada",
+    "workdayStartHelp": "On comença el temps afegit després en un dia sense res registrat. Només proposa hores: no és cap horari.",
+    "myWorkdayStart": "Inici de la meva jornada",
+    "myWorkdayStartHelp": "Quan afegeixes temps fet en un dia sense res registrat, es proposa a partir d'aquesta hora.",
+    "workdayStartCompany": "El de l'empresa ({time})",
+    "workdayStartOwn": "Un de propi",
     "newArea": "Nova àrea",
     "visibility": "Visibilitat",
     "visibilityMembers": "Només membres",
@@ -440,6 +470,10 @@
       "notifications": {
         "title": "Avisos",
         "hint": "Com t'arriben els avisos de la feina, dels clients i dels agents."
+      },
+      "time": {
+        "title": "Temps",
+        "hint": "Des de quina hora es proposa el temps que afegeixes després."
       },
       "calendar": {
         "title": "Calendari",
@@ -1191,6 +1225,9 @@
     "overlap": "Se solapa amb una altra sessió teva.",
     "invalid_interval": "El final ha de ser posterior a l'inici.",
     "future_interval": "No pots registrar hores futures.",
+    "batch_rejected": "No s'ha afegit res: alguna fila no hi cap o el temps d'aquells dies ha canviat. Revisa la vista prèvia i torna-ho a provar.",
+    "no_gap": "No hi cap aquell dia: el forat més gran és de {gap}.",
+    "crosses_midnight": "Passaria de mitjanit. Comença abans o posa-hi menys temps.",
     "reason_required": "Cal indicar un motiu.",
     "use_stop": "Atura el temporitzador per tancar una sessió en marxa.",
     "block_too_long": "Un bloc no pot durar més de 24 hores.",

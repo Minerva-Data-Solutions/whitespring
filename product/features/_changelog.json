@@ -1,4 +1,11 @@
 {
+  "v0.14.0": {
+    "status": "planned",
+    "theme": "Afegir temps fet repartit per dies",
+    "features": [
+      "task-hours-by-day"
+    ]
+  },
   "v0.13.0": {
     "status": "released",
     "date": "2026-11-18",

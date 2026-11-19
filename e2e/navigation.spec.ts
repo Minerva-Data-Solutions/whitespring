@@ -232,7 +232,7 @@ test('a switch shows what was asked while it is saved, takes no second change, a
 test('Settings fits the room it has: no section overflows or squeezes a field, with the menu wide or as a rail', async ({ page }) => {
   test.skip(phone(page), 'sets its own widths')
   test.setTimeout(240_000)
-  const tabs = ['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'calendar', 'import', 'api', 'agents', 'integrations']
+  const tabs = ['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'calendar', 'import', 'api', 'agents', 'integrations']
   for (const [width, rail] of [[375, false], [768, false], [1024, false], [1024, true], [1280, false], [1280, true]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/today')

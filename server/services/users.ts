@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { internalMemberships, session, user } from '../database/schema'
-import { requireAdmin, type Actor } from './access/actor'
+import { requireAdmin, requirePerson, type Actor } from './access/actor'
 import { revokeAllTokens } from './access/tokens'
 import { audit } from './audit'
 import { removeConnection } from './calendar-sync/connections'
@@ -20,6 +20,21 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
     .where(and(inArray(user.role, ['admin', 'member']), kind === 'all' ? undefined : eq(user.kind, kind))).orderBy(asc(user.name))
   if (actor.role === 'admin') return rows.map(r => (r.kind === 'agent' ? { ...r, email: null } : r))
   return rows.filter(r => !r.banned).map(r => ({ id: r.id, name: r.name, kind: r.kind }))
+}
+
+/** The current actor, as `/me` returns it. */
+export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
+  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart }).from(user).where(eq(user.id, actor.userId))
+  if (!u) notFound()
+  return { ...u, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime }
+}
+
+/** A person's own preferences (task-hours-by-day 07): only their workday start, for now. Agents have none. */
+export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null }) {
+  requirePerson(actor)
+  if (actor.role === 'client') fail(403, 'forbidden')
+  if (patch.workdayStart !== undefined) await getDb().update(user).set({ workdayStart: patch.workdayStart, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+  return getMe(actor)
 }
 
 async function otherActiveAdmins(db: DbOrTx, exceptId: string) {

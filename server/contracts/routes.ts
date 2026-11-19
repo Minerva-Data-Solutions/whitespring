@@ -149,9 +149,11 @@ const NewAgent = ApiToken.extend({
   agent: z.object({ id: z.string(), name: z.string(), kind: z.literal('agent') }),
   token: z.string().nullable().meta({ description: 'First token secret, returned once. `null` on an Idempotency-Key replay.' }),
 }).meta({ id: 'NewAgent' })
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).meta({ description: 'Local clock time, HH:MM' })
 const Me = z.object({
   id: z.string(), name: z.string(), email: z.string(), role: z.enum(['admin', 'member', 'client']), kind: z.enum(['person', 'agent']),
   canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
+  workdayStart: clockTime.nullable().meta({ description: 'My own workday start; null = the installation\'s (`/settings`)' }),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
 const RateCreate = z.object({
@@ -309,6 +311,7 @@ export const routes = {
   exportPipeline: op({ method: 'get', path: '/exports/pipeline.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'All clients with stage, time in stage, sales owner, source and website as CSV' }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
+  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s)', body: z.object({ workdayStart: clockTime.nullable() }).partial(), response: Me }),
   myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
@@ -423,6 +426,7 @@ export const routes = {
     primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/), locale: z.enum(['ca']), currency: z.string().regex(/^[A-Z]{3}$/),
     timezone: z.string().refine((tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false } }).meta({ description: 'IANA time zone' }),
     longSessionMinutes: z.number().int().min(30).max(24 * 60),
+    workdayStart: clockTime.meta({ description: 'Where added time starts on an empty day (HH:MM); only proposes times' }),
     clientFileQuotaBytes: z.number().int().min(0).max(1e13).meta({ description: 'Default quota for files uploaded by each client account (bytes)' }),
     legalText: z.string().max(20000).nullable().meta({ description: 'Terms of use and privacy (Markdown, raw HTML escaped); null or empty hides /legal links' }),
   }).partial(), response: R.Settings}),
@@ -516,6 +520,11 @@ export const routes = {
   switchTimer: op({ method: 'post', path: '/timer/switch', tag: 'Time', auth: 'any', idempotencyKey: true, summary: 'Close the open session and start another task atomically', body: TaskId, response: R.TimeEntry, errors: ['agent_not_allowed'] }),
   listEntries: op({ method: 'get', path: '/time-entries', tag: 'Time', auth: 'any', summary: 'Time entries visible to the actor', query: z.object({ userId: z.string().optional(), from: instant.optional(), to: instant.optional(), projectId: id.optional(), needsReview: z.enum(['true', 'false']).optional().transform(v => v === 'true') }), response: z.array(R.TimeEntry)}),
   createEntry: op({ method: 'post', path: '/time-entries', tag: 'Time', auth: 'any', summary: 'Add a manual entry (someone else\'s needs permission + reason, audited)', body: z.object({ userId: z.string().optional(), taskId: id, startedAt: instant, endedAt: instant, note: optText(2000), billable: z.boolean().optional(), reason: z.string().trim().max(500).optional() }), response: R.TimeEntry, errors: ['overlap', 'overlap_hidden', 'invalid_interval', 'future_interval', 'reason_required', 'invalid_user', 'agent_not_allowed'] }),
+  addWorkedTime: op({ method: 'post', path: '/time-entries/batch', tag: 'Time', auth: 'any', idempotencyKey: true, summary: 'Add forgotten time on a task, one row per day: each row without `startTime` goes right after that day\'s last session, or to the first free gap from the workday start; nothing is split or moved to another day. `preview: true` returns the placed rows and each row\'s error without writing; without it every row is added or none (409 `batch_rejected` with `data.rows`). Someone else\'s time needs the permission and a reason', body: z.object({
+    taskId: id, userId: z.string().optional().meta({ description: 'Whose time; default me' }), reason: z.string().trim().max(500).optional(),
+    note: optText(2000), billable: z.boolean().optional(), preview: z.boolean().optional(),
+    rows: z.array(z.object({ date: dateOnly, minutes: z.number().int().min(1).max(24 * 60), startTime: clockTime.nullish().meta({ description: 'Local start, HH:MM; omitted = placed by the server' }) })).min(1).max(31),
+  }), response: R.WorkedTimeBatch, errors: ['batch_rejected', 'reason_required', 'invalid_user', 'agent_not_allowed'] }),
   updateEntry: op({ method: 'patch', path: '/time-entries/{id}', tag: 'Time', auth: 'any', summary: 'Correct an entry (someone else\'s needs permission + reason, audited)', params: P.id, body: z.object({ taskId: id, startedAt: instant, endedAt: instant.nullable(), note: optText(2000), billable: z.boolean(), reason: z.string().trim().max(500) }).partial(), response: R.TimeEntry, errors: ['overlap', 'overlap_hidden', 'invalid_interval', 'future_interval', 'reason_required', 'use_stop'] }),
   deleteEntry: op({ method: 'delete', path: '/time-entries/{id}', tag: 'Time', auth: 'any', summary: 'Delete an entry (someone else\'s needs permission + reason, audited)', params: P.id, query: z.object({ reason: z.string().max(500).optional() }), response: Ok, errors: ['reason_required'] }),
   dailyTotals: op({ method: 'get', path: '/time-entries/totals', tag: 'Time', auth: 'any', summary: 'Closed seconds per local day in [fromDate, toDate)', query: z.object({ fromDate: dateOnly, toDate: dateOnly, userId: z.string().optional() }), response: R.DailyTotals}),

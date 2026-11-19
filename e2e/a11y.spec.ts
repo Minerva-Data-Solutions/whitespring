@@ -32,7 +32,7 @@ const VIEWS: View[] = [
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
-  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },

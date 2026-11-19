@@ -27,7 +27,7 @@ export async function getLegal() {
 }
 
 export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
-  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'legalText' | 'clientFileQuotaBytes'>>
+  'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'workdayStart' | 'legalText' | 'clientFileQuotaBytes'>>
 
 export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   requireAdmin(actor)

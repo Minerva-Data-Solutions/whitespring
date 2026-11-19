@@ -12,6 +12,7 @@ toqui. Ordre d'arribada, no de prioritat.
    de `quick-list-goals`.
    → Fet a la v0.12.0 ([mapa `block-editor`](plans/block-editor/map.md), publicada 2026-11-18). El tauler per estat (punt 6) continua pendent.
 2. **Hores d'una tasca repartides per dies:** posar el total d'hores d'una tasca i repartir-les en dies.
+   → En marxa: [mapa `task-hours-by-day`](plans/task-hours-by-day/map.md) (2026-11-18; aclarit el 2026-11-19: és registrar temps oblidat repartit en dies, no planificar).
 3. **Calendari de planificació més maco:** canviar el widget per un de lliure (OSS), bonic i molt fàcil de fer
    servir.
 4. **Crear arrossegant al calendari:** arrossegar sobre una franja buida crea el bloc o l'esdeveniment directament,

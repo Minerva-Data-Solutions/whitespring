@@ -13,7 +13,7 @@ const router = useRouter()
 const { confirm } = useConfirm()
 const section = (key: string, icon: IconName) => ({ key, icon, label: t(`settings.section.${key}.title`), hint: t(`settings.section.${key}.hint`) })
 const groups = computed(() => [
-  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('calendar', 'week'), section('api', 'key')] },
+  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('calendar', 'week'), section('api', 'key')] },
   { label: t('settings.groupCompany'), items: [
     ...(isAdmin.value ? [section('general', 'settings')] : []),
     section('areas', 'grid'),
@@ -53,11 +53,25 @@ const { data: invitations, refresh: refreshInvites, error: invitationsError } = 
 const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, legalText: '', quotaGb: 1 })
+const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1 })
 watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9 }))
 async function saveGeneral() {
   try {
     settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, ...g }) => ({ ...g, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9) }))(general) })
+    toasts.success(t('common.saved'))
+  }
+  catch (e) { toasts.error(e) }
+}
+
+// ---- my time: my own workday start, or the installation's
+const ownStart = reactive({ useOwn: false, value: '09:00' })
+watchEffect(() => {
+  ownStart.useOwn = !!me.value?.workdayStart
+  ownStart.value = me.value?.workdayStart ?? settings.value?.workdayStart ?? '09:00'
+})
+async function saveOwnStart() {
+  try {
+    me.value = await $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: { workdayStart: ownStart.useOwn ? ownStart.value : null } })
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -185,6 +199,7 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
           <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionRegion') }}</legend>
           <label class="form-control"><span class="label">{{ t('settings.timezone') }}</span><input v-model="general.timezone" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.currency') }}</span><input v-model="general.currency" required pattern="[A-Z]{3}" class="input input-sm w-24"></label>
+          <label class="form-control"><span class="label">{{ t('settings.workdayStart') }}</span><input v-model="general.workdayStart" type="time" required class="input input-sm w-32" aria-describedby="workday-start-help"><span id="workday-start-help" class="text-meta muted">{{ t('settings.workdayStartHelp') }}</span></label>
         </fieldset>
         <fieldset class="grid @lg:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
           <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionLimits') }}</legend>
@@ -326,6 +341,17 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
     <WebhookDestinations v-else-if="tab === 'webhooks' && isAdmin" />
     <NotificationPrefs v-else-if="tab === 'notifications'" :email-configured="emailOn" />
     <CsvImport v-else-if="tab === 'import'" />
+
+    <form v-else-if="tab === 'time'" class="card bg-base-100" v-submit="saveOwnStart">
+      <fieldset class="card-body gap-3">
+        <legend class="section-title float-left w-full">{{ t('settings.myWorkdayStart') }}</legend>
+        <p class="text-sm clear-both">{{ t('settings.myWorkdayStartHelp') }}</p>
+        <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="false" class="radio radio-sm"><span>{{ t('settings.workdayStartCompany', { time: settings?.workdayStart ?? '09:00' }) }}</span></label>
+        <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="true" class="radio radio-sm"><span>{{ t('settings.workdayStartOwn') }}</span></label>
+        <label v-if="ownStart.useOwn" class="form-control ml-7"><span class="label">{{ t('settings.workdayStart') }}</span><input v-model="ownStart.value" type="time" required class="input input-sm w-32"></label>
+        <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
+      </fieldset>
+    </form>
 
     <section v-else-if="tab === 'calendar'" class="flex flex-col gap-4">
       <MyCalendar />

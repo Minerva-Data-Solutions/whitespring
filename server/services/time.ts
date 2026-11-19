@@ -1,9 +1,9 @@
 // Time entries. Invariants live in the database: one open entry per user (partial unique index), no overlaps per
 // user (EXCLUDE gist on tstzrange), end > start (CHECK). This module maps their violations to user-facing errors.
-import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx, type Tx } from '../database'
-import { projects, tasks, timeEntries } from '../database/schema'
-import { fromZoned, secondsByLocalDay } from '../../shared/utils/tz'
+import { projects, tasks, timeEntries, user } from '../database/schema'
+import { addDays, fromZoned, secondsByLocalDay } from '../../shared/utils/tz'
 import { requireInternalUser, requirePerson, type Actor } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { audit } from './audit'
@@ -11,6 +11,7 @@ import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
+import { placeRows, type Busy, type PlacementRow } from './time-placement'
 
 /**
  * Entry projection for an actor. Names of tasks/projects the actor can no longer see are redacted (null), even on
@@ -209,6 +210,82 @@ export async function createEntry(actor: Actor, input: ManualEntryInput) {
     })
     const [e] = await withTask(tx, actor).where(eq(timeEntries.id, id))
     return e!
+  })
+}
+
+export interface WorkedTimeInput {
+  taskId: string, userId?: string, reason?: string, note?: string | null, billable?: boolean, preview?: boolean
+  rows: PlacementRow[]
+}
+
+/**
+ * Forgotten time added at once (task-hours-by-day 06–08): one row per day with minutes and an optional start time.
+ * Times are placed on the server (`placeRows`); `preview` returns them and each row's error without writing. Saving
+ * places them again inside the transaction and adds every row or none (409 `batch_rejected` with the rows). Someone
+ * else's time needs the permission and a reason, and each session is audited as a manual entry.
+ */
+export async function addWorkedTime(actor: Actor, input: WorkedTimeInput, key?: string, now = new Date()) {
+  if (actor.role === 'client') fail(403, 'forbidden')
+  const userId = input.userId ?? actor.userId
+  const forOther = userId !== actor.userId
+  if (!forOther) requirePerson(actor)
+  if (forOther && !actor.canEditOthersTime) fail(403, 'forbidden')
+  if (forOther && !input.reason?.trim()) fail(400, 'reason_required')
+
+  const place = async (tx: DbOrTx) => {
+    const settings = await getSettings(tx)
+    const [person] = await tx.select({ workdayStart: user.workdayStart }).from(user).where(eq(user.id, userId))
+    const dates = input.rows.map(r => r.date).sort()
+    const from = fromZoned(dates[0]!, 0, settings.timezone)
+    const to = fromZoned(addDays(dates.at(-1)!, 1), 0, settings.timezone)
+    // Every session of the person occupies its time, also on tasks the actor cannot see: only times are used.
+    const busy: Busy[] = (await tx.select({ startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt }).from(timeEntries)
+      .where(and(eq(timeEntries.userId, userId), lt(timeEntries.startedAt, to), or(isNull(timeEntries.endedAt), sql`${timeEntries.endedAt} > ${from.toISOString()}::timestamptz`))))
+      .map(e => ({ start: e.startedAt.getTime(), end: (e.endedAt ?? now).getTime() }))
+    const placed = placeRows(input.rows, busy, person?.workdayStart ?? settings.workdayStart, settings.timezone, now)
+    const rows = placed.map((p, index) => ({
+      index, date: input.rows[index]!.date, minutes: input.rows[index]!.minutes,
+      startedAt: p.start, endedAt: p.end, error: p.error,
+    }))
+    return { rows, totalMinutes: input.rows.reduce((n, r) => n + r.minutes, 0), ok: placed.every(p => !p.error) }
+  }
+  const check = async (tx: DbOrTx) => {
+    await requireVisibleTask(actor, input.taskId, tx)
+    await assertTaskForPerson(tx, input.taskId, userId)
+    if (forOther) await requireInternalUser(tx, userId, { allowInactive: true, personOnly: true })
+  }
+
+  if (input.preview) {
+    const db = getDb()
+    await check(db)
+    const { rows, totalMinutes } = await place(db)
+    return { preview: true, totalMinutes, rows, entries: [] }
+  }
+
+  return onceByKey(actor.userId, key, 'time.batch', async (tx) => {
+    await check(tx)
+    let { rows, totalMinutes, ok } = await place(tx)
+    if (!ok) fail(409, 'batch_rejected', { rows })
+    let ids: string[]
+    try {
+      ids = await tx.transaction(async sp => (await sp.insert(timeEntries).values(rows.map(r => ({
+        userId, taskId: input.taskId, startedAt: r.startedAt!, endedAt: r.endedAt!, source: 'manual' as const,
+        note: input.note ?? null, billable: input.billable ?? true,
+      }))).returning({ id: timeEntries.id })).map(r => r.id))
+    }
+    catch (err) {
+      // Someone added time in between: place again and say which rows no longer fit.
+      if (pgCode(err) !== '23P01') throw err
+      ;({ rows } = await place(tx))
+      fail(409, 'batch_rejected', { rows })
+    }
+    for (const [i, id] of ids!.entries()) {
+      await audit(tx, actor, 'time.create', 'time_entry', id, {
+        userId, start: rows[i]!.startedAt!.toISOString(), end: rows[i]!.endedAt!.toISOString(), batch: true, ...(forOther ? { reason: input.reason } : {}),
+      })
+    }
+    const entries = await withTask(tx, actor).where(inArray(timeEntries.id, ids!)).orderBy(timeEntries.startedAt)
+    return { preview: false, totalMinutes, rows, entries }
   })
 }
 

@@ -48,6 +48,7 @@ const weekDays = computed(() => {
 const time = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
 
 // ---- form
+const worked = ref<{ open: () => void } | null>(null)
 const dialog = ref<HTMLDialogElement>()
 const form = reactive({ id: '', open: false, taskId: '', date: '', start: '09:00', endDate: '', end: '10:00', note: '', billable: true, reason: '' })
 // Wall-clock fields as first shown: untouched fields are not re-derived (keeps seconds, multi-day ends, DST instants).
@@ -122,6 +123,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
       <template #actions>
         <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('time.ofPerson')" />
         <a :href="csvUrl" class="btn btn-ghost btn-sm gap-2 max-sm:btn-circle" :aria-label="t('time.export')" :title="t('time.export')"><AppIcon name="download" :size="16" /><span class="max-sm:hidden">{{ t('time.export') }}</span></a>
+        <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-sm gap-2" @click="worked?.open()"><AppIcon name="plus" :size="16" />{{ t('worked.open') }}</button>
         <button v-if="!forOther || me?.canEditOthersTime" class="btn btn-primary btn-sm gap-2" @click="openNew"><AppIcon name="plus" :size="16" />{{ t('time.add') }}</button>
       </template>
     </PageHeader>
@@ -182,6 +184,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
       </div>
     </section>
 
+    <AddWorkedTime ref="worked" :user-id="forOther ? who : undefined" :user-name="forOther ? users?.find(u => u.id === who)?.name : undefined" @saved="refresh(); refreshTotals()" />
     <dialog ref="dialog" class="modal" aria-labelledby="time-dialog-title">
       <form class="modal-box flex flex-col gap-4" v-submit="submit">
         <h2 id="time-dialog-title" class="font-semibold">{{ form.id ? t('time.edit') : t('time.add') }}</h2>

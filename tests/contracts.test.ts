@@ -30,10 +30,10 @@ import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, upda
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
-import { createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
+import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
-import { listUsers } from '../server/services/users'
+import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
@@ -117,6 +117,8 @@ beforeAll(async () => {
   r('listLegalEntities', await listLegalEntities(admin))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
+  r('me', await getMe(admin))
+  r('updateMyPreferences', await updateMyPreferences(admin, { workdayStart: '08:00' }))
   r('publicSettings', await getPublicSettings())
   r('legal', await getLegal())
   await updateSettings(admin, { legalText: '## Terms' })
@@ -199,6 +201,8 @@ beforeAll(async () => {
   await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
   const rate = r('createRate', await createRate(admin, { userId: admin.userId, hourlyAmount: '40.00', currency: 'EUR', validFrom: '2026-01-01' })) as { id: string, version: number }
   const entry = r('createEntry', await createEntry(admin, { taskId: task.id, startedAt: new Date('2026-11-02T08:00:00Z'), endedAt: new Date('2026-11-02T10:00:00Z'), note: 'Work' })) as { id: string }
+  r('addWorkedTime', await addWorkedTime(admin, { taskId: task.id, preview: true, rows: [{ date: '2026-11-03', minutes: 90 }, { date: '2026-11-03', minutes: 600, startTime: '20:00' }] }))
+  r('addWorkedTime', await addWorkedTime(admin, { taskId: task.id, rows: [{ date: '2026-11-03', minutes: 90 }], note: 'Oblidat' }))
   r('updateEntry', await updateEntry(admin, entry.id, { note: 'Work done' }))
   r('rateImpact', await rateImpact(admin, { id: rate.id, hourlyAmount: '45.00' }))
   r('updateRate', await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Fix' }))
@@ -440,7 +444,7 @@ describe('M4 response schemas match the services', () => {
   it('every JSON route with a response is exercised here', () => {
     const json = (Object.entries(routes) as [Op, { response?: unknown, produces?: string }][])
       .filter(([op, c]) => c.response && c.response !== Ok && !c.produces && !OPEN.has(op)).map(([op]) => op)
-    const notCovered = json.filter(op => !results.has(op) && !['me', 'integrations', 'githubStars', 'acceptInvitation', 'rotateFeed', 'portalVersionFile'].includes(op))
+    const notCovered = json.filter(op => !results.has(op) && !['integrations', 'githubStars', 'acceptInvitation', 'rotateFeed', 'portalVersionFile'].includes(op))
     expect(notCovered).toEqual([])
   })
 

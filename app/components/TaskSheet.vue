@@ -38,6 +38,12 @@ async function afterSent() {
   }
   catch { /* the counts stay as they were */ }
 }
+const worked = ref<{ open: () => void } | null>(null)
+/** Time added: the hours on the sheet (and the page under it) move. */
+async function afterWorked() {
+  changed = true
+  if (task.value) await load(task.value.id)
+}
 const savedNote = ref('')
 const milestones = ref<{ id: string, title: string }[]>([])
 const goals = ref<{ id: string, title: string }[]>([])
@@ -198,6 +204,8 @@ const goalOptions = computed(() => {
               {{ task.estimateMinutes ? t('taskSheet.loggedOf', { logged: formatMinutes(task.loggedMinutes), estimate: formatMinutes(task.estimateMinutes) }) : t('taskSheet.logged', { logged: formatMinutes(task.loggedMinutes) }) }}
             </p>
             <p v-if="!task.estimateMinutes" class="text-meta muted">{{ t('taskSheet.noEstimate') }}</p>
+            <div><button type="button" class="btn btn-sm gap-2" @click="worked?.open()"><AppIcon name="plus" :size="16" />{{ t('worked.open') }}</button></div>
+            <AddWorkedTime ref="worked" :task-id="task.id" :task-title="task.title" @saved="afterWorked" />
           </section>
 
           <section class="flex flex-col gap-2" aria-labelledby="task-sheet-blocks">
