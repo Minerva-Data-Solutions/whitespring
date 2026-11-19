@@ -234,3 +234,8 @@ Per ordre de risc:
 - **Checklist:**
   - proves, tipus i e2e en verd;
   - el recompte de camins de l'OpenAPI coincideix amb el codi.
+- **Fet (2026-11-19).**
+  - `docs/product-spec.md` explica «Afegeix temps fet» i l'inici de jornada a la secció de temps. També s'han
+    actualitzat `data-model.md` (0037), `permissions.md`, `integrations.md`, `decisions.md`, `deployment.md`
+    («Upgrading to v0.14.0») i `verification.md` (v0.14.0, A04, A07, A08, A09 i A19).
+  - L'OpenAPI té 226 camins (224 + `/me/preferences` + `/time-entries/batch`).

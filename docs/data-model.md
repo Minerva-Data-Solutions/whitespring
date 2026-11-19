@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (v0.12.0, migracions 0000–0036). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -20,14 +20,14 @@ Esquema vigent de PostgreSQL (v0.12.0, migracions 0000–0036). La font és el c
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins) |
+| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0) |
 | `session`, `account`, `verification`, `rate_limit` | Taules de Better Auth (sense plugins) | contrasenyes a `account.password` (hash de Better Auth) |
 
 ### Instal·lació, àrees i accés (`core.ts`)
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal | configurable sense fork |
+| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0) | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després |
 | `legal_entities` | Societats emissores d'un projecte | desactivar, no esborrar |
 | `internal_memberships` | Permisos extra d'una persona interna: `can_view_finance`, `can_publish`, `can_edit_others_time` | detall a [permissions.md](permissions.md) |
 | `work_areas` / `work_area_members` | Àrees d'empresa (`business`) i personals (`personal`) | una àrea personal per persona (índex únic parcial); la personal és invisible per a tothom excepte el propietari |
@@ -65,7 +65,7 @@ Esquema vigent de PostgreSQL (v0.12.0, migracions 0000–0036). La font és el c
 | Taula | Què guarda | Regles |
 |---|---|---|
 | `planned_blocks` | Blocs planificats d'una persona sobre una tasca | `ends_at > starts_at`; un bloc no és una sessió ni un venciment |
-| `time_entries` | Sessions reals (temporitzador o manuals) | **una sessió oberta per persona** (índex únic parcial), **sense solapaments** (`EXCLUDE USING gist`, migració 0001), sense intervals negatius; `duration_seconds` generat; `needs_review` per a sessions llargues |
+| `time_entries` | Sessions reals (temporitzador o manuals) | **una sessió oberta per persona** (índex únic parcial), **sense solapaments** (`EXCLUDE USING gist`, migració 0001), sense intervals negatius; `duration_seconds` generat; `needs_review` per a sessions llargues. El temps afegit de cop (v0.14.0) és `source = 'manual'` com l'entrada manual |
 | `idempotency_keys` | Resposta desada per (persona, `Idempotency-Key`) | les ordres amb efectes es poden repetir sense duplicar |
 | `calendar_feeds` | Feed ICS de subscripció (hash del token) | un feed actiu per persona |
 

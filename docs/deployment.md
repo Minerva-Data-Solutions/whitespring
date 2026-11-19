@@ -172,6 +172,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.14.0
+
+Nothing manual: `migrate` applies migration 0037 before `app` starts. It adds `workday_start` to the installation
+settings (`09:00` by default) and an optional `workday_start` to each user; no existing data changes. There is no new
+environment variable and no new dependency. New routes: `POST /api/v1/time-entries/batch` and
+`PATCH /api/v1/me/preferences`.
+
 ## Upgrading to v0.13.0
 
 Nothing manual: there is no migration, no new environment variable and no new dependency. The release adds one

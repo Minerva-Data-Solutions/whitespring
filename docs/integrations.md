@@ -65,6 +65,12 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   - No canvia res fins que una persona ho revisa i ho accepta. Un suggeriment nou substitueix l'anterior del mateix
     agent i caduca als 7 dies.
   - Les eines són al grup per defecte `Conversations`.
+- **Temps oblidat (v0.14.0):** `addWorkedTime` (`POST /time-entries/batch`, grup per defecte `Time`) afegeix el temps
+  d'una tasca, una fila per dia (`date`, `minutes`, `startTime` opcional). Amb `preview: true` torna on aniria cada
+  fila i per què no hi cap (`no_gap` amb el forat més gran, `crosses_midnight`, `future_interval`, `overlap`) sense
+  escriure res; sense, ho afegeix tot o res (409 `batch_rejected` amb les files) i accepta `Idempotency-Key`. Una
+  identitat d'agent no pot tenir temps; un token personal o un assistent OAuth el registra per a la seva persona.
+  `GET /me` i `GET /settings` porten `workdayStart`.
 - **Tauler de tasques (v0.13.0):** `getTaskBoard` (`GET /task-board`, grup per defecte `Tasks`) torna les set
   columnes per estat amb comptador i fins a 200 targetes, amb els filtres `projectId`, `assigneeId`, `mine` i `q`. Feta
   i Cancel·lada només porten els últims 14 dies. Per moure una tasca, l'agent fa servir `updateTask` amb `status` i

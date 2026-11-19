@@ -161,6 +161,17 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Afegir temps fet repartit per dies (mapa [task-hours-by-day](../product/plans/task-hours-by-day/map.md), v0.14.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/task-hours-by-day/map.md#notes)) | CONFIRMAT | v0.14.0; registrar temps oblidat repartit per dies (aclarit el 2026-11-19); planificar hores per dia queda fora |
+| [Registre de temps oblidat en eines comparables](../product/plans/task-hours-by-day/decisions/05-registre-de-temps-oblidat-en-eines-comparables.md) | INICIAL (recerca) | cap eina reparteix un total entre dies; hora per forat o per inici de jornada; cap té vista prèvia ni tot o res |
+| [Flux d'afegir temps repartit](../product/plans/task-hours-by-day/decisions/06-flux-d-afegir-temps-repartit.md) | CONFIRMAT | fitxa de tasca i Temps; total opcional i files; manen les files i s'avisa si no quadren; s'obre amb avui |
+| [Hora d'inici per defecte i forats](../product/plans/task-hours-by-day/decisions/07-hora-d-inici-per-defecte-i-forats.md) | CONFIRMAT | final de l'última sessió o primer forat; dia buit a l'inici de jornada (persona o empresa); error si no hi cap; avui fins a ara; mai travessant mitjanit |
+| [Regles de desament](../product/plans/task-hours-by-day/decisions/08-regles-de-desament.md) | CONFIRMAT | vista prèvia i tot o res; per a altri com ara; sense límit enrere; sessions `manual` |
+| Decisions de construcció ([spec, «Fet»](../product/specs/task-hours-by-day.md#build-tickets)) | INICIAL | `placeRows` pura; últim recurs just abans de l'inici de jornada; desar torna a col·locar i, si alguna cosa ha canviat, respon `batch_rejected` amb les hores noves; secció de Configuració «Temps» |
+
 ## Tauler de tasques per estat (mapa [task-board](../product/plans/task-board/map.md), v0.13.0)
 
 | Decisió | Estat | Resum |

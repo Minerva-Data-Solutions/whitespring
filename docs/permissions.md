@@ -235,6 +235,17 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
   d'automatització de sempre.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
+## Temps afegit de cop (v0.14.0)
+
+- `POST /time-entries/batch` segueix les regles de l'entrada manual: per a un mateix cal ser persona (un agent rep
+  `agent_not_allowed`); per a una altra persona calen el permís d'editar temps d'altri i un motiu, i cada sessió queda
+  a l'auditoria (`time.create`, amb `batch: true` i el motiu). Una tasca que no es veu respon 404, també a la vista
+  prèvia. Els usuaris de client reben 403.
+- Per col·locar les files compten totes les sessions de la persona, també les de tasques que qui afegeix no veu, però
+  només se'n fan servir les hores: mai el nom ni la tasca.
+- **Inici de jornada:** el de la instal·lació només el canvia l'admin (`PATCH /settings`, amb sessió); el propi, només
+  la persona (`PATCH /me/preferences`, `personOnly`: ni agents ni assistents OAuth).
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

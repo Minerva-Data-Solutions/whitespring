@@ -86,6 +86,11 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
 - **Temporitzador:** iniciar, pausar, reprendre, aturar i canviar de tasca, transaccional i idempotent; una sola sessió oberta per persona; el comptador del navegador només pinta marques del servidor; avís de sessió llarga.
 - **Temps:** entrades manuals i correccions sense solapaments ni intervals negatius; editar hores d'altri demana permís i queda auditat.
+- **Afegeix temps fet** (v0.14.0), a la fitxa de tasca i a Temps: per al temps que no es va cronometrar, una fila per dia (dia, durada escrita lliure com `2h`, `2:30` o `1.5`, i inici opcional) i un total opcional que «Reparteix» per igual entre les files.
+  - L'hora la proposa el servidor: al final de l'última sessió del dia; si no hi cap, avui acabant ara, o el primer forat a partir de l'inici de jornada; en un dia buit, a l'inici de jornada. Res es parteix ni es mou a un altre dia, i mai passa de mitjanit ni de l'hora actual.
+  - Abans de desar, cada fila diu on anirà o per què no hi cap, i si les files no quadren amb el total, ho diu en text. Es desa tot o res, com a sessions «manual».
+  - **Inici de jornada:** el de l'empresa (Configuració → General, 09:00 per defecte) o un de propi (Configuració → Temps). Només proposa hores: no és cap horari.
+  - Per a una altra persona, amb el permís d'editar temps d'altri i un motiu. Spec: [task-hours-by-day](../product/specs/task-hours-by-day.md).
 - Exportacions CSV (projectes, tasques, sessions), descàrrega ICS de blocs i de sessions, feed ICS de blocs amb token revocable.
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 
