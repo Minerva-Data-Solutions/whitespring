@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.14.0 — afegir temps fet repartit per dies (sense publicar)
+## v0.14.0 — afegir temps fet repartit per dies (publicada 2026-11-19)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
