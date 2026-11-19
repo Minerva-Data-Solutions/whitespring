@@ -149,9 +149,9 @@ function onKeydown(e: KeyboardEvent) {
 
         <ol class="flex flex-col gap-3" :aria-label="t('worked.days')">
           <li v-for="(r, i) in rows" :key="r.key" class="grid grid-cols-2 sm:grid-cols-[1fr_7rem_7rem_auto] gap-x-3 gap-y-1 items-end border-t border-[var(--line)] pt-3 first:border-0 first:pt-0">
-            <label class="form-control col-span-2 sm:col-span-1"><span class="label">{{ t('worked.day') }}</span><input v-model="r.date" type="date" required class="input input-sm w-full" :max="todayInTz(tz)"></label>
+            <label class="form-control col-span-2 sm:col-span-1"><span class="label">{{ t('worked.day') }}</span><input :id="`worked-date-${r.key}`" v-model="r.date" type="date" required class="input input-sm w-full" :max="todayInTz(tz)"></label>
             <label class="form-control"><span class="label">{{ t('worked.duration') }}</span><input :id="`worked-duration-${r.key}`" v-model="r.duration" required inputmode="decimal" placeholder="2:30" class="input input-sm w-full" :aria-invalid="rowNote(i)?.error || undefined" :aria-describedby="`worked-note-${r.key}`"></label>
-            <label class="form-control"><span class="label">{{ t('worked.start') }}</span><input v-model="r.startTime" type="time" class="input input-sm w-full" :aria-describedby="`worked-note-${r.key}`"></label>
+            <label class="form-control"><span class="label">{{ t('worked.start') }}</span><input :id="`worked-start-${r.key}`" v-model="r.startTime" type="time" class="input input-sm w-full" :aria-describedby="`worked-note-${r.key}`"></label>
             <button v-if="rows.length > 1" type="button" class="btn btn-ghost btn-sm btn-circle max-sm:col-span-2 max-sm:justify-self-end" :aria-label="t('worked.remove', { day: dayLabel(r.date) })" :title="t('worked.remove', { day: dayLabel(r.date) })" @click="removeRow(i)"><AppIcon name="trash" :size="16" /></button>
             <p :id="`worked-note-${r.key}`" class="col-span-2 sm:col-span-4 text-meta min-h-5" :class="rowNote(i)?.error ? 'text-error font-semibold' : 'muted'">
               <template v-if="rowNote(i)"><AppIcon v-if="rowNote(i)!.error" name="warn" :size="12" class="inline align-[-1px] mr-1" />{{ rowNote(i)!.text }}</template>

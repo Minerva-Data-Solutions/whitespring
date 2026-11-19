@@ -200,6 +200,26 @@ Per ordre de risc:
 - **Deps:** OR-3.
 - **Done means:** axe no troba cap violació a les vistes noves, i tot el recorregut es pot fer només amb el teclat, amb el focus visible.
 - **Checklist:** `bun run build && bun run test:e2e` en verd.
+- **Fet (2026-11-19).** Decisions de construcció, INICIALS:
+  - Vistes noves a la matriu d'axe, a escriptori i a 375 px, en clar i en fosc:
+    - `worked-empty`: el diàleg obert des de Temps;
+    - `worked-preview`: des de la fitxa de tasca, amb un total, dos dies i «Reparteix», les dues files a punt;
+    - `worked-errors`: des de Temps, amb una fila que travessa mitjanit i un total que no quadra.
+
+    L'inici de jornada ja hi era des de l'OR-1 (`settings-time` i `settings-general`).
+  - Recorregut amb teclat a `e2e/keyboard-worked-time.spec.ts` (projectes `keyboard-worked-time` i
+    `keyboard-worked-time-mobile`, cadascun amb una tasca pròpia al seed i dies diferents, perquè la persona és la
+    mateixa):
+    - des de la fitxa, Tab fins a «Afegeix temps fet» i Retorn;
+    - total, «Afegeix un dia» (el focus va a la durada nova), «Reparteix»;
+    - una hora que travessa mitjanit: la fila ho diu (lligat al camp amb `aria-describedby`) i el botó de desar no
+      s'activa; buidar-la ho arregla;
+    - Ctrl/⌘+Retorn desa, el focus torna a «Afegeix temps fet» i la fitxa diu «3 h registrades»; Esc tanca la fitxa.
+
+    El focus és visible a cada pas. Les dates i les hores s'omplen sobre el camp que té el focus, com a
+    `keyboard-pipeline`, perquè l'ordre de les parts d'una data escrita a Chromium no segueix l'idioma de la pàgina.
+  - Els camps de dia i d'inici tenen `id` (`worked-date-…`, `worked-start-…`).
+  - `bun run test:e2e`: 513 en verd (5 omeses a propòsit per amplada), sense haver de corregir res d'accessibilitat.
 
 ### OR-5 — Docs i verificació
 

@@ -109,8 +109,37 @@ const VIEWS: View[] = [
   { name: 'board-move-menu', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); await page.getByRole('button', { name: /^Mou… / }).first().click(); await page.getByRole('list', { name: /^Mou «/ }).first().waitFor() } },
   { name: 'board-open-done', role: 'admin', path: '/tasks?view=board', act: async (page) => { await boardReady(page); const open = page.getByRole('button', { name: /^Feta \d+ en 2 setmanes: desplega/ }); if (await open.count()) await open.click(); const tab = page.getByRole('tab', { name: /^Feta \d+$/ }); if (await tab.count()) await tab.click() } },
   { name: 'board-minimap-jump', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); const go = page.getByRole('button', { name: /^Ves a En revisió/ }); if (await go.count()) await go.click(); else await page.getByRole('tab', { name: /^En revisió \d+$/ }).click() } },
+  // v0.14.0 task-hours-by-day: «Afegeix temps fet» empty (Time), with rows spread and placed (task sheet), and with
+  // a row that does not fit and a total that does not add up.
+  { name: 'worked-empty', role: 'admin', path: '/time', open: 'Afegeix temps fet', act: workedOpen },
+  { name: 'worked-preview', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => {
+    await sheetReady(page)
+    await page.getByRole('button', { name: 'Afegeix temps fet', exact: true }).click()
+    const dlg = await workedOpen(page)
+    await dlg.getByLabel('Total (opcional)').fill('3h')
+    await dlg.getByRole('button', { name: 'Afegeix un dia', exact: true }).click()
+    await dlg.getByRole('button', { name: 'Reparteix', exact: true }).click()
+    await dlg.getByText('Les 2 files estan a punt.').waitFor()
+  } },
+  { name: 'worked-errors', role: 'admin', path: '/time', open: 'Afegeix temps fet', act: async (page) => {
+    const dlg = await workedOpen(page)
+    await dlg.getByLabel('Tasca').selectOption({ index: 1 })
+    await dlg.getByLabel('Total (opcional)').fill('5h')
+    await dlg.getByLabel('Durada').fill('2h')
+    await dlg.getByLabel('Inici (opcional)').fill('23:30')
+    await dlg.getByRole('button', { name: 'Afegeix un dia', exact: true }).click()
+    await dlg.getByLabel('Durada').nth(1).fill('1h')
+    await dlg.getByText('Passaria de mitjanit. Comença abans o posa-hi menys temps.').waitFor()
+    await dlg.getByText('Una fila no hi cap: revisa-la.').waitFor()
+  } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
 ]
+
+async function workedOpen(page: Page) {
+  const dlg = page.getByRole('dialog', { name: /^Afegeix temps fet/ })
+  await dlg.waitFor()
+  return dlg
+}
 
 async function boardReady(page: Page) {
   await page.locator('.board').waitFor()
