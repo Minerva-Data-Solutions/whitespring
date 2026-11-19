@@ -7,8 +7,6 @@ useHead({ title: t('planning.title') })
 const tz = useTz()
 const me = useMe()
 const toasts = useToasts()
-const PX = 0.8 // px per minute (48 px per hour)
-const SNAP = 15
 
 const { weekStart, days, range } = useWeekRange('planning')
 const who = usePersistedRef('planning.who', '')
@@ -24,45 +22,65 @@ const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date
 // Unknown load (the request failed) is not «nothing planned»: it shows as «?» and the page says why.
 const hours = (min: number) => (loadError.value ? '?' : min ? formatDuration(min * 60) : '—')
 
-// A phone shows one day at a time (see `.plan` in main.css); wider screens show the whole week and ignore this.
+// A phone shows one day at a time (see `.plan` in main.css); wider screens show the week, or one day in the day view.
 const todayIndex = computed(() => days.value.indexOf(todayInTz(tz.value)))
 const focusDay = ref(Math.max(todayIndex.value, 0))
-watch(weekStart, () => (focusDay.value = Math.max(todayIndex.value, 0)))
+// A new week shows today (or Monday) unless a day of it was asked for (the day view crossing weeks, a shared link).
+let wanted: string | null = null
+watch(days, () => {
+  const i = wanted ? days.value.indexOf(wanted) : -1
+  focusDay.value = i >= 0 ? i : Math.max(todayIndex.value, 0)
+  wanted = null
+})
+function showDay(date: string) {
+  const monday = mondayOf(date)
+  if (monday === weekStart.value) { focusDay.value = days.value.indexOf(date); return }
+  wanted = date
+  weekStart.value = monday
+}
+
+// Week or day (planning-calendar 03): in the address (`?view=day&date=…`) and remembered by the browser.
+const route = useRoute()
+const router = useRouter()
+const savedView = usePersistedRef<'week' | 'day'>('planning.view', 'week')
+const calView = computed<'week' | 'day'>(() => (route.query.view === 'day' || route.query.view === 'week' ? route.query.view : savedView.value))
+function setView(v: 'week' | 'day') {
+  savedView.value = v
+  void router.replace({ query: { ...route.query, view: v, date: v === 'day' ? days.value[focusDay.value] : undefined } })
+}
+/** The day view moves one day at a time, across weeks. */
+const stepDay = (n: number) => showDay(addDays(days.value[focusDay.value]!, n))
+const goToday = () => showDay(todayInTz(tz.value))
+// A shared link to a day opens that day.
+if (typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)) showDay(route.query.date)
+watch(focusDay, () => { if (calView.value === 'day') void router.replace({ query: { ...route.query, view: 'day', date: days.value[focusDay.value] } }) })
+
+// Where the day starts (planning-calendar 03): the hours before it are dimmed, and the grid opens there. Another
+// person's own start is not known to the page: theirs is the company's (INICIAL).
+const settings = useSettings()
+const workdayStart = computed(() => ((!who.value || who.value === me.value?.id) ? me.value?.workdayStart : null) ?? settings.value?.workdayStart ?? '09:00')
+// The line for now on today's column, moved every minute.
+const nowMinutes = ref(toZoned(new Date(), tz.value).minutes)
+let nowTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => { nowTimer = setInterval(() => (nowMinutes.value = toZoned(new Date(), tz.value).minutes), 60_000) })
+onBeforeUnmount(() => clearInterval(nowTimer))
 const focusOn = (date: string) => { const i = days.value.indexOf(date); if (i >= 0) focusDay.value = i }
 const weekdayShort = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const dayLabel = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
 const toneOf = computed(() => projectTones((blocks.value ?? []).map(b => b.projectId)))
-// One piece per day the block touches: a block from 23:00 to 01:00 shows on both days, and one that started before
-// this week still shows on Monday. The first piece on screen (`main`) is the one that is dragged and moved with the
+// One piece per day the block touches (see `blockPieces`): the first one (`main`) is dragged and moved with the
 // keyboard; the others open the same block.
-const placed = computed(() => (blocks.value ?? []).flatMap((b) => {
-  const s = toZoned(b.startsAt, tz.value)
-  const e = toZoned(b.endsAt, tz.value)
-  const overlap = (blocks.value ?? []).some(o => o.id !== b.id && o.userId === b.userId && o.startsAt < b.endsAt && o.endsAt > b.startsAt)
-  const pieces = days.value.map((d, day) => {
-    if (s.date > d || e.date < d) return null
-    const start = s.date === d ? s.minutes : 0
-    const end = e.date === d ? e.minutes : 1440
-    return end > start ? { ...b, key: `${b.id}-${day}`, day, start, end, overlap, from: s.minutes, to: e.minutes } : null
-  }).filter(x => x !== null)
-  return pieces.map((piece, i) => ({ ...piece, main: i === 0 }))
-}))
-
+const placed = computed(() => blockPieces(blocks.value ?? [], days.value, tz.value))
 /** Busy intervals cut per day column. */
-const busyPlaced = computed(() => (calendarBusy.value ?? []).flatMap((b, i) => days.value.map((d, day) => {
-  const s = toZoned(b.startsAt, tz.value)
-  const e = toZoned(b.endsAt, tz.value)
-  if (s.date > d || e.date < d || (e.date === d && e.minutes === 0)) return null
-  const start = s.date === d ? s.minutes : 0
-  const end = e.date === d ? e.minutes : 1440
-  return end > start ? { key: `${i}-${day}`, day, start, end, tentative: b.tentative } : null
-}).filter(x => x !== null)))
+const busyPlaced = computed(() => intervalPieces(calendarBusy.value ?? [], days.value, tz.value).map(p => ({ ...p, tentative: calendarBusy.value?.[p.index]?.tentative ?? false })))
+/** A day column is drawn: always in the week view (a phone shows `focusDay`), only `focusDay` in the day view. */
+const shown = (i: number) => calView.value === 'week' || i === focusDay.value
 
 // ---- drag / resize (pointer). Everything is also possible through the form.
 const grid = ref<HTMLElement>()
 const scroller = ref<HTMLElement>()
 const drag = ref<{ id: string, mode: 'move' | 'resize', x: number, y: number, dMin: number, dDay: number, moved: boolean } | null>(null)
-onMounted(() => scroller.value?.scrollTo({ top: 8 * 60 * PX }))
+onMounted(() => scroller.value?.scrollTo({ top: openingScroll(workdayStart.value) }))
 
 const HOLD_MS = 350
 const hold = ref<{ id: string, timer: ReturnType<typeof setTimeout>, x: number, y: number } | null>(null)
@@ -112,9 +130,7 @@ async function onUp(b: Block & { day: number, start: number, end: number }) {
   const dDay = Math.min(Math.max(b.day + d.dDay, 0), 6) - b.day
   await save({ id: b.id, version: b.version }, movedBlock(b, d.mode, d.dMin, dDay, tz.value, SNAP))
 }
-/** Text lines that fit in a block (12 px text, 16.5 px line, 8 px of padding). */
-const lines = (b: { start: number, end: number }) => Math.max(1, Math.floor(((b.end - b.start) * PX - 8) / 16.5))
-const view = (b: { id: string, day: number, start: number, end: number }) => {
+const pos = (b: { id: string, day: number, start: number, end: number }) => {
   const d = drag.value?.id === b.id ? drag.value : null
   const start = b.start + (d?.mode === 'move' ? d.dMin : 0)
   const end = b.end + (d ? d.dMin : 0)
@@ -192,7 +208,7 @@ function openEdit(b: Block & { start: number, end: number }) {
 function onGridClick(ev: MouseEvent, day: string) {
   if ((ev.target as HTMLElement).closest('[data-block]')) return
   const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-  openNew(day, Math.floor((ev.clientY - rect.top) / PX / 30) * 30)
+  openNew(day, Math.floor(slotAt(ev.clientY - rect.top) / 30) * 30)
 }
 
 async function save(target: { id?: string, version?: number }, body: Record<string, unknown>) {
@@ -250,6 +266,9 @@ async function remove() {
     <PageHeader :title="t('planning.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
       <template #actions>
         <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
+        <div class="join max-md:hidden" role="group" :aria-label="t('planning.view')">
+          <button v-for="v in (['week', 'day'] as const)" :key="v" type="button" class="btn btn-sm join-item" :class="calView === v ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="calView === v" @click="setView(v)">{{ t(`planning.views.${v}`) }}</button>
+        </div>
         <button class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('planning.newBlock')" @click="openNew()"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('planning.newBlock') }}</span></button>
       </template>
     </PageHeader>
@@ -283,7 +302,15 @@ async function remove() {
       <LoadError v-if="loadError" compact :text="t('planning.loadFailed')" @retry="refreshLoad()" />
     </div>
     <div v-if="error" class="card bg-base-100"><LoadError @retry="refreshBlocks()" /></div>
-    <div v-else class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay }">
+    <div v-else class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay, ...(calView === 'day' ? { '--plan-cols': 1, '--plan-first': focusDay } : {}) }">
+      <!-- Day view on a wide screen: one day, stepped one at a time (a phone has its own day picker below). -->
+      <div v-if="calView === 'day'" class="max-md:hidden flex items-center gap-2 px-4 py-2.5 border-b border-base-300">
+        <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('planning.prevDay')" :title="t('planning.prevDay')" @click="stepDay(-1)"><AppIcon name="left" :size="16" /></button>
+        <button type="button" class="btn btn-sm" @click="goToday">{{ t('planning.today') }}</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('planning.nextDay')" :title="t('planning.nextDay')" @click="stepDay(1)"><AppIcon name="right" :size="16" /></button>
+        <h2 class="font-semibold ml-2" aria-live="polite">{{ formatLongDay(days[focusDay]!, locale) }}</h2>
+        <span class="ml-auto muted text-sm num">{{ t('planning.planned') }}: {{ hours(loadOf(days[focusDay]!)) }}</span>
+      </div>
       <!-- Phone: pick a day; the grid below shows only that one, at full width. -->
       <div class="md:hidden border-b border-base-300">
         <div class="grid grid-cols-7" role="group" :aria-label="t('planning.pickDay')">
@@ -298,8 +325,8 @@ async function remove() {
         <p class="px-4 py-2.5 text-sm border-t border-[var(--line)] flex flex-wrap justify-between gap-x-3"><span class="font-semibold">{{ formatLongDay(days[focusDay]!, locale) }}</span><span class="muted num">{{ t('planning.planned') }}: {{ hours(loadOf(days[focusDay]!)) }}</span></p>
       </div>
       <div class="md:overflow-x-auto">
-        <div class="md:min-w-[720px]">
-          <div class="max-md:hidden grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-meta font-medium">
+        <div :class="{ 'md:min-w-[720px]': calView === 'week' }">
+          <div v-if="calView === 'week'" class="max-md:hidden grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-meta font-medium">
             <div />
             <div v-for="d in days" :key="d" class="px-2 py-2.5 text-center" :class="{ 'font-bold bg-base-content text-base-100': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
               <div>{{ dayLabel(d) }}</div>
@@ -308,31 +335,40 @@ async function remove() {
           </div>
           <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto" tabindex="0" role="region" :aria-label="t('planning.title')">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
-              <div class="relative text-[11px] muted num">
-                <div v-for="h in 24" :key="h" class="absolute right-1" :style="{ top: `${(h - 1) * 60 * PX}px` }">{{ hhmm((h - 1) * 60) }}</div>
+              <div class="relative text-xs muted num">
+                <div v-for="h in 23" :key="h" class="absolute right-1.5 -translate-y-1/2" :style="{ top: `${h * 60 * PX}px` }">{{ hhmm(h * 60) }}</div>
               </div>
-              <div ref="grid" class="grid grid-cols-1 md:grid-cols-7 relative" @pointermove="onMove">
-                <div v-for="(d, i) in days" :key="d" class="relative border-l border-base-200 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-base-200)_47px,var(--color-base-200)_48px)]" :class="{ 'max-md:hidden': i !== focusDay }" @click="onGridClick($event, d)" />
+              <div ref="grid" class="grid grid-cols-1 relative" :class="{ 'md:grid-cols-7': calView === 'week' }" @pointermove="onMove">
+                <div v-for="(d, i) in days" :key="d" class="plan-day relative border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" @click="onGridClick($event, d)">
+                  <!-- Before the workday start: dimmed, still usable. -->
+                  <div class="plan-off absolute inset-x-0 top-0 pointer-events-none" :style="{ height: `${parseHhmm(workdayStart) * PX}px` }" aria-hidden="true" />
+                  <!-- Now, on today's column: a line with the time (said in text too). -->
+                  <div v-if="d === todayInTz(tz)" class="plan-now absolute inset-x-0 pointer-events-none z-10" :style="{ top: `${nowMinutes * PX}px` }">
+                    <span class="plan-now-label num">{{ hhmm(nowMinutes) }}</span><span class="sr-only">{{ t('planning.now', { time: hhmm(nowMinutes) }) }}</span>
+                  </div>
+                </div>
                 <!-- Busy time from the connected calendar: drawn under the blocks, not interactive, text says it (not only colour). -->
                 <div
                   v-for="b in busyPlaced" :key="b.key"
-                  class="absolute pointer-events-none rounded-sm busy-hatch text-[11px] font-bold px-1 overflow-hidden" :class="{ 'max-md:hidden': b.day !== focusDay }"
+                  class="absolute pointer-events-none rounded-sm busy-hatch text-xs font-bold px-1 overflow-hidden" :class="{ 'max-md:hidden': b.day !== focusDay, 'md:hidden': !shown(b.day) }"
                   :style="{ top: `${b.start * PX}px`, height: `${Math.max((b.end - b.start) * PX, 8)}px`, left: `calc((${b.day} - var(--plan-first)) * 100% / var(--plan-cols) + 1px)`, width: 'calc(100% / var(--plan-cols) - 2px)' }"
                 >
                   <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
                 </div>
                 <button
                   v-for="b in placed" :key="b.key" :data-block="b.main ? b.id : undefined" :data-block-rest="b.main ? undefined : b.id" type="button" :aria-keyshortcuts="b.main ? 'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter' : undefined"
-                  class="absolute flex flex-col items-stretch justify-start rounded-md text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none"
-                  :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', lines(b) > 1 ? 'py-1' : 'py-0', { 'outline-3 outline-dashed outline-[var(--late)]': b.overlap, 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay }]"
-                  :style="{ top: `${view(b).top}px`, height: `${view(b).height}px`, left: `calc((${view(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 2px)`, width: 'calc(100% / var(--plan-cols) - 6px)' }"
+                  class="plan-block absolute flex flex-col items-stretch justify-start rounded-lg text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none"
+                  :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', blockLayout(pos(b).height) > 1 ? 'py-1' : 'py-0.5', { 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay, 'md:hidden': !shown(b.day) }]"
+                  :style="{ top: `${pos(b).top}px`, height: `${pos(b).height - 2}px`, left: `calc((${pos(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 8px)' }"
                   @pointerdown="b.main && onDown($event, b, 'move')" @pointerup="b.main ? onUp(b) : openEdit(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @click="$event.detail === 0 && openEdit(b)" @keydown="b.main && onBlockKey($event, b)"
                 >
-                  <!-- What fits by height: title; then the project; from four lines, two of title and the time. -->
-                  <div class="font-semibold" :class="[lines(b) >= 3 ? 'line-clamp-2' : 'truncate', { 'italic opacity-85': !b.taskTitle }]">{{ b.taskTitle ?? t('common.hidden') }}</div>
-                  <div v-if="lines(b) >= 2" class="truncate opacity-85">{{ b.projectName }}</div>
-                  <span v-if="!(lines(b) >= 4 || b.overlap)" class="sr-only">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="!b.main"> ({{ t('planning.continues') }})</template></span>
-                  <div v-if="lines(b) >= 4 || b.overlap" class="opacity-85 truncate">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="!b.main"> · {{ t('planning.continues') }}</template> <span v-if="b.overlap" class="text-warning-content bg-warning rounded px-1">⚠ {{ t('planning.overlapBadge') }}</span></div>
+                  <!-- What fits by height (planning-calendar 05): title and time on one line; then title, time; then the project. -->
+                  <div :class="blockLayout(pos(b).height) === 1 ? 'flex items-baseline gap-1.5 min-w-0' : 'contents'">
+                    <div class="font-bold truncate min-w-0" :class="{ 'italic opacity-85': !b.taskTitle }">{{ b.taskTitle ?? t('common.hidden') }}</div>
+                    <div class="num whitespace-nowrap truncate" :class="{ 'shrink-0': blockLayout(pos(b).height) === 1 }">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="blockLayout(pos(b).height) > 1"> · {{ durationLabel(Math.round((new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime()) / 60000)) }}</template><template v-if="!b.main"> · {{ t('planning.continues') }}</template></div>
+                  </div>
+                  <div v-if="blockLayout(pos(b).height) === 3" class="truncate opacity-80">{{ b.projectName }}</div>
+                  <span v-if="b.overlap" class="plan-overlap" :title="t('planning.overlapBadge')"><span aria-hidden="true">!</span><span class="sr-only">{{ t('planning.overlapBadge') }}</span></span>
                   <span v-if="b.main" class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
               </div>

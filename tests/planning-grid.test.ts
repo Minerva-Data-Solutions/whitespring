@@ -1,0 +1,44 @@
+// v0.15.0 OR-1 (planning-calendar): the planning grid's geometry, pure.
+import { describe, expect, it } from 'vitest'
+import { blockLayout, blockPieces, durationLabel, intervalPieces, openingScroll, slotAt } from '../app/utils/planning-grid'
+import { fromZoned } from '../shared/utils/tz'
+
+const tz = 'Europe/Andorra'
+const days = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']
+const at = (date: string, h: number, m = 0) => fromZoned(date, h * 60 + m, tz).toISOString()
+
+describe('planning grid', () => {
+  it('a block is one piece per day it touches; the first is the one moved; overlaps of the same person are marked', () => {
+    const blocks = [
+      { id: 'a', userId: 'u', startsAt: at('2026-11-17', 23), endsAt: at('2026-11-18', 1) },
+      { id: 'b', userId: 'u', startsAt: at('2026-11-18', 0, 30), endsAt: at('2026-11-18', 2) },
+      { id: 'c', userId: 'v', startsAt: at('2026-11-18', 0, 30), endsAt: at('2026-11-18', 2) },
+      { id: 'd', userId: 'u', startsAt: at('2026-11-15', 22), endsAt: at('2026-11-16', 9) },
+    ]
+    const p = blockPieces(blocks, days, tz).map(x => [x.id, x.day, x.start, x.end, x.main, x.overlap])
+    expect(p).toEqual([
+      ['a', 1, 1380, 1440, true, true], ['a', 2, 0, 60, false, true],
+      ['b', 2, 30, 120, true, true], ['c', 2, 30, 120, true, false],
+      ['d', 0, 0, 540, true, false],
+    ])
+  })
+
+  it('intervals are cut per day; one ending at midnight does not touch the next day; an open one ends now', () => {
+    const items = [
+      { startsAt: at('2026-11-16', 22), endsAt: at('2026-11-17', 0) },
+      { startsAt: at('2026-11-19', 10), endsAt: null },
+    ]
+    expect(intervalPieces(items, days, tz, new Date(at('2026-11-19', 11, 40))).map(x => [x.index, x.day, x.start, x.end]))
+      .toEqual([[0, 0, 1320, 1440], [1, 3, 600, 700]])
+  })
+
+  it('what a block shows depends on its height at 60 px per hour', () => {
+    expect([blockLayout(15), blockLayout(30), blockLayout(45), blockLayout(60), blockLayout(120)]).toEqual([1, 1, 2, 3, 3])
+    expect([durationLabel(30), durationLabel(60), durationLabel(90), durationLabel(150)]).toEqual(['30 min', '1 h', '1 h 30 min', '2 h 30 min'])
+  })
+
+  it('slots snap to 15 minutes inside the day; the grid opens half an hour before the workday start', () => {
+    expect([slotAt(0), slotAt(14), slotAt(615), slotAt(2000)]).toEqual([0, 0, 615, 1425])
+    expect([openingScroll('09:00'), openingScroll('00:15'), openingScroll('07:30')]).toEqual([510, 0, 420])
+  })
+})

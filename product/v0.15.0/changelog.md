@@ -1,0 +1,10 @@
+# Changelog — v0.15.0
+
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada** (2026-11-19).
+
+## [0.15.0] — sense publicar
+
+### Added
+
+- Calendari de planificació: vistes de setmana i de dia amb l'aspecte nou, sessions reals i venciments al calendari, i crear blocs arrossegant, amb un clic, amb el teclat o mantenint premut ([brief](../features/planning-calendar.md)).
+- Vistes i aspecte nou (OR-1): Planificació té vista de setmana i de dia (a l'adreça i recordada; al dia, «‹ Avui ›» passa d'un dia a l'altre). La graella és més ampla, 60 px per hora, amb línies de mitja hora. Cada bloc porta el títol, «09:00–11:00 · 2 h» i el projecte, segons l'espai que té, i una «!» si se solapa. El calendari s'obre a l'inici de jornada, amb les hores d'abans apagades, i avui té una línia amb l'hora actual. Moure, redimensionar, el teclat i el mòbil funcionen com abans.

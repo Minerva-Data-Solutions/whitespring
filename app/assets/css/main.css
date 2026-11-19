@@ -266,6 +266,19 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 /* Planning grid: seven day columns; on a phone, one day at a time (`--plan-focus`, set by the page). */
 .plan { --plan-cols: 7; --plan-first: 0; }
 @media (max-width: 767px) { .plan { --plan-cols: 1; --plan-first: var(--plan-focus, 0); } }
+/* planning-calendar 05: 60 px per hour, a line per hour and a softer one per half hour; the hours before the workday
+   start dimmed; the line for now with its time; a «!» on a block that overlaps (text for screen readers). */
+.plan-day {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 59px, var(--line) 59px 60px),
+    repeating-linear-gradient(to bottom, transparent 0 29px, color-mix(in oklab, var(--line) 45%, transparent) 29px 30px);
+}
+.plan-off { background: color-mix(in oklab, var(--color-base-content) 5%, transparent); }
+.plan-now { height: 0; border-top: 2px solid var(--late); }
+.plan-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--late); }
+.plan-now-label { position: absolute; left: 8px; top: -10px; font-size: 0.75rem; font-weight: 800; line-height: 1.3; color: var(--late); background: var(--color-base-100); padding: 0 3px; border-radius: 3px; }
+.plan-block:hover { box-shadow: 2px 2px 0 var(--shadow-ink); }
+.plan-overlap { position: absolute; top: 3px; right: 4px; font-size: 0.75rem; font-weight: 800; line-height: 1.2; background: var(--color-base-100); border: 1.5px solid var(--color-base-300); border-radius: 5px; padding: 0 4px; }
 
 /* Project tones: planning blocks are filled per project so a week reads at a glance; ink outline and text. */
 .tone { background: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--color-base-300) !important; color: var(--color-base-content); }

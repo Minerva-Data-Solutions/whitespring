@@ -265,6 +265,12 @@
   "planning": {
     "title": "Planificació",
     "newBlock": "Nou bloc",
+    "view": "Vista",
+    "views": { "week": "Setmana", "day": "Dia" },
+    "prevDay": "Dia anterior",
+    "nextDay": "Dia següent",
+    "today": "Avui",
+    "now": "Ara són les {time}.",
     "editBlock": "Edita el bloc",
     "start": "Inici",
     "end": "Final",

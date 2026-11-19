@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototip · Calendari de planificació</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+/* Prototip estàtic (planning-calendar 05). Fitxer de referència: no és codi del producte. Tokens copiats del tema
+   «brutalisme suau» + «Minerva afinada» (app/assets/css/main.css). */
+:root {
+  --paper: #fbf8f2; --stone: #f2ece0; --ink: #342f2b; --muted: #6b6259; --line: color-mix(in oklab, #342f2b 14%, transparent);
+  --primary: #4d5575; --primary-ink: #f8f5ef; --focus: #4d5575; --late: #b8483a; --warn: #c98a2b;
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --off: color-mix(in oklab, #342f2b 5%, #f2ece0); --busy: color-mix(in oklab, #342f2b 9%, transparent); --shadow: #342f2b;
+  --hour: 60px;
+}
+:root[data-theme="dark"] {
+  --paper: #24211e; --stone: #1b1917; --ink: #ede6d9; --muted: #a89e92; --line: color-mix(in oklab, #ede6d9 14%, transparent);
+  --primary: #8f98bd; --primary-ink: #1b1917; --focus: #a9b1d3; --late: #f0906f; --warn: #e0a94f;
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
+  --off: color-mix(in oklab, #000 22%, #1b1917); --busy: color-mix(in oklab, #ede6d9 10%, transparent); --shadow: rgba(237,230,217,.32);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--stone); color: var(--ink); font: 14px/1.45 "DM Sans", system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+.note { background: var(--paper); border: 1.5px dashed var(--muted); border-radius: 14px; padding: 12px 16px; margin-bottom: 20px; color: var(--muted); font-size: 13px; }
+.note b { color: var(--ink); }
+header.page { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+.sub { color: var(--muted); margin-top: 2px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.btn.primary { background: var(--primary); color: var(--primary-ink); box-shadow: 2px 2px 0 var(--shadow); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg button { height: 33px; padding: 0 12px; border: 0; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+select.btn { padding-right: 28px; }
+
+.card { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 14px; overflow: hidden; }
+.cols { display: grid; grid-template-columns: 56px repeat(7, 1fr); }
+.head > div { min-width: 0; padding: 10px 8px 8px; border-left: 1px solid var(--line); }
+.head > div:first-child { border-left: 0; }
+.dow { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+.dnum { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.today .dnum { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 999px; background: var(--ink); color: var(--paper); padding: 0 6px; }
+.load { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.due { border-top: 1px solid var(--line); }
+.due > div { min-width: 0; padding: 6px 6px; border-left: 1px solid var(--line); min-height: 34px; display: flex; flex-direction: column; gap: 4px; }
+.due > div:first-child { border-left: 0; font-size: 11px; color: var(--muted); justify-content: center; padding-left: 8px; }
+.chip { max-width: 100%; display: flex; align-items: center; gap: 4px; font-size: 12px; border: 1.5px solid var(--ink); border-radius: 6px; padding: 1px 6px; background: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip .flag { flex: none; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--ink); }
+.chip.late { border-color: var(--late); color: var(--late); font-weight: 700; }
+.chip.late .flag { border-bottom-color: var(--late); }
+.more { font-size: 12px; color: var(--muted); padding-left: 2px; }
+
+.scroll { height: 640px; overflow-y: auto; border-top: 1.5px solid var(--ink); position: relative; }
+.grid { position: relative; height: calc(24 * var(--hour)); }
+.hours { position: absolute; inset: 0 auto 0 0; width: 56px; }
+.hours span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line);
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hour) - 1px), var(--line) calc(var(--hour) - 1px), var(--line) var(--hour)); }
+.day::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hour) / 2 - 1px), color-mix(in oklab, var(--line) 45%, transparent) calc(var(--hour) / 2 - 1px), color-mix(in oklab, var(--line) 45%, transparent) calc(var(--hour) / 2), transparent calc(var(--hour) / 2), transparent var(--hour)); }
+.off { position: absolute; left: 0; right: 0; top: 0; background: var(--off); }
+.busy { position: absolute; left: 2px; right: 14px; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--busy) 0 6px, transparent 6px 12px); border: 1px dashed var(--muted); font-size: 11px; color: var(--muted); padding: 2px 6px; }
+.block { position: absolute; left: 3px; right: 15px; border: 1.5px solid var(--ink); border-radius: 8px; padding: 4px 7px; overflow: hidden; cursor: grab; }
+.block:hover { box-shadow: 2px 2px 0 var(--shadow); }
+.block .t { font-weight: 700; font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block .m { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block .p { font-size: 12px; color: color-mix(in oklab, var(--ink) 72%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block.short { padding: 2px 7px; display: flex; gap: 6px; align-items: baseline; }
+.block.short .p { display: none; }
+.block.short .t { flex: 0 1 auto; min-width: 0; }
+.block.short .m { flex: none; white-space: nowrap; }
+.block .warn { position: absolute; top: 3px; right: 4px; font-size: 11px; font-weight: 800; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 5px; padding: 0 4px; }
+.block.focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tone-sky { background: var(--tone-sky); } .tone-sage { background: var(--tone-sage); } .tone-sand { background: var(--tone-sand); }
+.tone-rose { background: var(--tone-rose); } .tone-lilac { background: var(--tone-lilac); } .tone-teal { background: var(--tone-teal); }
+.done { position: absolute; right: 2px; width: 10px; border-radius: 3px; border: 1.5px solid var(--ink); background: repeating-linear-gradient(45deg, var(--ink) 0 2px, transparent 2px 5px); opacity: .85; }
+.draft { position: absolute; left: 3px; right: 15px; border: 2px dashed var(--primary); border-radius: 8px; background: color-mix(in oklab, var(--primary) 14%, transparent); padding: 4px 7px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.cursor { position: absolute; left: 2px; right: 2px; outline: 3px solid var(--focus); outline-offset: -1px; border-radius: 6px; }
+.now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--late); z-index: 3; }
+.now::before { content: ""; position: absolute; left: -6px; top: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--late); }
+.now span { position: absolute; left: 6px; top: -10px; font-size: 11px; font-weight: 800; color: var(--late); background: var(--paper); padding: 0 3px; border-radius: 3px; }
+
+.pop { position: absolute; z-index: 5; width: min(320px, calc((100% - 56px) / 7 * 2 + 40px)); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--shadow); padding: 14px; }
+.pop h3 { margin: 0 0 2px; font-size: 15px; }
+.pop .when { color: var(--muted); font-size: 13px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.pop input { width: 100%; height: 36px; border: 1.5px solid var(--ink); border-radius: 8px; padding: 0 10px; font: inherit; background: var(--paper); color: var(--ink); outline: 3px solid var(--focus); outline-offset: 2px; }
+.pop ul { list-style: none; margin: 8px 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pop li { padding: 6px 10px; display: flex; flex-direction: column; border-top: 1px solid var(--line); cursor: pointer; }
+.pop li:first-child { border-top: 0; }
+.pop li[aria-selected="true"] { background: color-mix(in oklab, var(--primary) 16%, transparent); box-shadow: inset 3px 0 0 var(--primary); }
+.pop li small { color: var(--muted); font-size: 12px; }
+.pop li.new { color: var(--primary); font-weight: 700; }
+.pop .alert { font-size: 12px; background: var(--tone-sand); border: 1.5px solid var(--ink); border-radius: 8px; padding: 6px 8px; margin-bottom: 10px; }
+.pop .actions { display: flex; justify-content: space-between; align-items: center; gap: 4px; white-space: nowrap; }
+.pop .actions .btn { padding: 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; color: var(--muted); font-size: 12px; }
+.legend i { display: inline-block; width: 22px; height: 12px; vertical-align: -2px; margin-right: 6px; border-radius: 3px; }
+kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--muted); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+.keys { margin-top: 10px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="note"><b>Prototip estàtic</b> del tiquet 05 de <code>planning-calendar</code> (v0.15.0). No funciona: serveix per decidir l'aspecte. Hi surten blocs per projecte amb títol, hora i projecte (60 px per hora), sessions reals (franja ratllada a la dreta), ocupació del calendari connectat (ratllat discontinu), venciments a dalt, la línia d'ara, les hores abans de l'inici de jornada apagades, un bloc que se solapa, el cursor de franja del teclat i la finestreta que surt en deixar anar un arrossegament. <button class="btn" id="theme" style="height:28px;margin-left:6px">Canvia a fosc</button></p>
+
+  <header class="page">
+    <div><h1>Planificació</h1><div class="sub">16–22 de nov. 2026</div></div>
+    <div class="tools">
+      <select class="btn" aria-label="Persona"><option>Admin E2E</option><option>Mia E2E</option></select>
+      <button class="btn ghost" aria-label="Setmana anterior">‹</button><button class="btn">Aquesta setmana</button><button class="btn ghost" aria-label="Setmana següent">›</button>
+      <div class="seg" role="group" aria-label="Vista"><button aria-pressed="true">Setmana</button><button aria-pressed="false">Dia</button></div>
+      <button class="btn primary">+ Nou bloc</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="cols head" id="head"></div>
+    <div class="cols due" id="due"></div>
+    <div class="scroll" id="scroll"><div class="grid" id="grid"></div></div>
+  </section>
+
+  <div class="legend">
+    <span><i style="background:var(--tone-sky);border:1.5px solid var(--ink)"></i>Bloc planificat (to del projecte)</span>
+    <span><i style="background:repeating-linear-gradient(45deg,var(--ink) 0 2px,transparent 2px 5px);border:1.5px solid var(--ink);width:10px"></i>Fet (sessió real)</span>
+    <span><i style="background:repeating-linear-gradient(135deg,var(--busy) 0 6px,transparent 6px 12px);border:1px dashed var(--muted)"></i>Ocupat al teu calendari</span>
+    <span><i style="background:var(--off)"></i>Abans de l'inici de jornada</span>
+    <span><i style="border-top:2px solid var(--late);height:0;border-radius:0"></i>Ara</span>
+  </div>
+  <p class="keys">Teclat: a la graella, <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> mouen el cursor de franja, <kbd>Maj</kbd>+<kbd>↓</kbd> l'allarga i <kbd>Retorn</kbd> obre la finestreta. En un bloc, les tecles d'ara: fletxes mouen, <kbd>Maj</kbd>+<kbd>↑</kbd><kbd>↓</kbd> redimensiona, <kbd>d</kbd> copia.</p>
+</div>
+<script>
+const H = 60, START = 9 * 60, TODAY = 3, NOW = 11 * 60 + 40
+const days = [['dl.', 16, '6 h'], ['dt.', 17, '7 h 30 min'], ['dc.', 18, '5 h'], ['dj.', 19, '6 h 30 min'], ['dv.', 20, '4 h'], ['ds.', 21, '—'], ['dg.', 22, '—']]
+const due = [[], [['Textos de la portada', true]], [], [['Maqueta de la portada'], ['Guia d\'estil'], ['Revisió legal'], ['Factura setembre']], [['Entrega v2']], [], []]
+const blocks = [
+  [0, 9 * 60, 11 * 60, 'Maqueta de la portada', 'Web Acme', 'sky'], [0, 11 * 60, 12 * 60 + 30, 'Revisió de textos', 'Web Acme', 'sky'], [0, 14 * 60, 16 * 60 + 30, 'Inventari de botiga', 'Fusteria Prova', 'sage'],
+  [1, 9 * 60 + 30, 10 * 60, 'Daily', 'Intern', 'lilac'], [1, 10 * 60, 13 * 60, 'Guia d\'estil', 'Web Acme', 'sky'], [1, 15 * 60, 18 * 60 + 30, 'Pressupost cuina', 'Fusteria Prova', 'sage'],
+  [2, 9 * 60, 10 * 60 + 30, 'Incidències del mes', 'Suport Acme', 'sand'], [2, 12 * 60, 14 * 60, 'Taller amb el client', 'Fusteria Prova', 'sage', true], [2, 16 * 60, 17 * 60 + 30, 'Revisió legal', 'Web Acme', 'sky'],
+  [3, 9 * 60, 10 * 60 + 30, 'Maqueta de la portada', 'Web Acme', 'sky'], [3, 13 * 60, 15 * 60, 'Pressupost cuina', 'Fusteria Prova', 'sage'], [3, 15 * 60 + 30, 16 * 60, 'Daily', 'Intern', 'lilac'],
+  [4, 9 * 60, 11 * 60, 'Entrega v2', 'Web Acme', 'sky'], [4, 11 * 60 + 15, 13 * 60, 'Incidències del mes', 'Suport Acme', 'sand'],
+]
+const done = [[0, 9 * 60 + 10, 11 * 60 + 20], [0, 11 * 60 + 20, 12 * 60 + 10], [0, 14 * 60, 15 * 60 + 50], [1, 10 * 60, 12 * 60 + 40], [1, 15 * 60 + 15, 18 * 60], [2, 9 * 60, 10 * 60 + 20], [2, 12 * 60 + 10, 13 * 60 + 50], [3, 9 * 60 + 5, 10 * 60 + 40]]
+const busy = [[2, 12 * 60 + 30, 14 * 60 + 30, 'Ocupat'], [4, 15 * 60, 16 * 60, 'Ocupat (provisional)']]
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const dur = m => (m % 60 ? `${Math.floor(m / 60) ? `${Math.floor(m / 60)} h ` : ''}${m % 60} min` : `${m / 60} h`)
+const col = i => `left:calc(56px + ${i} * (100% - 56px) / 7);width:calc((100% - 56px) / 7)`
+const $ = id => document.getElementById(id)
+$('head').innerHTML = '<div></div>' + days.map(([w, n, l], i) => `<div class="${i === TODAY ? 'today' : ''}"><div class="dow">${w}</div><div class="dnum">${n}</div><div class="load">${l === '—' ? '—' : `Planificat: ${l}`}</div></div>`).join('')
+$('due').innerHTML = '<div>Vencen</div>' + due.map(list => `<div>${list.slice(0, 3).map(([t, late]) => `<span class="chip${late ? ' late' : ''}" title="${t}"><span class="flag" aria-hidden="true"></span>${late ? 'Vençuda: ' : ''}${t}</span>`).join('')}${list.length > 3 ? `<span class="more">+${list.length - 3} més</span>` : ''}</div>`).join('')
+let g = '<div class="hours">' + Array.from({ length: 23 }, (_, h) => `<span style="top:${(h + 1) * H}px">${hhmm((h + 1) * 60)}</span>`).join('') + '</div>'
+days.forEach((_, i) => {
+  g += `<div class="day" style="${col(i)}"><div class="off" style="height:${START}px"></div>`
+  for (const [d, s, e, t] of busy) if (d === i) g += `<div class="busy" style="top:${s}px;height:${e - s}px">${t}</div>`
+  for (const [d, s, e, t, p, tone, overlap] of blocks) if (d === i) {
+    const short = e - s <= 30
+    g += `<div class="block tone-${tone}${short ? ' short' : ''}${d === 3 && s === 13 * 60 ? ' focus' : ''}" style="top:${s}px;height:${e - s - 2}px"><div class="t">${t}</div><div class="m">${hhmm(s)}–${hhmm(e)} · ${dur(e - s)}</div><div class="p">${p}</div>${overlap ? '<span class="warn" title="Se solapa amb una franja ocupada">!</span>' : ''}</div>`
+  }
+  for (const [d, s, e] of done) if (d === i) g += `<div class="done" style="top:${s}px;height:${e - s}px" title="Fet ${hhmm(s)}–${hhmm(e)}"></div>`
+  if (i === TODAY) g += `<div class="now" style="top:${NOW}px"><span>${hhmm(NOW)}</span></div>`
+  if (i === 1) g += `<div class="cursor" style="top:${13 * 60}px;height:${H}px" aria-hidden="true"></div>`
+  if (i === 4) g += `<div class="draft" style="top:${14 * 60}px;height:${90 - 2}px">14:00–15:30 · 1 h 30 min</div>`
+  g += '</div>'
+})
+g += `<div class="pop" style="top:${13 * 60 + 40}px;left:calc(56px + (100% - 56px) / 7 * 5 + 4px)" role="dialog" aria-label="Nou bloc">
+  <h3>Nou bloc</h3><div class="when">Divendres 20 · 14:00–15:30 · Admin E2E</div>
+  <div class="alert">Se solapa amb una franja ocupada del teu calendari (15:00–16:00).</div>
+  <input value="pres" aria-label="Cerca una tasca">
+  <ul role="listbox" aria-label="Tasques"><li aria-selected="true">Pressupost cuina<small>Fusteria Prova · meva</small></li><li>Pressupost web 2027<small>Web Acme</small></li><li class="new">+ Crea la tasca «pres»…</li></ul>
+  <div class="actions"><button class="btn ghost">Més opcions</button><span><button class="btn ghost">Cancel·la</button> <button class="btn primary">Desa</button></span></div>
+</div>`
+$('grid').innerHTML = g
+$('scroll').scrollTop = START - 30
+$('theme').onclick = (e) => { const dark = document.documentElement.dataset.theme === 'dark'; document.documentElement.dataset.theme = dark ? 'light' : 'dark'; e.target.textContent = dark ? 'Canvia a fosc' : 'Canvia a clar' }
+</script>
+</body>
+</html>

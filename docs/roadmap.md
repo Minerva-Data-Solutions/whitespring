@@ -28,7 +28,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Peticions del propietari, encara sense pathfinder: calendari de planificació nou i crear arrossegant, i canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
+**v0.15.0 Calendari de planificació** (planificada): setmana i dia amb l'aspecte nou, sessions i venciments al calendari, i crear blocs arrossegant, amb un clic o amb el teclat ([spec](../product/specs/planning-calendar.md)).
+
+Després, petició del propietari encara sense pathfinder: canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 
