@@ -16,7 +16,14 @@ interface Load { people: { userId: string, userName: string, days: { date: strin
 const { data: load, refresh: refreshLoad, error: loadError } = await useFetch<Load>('/api/v1/planning/load', { query: computed(() => ({ from: weekStart.value, to: addDays(weekStart.value, 7) })) })
 // Busy time of the viewed person's connected calendar (calendari-real 02): intervals only, never titles.
 const { data: calendarBusy, refresh: refreshBusy, error: busyError } = await useFetch<{ startsAt: string, endsAt: string, tentative: boolean }[]>('/api/v1/planned-blocks/busy', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
-const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy()])
+// planning-calendar 03: the sessions really worked (drawn beside the blocks) and the open tasks due each day (above
+// the columns), both with the permissions of their own lists.
+interface Session { id: string, startedAt: string, endedAt: string | null, taskTitle: string | null }
+const { data: sessions, refresh: refreshSessions } = await useFetch<Session[]>('/api/v1/time-entries', { query: computed(() => ({ ...range.value, userId: who.value || undefined })), default: () => [] })
+interface Due { id: string, title: string, dueDate: string | null, projectName: string }
+const OPEN = 'pending,ready,in_progress,blocked,in_review'
+const { data: dueTasks, refresh: refreshDue } = await useFetch<Due[]>('/api/v1/tasks', { query: computed(() => ({ dueFrom: weekStart.value, dueBefore: addDays(weekStart.value, 6), assigneeId: who.value || me.value?.id, status: OPEN })), default: () => [] })
+const refresh = () => Promise.all([refreshBlocks(), refreshLoad(), refreshBusy(), refreshSessions(), refreshDue()])
 const shownLoad = computed(() => load.value?.people.find(p => p.userId === (who.value || me.value?.id)))
 const loadOf = (date: string) => shownLoad.value?.days.find(d => d.date === date)?.minutes ?? 0
 // Unknown load (the request failed) is not «nothing planned»: it shows as «?» and the page says why.
@@ -73,6 +80,9 @@ const toneOf = computed(() => projectTones((blocks.value ?? []).map(b => b.proje
 const placed = computed(() => blockPieces(blocks.value ?? [], days.value, tz.value))
 /** Busy intervals cut per day column. */
 const busyPlaced = computed(() => intervalPieces(calendarBusy.value ?? [], days.value, tz.value).map(p => ({ ...p, tentative: calendarBusy.value?.[p.index]?.tentative ?? false })))
+const sessionPlaced = computed(() => intervalPieces((sessions.value ?? []).map(s => ({ startsAt: s.startedAt, endsAt: s.endedAt })), days.value, tz.value).map(p => ({ ...p, title: sessions.value?.[p.index]?.taskTitle ?? null })))
+const dueOf = (date: string) => (dueTasks.value ?? []).filter(x => x.dueDate === date)
+const dueOpen = ref<Record<string, boolean>>({})
 /** A day column is drawn: always in the week view (a phone shows `focusDay`), only `focusDay` in the day view. */
 const shown = (i: number) => calView.value === 'week' || i === focusDay.value
 
@@ -333,6 +343,18 @@ async function remove() {
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
           </div>
+          <!-- Open tasks due each day (planning-calendar 03): a due date is not a block and does not add to the load. -->
+          <div v-if="dueTasks?.length" class="grid grid-cols-[3rem_1fr] border-b border-base-300" :class="{ 'md:grid-cols-[3rem_repeat(7,1fr)]': calView === 'week' }">
+            <div class="text-xs muted self-center pl-1.5">{{ t('planning.due') }}</div>
+            <ul v-for="(d, i) in days" :key="d" class="min-w-0 flex flex-col gap-1 p-1.5 border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" :aria-label="`${t('planning.due')} · ${formatLongDay(d, locale)}`">
+              <li v-for="x in (dueOpen[d] ? dueOf(d) : dueOf(d).slice(0, 3))" :key="x.id" class="min-w-0">
+                <NuxtLink :to="sheetLink(x.id)" class="plan-due" :class="{ late: d < todayInTz(tz) }" :title="`${x.title} · ${x.projectName}`">
+                  <span class="plan-due-flag" aria-hidden="true" /><span class="truncate"><template v-if="d < todayInTz(tz)">{{ t('planning.overdue') }}: </template>{{ x.title }}</span>
+                </NuxtLink>
+              </li>
+              <li v-if="dueOf(d).length > 3 && !dueOpen[d]"><button type="button" class="link link-hover text-xs muted inline-flex items-center min-h-6" @click="dueOpen[d] = true">{{ t('planning.dueMore', { n: dueOf(d).length - 3 }) }}</button></li>
+            </ul>
+          </div>
           <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto" tabindex="0" role="region" :aria-label="t('planning.title')">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
               <div class="relative text-xs muted num">
@@ -355,11 +377,17 @@ async function remove() {
                 >
                   <span class="opacity-80">{{ b.tentative ? t('planning.busyTentative') : t('planning.busy') }} {{ hhmm(b.start) }}–{{ hhmm(b.end % 1440) }}</span>
                 </div>
+                <!-- Sessions really worked: a hatched strip at the right edge, never dragged (they are corrected on Time). -->
+                <div
+                  v-for="s in sessionPlaced" :key="`s-${s.key}`"
+                  class="plan-done absolute pointer-events-none" :class="{ 'max-md:hidden': s.day !== focusDay, 'md:hidden': !shown(s.day) }"
+                  :style="{ top: `${s.start * PX}px`, height: `${Math.max((s.end - s.start) * PX, 4)}px`, left: `calc((${s.day} - var(--plan-first) + 1) * 100% / var(--plan-cols) - 12px)` }"
+                ><span class="sr-only">{{ t('planning.done', { from: hhmm(s.start), to: hhmm(s.end % 1440), task: s.title ?? t('common.hidden') }) }}</span></div>
                 <button
                   v-for="b in placed" :key="b.key" :data-block="b.main ? b.id : undefined" :data-block-rest="b.main ? undefined : b.id" type="button" :aria-keyshortcuts="b.main ? 'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter' : undefined"
                   class="plan-block absolute flex flex-col items-stretch justify-start rounded-lg text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none"
                   :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', blockLayout(pos(b).height) > 1 ? 'py-1' : 'py-0.5', { 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay, 'md:hidden': !shown(b.day) }]"
-                  :style="{ top: `${pos(b).top}px`, height: `${pos(b).height - 2}px`, left: `calc((${pos(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 8px)' }"
+                  :style="{ top: `${pos(b).top}px`, height: `${pos(b).height - 2}px`, left: `calc((${pos(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
                   @pointerdown="b.main && onDown($event, b, 'move')" @pointerup="b.main ? onUp(b) : openEdit(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @click="$event.detail === 0 && openEdit(b)" @keydown="b.main && onBlockKey($event, b)"
                 >
                   <!-- What fits by height (planning-calendar 05): title and time on one line; then title, time; then the project. -->

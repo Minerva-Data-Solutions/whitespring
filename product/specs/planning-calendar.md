@@ -22,7 +22,7 @@ Tiquets:
 - [05 Aspecte i facilitat](../plans/planning-calendar/decisions/05-aspecte-i-facilitat.md) ([prototip](../plans/planning-calendar/assets/05-prototip-calendari.html)): colors per projecte; títol, hora i durada, projecte; 60 px per hora.
 
 Decisions de spec, INICIALS:
-- **Venciments per interval:** `GET /tasks` accepta `dueFrom` (inclòs) a més de `dueBefore`. Canvi compatible: sense `dueFrom` respon com ara. El calendari demana les tasques obertes de la persona que vencen a la setmana (o al dia).
+- **Venciments per interval:** `GET /tasks` accepta `dueFrom` (inclòs) a més de `dueBefore` (que ja era inclòs). Canvi compatible: sense `dueFrom` respon com ara. El calendari demana les tasques obertes de la persona que vencen a la setmana (o al dia).
 - **Sessions:** el `GET /time-entries` d'ara, amb `userId` i l'interval de la vista. No hi ha ruta nova.
 - **La vista** (`week` · `day`) va a l'adreça (`?view=day&date=…`) i es recorda al navegador. Al mòbil, la vista de setmana continua mostrant un dia alhora amb el selector de dies.
 - **Crear:** la finestreta fa `POST /planned-blocks` amb `userId` = la persona que es mira; «Crea la tasca» fa abans `POST /projects/{id}/tasks` (assignada a aquesta persona) i després el bloc. El cercador fa servir `GET /tasks?q=` (primer amb `assigneeId` = la persona, després sense), només tasques obertes.
@@ -48,7 +48,7 @@ Decisions de spec, INICIALS:
 
 ## API
 
-- `GET /tasks?dueFrom=YYYY-MM-DD&dueBefore=YYYY-MM-DD&assigneeId=…&status=…` → les tasques amb venciment a l'interval `[dueFrom, dueBefore)`, amb els permisos d'ara. Res més canvia.
+- `GET /tasks?dueFrom=YYYY-MM-DD&dueBefore=YYYY-MM-DD&assigneeId=…&status=…` → les tasques amb venciment entre `dueFrom` i `dueBefore`, tots dos inclosos, amb els permisos d'ara. Res més canvia.
 
 ## Schema
 
@@ -113,6 +113,28 @@ Per ordre de risc:
 - **Deps:** OR-1.
 - **Done means:** al calendari veig les sessions reals al costat dels blocs i a dalt de cada dia les tasques que hi vencen, només del que tinc permís de veure.
 - **Checklist:** proves de servei de `dueFrom` i de visibilitat; `contracts.test`; la càrrega no canvia.
+- **Fet (2026-11-19).** Decisions de construcció, INICIALS:
+  - `GET /tasks?dueFrom=` (inclòs, com `dueBefore`, que ja ho era): canvi compatible i documentat al contracte.
+  - **Venciments:** la pàgina demana les tasques obertes de la persona que es mira (o les pròpies) que vencen de
+    dilluns a diumenge. La fila «Vencen» té, per a cada dia, fitxes que obren la fitxa de tasca (`?task=`).
+    - Una fitxa vençuda (dia passat, encara oberta) té la vora i el text vermells i diu «Vençuda: …».
+    - N'hi ha tres com a màxim, i «+N més» desplega la resta d'aquell dia.
+    - La fila només surt si hi ha algun venciment a la setmana. Al mòbil i a la vista de dia, només el del dia que es
+      veu.
+  - **Sessions:** les del `GET /time-entries` d'ara (persona i setmana), en una franja ratllada de 9 px a la vora dreta
+    de la columna, amb «Fet de 09:10 a 11:20: tasca.» per a lectors de pantalla. Una sessió oberta arriba fins ara. No
+    s'hi pot clicar ni arrossegar, i els blocs s'han estretit 10 px per fer-li lloc.
+  - La càrrega continua sumant només blocs.
+  - Proves: `tests/planning-calendar.test.ts`:
+    - els dos extrems inclosos;
+    - sense `dueFrom` respon com abans;
+    - una àrea tancada no surt a qui no hi és;
+    - l'àrea personal només surt al seu propietari;
+    - el format de data.
+
+    Navegador: les franges de sessions de la setmana, venciments amb «Vençuda» i «+1 més», la fitxa que s'obre des
+    d'una fitxa de venciment, i a 375 px el venciment del dia triat, sense scroll horitzontal.
+  - `bun run test` 407/407; e2e de Planificació (matriu d'axe, teclat, calendari i resiliència) 462 en verd.
 
 ### OR-3 — Crear arrossegant i amb un clic
 
