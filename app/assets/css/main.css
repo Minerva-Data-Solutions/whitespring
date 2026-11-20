@@ -348,3 +348,7 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .plan-quick-list li small { font-size: 0.75rem; opacity: .75; }
 .plan-quick-list li[aria-selected="true"] { background: color-mix(in oklab, var(--color-primary) 16%, transparent); box-shadow: inset 3px 0 0 var(--color-primary); }
 .plan-quick-list li.new { color: var(--color-primary); font-weight: 700; }
+/* planning-calendar 04: the slot cursor, seen only while it has the keyboard focus (dashed: not a block yet). */
+.plan-cursor { z-index: 15; border-radius: 8px; opacity: 0; }
+.plan-cursor:focus-visible { opacity: 1; outline: 3px solid var(--focus); outline-offset: 0; background: color-mix(in oklab, var(--focus) 18%, transparent); }
+.plan-cursor-label { position: absolute; top: 2px; left: 6px; font-size: 0.75rem; font-weight: 800; }

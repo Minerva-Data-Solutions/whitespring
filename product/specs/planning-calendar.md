@@ -190,6 +190,34 @@ Per ordre de risc:
 - **Deps:** OR-3.
 - **Done means:** amb el teclat arribo a una franja, la allargo, creo el bloc i el focus és al bloc nou, sense que canviï res de les tecles dels blocs.
 - **Checklist:** e2e amb el teclat a escriptori i a 375 px.
+- **Fet (2026-11-20).** Decisions de construcció, INICIALS:
+  - **El cursor és un `listbox` focusable amb una sola opció**, la franja, referida amb `aria-activedescendant`. Té
+    un id nou a cada moviment perquè el lector la torni a llegir. El nom és «Dijous, 19 de novembre, 13:00–13:15»,
+    amb «· hi ha …» quan hi cau algun bloc. No es dibuixen les 672 cel·les. Només es veu mentre té el focus del teclat
+    (vora del focus i l'hora a dins).
+  - La graella desplaçable ja no és una parada de Tab pròpia. Hi ha el cursor, i després els blocs, que mantenen les
+    seves tecles. Així la graella continua sent desplaçable amb el teclat, perquè dins hi ha elements focusables.
+  - **Tecles:**
+    - ↑↓ mouen 15 min i tornen la selecció a 15 min.
+    - Maj+↓ i Maj+↑ allarguen i escurcen, fins a mitjanit.
+    - ← → canvien de dia sense canviar de setmana a l'escriptori. Al mòbil i a la vista de dia passen d'un dia a
+      l'altre també entre setmanes, i el dia que es veu segueix el cursor.
+    - Retorn (o Espai) obre «Nou bloc» amb la selecció.
+    - Cap tecla arriba a les dreceres globals.
+  - El cursor s'obre a l'inici de jornada del dia que es mostra, i segueix el dia triat al mòbil. Esc, o tancar
+    «Nou bloc» d'una altra manera, torna el focus al cursor, que es queda a la franja de l'esborrany (també quan
+    s'havia creat amb el ratolí).
+  - `planning.vue` continua sense partir-se. El cursor hi afegeix unes 60 línies; la pàgina en fa unes 600 i es pot
+    tornar a mirar en una tasca de manteniment.
+  - Proves: e2e `keyboard only: slot cursor…` a `e2e/planning-create.spec.ts`, a escriptori i a 375 px:
+    - Tab fins al cursor, i és visible;
+    - les fletxes fins a l'hora, Maj+↓ ×3 (1 h);
+    - ← → no canvien la setmana;
+    - Retorn i Esc tornen a la franja;
+    - Retorn, la tasca i Retorn deixen el focus al bloc nou, i ↓ el mou 15 min.
+
+    Navegador: el cursor a 1280 px, i a 375 px dues fletxes seguides entre setmanes, sense scroll horitzontal.
+  - `bun run test` 409/409; `bun run test:e2e` complet 517 en verd (axe inclòs); tipus nets.
 
 ### OR-5 — Accessibilitat
 

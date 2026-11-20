@@ -289,8 +289,58 @@ const draftWarnings = computed(() => {
 })
 const shownName = computed(() => (who.value && who.value !== me.value?.id ? users.value?.find(u => u.id === who.value)?.name : me.value?.name) ?? '')
 function closeQuick() {
+  // The slot cursor takes the draft's place, so the keyboard carries on from there.
+  const d = draft.value
+  if (d) Object.assign(cursor, { day: d.day, start: d.start, len: d.end - d.start })
   draft.value = null
-  scroller.value?.focus({ preventScroll: true })
+  cursorEl.value?.focus({ preventScroll: true })
+}
+
+// ---- slot cursor (planning-calendar 04): the grid is one Tab stop; arrows move a 15-minute cursor (↑↓ 15 min, ← → a
+// day), Shift+↑↓ make it longer or shorter, Enter opens «Nou bloc» there. Blocks keep their own Tab stops and keys.
+// The cursor is a listbox whose only option is the slot, named «dijous, 19 de novembre, 13:00–13:15».
+const cursorEl = ref<HTMLElement>()
+const cursorUid = useId()
+const cursor = reactive({ day: focusDay.value, start: parseHhmm(workdayStart.value), len: SNAP })
+// On a phone and in the day view the cursor is on the day shown.
+watch(focusDay, (d) => { cursor.day = d })
+const cursorId = computed(() => `${cursorUid}-${cursor.day}-${cursor.start}-${cursor.len}`)
+const cursorName = computed(() => {
+  const date = days.value[cursor.day]
+  if (!date) return ''
+  const range = { start: cursor.start, end: cursor.start + cursor.len }
+  const there = overlapping(range, placed.value.filter(p => p.day === cursor.day)).map(p => p.taskTitle ?? t('common.hidden'))
+  return `${formatLongDay(date, locale.value)}, ${hhmm(range.start)}–${hhmm(range.end % 1440)}${there.length ? ` · ${t('planning.slotHas', { titles: there.join(', ') })}` : ''}`
+})
+async function onSlotKey(ev: KeyboardEvent) {
+  const k = ev.key
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return
+  if (k === 'Enter' || k === ' ') {
+    ev.preventDefault()
+    ev.stopPropagation()
+    draft.value = { day: cursor.day, anchor: cursor.start, start: cursor.start, end: cursor.start + cursor.len, drawing: false, moved: false, cols: gridCols() }
+    return
+  }
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return
+  ev.preventDefault()
+  ev.stopPropagation() // ← → would change the week
+  const sign = k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1
+  if (k === 'ArrowUp' || k === 'ArrowDown') {
+    if (ev.shiftKey) cursor.len = Math.min(Math.max(cursor.len + sign * SNAP, SNAP), 1440 - cursor.start)
+    else Object.assign(cursor, { start: Math.min(Math.max(cursor.start + sign * SNAP, 0), 1440 - SNAP), len: SNAP })
+  }
+  else if (gridCols() === 1) {
+    // One column (phone, day view): the next day, across weeks too; the cursor follows `focusDay`.
+    const next = days.value.indexOf(addDays(days.value[cursor.day]!, sign))
+    if (next >= 0) { cursor.day = next; focusDay.value = next } // at once: a quick second key starts from here
+    else showDay(addDays(days.value[cursor.day]!, sign))
+  }
+  else {
+    cursor.day = Math.min(Math.max(cursor.day + sign, 0), 6)
+    focusDay.value = cursor.day
+  }
+  await nextTick()
+  cursorEl.value?.scrollIntoView({ block: 'nearest' })
 }
 async function onQuickSaved(id: string) {
   const date = days.value[draft.value!.day]!
@@ -443,7 +493,7 @@ async function remove() {
               <li v-if="dueOf(d).length > 3 && !dueOpen[d]"><button type="button" class="link link-hover text-xs muted inline-flex items-center min-h-6" @click="dueOpen[d] = true">{{ t('planning.dueMore', { n: dueOf(d).length - 3 }) }}</button></li>
             </ul>
           </div>
-          <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto" tabindex="0" role="region" :aria-label="t('planning.title')">
+          <div ref="scroller" class="h-[calc(100vh-15rem)] min-h-96 overflow-y-auto" role="region" :aria-label="t('planning.title')">
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
               <div class="relative text-xs muted num">
                 <div v-for="h in 23" :key="h" class="absolute right-1.5 -translate-y-1/2" :style="{ top: `${h * 60 * PX}px` }">{{ hhmm(h * 60) }}</div>
@@ -456,6 +506,17 @@ async function remove() {
                   <div v-if="d === todayInTz(tz)" class="plan-now absolute inset-x-0 pointer-events-none z-10" :style="{ top: `${nowMinutes * PX}px` }">
                     <span class="plan-now-label num">{{ hhmm(nowMinutes) }}</span><span class="sr-only">{{ t('planning.now', { time: hhmm(nowMinutes) }) }}</span>
                   </div>
+                </div>
+                <!-- The slot cursor: first in Tab order inside the grid, seen only while it has the keyboard focus. -->
+                <div
+                  ref="cursorEl" role="listbox" tabindex="0" :aria-label="t('planning.slots')" :aria-activedescendant="cursorId"
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Enter"
+                  class="plan-cursor absolute pointer-events-none" :class="{ 'max-md:hidden': cursor.day !== focusDay, 'md:hidden': !shown(cursor.day) }"
+                  :style="{ top: `${cursor.start * PX}px`, height: `${cursor.len * PX - 2}px`, left: `calc((${cursor.day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
+                  @keydown="onSlotKey"
+                >
+                  <div :id="cursorId" role="option" aria-selected="true" class="sr-only">{{ cursorName }}</div>
+                  <span class="plan-cursor-label num" aria-hidden="true">{{ hhmm(cursor.start) }}–{{ hhmm((cursor.start + cursor.len) % 1440) }}</span>
                 </div>
                 <!-- Busy time from the connected calendar: drawn under the blocks, not interactive, text says it (not only colour). -->
                 <div

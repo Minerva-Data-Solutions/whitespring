@@ -9,7 +9,7 @@ const noHorizontalScroll = async (page: Page) => expect(await page.evaluate(() =
 /** The screen point of a local time on the first day column shown, after scrolling the grid there. */
 async function slotPoint(page: Page, minutes: number) {
   return page.evaluate((m) => {
-    const scroller = document.querySelector<HTMLElement>('[role=region][tabindex="0"]')!
+    const scroller = document.querySelector<HTMLElement>('.plan [role=region]')!
     scroller.scrollTop = m - 120
     const col = [...document.querySelectorAll<HTMLElement>('.plan-day')].find(c => c.offsetParent)!
     // The slot must be on screen too (on a phone the page scrolls as well as the grid).
@@ -101,3 +101,57 @@ test('drag or click on empty slots, pick or create the task, and the focus lands
 })
 
 function hhmm(m: number) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+
+async function tabToSlots(page: Page) {
+  for (let i = 0; i < 120; i++) {
+    await page.keyboard.press('Tab')
+    if (await page.evaluate(() => document.activeElement?.getAttribute('role') === 'listbox' && document.activeElement.getAttribute('aria-label')?.startsWith('Franges'))) return
+  }
+  throw new Error('the slot cursor was not reached with Tab')
+}
+const slotName = (page: Page) => page.evaluate(() => document.getElementById(document.activeElement!.getAttribute('aria-activedescendant')!)?.textContent ?? '')
+
+// OR-4: the same, keyboard only, through the slot cursor; the new block keeps its own keys.
+test('keyboard only: slot cursor, longer, Enter, Esc back, create, move the new block', async ({ page }) => {
+  const mobile = test.info().project.name.endsWith('-mobile')
+  const target = mobile ? 16 * 60 + 30 : 15 * 60
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const week = await page.locator('.plan-day').first().getAttribute('data-date')
+  await tabToSlots(page)
+  const shown = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle !== 'none' && getComputedStyle(document.activeElement!).opacity === '1')
+  expect(shown, 'the slot cursor is seen while focused').toBe(true)
+  // Walk to the target time (the cursor opens at the workday start).
+  const [, h, m] = /, (\d\d):(\d\d)–/.exec(await slotName(page))!
+  const steps = (target - (Number(h) * 60 + Number(m))) / 15
+  for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowDown' : 'ArrowUp')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown')
+  expect(await slotName(page)).toContain(`${hhmm(target)}–${hhmm(target + 60)}`)
+  if (!mobile) {
+    // ← → move the cursor, not the week.
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowRight')
+    expect(await page.locator('.plan-day').first().getAttribute('data-date')).toBe(week)
+  }
+  const quick = page.getByRole('dialog', { name: 'Nou bloc' })
+  await page.keyboard.press('Enter')
+  await expect(quick).toContainText(`${hhmm(target)}–${hhmm(target + 60)} · 1 h`)
+  await expect(quick.getByRole('combobox', { name: 'Cerca una tasca' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(quick).toHaveCount(0)
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('listbox')
+  expect(await slotName(page)).toContain(`${hhmm(target)}–${hhmm(target + 60)}`)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Incid')
+  await expect(quick.getByRole('option', { name: /Incidències del mes/ })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(quick).toHaveCount(0)
+  const block = page.locator(':focus')
+  await expect(block).toHaveAttribute('data-block', /.+/)
+  await expect(block).toContainText(`${hhmm(target)}–${hhmm(target + 60)}`)
+  await page.keyboard.press('ArrowDown') // the block's own keys: 15 minutes later
+  await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 75)}`)
+  await noHorizontalScroll(page)
+})
