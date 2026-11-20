@@ -311,7 +311,24 @@
     "touchHint": "Amb el dit: un toc obre el bloc; mantén-lo premut un moment per moure'l (així la pàgina es pot desplaçar sense moure res).",
     "busyFailed": "No s'ha pogut carregar l'ocupació del calendari connectat: les franges ocupades no es mostren.",
     "loadFailed": "No s'han pogut carregar les hores planificades per dia.",
-    "continues": "continua"
+    "continues": "continua",
+    "createHint": "Per crear un bloc, arrossega sobre una franja buida o fes-hi clic (1 h); amb el dit, mantén premut i arrossega, o fes un toc.",
+    "draft": "Bloc nou: {from}–{to} · {duration}",
+    "overlapDraft": "Se solapa amb un altre bloc ({ranges}). Es pot crear igualment.",
+    "busyDraft": "Cau sobre una franja ocupada del calendari connectat ({ranges}).",
+    "quick": {
+      "search": "Cerca una tasca",
+      "tasks": "Tasques",
+      "mine": "meva",
+      "theirs": "seva",
+      "create": "+ Crea la tasca «{title}»…",
+      "empty": "No hi ha tasques obertes. Escriu el títol per crear-ne una.",
+      "title": "Títol de la tasca",
+      "back": "Tria una tasca que ja existeix",
+      "more": "Més opcions",
+      "createSave": "Crea i desa",
+      "taskCreated": "S'ha creat la tasca «{title}», però el bloc no s'ha desat. Torna-ho a provar."
+    }
   },
   "worked": {
     "open": "Afegeix temps fet",

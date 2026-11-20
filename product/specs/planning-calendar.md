@@ -146,6 +146,40 @@ Per ordre de risc:
 - **Deps:** OR-1.
 - **Done means:** arrossego o clico en una franja buida, trio o creo la tasca i tinc el bloc, amb l'avís si se solapa; cancel·lar no deixa res.
 - **Checklist:** e2e d'arrossegar (esdeveniments de punter) i de clic; error al crear el bloc després de crear la tasca; mòbil.
+- **Fet (2026-11-20).** Decisions de construcció, INICIALS:
+  - **Esborrany:** prémer en una franja buida d'una columna i arrossegar dibuixa un bloc discontinu, de la franja premuda
+    a la de sota el punter (en tots dos sentits), en trams de 15 min. Si el punter no surt de la franja és un clic: 1 h
+    des d'aquella franja, tallada a mitjanit. Al tàctil, mantenir premut 350 ms i arrossegar dibuixa; un toc obre la
+    finestreta amb 1 h; moure el dit abans desplaça la pàgina. Càlculs purs a `planning-grid.ts` (`draftRange`,
+    `clickRange`, `overlapping`).
+  - **`QuickBlock.vue`:** un diàleg no modal al costat de l'esborrany (a la setmana d'escriptori; a sota quan hi ha una
+    sola columna: mòbil i vista de dia). Mostra quan i per a qui, i avisa abans de desar si se solapa amb un altre bloc
+    de la persona o amb una franja ocupada del calendari connectat (es pot crear igualment).
+    - **Cercador:** un combobox amb llista. Sense text, les tasques obertes de la persona; amb text, primer les seves i
+      després la resta que coincideix, fins a 8. Mentre el servidor respon, la llista només conserva el que encara
+      coincideix: Retorn no tria mai una tasca que el text ja no nomena. ↑↓ i Retorn desa la tasca triada.
+    - **«+ Crea la tasca «…»»:** demana el projecte (recorda l'últim) i fa `POST /projects/{id}/tasks` assignada a la
+      persona que es mira, i després el bloc. Si el bloc falla, la tasca queda creada i triada, la finestreta ho diu i
+      «Desa» ho torna a provar. No s'ofereix crear una tasca que es diu exactament com una de la llista.
+    - **«Més opcions»** obre el diàleg «Planifica» amb el dia, l'hora, la durada, la persona i la tasca triada
+      (`PlanTaskDialog` accepta `time` i `duration`).
+    - Esc, «Cancel·la» o un clic fora la tanquen sense crear res, i el focus torna a la graella. Canviar de setmana o de
+      persona també la tanca. Després de desar, el focus va al bloc nou.
+  - El clic a la graella ja no obre el formulari «Nou bloc» a la mitja hora. El botó «Nou bloc» de la capçalera el
+    continua obrint.
+  - **`planning.vue` no es parteix en components** (`PlanningGrid.vue`, `PlanningDueRow.vue`): la finestreta ja és un
+    component a part i la pàgina, amb l'esborrany, fa unes 540 línies. Es reconsiderarà a l'OR-4 si el cursor de franja
+    la fa créixer massa.
+  - Proves: `tests/planning-grid.test.ts` (esborrany en tots dos sentits, clic d'1 h, mitjanit, solapaments que només
+    es toquen). E2E `e2e/planning-create.spec.ts`, a escriptori i a 375 px:
+    - arrossegar amb el ratolí, i Esc no deixa res;
+    - arrossegar, cercar i Retorn: el focus queda al bloc nou;
+    - un clic és 1 h;
+    - crear la tasca amb el primer `POST /planned-blocks` fallat: la tasca queda triada i «Desa» crea el bloc.
+
+    Navegador: arrossegar a 1280 px, l'avís de solapament, «Més opcions» amb l'hora posada, i a 375 px un toc que obre
+    la finestreta sota l'esborrany, sense scroll horitzontal.
+  - `bun run test` 409/409; `bun run test:e2e` complet 515 en verd; tipus nets.
 
 ### OR-4 — Cursor de franja
 

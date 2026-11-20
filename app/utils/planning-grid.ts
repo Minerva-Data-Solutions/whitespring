@@ -62,3 +62,22 @@ export function slotAt(offsetY: number, px = PX, snap = SNAP) {
 export function openingScroll(workdayStart: string, px = PX) {
   return Math.max(parseHhmm(workdayStart) * px - 30 * px, 0)
 }
+
+/**
+ * The draft block while dragging over empty slots (planning-calendar 04): from the slot pressed to the slot under the
+ * pointer, either way, always at least one slot. `null` while it is still a click (the pointer stayed in its slot).
+ */
+export function draftRange(anchor: number, current: number, snap = SNAP) {
+  if (current === anchor) return null
+  return { start: Math.min(anchor, current), end: Math.min(Math.max(anchor, current) + snap, 1440) }
+}
+
+/** A click (or a tap) on an empty slot: one hour from that slot, cut at midnight. */
+export function clickRange(slot: number) {
+  return { start: slot, end: Math.min(slot + 60, 1440) }
+}
+
+/** The intervals (minutes of the same day) a new block would overlap, to warn before saving. */
+export function overlapping<T extends { start: number, end: number }>(range: { start: number, end: number }, items: T[]) {
+  return items.filter(x => x.start < range.end && x.end > range.start)
+}

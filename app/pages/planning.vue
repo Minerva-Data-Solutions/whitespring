@@ -113,12 +113,14 @@ function onDown(ev: PointerEvent, b: { id: string }, mode: 'move' | 'resize') {
   hold.value = { id: b.id, timer: setTimeout(begin, HOLD_MS), x: ev.clientX, y: ev.clientY }
 }
 // Once a touch drag has started, the finger moves the block and not the page (needs a non-passive listener).
-const stopScroll = (ev: TouchEvent) => { if (drag.value) ev.preventDefault() }
+const stopScroll = (ev: TouchEvent) => { if (drag.value || draft.value?.drawing) ev.preventDefault() }
 onMounted(() => grid.value?.addEventListener('touchmove', stopScroll, { passive: false }))
-onBeforeUnmount(() => { grid.value?.removeEventListener('touchmove', stopScroll); cancelHold() })
+onBeforeUnmount(() => { grid.value?.removeEventListener('touchmove', stopScroll); cancelHold(); cancelDrawHold() })
 function onMove(ev: PointerEvent) {
   // Moving before the hold completes means the person is scrolling: let them.
   if (hold.value && (Math.abs(ev.clientX - hold.value.x) > 8 || Math.abs(ev.clientY - hold.value.y) > 8)) cancelHold()
+  if (drawHold.value && (Math.abs(ev.clientX - drawHold.value.x) > 8 || Math.abs(ev.clientY - drawHold.value.y) > 8)) cancelDrawHold()
+  if (draft.value?.drawing) return drawTo(ev)
   const d = drag.value
   if (!d) return
   // One column on a phone: a drag there only changes the time.
@@ -215,10 +217,96 @@ function openEdit(b: Block & { start: number, end: number }) {
   Object.assign(form, { id: b.id, version: b.version, taskId: b.taskId, originalTaskId: b.taskId, date: s.date, time: hhmm(s.minutes), duration: Math.round((new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime()) / 60000), note: b.note ?? '' })
   dialog.value?.showModal()
 }
-function onGridClick(ev: MouseEvent, day: string) {
-  if ((ev.target as HTMLElement).closest('[data-block]')) return
-  const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-  openNew(day, Math.floor(slotAt(ev.clientY - rect.top) / 30) * 30)
+
+// ---- create by dragging or clicking on empty slots (planning-calendar 04). Pressing on an empty slot and dragging
+// draws a dashed draft in 15-minute slots; releasing opens «Nou bloc» beside it. A click (or a drag that stays in its
+// slot) is one hour; on touch, hold and drag, or tap. Nothing is created until «Desa».
+const draft = ref<{ day: number, anchor: number, start: number, end: number, drawing: boolean, moved: boolean, cols: number } | null>(null)
+const drawHold = ref<{ timer: ReturnType<typeof setTimeout>, x: number, y: number, day: number, slot: number } | null>(null)
+function cancelDrawHold() {
+  if (drawHold.value) clearTimeout(drawHold.value.timer)
+  drawHold.value = null
+}
+const gridCols = () => Number(grid.value ? getComputedStyle(grid.value).getPropertyValue('--plan-cols') : 7) || 7
+const slotUnder = (ev: PointerEvent) => slotAt(ev.clientY - (grid.value?.getBoundingClientRect().top ?? 0))
+function onDayDown(ev: PointerEvent, day: number) {
+  if (ev.button !== 0 || (ev.target as HTMLElement).closest('.plan-block')) return
+  const el = ev.currentTarget as HTMLElement
+  const slot = slotUnder(ev)
+  const begin = () => {
+    drawHold.value = null
+    try { el.setPointerCapture(ev.pointerId) }
+    catch { /* the pointer is already gone */ }
+    draft.value = { day, anchor: slot, start: slot, end: slot + SNAP, drawing: true, moved: false, cols: gridCols() }
+  }
+  if (ev.pointerType !== 'touch') return begin()
+  // Touch: the page keeps scrolling under a finger; drawing starts only after a short hold.
+  cancelDrawHold()
+  drawHold.value = { timer: setTimeout(begin, HOLD_MS), x: ev.clientX, y: ev.clientY, day, slot }
+}
+function drawTo(ev: PointerEvent) {
+  const d = draft.value!
+  const range = draftRange(d.anchor, slotUnder(ev))
+  if (range) Object.assign(d, range, { moved: true })
+  else Object.assign(d, { start: d.anchor, end: d.anchor + SNAP })
+}
+function onDayUp(day: number) {
+  // A tap (touch released before the hold): one hour from that slot.
+  if (drawHold.value && !draft.value) {
+    const { slot } = drawHold.value
+    cancelDrawHold()
+    draft.value = { day, anchor: slot, ...clickRange(slot), drawing: false, moved: false, cols: gridCols() }
+    return
+  }
+  const d = draft.value
+  if (!d?.drawing) return
+  Object.assign(d, d.moved ? {} : clickRange(d.anchor), { drawing: false })
+}
+function cancelDraw() {
+  cancelDrawHold()
+  if (draft.value?.drawing) draft.value = null
+}
+/** «Nou bloc» beside the draft (week on a wide screen), or under it when there is one column (phone, day view). */
+const quickStyle = computed(() => {
+  const d = draft.value
+  if (!d) return {}
+  const room = 1440 * PX - 400
+  if (d.cols > 1) {
+    const side = d.day <= 4 ? `calc((${d.day} + 1) * 100% / ${d.cols} + 4px)` : `calc(${d.day} * 100% / ${d.cols} - min(320px, 100% - 16px) - 4px)`
+    return { top: `${Math.min(Math.max(d.start * PX, 0), room)}px`, left: side }
+  }
+  const below = d.end * PX + 8
+  return { top: `${below <= room ? below : Math.max(d.start * PX - 408, 0)}px`, right: '8px' }
+})
+const ranges = (xs: { start: number, end: number }[]) => xs.map(x => `${hhmm(x.start)}–${hhmm(x.end % 1440)}`).join(', ')
+/** Warned before saving: other blocks of the person, and busy time of their connected calendar. */
+const draftWarnings = computed(() => {
+  const d = draft.value
+  if (!d || d.drawing) return []
+  const own = overlapping(d, placed.value.filter(p => p.day === d.day))
+  const taken = overlapping(d, busyPlaced.value.filter(p => p.day === d.day))
+  return [own.length ? t('planning.overlapDraft', { ranges: ranges(own) }) : '', taken.length ? t('planning.busyDraft', { ranges: ranges(taken) }) : ''].filter(Boolean)
+})
+const shownName = computed(() => (who.value && who.value !== me.value?.id ? users.value?.find(u => u.id === who.value)?.name : me.value?.name) ?? '')
+function closeQuick() {
+  draft.value = null
+  scroller.value?.focus({ preventScroll: true })
+}
+async function onQuickSaved(id: string) {
+  const date = days.value[draft.value!.day]!
+  draft.value = null
+  await refresh()
+  focusOn(date)
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-block="${id}"]`)?.focus()
+}
+const { plan } = usePlanTask()
+// Another week or person: the draft belonged to the calendar that was shown.
+watch([weekStart, who], () => { cancelDrawHold(); draft.value = null })
+function onQuickMore(task: { id: string, title: string } | null) {
+  const d = draft.value!
+  draft.value = null
+  plan({ taskId: task?.id, title: task?.title, userId: who.value || undefined, date: days.value[d.day], time: hhmm(d.start), duration: d.end - d.start })
 }
 
 async function save(target: { id?: string, version?: number }, body: Record<string, unknown>) {
@@ -284,7 +372,7 @@ async function remove() {
     </PageHeader>
     <details class="text-sm -mt-2 max-md:order-last max-md:mt-0">
       <summary class="cursor-pointer w-fit inline-flex items-center gap-2 font-medium muted hover:text-base-content"><AppIcon name="help" :size="16" />{{ t('planning.howTo') }}</summary>
-      <p class="mt-2 max-w-3xl">{{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
+      <p class="mt-2 max-w-3xl">{{ t('planning.createHint') }} {{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
     </details>
 
     <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100 max-md:order-last">
@@ -361,7 +449,7 @@ async function remove() {
                 <div v-for="h in 23" :key="h" class="absolute right-1.5 -translate-y-1/2" :style="{ top: `${h * 60 * PX}px` }">{{ hhmm(h * 60) }}</div>
               </div>
               <div ref="grid" class="grid grid-cols-1 relative" :class="{ 'md:grid-cols-7': calView === 'week' }" @pointermove="onMove">
-                <div v-for="(d, i) in days" :key="d" class="plan-day relative border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" @click="onGridClick($event, d)">
+                <div v-for="(d, i) in days" :key="d" :data-date="d" class="plan-day relative border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" @pointerdown="onDayDown($event, i)" @pointerup="onDayUp(i)" @pointercancel="cancelDraw">
                   <!-- Before the workday start: dimmed, still usable. -->
                   <div class="plan-off absolute inset-x-0 top-0 pointer-events-none" :style="{ height: `${parseHhmm(workdayStart) * PX}px` }" aria-hidden="true" />
                   <!-- Now, on today's column: a line with the time (said in text too). -->
@@ -399,6 +487,15 @@ async function remove() {
                   <span v-if="b.overlap" class="plan-overlap" :title="t('planning.overlapBadge')"><span aria-hidden="true">!</span><span class="sr-only">{{ t('planning.overlapBadge') }}</span></span>
                   <span v-if="b.main" class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>
+                <!-- The draft being drawn (or waiting for «Nou bloc»): dashed, described by the dialog. -->
+                <div
+                  v-if="draft" class="plan-draft absolute pointer-events-none z-20" :class="{ 'max-md:hidden': draft.day !== focusDay, 'md:hidden': !shown(draft.day) }" aria-hidden="true"
+                  :style="{ top: `${draft.start * PX}px`, height: `${(draft.end - draft.start) * PX - 2}px`, left: `calc((${draft.day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
+                >{{ hhmm(draft.start) }}–{{ hhmm(draft.end % 1440) }} · {{ durationLabel(draft.end - draft.start) }}</div>
+                <QuickBlock
+                  v-if="draft && !draft.drawing" :key="`${draft.day}-${draft.start}-${draft.end}`" :style="quickStyle" :date="days[draft.day]!" :start="draft.start" :end="draft.end"
+                  :user-id="who || me?.id || ''" :person-name="shownName" :warnings="draftWarnings" @close="closeQuick" @saved="onQuickSaved" @more="onQuickMore"
+                />
               </div>
             </div>
           </div>

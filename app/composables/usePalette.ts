@@ -12,7 +12,7 @@ export function usePalette() {
   }
 }
 
-export interface PlanTarget { taskId?: string, title?: string, userId?: string, date?: string }
+export interface PlanTarget { taskId?: string, title?: string, userId?: string, date?: string, time?: string, duration?: number }
 
 /** Plan a block from anywhere (a task row, Today, the palette): one shared dialog mounted in the layout. */
 export function usePlanTask() {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // "Plan" from a task row, Today or the palette: a block in two steps (choose, confirm). The block belongs to a person
-// (me by default); due dates and time entries never change.
+// (me by default); due dates and time entries never change. The planning calendar's «Més opcions» brings the time too.
 const { t, locale } = useI18n()
 const tz = useTz()
 const me = useMe()
@@ -20,7 +20,7 @@ function defaultTime(date: string) {
 watch(target, async (v) => {
   if (!v) return dialog.value?.close()
   const date = v.date ?? todayInTz(tz.value)
-  Object.assign(form, { taskId: v.taskId ?? '', title: v.title ?? '', userId: v.userId && v.userId !== me.value?.id && users.value.some(u => u.id === v.userId) ? v.userId : '', date, time: defaultTime(date), duration: 60, note: '' })
+  Object.assign(form, { taskId: v.taskId ?? '', title: v.title ?? '', userId: v.userId && v.userId !== me.value?.id && users.value.some(u => u.id === v.userId) ? v.userId : '', date, time: v.time ?? defaultTime(date), duration: v.duration ?? 60, note: '' })
   await nextTick()
   dialog.value?.showModal()
 })

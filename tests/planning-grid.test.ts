@@ -1,6 +1,6 @@
 // v0.15.0 OR-1 (planning-calendar): the planning grid's geometry, pure.
 import { describe, expect, it } from 'vitest'
-import { blockLayout, blockPieces, durationLabel, intervalPieces, openingScroll, slotAt } from '../app/utils/planning-grid'
+import { blockLayout, blockPieces, clickRange, draftRange, durationLabel, intervalPieces, openingScroll, overlapping, slotAt } from '../app/utils/planning-grid'
 import { fromZoned } from '../shared/utils/tz'
 
 const tz = 'Europe/Andorra'
@@ -40,5 +40,19 @@ describe('planning grid', () => {
   it('slots snap to 15 minutes inside the day; the grid opens half an hour before the workday start', () => {
     expect([slotAt(0), slotAt(14), slotAt(615), slotAt(2000)]).toEqual([0, 0, 615, 1425])
     expect([openingScroll('09:00'), openingScroll('00:15'), openingScroll('07:30')]).toEqual([510, 0, 420])
+  })
+
+  it('a draft goes from the slot pressed to the one under the pointer, either way; staying in the slot is a click of one hour', () => {
+    expect(draftRange(600, 600)).toBeNull()
+    expect(draftRange(600, 660)).toEqual({ start: 600, end: 675 })
+    expect(draftRange(600, 540)).toEqual({ start: 540, end: 615 })
+    expect(draftRange(1380, 1425)).toEqual({ start: 1380, end: 1440 })
+    expect([clickRange(600), clickRange(1410)]).toEqual([{ start: 600, end: 660 }, { start: 1410, end: 1440 }])
+  })
+
+  it('a new block warns about what it overlaps; touching ends do not count', () => {
+    const items = [{ start: 540, end: 600 }, { start: 660, end: 720 }, { start: 700, end: 800 }]
+    expect(overlapping({ start: 600, end: 660 }, items)).toEqual([])
+    expect(overlapping({ start: 590, end: 670 }, items)).toEqual([items[0], items[1]])
   })
 })
