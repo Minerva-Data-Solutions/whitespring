@@ -23,14 +23,13 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.12.0 | 2026-11-18 | Editor de blocs a les descripcions de tasques i projectes, fitxa de tasca amb URL i «Demana a un agent» amb suggeriments revisables |
 | v0.13.0 | 2026-11-18 | Tauler de tasques per estat al projecte i a Tasques: moure arrossegant o amb «Mou…», minimapa i pestanyes al mòbil |
 | v0.14.0 | 2026-11-19 | Afegir temps fet repartit per dies, amb l'hora proposada al primer forat, vista prèvia i desament de tot o res; inici de jornada |
+| v0.15.0 | 2026-11-20 | Calendari de planificació: setmana i dia amb l'aspecte nou, sessions i venciments, i crear blocs arrossegant, amb un clic o amb el teclat |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.15.0 Calendari de planificació** (planificada): setmana i dia amb l'aspecte nou, sessions i venciments al calendari, i crear blocs arrossegant, amb un clic o amb el teclat ([spec](../product/specs/planning-calendar.md)).
-
-Després, petició del propietari encara sense pathfinder: canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
+Cap versió en curs. Següent petició del propietari encara sense pathfinder: canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

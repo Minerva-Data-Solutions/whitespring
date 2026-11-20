@@ -17,7 +17,7 @@ toqui. Ordre d'arribada, no de prioritat.
    servir.
 4. **Crear arrossegant al calendari:** arrossegar sobre una franja buida crea el bloc o l'esdeveniment directament,
    com a Google Calendar.
-   → Punts 3 i 4 en marxa: [mapa `planning-calendar`](plans/planning-calendar/map.md) (2026-11-19).
+   → Punts 3 i 4 fets a la v0.15.0 ([mapa `planning-calendar`](plans/planning-calendar/map.md), publicada 2026-11-20): graella pròpia millorada (cap biblioteca lliure feia el teclat) i crear arrossegant, amb un clic o amb el teclat.
 5. **Canviar l'àrea d'un projecte des de la UI:** l'API ja ho fa (`PATCH /api/v1/projects/{id}` amb `areaId`; a una
    àrea personal en treu els participants), però la fitxa del projecte no ho ofereix. Petit: falta el camp i el
    diàleg d'avís.

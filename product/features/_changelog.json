@@ -1,6 +1,7 @@
 {
   "v0.15.0": {
-    "status": "planned",
+    "status": "released",
+    "date": "2026-11-20",
     "theme": "Calendari de planificació",
     "features": [
       "planning-calendar"
