@@ -246,6 +246,16 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
 - **Inici de jornada:** el de la instal·lació només el canvia l'admin (`PATCH /settings`, amb sessió); el propi, només
   la persona (`PATCH /me/preferences`, `personOnly`: ni agents ni assistents OAuth).
 
+## Calendari de planificació (v0.15.0)
+
+- No hi ha cap ruta nova. Els venciments surten de `GET /tasks` (amb `dueFrom`) i les sessions de `GET /time-entries`,
+  amb els permisos d'aquestes llistes: d'una altra persona només les tasques que qui mira veu, i l'àrea personal només
+  al seu propietari.
+- Crear des del calendari és `POST /projects/{id}/tasks` i `POST /planned-blocks`, amb les regles de sempre: qui pot
+  crear tasques en aquell projecte i planificar per a aquella persona.
+- L'avís de solapament abans de desar es calcula amb el que la pàgina ja té (blocs i ocupació de la persona); el
+  servidor torna a avisar en desar.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

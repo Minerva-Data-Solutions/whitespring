@@ -264,3 +264,13 @@ Per ordre de risc:
 - **Checklist:**
   - proves, tipus i e2e en verd;
   - el recompte de camins de l'OpenAPI coincideix amb el codi (226, sense rutes noves).
+- **Fet (2026-11-20).** `docs/` recull la v0.15.0:
+  - `product-spec.md` (Planificació: calendari, sessions i venciments, crear);
+  - `permissions.md` («Calendari de planificació (v0.15.0)»);
+  - `integrations.md` (`dueFrom`);
+  - `decisions.md` (taula del mapa);
+  - `verification.md` (secció v0.15.0; A04, A05 i A19);
+  - `deployment.md` («Upgrading to v0.15.0»: res manual).
+
+  L'OpenAPI té 226 camins, recomptats des dels contractes. Res del codi no ha canviat des de l'OR-5. Proves 409/409,
+  tipus nets, i l'e2e complet de l'OR-5 (527 en verd) continua sent vigent.

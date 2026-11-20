@@ -65,6 +65,9 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   - No canvia res fins que una persona ho revisa i ho accepta. Un suggeriment nou substitueix l'anterior del mateix
     agent i caduca als 7 dies.
   - Les eines són al grup per defecte `Conversations`.
+- **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
+  dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
+  setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.
 - **Temps oblidat (v0.14.0):** `addWorkedTime` (`POST /time-entries/batch`, grup per defecte `Time`) afegeix el temps
   d'una tasca, una fila per dia (`date`, `minutes`, `startTime` opcional). Amb `preview: true` torna on aniria cada
   fila i per què no hi cap (`no_gap` amb el forat més gran, `crosses_midnight`, `future_interval`, `overlap`) sense

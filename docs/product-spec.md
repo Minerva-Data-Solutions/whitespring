@@ -84,6 +84,21 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 ### Avui, planificació i temps
 - **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
+  - **Calendari (v0.15.0):**
+    - vista de setmana o de dia, a l'adreça (`?view=day&date=…`) i recordada; al mòbil, un dia alhora;
+    - 60 px per hora; s'obre mitja hora abans de l'inici de jornada (el de la persona, o el de l'empresa si es mira el
+      d'una altra), amb les hores d'abans apagades, i avui té una línia amb l'hora actual;
+    - cada bloc porta el títol, «09:00–11:00 · 2 h» i el projecte segons l'espai, el color del projecte i una «!» si
+      se solapa.
+  - **Al costat dels blocs (v0.15.0):** les sessions reals, en una franja ratllada que no s'arrossega ni compta a la
+    càrrega. A dalt, la fila «Vencen» amb les tasques obertes que vencen cada dia (vençudes en vermell i amb text, tres
+    com a màxim i «+N més»); cada una obre la fitxa de tasca.
+  - **Crear (v0.15.0):** arrossegar sobre una franja buida (trams de 15 min) o un clic (1 h); al tàctil, mantenir premut
+    i arrossegar, o un toc; amb el teclat, un cursor de franja (fletxes, Maj+↑↓ per allargar, Retorn).
+    - S'obre «Nou bloc» al costat: quan i per a qui, un avís si se solapa amb un bloc o amb una franja ocupada, un
+      cercador de tasques obertes (les de la persona primer), «+ Crea la tasca» amb projecte i «Més opcions».
+    - Esc o un clic fora no creen res. Si la tasca es crea però el bloc falla, la tasca queda triada i «Desa» ho torna
+      a provar. Després de desar, el focus va al bloc nou.
 - **Temporitzador:** iniciar, pausar, reprendre, aturar i canviar de tasca, transaccional i idempotent; una sola sessió oberta per persona; el comptador del navegador només pinta marques del servidor; avís de sessió llarga.
 - **Temps:** entrades manuals i correccions sense solapaments ni intervals negatius; editar hores d'altri demana permís i queda auditat.
 - **Afegeix temps fet** (v0.14.0), a la fitxa de tasca i a Temps: per al temps que no es va cronometrar, una fila per dia (dia, durada escrita lliure com `2h`, `2:30` o `1.5`, i inici opcional) i un total opcional que «Reparteix» per igual entre les files.

@@ -161,6 +161,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Calendari de planificació (mapa [planning-calendar](../product/plans/planning-calendar/map.md), v0.15.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/planning-calendar/map.md#notes)) | CONFIRMAT | v0.15.0; un calendari més fàcil i bonic; fora: columnes per persona, setmana laboral, mes i final de jornada |
+| [Calendaris lliures i patrons de planificació](../product/plans/planning-calendar/decisions/01-calendaris-lliures-i-patrons-de-planificacio.md) | INICIAL (recerca) | cap biblioteca lliure mou, redimensiona ni crea amb el teclat; Google crea amb una finestreta; WCAG 2.5.7; pla B: EventCalendar |
+| [Biblioteca o graella pròpia](../product/plans/planning-calendar/decisions/02-biblioteca-o-graella-propia.md) | CONFIRMAT | graella pròpia millorada; es mantenen el teclat, el mòbil, l'ocupació i la càrrega |
+| [Vistes i què mostra](../product/plans/planning-calendar/decisions/03-vistes-i-que-mostra.md) | CONFIRMAT | setmana i dia; sessions, venciments i línia d'ara; s'obre a l'inici de jornada |
+| [Crear arrossegant](../product/plans/planning-calendar/decisions/04-crear-arrossegant.md) | CONFIRMAT | finestreta amb cercador; sempre bloc de tasca; avís de solapament; clic, cursor de franja i mantenir premut |
+| [Aspecte i facilitat](../product/plans/planning-calendar/decisions/05-aspecte-i-facilitat.md) | CONFIRMAT | colors per projecte; títol, hora i durada, projecte; 60 px per hora; prototip aprovat |
+| Decisions de construcció ([spec, «Fet»](../product/specs/planning-calendar.md#build-tickets)) | INICIAL | `dueFrom` inclòs; vista a l'adreça; inici de jornada d'una altra persona = el de l'empresa; esborrany de 15 min i clic d'1 h; finestreta no modal; cursor com a `listbox` d'una opció; Retorn sense allargar = 1 h; `planning.vue` encara no es parteix |
+
 ## Afegir temps fet repartit per dies (mapa [task-hours-by-day](../product/plans/task-hours-by-day/map.md), v0.14.0)
 
 | Decisió | Estat | Resum |
