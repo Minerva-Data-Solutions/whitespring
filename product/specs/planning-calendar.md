@@ -228,6 +228,28 @@ Per ordre de risc:
 - **Deps:** OR-2, OR-4.
 - **Done means:** axe no troba cap violació a les vistes noves, i tot el recorregut es pot fer només amb el teclat, amb el focus visible.
 - **Checklist:** `bun run build && bun run test:e2e` en verd.
+- **Fet (2026-11-20).** Decisions de construcció, INICIALS:
+  - **Matriu d'axe** (escriptori i 375 px, clar i fosc):
+    - `planning` (setmana) ja inclou, gràcies al seed, la fila «Vencen» amb una vençuda (quan ahir és d'aquesta
+      setmana), la franja de sessions, la «!» de dos blocs que se solapen avui i la línia d'ara;
+    - `planning-day`: la vista de dia;
+    - `planning-quick`: «Nou bloc» obert des del cursor de franja sobre els blocs que se solapen, amb l'avís i la
+      llista de tasques.
+  - **El seed hi afegeix**, al dia d'avui de l'administrador: dos blocs que se solapen, una sessió que va acabar fa deu
+    minuts, «Revisar l'entrega» que venç avui i «Enviar l'acta revisada» que va vèncer ahir. Les dades són
+    inventades.
+  - **Recorregut de teclat** (`keyboard walk…` a `e2e/planning-create.spec.ts`), a escriptori i a 375 px, comprovant
+    que el focus es veu a cada pas:
+    - «Dia» (només a escriptori: al mòbil la setmana ja és un dia);
+    - Tab fins al cursor, les fletxes fins a l'hora i Retorn;
+    - cercar i Retorn;
+    - ↓ i Maj+↓ sobre el bloc nou;
+    - Maj+Tab fins al venciment d'avui i Retorn: s'obre la fitxa amb el focus al títol.
+  - **Canvi de comportament:** Retorn sobre el cursor sense allargar-lo crea 1 h, com un clic. Si s'ha allargat amb
+    Maj+↓, crea el que s'ha triat.
+  - Mentre un bloc es desa, les tecles que s'hi premen no fan res, com abans. La prova espera que el calendari es torni
+    a carregar abans de la tecla següent.
+  - `bun run test` 409/409; `bun run test:e2e` complet 527 en verd (axe sense cap violació a les vistes noves); tipus nets.
 
 ### OR-6 — Docs i verificació
 

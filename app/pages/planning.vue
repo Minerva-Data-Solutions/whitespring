@@ -297,7 +297,7 @@ function closeQuick() {
 }
 
 // ---- slot cursor (planning-calendar 04): the grid is one Tab stop; arrows move a 15-minute cursor (↑↓ 15 min, ← → a
-// day), Shift+↑↓ make it longer or shorter, Enter opens «Nou bloc» there. Blocks keep their own Tab stops and keys.
+// day), Shift+↑↓ make it longer or shorter, Enter opens «Nou bloc» there (one hour when not made longer). Blocks keep their own Tab stops and keys.
 // The cursor is a listbox whose only option is the slot, named «dijous, 19 de novembre, 13:00–13:15».
 const cursorEl = ref<HTMLElement>()
 const cursorUid = useId()
@@ -318,7 +318,9 @@ async function onSlotKey(ev: KeyboardEvent) {
   if (k === 'Enter' || k === ' ') {
     ev.preventDefault()
     ev.stopPropagation()
-    draft.value = { day: cursor.day, anchor: cursor.start, start: cursor.start, end: cursor.start + cursor.len, drawing: false, moved: false, cols: gridCols() }
+    // Not made longer: one hour, as a click. Made longer with Shift+↓: what was chosen.
+    const range = cursor.len === SNAP ? clickRange(cursor.start) : { start: cursor.start, end: cursor.start + cursor.len }
+    draft.value = { day: cursor.day, anchor: cursor.start, ...range, drawing: false, moved: false, cols: gridCols() }
     return
   }
   if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return

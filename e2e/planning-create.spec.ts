@@ -155,3 +155,54 @@ test('keyboard only: slot cursor, longer, Enter, Esc back, create, move the new 
   await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 75)}`)
   await noHorizontalScroll(page)
 })
+
+// OR-5 (A19): the whole walk with the keyboard and a visible focus — the day view (desktop; a phone shows one day
+// already), the slot cursor, create, move the new block, and open a task sheet from a due date.
+test('keyboard walk: day view, slot cursor, create, move it, open a due task', async ({ page }) => {
+  const mobile = test.info().project.name.endsWith('-mobile')
+  const target = mobile ? 13 * 60 + 30 : 12 * 60
+  await page.goto('/planning?view=week')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const focusShown = async () => expect(await page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement as HTMLElement)
+    return (s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+  }), 'visible focus').toBe(true)
+  if (!mobile) {
+    for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.textContent?.trim() === 'Dia')); i++) await page.keyboard.press('Tab')
+    await focusShown()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/view=day/)
+    await expect(page.getByRole('button', { name: 'Dia', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await tabToSlots(page)
+  await focusShown()
+  const [, h, m] = /, (\d\d):(\d\d)–/.exec(await slotName(page))!
+  const steps = (target - (Number(h) * 60 + Number(m))) / 15
+  for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowDown' : 'ArrowUp')
+  await page.keyboard.press('Enter')
+  const quick = page.getByRole('dialog', { name: 'Nou bloc' })
+  await expect(quick.getByRole('combobox', { name: 'Cerca una tasca' })).toBeFocused()
+  await focusShown()
+  await page.keyboard.type('Incid')
+  await expect(quick.getByRole('option', { name: /Incidències del mes/ })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(':focus')).toContainText(`${hhmm(target)}–${hhmm(target + 60)}`)
+  await focusShown()
+  // Each key is saved before the next one counts (the move is drawn at once; wait for the server and the reload).
+  const reloaded = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes('/api/v1/planning/load'))
+  await page.keyboard.press('ArrowDown')
+  await reloaded
+  await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 75)}`)
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 90)}`)
+  // Back up to today's due date and open its task sheet.
+  for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.textContent?.includes('Revisar l\'entrega'))); i++) await page.keyboard.press('Shift+Tab')
+  await expect(page.locator(':focus')).toContainText('Revisar l\'entrega')
+  await focusShown()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#task-sheet-heading')).toBeFocused()
+  await expect(page.locator('#task-sheet-heading')).toContainText('Revisar l\'entrega')
+  await noHorizontalScroll(page)
+})

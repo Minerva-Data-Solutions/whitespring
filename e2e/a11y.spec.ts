@@ -29,6 +29,19 @@ const VIEWS: View[] = [
   { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },
   { name: 'planning', role: 'admin', path: '/planning' },
   { name: 'planning-dialog', role: 'admin', path: '/planning', open: 'Nou bloc' },
+  // v0.15.0 calendar: the day view, and «Nou bloc» opened from the slot cursor on today's overlapping blocks (warning).
+  // The week view above has the due row, the sessions strip, the «!» and the line for now (seed).
+  { name: 'planning-day', role: 'admin', path: '/planning?view=day' },
+  { name: 'planning-quick', role: 'admin', path: '/planning?view=week', act: async (page) => {
+    await page.locator('.plan-cursor').focus()
+    const name = await page.evaluate(() => document.getElementById(document.activeElement!.getAttribute('aria-activedescendant')!)?.textContent ?? '')
+    const [, h, m] = /, (\d\d):(\d\d)–/.exec(name)!
+    const steps = (9 * 60 + 30 - (Number(h) * 60 + Number(m))) / 15
+    for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowDown' : 'ArrowUp')
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog', { name: 'Nou bloc' }).getByText(/Se solapa amb un altre bloc/).waitFor()
+    await page.getByRole('dialog', { name: 'Nou bloc' }).getByRole('option', { name: /Revisar l'entrega/ }).waitFor()
+  } },
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).

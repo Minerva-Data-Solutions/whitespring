@@ -70,6 +70,16 @@ await createBlock(adm, { taskId: t3.id, startsAt: at(0, 9), endsAt: at(0, 11) })
 await createBlock(adm, { taskId: t1.id, startsAt: at(1, 10), endsAt: at(1, 12), userId: mia.userId })
 await createEntry(adm, { taskId: t3.id, startedAt: at(-3, 9), endedAt: at(-3, 10) })
 await createEntry(mia, { taskId: t1.id, startedAt: at(-3, 11), endedAt: at(-3, 13) })
+// planning-calendar (v0.15.0): on today's column, two blocks that overlap («!»), a session that ended ten minutes ago,
+// and open tasks due today (and yesterday, when it is still this week: «Vençuda»), for the axe matrix and the walk.
+{
+  const day = toZoned(new Date(), tz).date
+  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 9 * 60, tz), endsAt: fromZoned(day, 10 * 60 + 30, tz) })
+  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 10 * 60, tz), endsAt: fromZoned(day, 11 * 60, tz) })
+  await createEntry(adm, { taskId: t3.id, startedAt: new Date(Date.now() - 70 * 60_000), endedAt: new Date(Date.now() - 10 * 60_000) })
+  await createTask(adm, web.id, { title: 'Revisar l\'entrega', assigneeId: adm.userId, dueDate: day })
+  if (addDays(day, -1) >= monday) await createTask(adm, web.id, { title: 'Enviar l\'acta revisada', assigneeId: adm.userId, dueDate: addDays(day, -1) })
+}
 
 let v = (await getProject(adm, web.id)).version
 await setProjectPortal(adm, web.id, { version: v, enabled: true, clientObjective: 'Un web nou abans de l\'estiu.', clientStatus: 'in_progress' })
