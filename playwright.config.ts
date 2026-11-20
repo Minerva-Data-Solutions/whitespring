@@ -51,6 +51,8 @@ export default defineConfig({
     { name: 'keyboard-worked-time-mobile', testMatch: /keyboard-worked-time\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.22' } } },
     { name: 'planning-create', testMatch: /planning-create\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.23' } } },
     { name: 'planning-create-mobile', testMatch: /planning-create\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.24' } } },
+    { name: 'project-move', testMatch: /project-move\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.25' } } },
+    { name: 'project-move-mobile', testMatch: /project-move\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.26' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: {

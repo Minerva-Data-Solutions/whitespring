@@ -1,4 +1,11 @@
 {
+  "v0.16.0": {
+    "status": "planned",
+    "theme": "Canviar l'àrea d'un projecte",
+    "features": [
+      "project-area"
+    ]
+  },
   "v0.15.0": {
     "status": "released",
     "date": "2026-11-20",

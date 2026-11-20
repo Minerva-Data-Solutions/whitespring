@@ -8,6 +8,7 @@ import { loadActor, type Actor } from '../server/services/access/actor'
 import { createOwnToken, listOwnTokens, listUserTokens } from '../server/services/access/tokens'
 import { createAgent, issueAgentToken, listAgents } from '../server/services/agents'
 import { createArea, listAreas, setAreaMember, updateArea } from '../server/services/areas'
+import { moveProject } from '../server/services/project-move'
 import { listBudgetRevisions, reviseBudget } from '../server/services/budgets'
 import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
@@ -126,6 +127,13 @@ beforeAll(async () => {
 
   const project = r('createProject', await createProject(admin, { areaId: area.id, clientId: client.id, name: 'Web', agreedAmount: '1000.00', budgetMinutes: 600 })) as { id: string, version: number }
   r('updateProject', await updateProject(admin, project.id, project.version, { description: 'Corporate site' }))
+  {
+    // ---- moving a project (v0.16.0): the preview, then the move
+    const other = await createArea(admin, { name: 'Altra', visibility: 'all_internal' })
+    const spare = await createProject(admin, { areaId: area.id, name: 'Mou' })
+    r('moveProject', await moveProject(admin, spare.id, { areaId: other.id, version: spare.version, preview: true }))
+    r('moveProject', await moveProject(admin, spare.id, { areaId: other.id, version: spare.version }))
+  }
   // ---- next steps (v0.10.0)
   const st = r('createNextStep', await createStep(admin, client.id, { title: 'Enviar proposta', dueDate: '2026-11-20', dueTime: '10:30' })) as { id: string, version: number }
   const st2 = r('updateNextStep', await updateStep(admin, st.id, { version: st.version, title: 'Enviar la proposta' })) as { version: number }

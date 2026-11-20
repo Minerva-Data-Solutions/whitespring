@@ -168,11 +168,11 @@ export async function updateProject(actor: Actor, id: string, version: number, p
       const [hourly] = await tx.select({ id: projectHourlyRates.id }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, id)).limit(1)
       if (priced || costed || hourly) fail(409, 'currency_locked')
     }
+    // A new area is a move (project-area): the same rules, blocks and clean-up as `POST /projects/{id}/move`; a stale
+    // version below rolls it all back.
     if (patch.areaId && patch.areaId !== current.areaId) {
-      await assertAreaUsable(actor, tx, patch.areaId)
-      const [target] = await tx.select({ kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, patch.areaId))
-      // A project moved into a personal area keeps no participants.
-      if (target!.kind === 'personal') await tx.delete(projectMembers).where(eq(projectMembers.projectId, id))
+      await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).for('update')
+      await (await import('./project-move')).applyMove(tx, actor, current, patch.areaId)
     }
     if (patch.ownerId) await requireInternalUser(tx, patch.ownerId, { personOnly: true })
     try {

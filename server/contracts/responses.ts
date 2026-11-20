@@ -100,6 +100,16 @@ export const WorkedTimeRow = z.object({
   startedAt: n(dt).meta({ description: 'Where the session goes; null when the row does not fit' }), endedAt: n(dt),
   error: n(z.object({ code: z.enum(['no_gap', 'crosses_midnight', 'future_interval', 'overlap', 'invalid_interval']), largestGapMinutes: z.number().int().optional().meta({ description: 'no_gap: the largest free gap of that day' }) })),
 }).meta({ id: 'WorkedTimeRow' })
+/** Moving a project to another area (project-area): the preview (`preview`), and the moved project when it ran. */
+export const ProjectMove = z.object({
+  from: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
+  to: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']), visibility: z.enum(['members', 'all_internal']) }),
+  losing: z.array(z.object({ userId: uid, name: z.string(), openTasks: z.number().int(), futureBlocks: z.number().int(), rules: z.number().int(), timerRunning: z.boolean() })).meta({ description: 'Who will no longer see it, and what of theirs is cleaned up' }),
+  gaining: z.object({ everyone: z.boolean(), people: z.array(z.object({ userId: uid, name: z.string() })) }),
+  removedMembers: z.number().int(), removedGoalLinks: z.number().int(),
+  blockers: z.array(z.object({ code: z.enum(['timer_running', 'portal_open', 'others_time']), userId: uid.optional(), name: z.string().optional(), taskTitle: n(z.string()).optional() })).meta({ description: 'Why it cannot move now; empty when it can' }),
+  project: Project.optional().meta({ description: 'Only when it moved (not with `preview`)' }),
+}).meta({ id: 'ProjectMove' })
 export const WorkedTimeBatch = z.object({
   preview: z.boolean(), totalMinutes: z.number().int(), rows: z.array(WorkedTimeRow),
   entries: z.array(TimeEntry).meta({ description: 'The sessions added; empty for a preview' }),

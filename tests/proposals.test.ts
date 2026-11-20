@@ -64,7 +64,7 @@ describe('approval marker (agents-actius 01)', () => {
     const marked = Object.entries(routes).filter(([, c]) => (c as Contract).approval).map(([k, c]) => `${k}:${(c as Contract).approval}`).sort()
     expect(marked).toEqual([
       'addDirectCost:finance', 'commentOnRequest:publish', 'createAutomation:automation', 'createComment:publish', 'enableAutomation:automation', 'updateAutomation:automation', 'createHourlyRate:finance', 'createProject:finance', 'createPlannedProject:finance', 'updatePlannedProject:finance', 'winPlannedProject:finance',
-      'createRate:finance', 'createRequestForClient:publish', 'deleteDirectCost:finance', 'publishProjectInfo:publish', 'publishUpdate:publish',
+      'createRate:finance', 'createRequestForClient:publish', 'deleteDirectCost:finance', 'moveProject:publish', 'publishProjectInfo:publish', 'publishUpdate:publish', 'updateProject:publish',
       'publishVersion:publish', 'reviseBudget:finance', 'setBilling:finance', 'setBudget:finance', 'setMilestoneSharing:publish',
       'setProjectPortal:publish', 'setRequestStatus:publish', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
     ].sort())

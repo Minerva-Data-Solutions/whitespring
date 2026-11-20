@@ -392,6 +392,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm" :disabled="savingDetails">{{ t('common.save') }}</button></div>
         </fieldset>
       </form>
+      <MoveProject :project-id="id" :version="project.version" :area="project.area" @moved="reloadAll" @changed="refresh" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
       <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />

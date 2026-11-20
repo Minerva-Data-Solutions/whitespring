@@ -29,7 +29,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següent petició del propietari encara sense pathfinder: canviar l'àrea d'un projecte des de la fitxa. Llista a [product/backlog.md](../product/backlog.md).
+**v0.16.0 Canviar l'àrea d'un projecte** (planificada): «Mou a una altra àrea…» a la fitxa, amb un resum del servidor abans de confirmar (qui el deixa de veure, què es neteja, què ho impedeix), el mateix per API i agents, i tot auditat ([spec](../product/specs/project-area.md)).
+
+Llista de peticions a [product/backlog.md](../product/backlog.md).
 
 ## Pendent del propietari
 

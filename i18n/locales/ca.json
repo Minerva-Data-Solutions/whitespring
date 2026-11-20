@@ -332,6 +332,35 @@
       "taskCreated": "S'ha creat la tasca «{title}», però el bloc no s'ha desat. Torna-ho a provar."
     }
   },
+  "moveProject": {
+    "area": "Àrea",
+    "open": "Mou a una altra àrea…",
+    "title": "Mou el projecte a una altra àrea",
+    "from": "Ara és a {area}.",
+    "to": "Àrea de destí",
+    "noChoices": "No hi ha cap altra àrea on el puguis moure: has de ser-ne membre.",
+    "checking": "Mirant què canviarà…",
+    "cannot": "Ara no es pot moure:",
+    "blocked": {
+      "timer_running": "{name} té el temporitzador en marxa a «{task}»: espera que l'aturi.",
+      "portal_open": "El portal del client és obert: tanca'l abans de passar el projecte a la teva àrea personal.",
+      "others_time": "Hi ha hores registrades per altres persones: el projecte no pot anar a la teva àrea personal."
+    },
+    "losing": "El deixaran de veure:",
+    "nobodyLoses": "Ningú el deixarà de veure.",
+    "unassigned": "{n} tasca quedarà sense assignar | {n} tasques quedaran sense assignar",
+    "blocks": "{n} bloc futur s'esborrarà | {n} blocs futurs s'esborraran",
+    "rules": "{n} regla es pausarà | {n} regles es pausaran",
+    "nothingOfTheirs": "no té res seu per netejar",
+    "onlyYou": "Només el veuràs tu.",
+    "everyone": "El veurà tot l'equip.",
+    "gaining": "El veuran de nou: {names}.",
+    "members": "Se'n traurà {n} participant (una àrea personal no en té). | Se'n trauran {n} participants (una àrea personal no en té).",
+    "goals": "{n} tasca es desvincularà d'un objectiu d'empresa. | {n} tasques es desvincularan d'objectius d'empresa.",
+    "hoursStay": "Les hores registrades no canvien.",
+    "confirm": "Mou el projecte",
+    "done": "Projecte mogut a {area}."
+  },
   "worked": {
     "open": "Afegeix temps fet",
     "title": "Afegeix temps fet",
@@ -1245,6 +1274,9 @@
     "invalid_relation": "La fita o la tasca pare ha de ser del mateix projecte.",
     "invalid_area": "Tria una àrea on tinguis accés.",
     "area_archived": "L'àrea està arxivada.",
+    "area_not_member": "Per moure-hi un projecte has de ser membre d'aquesta àrea.",
+    "same_area": "El projecte ja és en aquesta àrea.",
+    "move_blocked": "Ara no es pot moure el projecte: mira el motiu al resum.",
     "invalid_user": "Aquesta persona no és vàlida.",
     "finance_forbidden": "No tens permís per veure o canviar imports.",
     "budget_has_revisions": "El pressupost ja té revisions.",
@@ -1670,6 +1702,7 @@
     "goal_to_close": "Objectiu per tancar: {title}",
     "goal_closed": "Objectiu tancat: {title}",
     "description_suggestion": "Suggeriment per a la descripció: {title}",
+    "project_moved": "«{title}» ha canviat d'àrea i ja no hi tens accés. Les tasques que tenies assignades han quedat sense assignar.",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "kind": {
@@ -1685,6 +1718,7 @@
       "goal_to_close": "Objectius per tancar (en acabar el període)",
       "goal_closed": "Objectius d'empresa tancats",
       "description_suggestion": "Suggeriments d'agents per a una descripció que has demanat",
+      "project_moved": "Un projecte on tenies tasques canvia d'àrea i en perds l'accés",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",
