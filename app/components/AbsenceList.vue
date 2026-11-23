@@ -48,7 +48,7 @@ const when = (a: Absence) => (a.startsOn === a.endsOn ? day(a.startsOn) : t('cap
           <button type="button" class="btn btn-ghost btn-sm" @click="remove(a)">{{ t('common.delete') }}<span class="sr-only">: {{ when(a) }}</span></button>
         </li>
       </ul>
-      <form class="flex flex-wrap gap-2 items-end" @submit.prevent="add">
+      <form class="flex flex-wrap gap-2 items-end" v-submit="add">
         <label class="form-control"><span class="label">{{ t('capacity.absence.from') }}</span><input v-model="form.startsOn" required type="date" class="input input-sm"></label>
         <label class="form-control"><span class="label">{{ t('capacity.absence.to') }}</span><input v-model="form.endsOn" required type="date" :min="form.startsOn" class="input input-sm"></label>
         <fieldset class="flex flex-col gap-1">

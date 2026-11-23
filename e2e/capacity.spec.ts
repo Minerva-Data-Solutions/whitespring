@@ -39,6 +39,17 @@ test('settings: one\'s own absence with a private note, and the admin\'s holiday
   await expect(absences).toContainText(`Metge ${run}`)
   const holidays = page.getByRole('region', { name: 'Festius de l\'empresa' })
   await expect(holidays).toContainText('Festa major')
+  // The admin picks Mia: her schedule's form shows the hours of the row it would replace (6 h on Fridays), and choosing a
+  // date without a row of its own keeps what was typed.
+  await page.getByLabel('Persona').selectOption({ label: 'Mia E2E' })
+  const schedule = page.getByRole('region', { name: 'Jornada de Mia E2E' })
+  const friday = schedule.getByRole('textbox', { name: /^Hores el dv/ })
+  await expect(friday).toHaveValue('6')
+  await friday.fill('5')
+  await schedule.getByLabel('Des del').fill('2027-06-07')
+  await expect(friday).toHaveValue('5')
+  await schedule.getByLabel('Des del').fill('2026-01-01')
+  await expect(friday).toHaveValue('6')
 })
 
 // OR-6 (A19): to a cell with the keyboard, open it, and the focus lands on the week's heading.

@@ -48,14 +48,14 @@ async function importCsv() {
           <button type="button" class="btn btn-ghost btn-sm" @click="remove(h)">{{ t('common.delete') }}<span class="sr-only">: {{ h.name }}</span></button>
         </li>
       </ul>
-      <form class="flex flex-wrap gap-2 items-end" @submit.prevent="add">
+      <form class="flex flex-wrap gap-2 items-end" v-submit="add">
         <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" required type="date" class="input input-sm"></label>
         <label class="form-control flex-1 min-w-40"><span class="label">{{ t('capacity.holiday.name') }}</span><input v-model="form.name" required maxlength="200" class="input input-sm w-full"></label>
         <button class="btn btn-sm btn-primary">{{ t('capacity.holiday.add') }}</button>
       </form>
       <details :open="importOpen" @toggle="importOpen = ($event.target as HTMLDetailsElement).open">
         <summary class="cursor-pointer text-sm font-medium">{{ t('capacity.holiday.import') }}</summary>
-        <form class="flex flex-col gap-2 mt-2" @submit.prevent="importCsv">
+        <form class="flex flex-col gap-2 mt-2" v-submit="importCsv">
           <label class="form-control"><span class="label">{{ t('capacity.holiday.csv') }}</span><textarea v-model="csv" required rows="4" class="textarea textarea-sm w-full font-mono" placeholder="2026-12-25,Nadal" /></label>
           <div><button class="btn btn-sm">{{ t('capacity.holiday.importButton') }}</button></div>
         </form>

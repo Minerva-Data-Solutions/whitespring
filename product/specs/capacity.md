@@ -212,4 +212,7 @@ Per ordre de risc:
      podia desar).
   5. Jornada, absències i festius mostren l'error de lectura (i amaguen el formulari) en lloc de dir que no n'hi ha.
   6. La importació de festius rebutja dates inexistents (`2026-02-30`) amb el número de línia.
+- **Revisió del PR (Greptile, 2026-11-23):** el formulari de jornada mostra les hores de la fila que substituiria (en
+  triar una data que ja en té, les d'aquella fila amb la seva versió; si no, el que s'hi ha escrit); els formularis de
+  jornada, absències i festius fan servir `v-submit` (un sol enviament alhora, camps bloquejats mentre s'envia).
 

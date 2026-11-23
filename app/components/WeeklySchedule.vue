@@ -10,10 +10,13 @@ const toasts = useToasts()
 const tz = useTz()
 const { data: rows, refresh, error } = await useFetch<Row[]>('/api/v1/work-schedules', { query: computed(() => (props.userId ? { userId: props.userId } : {})), default: () => [] })
 const weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 16 + i)))))
-const latest = computed(() => rows.value.at(-1))
 const form = reactive({ validFrom: todayInTz(tz.value), hours: [8, 8, 8, 8, 8, 0, 0].map(String) })
 // Hours with at most two decimals: what the field accepts back.
-watch(latest, (r) => { if (r) form.hours = r.minutes.map(m => String(Math.round(m / 60 * 100) / 100)) }, { immediate: true })
+const show = (r: Row | undefined) => { if (r) form.hours = r.minutes.map(m => String(Math.round(m / 60 * 100) / 100)) }
+// On load (and after saving): the schedule in force on the chosen date. Choosing a date that has its own row shows that
+// row's hours — the ones a save would replace, with its version; any other date keeps what was typed.
+watch(rows, () => show([...rows.value].reverse().find(r => r.validFrom <= form.validFrom) ?? rows.value[0]), { immediate: true })
+watch(() => form.validFrom, d => show(rows.value.find(r => r.validFrom === d)))
 const hours = (m: number) => (m % 60 ? formatDuration(m * 60) : `${m / 60} h`)
 
 async function save() {
@@ -43,7 +46,7 @@ async function remove(r: Row) {
           <button v-if="editable" type="button" class="btn btn-ghost btn-sm" @click="remove(r)">{{ t('common.delete') }}<span class="sr-only">: {{ t('capacity.schedule.since', { date: day(r.validFrom) }) }}</span></button>
         </li>
       </ul>
-      <form v-if="editable" class="flex flex-col gap-2" @submit.prevent="save">
+      <form v-if="editable" class="flex flex-col gap-2" v-submit="save">
         <fieldset class="flex flex-wrap gap-2 items-end">
           <legend class="sr-only">{{ t('capacity.schedule.hoursPerDay') }}</legend>
           <label v-for="(w, i) in weekdays" :key="i" class="form-control w-16"><span class="label text-xs">{{ w }}</span>
