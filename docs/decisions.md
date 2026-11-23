@@ -161,6 +161,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Tancament del mes (mapa [month-close](../product/plans/month-close/map.md), v0.17.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/month-close/map.md#notes)) | CONFIRMAT | v0.17.0; preparar i exportar el que s'ha de facturar, sense emetre factures; fora: numeració, impostos, API d'Akaunting, XLSX, portal, bosses d'hores |
+| [El tancament del mes en eines comparables](../product/plans/month-close/decisions/01-el-tancament-del-mes-en-eines-comparables.md) | INICIAL (recerca) | tothom agrupa per client; preu tancat = acordat − facturat; bloqueig per data i per entrada facturada; l'XLSX d'Akaunting obliga a numerar |
+| [Què entra al tancament](../product/plans/month-close/decisions/02-que-entra-al-tancament.md) | CONFIRMAT | sessions facturables arrodonides al preu del dia; preu tancat a mà amb motiu; costos «repercutibles» sense recàrrec; client × societat × moneda × mes |
+| [Tancar i reobrir el període](../product/plans/month-close/decisions/03-tancar-i-reobrir-el-periode.md) | CONFIRMAT | bloqueja el que hi ha dins; permís financer; reobrir amb motiu; bloquegen sessions per revisar, temporitzador i falta de preu; agents proposen |
+| [Facturat i exportació](../product/plans/month-close/decisions/04-facturat-i-exportacio.md) | CONFIRMAT | esborrany → tancat → enviat amb referència opcional; CSV i JSON; per projecte més detall; res al client |
+| [La pantalla del tancament](../product/plans/month-close/decisions/05-la-pantalla-del-tancament.md) | CONFIRMAT | pestanya a Economia; candau sense imports; avisos de final de mes, de sessions per revisar i de propostes |
+| Decisions de construcció ([spec, «Fet»](../product/specs/month-close.md#build-tickets)) | INICIAL | esborrany calculat i tancat congelat; bloqueig consultiu per grup i mes; `hidden_projects`; `canClose` del servidor; tots els costos del mes bloquejats; reobrir un enviat demana desfer-lo; avisos des de les 08:00 del primer dia laborable |
+
 ## Canviar l'àrea d'un projecte (mapa [project-area](../product/plans/project-area/map.md), v0.16.0)
 
 | Decisió | Estat | Resum |

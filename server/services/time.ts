@@ -10,6 +10,7 @@ import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
+import { assertSessionsOpen, sessionLocked } from './month-lock'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
 import { placeRows, type Busy, type PlacementRow } from './time-placement'
 
@@ -24,6 +25,8 @@ function entryView(actor: Actor) {
     startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt,
     durationSeconds: timeEntries.durationSeconds, source: timeEntries.source, billable: timeEntries.billable,
     note: timeEntries.note, needsReview: timeEntries.needsReview,
+    /** In a closed month (month-close 03): it can no longer be changed. No amounts. */
+    locked: sessionLocked(),
   }
 }
 
@@ -76,6 +79,7 @@ export async function startTimer(actor: Actor, taskId: string, key?: string) {
   requirePerson(actor)
   return onceByKey(actor.userId, key, 'timer.start', async (tx) => {
     await requireVisibleTask(actor, taskId, tx)
+    await assertSessionsOpen(tx, [{ taskId, at: new Date() }])
     try {
       await insertOpen(tx, actor.userId, taskId)
     }
@@ -108,6 +112,7 @@ export async function switchTimer(actor: Actor, taskId: string, key?: string) {
     await requireVisibleTask(actor, taskId, tx)
     const current = await openEntry(tx, actor)
     if (current?.taskId === taskId) return current
+    await assertSessionsOpen(tx, [{ taskId, at: new Date() }])
     await closeOpen(tx, actor.userId)
     try {
       await insertOpen(tx, actor.userId, taskId)
@@ -194,6 +199,7 @@ export async function createEntry(actor: Actor, input: ManualEntryInput) {
     await requireVisibleTask(actor, input.taskId, tx)
     await assertTaskForPerson(tx, input.taskId, userId)
     if (forOther) await requireInternalUser(tx, userId, { allowInactive: true, personOnly: true })
+    await assertSessionsOpen(tx, [{ taskId: input.taskId, at: input.startedAt }])
     let id: string
     try {
       id = await tx.transaction(async sp => (await sp.insert(timeEntries).values({
@@ -264,6 +270,7 @@ export async function addWorkedTime(actor: Actor, input: WorkedTimeInput, key?: 
 
   return onceByKey(actor.userId, key, 'time.batch', async (tx) => {
     await check(tx)
+    await assertSessionsOpen(tx, input.rows.map(r => ({ taskId: input.taskId, at: r.date })))
     let { rows, totalMinutes, ok } = await place(tx)
     if (!ok) fail(409, 'batch_rejected', { rows })
     let ids: string[]
@@ -306,6 +313,8 @@ export async function updateEntry(actor: Actor, id: string, patch: EntryPatch) {
     if (before.endedAt && end === null) fail(400, 'invalid_interval')
     if (!before.endedAt && patch.endedAt) fail(400, 'use_stop')
     assertInterval(start, end)
+    // Neither where it was nor where it goes may be a closed month.
+    await assertSessionsOpen(tx, [{ taskId: before.taskId, at: before.startedAt }, { taskId: patch.taskId ?? before.taskId, at: start }])
     const { reason: _reason, ...fields } = patch
     try {
       await tx.transaction(sp => sp.update(timeEntries).set({ ...fields, needsReview: false, updatedAt: new Date() }).where(eq(timeEntries.id, id)))
@@ -330,6 +339,7 @@ export async function deleteEntry(actor: Actor, id: string, reason?: string) {
     const before = await requireEditableEntry(actor, id, tx)
     const forOther = before.userId !== actor.userId
     if (forOther && !reason?.trim()) fail(400, 'reason_required')
+    await assertSessionsOpen(tx, [{ taskId: before.taskId, at: before.startedAt }])
     await tx.delete(timeEntries).where(eq(timeEntries.id, id))
     await audit(tx, actor, forOther ? 'time.delete_other' : 'time.delete', 'time_entry', id, {
       userId: before.userId, start: before.startedAt.toISOString(), end: before.endedAt?.toISOString() ?? null, ...(forOther ? { reason } : {}),

@@ -171,10 +171,12 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
             <span class="flex-1 min-w-40 max-sm:order-3"><template v-if="e.projectId"><span class="font-semibold block">{{ e.taskTitle }}</span><NuxtLink :to="`/projects/${e.projectId}`" class="muted text-meta link link-hover">{{ e.projectName }}</NuxtLink></template><span v-else class="italic muted">{{ t('common.hidden') }}</span></span>
             <span v-if="e.needsReview" class="badge badge-warning badge-sm gap-1 max-sm:order-3"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
             <span v-if="!e.billable" class="badge badge-ghost badge-sm max-sm:order-3">{{ t('time.notBillable') }}</span>
+            <!-- A closed month (month close): it can no longer be changed here; the reason, in words, for whoever asks. -->
+            <span v-if="e.locked" class="badge badge-sm gap-1 max-sm:order-3" :title="t('time.lockedHelp')"><AppIcon name="lock" :size="12" />{{ t('time.locked') }}<span class="sr-only">. {{ t('time.lockedHelp') }}</span></span>
             <span class="text-xs muted max-sm:hidden">{{ t(`time.${e.source}`) }}</span>
             <span class="num font-bold w-24 text-right max-sm:order-2 max-sm:w-auto" :class="{ muted: !e.endedAt }">{{ formatDuration(seconds(e)) }}</span>
             <span class="flex w-[4.75rem] justify-end max-sm:order-4 max-sm:w-auto">
-              <template v-if="e.userId === me?.id || me?.canEditOthersTime">
+              <template v-if="!e.locked && (e.userId === me?.id || me?.canEditOthersTime)">
                 <button class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.edit')}: ${e.taskTitle ?? ''} ${time(e.startedAt)}`" :title="t('common.edit')" @click="openEdit(e)"><AppIcon name="edit" :size="16" /></button>
                 <button v-if="e.endedAt" class="btn btn-ghost btn-sm btn-circle" :aria-label="`${t('common.delete')}: ${e.taskTitle ?? ''} ${time(e.startedAt)}`" :title="t('common.delete')" @click="remove(e)"><AppIcon name="trash" :size="16" /></button>
               </template>

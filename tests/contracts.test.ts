@@ -27,7 +27,8 @@ import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitat
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
-import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateRate } from '../server/services/rates'
+import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
+import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
@@ -217,6 +218,22 @@ beforeAll(async () => {
   r('listRates', await listRates(admin))
   r('addDirectCost', await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-11-03' }))
   r('listDirectCosts', await listDirectCosts(admin, project.id))
+  {
+    // Month close (v0.17.0): a fixed-price project of a client with a rebillable cost in October.
+    const mcClient = await saveClient(admin, { name: 'Tancament SA' })
+    const fixed = await createProject(admin, { areaId: area.id, clientId: mcClient.id, name: 'Fix', status: 'active', agreedAmount: '1000.00' })
+    const cost = await addDirectCost(admin, fixed.id, { description: 'Llicència', amount: '20.00', currency: 'EUR', incurredOn: '2026-10-03' })
+    r('updateDirectCost', await updateDirectCost(admin, fixed.id, cost.id, { rebillable: true }))
+    r('setMonthFixedAmount', await setFixedAmount(admin, { month: '2026-10', projectId: fixed.id, amount: '400.00', reason: 'Primer lliurament' }))
+    r('listMonthCloses', await listMonth(admin, '2026-10'))
+    r('getMonthCloseGroup', await groupDetail(admin, '2026-10', { clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }))
+    const mcKey = { month: '2026-10', clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }
+    r('closeMonthGroup', await closeGroup(admin, { ...mcKey, preview: true }))
+    let mc = r('closeMonthGroup', await closeGroup(admin, mcKey)) as { id: string, version: number }
+    mc = r('markMonthCloseSent', await markSent(admin, mc.id, { version: mc.version, externalRef: 'FAC-1', externalDate: '2026-11-02' })) as typeof mc
+    mc = r('unmarkMonthCloseSent', await unmarkSent(admin, mc.id, { version: mc.version })) as typeof mc
+    r('reopenMonthClose', await reopenClose(admin, mc.id, { version: mc.version, reason: 'Prova' }))
+  }
   r('listEntries', await listEntries(admin, {}))
   r('dailyTotals', await dailyTotals(admin, { fromDate: '2026-11-01', toDate: '2026-11-08' }))
   r('startTimer', await startTimer(admin, task.id))

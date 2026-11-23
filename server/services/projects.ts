@@ -11,6 +11,7 @@ import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
 import { renderDescription, type DescriptionFormat } from './markdown'
 import { getSettings } from './settings'
+import { assertGroupChange } from './month-lock'
 
 type Status = typeof PROJECT_STATUSES[number]
 
@@ -167,6 +168,13 @@ export async function updateProject(actor: Actor, id: string, version: number, p
         .where(and(eq(directCosts.projectId, id), isNull(directCosts.deletedAt))).limit(1)
       const [hourly] = await tx.select({ id: projectHourlyRates.id }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, id)).limit(1)
       if (priced || costed || hourly) fail(409, 'currency_locked')
+    }
+    // Another client, issuing company or currency moves the project to another month-close group (month-close 03).
+    const moved = (k: 'clientId' | 'legalEntityId' | 'currency') => patch[k] !== undefined && patch[k] !== current[k]
+    if (moved('clientId') || moved('legalEntityId') || moved('currency')) {
+      const next = { clientId: patch.clientId === undefined ? current.clientId : patch.clientId, legalEntityId: patch.legalEntityId === undefined ? current.legalEntityId : patch.legalEntityId, currency: patch.currency ?? current.currency }
+      const [area] = await tx.select({ kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, current.areaId))
+      await assertGroupChange(tx, id, next.clientId && area?.kind === 'business' ? { clientId: next.clientId, legalEntityId: next.legalEntityId ?? null, currency: next.currency } : null)
     }
     // A new area is a move (project-area): the same rules, blocks and clean-up as `POST /projects/{id}/move`; a stale
     // version below rolls it all back.

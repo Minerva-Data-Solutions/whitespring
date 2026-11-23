@@ -94,6 +94,7 @@ export const CreatedTasks = z.array(z.object({ id, title: z.string() })).meta({ 
 export const TimeEntry = z.object({
   id, userId: uid, taskId: n(id), taskTitle: n(z.string()), projectId: n(id), projectName: n(z.string()), startedAt: dt, endedAt: n(dt),
   durationSeconds: n(z.number().int()), source: z.enum(['timer', 'manual']), billable: z.boolean(), note: n(z.string()), needsReview: z.boolean(),
+  locked: z.boolean().meta({ description: 'In a closed month (month close): it cannot be changed until the month is reopened' }),
 }).meta({ id: 'TimeEntry' })
 export const WorkedTimeRow = z.object({
   index: z.number().int().meta({ description: 'Position of the row in the request' }), date: z.string(), minutes: z.number().int(),
@@ -213,7 +214,35 @@ export const Today = z.object({
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
 export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.string()), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'CostRateListItem' })
 export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
-export const DirectCost = z.object({ id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, createdAt: dt.optional() }).meta({ id: 'DirectCost' })
+export const DirectCost = z.object({ id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional() }).meta({ id: 'DirectCost' })
+
+// ---- month close (v0.17.0)
+const Ref = z.object({ id, name: z.string() })
+const MonthCloseKey = z.object({ clientId: id, legalEntityId: n(id), currency: z.string() })
+const MonthCloseStatus = z.enum(['draft', 'closed', 'sent'])
+export const MonthCloseBlocker = z.object({
+  code: z.enum(['needs_review', 'timer_running', 'unpriced', 'hidden_projects']), count: z.number().int(),
+  userId: uid.optional(), name: z.string().optional(), taskId: id.optional(), taskTitle: z.string().optional(), projectId: id.optional(), projectName: z.string().optional(),
+}).meta({ id: 'MonthCloseBlocker', description: 'What stops closing: sessions to review, a timer running inside the month, billable sessions without a price, or projects of the group in areas the caller cannot see' })
+const FixedLine = z.object({ project: Ref, agreed: n(money), sent: money, pending: n(money).meta({ description: 'Agreed − already sent in other closed months; null when the agreed amount is unknown' }), amount: n(money), reason: n(z.string()) })
+export const MonthCloseGroup = z.object({
+  month: z.string(), key: MonthCloseKey, client: Ref, legalEntity: n(Ref), currency: z.string(), status: MonthCloseStatus, id: n(id), version: n(z.number().int()),
+  hours: z.array(z.object({ project: Ref, rateId: n(id), hourlyAmount: n(money), sessions: z.number().int(), billedSeconds: z.number().int(), amount: money })),
+  fixed: z.array(FixedLine),
+  costs: z.array(z.object({ project: Ref, id: n(id), description: z.string(), incurredOn: n(date), amount: money })),
+  nonBillable: z.object({ sessions: z.number().int(), seconds: z.number().int() }),
+  total: money, complete: z.boolean().meta({ description: 'False with unpriced sessions or hidden projects: the total is a lower bound' }), canClose: z.boolean().meta({ description: 'A draft with something to invoice and nothing that stops it' }), blockers: z.array(MonthCloseBlocker),
+  closedAt: n(dt), closedBy: n(z.object({ id: uid, name: z.string() })), sentAt: n(dt), externalRef: n(z.string()), externalDate: n(date),
+}).meta({ id: 'MonthCloseGroup', description: 'What should be invoiced for one client × issuing company × currency in a month. Drafts are computed now; closed and sent ones are frozen' })
+export const MonthCloseList = z.object({
+  month: z.string(),
+  groups: z.array(z.object({
+    key: MonthCloseKey, client: Ref, legalEntity: n(Ref), currency: z.string(), status: MonthCloseStatus, id: n(id), total: money, complete: z.boolean(), canClose: z.boolean(),
+    blockers: z.object({ needsReview: z.number().int(), timerRunning: z.number().int(), unpriced: z.number().int(), hiddenProjects: z.number().int() }),
+  })),
+  withoutClient: z.array(z.object({ project: Ref, currency: z.string(), billableSeconds: z.number().int(), rebillableCosts: money })).meta({ description: 'Projects without a client with billable hours or rebillable costs this month: they cannot be closed' }),
+}).meta({ id: 'MonthCloseList' })
+export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPending: z.boolean() }).meta({ id: 'MonthFixedAmount' })
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])
 export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()), body: z.string(), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), version: z.number().int(), ...stamps }).meta({ id: 'ProjectUpdate' })

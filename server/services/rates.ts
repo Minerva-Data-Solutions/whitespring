@@ -13,6 +13,7 @@ import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { civilDate, requireVisibleProject } from './projects'
 import { getSettings } from './settings'
+import { assertProjectOpen } from './month-lock'
 
 type Rate = typeof costRates.$inferSelect
 type RateFields = Pick<Rate, 'userId' | 'hourlyAmount' | 'currency' | 'validFrom' | 'validTo'>
@@ -224,15 +225,35 @@ export async function listRates(actor: Actor) {
 
 // ---- direct costs -------------------------------------------------------------------------------------------------
 
-export interface DirectCostInput { description: string, amount: string, currency: string, incurredOn: string }
+export interface DirectCostInput { description: string, amount: string, currency: string, incurredOn: string, rebillable?: boolean }
 
 export async function listDirectCosts(actor: Actor, projectId: string) {
   requireFinance(actor)
   await requireVisibleProject(actor, projectId)
   return getDb().select({
     id: directCosts.id, description: directCosts.description, amount: directCosts.amount, currency: directCosts.currency,
-    incurredOn: directCosts.incurredOn, createdAt: directCosts.createdAt,
+    incurredOn: directCosts.incurredOn, rebillable: directCosts.rebillable, createdAt: directCosts.createdAt,
   }).from(directCosts).where(and(eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).orderBy(asc(directCosts.incurredOn), asc(directCosts.createdAt))
+}
+
+const costColumns = {
+  id: directCosts.id, description: directCosts.description, amount: directCosts.amount, currency: directCosts.currency, incurredOn: directCosts.incurredOn, rebillable: directCosts.rebillable,
+}
+
+/** Rebillable or not: whether the cost enters the month close of its month (month-close 02). */
+export async function updateDirectCost(actor: Actor, projectId: string, id: string, input: { rebillable: boolean }) {
+  requireFinance(actor)
+  await requireVisibleProject(actor, projectId)
+  return getDb().transaction(async (tx) => {
+    const [cost] = await tx.select({ on: directCosts.incurredOn }).from(directCosts).where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt)))
+    if (!cost) notFound()
+    await assertProjectOpen(tx, projectId, [cost!.on])
+    const [row] = await tx.update(directCosts).set({ rebillable: input.rebillable, updatedAt: new Date() })
+      .where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).returning(costColumns)
+    if (!row) notFound()
+    await audit(tx, actor, 'direct_cost.rebillable', 'project', projectId, { directCostId: id, rebillable: input.rebillable })
+    return row!
+  })
 }
 
 export async function addDirectCost(actor: Actor, projectId: string, input: DirectCostInput, key?: string) {
@@ -241,10 +262,9 @@ export async function addDirectCost(actor: Actor, projectId: string, input: Dire
     const p = await requireVisibleProject(actor, projectId, tx)
     // Same currency as the project: no conversion in this version (decision primer-llancament 06).
     if (input.currency !== p.currency) fail(400, 'currency_mismatch')
-    const [row] = await tx.insert(directCosts).values({ projectId, ...input, createdBy: actor.userId }).returning({
-      id: directCosts.id, description: directCosts.description, amount: directCosts.amount, currency: directCosts.currency, incurredOn: directCosts.incurredOn,
-    })
-    await audit(tx, actor, 'direct_cost.create', 'project', projectId, { directCostId: row!.id, amount: row!.amount, currency: row!.currency })
+    await assertProjectOpen(tx, projectId, [input.incurredOn])
+    const [row] = await tx.insert(directCosts).values({ projectId, ...input, rebillable: input.rebillable ?? false, createdBy: actor.userId }).returning(costColumns)
+    await audit(tx, actor, 'direct_cost.create', 'project', projectId, { directCostId: row!.id, amount: row!.amount, currency: row!.currency, rebillable: row!.rebillable })
     return row!
   })
 }
@@ -254,6 +274,8 @@ export async function deleteDirectCost(actor: Actor, projectId: string, id: stri
   requireFinance(actor)
   await requireVisibleProject(actor, projectId)
   await getDb().transaction(async (tx) => {
+    const [cost] = await tx.select({ on: directCosts.incurredOn }).from(directCosts).where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt)))
+    if (cost) await assertProjectOpen(tx, projectId, [cost.on])
     const done = await tx.update(directCosts).set({ deletedAt: new Date(), deletedBy: actor.userId, updatedAt: new Date() })
       .where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).returning({ amount: directCosts.amount })
     if (!done.length) notFound()

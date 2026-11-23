@@ -1,4 +1,11 @@
 {
+  "v0.17.0": {
+    "status": "planned",
+    "theme": "Tancament del mes",
+    "features": [
+      "month-close"
+    ]
+  },
   "v0.16.0": {
     "status": "released",
     "date": "2026-11-23",

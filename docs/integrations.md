@@ -75,6 +75,24 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
   `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes
   regles. El camp es diu `preview` i no `dryRun` perquè el `dryRun` de MCP és el de l'eina, que no crida l'API.
+- **Tancament del mes (v0.17.0):** grup per defecte `Economics`, permís financer.
+  - `listMonthCloses` (`GET /month-closes?month=YYYY-MM`): una fila per client × societat × moneda amb l'estat
+    (`draft`, `closed`, `sent`), el total, `complete`, `canClose` i què impedeix tancar; i `withoutClient`.
+  - `getMonthCloseGroup` (`GET /month-closes/group?month&clientId&legalEntityId&currency`): el detall — hores per
+    projecte i preu, preu tancat (acordat, ja enviat, pendent, aquest mes), costos repercutibles, `blockers`
+    (`needs_review`, `timer_running`, `unpriced`, `hidden_projects`).
+  - `setMonthFixedAmount` (`PUT /month-closes/fixed-amounts`), `closeMonthGroup` (`POST /month-closes/close`, amb
+    `preview: true` per veure'l sense escriure), `markMonthCloseSent` / `unmarkMonthCloseSent`
+    (`POST|DELETE /month-closes/{id}/sent`) i `reopenMonthClose` (`POST /month-closes/{id}/reopen`, només persones).
+  - Exportació: `GET /exports/month-closes/{id}/lines.csv` (una línia per concepte i projecte) i `…/detail.csv` (cada
+    sessió facturable), imports nets, sense impostos ni número de factura.
+  - Errors nous: `period_locked` (409, amb `data.month`) a totes les escriptures sobre un mes tancat, `close_blocked`
+    (409, amb `data.blockers`), `already_closed`, `empty_group`, `close_sent`, `not_sent`, `not_fixed_price`,
+    `no_client`, `invalid_month`.
+  - Sessions: `locked` (cert si són d'un mes tancat). Costos directes: `rebillable`
+    (`PATCH /projects/{id}/direct-costs/{costId}`).
+  - Akaunting: Whitespring no hi escriu. El CSV es fa servir per fer-hi la factura a mà; la plantilla XLSX
+    d'importació de factures d'Akaunting no s'ofereix perquè obliga a posar un número de factura.
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.

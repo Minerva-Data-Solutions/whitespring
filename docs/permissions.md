@@ -108,7 +108,7 @@ Decisió: [propostes amb aprovació](../product/plans/agents-actius/decisions/01
 
 - **Accions que surten fora** (marca `approval` al contracte; l'OpenAPI ho diu a cada ruta):
   - **Publicació:** moure un projecte a una altra àrea (v0.16.0), publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
-  - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes, i crear un projecte amb import.
+  - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes (i marcar-los repercutibles), crear un projecte amb import, i el tancament del mes (l'import del mes de preu tancat, tancar, marcar i desfer «enviat»; v0.17.0).
 - Un **agent** que en crida una rep `403 approval_required`, amb `data.proposeWith` a punt per a `POST /proposals`. També a MCP, fins i tot amb `dryRun`. Les persones (sessió o token personal) les fan directament, com abans.
 - **Qui veu una proposta:** qui l'ha feta, la persona responsable de l'agent (`agent_owner_id`), i qualsevol persona que té tots els permisos que demana i veu el projecte afectat. Per a la resta, 404.
 - **Qui l'aprova, l'edita o la rebutja:** una persona (mai un agent ni qui l'ha proposada) que en aquell moment té tots els permisos necessaris i veu tots els projectes que toca. Es torna a comprovar en aprovar, i cada pas el torna a comprovar la seva ruta.
@@ -277,6 +277,29 @@ Decisions: [qui pot](../product/plans/project-area/decisions/02-qui-pot-canviar-
   persones.
 - **Resum:** només parla de persones i àrees que qui mou pot veure.
 - **Auditoria:** `project.move` amb l'àrea d'origen i de destí i quantes coses s'han netejat, sense títols.
+
+## Tancament del mes (v0.17.0)
+
+Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i-reobrir-el-periode.md), [facturat i exportació](../product/plans/month-close/decisions/04-facturat-i-exportacio.md), [la pantalla](../product/plans/month-close/decisions/05-la-pantalla-del-tancament.md).
+
+- **Qui:** tot el tancament (veure'l, l'import del mes, tancar, exportar, «enviat», reobrir) demana el permís financer
+  (`403 finance_forbidden` sense). Reobrir només ho pot fer una persona (`personOnly`), amb un motiu.
+- **Agents i assistents OAuth:** llegeixen i demanen la vista prèvia (`preview: true`) lliurement; posar l'import del
+  mes, tancar i marcar o desfer «enviat» demanen una proposta (`approval: 'finance'`).
+- **Què veu cadascú:** un tancament agrupa tots els projectes d'empresa del client, la societat i la moneda. Si qui
+  mira no en veu algun, el tancament mostra «hi ha N projectes que no veus» (`hidden_projects`) i no el pot tancar; mai
+  en diu el nom. D'un tancament ja tancat, les línies d'un projecte que no veu porten l'import però cap text (ni el nom, ni el motiu, ni la descripció del cost), tampoc al CSV.
+- **Qui no té permís financer:** veu les seves sessions d'un mes tancat amb el candau i «Període tancat», sense cap
+  import; no les pot editar ni esborrar (`409 period_locked`).
+- **Bloqueig:** mentre un mes és tancat, ningú (admin, agents i propostes aprovades inclosos) pot crear, editar, moure
+  ni esborrar les sessions d'aquell mes dels projectes del grup, ni els seus costos, ni els preus per hora que el
+  cobreixen, ni l'increment o el tipus de contracte, ni canviar el client, la societat o la moneda del projecte, ni
+  portar-lo d'una àrea personal a una d'empresa o al revés. Un mes tancat cobreix els instants que cobria en tancar-lo:
+  canviar després el fus horari de la instal·lació no hi treu ni hi posa cap sessió. Aturar un temporitzador mai falla.
+- **Avisos:** sense imports; el de tancaments pendents només a persones amb permís financer.
+- **Portal:** el client no en veu res.
+- **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
+  `direct_cost.rebillable`.
 
 ## Avisos (v0.5.0)
 

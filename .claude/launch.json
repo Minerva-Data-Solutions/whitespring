@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "whitespring-dev", "runtimeExecutable": "bun", "runtimeArgs": ["run", "dev"], "port": 3000 },
     { "name": "pipeline-dev", "runtimeExecutable": "env", "runtimeArgs": ["DATABASE_URL=postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_or1", "APP_URL=http://localhost:38330", "PORT=38330", "FILES_DIR=.data/or1-files", "WHITESPRING_SCHEDULER=off", "NUXT_IGNORE_LOCK=1", "bun", "run", "dev", "--port", "38330"], "port": 38330 },
-    { "name": "whitespring-ui", "runtimeExecutable": "env", "runtimeArgs": ["DATABASE_URL=postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_ui", "FILES_DIR=.data/ui-files", "WHITESPRING_SCHEDULER=off", "bun", "run", "dev"], "port": 3000 }
+    { "name": "whitespring-ui", "runtimeExecutable": "env", "runtimeArgs": ["DATABASE_URL=postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_ui", "FILES_DIR=.data/ui-files", "WHITESPRING_SCHEDULER=off", "bun", "run", "dev"], "port": 3000 },
+    { "name": "month-close-dev", "runtimeExecutable": "env", "runtimeArgs": ["DATABASE_URL=postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e_preview", "APP_URL=http://localhost:38331", "PORT=38331", "FILES_DIR=.data/e2e-files", "WHITESPRING_SCHEDULER=off", "NUXT_IGNORE_LOCK=1", "bun", "run", "dev", "--port", "38331"], "port": 38331 }
   ]
 }

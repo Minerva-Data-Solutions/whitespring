@@ -42,7 +42,7 @@ const { Readable } = await import('node:stream')
 const { createTask } = await import('../server/services/tasks')
 const { createEntry } = await import('../server/services/time')
 const { createUpdate, publishUpdate } = await import('../server/services/updates')
-const { addDays, fromZoned, mondayOf, toZoned } = await import('../shared/utils/tz')
+const { addDays, addMonths, fromZoned, mondayOf, toZoned } = await import('../shared/utils/tz')
 
 const pw = () => `e2e-${randomBytes(12).toString('base64url')}`
 const creds = { admin: { email: 'admin@e2e.test', password: pw() }, member: { email: 'mia@e2e.test', password: pw() }, client: { email: 'carla@client.test', password: pw() }, pendingInvite: '' }
@@ -220,9 +220,28 @@ await completeItem(adm, sent.id, { version: sent.version })
 await createItem(adm, { title: 'Mirar la bústia compartida', day: today, repeat: { freq: 'weekdays', interval: 1 } })
 await createItem(mia, { title: 'Preparar les fotos', day: today, goalId: launch.id })
 
+// v0.17.0 month close: last month, «Beta Serveis» has 3 h of support at 55 €/h, a fixed-price project to decide and a
+// rebillable licence (a draft); «Gamma Fictícia» already has its month closed.
+const { createHourlyRate } = await import('../server/services/hourly')
+const { addDirectCost } = await import('../server/services/rates')
+const { closeGroup } = await import('../server/services/month-close')
+const prevMonth = addMonths(today.slice(0, 7), -1)
+const beta = await saveClient(adm, { name: 'Beta Serveis', locale: 'ca', status: 'active' })
+const betaSupport = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Manteniment Beta', status: 'active', contractType: 'hourly', billingIncrementMinutes: 15 })
+await createHourlyRate(adm, betaSupport.id, { hourlyAmount: '55.00', validFrom: `${prevMonth}-01` })
+const betaTask = await createTask(adm, betaSupport.id, { title: 'Incidències Beta', assigneeId: mia.userId })
+await createEntry(mia, { taskId: betaTask.id, startedAt: fromZoned(`${prevMonth}-10`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-10`, 12 * 60, tz) })
+const betaWeb = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Intranet Beta', status: 'active', agreedAmount: '2400.00' })
+await addDirectCost(adm, betaWeb.id, { description: 'Llicència del servidor', amount: '90.00', currency: 'EUR', incurredOn: `${prevMonth}-12`, rebillable: true })
+const gamma = await saveClient(adm, { name: 'Gamma Fictícia', locale: 'ca', status: 'active' })
+const gammaSupport = await createProject(adm, { areaId: area.id, clientId: gamma.id, name: 'Suport Gamma', status: 'active', contractType: 'hourly', billingIncrementMinutes: 30 })
+await createHourlyRate(adm, gammaSupport.id, { hourlyAmount: '60.00', validFrom: `${prevMonth}-01` })
+await createEntry(mia, { taskId: (await createTask(adm, gammaSupport.id, { title: 'Consultes Gamma', assigneeId: mia.userId })).id, startedAt: fromZoned(`${prevMonth}-11`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-11`, 10 * 60, tz) })
+await closeGroup(adm, { month: prevMonth, clientId: gamma.id, legalEntityId: null, currency: 'EUR' })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7) }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

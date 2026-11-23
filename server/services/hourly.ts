@@ -16,12 +16,13 @@ import { civilDate } from './projects'
 import type { Impact } from './rates'
 import { requireFinance } from './rates'
 import { getSettings } from './settings'
+import { assertBillingOpen, assertPeriodOpen } from './month-lock'
 
 export const BILLING_INCREMENTS = [1, 6, 15, 30] as const
 type Price = Pick<typeof projectHourlyRates.$inferSelect, 'id' | 'hourlyAmount' | 'validFrom' | 'validTo'>
 interface Billing { contractType: 'fixed_price' | 'hourly', incrementMinutes: number }
 export interface BillableSession { id: string, projectId: string, seconds: number, date: string }
-export type SessionAccrual = { cents: bigint, billedSeconds: number } | { cents: null, reason: 'no_price' | 'not_hourly' }
+export type SessionAccrual = { cents: bigint, billedSeconds: number, price: Price } | { cents: null, reason: 'no_price' | 'not_hourly' }
 
 /** Seconds rounded up to the increment, per session. */
 export function billedSeconds(seconds: number, incrementMinutes: number) {
@@ -37,7 +38,7 @@ export function accrueSession(s: BillableSession, prices: Price[], b: Billing): 
   const price = prices.find(p => covers(p, s.date))
   if (!price) return { cents: null, reason: 'no_price' }
   const billed = billedSeconds(s.seconds, b.incrementMinutes)
-  return { cents: costCents(toCents(price.hourlyAmount), billed), billedSeconds: billed }
+  return { cents: costCents(toCents(price.hourlyAmount), billed), billedSeconds: billed, price }
 }
 
 /** Closed, billable sessions of the given projects (personal areas excluded), dated by local start day. */
@@ -169,6 +170,7 @@ export async function createHourlyRate(actor: Actor, projectId: string, input: P
     requireHourly(p)
     const prices = await pricesOf(tx, projectId)
     const plan = planCreate(prices, input)
+    await assertPeriodOpen(tx, projectId, [{ validFrom: input.validFrom, validTo: input.validTo ?? null }])
     const impact = await impactOf(tx, p, prices, { price: input })
     requireReason(impact, input.reason)
     try {
@@ -195,6 +197,7 @@ export async function updateHourlyRate(actor: Actor, projectId: string, id: stri
     const prices = await pricesOf(tx, projectId)
     const current = prices.find(x => x.id === id) ?? notFound()
     if (current.version !== version) fail(409, 'stale')
+    await assertPeriodOpen(tx, projectId, [current, { validFrom: patch.validFrom ?? current.validFrom, validTo: patch.validTo === undefined ? current.validTo : patch.validTo }])
     const impact = await impactOf(tx, p, prices, { price: { ...patch, id } })
     requireReason(impact, reason)
     try {
@@ -218,6 +221,7 @@ export async function setBilling(actor: Actor, projectId: string, input: Partial
     const p = await loadProject(actor, tx, projectId)
     if (p.version !== version) fail(409, 'stale')
     if (p.areaKind === 'personal' && billing.contractType === 'hourly') fail(409, 'not_hourly')
+    if ((billing.contractType && billing.contractType !== p.contractType) || (billing.incrementMinutes && billing.incrementMinutes !== p.incrementMinutes)) await assertBillingOpen(tx, projectId)
     const impact = await impactOf(tx, p, await pricesOf(tx, projectId), { billing })
     requireReason(impact, reason)
     const [row] = await tx.update(projects).set({

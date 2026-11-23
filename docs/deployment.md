@@ -172,6 +172,17 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.17.0
+
+Nothing manual: `migrate` applies migration 0038 before `app` starts. It adds `rebillable` to direct costs (`false` for
+existing ones) and three new tables for the month close (`month_closes`, `month_close_lines`,
+`month_close_fixed_amounts`); no existing data changes. There is no new environment variable and no new dependency.
+New routes under `/api/v1/month-closes` and `/api/v1/exports/month-closes/{id}/…`, and
+`PATCH /api/v1/projects/{id}/direct-costs/{costId}`. Once a month is closed for a client, writes to its sessions,
+costs and prices answer `409 period_locked` until someone with the finance permission reopens it. Two new notice
+kinds (`month_close_due`, `month_close_review`) are sent by the in-process scheduler from 08:00 on the first working
+day of each month.
+
 ## Upgrading to v0.16.0
 
 Nothing manual: there is no migration, no new environment variable and no new dependency. New route:

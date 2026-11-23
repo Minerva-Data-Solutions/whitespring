@@ -52,6 +52,13 @@ export function addDays(date: string, n: number) {
 }
 
 /** Monday of the week containing `date`. */
+/** A civil month (`YYYY-MM`) moved by `n` months. */
+export function addMonths(month: string, n: number) {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const d = new Date(Date.UTC(y, m - 1 + n, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
 export function mondayOf(date: string) {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
   const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7

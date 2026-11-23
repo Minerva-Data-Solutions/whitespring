@@ -267,6 +267,13 @@
       "when": 1795076423987,
       "tag": "0037_workday_start",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795433643553,
+      "tag": "0038_month_close",
+      "breakpoints": true
     }
   ]
 }

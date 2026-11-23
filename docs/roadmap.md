@@ -30,7 +30,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs.
+**v0.17.0 Tancament del mes** (planificada): a Economia, per a cada mes i client, què s'hauria de facturar (hores, preu tancat i costos repercutibles), tancar-ho perquè no canviï i exportar-ho per a Akaunting, sense emetre factures ([spec](../product/specs/month-close.md)).
+
+Després, del backlog: bosses d'hores, previsió de capacitat, plantilles de projecte i salut dels projectes.
 
 Llista de peticions a [product/backlog.md](../product/backlog.md).
 

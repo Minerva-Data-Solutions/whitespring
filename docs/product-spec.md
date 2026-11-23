@@ -127,6 +127,20 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Resum per projecte: hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
 - Resum econòmic global. No és comptabilitat ni facturació.
 - Spec: [economia-i-portal](../product/specs/economia-i-portal.md).
+- **Tancament del mes (v0.17.0):** Economia → «Tancament». Per a cada mes (per defecte, l'anterior), una fila per
+  client × societat emissora × moneda amb el que s'hauria de facturar:
+  - hores facturables dels projectes per hores, arrodonides per sessió i valorades amb el preu del seu dia (sense
+    preu, incomplet);
+  - l'import del mes dels projectes de preu tancat, que posa una persona amb un motiu, veient l'acordat, el ja enviat
+    i el pendent;
+  - els costos directes marcats «repercutibles al client», al seu import.
+
+  Impedeixen tancar les sessions per revisar, un temporitzador en marxa dins del mes, les sessions sense preu i els
+  projectes del client que qui tanca no veu. Tancar congela les línies i bloqueja les sessions, els costos i els preus
+  d'aquell mes per a aquell client (a Temps surten amb un candau). Després es marca «enviat», amb la referència de la
+  factura externa si es vol; es pot desfer i reobrir (amb motiu). S'exporta en CSV (per concepte i per sessió), sense
+  impostos ni número de factura: la factura es fa a la comptabilitat. Avisos el primer dia laborable del mes. Spec:
+  [month-close](../product/specs/month-close.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).

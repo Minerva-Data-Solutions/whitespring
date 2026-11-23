@@ -26,3 +26,23 @@ toqui. Ordre d'arribada, no de prioritat.
    afegir-hi més coses (amb l'editor del punt 1); i, a sota, un minimapa com el de Jira amb tots els estats que, en
    arrossegar-lo, desplaça el tauler real (per a qui no té trackpad). Alternativa de teclat obligatòria.
    → Fet a la v0.13.0 ([mapa `task-board`](plans/task-board/map.md), publicada 2026-11-18).
+
+## 2026-11-23
+
+Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol totes cinc, en aquest ordre.
+
+7. **Tancament del mes, «a punt per facturar»:** per client i mes, què s'hauria de facturar (hores facturables
+   arrodonides, preu tancat, costos repercutibles), revisar-ho, tancar el període (les hores tancades ja no s'editen
+   sense reobrir-lo, amb motiu i auditat) i exportar-ho per a Akaunting (CSV/JSON, també per API). No factura.
+   → En marxa: [mapa `month-close`](plans/month-close/map.md) (2026-11-23).
+8. **Bosses d'hores (contractes de manteniment):** un tercer tipus de contracte amb hores mensuals contractades, el
+   que sobra passa al mes següent (o no), avisos al 80 % i al 100 %, i les hores de més a part. Decidir si el client
+   veu el consum al portal (avui les hores no es publiquen mai).
+9. **Previsió de capacitat:** per persona i per a 4–8 setmanes, hores disponibles (jornada, vacances, festius) contra
+   les compromeses (blocs i estimació pendent de les tasques assignades), amb avisos de sobrecàrrega. No és control
+   de presència.
+10. **Plantilles de projecte:** desar un projecte com a plantilla (tasques, estimacions, fites amb dates relatives,
+    pressupost) i crear-ne de nous des d'aquí o en guanyar un plantejat del pipeline.
+11. **Salut dels projectes:** una vista de cartera amb els projectes en risc i el motiu (pressupost cremat per davant
+    de l'avanç, fites vençudes, cap activitat en dues setmanes, sol·licituds del client sense resposta), també per API
+    per als agents.

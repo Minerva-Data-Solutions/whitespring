@@ -63,17 +63,18 @@ describe('approval marker (agents-actius 01)', () => {
   it('guard: every route that reaches the client or touches amounts carries the marker (closed list)', () => {
     const marked = Object.entries(routes).filter(([, c]) => (c as Contract).approval).map(([k, c]) => `${k}:${(c as Contract).approval}`).sort()
     expect(marked).toEqual([
-      'addDirectCost:finance', 'commentOnRequest:publish', 'createAutomation:automation', 'createComment:publish', 'enableAutomation:automation', 'updateAutomation:automation', 'createHourlyRate:finance', 'createProject:finance', 'createPlannedProject:finance', 'updatePlannedProject:finance', 'winPlannedProject:finance',
+      'addDirectCost:finance', 'closeMonthGroup:finance', 'markMonthCloseSent:finance', 'unmarkMonthCloseSent:finance', 'commentOnRequest:publish', 'createAutomation:automation', 'createComment:publish', 'enableAutomation:automation', 'updateAutomation:automation', 'createHourlyRate:finance', 'createProject:finance', 'createPlannedProject:finance', 'updatePlannedProject:finance', 'winPlannedProject:finance',
       'createRate:finance', 'createRequestForClient:publish', 'deleteDirectCost:finance', 'moveProject:publish', 'publishProjectInfo:publish', 'publishUpdate:publish', 'updateProject:publish',
       'publishVersion:publish', 'reviseBudget:finance', 'setBilling:finance', 'setBudget:finance', 'setMilestoneSharing:publish',
-      'setProjectPortal:publish', 'setRequestStatus:publish', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
+      'setProjectPortal:publish', 'setRequestStatus:publish', 'setMonthFixedAmount:finance', 'updateDirectCost:finance', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
     ].sort())
     // A new write route in these families, or with an amount or a client audience in its body, must be marked or
     // listed here as not outward (drafts, previews, internal-only state).
     const NOT_OUTWARD = new Set(['createUpdate', 'editUpdate', 'createDeliverable', 'updateDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota'])
     const FAMILIES = new Set(['Publishing', 'Economics', 'Requests', 'Deliverables'])
     for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
-      if (c.method === 'get' || c.auth !== 'any' || (c.audience ?? 'internal') !== 'internal' || c.multipart || c.approval || NOT_OUTWARD.has(name)) continue
+      // People-only routes never reach an agent, so they never need a proposal.
+      if (c.method === 'get' || c.auth !== 'any' || (c.audience ?? 'internal') !== 'internal' || c.multipart || c.approval || c.personOnly || NOT_OUTWARD.has(name)) continue
       const keys = Object.keys((c.body as { shape?: object } | undefined)?.shape ?? {})
       const risky = FAMILIES.has(c.tag) || keys.some(k => /amount|budget|audience/i.test(k))
       expect(risky, `${name} looks outward: mark it with approval or add it to NOT_OUTWARD`).toBe(false)

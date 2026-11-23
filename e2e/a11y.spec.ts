@@ -42,6 +42,27 @@ const VIEWS: View[] = [
     await page.getByRole('combobox', { name: 'Àrea de destí' }).selectOption({ label: 'Personal (només tu)' })
     await page.getByRole('dialog').getByRole('alert').waitFor()
   } },
+  // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
+  // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
+  { name: 'month-close', role: 'admin', path: '/finance?tab=close' },
+  { name: 'month-close-draft', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Beta Serveis · Sense societat · EUR' }).click()
+    await page.getByRole('heading', { name: 'Beta Serveis · Sense societat · EUR' }).waitFor()
+  } },
+  { name: 'month-close-confirm', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Beta Serveis · Sense societat · EUR' }).click()
+    await page.getByRole('button', { name: 'Tanca el mes' }).click()
+    await page.getByRole('dialog', { name: /^Tancar .* per a Beta Serveis$/ }).waitFor()
+  } },
+  { name: 'month-close-closed', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Gamma Fictícia · Sense societat · EUR' }).click()
+    await page.getByRole('link', { name: 'Exporta CSV (conceptes)' }).waitFor()
+  } },
+  { name: 'month-close-sent', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Gamma Fictícia · Sense societat · EUR' }).click()
+    await page.getByRole('button', { name: 'Marca com a enviat' }).click()
+    await page.getByRole('dialog', { name: 'La factura ja s\'ha fet' }).waitFor()
+  } },
   { name: 'planning-quick', role: 'admin', path: '/planning?view=week', act: async (page) => {
     await page.locator('.plan-cursor').focus()
     const name = await page.evaluate(() => document.getElementById(document.activeElement!.getAttribute('aria-activedescendant')!)?.textContent ?? '')

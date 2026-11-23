@@ -12,6 +12,7 @@ import { fail } from './errors'
 import { onceByKey } from './idempotency'
 import { notify } from './notifications'
 import { OPEN_STATUSES } from './tasks'
+import { assertGroupChange, groupOf } from './month-lock'
 
 type Project = typeof projects.$inferSelect
 type Area = typeof workAreas.$inferSelect
@@ -125,6 +126,9 @@ export async function previewMove(db: DbOrTx, actor: Actor, current: Project, ar
 export async function applyMove(tx: DbOrTx, actor: Actor, current: Project, areaId: string, now = new Date()) {
   const preview = await previewMove(tx, actor, current, areaId, now)
   if (preview.blockers.length) fail(409, 'move_blocked', { blockers: preview.blockers })
+  // A personal area is outside every month close: moving between a personal and a company area takes the project out
+  // of its month-close group or into one, and neither may touch a closed month (month-close 03).
+  await assertGroupChange(tx, current.id, groupOf({ ...current, kind: preview.to.kind }))
   const lost = preview.losing.map(l => l.userId)
   const projectTasks = sql`select ${tasks.id} from ${tasks} where ${tasks.projectId} = ${current.id}`
   let unassigned = 0
