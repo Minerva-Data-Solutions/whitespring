@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.16.0 — canviar l'àrea d'un projecte (sense publicar)
+## v0.16.0 — canviar l'àrea d'un projecte (publicada 2026-11-23)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|

@@ -21,7 +21,7 @@ toqui. Ordre d'arribada, no de prioritat.
 5. **Canviar l'àrea d'un projecte des de la UI:** l'API ja ho fa (`PATCH /api/v1/projects/{id}` amb `areaId`; a una
    àrea personal en treu els participants), però la fitxa del projecte no ho ofereix. Petit: falta el camp i el
    diàleg d'avís.
-   → En marxa: [mapa `project-area`](plans/project-area/map.md), v0.16.0 (2026-11-20). No era tan petit: moure no s'auditava i podia amagar feina d'altres persones.
+   → Fet a la v0.16.0 ([mapa `project-area`](plans/project-area/map.md), publicada 2026-11-23): «Mou a una altra àrea…» amb un resum del servidor. No era tan petit: moure no s'auditava i podia amagar feina d'altres persones.
 6. **Tasques en tauler per estat:** moure-les arrossegant d'un estat a un altre; clicar-les per obrir-les i
    afegir-hi més coses (amb l'editor del punt 1); i, a sota, un minimapa com el de Jira amb tots els estats que, en
    arrossegar-lo, desplaça el tauler real (per a qui no té trackpad). Alternativa de teclat obligatòria.

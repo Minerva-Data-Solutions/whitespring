@@ -24,12 +24,13 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.13.0 | 2026-11-18 | Tauler de tasques per estat al projecte i a Tasques: moure arrossegant o amb «Mou…», minimapa i pestanyes al mòbil |
 | v0.14.0 | 2026-11-19 | Afegir temps fet repartit per dies, amb l'hora proposada al primer forat, vista prèvia i desament de tot o res; inici de jornada |
 | v0.15.0 | 2026-11-20 | Calendari de planificació: setmana i dia amb l'aspecte nou, sessions i venciments, i crear blocs arrossegant, amb un clic o amb el teclat |
+| v0.16.0 | 2026-11-23 | Canviar l'àrea d'un projecte des de la fitxa amb «Mou a una altra àrea…», amb un resum del servidor abans de confirmar; el mateix per API i agents, auditat |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.16.0 Canviar l'àrea d'un projecte** (planificada): «Mou a una altra àrea…» a la fitxa, amb un resum del servidor abans de confirmar (qui el deixa de veure, què es neteja, què ho impedeix), el mateix per API i agents, i tot auditat ([spec](../product/specs/project-area.md)).
+Cap versió en curs.
 
 Llista de peticions a [product/backlog.md](../product/backlog.md).
 
