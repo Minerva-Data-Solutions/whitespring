@@ -4,7 +4,7 @@
 interface Price { id: string, hourlyAmount: string, validFrom: string, validTo: string | null, version: number }
 interface Impact { sessions: number, seconds: number, before: Record<string, string>, after: Record<string, string>, unknownBefore: number, unknownAfter: number }
 
-const props = defineProps<{ projectId: string, version: number, currency: string, contractType: 'fixed_price' | 'hourly', incrementMinutes: number, personal: boolean }>()
+const props = defineProps<{ projectId: string, version: number, currency: string, contractType: 'fixed_price' | 'hourly' | 'hour_bank', incrementMinutes: number, personal: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const { day, money } = useFormat()
@@ -85,9 +85,10 @@ async function savePrice() {
           <select v-model="billing.contractType" class="select select-sm" :disabled="personal" @change="billingImpact = null">
             <option value="fixed_price">{{ t('hourly.fixed_price') }}</option>
             <option value="hourly">{{ t('hourly.hourly') }}</option>
+            <option value="hour_bank">{{ t('hourly.hour_bank') }}</option>
           </select>
         </label>
-        <label v-if="billing.contractType === 'hourly'" class="form-control"><span class="label">{{ t('hourly.rounding') }}</span>
+        <label v-if="billing.contractType !== 'fixed_price'" class="form-control"><span class="label">{{ t('hourly.rounding') }}</span>
           <select v-model.number="billing.incrementMinutes" class="select select-sm" @change="billingImpact = null">
             <option v-for="m in [1, 6, 15, 30]" :key="m" :value="m">{{ t('hourly.roundTo', { n: m }, m) }}</option>
           </select>
@@ -101,8 +102,9 @@ async function savePrice() {
       </form>
       <p class="text-meta muted">{{ personal ? t('hourly.personal') : t('hourly.help') }}</p>
 
-      <template v-if="contractType === 'hourly'">
-        <h3 class="text-sm font-medium">{{ t('hourly.prices') }}</h3>
+      <!-- Hour banks have prices too: those of the hours over the bank. -->
+      <template v-if="contractType !== 'fixed_price'">
+        <h3 class="text-sm font-medium">{{ contractType === 'hour_bank' ? t('hourly.overPrices') : t('hourly.prices') }}</h3>
         <p v-if="!prices.length" class="text-sm muted">{{ t('hourly.noPrice') }}</p>
         <ul>
           <li v-for="p in prices" :key="p.id" class="py-1 flex flex-wrap items-center gap-2 text-sm">

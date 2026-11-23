@@ -52,6 +52,9 @@ export function addDays(date: string, n: number) {
 }
 
 /** Monday of the week containing `date`. */
+/** A civil month: `YYYY-MM`. */
+export const isMonth = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s)
+
 /** A civil month (`YYYY-MM`) moved by `n` months. */
 export function addMonths(month: string, n: number) {
   const [y, m] = month.split('-').map(Number) as [number, number]

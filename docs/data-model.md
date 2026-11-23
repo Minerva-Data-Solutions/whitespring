@@ -77,7 +77,8 @@ Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el c
 | `project_hourly_rates` | Preu per hora d'un projecte `hourly`, per períodes | sense solapament (`EXCLUDE`, migració 0013) |
 | `direct_costs` | Costos directes d'un projecte | en la moneda del projecte; retirar = `deleted_at`, fora de les sumes però conservat; `rebillable` (v0.17.0): es passa al client i entra al tancament del seu mes |
 | `month_closes` (v0.17.0, migració 0038) | Un mes tancat per a un client × societat emissora × moneda: total, qui i quan, els instants que cobria i el fus amb què es va tancar (`starts_at`, `ends_at`, `timezone`), i «enviat» amb la referència externa opcional | un per grup i mes (`UNIQUE NULLS NOT DISTINCT`); un esborrany no té fila; reobrir esborra la fila (l'auditoria en guarda els totals). Whitespring no numera factures |
-| `month_close_lines` | Les línies congelades d'un tancament: hores a un preu, l'import del mes de preu tancat, un cost repercutible | s'esborren amb el tancament; mentre existeixen, les sessions, els costos i els preus del mes no es poden canviar (`409 period_locked`) |
+| `month_close_lines` | Les línies congelades d'un tancament: hores a un preu, l'import del mes de preu tancat, un cost repercutible, la quota d'una bossa d'hores amb el seu saldo (`bank`, v0.18.0) | s'esborren amb el tancament; mentre existeixen, les sessions, els costos i els preus del mes no es poden canviar (`409 period_locked`) |
+| `hour_bank_terms` (v0.18.0, migració 0039) | Condicions d'una bossa d'hores des d'un mes: minuts inclosos i quota | una fila per projecte i mes; les d'un mes són la fila amb el `valid_from` més gran ≤ mes; la vigència acaba a `projects.hour_bank_end_month`; un mes tancat no es pot tocar |
 | `month_close_fixed_amounts` | Què factura un projecte de preu tancat un mes, amb el motiu | un per projecte i mes; ≥ 0; només mentre el mes és esborrany |
 
 ### Portal de client (`portal.ts`)

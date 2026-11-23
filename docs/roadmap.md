@@ -31,7 +31,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: bosses d'hores, previsió de capacitat,
+**v0.18.0 Bosses d'hores** (planificada): un tercer tipus de contracte amb hores mensuals per una quota, sobrants un mes, excés al preu per hora, avisos i tot sol al tancament del mes ([spec](../product/specs/hour-bank.md)).
+
+Després, del backlog: previsió de capacitat,
 plantilles de projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari

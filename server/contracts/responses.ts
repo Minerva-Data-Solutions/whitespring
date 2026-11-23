@@ -2,7 +2,7 @@
 // `YYYY-MM-DD`, money as decimal strings. tests/contracts.test.ts checks every service result against these, including
 // that nothing undocumented is returned. Fields that depend on permissions are optional (e.g. amounts).
 import { z } from 'zod'
-import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
+import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -41,7 +41,7 @@ const DescriptionFormat = z.enum(DESCRIPTION_FORMATS).meta({ description: '`mark
 const DescriptionHtml = n(z.string()).meta({ description: 'The description as sanitised HTML (no raw HTML, no images; task list items as disabled checkboxes); null when empty' })
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(PROJECT_STATUSES), ownerId: uid,
-  startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(['fixed_price', 'hourly']), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
+  startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
   portalEnabled: z.boolean(), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
 }).meta({ id: 'Project' })
@@ -115,7 +115,10 @@ export const WorkedTimeBatch = z.object({
   preview: z.boolean(), totalMinutes: z.number().int(), rows: z.array(WorkedTimeRow),
   entries: z.array(TimeEntry).meta({ description: 'The sessions added; empty for a preview' }),
 }).meta({ id: 'WorkedTimeBatch' })
-export const Timer = z.object({ current: n(TimeEntry), last: n(TimeEntry), longRunning: z.boolean(), serverNow: dt }).meta({ id: 'Timer' })
+export const Timer = z.object({
+  current: n(TimeEntry), last: n(TimeEntry), longRunning: z.boolean(), serverNow: dt,
+  hourBank: n(z.object({ month: z.string(), remainingSeconds: z.number().int(), overSeconds: z.number().int() })).meta({ description: 'The running session\'s project is an hour bank: what is left this month from closed sessions (the running one is not counted)' }),
+}).meta({ id: 'Timer' })
 export const TimerStopped = z.object({ stopped: n(TimeEntry) }).meta({ id: 'TimerStopped' })
 export const DailyTotals = z.object({ timezone: z.string(), days: z.array(z.object({ date, seconds: z.number().int() })), totalSeconds: z.number().int() }).meta({ id: 'DailyTotals' })
 
@@ -230,6 +233,7 @@ export const MonthCloseGroup = z.object({
   hours: z.array(z.object({ project: Ref, rateId: n(id), hourlyAmount: n(money), sessions: z.number().int(), billedSeconds: z.number().int(), amount: money })),
   fixed: z.array(FixedLine),
   costs: z.array(z.object({ project: Ref, id: n(id), description: z.string(), incurredOn: n(date), amount: money })),
+  bank: z.array(z.object({ project: Ref, fee: money, includedSeconds: z.number().int(), carriedSeconds: z.number().int(), usedSeconds: z.number().int(), expiredSeconds: z.number().int(), overSeconds: z.number().int() })).meta({ description: 'Hour banks of the month: the fee and the balance; the hours over the bank are `hours` lines' }),
   nonBillable: z.object({ sessions: z.number().int(), seconds: z.number().int() }),
   total: money, complete: z.boolean().meta({ description: 'False with unpriced sessions or hidden projects: the total is a lower bound' }), canClose: z.boolean().meta({ description: 'A draft with something to invoice and nothing that stops it' }), blockers: z.array(MonthCloseBlocker),
   closedAt: n(dt), closedBy: n(z.object({ id: uid, name: z.string() })), sentAt: n(dt), externalRef: n(z.string()), externalDate: n(date),
@@ -242,6 +246,21 @@ export const MonthCloseList = z.object({
   })),
   withoutClient: z.array(z.object({ project: Ref, currency: z.string(), billableSeconds: z.number().int(), rebillableCosts: money })).meta({ description: 'Projects without a client with billable hours or rebillable costs this month: they cannot be closed' }),
 }).meta({ id: 'MonthCloseList' })
+export const HourBankTerms = z.object({
+  endMonth: n(z.string()).meta({ description: 'Last month the bank covers (YYYY-MM, inclusive); null = no end' }), version: z.number().int().meta({ description: 'Project version (for PATCH /projects/{id}/hour-bank)' }),
+  terms: z.array(z.object({
+    id, validFrom: z.string().meta({ description: 'YYYY-MM: these terms rule from this month until the next row' }), includedMinutes: z.number().int(),
+    monthlyFee: money.optional().meta({ description: 'Finance permission only' }), reason: z.string(), createdAt: dt, createdBy: z.object({ id: uid, name: z.string() }),
+  })),
+}).meta({ id: 'HourBankTerms' })
+export const HourBank = HourBankTerms.extend({
+  months: z.array(z.object({
+    month: z.string(), includedSeconds: z.number().int(), carriedSeconds: z.number().int().meta({ description: 'Left of the previous month\'s included hours; usable this month only, spent first' }),
+    usedSeconds: z.number().int().meta({ description: 'Billable sessions, each rounded up to the project increment' }), expiredSeconds: z.number().int(), overSeconds: z.number().int(), remainingSeconds: z.number().int(),
+    closed: z.boolean().meta({ description: 'Frozen by a month close' }),
+    fee: money.optional(), overAmount: money.optional().meta({ description: 'Hours over the bank × the project hourly price of each day; a lower bound when complete=false' }), complete: z.boolean().optional(),
+  })).meta({ description: 'This month and the 6 before (within the bank), newest first. Amounts only with the finance permission' }),
+}).meta({ id: 'HourBank' })
 export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPending: z.boolean() }).meta({ id: 'MonthFixedAmount' })
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])

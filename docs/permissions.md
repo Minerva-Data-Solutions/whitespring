@@ -301,6 +301,19 @@ Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i
 - **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
   `direct_cost.rebillable`.
 
+## Bosses d'hores (v0.18.0)
+
+Decisions: [què és una bossa](../product/plans/hour-bank/decisions/02-que-es-una-bossa.md), [consum, avisos i client](../product/plans/hour-bank/decisions/05-consum-avisos-i-client.md).
+
+- **Configurar** (tipus de contracte, condicions, darrer mes): permís financer; els agents ho proposen
+  (`approval: 'finance'`); auditat. Només en àrees d'empresa.
+- **Veure el consum** (hores incloses, arrossegades, gastades, caducades, de més, que queden): qualsevol persona que
+  veu el projecte, també al temporitzador. La quota i l'import de les hores de més, només amb permís financer.
+- **Avisos** al 80 % i al 100 %: només al responsable del projecte, sense imports.
+- **Mesos tancats:** ni les condicions, ni el darrer mes, ni el saldo arrossegat no canvien; els mesos es tanquen i es
+  reobren en ordre.
+- **Portal:** el client no en veu res.
+
 ## Avisos (v0.5.0)
 
 - Cada persona només veu els seus avisos (API i MCP inclosos).

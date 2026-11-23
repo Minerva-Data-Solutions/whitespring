@@ -321,32 +321,36 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
 
     <!-- Hours summary -->
     <div v-else-if="tab === 'summary' && summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
-    <section v-else-if="tab === 'summary' && summary" class="card bg-base-100">
-      <div class="card-body">
-        <div class="stats stats-vertical sm:stats-horizontal bg-base-200 border border-base-300">
-          <div class="stat"><div class="stat-title">{{ t('summary.closed') }}</div><div class="stat-value text-2xl">{{ formatDuration(summary.closedSeconds) }}</div></div>
-          <div class="stat"><div class="stat-title">{{ t('summary.provisional') }}</div><div class="stat-value text-2xl opacity-70">{{ formatDuration(summary.provisional.seconds) }}</div></div>
-          <div class="stat">
-            <div class="stat-title">{{ t('summary.budget') }}</div>
-            <div class="stat-value text-2xl">{{ summary.budgetMinutes == null ? t('summary.noBudget') : formatDuration(summary.budgetMinutes * 60) }}</div>
-            <div v-if="summary.initialBudgetMinutes != null && summary.initialBudgetMinutes !== summary.budgetMinutes" class="stat-desc">{{ t('summary.initialBudget') }}: {{ formatDuration(summary.initialBudgetMinutes * 60) }}</div>
+    <div v-else-if="tab === 'summary' && summary" class="flex flex-col gap-4 sm:gap-6">
+      <!-- Hour bank (v0.18.0): what is left this month and the months before. -->
+      <HourBankCard v-if="project.contractType === 'hour_bank'" :project-id="id" :currency="project.currency" />
+      <section class="card bg-base-100">
+        <div class="card-body">
+          <div class="stats stats-vertical sm:stats-horizontal bg-base-200 border border-base-300">
+            <div class="stat"><div class="stat-title">{{ t('summary.closed') }}</div><div class="stat-value text-2xl">{{ formatDuration(summary.closedSeconds) }}</div></div>
+            <div class="stat"><div class="stat-title">{{ t('summary.provisional') }}</div><div class="stat-value text-2xl opacity-70">{{ formatDuration(summary.provisional.seconds) }}</div></div>
+            <div class="stat">
+              <div class="stat-title">{{ t('summary.budget') }}</div>
+              <div class="stat-value text-2xl">{{ summary.budgetMinutes == null ? t('summary.noBudget') : formatDuration(summary.budgetMinutes * 60) }}</div>
+              <div v-if="summary.initialBudgetMinutes != null && summary.initialBudgetMinutes !== summary.budgetMinutes" class="stat-desc">{{ t('summary.initialBudget') }}: {{ formatDuration(summary.initialBudgetMinutes * 60) }}</div>
+            </div>
+          </div>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm mt-2">
+            <dt class="muted">{{ t('summary.consumption') }}</dt><dd>{{ pct(summary.consumption) }}</dd>
+            <dt class="muted">{{ t('summary.deviation') }}</dt><dd>{{ summary.deviationSeconds == null ? '—' : formatDuration(summary.deviationSeconds) }}</dd>
+            <template v-if="summary.revisions > 1"><dt class="muted">{{ t('summary.initialDeviation') }}</dt><dd>{{ summary.initialDeviationSeconds == null ? '—' : formatDuration(summary.initialDeviationSeconds) }}</dd></template>
+            <dt class="muted">{{ t('summary.remaining') }}</dt><dd>{{ summary.estimatedRemainingMinutes == null ? t('summary.noEstimate') : formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
+            <dt class="muted">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
+            <template v-if="me?.canViewFinance"><dt class="muted">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? money(amount, project.currency) : t('common.unknown') }}</dd></template>
+          </dl>
+          <p class="text-meta muted mt-2">{{ t('summary.note') }}</p>
+          <div class="flex gap-2 mt-2">
+            <a :href="`/api/v1/exports/time-entries.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
+            <a :href="`/api/v1/exports/tasks.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('tasks.title') }} CSV</a>
           </div>
         </div>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm mt-2">
-          <dt class="muted">{{ t('summary.consumption') }}</dt><dd>{{ pct(summary.consumption) }}</dd>
-          <dt class="muted">{{ t('summary.deviation') }}</dt><dd>{{ summary.deviationSeconds == null ? '—' : formatDuration(summary.deviationSeconds) }}</dd>
-          <template v-if="summary.revisions > 1"><dt class="muted">{{ t('summary.initialDeviation') }}</dt><dd>{{ summary.initialDeviationSeconds == null ? '—' : formatDuration(summary.initialDeviationSeconds) }}</dd></template>
-          <dt class="muted">{{ t('summary.remaining') }}</dt><dd>{{ summary.estimatedRemainingMinutes == null ? t('summary.noEstimate') : formatDuration(summary.estimatedRemainingMinutes * 60) }}</dd>
-          <dt class="muted">{{ t('summary.forecast') }}</dt><dd>{{ summary.forecastSeconds == null ? '—' : formatDuration(summary.forecastSeconds) }}</dd>
-          <template v-if="me?.canViewFinance"><dt class="muted">{{ t('projects.agreedAmount') }}</dt><dd>{{ amount ? money(amount, project.currency) : t('common.unknown') }}</dd></template>
-        </dl>
-        <p class="text-meta muted mt-2">{{ t('summary.note') }}</p>
-        <div class="flex gap-2 mt-2">
-          <a :href="`/api/v1/exports/time-entries.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('time.export') }}</a>
-          <a :href="`/api/v1/exports/tasks.csv?projectId=${id}`" class="btn btn-ghost btn-sm">{{ t('tasks.title') }} CSV</a>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- Details -->
     <ClientDocuments v-else-if="tab === 'clientDocs'" :project-id="id" :tasks="(tasks ?? []).filter(x => x.status !== 'done' && x.status !== 'cancelled').map(x => ({ id: x.id, title: x.title }))" />
@@ -395,6 +399,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
       <MoveProject :project-id="id" :version="project.version" :area="project.area" @moved="reloadAll" @changed="refresh" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
+      <HourBankTerms v-if="me?.canViewFinance && project.contractType === 'hour_bank'" :project-id="id" :currency="project.currency" @changed="reloadAll" />
       <DirectCosts v-if="me?.canViewFinance" :project-id="id" :currency="project.currency" />
       <section class="card bg-base-100">
         <div class="card-body">

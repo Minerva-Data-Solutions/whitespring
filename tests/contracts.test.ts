@@ -28,6 +28,7 @@ import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '.
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
+import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
@@ -250,6 +251,14 @@ beforeAll(async () => {
   r('billingImpact', await hourlyImpact(admin, hourly.id, { billing: { incrementMinutes: 30 } }))
   r('setBilling', await setBilling(admin, hourly.id, { version: hourly.version, incrementMinutes: 30 }))
   r('projectFinance', await projectFinance(admin, hourly.id))
+  {
+    // Hour bank (v0.18.0): the contract type, terms from a month and an end.
+    const bank = await createProject(admin, { areaId: area.id, name: 'Bossa' })
+    await setBilling(admin, bank.id, { version: bank.version, contractType: 'hour_bank' })
+    r('setHourBankTerms', await setHourBankTerms(admin, bank.id, { validFrom: '2026-01', includedMinutes: 1200, monthlyFee: '1100.00', reason: 'Contracte' }))
+    r('setHourBankEnd', await setHourBankEnd(admin, bank.id, { endMonth: '2026-12', version: (await getProject(admin, bank.id)).version }))
+    r('getHourBank', await getHourBank(admin, bank.id, new Date('2026-11-15T10:00:00Z')))
+  }
   r('financeOverview', await financeOverview(admin))
 
   const block = r('createBlock', await createBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-01T09:00:00Z'), endsAt: new Date('2026-12-01T11:00:00Z'), note: 'Focus' })) as { id: string, version: number }

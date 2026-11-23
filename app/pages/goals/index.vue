@@ -24,7 +24,7 @@ const isCurrent = computed(() => start.value === startOf(period.value, today.val
 const isPast = computed(() => start.value < startOf(period.value, today.value))
 const label = computed(() => (period.value === 'week'
   ? formatDayRange(start.value, addDays(start.value, 6), locale.value)
-  : new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${start.value}T00:00:00Z`))))
+  : formatMonth(start.value.slice(0, 7), locale.value)))
 const { data, refresh, error } = await useFetch<GoalItem[]>('/api/v1/goals', { query: computed(() => ({ period: period.value, start: start.value, scope: scope.value || undefined })), default: () => [] })
 const { data: pending, refresh: refreshPending } = await useFetch<GoalItem[]>('/api/v1/goals', { query: { state: 'to_close' }, default: () => [] })
 const earlier = computed(() => pending.value.filter(g => g.startsOn !== start.value || g.period !== period.value))

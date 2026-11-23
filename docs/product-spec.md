@@ -30,7 +30,7 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ### Clients, projectes i tasques
 - Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
-- Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals) o **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min).
+- Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals), **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min) o **bossa d'hores** (v0.18.0: hores incloses cada mes per una quota fixa; vegeu Economia).
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
 - **Moure un projecte d'àrea (v0.16.0):** a «Edita», la targeta «Àrea» té «Mou a una altra àrea…».
   - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
@@ -141,6 +141,14 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   factura externa si es vol; es pot desfer i reobrir (amb motiu). S'exporta en CSV (per concepte i per sessió), sense
   impostos ni número de factura: la factura es fa a la comptabilitat. Avisos el primer dia laborable del mes. Spec:
   [month-close](../product/specs/month-close.md).
+- **Bosses d'hores (v0.18.0):** un tipus de contracte del projecte amb hores incloses cada mes per una quota, amb
+  condicions per mesos (un canvi val des d'un mes; els anteriors no canvien) i un darrer mes opcional. Gasten la bossa
+  les sessions facturables arrodonides a l'increment del projecte: primer les que sobren del mes anterior (només valen
+  un mes, després caduquen), després les del mes; les de més es facturen al preu per hora del projecte. La pestanya
+  «Hores» mostra el consum a qui veu el projecte (la quota, només amb permís financer), el temporitzador diu quantes en
+  queden, i el responsable rep un avís al 80 % i al 100 %. Al tancament del mes hi entren sola la quota (amb el resum
+  d'hores) i les hores de més; els mesos d'un client amb bossa es tanquen i es reobren en ordre. El client no en veu
+  res. Spec: [hour-bank](../product/specs/hour-bank.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).

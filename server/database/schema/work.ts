@@ -50,6 +50,10 @@ export const clientContacts = pgTable('client_contacts', {
   ...stamps(),
 })
 
+/** `hour_bank` (v0.18.0, hour-bank 02): hours included each month for a fixed fee; overage at the project's hourly price. */
+export const CONTRACT_TYPES = ['fixed_price', 'hourly', 'hour_bank'] as const
+export type ContractType = typeof CONTRACT_TYPES[number]
+
 export const PROJECT_STATUSES = ['draft', 'active', 'on_hold', 'completed', 'archived'] as const
 
 /** How a task or project description renders (block-editor 02). */
@@ -74,7 +78,9 @@ export const projects = pgTable('projects', {
   currency: char('currency', { length: 3 }).notNull(),
   // `hourly` (us-diari 07): billed by closed, billable sessions rounded up to `billing_increment_minutes` × the
   // project's hourly price in force on each session's local start date. No agreed amount or hours budget required.
-  contractType: text('contract_type', { enum: ['fixed_price', 'hourly'] }).notNull().default('fixed_price'),
+  contractType: text('contract_type', { enum: CONTRACT_TYPES }).notNull().default('fixed_price'),
+  /** Hour bank (v0.18.0): the last month it covers, inclusive; null = no end. Its terms live in `hour_bank_terms`. */
+  hourBankEndMonth: char('hour_bank_end_month', { length: 7 }),
   billingIncrementMinutes: integer('billing_increment_minutes').notNull().default(1),
   estimatedRemainingMinutes: integer('estimated_remaining_minutes'),
   portalEnabled: boolean('portal_enabled').notNull().default(false),

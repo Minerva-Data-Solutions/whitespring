@@ -3,6 +3,13 @@ const { t } = useI18n()
 const timer = useTimer()
 const cur = computed(() => timer.state.value?.current)
 const last = computed(() => timer.state.value?.last)
+// Hour bank (v0.18.0): the server says what closed sessions left this month; the running session comes off it here.
+const bank = computed(() => {
+  const b = timer.state.value?.hourBank
+  if (!b || !cur.value) return null
+  const left = b.remainingSeconds - timer.elapsed.value
+  return left >= 0 ? t('hourBank.timer', { hours: formatDuration(left) }) : t('hourBank.timerOver', { hours: formatDuration(b.overSeconds - left) })
+})
 let handle: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   timer.refresh()
@@ -30,6 +37,7 @@ function onVisible() {
           {{ cur.taskTitle }} · {{ cur.projectName }}
         </NuxtLink>
         <span v-else class="italic opacity-80 truncate text-xs block">{{ t('common.hidden') }}</span>
+        <span v-if="bank" class="block truncate text-xs">{{ bank }}</span>
       </div>
       <span v-if="timer.state.value?.longRunning" class="badge badge-warning badge-sm gap-1" :title="t('timer.longRunning')"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
       <button class="btn btn-sm gap-1.5 shrink-0" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>

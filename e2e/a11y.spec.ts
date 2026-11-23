@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
 
@@ -44,6 +44,10 @@ const VIEWS: View[] = [
   } },
   // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
   // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
+  // v0.18.0 hour bank: the card on «Hores» (admin and member) and its terms on «Edita».
+  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
+  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
+  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Edita' },
   { name: 'month-close', role: 'admin', path: '/finance?tab=close' },
   { name: 'month-close-draft', role: 'admin', path: '/finance?tab=close', act: async (page) => {
     await page.getByRole('button', { name: 'Revisa: Beta Serveis · Sense societat · EUR' }).click()

@@ -1,6 +1,6 @@
 // Operating economics (v0.3.0): internal cost rates by validity period and direct project costs.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, date, index, integer, numeric, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { legalEntities } from './core'
@@ -65,7 +65,7 @@ export const projectHourlyRates = pgTable('project_hourly_rates', {
 // ---- month close (v0.17.0, month-close 02–04) ------------------------------------------------------------------------
 
 export const MONTH_CLOSE_STATUSES = ['closed', 'sent'] as const
-export const MONTH_CLOSE_LINE_KINDS = ['hours', 'fixed', 'cost'] as const
+export const MONTH_CLOSE_LINE_KINDS = ['hours', 'fixed', 'cost', 'hour_bank'] as const
 
 /**
  * A closed month for one client × issuing company × currency: what should be invoiced, frozen. Drafts are computed on
@@ -114,6 +114,8 @@ export const monthCloseLines = pgTable('month_close_lines', {
   amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
   /** The hourly price period (hours) or the direct cost (cost) the line comes from. */
   sourceId: uuid('source_id'),
+  /** Hour-bank lines (v0.18.0): the month's balance in seconds — included, carried, used, expired, over. */
+  bank: jsonb('bank').$type<{ includedSeconds: number, carriedSeconds: number, usedSeconds: number, expiredSeconds: number, overSeconds: number }>(),
   position: integer('position').notNull().default(0),
 }, t => [index('month_close_lines_close').on(t.closeId), index('month_close_lines_project').on(t.projectId)])
 
@@ -129,4 +131,26 @@ export const monthCloseFixedAmounts = pgTable('month_close_fixed_amounts', {
 }, t => [
   unique('month_close_fixed_amounts_project_month').on(t.projectId, t.month),
   check('month_close_fixed_amounts_positive', sql`${t.amount} >= 0`),
+])
+
+// ---- hour bank (v0.18.0, hour-bank 02) --------------------------------------------------------------------------
+
+/**
+ * The terms of a project's hour bank from a month on: hours included each month and the monthly fee. The terms of a
+ * month M are the row with the greatest `valid_from` ≤ M; a change opens a row from a month and never touches the
+ * earlier ones. The bank starts at the earliest row and ends at `projects.hour_bank_end_month`.
+ */
+export const hourBankTerms = pgTable('hour_bank_terms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  validFrom: char('valid_from', { length: 7 }).notNull(),
+  includedMinutes: integer('included_minutes').notNull(),
+  monthlyFee: numeric('monthly_fee', { precision: 14, scale: 2 }).notNull(),
+  reason: text('reason').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  ...stamps(),
+}, t => [
+  unique('hour_bank_terms_project_month').on(t.projectId, t.validFrom),
+  check('hour_bank_terms_month', sql`${t.validFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check('hour_bank_terms_values', sql`${t.includedMinutes} >= 0 and ${t.monthlyFee} >= 0`),
 ])

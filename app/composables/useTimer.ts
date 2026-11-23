@@ -1,5 +1,5 @@
 export interface Entry { id: string, taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startedAt: string, endedAt: string | null, durationSeconds: number | null, needsReview: boolean, locked?: boolean, userId: string, note: string | null, billable: boolean, source: string }
-interface TimerState { current: Entry | null, last: Entry | null, longRunning: boolean, serverNow: string }
+interface TimerState { current: Entry | null, last: Entry | null, longRunning: boolean, serverNow: string, hourBank?: { month: string, remainingSeconds: number, overSeconds: number } | null }
 
 const key = newKey
 

@@ -9,6 +9,7 @@ interface Group {
   hours: { project: Ref, rateId: string | null, hourlyAmount: string | null, sessions: number, billedSeconds: number, amount: string }[]
   fixed: { project: Ref, agreed: string | null, sent: string, pending: string | null, amount: string | null, reason: string | null }[]
   costs: { project: Ref, id: string | null, description: string, incurredOn: string | null, amount: string }[]
+  bank: { project: Ref, fee: string, includedSeconds: number, carriedSeconds: number, usedSeconds: number, expiredSeconds: number, overSeconds: number }[]
   nonBillable: { sessions: number, seconds: number }
   total: string, complete: boolean, canClose: boolean, blockers: Blocker[]
   closedAt: string | null, closedBy: Ref | null, sentAt: string | null, externalRef: string | null, externalDate: string | null
@@ -228,6 +229,16 @@ async function unsend() {
             <li v-for="(c, i) in g.costs" :key="c.id ?? i" class="flex flex-wrap gap-x-4 py-1 text-sm">
               <span class="flex-1 min-w-40">{{ c.description }} <span class="muted">· {{ projectName(c.project) }}<template v-if="c.incurredOn"> · {{ day(c.incurredOn) }}</template></span></span>
               <span class="num font-semibold">{{ money(c.amount, g.currency) }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="g.bank.length" aria-labelledby="mc-bank">
+          <h3 id="mc-bank" class="font-semibold mb-1">{{ t('hourBank.title') }}</h3>
+          <ul class="rows">
+            <li v-for="b in g.bank" :key="b.project.id" class="flex flex-col gap-0.5 py-1 text-sm">
+              <span class="flex flex-wrap gap-x-4"><span class="flex-1 min-w-40 font-semibold">{{ projectName(b.project) }}</span><span class="num font-semibold">{{ money(b.fee, g.currency) }}</span></span>
+              <span class="muted">{{ t('hourBank.included') }} {{ hours(b.includedSeconds) }} · {{ t('hourBank.carried') }} {{ hours(b.carriedSeconds) }} · {{ t('hourBank.used') }} {{ hours(b.usedSeconds) }} · {{ t('hourBank.expired') }} {{ hours(b.expiredSeconds) }} · {{ t('hourBank.overShort') }} {{ hours(b.overSeconds) }}</span>
             </li>
           </ul>
         </section>

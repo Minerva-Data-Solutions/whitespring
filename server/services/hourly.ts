@@ -16,11 +16,12 @@ import { civilDate } from './projects'
 import type { Impact } from './rates'
 import { requireFinance } from './rates'
 import { getSettings } from './settings'
+import type { ContractType } from '../database/schema/work'
 import { assertBillingOpen, assertPeriodOpen } from './month-lock'
 
 export const BILLING_INCREMENTS = [1, 6, 15, 30] as const
 type Price = Pick<typeof projectHourlyRates.$inferSelect, 'id' | 'hourlyAmount' | 'validFrom' | 'validTo'>
-interface Billing { contractType: 'fixed_price' | 'hourly', incrementMinutes: number }
+interface Billing { contractType: ContractType, incrementMinutes: number }
 export interface BillableSession { id: string, projectId: string, seconds: number, date: string }
 export type SessionAccrual = { cents: bigint, billedSeconds: number, price: Price } | { cents: null, reason: 'no_price' | 'not_hourly' }
 
@@ -31,11 +32,13 @@ export function billedSeconds(seconds: number, incrementMinutes: number) {
 }
 
 const covers = (p: Pick<Price, 'validFrom' | 'validTo'>, date: string) => p.validFrom <= date && (p.validTo == null || p.validTo >= date)
+/** The price period in force on a civil date, if any. */
+export const priceOn = <P extends Pick<Price, 'validFrom' | 'validTo'>>(prices: P[], date: string) => prices.find(p => covers(p, date))
 
 /** Pure: the accrued value of one session. */
 export function accrueSession(s: BillableSession, prices: Price[], b: Billing): SessionAccrual {
   if (b.contractType !== 'hourly') return { cents: null, reason: 'not_hourly' }
-  const price = prices.find(p => covers(p, s.date))
+  const price = priceOn(prices, s.date)
   if (!price) return { cents: null, reason: 'no_price' }
   const billed = billedSeconds(s.seconds, b.incrementMinutes)
   return { cents: costCents(toCents(price.hourlyAmount), billed), billedSeconds: billed, price }
@@ -129,8 +132,9 @@ function planUpdate(prices: Price[], current: Price, patch: PricePatch) {
   return { after: [...others, next] }
 }
 
+/** Hourly prices exist for hourly projects and for hour banks (the price of the hours over the bank). */
 function requireHourly(p: { contractType: string }) {
-  if (p.contractType !== 'hourly') fail(409, 'not_hourly')
+  if (p.contractType === 'fixed_price') fail(409, 'not_hourly')
 }
 
 const mapOverlap = (err: unknown): never => {
@@ -220,7 +224,7 @@ export async function setBilling(actor: Actor, projectId: string, input: Partial
     await lock(tx, projectId)
     const p = await loadProject(actor, tx, projectId)
     if (p.version !== version) fail(409, 'stale')
-    if (p.areaKind === 'personal' && billing.contractType === 'hourly') fail(409, 'not_hourly')
+    if (p.areaKind === 'personal' && billing.contractType && billing.contractType !== 'fixed_price') fail(409, 'not_hourly')
     if ((billing.contractType && billing.contractType !== p.contractType) || (billing.incrementMinutes && billing.incrementMinutes !== p.incrementMinutes)) await assertBillingOpen(tx, projectId)
     const impact = await impactOf(tx, p, await pricesOf(tx, projectId), { billing })
     requireReason(impact, reason)

@@ -75,6 +75,17 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
   `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes
   regles. El camp es diu `preview` i no `dryRun` perquè el `dryRun` de MCP és el de l'eina, que no crida l'API.
+- **Bosses d'hores (v0.18.0):** grup per defecte `Economics`.
+  - `setBilling` (`PATCH /projects/{id}/billing`) admet `contractType: 'hour_bank'` (valor nou de l'enum, additiu); una
+    bossa fa servir `incrementMinutes` per gastar hores i els preus per hora per a les de més.
+  - `setHourBankTerms` (`POST /projects/{id}/hour-bank/terms`: `validFrom`, `includedMinutes`, `monthlyFee`, `reason`)
+    i `setHourBankEnd` (`PATCH /projects/{id}/hour-bank`: `endMonth`, `version`), amb proposta per als agents.
+  - `getHourBank` (`GET /projects/{id}/hour-bank`): condicions, darrer mes i el saldo dels 7 darrers mesos.
+  - `GET /timer` porta `hourBank` (`month`, `remainingSeconds`, `overSeconds`); el resum econòmic,
+    `ProjectFinance.hourBank`; el tancament, `MonthCloseGroup.bank` i la línia CSV `hour_bank`; el detall CSV, la
+    columna `hour_bank` (`bank`, `over`, `bank+over`).
+  - Errors nous: `not_hour_bank`, `after_end`, `before_start`, `terms_after_end`, `previous_month_open`,
+    `next_month_closed`.
 - **Tancament del mes (v0.17.0):** grup per defecte `Economics`, permís financer.
   - `listMonthCloses` (`GET /month-closes?month=YYYY-MM`): una fila per client × societat × moneda amb l'estat
     (`draft`, `closed`, `sent`), el total, `complete`, `canClose` i què impedeix tancar; i `withoutClient`.

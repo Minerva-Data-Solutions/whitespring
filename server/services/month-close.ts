@@ -9,16 +9,18 @@ import {
   projectHourlyRates, projects, tasks, timeEntries, user, workAreas,
 } from '../database/schema'
 import { fromCents, toCents } from '../../shared/utils/money'
-import { addMonths, fromZoned } from '../../shared/utils/tz'
+import { addMonths, fromZoned, isMonth } from '../../shared/utils/tz'
 import type { Actor } from './access/actor'
 import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { accrueSession } from './hourly'
+import { bankLedger } from './hour-bank'
 import { onceByKey } from './idempotency'
 import { civilDate, requireVisibleProject } from './projects'
 import { requireFinance } from './rates'
 import { getSettings } from './settings'
+import type { ContractType } from '../database/schema/work'
 import { toCsv } from './exports'
 import { assertMonthsOpen, groupClosed, groupKeyString, lockGroupMonth, projectGroup, type GroupKey } from './month-lock'
 
@@ -30,6 +32,8 @@ export interface Blocker { code: BlockerCode, count: number, userId?: string, na
 export interface HoursLine { project: Ref, rateId: string | null, hourlyAmount: string | null, sessions: number, billedSeconds: number, amount: string }
 export interface FixedLine { project: Ref, agreed: string | null, sent: string, pending: string | null, amount: string | null, reason: string | null }
 export interface CostLine { project: Ref, id: string | null, description: string, incurredOn: string | null, amount: string }
+/** An hour bank's month (v0.18.0): its fee and its balance in seconds; the hours over it are `hours` lines. */
+export interface BankLine { project: Ref, fee: string, includedSeconds: number, carriedSeconds: number, usedSeconds: number, expiredSeconds: number, overSeconds: number }
 export interface MonthCloseGroup {
   month: string
   key: GroupKey
@@ -42,6 +46,7 @@ export interface MonthCloseGroup {
   hours: HoursLine[]
   fixed: FixedLine[]
   costs: CostLine[]
+  bank: BankLine[]
   nonBillable: { sessions: number, seconds: number }
   total: string
   complete: boolean
@@ -55,9 +60,8 @@ export interface MonthCloseGroup {
   externalDate: string | null
 }
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 export function assertMonth(month: string) {
-  if (!MONTH.test(month)) fail(400, 'invalid_month')
+  if (!isMonth(month)) fail(400, 'invalid_month')
 }
 /** The month's first day, the next month's first day, and the instants that bound it in the installation time zone. */
 export function monthBounds(month: string, tz: string) {
@@ -74,7 +78,7 @@ const FIXED_OPEN_STATUSES = new Set(['active', 'on_hold'])
 
 interface ProjectRow {
   id: string, name: string, clientId: string | null, legalEntityId: string | null, currency: string, status: string,
-  contractType: 'fixed_price' | 'hourly', incrementMinutes: number, visible: boolean,
+  contractType: ContractType, incrementMinutes: number, visible: boolean,
 }
 
 /** Everything a month needs, loaded once (all business projects; invisible ones only count as hidden). */
@@ -87,7 +91,7 @@ async function loadMonth(db: DbOrTx, actor: Actor, month: string) {
     visible: sql<boolean>`(${projectVisible(actor)})`,
   }).from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(workAreas.kind, 'business'))
   const ids = projectRows.map(p => p.id)
-  if (!ids.length) return { timezone, b, projectRows, sessions: [], prices: [], costs: [], fixed: [], agreed: [], sent: [], closes: [], lines: [] }
+  if (!ids.length) return { timezone, b, projectRows, sessions: [], prices: [], costs: [], fixed: [], agreed: [], sent: [], closes: [], lines: [], banks: new Map<string, BankOfMonth>() }
   const [sessions, prices, costs, fixed, agreed, sent, closes] = await Promise.all([
     db.select({
       id: timeEntries.id, projectId: tasks.projectId, taskId: tasks.id, taskTitle: tasks.title, userId: timeEntries.userId, userName: user.name,
@@ -114,8 +118,16 @@ async function loadMonth(db: DbOrTx, actor: Actor, month: string) {
     ? await db.select({ line: monthCloseLines, projectName: projects.name }).from(monthCloseLines).innerJoin(projects, eq(projects.id, monthCloseLines.projectId))
       .where(inArray(monthCloseLines.closeId, closes.map(c => c.id))).orderBy(asc(monthCloseLines.position))
     : []
-  return { timezone, b, projectRows, sessions, prices, costs, fixed, agreed, sent, closes, lines }
+  // Hour banks (v0.18.0): this month's balance of each bank in force, and whether it started before this month.
+  const banks = new Map<string, BankOfMonth>()
+  for (const p of projectRows.filter(x => x.contractType === 'hour_bank')) {
+    const ledger = await bankLedger(db, p.id, month)
+    const m = ledger.at(-1)
+    if (m?.month === month) banks.set(p.id, { ...m, startsBefore: ledger.length > 1 })
+  }
+  return { timezone, b, projectRows, sessions, prices, costs, fixed, agreed, sent, closes, lines, banks }
 }
+type BankOfMonth = Awaited<ReturnType<typeof bankLedger>>[number] & { startsBefore: boolean }
 
 type Loaded = Awaited<ReturnType<typeof loadMonth>>
 
@@ -126,7 +138,7 @@ function emptyGroup(month: string, key: GroupKey, names: Names): MonthCloseGroup
   return {
     month, key, client: { id: key.clientId, name: names.clients.get(key.clientId) ?? '' },
     legalEntity: key.legalEntityId ? { id: key.legalEntityId, name: names.entities.get(key.legalEntityId) ?? '' } : null,
-    currency: key.currency, status: 'draft', id: null, version: null, hours: [], fixed: [], costs: [], nonBillable: { sessions: 0, seconds: 0 },
+    currency: key.currency, status: 'draft', id: null, version: null, hours: [], fixed: [], costs: [], bank: [], nonBillable: { sessions: 0, seconds: 0 },
     total: '0.00', complete: true, canClose: false, blockers: [], closedAt: null, closedBy: null, sentAt: null, externalRef: null, externalDate: null,
   }
 }
@@ -164,9 +176,11 @@ function draftGroups(d: Loaded, month: string, names: Names) {
     const pendingCents = agreed == null ? null : toCents(agreed) - sentCents
     const fixedCandidate = p.contractType === 'fixed_price'
       && (fixedRow != null || closed.length > 0 || (FIXED_OPEN_STATUSES.has(p.status) && pendingCents != null && pendingCents > 0n))
-    const hourlyCandidate = p.contractType === 'hourly' && billable.length > 0
+    const bank = d.banks.get(p.id)
+    // An hour bank outside its months is billed like an hourly project.
+    const hourlyCandidate = (p.contractType === 'hourly' || (p.contractType === 'hour_bank' && !bank)) && billable.length > 0
     // Any session of the month counts: a non-billable one to review or a running timer still stops the close.
-    if (!fixedCandidate && !hourlyCandidate && !costs.length && !sessions.length) continue
+    if (!fixedCandidate && !hourlyCandidate && !bank && !costs.length && !sessions.length) continue
 
     if (!p.clientId) {
       if (!p.visible) continue
@@ -211,6 +225,28 @@ function draftGroups(d: Loaded, month: string, names: Names) {
         g.cents += cents
       }
     }
+    if (bank) {
+      // The fee, always; the hours over the bank at the project's price of each day (unknown without one).
+      g.bank.push({ project: ref, fee: bank.fee, includedSeconds: bank.includedSeconds, carriedSeconds: bank.carriedSeconds, usedSeconds: bank.usedSeconds, expiredSeconds: bank.expiredSeconds, overSeconds: bank.overSeconds })
+      g.cents += toCents(bank.fee)
+      const byPrice = new Map<string, HoursLine & { cents: bigint }>()
+      for (const s of bank.sessions.filter(x => x.overSeconds > 0)) {
+        if (s.overCents == null) {
+          bump(g, { code: 'unpriced', count: 1, projectId: p.id, projectName: p.name }, x => x.projectId === p.id)
+          continue
+        }
+        const price = s.priceCents == null ? '' : fromCents(s.priceCents)
+        const line = byPrice.get(price) ?? { project: ref, rateId: null, hourlyAmount: price, sessions: 0, billedSeconds: 0, amount: '0.00', cents: 0n }
+        line.sessions++
+        line.billedSeconds += s.overSeconds
+        line.cents += s.overCents
+        byPrice.set(price, line)
+      }
+      for (const { cents, ...line } of byPrice.values()) {
+        g.hours.push({ ...line, amount: fromCents(cents) })
+        g.cents += cents
+      }
+    }
     if (fixedCandidate) {
       g.fixed.push({
         project: ref, agreed, sent: fromCents(sentCents), pending: pendingCents == null ? null : fromCents(pendingCents),
@@ -226,7 +262,7 @@ function draftGroups(d: Loaded, month: string, names: Names) {
   for (const g of groups.values()) {
     g.total = fromCents(g.cents)
     g.complete = !g.blockers.some(b => b.code === 'unpriced' || b.code === 'hidden_projects')
-    g.canClose = !g.blockers.length && (g.hours.length > 0 || g.costs.length > 0 || g.fixed.some(f => f.amount != null))
+    g.canClose = !g.blockers.length && (g.hours.length > 0 || g.costs.length > 0 || g.bank.length > 0 || g.fixed.some(f => f.amount != null))
     g.hours.sort((a, b) => a.project.name.localeCompare(b.project.name, 'ca'))
     g.fixed.sort((a, b) => a.project.name.localeCompare(b.project.name, 'ca'))
   }
@@ -247,6 +283,7 @@ function frozenGroup(d: Loaded, month: string, close: Loaded['closes'][number], 
     hours: lines.filter(l => l.line.kind === 'hours').map(l => ({ project: ref(l), rateId: l.line.sourceId, hourlyAmount: l.line.unitAmount, sessions: l.line.sessions ?? 0, billedSeconds: l.line.billedSeconds ?? 0, amount: l.line.amount })),
     fixed: lines.filter(l => l.line.kind === 'fixed').map(l => ({ project: ref(l), agreed: null, sent: '0.00', pending: null, amount: l.line.amount, reason: shown(l) ? l.line.description : null })),
     costs: lines.filter(l => l.line.kind === 'cost').map(l => ({ project: ref(l), id: shown(l) ? l.line.sourceId : null, description: text(l), incurredOn: null, amount: l.line.amount })),
+    bank: lines.filter(l => l.line.kind === 'hour_bank' && l.line.bank).map(l => ({ project: ref(l), fee: l.line.amount, ...l.line.bank! })),
     total: close.total,
     closedAt: iso(close.closedAt), closedBy: { id: close.closedById, name: close.closedByName }, sentAt: iso(close.sentAt),
     externalRef: close.externalRef, externalDate: close.externalDate,
@@ -360,6 +397,10 @@ export async function closeGroup(actor: Actor, input: CloseInput, key?: string) 
     const fixed = g?.fixed.filter(f => f.amount != null) ?? []
     if (!g || (!g.canClose && !g.blockers.length)) fail(400, 'empty_group')
     if (g!.blockers.length) fail(409, 'close_blocked', { blockers: g!.blockers })
+    // An hour bank carries hours from month to month: its months close in order (hour-bank 04).
+    for (const b of g!.bank) {
+      if ((await bankLedger(tx, b.project.id, input.month)).length > 1 && !(await groupClosed(tx, addMonths(input.month, -1), groupKey))) fail(409, 'previous_month_open', { month: addMonths(input.month, -1) })
+    }
     const { timezone } = await getSettings(tx)
     const b = monthBounds(input.month, timezone)
     const [close] = await tx.insert(monthCloses).values({
@@ -370,6 +411,7 @@ export async function closeGroup(actor: Actor, input: CloseInput, key?: string) 
       ...g!.hours.map(h => ({ projectId: h.project.id, kind: 'hours' as const, description: h.project.name, billedSeconds: h.billedSeconds, sessions: h.sessions, unitAmount: h.hourlyAmount, amount: h.amount, sourceId: h.rateId })),
       ...fixed.map(f => ({ projectId: f.project.id, kind: 'fixed' as const, description: f.reason ?? '', amount: f.amount!, sourceId: null })),
       ...g!.costs.map(c => ({ projectId: c.project.id, kind: 'cost' as const, description: c.description, amount: c.amount, sourceId: c.id })),
+      ...g!.bank.map(({ project, fee, ...bank }) => ({ projectId: project.id, kind: 'hour_bank' as const, description: project.name, amount: fee, sourceId: null, bank })),
     ].map(l => ({ ...l, closeId: close!.id, position: position++ }))
     if (lines.length) await tx.insert(monthCloseLines).values(lines)
     await audit(tx, actor, 'month_close.close', 'month_close', close!.id, { month: input.month, ...groupKey, total: g!.total, lines: lines.length })
@@ -394,6 +436,9 @@ export async function reopenClose(actor: Actor, id: string, input: { version: nu
     const c = await requireClose(tx, id, input.version)
     if (c.status === 'sent') fail(409, 'close_sent')
     await lockGroupMonth(tx, keyOfClose(c), c.month)
+    // A month with an hour bank reopens only while the next one is open: its carried hours would change under it.
+    const [bank] = await tx.select({ id: monthCloseLines.id }).from(monthCloseLines).where(and(eq(monthCloseLines.closeId, id), eq(monthCloseLines.kind, 'hour_bank'))).limit(1)
+    if (bank && await groupClosed(tx, addMonths(c.month, 1), keyOfClose(c))) fail(409, 'next_month_closed', { month: addMonths(c.month, 1) })
     await tx.delete(monthCloses).where(eq(monthCloses.id, id))
     await audit(tx, actor, 'month_close.reopen', 'month_close', id, { month: c.month, ...keyOfClose(c), total: c.total, reason })
     return groupDetailOrEmpty(actor, c.month, keyOfClose(c), tx)
@@ -453,6 +498,7 @@ export async function closeLinesCsv(actor: Actor, id: string) {
     ...g.hours.map(h => [...base, h.project.name, 'hours', '', h.sessions, hoursOf(h.billedSeconds), h.hourlyAmount, h.amount]),
     ...g.fixed.map(f => [...base, f.project.name, 'fixed', f.reason, '', '', '', f.amount]),
     ...g.costs.map(c => [...base, c.project.name, 'cost', c.description, '', '', '', c.amount]),
+    ...g.bank.map(b => [...base, b.project.name, 'hour_bank', `included ${hoursOf(b.includedSeconds)} h; carried ${hoursOf(b.carriedSeconds)} h; used ${hoursOf(b.usedSeconds)} h; expired ${hoursOf(b.expiredSeconds)} h; over ${hoursOf(b.overSeconds)} h`, '', hoursOf(b.usedSeconds), '', b.fee]),
   ]
   return toCsv(['month', 'client', 'legal_entity', 'currency', 'project', 'kind', 'description', 'sessions', 'billed_hours', 'hourly_amount_net', 'amount_net'], rows)
 }
@@ -463,8 +509,16 @@ export async function closeDetailCsv(actor: Actor, id: string) {
   // The period and time zone the month was closed with: a later change of the installation's time zone moves nothing.
   const timezone = close.timezone
   const b = { from: close.startsAt, to: close.endsAt }
-  const projectIds = [...new Set(g.hours.map(h => h.project.id))]
-  const visible = new Set(g.hours.filter(h => h.project.name).map(h => h.project.id))
+  const refs = [...g.hours.map(h => h.project), ...g.bank.map(x => x.project)]
+  const projectIds = [...new Set(refs.map(r => r.id))]
+  const visible = new Set(refs.filter(r => r.name).map(r => r.id))
+  const name = new Map(refs.map(r => [r.id, r.name]))
+  // Hour banks: each session's place in the balance (within the bank, over it, or partly over), from the ledger.
+  const bankSessions = new Map<string, { billedSeconds: number, overSeconds: number, overCents: bigint | null, priceCents: bigint | null }>()
+  for (const bk of g.bank) {
+    const m = (await bankLedger(db, bk.project.id, g.month)).at(-1)
+    for (const x of m?.month === g.month ? m.sessions : []) bankSessions.set(x.id, x)
+  }
   const [sessions, prices, billing] = projectIds.length
     ? await Promise.all([
       db.select({ id: timeEntries.id, projectId: tasks.projectId, taskTitle: tasks.title, userName: user.name, startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt, seconds: timeEntries.durationSeconds })
@@ -475,14 +529,18 @@ export async function closeDetailCsv(actor: Actor, id: string) {
       db.select({ id: projects.id, incrementMinutes: projects.billingIncrementMinutes }).from(projects).where(inArray(projects.id, projectIds)),
     ])
     : [[], [], []]
-  const name = new Map(g.hours.map(h => [h.project.id, h.project.name]))
   const rows = sessions.map((s) => {
     const date = civilDate(timezone, s.startedAt)
+    const shown = visible.has(s.projectId)
+    const head = [g.month, g.client.name, name.get(s.projectId) ?? '', shown ? s.taskTitle : '', shown ? s.userName : '', date, s.startedAt, s.endedAt, s.seconds]
+    const inBank = bankSessions.get(s.id)
+    if (inBank) {
+      const place = inBank.overSeconds === 0 ? 'bank' : inBank.overSeconds === inBank.billedSeconds ? 'over' : 'bank+over'
+      return [...head, inBank.billedSeconds, place, ...(inBank.overSeconds === 0 ? ['', '0.00'] : inBank.overCents == null ? ['', ''] : [fromCents(inBank.priceCents!), fromCents(inBank.overCents)])]
+    }
     const ps = prices.filter(p => p.projectId === s.projectId)
     const v = accrueSession({ id: s.id, projectId: s.projectId, seconds: s.seconds ?? 0, date }, ps, { contractType: 'hourly', incrementMinutes: billing.find(x => x.id === s.projectId)!.incrementMinutes })
-    const shown = visible.has(s.projectId)
-    return [g.month, g.client.name, name.get(s.projectId) ?? '', shown ? s.taskTitle : '', shown ? s.userName : '', date, s.startedAt, s.endedAt, s.seconds,
-      ...(v.cents == null ? ['', '', ''] : [v.billedSeconds, v.price.hourlyAmount, fromCents(v.cents)])]
+    return [...head, ...(v.cents == null ? ['', '', '', ''] : [v.billedSeconds, '', v.price.hourlyAmount, fromCents(v.cents)])]
   })
-  return toCsv(['month', 'client', 'project', 'task', 'person', 'date', 'started_at', 'ended_at', 'duration_seconds', 'billed_seconds', 'hourly_amount_net', 'amount_net'], rows)
+  return toCsv(['month', 'client', 'project', 'task', 'person', 'date', 'started_at', 'ended_at', 'duration_seconds', 'billed_seconds', 'hour_bank', 'hourly_amount_net', 'amount_net'], rows)
 }

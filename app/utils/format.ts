@@ -9,6 +9,12 @@ export function formatDay(date: string, locale: string, today?: string, weekday 
   return new Intl.DateTimeFormat(locale, { ...(weekday ? { weekday: 'short' } : {}), day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(utc(date))
 }
 
+/** Civil month (`YYYY-MM`) as "octubre del 2026" (inside a sentence) or "Octubre del 2026" (a heading). */
+export const formatMonth = (month: string, locale: string, heading = false) => {
+  const s = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(`${month}-01`))
+  return heading ? cap(s) : s
+}
+
 /** Civil date as "Dilluns, 16 de novembre". */
 export const formatLongDay = (date: string, locale: string) => cap(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(utc(date)))
 

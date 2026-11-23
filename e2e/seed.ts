@@ -233,6 +233,17 @@ const betaTask = await createTask(adm, betaSupport.id, { title: 'Incidències Be
 await createEntry(mia, { taskId: betaTask.id, startedAt: fromZoned(`${prevMonth}-10`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-10`, 12 * 60, tz) })
 const betaWeb = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Intranet Beta', status: 'active', agreedAmount: '2400.00' })
 await addDirectCost(adm, betaWeb.id, { description: 'Llicència del servidor', amount: '90.00', currency: 'EUR', incurredOn: `${prevMonth}-12`, rebillable: true })
+// v0.18.0 hour bank: «Suport Beta», 10 h a month for 600 € since last month, over at 65 €/h; 4 h last month and,
+// once this month has started, 3 h this month.
+const { setBilling } = await import('../server/services/hourly')
+const { setTerms } = await import('../server/services/hour-bank')
+const bankProject = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Suport Beta', status: 'active', billingIncrementMinutes: 15 })
+await setBilling(adm, bankProject.id, { version: bankProject.version, contractType: 'hour_bank' })
+await setTerms(adm, bankProject.id, { validFrom: prevMonth, includedMinutes: 600, monthlyFee: '600.00', reason: 'Contracte de manteniment' })
+await createHourlyRate(adm, bankProject.id, { hourlyAmount: '65.00', validFrom: `${prevMonth}-01` })
+const bankTask = await createTask(adm, bankProject.id, { title: 'Consultes Beta', assigneeId: mia.userId })
+await createEntry(mia, { taskId: bankTask.id, startedAt: fromZoned(`${prevMonth}-14`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-14`, 13 * 60, tz) })
+if (today >= `${today.slice(0, 7)}-02`) await createEntry(mia, { taskId: bankTask.id, startedAt: fromZoned(`${today.slice(0, 7)}-01`, 9 * 60, tz), endedAt: fromZoned(`${today.slice(0, 7)}-01`, 12 * 60, tz) })
 const gamma = await saveClient(adm, { name: 'Gamma Fictícia', locale: 'ca', status: 'active' })
 const gammaSupport = await createProject(adm, { areaId: area.id, clientId: gamma.id, name: 'Suport Gamma', status: 'active', contractType: 'hourly', billingIncrementMinutes: 30 })
 await createHourlyRate(adm, gammaSupport.id, { hourlyAmount: '60.00', validFrom: `${prevMonth}-01` })
@@ -242,6 +253,6 @@ await closeGroup(adm, { month: prevMonth, clientId: gamma.id, legalEntityId: nul
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

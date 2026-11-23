@@ -21,9 +21,8 @@ const asked = typeof route.query.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/
 // By default the month that just ended: the one to close.
 const month = ref(asked ?? addMonths(todayInTz(tz.value).slice(0, 7), -1))
 watch(month, m => router.replace({ query: { ...route.query, month: m } }))
-/** «octubre del 2026» inside a sentence; the heading capitalises it. */
-const label = (m: string) => new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`))
-const heading = (m: string) => { const s = label(m); return s.charAt(0).toLocaleUpperCase(locale.value) + s.slice(1) }
+const label = (m: string) => formatMonth(m, locale.value)
+const heading = (m: string) => formatMonth(m, locale.value, true)
 
 const { data, refresh, error } = await useFetch<MonthList>('/api/v1/month-closes', { query: computed(() => ({ month: month.value })) })
 const selected = ref<GroupKey | null>(null)

@@ -195,7 +195,10 @@ test('keyboard walk: day view, slot cursor, create, move it, open a due task', a
   await reloaded
   await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 75)}`)
   await page.waitForTimeout(300)
+  // The resize is saved and the day reloaded, which puts the focus back on the block: wait for it before moving on.
+  const resized = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes('/api/v1/planning/load'))
   await page.keyboard.press('Shift+ArrowDown')
+  await resized
   await expect(page.locator(':focus')).toContainText(`${hhmm(target + 15)}–${hhmm(target + 90)}`)
   // Back up to today's due date and open its task sheet.
   for (let i = 0; i < 40 && !(await page.evaluate(() => document.activeElement?.textContent?.includes('Revisar l\'entrega'))); i++) await page.keyboard.press('Shift+Tab')

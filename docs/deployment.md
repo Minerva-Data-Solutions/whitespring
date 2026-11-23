@@ -172,6 +172,14 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.18.0
+
+Nothing manual: `migrate` applies migration 0039 before `app` starts. It adds the `hour_bank_terms` table,
+`projects.hour_bank_end_month` and `month_close_lines.bank`; no existing data changes. There is no new environment
+variable and no new dependency. `contractType` gains the value `hour_bank` (additive). New routes:
+`GET`/`PATCH /api/v1/projects/{id}/hour-bank` and `POST /api/v1/projects/{id}/hour-bank/terms`. A new notice kind,
+`hour_bank_threshold`, is sent by the in-process scheduler.
+
 ## Upgrading to v0.17.0
 
 Nothing manual: `migrate` applies migration 0038 before `app` starts. It adds `rebillable` to direct costs (`false` for

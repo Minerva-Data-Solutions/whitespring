@@ -3,7 +3,8 @@
 export interface ProjectFinance {
   id: string, name: string, currency: string, personal: boolean, agreedAmount: string | null, initialAgreedAmount: string | null
   closedSeconds: number, openSessions: number, directCosts: string, operatingCost: string, complete: boolean
-  margin: string | null, effectiveHourlyRate: string | null, contractType: 'fixed_price' | 'hourly'
+  margin: string | null, effectiveHourlyRate: string | null, contractType: 'fixed_price' | 'hourly' | 'hour_bank'
+  hourBank?: { month: string, includedSeconds: number, carriedSeconds: number, usedSeconds: number, remainingSeconds: number, overSeconds: number, fee: string } | null
   billing: { incrementMinutes: number, accrued: string, billableSeconds: number, billedSeconds: number, unpriced: { sessions: number, seconds: number }, currentRate: string | null } | null
   labour: { cost: string, valuedSeconds: number, generalRateSeconds: number, unknown: { sessions: number, seconds: number, reasons: Record<string, number> } }
 }

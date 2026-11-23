@@ -11,6 +11,7 @@ import { fail, notFound, pgCode } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
 import { assertSessionsOpen, sessionLocked } from './month-lock'
+import { timerBank } from './hour-bank'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
 import { placeRows, type Busy, type PlacementRow } from './time-placement'
 
@@ -53,7 +54,9 @@ export async function getTimer(actor: Actor) {
   // Same clock that stamped started_at, so elapsed time never goes negative because of host/DB skew.
   const serverNow = new Date(clock.rows[0]!.now)
   const longRunning = !!current && serverNow.getTime() - current.startedAt.getTime() > settings.longSessionMinutes * 60_000
-  return { current, last: last ?? null, longRunning, serverNow }
+  // An hour bank (v0.18.0): what is left this month, for the timer bar.
+  const hourBank = current?.projectId ? await timerBank(db, current.projectId, serverNow) : null
+  return { current, last: last ?? null, longRunning, serverNow, hourBank }
 }
 
 async function insertOpen(tx: Tx, userId: string, taskId: string) {

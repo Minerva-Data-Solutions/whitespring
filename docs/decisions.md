@@ -161,6 +161,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Bosses d'hores (mapa [hour-bank](../product/plans/hour-bank/map.md), v0.18.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/hour-bank/map.md#notes)) | CONFIRMAT | v0.18.0; fora: facturació, unitats que no són hores, bossa compartida entre projectes, portal |
+| [Bosses d'hores en eines comparables](../product/plans/hour-bank/decisions/01-bosses-d-hores-en-eines-comparables.md) | INICIAL (recerca) | al projecte; mes natural sense prorrateig; sobrants arrossegats o perduts; excés descomptat o facturat |
+| [Què és una bossa](../product/plans/hour-bank/decisions/02-que-es-una-bossa.md) | CONFIRMAT | tipus de contracte del projecte; hores, quota, vigència, arrodoniment; condicions per mesos |
+| [Sobrants i excés](../product/plans/hour-bank/decisions/03-sobrants-i-exces.md) | CONFIRMAT | sobrants un mes i primer; excés al preu per hora del projecte; consumeixen les facturables arrodonides |
+| [La bossa al tancament del mes](../product/plans/hour-bank/decisions/04-la-bossa-al-tancament-del-mes.md) | CONFIRMAT | quota automàtica amb resum; excés com a hores; tancar i reobrir en ordre; sense prorrateig |
+| [Consum, avisos i client](../product/plans/hour-bank/decisions/05-consum-avisos-i-client.md) | CONFIRMAT | fitxa, Economia i temporitzador; avisos al responsable; el client no en veu res |
+| Decisions de construcció ([spec, «Fet»](../product/specs/hour-bank.md#build-tickets)) | INICIAL | `CONTRACT_TYPES` únic; bossa per `PATCH billing`; arrodoniment i preus del projecte; saldo pur i congelat al tancament; excés per sessió; fora de la vigència, com per hores; avisos des del planificador |
+
 ## Tancament del mes (mapa [month-close](../product/plans/month-close/map.md), v0.17.0)
 
 | Decisió | Estat | Resum |

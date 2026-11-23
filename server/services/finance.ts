@@ -11,6 +11,8 @@ import { billableSessions, summariseAccrual, type Accrued } from './hourly'
 import { civilDate } from './projects'
 import { requireFinance, sessionsQuery, toSession, valueSession } from './rates'
 import { getSettings } from './settings'
+import type { ContractType } from '../database/schema/work'
+import { bankLedger } from './hour-bank'
 
 export interface ProjectFinance {
   id: string
@@ -30,9 +32,11 @@ export interface ProjectFinance {
   margin: string | null
   /** Agreed (or accrued, for hourly projects) / closed hours; null without amount or without closed hours. */
   effectiveHourlyRate: string | null
-  contractType: 'fixed_price' | 'hourly'
+  contractType: ContractType
   /** Hourly projects only: accrued amount from rounded billable sessions × the price in force. */
   billing: Accrued | null
+  /** Hour banks (v0.18.0): this month's balance and fee. */
+  hourBank: { month: string, includedSeconds: number, carriedSeconds: number, usedSeconds: number, remainingSeconds: number, overSeconds: number, fee: string } | null
 }
 
 async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
@@ -57,6 +61,11 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
     ? await Promise.all([db.select().from(projectHourlyRates).where(inArray(projectHourlyRates.projectId, hourlyIds)), billableSessions(db, hourlyIds, timezone)])
     : [[], []]
   const today = civilDate(timezone)
+  const banks = new Map<string, ProjectFinance['hourBank']>()
+  for (const r of rows.filter(x => x.contractType === 'hour_bank' && x.areaKind === 'business')) {
+    const m = (await bankLedger(db, r.id, today.slice(0, 7))).at(-1)
+    if (m?.month === today.slice(0, 7)) banks.set(r.id, { month: m.month, includedSeconds: m.includedSeconds, carriedSeconds: m.carriedSeconds, usedSeconds: m.usedSeconds, remainingSeconds: m.remainingSeconds, overSeconds: m.overSeconds, fee: m.fee })
+  }
 
   return rows.map((p) => {
     let labour = 0n
@@ -97,7 +106,7 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
       complete: unknown.sessions === 0 && (billing?.unpriced.sessions ?? 0) === 0,
       margin: income == null ? null : fromCents(income - operating),
       effectiveHourlyRate: effective == null ? null : fromCents(effective),
-      contractType: p.contractType, billing,
+      contractType: p.contractType, billing, hourBank: banks.get(p.id) ?? null,
     }
   })
 }
