@@ -65,6 +65,16 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   - No canvia res fins que una persona ho revisa i ho accepta. Un suggeriment nou substitueix l'anterior del mateix
     agent i caduca als 7 dies.
   - Les eines són al grup per defecte `Conversations`.
+- **Moure un projecte d'àrea (v0.16.0):** `moveProject` (`POST /projects/{id}/move`, grup per defecte `Projects`)
+  amb `areaId` i `version`. Amb `preview: true` torna el resum sense canviar res:
+  - qui el deixarà de veure, amb el que se li netejarà;
+  - qui el veurà de nou;
+  - els participants i els vincles amb objectius que es trauran;
+  - el que ho impedeix (`blockers`: `timer_running`, `portal_open`, `others_time`).
+
+  Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
+  `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes
+  regles. El camp es diu `preview` i no `dryRun` perquè el `dryRun` de MCP és el de l'eina, que no crida l'API.
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.

@@ -203,6 +203,22 @@ Per ordre de risc:
 - **Deps:** OR-2.
 - **Done means:** axe no troba cap violació al diàleg i tot el recorregut es pot fer amb el teclat, amb el focus visible.
 - **Checklist:** `bun run build && bun run test:e2e` en verd.
+- **Fet (2026-11-20).** Decisions de construcció, INICIALS:
+  - **El seed** afegeix l'àrea tancada «Estudi», de la qual l'admin és membre perquè la crea. Serveix de destí.
+  - **Matriu d'axe** (escriptori i 375 px, clar i fosc), totes dues sobre «Web Acme», a «Edita»:
+    - `project-move`: cap a «Estudi», amb el resum (la Mia i l'Ajudant el deixen de veure);
+    - `project-move-blocked`: cap a la personal, amb el requadre del motiu (portal obert i hores de la Mia).
+  - **Recorregut només amb teclat** (`e2e/project-move.spec.ts › keyboard only`), a escriptori i a 375 px, comprovant
+    que el focus es veu:
+    - Tab fins a les pestanyes, Fi per arribar a «Edita»;
+    - Tab fins a «Mou a una altra àrea…» i Retorn: el focus és al selector;
+    - Esc tanca i torna al botó;
+    - Retorn, escriure «Est» tria «Estudi», i surt el resum;
+    - Tab ×2 fins a «Mou el projecte» i Retorn: l'avís, i el focus torna al botó.
+
+    L'àrea es tria escrivint perquè, al macOS, les fletxes obren el desplegable natiu.
+  - `bun run test` 415/415; tipus nets. Les vistes noves d'axe i el recorregut passen en una execució dirigida. L'e2e
+    complet es fa al final de la versió (petició del propietari, 2026-11-20).
 
 ### OR-4 — Docs i verificació
 
@@ -213,3 +229,15 @@ Per ordre de risc:
 - **Deps:** OR-1 a OR-3.
 - **Done means:** `docs/` descriu el comportament real de la v0.16.0 i la verificació cita proves que s'han executat.
 - **Checklist:** proves, tipus i e2e en verd; el recompte de camins de l'OpenAPI coincideix (227: un de nou).
+- **Fet (2026-11-20).** `docs/` recull la v0.16.0:
+  - `product-spec.md` (Clients, projectes i tasques: moure d'àrea);
+  - `permissions.md` («Moure un projecte d'àrea (v0.16.0)»; i moure un projecte a la llista «Publicació» de les
+    propostes);
+  - `integrations.md` (`moveProject`, `preview` en lloc de `dryRun`);
+  - `decisions.md` (taula del mapa);
+  - `verification.md` (secció v0.16.0; A04 i A19);
+  - `deployment.md` («Upgrading to v0.16.0»: res manual; el `PATCH` amb `areaId` té errors nous).
+
+  L'OpenAPI té 227 camins, recomptats des dels contractes. Proves 415/415, tipus nets. L'e2e complet de la versió:
+  539 en verd (5 omesos a propòsit). Els blocs solapats d'avui del seed van a la tarda: en dilluns tapaven el bloc
+  del matí de la prova tàctil.

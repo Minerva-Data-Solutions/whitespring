@@ -172,6 +172,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.16.0
+
+Nothing manual: there is no migration, no new environment variable and no new dependency. New route:
+`POST /api/v1/projects/{id}/move` (with `preview: true` it only reports). `PATCH /api/v1/projects/{id}` with `areaId`
+now follows the same rules: it can answer `409 move_blocked`, `403 area_not_member`, and agents get
+`403 approval_required`. A new notice kind, `project_moved`, appears in each person's notice settings.
+
 ## Upgrading to v0.15.0
 
 Nothing manual: there is no migration, no new environment variable, no new dependency and no new route.

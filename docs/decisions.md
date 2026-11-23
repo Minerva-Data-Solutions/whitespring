@@ -161,6 +161,17 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Canviar l'àrea d'un projecte (mapa [project-area](../product/plans/project-area/map.md), v0.16.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/project-area/map.md#notes)) | CONFIRMAT | v0.16.0; moure des de la fitxa amb un resum abans; fora: moure tasques soltes, fusionar àrees, desfer |
+| [Moure projectes entre espais en eines comparables](../product/plans/project-area/decisions/01-moure-projectes-entre-espais-en-eines-comparables.md) | INICIAL (recerca) | permisos als dos costats; només Jira previsualitza; qui perd l'accés perd les tasques; les hores es conserven |
+| [Qui pot canviar l'àrea i cap a on](../product/plans/project-area/decisions/02-qui-pot-canviar-l-area-i-cap-a-on.md) | CONFIRMAT | qui veu el projecte i és membre del destí (admin inclosa); els agents ho proposen; la pròpia àrea personal, anada i tornada |
+| [Què passa amb el que deixa de ser visible](../product/plans/project-area/decisions/03-que-passa-amb-el-que-deixa-de-ser-visible.md) | CONFIRMAT | bloquegen el temporitzador i, cap a personal, el portal o hores d'altres; es desassignen tasques, s'esborren blocs futurs, es pausen regles; hores intactes; avís i auditoria |
+| [El diàleg i l'avís](../product/plans/project-area/decisions/04-el-dialeg-i-l-avis.md) | CONFIRMAT | «Mou a una altra àrea…» a «Edita»; resum del servidor; botó desactivat amb el motiu |
+| Decisions de construcció ([spec, «Fet»](../product/specs/project-area.md#build-tickets)) | INICIAL | `preview` (no `dryRun`) al cos; `PATCH` amb `areaId` passa pel mateix servei; `area_not_member` només per a qui en veu el nom; aprovació `publish`; avís `project_moved` sense destí |
+
 ## Calendari de planificació (mapa [planning-calendar](../product/plans/planning-calendar/map.md), v0.15.0)
 
 | Decisió | Estat | Resum |

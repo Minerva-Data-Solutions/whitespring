@@ -32,11 +32,21 @@ const VIEWS: View[] = [
   // v0.15.0 calendar: the day view, and «Nou bloc» opened from the slot cursor on today's overlapping blocks (warning).
   // The week view above has the due row, the sessions strip, the «!» and the line for now (seed).
   { name: 'planning-day', role: 'admin', path: '/planning?view=day' },
+  // v0.16.0 «Mou a una altra àrea…»: the preview with clean-up (Web Acme to Estudi: Mia loses it) and a refused one
+  // (to the personal area: the open portal and Mia's hours).
+  { name: 'project-move', role: 'admin', path: P, tab: 'Edita', open: 'Mou a una altra àrea…', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Àrea de destí' }).selectOption({ label: 'Estudi' })
+    await page.getByRole('dialog').getByText(/^Mia E2E:/).waitFor()
+  } },
+  { name: 'project-move-blocked', role: 'admin', path: P, tab: 'Edita', open: 'Mou a una altra àrea…', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Àrea de destí' }).selectOption({ label: 'Personal (només tu)' })
+    await page.getByRole('dialog').getByRole('alert').waitFor()
+  } },
   { name: 'planning-quick', role: 'admin', path: '/planning?view=week', act: async (page) => {
     await page.locator('.plan-cursor').focus()
     const name = await page.evaluate(() => document.getElementById(document.activeElement!.getAttribute('aria-activedescendant')!)?.textContent ?? '')
     const [, h, m] = /, (\d\d):(\d\d)–/.exec(name)!
-    const steps = (9 * 60 + 30 - (Number(h) * 60 + Number(m))) / 15
+    const steps = (13 * 60 + 30 - (Number(h) * 60 + Number(m))) / 15
     for (let i = 0; i < Math.abs(steps); i++) await page.keyboard.press(steps > 0 ? 'ArrowDown' : 'ArrowUp')
     await page.keyboard.press('Enter')
     await page.getByRole('dialog', { name: 'Nou bloc' }).getByText(/Se solapa amb un altre bloc/).waitFor()

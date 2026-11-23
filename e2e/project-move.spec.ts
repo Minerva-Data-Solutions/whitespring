@@ -44,3 +44,50 @@ test('move a project: preview, clean-up, and a destination that is refused with 
   expect(((await (await api.get(`/api/v1/tasks/${task.id}`)).json()) as { assigneeId: string | null }).assigneeId).toBeNull()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })
+
+// OR-3 (A19): the same with the keyboard only and a visible focus — the «Edita» tab, «Mou a una altra àrea…», the
+// destination by typing its name, Esc back to the button, then the move and the focus back on the button.
+test('keyboard only: open the dialog, Esc back, choose the area, move', async ({ page }) => {
+  const run = test.info().project.name
+  const api = page.request
+  const team = (await (await api.get('/api/v1/areas')).json() as { id: string, name: string }[]).find(a => a.name === 'Equip')!
+  const project = await (await api.post('/api/v1/projects', { data: { areaId: team.id, name: `Teclat ${run}` } })).json() as { id: string }
+  const focusShown = async () => expect(await page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement as HTMLElement)
+    return (s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+  }), 'visible focus').toBe(true)
+  const focusText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
+  await page.goto(`/projects/${project.id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  // To the project's tabs, then End: «Edita» is the last one.
+  for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab')); i++) await page.keyboard.press('Tab')
+  await page.keyboard.press('End')
+  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true')
+  for (let i = 0; i < 120 && (await focusText()) !== 'Mou a una altra àrea…'; i++) await page.keyboard.press('Tab')
+  await focusShown()
+  await page.keyboard.press('Enter')
+  const dlg = page.getByRole('dialog', { name: 'Mou el projecte a una altra àrea' })
+  const select = dlg.getByRole('combobox', { name: 'Àrea de destí' })
+  await expect(select).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dlg).toBeHidden()
+  expect(await focusText()).toBe('Mou a una altra àrea…')
+
+  await page.keyboard.press('Enter')
+  await expect(select).toBeFocused()
+  await focusShown()
+  await page.keyboard.type('Est') // a closed native select picks by typing (arrows open it on macOS)
+  await expect.poll(() => select.evaluate(s => (s as HTMLSelectElement).selectedOptions[0]?.text)).toBe('Estudi')
+  await expect(dlg).toContainText('Mia E2E: no té res seu per netejar') // Equip is open to all; Estudi is not
+  await page.keyboard.press('Tab') // Cancel·la
+  await page.keyboard.press('Tab') // Mou el projecte
+  expect(await focusText()).toBe('Mou el projecte')
+  await focusShown()
+  await page.keyboard.press('Enter')
+  await expect(dlg).toBeHidden()
+  await expect(page.getByRole('status').filter({ hasText: 'Projecte mogut a Estudi.' })).toBeVisible()
+  expect(await focusText()).toBe('Mou a una altra àrea…')
+  await focusShown()
+})
+

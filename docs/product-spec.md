@@ -32,6 +32,14 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
 - Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals) o **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min).
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
+- **Moure un projecte d'àrea (v0.16.0):** a «Edita», la targeta «Àrea» té «Mou a una altra àrea…».
+  - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
+    si no es pot moure, per què.
+  - En moure'l: les tasques obertes de qui perd l'accés es desassignen, els seus blocs futurs s'esborren, les seves
+    regles es pausen i rep un avís; les hores no es toquen.
+  - Ho impedeixen un temporitzador en marxa de qui perd l'accés i, cap a l'àrea personal pròpia, el portal obert o
+    hores d'altres persones.
+  - Spec: [project-area](../product/specs/project-area.md).
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 
 ### Clients i pipeline (v0.10.0)

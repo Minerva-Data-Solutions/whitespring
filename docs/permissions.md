@@ -107,7 +107,7 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 Decisió: [propostes amb aprovació](../product/plans/agents-actius/decisions/01-propostes-amb-aprovacio.md).
 
 - **Accions que surten fora** (marca `approval` al contracte; l'OpenAPI ho diu a cada ruta):
-  - **Publicació:** publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
+  - **Publicació:** moure un projecte a una altra àrea (v0.16.0), publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
   - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes, i crear un projecte amb import.
 - Un **agent** que en crida una rep `403 approval_required`, amb `data.proposeWith` a punt per a `POST /proposals`. També a MCP, fins i tot amb `dryRun`. Les persones (sessió o token personal) les fan directament, com abans.
 - **Qui veu una proposta:** qui l'ha feta, la persona responsable de l'agent (`agent_owner_id`), i qualsevol persona que té tots els permisos que demana i veu el projecte afectat. Per a la resta, 404.
@@ -255,6 +255,28 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
   crear tasques en aquell projecte i planificar per a aquella persona.
 - L'avís de solapament abans de desar es calcula amb el que la pàgina ja té (blocs i ocupació de la persona); el
   servidor torna a avisar en desar.
+
+## Moure un projecte d'àrea (v0.16.0)
+
+Decisions: [qui pot](../product/plans/project-area/decisions/02-qui-pot-canviar-l-area-i-cap-a-on.md), [què passa](../product/plans/project-area/decisions/03-que-passa-amb-el-que-deixa-de-ser-visible.md).
+
+- **Qui:** qui veu el projecte i és membre de l'àrea de destí (o el destí és obert a tot l'equip intern). L'admin no és
+  especial: si no n'és membre, rep `403 area_not_member`. Un membre que no veu l'àrea rep `400 invalid_area`, com per a
+  una àrea que no existeix. Mai a una àrea arxivada.
+- **Àrea personal:** només la pròpia, en tots dos sentits. La d'una altra persona respon `invalid_area`.
+- **Agents i assistents OAuth:** poden demanar el resum (`preview: true`) lliurement. Moure'l, també amb
+  `PATCH /projects/{id}` i `areaId`, demana una proposta (`approval: 'publish'`). Qui l'aprova necessita «Publicació», i
+  el servei li torna a comprovar la regla de les persones.
+- **Qui perd l'accés:** qui el veia i a l'àrea de destí no el veuria (no n'és membre, ni és oberta, ni hi és
+  participant; en passar a una àrea personal, els participants desapareixen).
+  - Les seves tasques obertes es desassignen, els seus blocs futurs s'esborren (també dels calendaris connectats) i les
+    automatitzacions que va crear es pausen (`project_not_visible`).
+  - Les seves hores i els blocs passats es queden, amb «(sense accés)».
+  - Si tenia tasques, rep l'avís `project_moved`, que només diu el nom del projecte, mai on ha anat.
+- **Bloquegen:** un temporitzador en marxa de qui perd l'accés; cap a l'àrea personal, el portal obert o hores d'altres
+  persones.
+- **Resum:** només parla de persones i àrees que qui mou pot veure.
+- **Auditoria:** `project.move` amb l'àrea d'origen i de destí i quantes coses s'han netejat, sense títols.
 
 ## Avisos (v0.5.0)
 

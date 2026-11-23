@@ -59,6 +59,8 @@ const { timezone: tz } = await getSettings()
 const monday = mondayOf(toZoned(new Date(), tz).date)
 const at = (d: number, h: number) => fromZoned(addDays(monday, d), h * 60, tz)
 const area = await createArea(adm, { name: 'Equip', visibility: 'all_internal' })
+// project-area (v0.16.0): a closed area the admin belongs to (as its creator), a destination for moving a project.
+await createArea(adm, { name: 'Estudi', visibility: 'members' })
 const acme = await saveClient(adm, { name: 'Acme Fictícia', locale: 'ca', status: 'active', email: 'hola@client.test' })
 const web = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Web Acme', agreedAmount: '4000.00', budgetMinutes: 2400, dueDate: addDays(monday, 30) })
 const support = await createProject(adm, { areaId: area.id, clientId: acme.id, name: 'Suport Acme', contractType: 'hourly', billingIncrementMinutes: 15 })
@@ -71,11 +73,12 @@ await createBlock(adm, { taskId: t1.id, startsAt: at(1, 10), endsAt: at(1, 12), 
 await createEntry(adm, { taskId: t3.id, startedAt: at(-3, 9), endedAt: at(-3, 10) })
 await createEntry(mia, { taskId: t1.id, startedAt: at(-3, 11), endedAt: at(-3, 13) })
 // planning-calendar (v0.15.0): on today's column, two blocks that overlap («!»), a session that ended ten minutes ago,
-// and open tasks due today (and yesterday, when it is still this week: «Vençuda»), for the axe matrix and the walk.
+// and open tasks due today (and yesterday, when it is still this week: «Vençuda»), for the axe matrix and the walk. The
+// overlap is in the afternoon: on a Monday it must not cover the morning block above, which the touch test drags.
 {
   const day = toZoned(new Date(), tz).date
-  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 9 * 60, tz), endsAt: fromZoned(day, 10 * 60 + 30, tz) })
-  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 10 * 60, tz), endsAt: fromZoned(day, 11 * 60, tz) })
+  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 13 * 60, tz), endsAt: fromZoned(day, 14 * 60 + 30, tz) })
+  await createBlock(adm, { taskId: t3.id, startsAt: fromZoned(day, 14 * 60, tz), endsAt: fromZoned(day, 15 * 60, tz) })
   await createEntry(adm, { taskId: t3.id, startedAt: new Date(Date.now() - 70 * 60_000), endedAt: new Date(Date.now() - 10 * 60_000) })
   await createTask(adm, web.id, { title: 'Revisar l\'entrega', assigneeId: adm.userId, dueDate: day })
   if (addDays(day, -1) >= monday) await createTask(adm, web.id, { title: 'Enviar l\'acta revisada', assigneeId: adm.userId, dueDate: addDays(day, -1) })
