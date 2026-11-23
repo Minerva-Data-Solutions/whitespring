@@ -1,6 +1,7 @@
 {
   "v0.18.0": {
-    "status": "planned",
+    "status": "released",
+    "date": "2026-11-23",
     "theme": "Bosses d'hores",
     "features": [
       "hour-bank"

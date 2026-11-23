@@ -38,7 +38,7 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 8. **Bosses d'hores (contractes de manteniment):** un tercer tipus de contracte amb hores mensuals contractades, el
    que sobra passa al mes següent (o no), avisos al 80 % i al 100 %, i les hores de més a part. Decidir si el client
    veu el consum al portal (avui les hores no es publiquen mai).
-   → En marxa: [mapa `hour-bank`](plans/hour-bank/map.md) (2026-11-23).
+   → Fet a la v0.18.0 ([mapa `hour-bank`](plans/hour-bank/map.md), publicada 2026-11-23): tipus de contracte «bossa d'hores»; el client no en veu res.
 9. **Previsió de capacitat:** per persona i per a 4–8 setmanes, hores disponibles (jornada, vacances, festius) contra
    les compromeses (blocs i estimació pendent de les tasques assignades), amb avisos de sobrecàrrega. No és control
    de presència.

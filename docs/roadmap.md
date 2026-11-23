@@ -26,15 +26,14 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.15.0 | 2026-11-20 | Calendari de planificació: setmana i dia amb l'aspecte nou, sessions i venciments, i crear blocs arrossegant, amb un clic o amb el teclat |
 | v0.16.0 | 2026-11-23 | Canviar l'àrea d'un projecte des de la fitxa amb «Mou a una altra àrea…», amb un resum del servidor abans de confirmar; el mateix per API i agents, auditat |
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
+| v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.18.0 Bosses d'hores** (planificada): un tercer tipus de contracte amb hores mensuals per una quota, sobrants un mes, excés al preu per hora, avisos i tot sol al tancament del mes ([spec](../product/specs/hour-bank.md)).
-
-Després, del backlog: previsió de capacitat,
-plantilles de projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
+Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: previsió de capacitat, plantilles de
+projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari
 
