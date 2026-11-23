@@ -34,7 +34,7 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 7. **Tancament del mes, «a punt per facturar»:** per client i mes, què s'hauria de facturar (hores facturables
    arrodonides, preu tancat, costos repercutibles), revisar-ho, tancar el període (les hores tancades ja no s'editen
    sense reobrir-lo, amb motiu i auditat) i exportar-ho per a Akaunting (CSV/JSON, també per API). No factura.
-   → En marxa: [mapa `month-close`](plans/month-close/map.md) (2026-11-23).
+   → Fet a la v0.17.0 ([mapa `month-close`](plans/month-close/map.md), publicada 2026-11-23): Economia → «Tancament», sense emetre factures.
 8. **Bosses d'hores (contractes de manteniment):** un tercer tipus de contracte amb hores mensuals contractades, el
    que sobra passa al mes següent (o no), avisos al 80 % i al 100 %, i les hores de més a part. Decidir si el client
    veu el consum al portal (avui les hores no es publiquen mai).

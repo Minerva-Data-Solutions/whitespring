@@ -24,17 +24,15 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.13.0 | 2026-11-18 | Tauler de tasques per estat al projecte i a Tasques: moure arrossegant o amb «Mou…», minimapa i pestanyes al mòbil |
 | v0.14.0 | 2026-11-19 | Afegir temps fet repartit per dies, amb l'hora proposada al primer forat, vista prèvia i desament de tot o res; inici de jornada |
 | v0.15.0 | 2026-11-20 | Calendari de planificació: setmana i dia amb l'aspecte nou, sessions i venciments, i crear blocs arrossegant, amb un clic o amb el teclat |
+| v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.16.0 | 2026-11-23 | Canviar l'àrea d'un projecte des de la fitxa amb «Mou a una altra àrea…», amb un resum del servidor abans de confirmar; el mateix per API i agents, auditat |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.17.0 Tancament del mes** (planificada): a Economia, per a cada mes i client, què s'hauria de facturar (hores, preu tancat i costos repercutibles), tancar-ho perquè no canviï i exportar-ho per a Akaunting, sense emetre factures ([spec](../product/specs/month-close.md)).
-
-Després, del backlog: bosses d'hores, previsió de capacitat, plantilles de projecte i salut dels projectes.
-
-Llista de peticions a [product/backlog.md](../product/backlog.md).
+Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: bosses d'hores, previsió de capacitat,
+plantilles de projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari
 
