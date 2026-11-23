@@ -11,7 +11,7 @@ import {
   type ProposalOperation, type ProposalStatus,
 } from '../database/schema'
 import { ProposalEdit, ProposalInput, routes, type Contract } from '../contracts/routes'
-import { loadActor, type Actor } from './access/actor'
+import { type Actor, loadActor, requireInternal } from './access/actor'
 import { visibleProjectIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
@@ -103,7 +103,6 @@ async function touchedProjects(db: DbOrTx, actor: Actor, ops: ProposalOperation[
   return out
 }
 
-const requireInternal = (actor: Actor) => { if (actor.role === 'client') fail(403, 'forbidden') }
 
 export async function createProposal(actor: Actor, input: ProposalInput, key?: string) {
   requireInternal(actor)

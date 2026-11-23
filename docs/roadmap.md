@@ -32,7 +32,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: previsió de capacitat, plantilles de
+**v0.19.0 Previsió de capacitat** (planificada): jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana ([spec](../product/specs/capacity.md)).
+
+Després, del backlog: plantilles de
 projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari

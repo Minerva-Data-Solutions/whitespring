@@ -250,6 +250,14 @@ await createHourlyRate(adm, gammaSupport.id, { hourlyAmount: '60.00', validFrom:
 await createEntry(mia, { taskId: (await createTask(adm, gammaSupport.id, { title: 'Consultes Gamma', assigneeId: mia.userId })).id, startedAt: fromZoned(`${prevMonth}-11`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-11`, 10 * 60, tz) })
 await closeGroup(adm, { month: prevMonth, clientId: gamma.id, legalEntityId: null, currency: 'EUR' })
 
+// v0.19.0 capacity: the company works 8 h Monday to Friday; Mia, 6 h on Fridays; a holiday in two weeks and Mia away
+// for two days next week (a note only she reads).
+const { addHoliday, createAbsence, setSchedule } = await import('../server/services/capacity/availability')
+await setSchedule(adm, { validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 480, 0, 0] })
+await setSchedule(mia, { userId: mia.userId, validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 360, 0, 0] })
+await addHoliday(adm, { date: addDays(thisMonday, 16), name: 'Festa major' })
+await createAbsence(mia, { startsOn: addDays(thisMonday, 8), endsOn: addDays(thisMonday, 9), note: 'Formació' })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })

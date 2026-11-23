@@ -7,7 +7,7 @@ import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import { agentThreadParticipants, agentThreads, descriptionRequests, descriptionSuggestions, projects, tasks, user, type DESCRIPTION_RESOURCE_TYPES } from '../database/schema'
-import { loadActor, requirePerson, type Actor } from './access/actor'
+import { type Actor, loadActor, requireInternal, requirePerson } from './access/actor'
 import { createThread, postMessage } from './agent-threads'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
@@ -24,7 +24,6 @@ export interface DescriptionResource { type: DescriptionResourceType, id: string
 export const SUGGESTION_DAYS = 7
 const DAY = 86_400_000
 
-const requireInternal = (actor: Actor) => { if (actor.role === 'client') fail(403, 'forbidden') }
 
 /** The task or project if `actor` sees it (404 otherwise), with what the suggestions need. */
 async function loadResource(actor: Actor, r: DescriptionResource, db: DbOrTx = getDb()) {

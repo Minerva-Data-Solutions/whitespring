@@ -69,6 +69,14 @@ Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el c
 | `idempotency_keys` | Resposta desada per (persona, `Idempotency-Key`) | les ordres amb efectes es poden repetir sense duplicar |
 | `calendar_feeds` | Feed ICS de subscripció (hash del token) | un feed actiu per persona |
 
+### Capacitat (`capacity.ts`, v0.19.0, migració 0040)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `work_schedules` | Jornada setmanal des d'una data: minuts per dia, de dilluns a diumenge; `user_id` nul = la de l'empresa | 7 valors de 0 a 1440 (comprovat a la BD); una fila per persona (o l'empresa) i data; la d'un dia és la més recent ≤ dia, si no la de l'empresa, si no desconeguda |
+| `holidays` | Festius de l'empresa | una data, un festiu |
+| `absences` | «No disponible» d'una persona, de dies sencers o uns minuts al dia | `ends_on ≥ starts_on`; sense tipus ni aprovació; la nota només la llegeix la persona |
+
 ### Economia (`finance.ts`)
 
 | Taula | Què guarda | Regles |

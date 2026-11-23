@@ -6,6 +6,7 @@ import { runDueDigest, runLongSessionCheck } from '../services/notifications'
 import { runGoalNotices } from '../services/goals/notices'
 import { runMonthCloseNotices } from '../services/month-close-notices'
 import { runHourBankNotices } from '../services/hour-bank-notices'
+import { runCapacityNotices } from '../services/capacity/notices'
 import { runNextStepNotices } from '../services/pipeline/next-steps'
 import { expireProposals } from '../services/proposals'
 import { getSettings } from '../services/settings'
@@ -23,6 +24,7 @@ export default defineNitroPlugin(() => {
       await runGoalNotices()
       await runMonthCloseNotices()
       await runHourBankNotices()
+      await runCapacityNotices()
       const { timezone } = await getSettings()
       if (toZoned(new Date(), timezone).minutes >= 7 * 60) await runDueDigest()
     }

@@ -8,7 +8,7 @@ import {
   CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
-import { loadActor, type Actor } from './access/actor'
+import { type Actor, activePeople, loadActor } from './access/actor'
 import { fail } from './errors'
 import { portalRecipients } from './client-mail'
 import { enqueueMail } from './mail'
@@ -184,7 +184,7 @@ export async function runDueDigest(now = new Date()) {
   const { timezone } = await getSettings(db)
   const today = toZoned(now, timezone).date
   const people = await db.select({ id: user.id }).from(user)
-    .where(and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`))
+    .where(and(activePeople()))
   let created = 0
   for (const p of people) {
     const actor = await recipient(p.id)

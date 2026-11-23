@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { agentMessages, agentThreadParticipants, agentThreads, clientRequests, notifications, projects, proposals, tasks, THREAD_RESOURCE_TYPES, user } from '../database/schema'
-import { loadActor, type Actor } from './access/actor'
+import { type Actor, loadActor, requireInternal } from './access/actor'
 import { audit } from './audit'
 import { getRequest } from './client-requests'
 import { fail, notFound } from './errors'
@@ -19,7 +19,6 @@ import { requireVisibleTask } from './tasks'
 export type ThreadResourceType = typeof THREAD_RESOURCE_TYPES[number]
 export interface ThreadResource { type: ThreadResourceType, id: string }
 
-const requireInternal = (actor: Actor) => { if (actor.role === 'client') fail(403, 'forbidden') }
 
 /** The resource exists and `actor` sees it (404 semantics turned into a refusal the caller names). */
 async function sees(actor: Actor, r: ThreadResource) {

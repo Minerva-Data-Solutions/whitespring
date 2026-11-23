@@ -161,6 +161,17 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [API, agents i automatitzacions](../product/plans/clients-pipeline/decisions/06-api-agents-i-automatitzacions.md) | CONFIRMAT | grup `Pipeline`; agents directes excepte imports; cinc esdeveniments nous |
 | Decisions de construcció ([spec, «Fet»](../product/specs/clients-pipeline.md#build-tickets)) | INICIAL | `approvalWhen` (aprovació que llegeix dades desades) per guanyar un plantejat amb import; rol `sales_owner`; avisos `next_step` i `next_step_overdue`; noms accessibles amb `aria-label` als botons repetits |
 
+## Previsió de capacitat (mapa [capacity](../product/plans/capacity/map.md), v0.19.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/capacity/map.md#notes)) | CONFIRMAT | v0.19.0; fora: control de presència, assignar automàticament, equips o àrees, calendaris connectats |
+| [La capacitat en eines comparables](../product/plans/capacity/decisions/01-la-capacitat-en-eines-comparables.md) | INICIAL (recerca) | disponible = jornada − festius − absències; estimació repartida fins al venciment; «+X h» |
+| [La disponibilitat](../product/plans/capacity/decisions/02-la-disponibilitat.md) | CONFIRMAT | jornada per dia de la setmana amb data d'efecte; un calendari de festius; absències sense tipus, nota privada |
+| [El compromís](../product/plans/capacity/decisions/03-el-compromis.md) | CONFIRMAT | blocs + estimació pendent repartida per disponibilitat; vençudes a la setmana en curs; sense dades, a part |
+| [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
+| Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
+
 ## Bosses d'hores (mapa [hour-bank](../product/plans/hour-bank/map.md), v0.18.0)
 
 | Decisió | Estat | Resum |
