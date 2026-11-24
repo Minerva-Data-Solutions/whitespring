@@ -46,6 +46,8 @@ const { ask, shown, busy, busyUnder, saved, anyBusy } = useAsked()
 const { data: areas, refresh: refreshAreas, error: areasError } = await useFetch('/api/v1/areas')
 const { data: users, refresh: refreshUsers, error: usersError } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
+/** Whose schedule and absences «Temps» shows: one's own; the admin may pick anyone (capacity, v0.19.0). */
+const capacityWho = ref(me.value?.id ?? '')
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 const { data: integrations, refresh: refreshIntegrations, error: integrationsError } = await useFetch('/api/v1/integrations')
 const { data: feed, refresh: refreshFeed } = await useFetch('/api/v1/calendar-feed')
@@ -342,16 +344,52 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
     <NotificationPrefs v-else-if="tab === 'notifications'" :email-configured="emailOn" />
     <CsvImport v-else-if="tab === 'import'" />
 
-    <form v-else-if="tab === 'time'" class="card bg-base-100" v-submit="saveOwnStart">
-      <fieldset class="card-body gap-3">
-        <legend class="section-title float-left w-full">{{ t('settings.myWorkdayStart') }}</legend>
-        <p class="text-sm clear-both">{{ t('settings.myWorkdayStartHelp') }}</p>
-        <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="false" class="radio radio-sm"><span>{{ t('settings.workdayStartCompany', { time: settings?.workdayStart ?? '09:00' }) }}</span></label>
-        <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="true" class="radio radio-sm"><span>{{ t('settings.workdayStartOwn') }}</span></label>
-        <label v-if="ownStart.useOwn" class="form-control ml-7"><span class="label">{{ t('settings.workdayStart') }}</span><input v-model="ownStart.value" type="time" required class="input input-sm w-32"></label>
-        <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
-      </fieldset>
-    </form>
+    <section v-else-if="tab === 'time'" class="flex flex-col gap-4">
+      <form class="card bg-base-100" v-submit="saveOwnStart">
+        <fieldset class="card-body gap-3">
+          <legend class="section-title float-left w-full">{{ t('settings.myWorkdayStart') }}</legend>
+          <p class="text-sm clear-both">{{ t('settings.myWorkdayStartHelp') }}</p>
+          <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="false" class="radio radio-sm"><span>{{ t('settings.workdayStartCompany', { time: settings?.workdayStart ?? '09:00' }) }}</span></label>
+          <label class="label cursor-pointer justify-start gap-2 min-h-6"><input v-model="ownStart.useOwn" type="radio" :value="true" class="radio radio-sm"><span>{{ t('settings.workdayStartOwn') }}</span></label>
+          <label v-if="ownStart.useOwn" class="form-control ml-7"><span class="label">{{ t('settings.workdayStart') }}</span><input v-model="ownStart.value" type="time" required class="input input-sm w-32"></label>
+          <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
+        </fieldset>
+      </form>
+      <!-- Capacity (v0.19.0): what one can work. The admin may pick anyone; everyone else sees their own. -->
+      <label v-if="isAdmin" class="form-control max-w-xs"><span class="label">{{ t('capacity.person') }}</span>
+        <select v-model="capacityWho" class="select select-sm w-full">
+          <option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option>
+        </select>
+      </label>
+      <section class="card bg-base-100" aria-labelledby="my-schedule-title">
+        <div class="card-body gap-3">
+          <h2 id="my-schedule-title" class="section-title">{{ capacityWho === me?.id ? t('capacity.schedule.mine') : t('capacity.schedule.of', { name: people.find(u => u.id === capacityWho)?.name ?? '' }) }}</h2>
+          <p class="text-sm">{{ t('capacity.schedule.ownHelp') }}</p>
+          <WeeklySchedule :key="`own-${capacityWho}`" :user-id="capacityWho" editable />
+        </div>
+      </section>
+      <section class="card bg-base-100" aria-labelledby="absences-title">
+        <div class="card-body gap-3">
+          <h2 id="absences-title" class="section-title">{{ capacityWho === me?.id ? t('capacity.absence.mine') : t('capacity.absence.of', { name: people.find(u => u.id === capacityWho)?.name ?? '' }) }}</h2>
+          <p class="text-sm">{{ t('capacity.absence.help') }}</p>
+          <AbsenceList :key="`abs-${capacityWho}`" :user-id="capacityWho" />
+        </div>
+      </section>
+      <section class="card bg-base-100" aria-labelledby="company-schedule-title">
+        <div class="card-body gap-3">
+          <h2 id="company-schedule-title" class="section-title">{{ t('capacity.schedule.company') }}</h2>
+          <p class="text-sm">{{ t('capacity.schedule.companyHelp') }}</p>
+          <WeeklySchedule :user-id="null" :editable="isAdmin" />
+        </div>
+      </section>
+      <section class="card bg-base-100" aria-labelledby="holidays-title">
+        <div class="card-body gap-3">
+          <h2 id="holidays-title" class="section-title">{{ t('capacity.holiday.title') }}</h2>
+          <HolidayList v-if="isAdmin" />
+          <p v-else class="text-sm muted">{{ t('capacity.holiday.adminOnly') }}</p>
+        </div>
+      </section>
+    </section>
 
     <section v-else-if="tab === 'calendar'" class="flex flex-col gap-4">
       <MyCalendar />

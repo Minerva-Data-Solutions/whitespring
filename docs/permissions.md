@@ -301,6 +301,19 @@ Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i
 - **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
   `direct_cost.rebillable`.
 
+## Previsió de capacitat (v0.19.0)
+
+Decisions: [la disponibilitat](../product/plans/capacity/decisions/02-la-disponibilitat.md), [la vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md).
+
+- **Llegir** la capacitat, les jornades, els festius i les absències: qualsevol usuari intern (persones i agents); els
+  clients reben 403.
+- **Detall d'una setmana:** només anomena les tasques que qui mira veu; la resta surt com «feina d'altres projectes»,
+  amb les hores. L'àrea personal d'una altra persona hi compta però mai s'hi detalla.
+- **Jornada de l'empresa i festius:** només l'admin. **Jornada i absències d'una persona:** ella mateixa o l'admin.
+- **Nota d'una absència:** només la veu (i la canvia) la persona; l'admin tampoc, ni l'auditoria la guarda.
+- **Avisos:** cadascú rep només els de les seves setmanes.
+- **No és control de presència:** res compara la jornada amb les hores registrades ni fa informes d'absències.
+
 ## Bosses d'hores (v0.18.0)
 
 Decisions: [què és una bossa](../product/plans/hour-bank/decisions/02-que-es-una-bossa.md), [consum, avisos i client](../product/plans/hour-bank/decisions/05-consum-avisos-i-client.md).

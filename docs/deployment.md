@@ -172,6 +172,14 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.19.0
+
+Nothing manual: `migrate` applies migration 0040 before `app` starts. It adds three tables (`work_schedules`,
+`holidays`, `absences`); no existing data changes. There is no new environment variable and no new dependency. New
+routes: `/api/v1/capacity`, `/api/v1/capacity/{userId}`, `/api/v1/work-schedules`, `/api/v1/holidays` and
+`/api/v1/absences`. Until the company's weekly schedule is set (Settings → Time), everyone's capacity reads as
+unknown. A new notice kind, `capacity_overload`, is sent by the in-process scheduler.
+
 ## Upgrading to v0.18.0
 
 Nothing manual: `migrate` applies migration 0039 before `app` starts. It adds the `hour_bank_terms` table,

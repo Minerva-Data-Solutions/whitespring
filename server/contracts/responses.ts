@@ -261,6 +261,30 @@ export const HourBank = HourBankTerms.extend({
     fee: money.optional(), overAmount: money.optional().meta({ description: 'Hours over the bank × the project hourly price of each day; a lower bound when complete=false' }), complete: z.boolean().optional(),
   })).meta({ description: 'This month and the 6 before (within the bank), newest first. Amounts only with the finance permission' }),
 }).meta({ id: 'HourBank' })
+// ---- capacity (v0.19.0)
+export const WorkSchedule = z.object({ id, userId: n(uid).meta({ description: 'null = the company\'s' }), validFrom: date, minutes: z.array(z.number().int()).length(7).meta({ description: 'Minutes per weekday, Monday first' }), version: z.number().int() }).meta({ id: 'WorkSchedule' })
+export const Holiday = z.object({ id, date, name: z.string() }).meta({ id: 'Holiday' })
+export const Absence = z.object({
+  id, userId: uid, userName: z.string(), startsOn: date, endsOn: date, minutesPerDay: n(z.number().int()).meta({ description: 'null = whole days' }),
+  note: n(z.string()).optional().meta({ description: 'Only for the absence\'s own person' }), version: z.number().int(),
+}).meta({ id: 'Absence', description: '«Not available»: no type, no approval' })
+const WeekState = z.enum(['unknown', 'unavailable', 'free', 'full', 'over'])
+export const Capacity = z.object({
+  weeks: z.array(date).meta({ description: 'The Mondays of the forecast' }),
+  people: z.array(z.object({
+    userId: uid, name: z.string(), noDue: z.number().int().meta({ description: 'Open tasks assigned without a due date: not spread, not zero' }), noEstimate: z.number().int().meta({ description: 'Open tasks with a due date but no estimate' }),
+    weeks: z.array(z.object({
+      weekStart: date, availableSeconds: n(z.number().int()).meta({ description: 'Schedule − holidays − absences; null without a schedule (unknown)' }),
+      committedSeconds: z.number().int(), blockSeconds: z.number().int(), estimateSeconds: z.number().int().meta({ description: 'Remaining estimates (estimate − worked − future blocks), spread until the due date by availability' }),
+      state: WeekState.meta({ description: 'free < 85 % ≤ full ≤ 100 % < over' }), overSeconds: z.number().int(),
+    })),
+  })),
+}).meta({ id: 'Capacity', description: 'Planning data, not attendance: available against committed hours per person and week' })
+const DayItem = z.object({ taskId: id.optional(), taskTitle: z.string().optional(), projectName: z.string().optional(), seconds: z.number().int() }).meta({ description: 'Without a task: work the reader cannot see' })
+export const CapacityWeek = z.object({
+  userId: uid, name: z.string(), weekStart: date,
+  days: z.array(z.object({ date, scheduledSeconds: n(z.number().int()), availableSeconds: n(z.number().int()), holiday: n(z.string()), absent: z.boolean(), blocks: z.array(DayItem), estimates: z.array(DayItem) })),
+}).meta({ id: 'CapacityWeek' })
 export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPending: z.boolean() }).meta({ id: 'MonthFixedAmount' })
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])

@@ -28,6 +28,8 @@ import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '.
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
+import { capacity, capacityWeek } from '../server/services/capacity/forecast'
+import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule, importHolidays, listAbsences, listHolidays, listSchedules, setSchedule, updateAbsence } from '../server/services/capacity/availability'
 import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
@@ -258,6 +260,23 @@ beforeAll(async () => {
     r('setHourBankTerms', await setHourBankTerms(admin, bank.id, { validFrom: '2026-01', includedMinutes: 1200, monthlyFee: '1100.00', reason: 'Contracte' }))
     r('setHourBankEnd', await setHourBankEnd(admin, bank.id, { endMonth: '2026-12', version: (await getProject(admin, bank.id)).version }))
     r('getHourBank', await getHourBank(admin, bank.id, new Date('2026-11-15T10:00:00Z')))
+  }
+  {
+    // Capacity (v0.19.0): schedules, holidays and absences.
+    const ws = r('setWorkSchedule', await setSchedule(admin, { validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 480, 0, 0] })) as { id: string }
+    r('listWorkSchedules', await listSchedules(admin))
+    r('deleteWorkSchedule', await deleteSchedule(admin, ws.id))
+    const h = r('addHoliday', await addHoliday(admin, { date: '2026-12-25', name: 'Nadal' })) as { id: string }
+    r('importHolidays', await importHolidays(admin, '2026-01-01,Cap d\'any'))
+    r('listHolidays', await listHolidays(admin))
+    r('deleteHoliday', await deleteHoliday(admin, h.id))
+    const ab = r('createAbsence', await createAbsence(admin, { startsOn: '2026-12-22', endsOn: '2026-12-24', note: 'Privat' })) as { id: string, version: number }
+    r('updateAbsence', await updateAbsence(admin, ab.id, { version: ab.version, minutesPerDay: 240 }))
+    r('listAbsences', await listAbsences(admin))
+    r('deleteAbsence', await deleteAbsence(admin, ab.id))
+    await setSchedule(admin, { validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 480, 0, 0] })
+    r('getCapacity', await capacity(admin, { weeks: 4 }))
+    r('getCapacityWeek', await capacityWeek(admin, admin.userId, '2026-11-16'))
   }
   r('financeOverview', await financeOverview(admin))
 

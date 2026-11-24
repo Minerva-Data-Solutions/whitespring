@@ -114,6 +114,16 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   - Abans de desar, cada fila diu on anirà o per què no hi cap, i si les files no quadren amb el total, ho diu en text. Es desa tot o res, com a sessions «manual».
   - **Inici de jornada:** el de l'empresa (Configuració → General, 09:00 per defecte) o un de propi (Configuració → Temps). Només proposa hores: no és cap horari.
   - Per a una altra persona, amb el permís d'editar temps d'altri i un motiu. Spec: [task-hours-by-day](../product/specs/task-hours-by-day.md).
+- **Previsió de capacitat (v0.19.0):** Planificació → «Capacitat»: per persona i setmana (4, 6 o 8 des d'aquesta), les
+  hores compromeses (blocs i el que queda de l'estimació de les tasques obertes assignades, repartit fins al venciment
+  segons la disponibilitat de cada dia; les vençudes, a la setmana en curs) contra les disponibles (jornada menys
+  festius i absències). Estat en text: lliure, ple (85 %), sobrecarregat (+X h), no disponible o desconeguda (sense
+  jornada); les tasques sense venciment o sense estimació es compten a part. Obrir una setmana en mostra els dies.
+  - **Disponibilitat:** a Configuració → Temps, la jornada per dia de la setmana de l'empresa (admin) i la pròpia de
+    cadascú, amb data d'efecte; els festius de l'empresa (admin, també enganxant una llista); «Quan no hi soc», per dies
+    o hores, sense tipus ni aprovació, amb una nota que només veu la persona. L'admin pot portar les de qualsevol.
+  - Tot l'equip veu la capacitat de tothom, només en hores; la feina que no veu no s'hi anomena. Avís a la persona
+    quan una setmana seva es sobrecarrega. No és control de presència. Spec: [capacity](../product/specs/capacity.md).
 - Exportacions CSV (projectes, tasques, sessions), descàrrega ICS de blocs i de sessions, feed ICS de blocs amb token revocable.
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 

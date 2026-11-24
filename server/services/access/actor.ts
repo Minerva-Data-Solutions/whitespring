@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getHeader, type H3Event } from 'h3'
 import { getDb, type DbOrTx } from '../../database'
 import { clientAccess, internalMemberships, user, workAreas } from '../../database/schema'
@@ -133,6 +133,14 @@ export async function requireInternalUser(db: DbOrTx, userId: string, opts: { al
 export function requirePerson(actor: Actor) {
   if (actor.kind !== 'person') fail(403, 'agent_not_allowed')
 }
+
+/** Internal users only (people and agents): a client user gets 403. */
+export function requireInternal(actor: Actor) {
+  if (actor.role === 'client') fail(403, 'forbidden')
+}
+
+/** SQL: the active people of the team (admins and members, not agents, not deactivated). */
+export const activePeople = () => and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`)
 
 export function requireAdmin(actor: Actor) {
   if (actor.role !== 'admin') fail(403, 'forbidden')

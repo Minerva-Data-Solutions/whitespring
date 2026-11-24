@@ -51,6 +51,11 @@ const route = useRoute()
 const router = useRouter()
 const savedView = usePersistedRef<'week' | 'day'>('planning.view', 'week')
 const calView = computed<'week' | 'day'>(() => (route.query.view === 'day' || route.query.view === 'week' ? route.query.view : savedView.value))
+// Capacity (v0.19.0): a third view, the team's next weeks; not remembered as the calendar's view.
+const capacityMode = computed(() => route.query.view === 'capacity')
+function toggleCapacity() {
+  void router.replace({ query: { ...route.query, view: capacityMode.value ? savedView.value : 'capacity', date: undefined } })
+}
 function setView(v: 'week' | 'day') {
   savedView.value = v
   void router.replace({ query: { ...route.query, view: v, date: v === 'day' ? days.value[focusDay.value] : undefined } })
@@ -415,19 +420,21 @@ async function remove() {
   <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('planning.title')" :subtitle="formatDayRange(weekStart, addDays(weekStart, 6), locale)">
       <template #actions>
-        <WeekToolbar v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
-        <div class="join max-md:hidden" role="group" :aria-label="t('planning.view')">
-          <button v-for="v in (['week', 'day'] as const)" :key="v" type="button" class="btn btn-sm join-item" :class="calView === v ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="calView === v" @click="setView(v)">{{ t(`planning.views.${v}`) }}</button>
+        <WeekToolbar v-if="!capacityMode" v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
+        <div class="join" role="group" :aria-label="t('planning.view')">
+          <button v-for="v in (['week', 'day'] as const)" :key="v" type="button" class="btn btn-sm join-item max-md:hidden" :class="!capacityMode && calView === v ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="!capacityMode && calView === v" @click="setView(v)">{{ t(`planning.views.${v}`) }}</button>
+          <button type="button" class="btn btn-sm join-item" :class="capacityMode ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="capacityMode" @click="toggleCapacity">{{ t('planning.views.capacity') }}</button>
         </div>
-        <button class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('planning.newBlock')" @click="openNew()"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('planning.newBlock') }}</span></button>
+        <button v-if="!capacityMode" class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('planning.newBlock')" @click="openNew()"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('planning.newBlock') }}</span></button>
       </template>
     </PageHeader>
-    <details class="text-sm -mt-2 max-md:order-last max-md:mt-0">
+    <CapacityView v-if="capacityMode" />
+    <details v-if="!capacityMode" class="text-sm -mt-2 max-md:order-last max-md:mt-0">
       <summary class="cursor-pointer w-fit inline-flex items-center gap-2 font-medium muted hover:text-base-content"><AppIcon name="help" :size="16" />{{ t('planning.howTo') }}</summary>
       <p class="mt-2 max-w-3xl">{{ t('planning.createHint') }} {{ t('planning.keyboardHint') }} {{ t('planning.touchHint') }} {{ t('planning.dueUnchanged') }}</p>
     </details>
 
-    <details v-if="(load?.people.length ?? 0) > 1" class="card bg-base-100 max-md:order-last">
+    <details v-if="!capacityMode && (load?.people.length ?? 0) > 1" class="card bg-base-100 max-md:order-last">
       <summary class="cursor-pointer px-5 py-3 text-sm font-semibold">{{ t('planning.teamLoad') }}</summary>
       <div class="overflow-x-auto px-2 pb-2">
         <table class="table">
@@ -447,12 +454,12 @@ async function remove() {
 
     <!-- The calendar is drawn from three requests. If the load or the connected calendar's busy time is missing, say it:
          an empty column must not pass for a free day. -->
-    <div v-if="!error && (busyError || loadError)" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3 flex flex-col gap-2">
+    <div v-if="!capacityMode && !error && (busyError || loadError)" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3 flex flex-col gap-2">
       <LoadError v-if="busyError" compact :text="t('planning.busyFailed')" @retry="refreshBusy()" />
       <LoadError v-if="loadError" compact :text="t('planning.loadFailed')" @retry="refreshLoad()" />
     </div>
-    <div v-if="error" class="card bg-base-100"><LoadError @retry="refreshBlocks()" /></div>
-    <div v-else class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay, ...(calView === 'day' ? { '--plan-cols': 1, '--plan-first': focusDay } : {}) }">
+    <div v-if="error && !capacityMode" class="card bg-base-100"><LoadError @retry="refreshBlocks()" /></div>
+    <div v-else-if="!capacityMode" class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay, ...(calView === 'day' ? { '--plan-cols': 1, '--plan-first': focusDay } : {}) }">
       <!-- Day view on a wide screen: one day, stepped one at a time (a phone has its own day picker below). -->
       <div v-if="calView === 'day'" class="max-md:hidden flex items-center gap-2 px-4 py-2.5 border-b border-base-300">
         <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('planning.prevDay')" :title="t('planning.prevDay')" @click="stepDay(-1)"><AppIcon name="left" :size="16" /></button>

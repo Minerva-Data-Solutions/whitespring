@@ -1,9 +1,9 @@
 // Planned blocks: a person's reservation of time for a task. Never touches due dates or time entries.
-import { and, asc, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, lt, ne, or, sql } from 'drizzle-orm'
 import { addDays, fromZoned, secondsByLocalDay, toZoned } from '../../shared/utils/tz'
 import { getDb, type DbOrTx } from '../database'
 import { plannedBlocks, projects, tasks, user } from '../database/schema'
-import { requireInternalUser, type Actor } from './access/actor'
+import { type Actor, activePeople, requireInternalUser } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
@@ -143,7 +143,7 @@ export async function planningLoad(actor: Actor, f: { from: string, to: string }
   const to = fromZoned(f.to, 0, timezone)
   const db = getDb()
   const people = await db.select({ id: user.id, name: user.name }).from(user)
-    .where(and(inArray(user.role, ['admin', 'member']), eq(user.kind, 'person'), sql`coalesce(${user.banned}, false) = false`)).orderBy(asc(user.name))
+    .where(and(activePeople())).orderBy(asc(user.name))
   const blocks = await db.select({ userId: plannedBlocks.userId, startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt }).from(plannedBlocks)
     .where(and(blockVisible(actor), lt(plannedBlocks.startsAt, to), gt(plannedBlocks.endsAt, from)))
   return {

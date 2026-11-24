@@ -48,6 +48,13 @@ const VIEWS: View[] = [
   { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
   { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
   { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Edita' },
+  // v0.19.0 capacity: the view (admin and member) and one person's week in detail.
+  { name: 'capacity', role: 'admin', path: '/planning?view=capacity' },
+  { name: 'capacity-member', role: 'member', path: '/planning?view=capacity' },
+  { name: 'capacity-week', role: 'admin', path: '/planning?view=capacity', act: async (page) => {
+    await page.getByRole('button', { name: /^Mia E2E, Setmana del / }).nth(1).click()
+    await page.getByRole('heading', { name: /^Mia E2E · Setmana del / }).waitFor()
+  } },
   { name: 'month-close', role: 'admin', path: '/finance?tab=close' },
   { name: 'month-close-draft', role: 'admin', path: '/finance?tab=close', act: async (page) => {
     await page.getByRole('button', { name: 'Revisa: Beta Serveis · Sense societat · EUR' }).click()

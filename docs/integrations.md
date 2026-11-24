@@ -75,6 +75,15 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
   Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
   `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes
   regles. El camp es diu `preview` i no `dryRun` perquè el `dryRun` de MCP és el de l'eina, que no crida l'API.
+- **Previsió de capacitat (v0.19.0):** grup per defecte `Planning`.
+  - `getCapacity` (`GET /capacity?weeks=4..8&from=`): per persona i setmana, `availableSeconds` (nul = desconeguda),
+    `committedSeconds` (`blockSeconds` + `estimateSeconds`), `state` i `overSeconds`; per persona, `noDue` i
+    `noEstimate`. `getCapacityWeek` (`GET /capacity/{userId}?week=`): els dies, amb festiu, absència, blocs i estimacions
+    per tasca (sense nom el que no es veu). Un agent ho pot fer servir per proposar a qui assignar feina.
+  - Jornades (`listWorkSchedules`, `setWorkSchedule`, `deleteWorkSchedule` a `/work-schedules`, `userId` opcional),
+    festius (`/holidays`, `importHolidays` amb `{ csv }`) i absències (`/absences`, amb `Idempotency-Key`). Substituir
+    la jornada d'una data demana la `version` de la seva fila.
+  - Errors nous: `invalid_schedule`, `holiday_exists`, `invalid_csv`.
 - **Bosses d'hores (v0.18.0):** grup per defecte `Economics`.
   - `setBilling` (`PATCH /projects/{id}/billing`) admet `contractType: 'hour_bank'` (valor nou de l'enum, additiu); una
     bossa fa servir `incrementMinutes` per gastar hores i els preus per hora per a les de més.
