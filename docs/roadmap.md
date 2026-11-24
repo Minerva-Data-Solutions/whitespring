@@ -27,15 +27,14 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.16.0 | 2026-11-23 | Canviar l'àrea d'un projecte des de la fitxa amb «Mou a una altra àrea…», amb un resum del servidor abans de confirmar; el mateix per API i agents, auditat |
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
+| v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-**v0.19.0 Previsió de capacitat** (planificada): jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana ([spec](../product/specs/capacity.md)).
-
-Després, del backlog: plantilles de
-projecte i salut dels projectes ([product/backlog.md](../product/backlog.md)).
+Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: plantilles de projecte i salut dels
+projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari
 

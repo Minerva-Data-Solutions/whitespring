@@ -42,7 +42,7 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 9. **Previsió de capacitat:** per persona i per a 4–8 setmanes, hores disponibles (jornada, vacances, festius) contra
    les compromeses (blocs i estimació pendent de les tasques assignades), amb avisos de sobrecàrrega. No és control
    de presència.
-   → En marxa: [mapa `capacity`](plans/capacity/map.md) (2026-11-23).
+   → Fet a la v0.19.0 ([mapa `capacity`](plans/capacity/map.md), publicada 2026-11-24): jornada, festius, absències i vista «Capacitat»; no és control de presència.
 10. **Plantilles de projecte:** desar un projecte com a plantilla (tasques, estimacions, fites amb dates relatives,
     pressupost) i crear-ne de nous des d'aquí o en guanyar un plantejat del pipeline.
 11. **Salut dels projectes:** una vista de cartera amb els projectes en risc i el motiu (pressupost cremat per davant

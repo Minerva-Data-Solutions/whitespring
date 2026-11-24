@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.19.0 — previsió de capacitat (sense publicar)
+## v0.19.0 — previsió de capacitat (publicada 2026-11-24)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
