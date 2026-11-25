@@ -7,7 +7,9 @@ import type { Actor } from '../services/access/actor'
 import { PROMPTS, promptMessages } from './prompts'
 import { randomUUID } from 'node:crypto'
 import { inputSchemaFor, splitArgs, toolsFor, toRequest, type Tool } from './tools'
-import { holdDestructive, needsConfirm, proposeForPerson, WAITING, type RouteRunner } from '../services/assistant/hold'
+import { holdDestructive, loadToolsetInThread, needsConfirm, proposeForPerson, WAITING, type RouteRunner } from '../services/assistant/hold'
+import { LOAD_TOOLSET, LOADABLE } from '../assistant/tools'
+import { z } from 'zod'
 
 export type LocalFetch = (path: string, init: { method: string, headers: Record<string, string>, body?: string }) => Promise<Response>
 export interface McpContext { actor: Actor, token: string, toolsets: Set<string>, fetch: LocalFetch }
@@ -85,6 +87,16 @@ export function buildServer(ctx: McpContext) {
       inputSchema: inputSchemaFor(t.contract) as never,
       annotations: { readOnlyHint: t.readOnly, destructiveHint: t.contract.method === 'delete', idempotentHint: t.readOnly || t.contract.method === 'put' || !!t.contract.idempotencyKey, openWorldHint: false },
     }, (async (args: Record<string, unknown>) => call(ctx, t, args ?? {})) as never)
+  }
+  // The in-app assistant through Codex loads more tool groups for its thread, like the tool loop (agent-chat 09).
+  const assistant = ctx.actor.assistant
+  if (assistant) {
+    server.registerTool(LOAD_TOOLSET, {
+      title: 'Load a group of Whitespring tools for this thread',
+      description: `Load a whole group of tools for the rest of this thread (at most 3); they are offered from the person's next message. Groups: ${LOADABLE.join(', ')}.`,
+      inputSchema: { name: z.string().max(40) } as never,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, (async (args: { name?: string }) => { const r = await loadToolsetInThread(assistant.threadId, String(args?.name ?? '')); return { content: text(r), structuredContent: r } }) as never)
   }
   // One prompt per curated tool, when the Assist tools are offered (agents-actius 04).
   if (ctx.toolsets.has('Assist')) {

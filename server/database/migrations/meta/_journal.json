@@ -295,6 +295,13 @@
       "when": 1795643414634,
       "tag": "0041_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795645381197,
+      "tag": "0042_assistant_turns",
+      "breakpoints": true
     }
   ]
 }

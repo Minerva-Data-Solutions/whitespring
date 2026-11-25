@@ -1,8 +1,8 @@
 // Assistant threads (agent-chat 06): private to their owner — anyone else, admins included, gets 404; never in lists,
 // counts or exports. Deleting is real (messages and pending actions go too); the audit keeps actions without text.
-import { and, asc, desc, eq, ilike, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { assistantActions, assistantMessages, assistantSettings, assistantThreads, projects, tasks } from '../../database/schema'
+import { assistantActions, assistantMessages, assistantSettings, assistantThreads, clientAccounts, clientContacts, milestones, plannedBlocks, projects, proposals, quickItems, tasks } from '../../database/schema'
 import { ASSISTANT_CONTEXT_TYPES, type AssistantVia } from '../../database/schema/assistant'
 import { requireInternal, type Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -97,6 +97,45 @@ export const actionView = (a: typeof assistantActions.$inferSelect) => ({
   result: a.result ?? null, decidedAt: a.decidedAt?.toISOString() ?? null, expiresAt: a.expiresAt.toISOString(),
 })
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Names for the ids a card points at, so the person knows what they confirm («Web Acme», «Disseny · 2 de des.»). Only
+ * what this person can see is named; anything else stays unnamed.
+ */
+async function labelOf(actor: Actor, id: string): Promise<string | null> {
+  const db = getDb()
+  const visibleProject = (pid: string) => requireVisibleProject(actor, pid).then(() => true, () => false)
+  const [p] = await db.select({ name: projects.name }).from(projects).where(eq(projects.id, id))
+  if (p) return (await visibleProject(id)) ? p.name : null
+  const [t] = await db.select({ title: tasks.title }).from(tasks).where(eq(tasks.id, id))
+  if (t) return (await requireVisibleTask(actor, id).then(() => true, () => false)) ? t.title : null
+  const [b] = await db.select({ taskId: plannedBlocks.taskId, startsAt: plannedBlocks.startsAt, title: tasks.title }).from(plannedBlocks).innerJoin(tasks, eq(tasks.id, plannedBlocks.taskId)).where(eq(plannedBlocks.id, id))
+  if (b) return (await requireVisibleTask(actor, b.taskId).then(() => true, () => false)) ? `${b.title} · ${b.startsAt.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null
+  const [m] = await db.select({ title: milestones.title, projectId: milestones.projectId }).from(milestones).where(eq(milestones.id, id))
+  if (m) return (await visibleProject(m.projectId)) ? m.title : null
+  if (actor.role !== 'client') {
+    const [c] = await db.select({ name: clientAccounts.name }).from(clientAccounts).where(eq(clientAccounts.id, id))
+    if (c) return c.name
+    const [k] = await db.select({ name: clientContacts.name }).from(clientContacts).where(eq(clientContacts.id, id))
+    if (k) return k.name
+  }
+  const [q] = await db.select({ title: quickItems.title }).from(quickItems).where(and(eq(quickItems.id, id), eq(quickItems.ownerId, actor.userId)))
+  if (q) return q.title
+  const g = await getGoal(actor, id).catch(() => null)
+  return g?.title ?? null
+}
+
+async function labelsFor(actor: Actor, args: Record<string, unknown>) {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v !== 'string' || !UUID.test(v)) continue
+    const l = await labelOf(actor, v)
+    if (l) out[k] = l
+  }
+  return out
+}
+
 export async function getThread(actor: Actor, id: string) {
   const db = getDb()
   const t = await ownThread(actor, id, db)
@@ -105,7 +144,10 @@ export async function getThread(actor: Actor, id: string) {
     db.select().from(assistantMessages).where(eq(assistantMessages.threadId, id)).orderBy(asc(assistantMessages.seq)),
     db.select().from(assistantActions).where(eq(assistantActions.threadId, id)).orderBy(asc(assistantActions.createdAt)),
   ])
-  return { ...await summary(actor, t), messages: messages.map(messageView), actions: actions.map(actionView) }
+  return {
+    ...await summary(actor, t), messages: messages.map(messageView),
+    actions: await Promise.all(actions.map(async a => ({ ...actionView(a), labels: a.status === 'pending' || a.status === 'executing' ? await labelsFor(actor, a.args) : {} }))),
+  }
 }
 
 export async function updateThread(actor: Actor, id: string, patch: { version: number, title?: string, archived?: boolean }) {
@@ -125,6 +167,7 @@ export async function deleteThread(actor: Actor, id: string) {
   const db = getDb()
   await ownThread(actor, id, db)
   await db.transaction(async (tx) => {
+    await expireProposalsOf(tx, [id])
     await tx.delete(assistantThreads).where(eq(assistantThreads.id, id))
     await audit(tx, actor, 'assistant.thread_delete', 'assistant_thread', id)
   })
@@ -137,9 +180,20 @@ export async function purgeExpiredThreads(now = new Date()) {
   const [s] = await db.select({ days: assistantSettings.retentionDays }).from(assistantSettings).where(eq(assistantSettings.id, 1))
   if (!s?.days) return 0
   const cutoff = new Date(now.getTime() - s.days * 86_400_000)
-  const gone = await db.delete(assistantThreads).where(lt(assistantThreads.lastActivityAt, cutoff)).returning({ id: assistantThreads.id })
+  const gone = await db.transaction(async (tx) => {
+    const old = await tx.select({ id: assistantThreads.id }).from(assistantThreads).where(lt(assistantThreads.lastActivityAt, cutoff))
+    if (!old.length) return []
+    await expireProposalsOf(tx, old.map(t => t.id))
+    return tx.delete(assistantThreads).where(inArray(assistantThreads.id, old.map(t => t.id))).returning({ id: assistantThreads.id })
+  })
   if (gone.length) await audit(db, null, 'assistant.retention_purge', 'assistant_settings', '1', { threads: gone.length })
   return gone.length
+}
+
+/** Proposals still waiting that the assistant made in these threads die with them (nobody can approve them later). */
+async function expireProposalsOf(db: DbOrTx, threadIds: string[]) {
+  await db.update(proposals).set({ status: 'expired', updatedAt: new Date() })
+    .where(and(inArray(proposals.viaAssistantThreadId, threadIds), eq(proposals.status, 'pending')))
 }
 
 /** Deactivating a person archives their threads (inside the caller's transaction). */

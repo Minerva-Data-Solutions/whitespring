@@ -6,9 +6,11 @@ const props = defineProps<{ action: AssistantAction, toolName: string, busy: boo
 defineEmits<{ decide: [how: 'confirm' | 'reject'] }>()
 const { t } = useI18n()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i
-// The readable values of the call: ids and versions say nothing to a person.
-const shown = computed(() => Object.entries(props.action.args).filter(([k, v]) => k !== 'version' && k !== 'idempotencyKey'
-  && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && !UUID.test(v)))).slice(0, 6))
+// What the call touches, by name (the server names what I can see), and its readable values; raw ids and versions say
+// nothing to a person.
+const shown = computed(() => Object.entries(props.action.args).filter(([k]) => k !== 'version' && k !== 'idempotencyKey')
+  .map(([k, v]) => [k, typeof v === 'string' && UUID.test(v) ? props.action.labels?.[k] ?? null : v] as const)
+  .filter(([, v]) => v !== null && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')).slice(0, 6))
 </script>
 
 <template>

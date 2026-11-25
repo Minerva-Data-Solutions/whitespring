@@ -43,12 +43,23 @@ const unitNow = () => (priced(apiVia()) ? 'cost' as const : 'tokens' as const)
 async function totals(month: string, userId?: string) {
   const [r] = await getDb().select({
     turns: sum(assistantUsage.turns), tokens: sql<string | null>`sum(${assistantUsage.tokensIn} + ${assistantUsage.tokensOut})`,
-    cost: sum(assistantUsage.cost), unknown: sql<string>`count(*) filter (where ${assistantUsage.cost} is null and ${assistantUsage.tokensIn} + ${assistantUsage.tokensOut} > 0)`,
+    cost: sum(assistantUsage.cost), unpricedIn: sum(assistantUsage.unpricedTokensIn), unpricedOut: sum(assistantUsage.unpricedTokensOut),
   }).from(assistantUsage).where(and(eq(assistantUsage.month, month), userId ? eq(assistantUsage.userId, userId) : undefined))
-  return { turns: Number(r?.turns ?? 0), tokens: Number(r?.tokens ?? 0), cost: r?.cost ?? null, costComplete: Number(r?.unknown ?? 0) === 0 }
+  const unpricedIn = Number(r?.unpricedIn ?? 0)
+  const unpricedOut = Number(r?.unpricedOut ?? 0)
+  return { turns: Number(r?.turns ?? 0), tokens: Number(r?.tokens ?? 0), cost: r?.cost ?? '0', unpricedIn, unpricedOut, costComplete: unpricedIn + unpricedOut === 0 }
 }
 
-const used = (t: Awaited<ReturnType<typeof totals>>, unit: 'cost' | 'tokens') => (unit === 'cost' ? toMicro(t.cost ?? '0') : BigInt(t.tokens) * MICRO)
+/**
+ * What counts against a limit. Money: the known cost plus the tokens used while no prices were set, valued at today's
+ * prices — a turn without prices is never free. Tokens: every token.
+ */
+function used(t: Awaited<ReturnType<typeof totals>>, unit: 'cost' | 'tokens') {
+  if (unit === 'tokens') return BigInt(t.tokens) * MICRO
+  const api = apiVia()
+  const unpriced = turnCost(t.unpricedIn, t.unpricedOut, { input: api?.priceInput ?? null, output: api?.priceOutput ?? null }) ?? '0'
+  return toMicro(t.cost) + toMicro(unpriced)
+}
 
 /** Before a turn: 429 assistant_limit once the installation's or the person's monthly limit is reached. */
 export async function checkLimits(userId: string, s: Pick<AssistantSettings, 'monthlyLimit' | 'personLimit'>) {
@@ -59,19 +70,22 @@ export async function checkLimits(userId: string, s: Pick<AssistantSettings, 'mo
   if (s.personLimit && used(await totals(month, userId), unit) >= toMicro(s.personLimit)) fail(429, 'assistant_limit', { scope: 'person' })
 }
 
-/** After a turn: add its tokens and cost to the person's month (cost stays null once any turn had no price). */
+/** After a turn: add its tokens to the person's month; without a price they are kept apart as unpriced. */
 export async function recordTurn(db: DbOrTx, userId: string, tokensIn: number, tokensOut: number, cost: string | null) {
   const month = await currentMonth(db)
-  // A turn that used no provider tokens (Codex: the person's own subscription) costs nothing here, which is known.
-  const known = cost ?? (tokensIn + tokensOut === 0 ? '0' : null)
-  await db.insert(assistantUsage).values({ userId, month, turns: 1, tokensIn, tokensOut, cost: known })
+  const known = cost ?? '0'
+  const upIn = cost === null ? tokensIn : 0
+  const upOut = cost === null ? tokensOut : 0
+  await db.insert(assistantUsage).values({ userId, month, turns: 1, tokensIn, tokensOut, cost: known, unpricedTokensIn: upIn, unpricedTokensOut: upOut })
     .onConflictDoUpdate({
       target: [assistantUsage.userId, assistantUsage.month],
       set: {
         turns: sql`${assistantUsage.turns} + 1`,
         tokensIn: sql`${assistantUsage.tokensIn} + ${tokensIn}`,
         tokensOut: sql`${assistantUsage.tokensOut} + ${tokensOut}`,
-        cost: known === null ? sql`null` : sql`${assistantUsage.cost} + ${known}::numeric`,
+        cost: sql`${assistantUsage.cost} + ${known}::numeric`,
+        unpricedTokensIn: sql`${assistantUsage.unpricedTokensIn} + ${upIn}`,
+        unpricedTokensOut: sql`${assistantUsage.unpricedTokensOut} + ${upOut}`,
         updatedAt: new Date(),
       },
     })
@@ -82,7 +96,7 @@ export async function usageStatus(userId: string, s: Pick<AssistantSettings, 'mo
   const month = await currentMonth()
   const unit = unitNow()
   const [all, mine] = await Promise.all([totals(month), totals(month, userId)])
-  const show = (t: typeof all) => (unit === 'cost' ? (t.costComplete ? t.cost && fromMicro(toMicro(t.cost)) : null) : String(t.tokens))
+  const show = (t: typeof all) => (unit === 'cost' ? (t.costComplete ? fromMicro(toMicro(t.cost)) : null) : String(t.tokens))
   return {
     month: month.slice(0, 7), unit, currency: unit === 'cost' ? apiVia()!.currency : null,
     used: show(all), limit: s.monthlyLimit, personUsed: show(mine), personLimit: s.personLimit,
@@ -95,10 +109,12 @@ export async function listUsage(actor: Actor, month?: string) {
   const m = month ? `${month}-01` : await currentMonth()
   const rows = await getDb().select({
     userId: assistantUsage.userId, name: user.name, turns: assistantUsage.turns, tokensIn: assistantUsage.tokensIn,
-    tokensOut: assistantUsage.tokensOut, cost: assistantUsage.cost,
+    tokensOut: assistantUsage.tokensOut, cost: assistantUsage.cost, unpriced: sql<number>`${assistantUsage.unpricedTokensIn} + ${assistantUsage.unpricedTokensOut}`,
   }).from(assistantUsage).innerJoin(user, eq(user.id, assistantUsage.userId)).where(eq(assistantUsage.month, m)).orderBy(user.name)
   const api = apiVia()
-  return { month: m.slice(0, 7), currency: priced(api) ? api!.currency : null, people: rows }
+  // Unknown (some tokens had no price) is shown as unknown, never as the known part alone.
+  const people = rows.map(({ unpriced, ...r }) => ({ ...r, cost: Number(unpriced) > 0 ? null : r.cost }))
+  return { month: m.slice(0, 7), currency: priced(api) ? api!.currency : null, people }
 }
 
 /** Admin CSV of a month's usage (no text): person, turns, tokens in and out, cost (empty = unknown). */

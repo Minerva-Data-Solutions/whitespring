@@ -12,7 +12,8 @@ export type ChatMessage =
   | { role: 'assistant', content: string | null, tool_calls?: ToolCall[] }
   | { role: 'tool', tool_call_id: string, content: string }
 export interface ToolCall { id: string, type: 'function', function: { name: string, arguments: string } }
-export interface ModelReply { text: string, toolCalls: ToolCall[], tokensIn: number, tokensOut: number }
+/** `estimated`: the provider sent no usage, so the tokens are estimated (≈ 4 characters each) — never counted as 0. */
+export interface ModelReply { text: string, toolCalls: ToolCall[], tokensIn: number, tokensOut: number, estimated: boolean }
 
 export class ProviderError extends Error {
   constructor(public code: 'assistant_provider_error' | 'assistant_timeout', public reason: string) { super(code) }
@@ -33,12 +34,13 @@ async function post(via: ApiVia, body: unknown, signal: AbortSignal): Promise<Re
 /** One model call: streams text deltas to `onDelta`, returns the whole reply with the tool calls and token counts. */
 export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelTool[], opts: { signal: AbortSignal, onDelta: (text: string) => void }): Promise<ModelReply> {
   let res: Response
+  const body = {
+    model: via.model, messages, tools, stream: true, stream_options: { include_usage: true },
+    // OpenAI keeps nothing of the conversation when told so (decision 02); other providers do not take the field.
+    ...(via.isOpenAI ? { store: false } : {}),
+  }
   try {
-    res = await post(via, {
-      model: via.model, messages, tools, stream: true, stream_options: { include_usage: true },
-      // OpenAI keeps nothing of the conversation when told so (decision 02); other providers do not take the field.
-      ...(via.isOpenAI ? { store: false } : {}),
-    }, opts.signal)
+    res = await post(via, body, opts.signal)
   }
   catch (err) {
     if (opts.signal.aborted) throw new ProviderError('assistant_timeout', 'timeout')
@@ -48,7 +50,7 @@ export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelToo
     await res.body?.cancel().catch(() => undefined)
     throw new ProviderError('assistant_provider_error', `http_${res.status}`)
   }
-  const reply: ModelReply = { text: '', toolCalls: [], tokensIn: 0, tokensOut: 0 }
+  const reply: ModelReply = { text: '', toolCalls: [], tokensIn: 0, tokensOut: 0, estimated: true }
   const decoder = new TextDecoder()
   let buffer = ''
   const handle = (line: string) => {
@@ -58,9 +60,10 @@ export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelToo
     let chunk: { choices?: { delta?: { content?: string | null, tool_calls?: { index: number, id?: string, function?: { name?: string, arguments?: string } }[] } }[], usage?: { prompt_tokens?: number, completion_tokens?: number } }
     try { chunk = JSON.parse(data) }
     catch { return }
-    if (chunk.usage) {
-      reply.tokensIn = chunk.usage.prompt_tokens ?? 0
-      reply.tokensOut = chunk.usage.completion_tokens ?? 0
+    if (chunk.usage && Number.isInteger(chunk.usage.prompt_tokens) && Number.isInteger(chunk.usage.completion_tokens)) {
+      reply.tokensIn = Math.max(0, chunk.usage.prompt_tokens!)
+      reply.tokensOut = Math.max(0, chunk.usage.completion_tokens!)
+      reply.estimated = false
     }
     const delta = chunk.choices?.[0]?.delta
     if (delta?.content) {
@@ -89,5 +92,9 @@ export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelToo
     throw new ProviderError(opts.signal.aborted ? 'assistant_timeout' : 'assistant_provider_error', opts.signal.aborted ? 'timeout' : 'stream')
   }
   reply.toolCalls = reply.toolCalls.filter(Boolean).map((t, i) => ({ ...t, id: t.id || `call_${i}` }))
+  if (reply.estimated) {
+    reply.tokensIn = Math.ceil(JSON.stringify(body).length / 4)
+    reply.tokensOut = Math.ceil((reply.text.length + JSON.stringify(reply.toolCalls).length) / 4)
+  }
   return reply
 }

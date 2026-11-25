@@ -10,10 +10,10 @@ import { spawn } from 'node:child_process'
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '../../database'
 import { assistantCodexCredentials, assistantMessages, assistantThreads } from '../../database/schema'
-import { assistantTools } from '../../assistant/tools'
+import { assistantTools, LOAD_TOOLSET } from '../../assistant/tools'
 import { actorFromBearer, requirePerson, type Actor } from '../access/actor'
 import { issueTurnToken } from '../access/tokens'
 import { audit } from '../audit'
@@ -183,7 +183,7 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
   let error: string | null = null
   try {
     const asAssistant = await actorFromBearer(`Bearer ${turn.token}`)
-    const tools = assistantTools(asAssistant, thread.toolsets).map(t => t.name)
+    const tools = [...assistantTools(asAssistant, thread.toolsets).map(t => t.name), LOAD_TOOLSET]
     await writeFile(join(home, 'config.toml'), codexConfig({ tools, instructions: await systemPrompt(actor, ctx) }), { mode: 0o600 })
     if (cred!.kind === 'device') await writeFile(join(home, 'auth.json'), secret, { mode: 0o600 })
     const rows = await db.select({ role: assistantMessages.role, content: assistantMessages.content }).from(assistantMessages)
@@ -237,22 +237,26 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
     if (timedOut) error = 'assistant_timeout'
     else if (failure || code !== 0) error = failure === 'spawn' ? 'assistant_unavailable' : classify(`${failure ?? ''} ${stderr}`)
     if (text) await opts.append({ role: 'assistant', content: text })
-    // The CLI may have renewed the login: keep the new one (encrypted).
-    if (cred!.kind === 'device') {
-      const now = await readFile(join(home, 'auth.json'), 'utf8').catch(() => null)
-      if (now && now !== secret) await storeCredential(actor.userId, 'device', now)
-    }
-    await db.update(assistantCodexCredentials).set({ lastErrorCode: error === 'assistant_codex_reauth' || error === 'assistant_codex_quota' ? error : null, updatedAt: new Date() })
-      .where(eq(assistantCodexCredentials.userId, actor.userId))
+    // The CLI may have renewed the login: keep the new one (encrypted) — only on the same connection. If the person
+    // disconnected or connected again meanwhile, the old login is never written back.
+    const sameConnection = and(eq(assistantCodexCredentials.userId, actor.userId), eq(assistantCodexCredentials.secret, cred!.secret))
+    const renewed = cred!.kind === 'device' ? await readFile(join(home, 'auth.json'), 'utf8').catch(() => null) : null
+    await db.update(assistantCodexCredentials).set({
+      ...(renewed && renewed !== secret ? { secret: encryptSecret(renewed, 'assistant').value } : {}),
+      lastErrorCode: error === 'assistant_codex_reauth' || error === 'assistant_codex_quota' ? error : null, updatedAt: new Date(),
+    }).where(sameConnection)
     // Codes only: never the prompt, Codex's output or the token.
     if (error) console.error('[assistant] codex turn failed', error)
   }
   finally {
-    await turn.revoke()
-    await rm(home, { recursive: true, force: true })
-    // The person's own subscription: a turn, no cost here.
-    await recordTurn(db, actor.userId, 0, 0, null)
-    await db.update(assistantThreads).set({ lastActivityAt: new Date() }).where(eq(assistantThreads.id, thread.id))
+    // The login in clear goes first, whatever else fails afterwards.
+    try { await rm(home, { recursive: true, force: true }) }
+    finally {
+      await turn.revoke()
+      // The person's own subscription: a turn, no cost here.
+      await recordTurn(db, actor.userId, 0, 0, null)
+      await db.update(assistantThreads).set({ lastActivityAt: new Date() }).where(eq(assistantThreads.id, thread.id))
+    }
   }
   if (error) opts.emit({ event: 'error', data: { code: error } })
   return { thread: await getThread(actor, thread.id), usage: { tokensIn: 0, tokensOut: 0, cost: null }, error }

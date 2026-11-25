@@ -617,3 +617,72 @@ describe('OR-5 Codex with the person\'s own ChatGPT', () => {
     expect((await getThread(mia, t.id)).actions).toEqual([expect.objectContaining({ id: a.id, status: 'pending', kind: 'destructive' })])
   })
 })
+
+// ---- nasty judge, pass 1
+describe('judge pass 1', () => {
+  it('one turn per thread at a time; only the idempotency index counts as «already sent»', async () => {
+    const { model, admin } = await ready([{ text: 'hola' }])
+    closers.push(model.close)
+    const t = await createThread(admin, {})
+    await getDb().update(assistantThreads).set({ turnUntil: new Date(Date.now() + 60_000) }).where(eq(assistantThreads.id, t.id))
+    await expectFail(runTurn(admin, t.id, { text: 'hola' }, { runner: serviceRunner }), 409, 'assistant_busy')
+    await getDb().update(assistantThreads).set({ turnUntil: new Date(Date.now() - 1000) }).where(eq(assistantThreads.id, t.id)) // a stale claim expires
+    expect((await runTurn(admin, t.id, { text: 'hola' }, { runner: serviceRunner })).error).toBeNull()
+    const [row] = await getDb().select().from(assistantThreads).where(eq(assistantThreads.id, t.id))
+    expect(row!.turnUntil).toBeNull()
+  })
+
+  it('confirm and reject are atomic: once one has taken the card, the other gets 409', async () => {
+    const mia = await makeUser('member', 'Mia')
+    const t = await createThread(mia, {})
+    const a = await holdDestructive({ threadId: t.id, messageId: null, toolCallId: 'c' }, 'deleteBlock', { id: 'x' })
+    await getDb().update(assistantActions).set({ status: 'executing' }).where(eq(assistantActions.id, a.id))
+    await expectFail(rejectAction(mia, a.id), 409, 'not_pending')
+  })
+
+  it('tokens used without prices still count once prices are set; a reply without usage is estimated, never free', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const mia = await makeUser('member', 'Mia')
+    process.env.AI_API_KEY = 'k'
+    await recordTurn(getDb(), mia.userId, 1_000_000, 0, null) // before prices
+    process.env.AI_PRICE_INPUT = '3'; process.env.AI_PRICE_OUTPUT = '3'
+    const s = await getAssistantSettings(admin)
+    const on = await updateAssistantSettings(admin, { version: s.version, enabled: true, acceptNotice: true, personLimit: '2' })
+    await expectFail(checkLimits(mia.userId, on), 429, 'assistant_limit') // 1M unpriced tokens × 3 = 3 ≥ 2
+    expect((await listUsage(admin)).people[0]!.cost).toBeNull() // still unknown, never the known part alone
+    delete process.env.AI_PRICE_INPUT; delete process.env.AI_PRICE_OUTPUT
+    const env = await ready([{ text: 'sense ús', noUsage: true }])
+    closers.push(env.model.close)
+    const t = await createThread(env.admin, {})
+    const r = await runTurn(env.admin, t.id, { text: 'hola' }, { runner: serviceRunner })
+    expect(r.usage!.tokensIn).toBeGreaterThan(10)
+    expect(r.usage!.tokensOut).toBeGreaterThan(0)
+  })
+
+  it('the proposal carries nothing of the private thread; deleting the thread expires its pending proposals', async () => {
+    const script = [{ tools: [{ name: 'addDirectCost', args: { id: 'P', description: 'Llicències', amount: '300.00', currency: 'EUR', incurredOn: '2026-11-25' } as Record<string, unknown> }] }, { text: 'Pendent.' }]
+    const { model, admin, area } = await ready(script)
+    closers.push(model.close)
+    const p = await createProject(admin, { areaId: area.id, name: 'X' })
+    script[0]!.tools![0]!.args.id = p.id
+    const t = await createThread(admin, { title: 'Secret: renegociar amb Acme' })
+    const r = await runTurn(admin, t.id, { text: 'apunta la despesa secreta' }, { runner: serviceRunner })
+    const proposal = await getProposal(admin, r.thread.actions[0]!.proposalId!)
+    expect(JSON.stringify(proposal)).not.toMatch(/Secret|secreta/)
+    await deleteThread(admin, t.id)
+    expect((await getProposal(admin, proposal.id)).status).toBe('expired')
+  })
+
+  it('a card names what it points at, only when the person can see it', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const mia = await makeUser('member', 'Mia')
+    const area = await createArea(admin, { name: 'Ops' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web secreta' })
+    const tA = await createThread(admin, {})
+    const tM = await createThread(mia, {})
+    await holdDestructive({ threadId: tA.id, messageId: null, toolCallId: 'a' }, 'updateProject', { id: p.id, version: 1, status: 'archived' })
+    await holdDestructive({ threadId: tM.id, messageId: null, toolCallId: 'm' }, 'updateProject', { id: p.id, version: 1, status: 'archived' })
+    expect((await getThread(admin, tA.id)).actions[0]!.labels).toEqual({ id: 'Web secreta' })
+    expect((await getThread(mia, tM.id)).actions[0]!.labels).toEqual({})
+  })
+})

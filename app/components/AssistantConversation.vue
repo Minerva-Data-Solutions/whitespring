@@ -30,13 +30,23 @@ async function loadStatus() {
   try { status.value = await $fetch<AssistantStatus>('/api/v1/assistant') }
   catch (e) { console.error('[assistant] status failed', errorCode(e)); status.value = null }
 }
-async function loadThread(id: string | null) {
+// Which thread is on screen: a load or a turn that finishes after the person moved to another one changes nothing.
+let shown = 0
+async function loadThread(id: string | null, at = shown) {
   if (!id) { thread.value = null; return }
-  try { thread.value = await $fetch<AssistantThread>(`/api/v1/assistant/threads/${id}` as string) }
-  catch (e) { toasts.error(errorMessage(e)); thread.value = null }
+  try {
+    const t = await $fetch<AssistantThread>(`/api/v1/assistant/threads/${id}` as string)
+    if (at === shown) thread.value = t
+  }
+  catch (e) { if (at === shown) { toasts.error(errorMessage(e)); thread.value = null } }
   await scrollDown()
 }
-watch(() => props.threadId, (id) => { if (id !== thread.value?.id) void loadThread(id) })
+watch(() => props.threadId, (id) => {
+  if (id === thread.value?.id) return
+  shown++
+  thread.value = null
+  void loadThread(id)
+})
 watch(() => props.context, () => { contextOff.value = false })
 onMounted(async () => { await Promise.all([loadStatus(), loadThread(props.threadId)]); await nextTick(); if (props.compact) box.value?.focus() })
 /** Focus the box to write in; false when there is none (notice, off). */
@@ -77,13 +87,13 @@ async function send() {
   text.value = ''
   announce.value = t('assistant.thinking')
   await scrollDown()
+  const at = shown
   try {
     let id = props.threadId ?? thread.value?.id ?? null
     if (!id) {
       const created = await $fetch<AssistantThread>('/api/v1/assistant/threads', { method: 'POST', body: { via: via.value?.via ?? 'api', context: shownContext.value ? { type: shownContext.value.type, id: shownContext.value.id } : null } })
       id = created.id
-      thread.value = created
-      emit('thread', id)
+      if (at === shown) { thread.value = created; emit('thread', id) }
     }
     const context = shownContext.value ? { type: shownContext.value.type, id: shownContext.value.id } : null
     await streamAssistant(id, { text: message, context }, crypto.randomUUID(), (event, data) => {
@@ -92,7 +102,8 @@ async function send() {
       else if (event === 'error') turnError.value = data.code
       else if (event === 'done' && data.error) turnError.value = data.error
     })
-    await loadThread(id)
+    await loadThread(id, at)
+    if (at !== shown) return
     announce.value = turnError.value ? errorText(turnError.value) : t('assistant.answered')
     emit('changed')
   }
@@ -122,10 +133,10 @@ async function decide(a: AssistantAction, how: 'confirm' | 'reject') {
   try {
     await $fetch(`/api/v1/assistant/actions/${a.id}/${how}` as string, { method: 'POST' })
     toasts.success(t(how === 'confirm' ? 'assistant.confirmed' : 'assistant.rejected'))
-    await loadThread(thread.value!.id)
+    if (thread.value) await loadThread(thread.value.id)
     emit('changed')
   }
-  catch (e) { toasts.error(errorMessage(e)); await loadThread(thread.value!.id) }
+  catch (e) { toasts.error(errorMessage(e)); if (thread.value) await loadThread(thread.value.id) }
   finally { deciding.value = null }
 }
 

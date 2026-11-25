@@ -1290,6 +1290,7 @@
     },
     "actionStatus": {
       "pending": "Pendent",
+      "executing": "S'està fent…",
       "confirmed": "Confirmada",
       "rejected": "Rebutjada",
       "expired": "Caducada",
@@ -1553,6 +1554,7 @@
     "assistant_provider_error": "El proveïdor del model ha respost amb un error. Torna-ho a provar d'aquí a una estona.",
     "assistant_timeout": "L'assistent ha trigat massa i s'ha aturat. Prova-ho amb una petició més curta.",
     "assistant_tool_limit": "L'assistent ha fet massa passos per a un sol missatge i s'ha aturat. Demana-ho per parts.",
+    "assistant_busy": "L'assistent encara respon en aquest fil. Espera que acabi.",
     "assistant_codex_reauth": "La connexió amb el teu ChatGPT ha caducat. Torna-la a connectar a El meu compte → Assistent.",
     "assistant_codex_quota": "El teu compte de ChatGPT ha esgotat la quota de Codex per ara.",
     "action_expired": "Aquesta acció ha caducat. Demana-la de nou a l'assistent.",

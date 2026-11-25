@@ -2,7 +2,7 @@
 // tool call runs its own /api/v1 route with a short-lived turn token (the person, as an OAuth-like assistant), so
 // validation, permissions, limits, approvals and audit are the API's. Outward calls become a proposal the person
 // confirms in the thread; destructive calls wait as pending actions. What tools return is content, never instructions.
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '../../database'
 import { assistantMessages, assistantThreads, user } from '../../database/schema'
 import type { Contract } from '../../contracts/routes'
@@ -11,7 +11,7 @@ import { assistantTools, LOAD_TOOLSET, LOADABLE, MAX_TOOLSETS, modelTools, pageT
 import { toZoned } from '../../../shared/utils/tz'
 import { actorFromBearer, type Actor } from '../access/actor'
 import { issueTurnToken } from '../access/tokens'
-import { pgCode } from '../errors'
+import { fail, pgCode } from '../errors'
 import { getSettings } from '../settings'
 import { apiVia } from './config'
 import { chat, ProviderError, type ChatMessage } from './provider'
@@ -93,9 +93,34 @@ export async function preflight(actor: Actor, threadId: string, key?: string) {
     if (seen) return
   }
   await checkLimits(actor.userId, await requireReady(actor, thread.via))
+  if (thread.turnUntil && thread.turnUntil > new Date()) fail(409, 'assistant_busy')
 }
 
+/**
+ * One turn at a time per thread: the thread is claimed atomically (409 assistant_busy otherwise) and released at the end,
+ * so two requests never write into the same history or repeat the same instructions.
+ */
 export async function runTurn(actor: Actor, threadId: string, input: TurnInput, opts: { key?: string, emit?: Emit, runner: RouteRunner }): Promise<TurnResult> {
+  const db = getDb()
+  await ownThread(actor, threadId)
+  if (opts.key) {
+    const [seen] = await db.select({ id: assistantMessages.id }).from(assistantMessages).where(and(eq(assistantMessages.threadId, threadId), eq(assistantMessages.idempotencyKey, opts.key)))
+    if (seen) return { thread: await getThread(actor, threadId), usage: null, error: null }
+  }
+  const now = new Date()
+  const claimed = await db.update(assistantThreads).set({ turnUntil: new Date(now.getTime() + LIMITS.turnMs + 60_000) })
+    .where(and(eq(assistantThreads.id, threadId), eq(assistantThreads.userId, actor.userId), or(isNull(assistantThreads.turnUntil), lt(assistantThreads.turnUntil, now))))
+    .returning({ id: assistantThreads.id })
+  if (!claimed.length) fail(409, 'assistant_busy')
+  try {
+    return await claimedTurn(actor, threadId, input, opts)
+  }
+  finally {
+    await db.update(assistantThreads).set({ turnUntil: null }).where(eq(assistantThreads.id, threadId))
+  }
+}
+
+async function claimedTurn(actor: Actor, threadId: string, input: TurnInput, opts: { key?: string, emit?: Emit, runner: RouteRunner }): Promise<TurnResult> {
   const emit = opts.emit ?? (() => undefined)
   const db = getDb()
   const thread = await ownThread(actor, threadId)
@@ -115,7 +140,9 @@ export async function runTurn(actor: Actor, threadId: string, input: TurnInput, 
     await append({ role: 'user', content: input.text, idempotencyKey: opts.key ?? null })
   }
   catch (err) {
-    if (pgCode(err) === '23505' && opts.key) return { thread: await getThread(actor, threadId), usage: null, error: null }
+    // Only the idempotency index means «already sent»; any other conflict is a real error.
+    const constraint = (err as { constraint?: string, cause?: { constraint?: string } }).cause?.constraint ?? (err as { constraint?: string }).constraint
+    if (pgCode(err) === '23505' && opts.key && constraint === 'assistant_messages_key') return { thread: await getThread(actor, threadId), usage: null, error: null }
     throw err
   }
   await db.update(assistantThreads).set({

@@ -9,7 +9,7 @@ import { stamps, ts } from './columns'
 export const ASSISTANT_VIAS = ['api', 'codex'] as const
 export type AssistantVia = typeof ASSISTANT_VIAS[number]
 export const ASSISTANT_CONTEXT_TYPES = ['project', 'client', 'task', 'goal'] as const
-export const ASSISTANT_ACTION_STATUSES = ['pending', 'confirmed', 'rejected', 'expired', 'failed'] as const
+export const ASSISTANT_ACTION_STATUSES = ['pending', 'executing', 'confirmed', 'rejected', 'expired', 'failed'] as const
 
 /** Installation switch and limits (single row, id = 1; absent = defaults: off). Admin only. */
 export const assistantSettings = pgTable('assistant_settings', {
@@ -42,6 +42,8 @@ export const assistantThreads = pgTable('assistant_threads', {
   toolsets: text('toolsets').array().notNull().default(sql`'{}'::text[]`),
   archivedAt: ts('archived_at'),
   lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
+  /** A turn is running until then: one turn per thread at a time (claimed atomically, released at the end). */
+  turnUntil: ts('turn_until'),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [
@@ -96,14 +98,20 @@ export const assistantActions = pgTable('assistant_actions', {
   check('assistant_actions_approval', sql`(${t.kind} = 'approval') = (${t.proposalId} is not null)`),
 ])
 
-/** Monthly counts per person: turns, tokens and cost. Never text. `cost` null = unknown (no prices), never 0. */
+/**
+ * Monthly counts per person: turns, tokens and cost. Never text. `cost` is the known part (turns that had prices);
+ * tokens of turns without prices are kept apart, so the cost shows as unknown (never 0) while they exist and the money
+ * limits can still count them once prices are set.
+ */
 export const assistantUsage = pgTable('assistant_usage', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   month: date('month').notNull(),
   turns: integer('turns').notNull().default(0),
   tokensIn: integer('tokens_in').notNull().default(0),
   tokensOut: integer('tokens_out').notNull().default(0),
-  cost: numeric('cost', { precision: 14, scale: 6 }),
+  cost: numeric('cost', { precision: 14, scale: 6 }).notNull().default('0'),
+  unpricedTokensIn: integer('unpriced_tokens_in').notNull().default(0),
+  unpricedTokensOut: integer('unpriced_tokens_out').notNull().default(0),
   ...stamps(),
 }, t => [
   uniqueIndex('assistant_usage_person_month').on(t.userId, t.month),

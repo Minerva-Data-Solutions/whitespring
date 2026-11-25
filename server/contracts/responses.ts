@@ -650,9 +650,10 @@ export const AssistantMessage = z.object({
 export const AssistantAction = z.object({
   id, messageId: n(id), toolCallId: z.string(), operation: z.string(), args: z.record(z.string(), z.unknown()).meta({ description: 'The tool call the model made (operation input)' }),
   kind: z.enum(['destructive', 'approval']), proposalId: n(id),
-  status: z.enum(['pending', 'confirmed', 'rejected', 'expired', 'failed']),
+  status: z.enum(['pending', 'executing', 'confirmed', 'rejected', 'expired', 'failed']).meta({ description: 'executing: confirmed, running now' }),
   result: z.unknown().meta({ description: 'The route answer once confirmed, or { code } when it failed' }),
   decidedAt: n(dt), expiresAt: dt,
+  labels: z.record(z.string(), z.string()).optional().meta({ description: 'Names of the things the call points at (argument → name), only what I can see; on pending cards' }),
 }).meta({ id: 'AssistantAction' })
 export const AssistantThread = z.object({
   id, title: z.string(), via: AssistantViaName, context: n(AssistantContext.extend({ label: z.string() })),

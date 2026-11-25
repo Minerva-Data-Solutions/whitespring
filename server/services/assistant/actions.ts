@@ -51,8 +51,16 @@ async function settle(a: ActionRow, status: ActionRow['status'], result: unknown
 
 const contractOf = (name: string) => (routes as Record<string, Contract>)[name]
 
+/** Take the decision atomically: only one confirm or reject wins (the other gets 409 not_pending). */
+async function claim(a: ActionRow, to: 'executing' | 'rejected') {
+  const won = await getDb().update(assistantActions).set({ status: to, ...(to === 'rejected' ? { decidedAt: new Date() } : {}) })
+    .where(and(eq(assistantActions.id, a.id), eq(assistantActions.status, 'pending'))).returning({ id: assistantActions.id })
+  if (!won.length) fail(409, 'not_pending')
+}
+
 export async function confirmAction(actor: Actor, id: string, exec: Executor) {
   const a = await pendingAction(actor, id)
+  await claim(a, 'executing')
   if (a.kind === 'approval') {
     const [p] = await getDb().select({ version: proposals.version }).from(proposals).where(eq(proposals.id, a.proposalId!))
     if (!p) notFound()
@@ -73,6 +81,7 @@ export async function confirmAction(actor: Actor, id: string, exec: Executor) {
 
 export async function rejectAction(actor: Actor, id: string) {
   const a = await pendingAction(actor, id)
+  await claim(a, 'rejected')
   if (a.kind === 'approval') {
     const [p] = await getDb().select({ version: proposals.version, status: proposals.status }).from(proposals).where(eq(proposals.id, a.proposalId!))
     if (p?.status === 'pending') await rejectProposal(actor, a.proposalId!, { version: p.version, comment: 'Rebutjada al fil de l\'assistent.' })

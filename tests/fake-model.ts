@@ -9,6 +9,8 @@ export interface Scripted {
   usage?: { input: number, output: number }
   status?: number
   delayMs?: number
+  /** Send no usage chunk (some compatible providers do not). */
+  noUsage?: boolean
 }
 export interface SeenRequest { headers: IncomingMessage['headers'], body: { model: string, messages: { role: string, content: string | null, tool_calls?: unknown[], tool_call_id?: string }[], tools: { function: { name: string } }[], store?: boolean, stream: boolean } }
 
@@ -39,7 +41,7 @@ export async function fakeModel(script: Scripted[]) {
         send({ choices: [{ index: 0, delta: { tool_calls: [{ index: i, function: { arguments: args.slice(5) } }] } }] })
       }
       send({ choices: [{ index: 0, delta: {}, finish_reason: step.tools?.length ? 'tool_calls' : 'stop' }] })
-      send({ choices: [], usage: { prompt_tokens: step.usage?.input ?? 100, completion_tokens: step.usage?.output ?? 20 } })
+      if (!step.noUsage) send({ choices: [], usage: { prompt_tokens: step.usage?.input ?? 100, completion_tokens: step.usage?.output ?? 20 } })
       res.end('data: [DONE]\n\n')
     })
   })
