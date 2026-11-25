@@ -459,8 +459,9 @@ export const routes = {
   // ---- areas
   listAreas: op({ method: 'get', path: '/areas', tag: 'Areas', auth: 'any', summary: 'Areas the actor may see (admin: names and members of business areas)', response: z.array(R.AreaListItem)}),
   createArea: op({ method: 'post', path: '/areas', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Create a business area', body: z.object({ name: text(), visibility: z.enum(['members', 'all_internal']).default('members') }), response: R.Area}),
-  updateArea: op({ confirm: 'destructive', confirmIf: (b: { archived?: boolean }) => b?.archived === true, method: 'patch', path: '/areas/{id}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Rename, change visibility or (un)archive an area', params: P.id, body: z.object({ name: text(), visibility: z.enum(['members', 'all_internal']), archived: z.boolean() }).partial(), response: R.Area}),
-  addAreaMember: op({ method: 'put', path: '/areas/{id}/members/{userId}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Add a person or agent to a business area (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
+  // Archiving, or changing who sees it (widening access), waits for the person when the assistant asks.
+  updateArea: op({ confirm: 'destructive', confirmIf: (b: { archived?: boolean, visibility?: unknown }) => b?.archived === true || b?.visibility !== undefined, method: 'patch', path: '/areas/{id}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Rename, change visibility or (un)archive an area', params: P.id, body: z.object({ name: text(), visibility: z.enum(['members', 'all_internal']), archived: z.boolean() }).partial(), response: R.Area}),
+  addAreaMember: op({ confirm: 'destructive', method: 'put', path: '/areas/{id}/members/{userId}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Add a person or agent to a business area (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
   removeAreaMember: op({ confirm: 'destructive', method: 'delete', path: '/areas/{id}/members/{userId}', tag: 'Areas', auth: 'any', adminOnly: true, summary: 'Remove a member from a business area', params: P.areaMember, response: Ok }),
 
   // ---- clients
@@ -491,7 +492,7 @@ export const routes = {
   }), response: z.object({ id, revision: z.number().int(), effectiveDate: z.string() }), errors: ['stale', 'finance_forbidden', 'reason_required'] }),
   projectSummary: op({ method: 'get', path: '/projects/{id}/summary', tag: 'Projects', auth: 'any', summary: 'Hours vs budget: closed, running, consumption, deviation, forecast (unknown ≠ 0)', params: P.id, response: R.HoursSummary}),
   addProjectRef: op({ method: 'post', path: '/projects/{id}/external-refs', tag: 'Projects', auth: 'any', summary: 'Link a project to an external tool (URL only)', params: P.id, body: ExternalRefBody, response: R.ExternalRef, errors: ['invalid_url'] }),
-  addProjectMember: op({ method: 'put', path: '/projects/{id}/members/{userId}', tag: 'Projects', auth: 'any', summary: 'Add a person or agent to a project (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
+  addProjectMember: op({ confirm: 'destructive', method: 'put', path: '/projects/{id}/members/{userId}', tag: 'Projects', auth: 'any', summary: 'Add a person or agent to a project (audited)', params: P.areaMember, response: Ok, errors: ['invalid_user', 'personal_area_private'] }),
   removeProjectMember: op({ confirm: 'destructive', method: 'delete', path: '/projects/{id}/members/{userId}', tag: 'Projects', auth: 'any', summary: 'Remove a project member', params: P.areaMember, response: Ok }),
   createMilestone: op({ method: 'post', path: '/projects/{id}/milestones', tag: 'Projects', auth: 'any', summary: 'Add a milestone', params: P.id, body: MilestoneBody, response: R.Milestone}),
   updateMilestone: op({ method: 'put', path: '/projects/{id}/milestones/{mid}', tag: 'Projects', auth: 'any', summary: 'Replace a milestone', params: P.milestone, body: MilestoneBody, response: R.Milestone}),

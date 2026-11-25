@@ -43,7 +43,7 @@ function onVisible() {
       <button class="btn btn-sm gap-1.5 shrink-0" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>
     </div>
     <div v-else class="flex items-center gap-3 min-w-0 text-sm">
-      <span class="font-bold truncate">{{ t('timer.idle') }}</span>
+      <span class="font-bold truncate min-w-12">{{ t('timer.idle') }}</span>
       <button v-if="last?.projectId" class="btn btn-sm gap-1.5 truncate max-w-[60vw]" @click="timer.start(last.taskId)">
         <AppIcon name="play" :size="14" /><span class="truncate">{{ t('timer.resume') }}: {{ last.taskTitle }}</span>
       </button>

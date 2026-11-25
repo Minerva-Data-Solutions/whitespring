@@ -380,7 +380,7 @@ import { createTask } from '../server/services/tasks'
 describe('OR-3 confirmations', () => {
   it('the routes the assistant must have confirmed form a closed list', () => {
     const marked = Object.entries(routes).filter(([, c]) => (c as { confirm?: string }).confirm === 'destructive').map(([n]) => n).sort()
-    expect(marked).toEqual(['archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteMilestone', 'deleteQuickItem', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'unlinkDocumentTask', 'unlinkRequestTask', 'updateArea', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
+    expect(marked).toEqual(['addAreaMember', 'addProjectMember', 'archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteMilestone', 'deleteQuickItem', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'unlinkDocumentTask', 'unlinkRequestTask', 'updateArea', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
     expect(routes.updateTask.confirmIf!({ status: 'cancelled' })).toBe(true)
     expect(routes.updateTask.confirmIf!({ title: 'x' })).toBe(false)
   })
@@ -748,5 +748,24 @@ describe('judge pass 2', () => {
     await rejectAction(admin, a.id)
     await runTurn(admin, t.id, { text: 'continua' }, { runner: serviceRunner })
     expect(fake.seen().prompt).toContain('deleteBlock: rebutjada per la persona')
+  })
+})
+
+// ---- nasty judge, pass 3
+describe('judge pass 3', () => {
+  it('widening access waits for the person: area visibility and new members', () => {
+    expect(needsConfirm(routes.updateArea, { id: 'a', visibility: 'all_internal' })).toBe(true)
+    expect(needsConfirm(routes.updateArea, { id: 'a', name: 'Nou nom' })).toBe(false)
+    expect(needsConfirm(routes.addAreaMember, { id: 'a', userId: 'u' })).toBe(true)
+    expect(needsConfirm(routes.addProjectMember, { id: 'p', userId: 'u' })).toBe(true)
+  })
+
+  it('the provider\'s monthly limit never blocks a turn on the person\'s own ChatGPT', async () => {
+    const { admin } = await codexReady()
+    await connectCodex(admin, { accessToken: 'at-business-0123456789' })
+    const s = await getAssistantSettings(admin)
+    await updateAssistantSettings(admin, { version: s.version, personLimit: '0' })
+    const t = await createThread(admin, { via: 'codex' })
+    expect((await runTurn(admin, t.id, { text: 'hola' }, { runner: serviceRunner })).error).toBeNull()
   })
 })

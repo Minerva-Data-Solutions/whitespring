@@ -6,18 +6,27 @@ const props = defineProps<{ action: AssistantAction, toolName: string, busy: boo
 defineEmits<{ decide: [how: 'confirm' | 'reject'] }>()
 const { t } = useI18n()
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i
-// What the call touches, by name (the server names what I can see), and its readable values; raw ids and versions say
-// nothing to a person.
+// What the call does, all of it: values by name (the server names what I can see), structured parts (an automation's
+// trigger and actions, a list of entries) in full — nothing that runs on «Confirma» is left out. Raw ids and versions
+// say nothing to a person.
 const shown = computed(() => Object.entries(props.action.args).filter(([k]) => k !== 'version' && k !== 'idempotencyKey')
-  .map(([k, v]) => [k, typeof v === 'string' && UUID.test(v) ? props.action.labels?.[k] ?? null : v] as const)
-  .filter(([, v]) => v !== null && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')).slice(0, 6))
+  .map(([k, v]) => {
+    if (typeof v === 'string' && UUID.test(v)) return { k, v: props.action.labels?.[k] ?? null, block: false }
+    if (v !== null && typeof v === 'object') return { k, v: JSON.stringify(v, null, 2), block: true }
+    return { k, v: v === null || v === undefined ? null : String(v), block: false }
+  })
+  .filter(x => x.v !== null))
 </script>
 
 <template>
   <div class="rounded-box border border-base-300 bg-base-100 p-3 flex flex-col gap-2 text-sm" role="group" :aria-labelledby="`act-${action.id}`">
     <p :id="`act-${action.id}`" class="font-semibold">{{ t(`assistant.card.${action.kind}`, { name: toolName }) }}</p>
     <dl v-if="shown.length" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-      <template v-for="[k, v] in shown" :key="k"><dt class="muted">{{ k }}</dt><dd class="break-all">{{ v }}</dd></template>
+      <template v-for="x in shown" :key="x.k">
+        <dt class="muted">{{ x.k }}</dt>
+        <dd v-if="x.block"><pre class="whitespace-pre-wrap break-all font-mono text-[0.7rem] max-h-48 overflow-auto rounded bg-base-200 p-1.5" tabindex="0" :aria-label="x.k">{{ x.v }}</pre></dd>
+        <dd v-else class="break-all">{{ x.v }}</dd>
+      </template>
     </dl>
     <div v-if="action.status === 'pending'" class="flex flex-wrap gap-2">
       <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="$emit('decide', 'confirm')">{{ t('assistant.confirm') }}</button>

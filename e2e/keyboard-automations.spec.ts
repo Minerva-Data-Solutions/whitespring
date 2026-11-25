@@ -85,7 +85,7 @@ test('keyboard only: a rule from a template, dry run and enable; a webhook desti
   await page.keyboard.press('Enter')
   const secret = page.getByLabel('Secret', { exact: true })
   await expect(secret).toHaveValue(/^whsec_/)
-  await tabTo(page, el => el.text === 'Ja l\'he desat', 40)
+  await tabTo(page, el => el.text === 'Ja l\'he desat', 60) // the secret card sits above the form: Tab wraps through the header and menus
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
   await expect(secret).toHaveCount(0)

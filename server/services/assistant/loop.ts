@@ -92,7 +92,9 @@ export async function preflight(actor: Actor, threadId: string, key?: string) {
     const [seen] = await getDb().select({ id: assistantMessages.id }).from(assistantMessages).where(and(eq(assistantMessages.threadId, threadId), eq(assistantMessages.idempotencyKey, key)))
     if (seen) return
   }
-  await checkLimits(actor.userId, await requireReady(actor, thread.via))
+  const ready = await requireReady(actor, thread.via)
+  // The limits are the provider's budget: a turn on the person's own ChatGPT does not spend it.
+  if (thread.via === 'api') await checkLimits(actor.userId, ready)
   if (thread.turnUntil && thread.turnUntil > new Date()) fail(409, 'assistant_busy')
 }
 
@@ -129,7 +131,7 @@ async function claimedTurn(actor: Actor, threadId: string, input: TurnInput, opt
     if (seen) return { thread: await getThread(actor, threadId), usage: null, error: null }
   }
   const settings = await requireReady(actor, thread.via)
-  await checkLimits(actor.userId, settings)
+  if (thread.via === 'api') await checkLimits(actor.userId, settings)
   const ctx = input.context !== undefined ? await resolveContext(actor, input.context) : thread.contextType ? await resolveContext(actor, { type: thread.contextType, id: thread.contextId! }) : null
   const loaded = [...new Set([...thread.toolsets, ...[pageToolset(ctx?.type)].filter(Boolean) as string[]])]
   const append = async (row: Omit<typeof assistantMessages.$inferInsert, 'threadId' | 'seq'>) => {
