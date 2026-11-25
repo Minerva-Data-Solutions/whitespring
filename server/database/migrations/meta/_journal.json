@@ -288,6 +288,13 @@
       "when": 1795449318895,
       "tag": "0040_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795643414634,
+      "tag": "0041_assistant",
+      "breakpoints": true
     }
   ]
 }

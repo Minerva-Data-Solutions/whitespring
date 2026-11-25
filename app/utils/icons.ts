@@ -10,6 +10,7 @@ export const ICONS = {
   inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
   proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
   chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  spark: '<path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/>',
   money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   play: '<path d="M8 5v14l11-7L8 5Z"/>',

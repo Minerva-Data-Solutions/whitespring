@@ -3,7 +3,7 @@
 // route itself, so validation, permissions, limits and audit are exactly the HTTP ones. Pure module: no I/O here.
 import { z } from 'zod'
 import { routes, type Contract } from '../contracts/routes'
-import type { Actor } from '../services/access/actor'
+import { actsAsAssistant, type Actor } from '../services/access/actor'
 import { fail } from '../services/errors'
 
 export const TOOLSETS = [...new Set(Object.values(routes).map(c => c.tag))]
@@ -25,7 +25,8 @@ export function parseToolsets(raw: string | undefined): Set<string> {
 
 /** Routes a token may reach as tools: internal, token-usable, JSON in and out. */
 function eligible(name: string, c: Contract) {
-  return !EXCLUDED.has(name) && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && !c.produces && !c.multipart
+  // The assistant chat's own routes are for people in the app, never tools (agent-chat).
+  return !EXCLUDED.has(name) && c.tag !== 'Assistant' && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && !c.produces && !c.multipart
 }
 
 export interface Tool { name: string, contract: Contract, readOnly: boolean }
@@ -35,7 +36,7 @@ export function toolsFor(actor: Actor, toolsets: Set<string>): Tool[] {
     .filter(([name, c]) => eligible(name, c) && toolsets.has(c.tag))
     .filter(([, c]) => actor.scope === 'write' || c.method === 'get')
     .filter(([, c]) => !c.adminOnly || actor.role === 'admin')
-    .filter(([, c]) => !c.personOnly || (actor.kind === 'person' && !actor.oauth))
+    .filter(([, c]) => !c.personOnly || (actor.kind === 'person' && !actsAsAssistant(actor)))
     .map(([name, contract]) => ({ name, contract, readOnly: contract.method === 'get' }))
 }
 

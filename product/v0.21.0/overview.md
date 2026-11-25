@@ -11,8 +11,8 @@ amb OpenAI o el ChatGPT de cada persona per Codex; el mateix per API.
 ## Constraints
 
 - Primera crida de Whitespring a un model: opcional, amb clau per variable d'entorn; l'app funciona sense.
-- Les dades que l'assistent llegeix surten cap al proveïdor (avís a l'admin i a cada persona). Dependències noves:
-  `openai` i Codex (Apache-2.0).
+- Les dades que l'assistent llegeix surten cap al proveïdor (avís a l'admin i a cada persona). Dependència nova:
+  el CLI de Codex a la imatge (Apache-2.0); el client del proveïdor és propi.
 - Totes les invariants d'[AGENTS.md](../../AGENTS.md).
 
 ## Dependencies

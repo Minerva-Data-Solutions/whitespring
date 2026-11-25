@@ -27,6 +27,12 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts secrets at rest: webhook signing secrets and headers (and calendar credentials when `CALENDAR_ENCRYPTION_KEY` is not set). Without it (and without `CALENDAR_ENCRYPTION_KEY`) signed webhooks are off. One key is enough for everything. Keep it with your secrets, not in the database backup. |
 | `CALENDAR_ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Turns on real calendars: it encrypts each person's calendar credentials at rest. Webhooks use it too when `ENCRYPTION_KEY` is not set. Keep it with your secrets (not in the database backup); losing or rotating it only means people reconnect. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Your own Google Cloud OAuth client (web application) for Google Calendar; authorised redirect URI `APP_URL/calendar/google/callback`. Without them only iCloud/CalDAV is offered. See *Optional real calendars*. |
+| `AI_API_KEY` | no | Turns on the assistant chat's provider (OpenAI-compatible Chat Completions). Without it (and without Codex) there is no assistant; Settings → Integrations says so. The admin still has to switch it on. |
+| `AI_BASE_URL` | no | Provider URL, default `https://api.openai.com/v1` (Azure, OpenRouter, Mistral, a self-hosted model…). HTTPS to public addresses only, unless `AI_ALLOW_PRIVATE_ADDRESS=on`. |
+| `AI_MODEL` | with a non-OpenAI URL | Model name; default `gpt-6.2-sol` with OpenAI's URL. |
+| `AI_ALLOW_PRIVATE_ADDRESS` | no | `on` lets the assistant reach a model on a private address or over plain `http` (a model inside your network). |
+| `AI_PRICE_INPUT`, `AI_PRICE_OUTPUT`, `AI_PRICE_CURRENCY` | no | Price per million input / output tokens (decimal) and its currency (default `USD`), to estimate cost and apply money limits. Without them cost is unknown and limits count tokens. |
+| `CODEX_ENABLED` | no | `on` lets each person connect their own ChatGPT for the assistant (the image ships the Codex CLI, pinned). Needs `ENCRYPTION_KEY` (credentials are stored encrypted). Read OpenAI's terms first: app-server authentication is not permitted for commercial or hosted services. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
@@ -171,6 +177,16 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
+
+## Upgrading to v0.21.0
+
+Nothing manual: `migrate` applies migration 0041 before `app` starts. It adds six tables (`assistant_*`) and three
+nullable columns (`user.assistant_notice_at`, `api_tokens.assistant_thread_id` / `assistant_via`,
+`proposals.via_assistant_thread_id`); no existing data changes. The assistant is off until you set a provider
+(`AI_API_KEY`, and `AI_BASE_URL` / `AI_MODEL` for anything other than OpenAI) and an admin switches it on in Settings →
+Integrations, accepting the data notice: what the assistant reads is sent to that provider. The image now carries the
+Codex CLI (`@openai/codex`, pinned; build with `--build-arg CODEX_VERSION=` to leave it out); it only runs with
+`CODEX_ENABLED=on` and `ENCRYPTION_KEY`. No new service in Compose.
 
 ## Upgrading to v0.19.0
 

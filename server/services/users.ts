@@ -5,6 +5,7 @@ import { requireAdmin, requirePerson, type Actor } from './access/actor'
 import { revokeAllTokens } from './access/tokens'
 import { audit } from './audit'
 import { removeConnection } from './calendar-sync/connections'
+import { archiveThreadsOf } from './assistant/threads'
 import { fail, notFound } from './errors'
 
 /**
@@ -64,6 +65,8 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
       await revokeAllTokens(tx, id, actor.userId)
       // Their calendar connection goes too (calendari-real 04): credentials deleted, nothing synced any more.
       await removeConnection(tx, id, actor, 'deactivated', { revoke: false })
+      // Their assistant threads are archived (agent-chat): kept for them, nothing runs any more.
+      await archiveThreadsOf(tx, id)
     }
     // A member promoted to admin gets the admin defaults (docs/permissions.md) unless the request sets them.
     const promoted = u!.role === 'member' && patch.role === 'admin'

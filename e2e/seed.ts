@@ -258,9 +258,26 @@ await setSchedule(mia, { userId: mia.userId, validFrom: '2026-01-01', minutes: [
 await addHoliday(adm, { date: addDays(thisMonday, 16), name: 'Festa major' })
 await createAbsence(mia, { startsOn: addDays(thisMonday, 8), endsOn: addDays(thisMonday, 9), note: 'Formació' })
 
+// v0.21.0 assistant: on for the team (the e2e server talks to the local fake model), the admin's notice accepted, and a
+// thread with an answer, a tool line and a card waiting for confirmation (written directly: no model in the seed).
+process.env.AI_API_KEY ??= 'e2e-fake-key'
+const { getAssistantSettings, updateAssistantSettings, acceptNotice } = await import('../server/services/assistant/settings')
+const { createThread: createAssistantThread } = await import('../server/services/assistant/threads')
+const { assistantMessages, assistantActions } = await import('../server/database/schema')
+await updateAssistantSettings(adm, { version: (await getAssistantSettings(adm)).version, enabled: true, acceptNotice: true })
+await acceptNotice(adm)
+const assistantThread = await createAssistantThread(adm, { title: 'Pressupost de Web Acme' })
+const [, toolMsg] = await getDb().insert(assistantMessages).values([
+  { threadId: assistantThread.id, seq: 1, role: 'user', content: 'Arxiva el bloc de proves' },
+  { threadId: assistantThread.id, seq: 2, role: 'assistant', content: '' },
+  { threadId: assistantThread.id, seq: 3, role: 'tool', toolName: 'deleteBlock', toolCallId: 'call_seed', toolStatus: 'pending', toolArgs: {}, toolOutput: '{}' },
+  { threadId: assistantThread.id, seq: 4, role: 'assistant', content: 'Ho has de **confirmar** a la targeta.' },
+]).returning()
+await getDb().insert(assistantActions).values({ threadId: assistantThread.id, messageId: toolMsg!.id, toolCallId: 'call_seed', operation: 'deleteBlock', args: { id: web.id, note: 'Bloc de proves' }, kind: 'destructive', expiresAt: new Date(Date.now() + 7 * 86_400_000) })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

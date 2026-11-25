@@ -120,7 +120,7 @@ Decisions d'implementació de la v0.7.0 (INICIAL, preses en construir-la; ajusta
 | Proposta d'un assistent | `proposals.via_grant_id`: la mateixa persona la confirma a la web (mai amb el token OAuth); l'avís li arriba a ella |
 | Propietari de l'agent | `user.agent_owner_id`; en crear-lo, qui el crea; als existents, qui en va crear el primer token; l'admin el canvia a `PATCH /agents/{id}` |
 
-Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): les converses amb agents externs entren al producte, sense IA pròpia; el xat general entre persones continua fora.
+Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): les converses amb agents externs entren al producte, sense IA pròpia; el xat general entre persones continua fora. **Canviat el 2026-11-24 (v0.21.0):** Whitespring pot cridar un model des del servidor per al xat amb l'assistent, sempre opcional (vegeu «Xat amb l'assistent»).
 
 ## Calendari real (mapa [calendari-real](../product/plans/calendari-real/map.md), v0.8.0)
 
@@ -171,6 +171,19 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [El compromís](../product/plans/capacity/decisions/03-el-compromis.md) | CONFIRMAT | blocs + estimació pendent repartida per disponibilitat; vençudes a la setmana en curs; sense dades, a part |
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
+
+## Xat amb l'assistent (mapa [agent-chat](../product/plans/agent-chat/map.md), v0.21.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Abast ([mapa](../product/plans/agent-chat/map.md#notes)) | CONFIRMAT | v0.21.0; fora: xat entre persones, model propi, agent compartit que llegeix Converses, millorar OAuth, veu i adjunts |
+| [On viu el model](../product/plans/agent-chat/decisions/01-on-viu-el-model.md) | CONFIRMAT | **Whitespring crida un proveïdor des del servidor, opcional**; el bucle d'eines corre al servidor i cada eina és la seva ruta `/api/v1`. **Substitueix** «Whitespring no crida cap model» (2026-11-10) |
+| [Identitat i permisos](../product/plans/agent-chat/decisions/05-identitat-i-permisos-de-l-agent.md) | CONFIRMAT | actua com la persona (com un assistent OAuth); el que va per proposta es confirma al fil, per ella; la resta directa i auditada «via l'assistent» |
+| [La pantalla](../product/plans/agent-chat/decisions/06-la-pantalla.md) | CONFIRMAT | panell lateral des de qualsevol pàgina amb el context de la pàgina + pàgina «Assistent»; fils privats desats; resposta en directe |
+| [Dades, cost i límits](../product/plans/agent-chat/decisions/07-dades-cost-i-limits.md) | CONFIRMAT | el model rep el que la persona veu; avís a l'admin i a cada persona; només equip intern; límit mensual i ús sense contingut; fils fins que la persona els esborra |
+| [El proveïdor](../product/plans/agent-chat/decisions/08-el-proveidor.md) | CONFIRMAT | client compatible amb OpenAI per variables (`gpt-6.2-sol` per defecte) + Codex amb el ChatGPT de cada persona (opcional, amb avís de termes); models privats amb variable explícita |
+| [Les eines del model](../product/plans/agent-chat/decisions/09-les-eines-del-model.md) | CONFIRMAT | nucli curat (26 eines) + `loadToolset`; arxivar, cancel·lar i esborrar es confirmen al fil |
+| Decisions de construcció ([spec](../product/specs/agent-chat.md#decisions-locked)) | INICIAL | client HTTP propi (sense el paquet `openai`: cap reintent automàtic); Codex cridat directament (`codex exec --json`, sense SDK) amb l'historial del fil al prompt i cap sessió al disc; marca `confirm: 'destructive'` (+ `confirmIf`) als contractes; token de torn de 15 min a `api_tokens`; límit de 12 crides d'eines i 180 s per missatge (`assistant_tool_limit`, `assistant_timeout`); `listAreas` i `reviseBudget` al nucli per poder crear projectes amb pressupost |
 
 ## Bosses d'hores (mapa [hour-bank](../product/plans/hour-bank/map.md), v0.18.0)
 
@@ -245,7 +258,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 
 | Decisió | Estat | Resum |
 |---|---|---|
-| Abast ([mapa](../product/plans/block-editor/map.md#notes)) | CONFIRMAT | v0.12.0; descripcions tipus Notion amb `/`; Whitespring no crida cap model |
+| Abast ([mapa](../product/plans/block-editor/map.md#notes)) | CONFIRMAT | v0.12.0; descripcions tipus Notion amb `/`; Whitespring no crida cap model (vigent per a l'editor; el xat amb l'assistent de la v0.21.0 sí que en crida, opcionalment) |
 | [Biblioteca d'editor de blocs](../product/plans/block-editor/decisions/01-biblioteca-d-editor-de-blocs.md) | INICIAL (recerca) | Milkdown 7.23.0 (`@milkdown/kit`, MIT) sense la seva interfície, amb la nostra; pla B Tiptap 3 |
 | [On viu l'editor i format](../product/plans/block-editor/decisions/02-on-viu-l-editor-i-format-de-desament.md) | CONFIRMAT | descripció de tasques i projectes; Markdown a la BD i a l'API; les descripcions antigues es converteixen en obrir-les |
 | [Blocs del menú /](../product/plans/block-editor/decisions/03-blocs-del-menu-barra.md) | CONFIRMAT | blocs bàsics i taula; les caselles només són text; només enllaços web; Alt+Maj+↑/↓ i menú de bloc |

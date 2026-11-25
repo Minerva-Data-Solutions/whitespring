@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
 
@@ -112,6 +112,23 @@ const VIEWS: View[] = [
   { name: 'automation-test', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Prova' },
   { name: 'automation-runs', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Registre' },
   { name: 'settings-automations', role: 'admin', path: '/settings?tab=automations' },
+  // v0.21.0 assistant: the admin's switch, limits and usage; my own section; the history with a card; the side panel.
+  { name: 'settings-assistant-admin', role: 'admin', path: '/settings?tab=integrations' },
+  { name: 'settings-assistant-mine', role: 'member', path: '/settings?tab=assistant' },
+  { name: 'assistant-page', role: 'admin', path: `/assistant?thread=${state.assistantThreadId}`, act: async (page) => {
+    await page.getByRole('group', { name: /^Confirma-ho abans que es faci/ }).waitFor()
+  } },
+  { name: 'assistant-panel', role: 'admin', path: '/today', act: async (page) => {
+    await page.getByRole('button', { name: /^Assistent/ }).first().click()
+    const panel = page.getByRole('dialog', { name: 'Assistent' })
+    await panel.locator('summary[aria-label="Fils recents"]').click()
+    await panel.getByRole('button', { name: 'Pressupost de Web Acme' }).click()
+    await panel.getByRole('group', { name: /^Confirma-ho abans que es faci/ }).waitFor()
+  } },
+  { name: 'assistant-panel-notice', role: 'member', path: '/today', act: async (page) => {
+    await page.getByRole('button', { name: /^Assistent/ }).first().click()
+    await page.getByRole('dialog', { name: 'Assistent' }).getByRole('button', { name: 'Entesos, comencem' }).waitFor()
+  } },
   { name: 'settings-webhooks', role: 'admin', path: '/settings?tab=webhooks' },
   { name: 'settings-webhooks-log', role: 'admin', path: '/settings?tab=webhooks', open: 'Registre' },
   { name: 'proposal-rule', role: 'admin', path: `/proposals/${state.ruleProposalId}` },

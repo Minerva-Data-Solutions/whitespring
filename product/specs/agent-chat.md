@@ -80,6 +80,21 @@ Decisions de spec, INICIALS:
   reprendre'l.
 - **Logs:** codis d'error, durades i tokens; mai text, arguments d'eines, la clau ni capçaleres d'autorització.
 
+Ajustos de la construcció (INICIAL, 2026-11-25; el codi mana sobre els paràgrafs anteriors):
+- **Sense el paquet `openai`:** client propi de Chat Completions en streaming (`server/services/assistant/provider.ts`)
+  sobre `safeFetch`; l'SDK reintenta per defecte i una escriptura no pot córrer dos cops.
+- **Sense `@openai/codex-sdk`:** el CLI es crida directament (`codex exec --json … -`, `codex login --device-auth`).
+  Cada torn porta l'historial del fil al prompt (els 20 darrers missatges) i no es desa cap sessió de Codex al disc: no
+  hi ha `codex_thread_id`. El CLI va fixat a la imatge (`@openai/codex` 0.172.0).
+- **Nucli:** 26 eines; s'hi afegeixen `listAreas` i `reviseBudget` (crear un projecte demana l'àrea; el pressupost es
+  revisa amb proposta) i `getProposal`.
+- **Confirmació:** `confirmIf` acota `confirm` per cos (un `PATCH` que arxiva o cancel·la). Les rutes amb `approval` ja
+  passen per proposta i no porten `confirm`. A la via Codex, `/mcp` mateix reté el que espera la persona.
+- **Streaming:** la ruta de missatges no declara `produces` (respon JSON si no es demana SSE); l'esdeveniment `done`
+  porta `error` quan el torn s'ha aturat. Error nou `assistant_tool_limit`.
+- **El ChatGPT propi:** `/me/assistant/codex` és `auth: session` (com connectar un calendari).
+- **Ús:** la via Codex compta torns amb cost 0 conegut; sense preus, el cost és nul i els límits compten tokens.
+
 ## User stories & flows
 
 1. **Activar:** Configuració → Integracions → «Assistent»: estat de les variables (via 1: proveïdor i model; via 2:

@@ -4,6 +4,7 @@ import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKe
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { user } from './auth'
 import { clientAccounts } from './work'
+import { assistantThreads } from './assistant'
 import { stamps, ts } from './columns'
 
 
@@ -102,6 +103,9 @@ export const apiTokens = pgTable('api_tokens', {
   createdBy: text('created_by').notNull().references(() => user.id),
   /** Set for OAuth access tokens (agents-actius 06): the person's consent to a client. FK in migration 0022. */
   grantId: uuid('grant_id'),
+  /** Set for an assistant turn token (agent-chat, v0.21.0): short-lived, acts as the person inside that thread. */
+  assistantThreadId: uuid('assistant_thread_id').references(() => assistantThreads.id, { onDelete: 'set null' }),
+  assistantVia: text('assistant_via', { enum: ['api', 'codex'] }),
   ...stamps(),
 }, (t) => [index('api_tokens_user').on(t.userId), index('api_tokens_grant').on(t.grantId)])
 

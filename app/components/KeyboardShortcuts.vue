@@ -5,12 +5,14 @@ const me = useMe()
 const timer = useTimer()
 const { show, help } = usePalette()
 const weekNav = useWeekNav()
+const assistant = useAssistant()
 const dialog = ref<HTMLDialogElement>()
 const GO: Record<string, string> = { a: '/today', o: '/goals', p: '/projects', t: '/tasks', l: '/planning', h: '/time', c: '/clients', e: '/finance', s: '/settings' }
 let pendingG = 0
 
 function onKey(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); show('search'); return }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); assistant.toggle(); return }
   // The DOM is the source of truth: a dialog closing with Esc updates the state a tick later.
   if (document.querySelector('dialog[open]') || isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return
   if (pendingG && Date.now() - pendingG < 1200) {
@@ -34,6 +36,7 @@ watch(help, v => (v ? dialog.value?.showModal() : dialog.value?.close()))
 
 const rows = computed(() => [
   ['⌘K / Ctrl+K, /', t('shortcuts.palette')],
+  ['⌘J / Ctrl+J', t('shortcuts.assistant')],
   ['c', t('shortcuts.newTask')],
   ['t', t('shortcuts.timer')],
   ['l', t('shortcuts.plan')],

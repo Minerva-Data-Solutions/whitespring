@@ -176,8 +176,22 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
 - **Propostes:** el que un agent no pot fer sol (publicar al client, imports) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
 - **Converses** entre persones i agents, amb safata per als agents (ells hi passen a llegir; Whitespring no els crida).
-- Whitespring no crida mai cap model d'IA.
+- Fora del xat amb l'assistent (més avall), Whitespring no crida cap model d'IA.
 - Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
+
+### Xat amb l'assistent (v0.21.0, opcional)
+- Un botó «Assistent» a la capçalera (o ⌘J) obre un panell des de qualsevol pàgina (a mòbil, a pantalla sencera) que
+  sap on ets (projecte, client, objectiu o la tasca oberta).
+- Demanes coses en una frase («crea'm el projecte Web Acme amb un pressupost de 4.500 €», «hem gastat 300 € en
+  llicències al projecte X», «com va el client Y») i l'assistent les fa a Whitespring com tu, amb els teus permisos; la
+  resposta arriba en directe i cada pas surt com una línia enllaçada al que ha creat o tocat.
+- Els imports, el que veu el client i el que arxiva, cancel·la o esborra surten com una targeta: «Confirma», «Revisa la
+  proposta» o «Rebutja».
+- Fils privats i desats; la pàgina «Assistent» té l'historial (cerca, arxivats, canviar el títol, esborrar).
+- L'admin l'activa per a l'equip intern a Configuració → Integracions, amb avís de dades, límits mensuals i retenció, i
+  en veu l'ús per persona sense el contingut. Cada persona pot connectar el seu propi ChatGPT (Codex) a Configuració →
+  Assistent.
+- Sense proveïdor configurat, l'app funciona igual i el panell ho explica. Spec: [agent-chat](../product/specs/agent-chat.md).
 
 ### Còpies i portabilitat
 - Exportació JSON de dades amb referències a fitxers; còpies de BD i fitxers a Dokploy; restauració provada en una instal·lació neta. Vegeu [deployment.md](deployment.md).
@@ -206,4 +220,4 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia, xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat i facturació fiscal, pagaments, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

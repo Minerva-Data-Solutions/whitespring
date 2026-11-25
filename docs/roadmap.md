@@ -56,4 +56,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments i subscripcions, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia, xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat i facturació fiscal, pagaments i subscripcions, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).

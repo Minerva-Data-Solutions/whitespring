@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada**
   els seus permisos; imports, el que veu el client i les accions destructives es confirmen al fil. Opcional: un
   proveïdor compatible amb OpenAI configurat per l'operador o el ChatGPT de cada persona per Codex
   ([brief](../features/agent-chat.md)).
+- Pàgina «Assistent» (`/assistant`) amb l'historial; Configuració → Integracions → «Assistent» (interruptor amb avís,
+  límits mensuals, retenció, ús per persona i CSV) i Configuració → Assistent (el meu ús i el meu ChatGPT).
+- API: `/api/v1/assistant/*`, `/api/v1/me/assistant/codex`, `/api/v1/exports/assistant-usage.csv`; errors
+  `assistant_*` i `action_expired`. Marca `confirm: 'destructive'` als contractes.
+- Migració 0041 (taules `assistant_*`); el CLI de Codex fixat a la imatge; variables `AI_*` i `CODEX_ENABLED`.
 
 ### Changed
 

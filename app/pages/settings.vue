@@ -13,7 +13,7 @@ const router = useRouter()
 const { confirm } = useConfirm()
 const section = (key: string, icon: IconName) => ({ key, icon, label: t(`settings.section.${key}.title`), hint: t(`settings.section.${key}.hint`) })
 const groups = computed(() => [
-  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('calendar', 'week'), section('api', 'key')] },
+  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('calendar', 'week'), section('assistant', 'spark'), section('api', 'key')] },
   { label: t('settings.groupCompany'), items: [
     ...(isAdmin.value ? [section('general', 'settings')] : []),
     section('areas', 'grid'),
@@ -151,7 +151,7 @@ async function copy(text: string) {
   catch (e) { console.error('[settings] clipboard failed', e) }
 }
 /** The server's status code as one of three states, for the badge (the sentence under it is the server's code, translated). */
-const integrationState = (status: string) => (status.startsWith('configured') || status.startsWith('calendar_') ? 'on' : status === 'export_only' ? 'partial' : 'off')
+const integrationState = (status: string) => (status.startsWith('configured') || status.startsWith('calendar_') ? 'on' : status === 'export_only' || status === 'available_assistant' ? 'partial' : 'off')
 // E-mail is how notifications leave the app: the preferences say so when the installation has none. Not known
 // (the list did not load) is not «none»: then nothing is said.
 const emailOn = computed(() => (integrations.value ? integrations.value.find(i => i.key === 'email')?.status === 'configured' : null))
@@ -441,7 +441,13 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
       </div>
     </section>
 
-    <section v-else-if="tab === 'integrations'" class="card bg-base-100">
+    <section v-else-if="tab === 'assistant'" class="flex flex-col gap-4">
+      <AssistantMine />
+    </section>
+
+    <section v-else-if="tab === 'integrations'" class="flex flex-col gap-4">
+      <AssistantSettings v-if="isAdmin" />
+      <div class="card bg-base-100">
       <LoadError v-if="integrationsError" @retry="refreshIntegrations()" />
       <ul v-else class="card-body rows">
         <li v-for="i in integrations" :key="i.key" class="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -452,6 +458,7 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
           <span class="badge badge-sm status-pill whitespace-nowrap" :class="integrationState(i.status) === 'on' ? 'pstatus-active' : integrationState(i.status) === 'partial' ? 'pstatus-on_hold' : 'pstatus-draft'">{{ t(`settings.integrationState.${integrationState(i.status)}`) }}</span>
         </li>
       </ul>
+      </div>
     </section>
       </div>
     </div>

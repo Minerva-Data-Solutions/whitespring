@@ -66,7 +66,8 @@ viu cada formulari, i amb les mateixes garanties que la resta de l'app: permisos
 - El que retornen el model i les eines és contingut, no instruccions; la clau mai al bundle ni als logs; cap
   contingut de converses als logs.
 - L'app funciona sense IA; cap resposta simulada. Els usuaris de client no hi tenen accés.
-- Dependències noves: `openai` (Apache-2.0) i `@openai/codex-sdk` + CLI de Codex (Apache-2.0) a la imatge.
+- Dependències noves: cap al bundle; el CLI de Codex (`@openai/codex`, Apache-2.0) a la imatge. El client del proveïdor
+  és propi (vegeu l'spec, «Ajustos de la construcció»).
 
 ## Dependencies
 

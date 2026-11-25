@@ -6,10 +6,12 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { fail } from '../errors'
 
-export type SecretPurpose = 'calendar' | 'webhooks'
+export type SecretPurpose = 'calendar' | 'webhooks' | 'assistant'
 const ERRORS: Record<SecretPurpose, { unavailable: string, unreadable: string }> = {
   calendar: { unavailable: 'calendar_unavailable', unreadable: 'calendar_auth_failed' },
   webhooks: { unavailable: 'webhooks_unavailable', unreadable: 'webhooks_unavailable' },
+  // A person's ChatGPT login for Codex (agent-chat): unreadable with another key = connect it again.
+  assistant: { unavailable: 'assistant_unavailable', unreadable: 'assistant_codex_reauth' },
 }
 
 function key(purpose: SecretPurpose = 'calendar', env: Record<string, string | undefined> = process.env) {

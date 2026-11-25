@@ -1,0 +1,92 @@
+// The /api/v1 pipeline for the assistant tests (agent-chat): Bearer actor, contract gate (authorize), contract
+// validation, approval check, then the same service the route handler calls. Production uses Nitro's local fetch
+// (server/utils/assistant-runner.ts) with the same token; the routes are exercised end to end in the browser.
+import { authorize, needsApprovalFor } from '../server/contracts/authorize'
+import { routes, type Contract } from '../server/contracts/routes'
+import { actorFromBearer, type Actor } from '../server/services/access/actor'
+import type { RouteRunner } from '../server/services/assistant/loop'
+import { saveClient, listClients } from '../server/services/clients'
+import { archiveGoal, listGoals } from '../server/services/goals/goals'
+import { createProject, getProject, listProjects, updateProject } from '../server/services/projects'
+import { createProposal } from '../server/services/proposals'
+import { addDirectCost } from '../server/services/rates'
+import { search } from '../server/services/search'
+import { createTask, listTasks, updateTask } from '../server/services/tasks'
+import { deleteBlock } from '../server/services/planning'
+import type { Executor } from '../server/services/proposals'
+import { splitArgs } from '../server/mcp/tools'
+
+type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
+const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
+  search: (a, _p, q) => search(a, q.q),
+  listClients: (a, _p, q) => listClients(a, q),
+  createClient: (a, _p, _q, b) => saveClient(a, b),
+  listProjects: (a, _p, q) => listProjects(a, q),
+  getProject: (a, p) => getProject(a, p.id),
+  createProject: (a, _p, _q, b) => createProject(a, b),
+  updateProject: (a, p, _q, b) => updateProject(a, p.id, b.version, b),
+  addDirectCost: (a, p, _q, b, k) => addDirectCost(a, p.id, b, k),
+  listTasks: (a, _p, q) => listTasks(a, q),
+  createTask: (a, p, _q, b) => createTask(a, p.id, b),
+  updateTask: (a, p, _q, { version, ...patch }) => updateTask(a, p.id, version, patch),
+  deleteBlock: (a, p) => deleteBlock(a, p.id),
+  createProposal: (a, _p, _q, b, k) => createProposal(a, b, k),
+  listGoals: (a, _p, q) => listGoals(a, q),
+  archiveGoal: (a, p, _q, b) => archiveGoal(a, p.id, b),
+}
+
+export const calls: string[] = []
+
+function match(method: string, path: string): [string, Contract, Record<string, string>] | null {
+  const [p] = path.split('?')
+  for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
+    if (c.method.toUpperCase() !== method) continue
+    const re = new RegExp(`^/api/v1${c.path.replace(/\{(\w+)\}/g, '(?<$1>[^/]+)')}$`)
+    const m = re.exec(p!)
+    if (m) return [name, c, Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)]))]
+  }
+  return null
+}
+
+export const serviceRunner: RouteRunner = async (req, token) => {
+  const found = match(req.method, req.path)
+  if (!found) return { status: 404, json: { data: { code: 'not_found' } } }
+  const [name, c, rawParams] = found
+  calls.push(name)
+  try {
+    const actor = await actorFromBearer(`Bearer ${token}`)
+    authorize(c, actor)
+    const query = Object.fromEntries(new URLSearchParams(req.path.split('?')[1] ?? ''))
+    const params = c.params ? c.params.parse(rawParams) : undefined
+    const q = c.query ? c.query.parse(query) : undefined
+    const body = c.body ? c.body.parse(req.body) : undefined
+    if (await needsApprovalFor(c, actor, params, body)) {
+      return { status: 403, json: { data: { code: 'approval_required', proposeWith: { operation: name, ...splitArgs(c, { ...(params ?? {}), ...(body as object ?? {}) }) } } } }
+    }
+    const svc = SERVICES[name as keyof typeof routes]
+    if (!svc) throw new Error(`route-runner: no service for ${name}`)
+    const out = await svc(actor, params, q, body, req.headers['idempotency-key'])
+    return { status: 200, json: JSON.parse(JSON.stringify(out ?? null)) }
+  }
+  catch (err) {
+    const e = err as { statusCode?: number, data?: Record<string, unknown>, issues?: unknown }
+    if (e.issues) return { status: 400, json: { data: { code: 'validation_error' } } }
+    if (!e.statusCode) throw err
+    return { status: e.statusCode, json: { data: e.data } }
+  }
+}
+
+/** Proposals and confirmed actions: the same services, as the person who decides (no token). */
+export const serviceExecutor: Executor = async (op, _c, { actor, idempotencyKey }) => {
+  const svc = SERVICES[op.operation as keyof typeof routes]
+  if (!svc) throw new Error(`route-runner: no service for ${op.operation}`)
+  calls.push(op.operation)
+  try {
+    return { ok: true, response: JSON.parse(JSON.stringify(await svc(actor, op.params, op.query, op.body, idempotencyKey) ?? null)) }
+  }
+  catch (err) {
+    const e = err as { statusCode?: number, data?: { code?: string } }
+    if (!e.statusCode) throw err
+    return { ok: false, httpStatus: e.statusCode, code: e.data?.code ?? 'error' }
+  }
+}

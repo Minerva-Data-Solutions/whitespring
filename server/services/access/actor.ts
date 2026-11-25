@@ -26,6 +26,8 @@ export interface Actor {
   via?: { proposalId: string, proposedBy: string }
   /** OAuth access token (agents-actius 06): an assistant acting for this person. Outward actions become proposals. */
   oauth?: { grantId: string, clientName: string }
+  /** Assistant chat turn (agent-chat, v0.21.0): the person's own assistant in one thread. Behaves like `oauth`. */
+  assistant?: { threadId: string, via: 'api' | 'codex' }
   /** Set while an automation rule runs as its creator (automatitzacions 04): its changes emit no events (no chaining). */
   automation?: { ruleId: string }
 }
@@ -88,8 +90,14 @@ export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<A
 export async function actorFromBearer(authorization: string): Promise<Actor> {
   const t = await resolveToken(authorization.replace(/^bearer\s+/i, '').trim())
   const actor = await loadActor(t.userId).catch(() => fail(401, 'invalid_token'))
-  return { ...actor, tokenId: t.tokenId, scope: t.scope, ...(t.oauth ? { oauth: t.oauth } : {}) }
+  return { ...actor, tokenId: t.tokenId, scope: t.scope, ...(t.oauth ? { oauth: t.oauth } : {}), ...(t.assistant ? { assistant: t.assistant } : {}) }
 }
+
+/**
+ * An assistant acting for a person (OAuth client or the in-app assistant): it never approves proposals or reaches
+ * person-only routes, and outward actions become proposals the person confirms.
+ */
+export const actsAsAssistant = (actor: Actor | undefined) => !!(actor?.oauth || actor?.assistant)
 
 export const hasBearer = (authorization: string | undefined): authorization is string => /^bearer\s/i.test(authorization ?? '')
 

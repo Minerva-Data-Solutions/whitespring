@@ -82,7 +82,7 @@ async function reject() {
         <ProposalStatus :status="p.status" />
       </div>
       <p class="text-sm opacity-80">
-        {{ t('proposals.proposedBy') }} {{ p.proposedByName }}<span v-if="p.proposedByKind === 'agent'"> ({{ t('proposals.agent') }})</span><span v-if="p.viaClient"> ({{ t('proposals.via', { client: p.viaClient }) }})</span>
+        {{ t('proposals.proposedBy') }} {{ p.proposedByName }}<span v-if="p.proposedByKind === 'agent'"> ({{ t('proposals.agent') }})</span><span v-if="p.viaClient"> ({{ t('proposals.via', { client: p.viaClient === 'assistant' ? t('assistant.title') : p.viaClient }) }})</span>
         · {{ when(p.createdAt) }}
         <template v-if="p.projectId"> · <NuxtLink :to="`/projects/${p.projectId}`" class="link">{{ p.projectName }}</NuxtLink></template>
         · {{ t('proposals.requiredLabel') }}: {{ p.required.map(x => t(`proposals.required.${x}`)).join(', ') || '—' }}

@@ -31,6 +31,8 @@ export const proposals = pgTable('proposals', {
   operations: jsonb('operations').$type<ProposalOperation[]>().notNull(),
   /** Proposed by a person's assistant through OAuth (agents-actius 06): that same person confirms it in the UI. */
   viaGrantId: uuid('via_grant_id').references((): AnyPgColumn => oauthGrants.id),
+  /** Proposed by the person's own assistant in a chat thread (agent-chat): that person confirms it from the thread. */
+  viaAssistantThreadId: uuid('via_assistant_thread_id'),
   decidedBy: text('decided_by').references(() => user.id),
   decidedAt: ts('decided_at'),
   decisionComment: text('decision_comment'),

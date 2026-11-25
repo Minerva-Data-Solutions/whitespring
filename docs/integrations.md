@@ -29,10 +29,42 @@ Decisions: [calendari-real](../product/plans/calendari-real/map.md). Guia d'inst
 - **Sense calendari connectat**, o sense la clau, tot funciona igual i continua l'exportació ICS.
 - **Agents:** veuen l'ocupació (mai el detall) i les eines d'assistència la respecten. No poden connectar calendaris.
 
+## Xat amb l'assistent (v0.21.0, opcional)
+
+Des de la v0.21.0 **Whitespring pot cridar un model**, només per al xat amb l'assistent i només si l'operador ho
+configura i l'admin ho activa (Configuració → Integracions → «Assistent»). Sense configurar, l'app funciona igual i el
+panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
+
+- **Via 1, proveïdor compatible amb OpenAI** (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`): OpenAI, Azure, OpenRouter,
+  Mistral o un model intern. Chat Completions en streaming, amb `store: false` a OpenAI. Client propi, sense reintents
+  automàtics. Cada crida d'eina és una petició interna a la seva ruta `/api/v1` amb un token de torn (15 min) de la
+  persona: mateixos permisos, límits, propostes i auditoria («via l'assistent»).
+- **Via 2, el ChatGPT de cada persona** (`CODEX_ENABLED=on` + `ENCRYPTION_KEY`): el CLI de Codex fixat a la imatge,
+  amb una credencial de la persona (inici de sessió amb codi o token d'accés de Business/Enterprise) desada xifrada.
+  Cada torn corre tancat: sense shell, sense fitxers (sandbox de només lectura en un directori buit), sense web, imatges
+  ni apps, i amb un sol servidor MCP: el `/mcp` de la mateixa instal·lació amb el token de torn. La credencial només
+  existeix en clar dins d'un `CODEX_HOME` privat que s'esborra en acabar. Avís: OpenAI diu que l'autenticació de
+  l'app-server no s'ha permès mai per a serveis comercials o allotjats; cada persona fa servir només el seu compte.
+- **Eines:** un nucli de 26 operacions de cada dia (cercar, clients, projectes, pressupost, despeses, tasques,
+  temporitzador, temps, planificació, capacitat, propostes) i `loadToolset` per carregar grups sencers (màxim 3). Mai
+  rutes de sessió, de portal, de fitxers, `personOnly` ni les del mateix assistent.
+- **Confirmacions:** les rutes amb `approval` (imports, el que veu el client) es converteixen en una proposta de la
+  persona, enllaçada al fil; les marcades `confirm: 'destructive'` (arxivar, cancel·lar, esborrar, treure) queden
+  pendents. La persona les confirma al fil amb la seva sessió; el model no es pot confirmar a si mateix.
+- **Contingut:** el que retornen les eines arriba al model com a dades; el prompt del sistema ho diu. Els logs només
+  porten codis i durades: mai text, arguments, la clau ni capçaleres.
+- **Errors:** `assistant_disabled`, `assistant_unavailable`, `assistant_notice_required`, `assistant_limit` (429),
+  `assistant_provider_error`, `assistant_timeout`, `assistant_tool_limit`, `assistant_codex_reauth`,
+  `assistant_codex_quota`, `action_expired`.
+- **Rutes:** `/api/v1/assistant` (estat i avís), `/assistant/threads` (fils i missatges; amb
+  `Accept: text/event-stream` en directe), `/assistant/actions/{id}/confirm|reject` (només sessió),
+  `/assistant/settings` i `/assistant/usage` (admin, només sessió), `/exports/assistant-usage.csv`,
+  `/me/assistant/codex` (només sessió). Cap no és eina MCP.
+
 ## Agents i assistents (v0.7.0)
 
-Whitespring **no crida cap model**. Els models són clients externs que es connecten per MCP o per l'API i actuen amb
-uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius/map.md).
+Els models externs es connecten per MCP o per l'API i actuen amb uns permisos concrets (fins a la v0.20.0 era l'única
+manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product/plans/agents-actius/map.md).
 
 ### Com es connecten
 
@@ -143,6 +175,8 @@ uns permisos concrets. Decisions: [agents-actius](../product/plans/agents-actius
 
 Per als agents, l'única petició que Whitespring fa a internet és la lectura del document de metadades d'un client OAuth
 (CIMD), i només amb `MCP_OAUTH=on`: HTTPS, 5 s, 64 KB, sense redireccions i mai cap a adreces privades (la comprovació es fa en connectar, sobre l'adreça resolta, de manera que una resposta DNS que canvia no hi pot arribar; des de la v0.8.2). Els agents no reben cap avís: llegeixen la seva safata. Si un servidor d'agent vol rebre esdeveniments, l'administració hi pot apuntar un webhook signat (secció següent).
+
+L'assistent (v0.21.0) afegeix les crides al proveïdor configurat: HTTPS a adreces públiques, sense redireccions, comprovades en connectar; una adreça privada o `http` només amb `AI_ALLOW_PRIVATE_ADDRESS=on` (un model a la xarxa interna). Codex parla amb OpenAI pel seu compte, des del CLI.
 
 ## Webhooks signats (v0.9.0, opcional)
 

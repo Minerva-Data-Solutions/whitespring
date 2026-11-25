@@ -1,4 +1,4 @@
-import type { Actor } from '../services/access/actor'
+import { actsAsAssistant, type Actor } from '../services/access/actor'
 import { fail } from '../services/errors'
 import type { Contract } from './routes'
 
@@ -12,8 +12,8 @@ export function authorize(contract: Contract, actor: Actor | undefined) {
   const audience = contract.audience ?? 'internal'
   if (actor.role === 'client' ? audience === 'internal' : audience === 'portal') fail(403, 'forbidden')
   if (contract.personOnly && actor.kind !== 'person') fail(403, 'agent_not_allowed')
-  // An assistant (OAuth) never approves, edits or rejects proposals: the person does, in the UI.
-  if (contract.personOnly && actor.oauth) fail(403, 'assistant_not_allowed')
+  // An assistant (OAuth or the in-app chat) never approves, edits or rejects proposals: the person does, in the UI.
+  if (contract.personOnly && actsAsAssistant(actor)) fail(403, 'assistant_not_allowed')
   if (!actor.tokenId) return
   if (contract.auth === 'session') fail(403, 'token_not_allowed')
   if (contract.method !== 'get' && actor.scope !== 'write') fail(403, 'insufficient_scope')
@@ -26,7 +26,7 @@ export function authorize(contract: Contract, actor: Actor | undefined) {
  */
 export function needsApproval(contract: Contract, actor: Actor | undefined, body: unknown) {
   // Agents, and assistants acting for a person through OAuth (agents-actius 06).
-  if (!actor || (actor.kind !== 'agent' && !actor.oauth) || !contract.approval) return false
+  if (!actor || (actor.kind !== 'agent' && !actsAsAssistant(actor)) || !contract.approval) return false
   return !contract.approvalIf || contract.approvalIf(body)
 }
 

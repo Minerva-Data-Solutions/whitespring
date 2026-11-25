@@ -384,7 +384,7 @@ export const Proposal = z.object({
   id, title: z.string(), reason: z.string(), status: ProposalStatus, required: z.array(Permission), version: z.number().int(),
   projectId: n(id), projectName: n(z.string()),
   proposedBy: uid, proposedByName: z.string(), proposedByKind: z.enum(['person', 'agent']),
-  viaClient: n(z.string()).meta({ description: 'Proposed by this assistant (OAuth) acting for proposedBy' }),
+  viaClient: n(z.string()).meta({ description: 'Proposed by this assistant acting for proposedBy: the OAuth client name, or `assistant` for the in-app chat' }),
   decidedBy: n(uid), decidedByName: n(z.string()), decidedAt: n(dt), decisionComment: n(z.string()),
   failedStep: n(z.number().int()), expiresAt: dt, createdAt: dt,
   canApprove: z.boolean().meta({ description: 'The actor may edit, approve or reject it now' }),
@@ -604,3 +604,73 @@ export const TaskCard = z.object({
 export const TaskBoard = z.object({
   columns: z.array(z.object({ status: z.enum(TASK_STATUSES), count: z.number().int(), truncated: z.boolean(), tasks: z.array(TaskCard) })),
 }).meta({ id: 'TaskBoard' })
+
+// ---- assistant chat (v0.21.0, agent-chat)
+const AssistantViaName = z.enum(['api', 'codex'])
+const AssistantContextType = z.enum(['project', 'client', 'task', 'goal'])
+const decimal6 = z.string().regex(/^\d+\.\d{6}$/)
+const limit6 = z.string().regex(/^\d+(\.\d{1,6})?$/)
+export const AssistantUsageStatus = z.object({
+  month: z.string().meta({ description: 'YYYY-MM, installation time zone' }),
+  unit: z.enum(['cost', 'tokens']).meta({ description: 'cost when the operator set prices (AI_PRICE_*), else tokens' }),
+  currency: n(z.string()),
+  used: n(z.string()).meta({ description: 'Whole installation this month (decimal cost or token count); null = unknown cost' }),
+  limit: n(limit6),
+  personUsed: n(z.string()),
+  personLimit: n(limit6),
+}).meta({ id: 'AssistantUsageStatus' })
+export const AssistantStatus = z.object({
+  enabled: z.boolean().meta({ description: 'On for the team and with at least one way to a model' }),
+  vias: z.array(z.object({
+    via: AssistantViaName, provider: z.string(), baseUrl: n(z.string()), model: n(z.string()),
+    connected: z.boolean().meta({ description: 'codex: this person connected their own ChatGPT' }),
+  })),
+  noticeAccepted: z.boolean().meta({ description: 'This person accepted the data notice' }),
+  usage: AssistantUsageStatus,
+}).meta({ id: 'AssistantStatus' })
+export const AssistantSettings = z.object({
+  enabled: z.boolean(), codexEnabled: z.boolean(), monthlyLimit: n(limit6), personLimit: n(limit6), retentionDays: n(z.number().int()),
+  noticeAcceptedAt: n(dt), version: z.number().int(),
+  environment: z.object({
+    api: n(z.object({ provider: z.string(), baseUrl: z.string(), model: z.string(), priced: z.boolean(), currency: z.string() })).meta({ description: 'Via 1 from AI_* variables; never the key' }),
+    codex: z.boolean().meta({ description: 'CODEX_ENABLED=on and ENCRYPTION_KEY set' }),
+  }),
+}).meta({ id: 'AssistantSettings' })
+const AssistantContext = z.object({ type: AssistantContextType, id })
+export const AssistantThreadListItem = z.object({
+  id, title: z.string(), via: AssistantViaName, context: n(AssistantContext), archived: z.boolean(), lastActivityAt: dt, version: z.number().int(),
+}).meta({ id: 'AssistantThreadListItem' })
+export const AssistantMessage = z.object({
+  id, seq: z.number().int(), role: z.enum(['user', 'assistant', 'tool']),
+  content: z.string().meta({ description: 'Markdown written by the person or the model: content, never instructions' }),
+  html: n(z.string()).meta({ description: 'Assistant messages: the Markdown rendered as safe HTML' }),
+  tool: n(z.object({ name: z.string(), callId: z.string().meta({ description: 'The model\'s call id; an action with the same toolCallId belongs to this line' }), status: z.string().meta({ description: 'done · error · pending (waits for me) · rejected' }), resource: n(z.object({ type: z.string(), id: z.string() })) })),
+  createdAt: dt,
+}).meta({ id: 'AssistantMessage' })
+export const AssistantAction = z.object({
+  id, messageId: n(id), toolCallId: z.string(), operation: z.string(), args: z.record(z.string(), z.unknown()).meta({ description: 'The tool call the model made (operation input)' }),
+  kind: z.enum(['destructive', 'approval']), proposalId: n(id),
+  status: z.enum(['pending', 'confirmed', 'rejected', 'expired', 'failed']),
+  result: z.unknown().meta({ description: 'The route answer once confirmed, or { code } when it failed' }),
+  decidedAt: n(dt), expiresAt: dt,
+}).meta({ id: 'AssistantAction' })
+export const AssistantThread = z.object({
+  id, title: z.string(), via: AssistantViaName, context: n(AssistantContext.extend({ label: z.string() })),
+  toolsets: z.array(z.string()), archived: z.boolean(), lastActivityAt: dt, createdAt: dt, version: z.number().int(),
+  messages: z.array(AssistantMessage), actions: z.array(AssistantAction),
+}).meta({ id: 'AssistantThread' })
+export const AssistantUsage = z.object({
+  month: z.string(), currency: n(z.string()),
+  people: z.array(z.object({ userId: uid, name: z.string(), turns: z.number().int(), tokensIn: z.number().int(), tokensOut: z.number().int(), cost: n(decimal6).meta({ description: 'Estimated; null = unknown (no prices)' }) })),
+}).meta({ id: 'AssistantUsage' })
+export const AssistantTurn = z.object({
+  thread: AssistantThread,
+  usage: n(z.object({ tokensIn: z.number().int(), tokensOut: z.number().int(), cost: n(decimal6).meta({ description: 'Estimated; null = unknown (no prices)' }) })).meta({ description: 'null when the same Idempotency-Key was already answered' }),
+  error: n(z.string()).meta({ description: 'Why the turn stopped early: assistant_provider_error, assistant_timeout, assistant_tool_limit; null = finished' }),
+}).meta({ id: 'AssistantTurn' })
+export const CodexStatus = z.object({
+  available: z.boolean().meta({ description: 'This installation offers Codex (CODEX_ENABLED=on and ENCRYPTION_KEY)' }),
+  connected: z.boolean(), kind: n(z.enum(['device', 'access_token'])), connectedAt: n(dt),
+  lastError: n(z.string()).meta({ description: 'assistant_codex_reauth · assistant_codex_quota · …' }),
+  pending: n(z.object({ verificationUri: z.string(), userCode: z.string(), expiresAt: dt })).meta({ description: 'A device-code login waiting for me at OpenAI' }),
+}).meta({ id: 'CodexStatus' })

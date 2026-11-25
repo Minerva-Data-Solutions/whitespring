@@ -10,6 +10,7 @@ import { runCapacityNotices } from '../services/capacity/notices'
 import { runNextStepNotices } from '../services/pipeline/next-steps'
 import { expireProposals } from '../services/proposals'
 import { getSettings } from '../services/settings'
+import { expireActions, purgeExpiredThreads } from '../services/assistant/threads'
 
 export default defineNitroPlugin(() => {
   if (process.env.NODE_ENV === 'test' || process.env.WHITESPRING_SCHEDULER === 'off') return
@@ -20,6 +21,8 @@ export default defineNitroPlugin(() => {
     try {
       await runLongSessionCheck()
       await expireProposals()
+      await expireActions()
+      await purgeExpiredThreads()
       await runNextStepNotices()
       await runGoalNotices()
       await runMonthCloseNotices()

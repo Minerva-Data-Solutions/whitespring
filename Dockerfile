@@ -18,6 +18,10 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/server/database/migrations ./migrations
+# The Codex CLI (Apache-2.0), pinned, for the assistant's optional «your own ChatGPT» way (agent-chat 08). It only runs
+# when CODEX_ENABLED=on and ENCRYPTION_KEY are set; build with --build-arg CODEX_VERSION= to leave it out.
+ARG CODEX_VERSION=0.172.0
+RUN if [ -n "$CODEX_VERSION" ]; then npm install -g --no-audit --no-fund "@openai/codex@${CODEX_VERSION}" && npm cache clean --force; fi
 RUN mkdir -p /data/files && chown node:node /data/files \
  && printf '#!/bin/sh\nexec node /app/dist/bootstrap.mjs "$@"\n' > /usr/local/bin/whitespring-bootstrap \
  && chmod 755 /usr/local/bin/whitespring-bootstrap

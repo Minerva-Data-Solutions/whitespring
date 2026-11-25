@@ -112,6 +112,20 @@ Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el c
 | `description_suggestions` | Descripcions suggerides per agents (v0.12.0) | tasca o projecte, autor, `base_version` / `base_matched` / `base_description` (per saber si és `stale`), cos Markdown, estat `open` · `accepted` · `rejected` · `replaced`, `expires_at` (7 dies; «caducat» es calcula); un sol obert per recurs i autor (índex únic parcial) |
 | `oauth_grants` / `oauth_codes` / `oauth_refresh_tokens` | Servidor OAuth mínim per a l'MCP (`MCP_OAUTH=on`) | consentiment per persona i client (CIMD); codis PKCE d'un sol ús; refresh rotatiu per família (un reús revoca el grant) |
 
+### Assistent (`assistant.ts`, v0.21.0, migració 0041)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `assistant_settings` | Interruptor, Codex, límits mensuals (instal·lació i persona) i retenció | una sola fila (`id = 1`); sense fila = apagat; límits `numeric(14,6)` en la moneda de `AI_PRICE_CURRENCY` (o tokens sense preus); acceptació de l'avís amb qui i quan |
+| `assistant_threads` | Fils d'una persona: títol, via (`api` · `codex`), context de pàgina, grups d'eines carregats, arxivat | privats; `version`; la retenció esborra els inactius; desactivar una persona els arxiva |
+| `assistant_messages` | Missatges en ordre (`seq`): persona, assistent i línies d'eina (operació, estat, recurs, el que el model va veure) | esborrats amb el fil; `idempotency_key` única per fil |
+| `assistant_actions` | El que espera la persona: crides destructives o propostes (`proposal_id`) | `pending` → `confirmed` · `rejected` · `expired` · `failed`; caduquen als 7 dies |
+| `assistant_usage` | Torns, tokens i cost per persona i mes | mai text; `cost` nul = desconegut (sense preus), mai 0 |
+| `assistant_codex_credentials` | La credencial de ChatGPT d'una persona per a Codex | xifrada amb `ENCRYPTION_KEY`; una per persona |
+
+També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_thread_id` / `assistant_via` (token de torn) i
+`proposals.via_assistant_thread_id` (proposta feta per l'assistent de la persona).
+
 ### Automatitzacions (`automations.ts`, v0.9.0, migració 0025)
 
 | Taula | Què guarda | Regles |

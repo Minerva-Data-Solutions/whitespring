@@ -22,6 +22,8 @@ export const user = pgTable('user', {
   agentOwnerId: text('agent_owner_id').references((): AnyPgColumn => user.id),
   // Whitespring (task-hours-by-day 07): this person's workday start (HH:MM); null = the installation's.
   workdayStart: text('workday_start'),
+  // Whitespring (agent-chat, v0.21.0): when this person accepted the assistant's data notice; null = not yet.
+  assistantNoticeAt: ts('assistant_notice_at'),
 }, t => [
   check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`),
   check('user_workday_start', sql`${t.workdayStart} is null or ${t.workdayStart} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),

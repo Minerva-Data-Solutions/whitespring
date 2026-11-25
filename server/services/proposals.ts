@@ -11,7 +11,7 @@ import {
   type ProposalOperation, type ProposalStatus,
 } from '../database/schema'
 import { ProposalEdit, ProposalInput, routes, type Contract } from '../contracts/routes'
-import { type Actor, loadActor, requireInternal } from './access/actor'
+import { actsAsAssistant, type Actor, loadActor, requireInternal } from './access/actor'
 import { visibleProjectIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
@@ -114,6 +114,7 @@ export async function createProposal(actor: Actor, input: ProposalInput, key?: s
     const [p] = await tx.insert(proposals).values({
       title: input.title, reason: input.reason, proposedBy: actor.userId, required, projectId: touched[0] ?? null, operations: ops,
       viaGrantId: actor.oauth?.grantId ?? null,
+      viaAssistantThreadId: actor.assistant?.threadId ?? null,
       expiresAt: new Date(Date.now() + PROPOSAL_TTL_DAYS * 86_400_000),
     }).returning({ id: proposals.id })
     await audit(tx, actor, 'proposal.create', 'proposal', p!.id, { operations: ops.map(o => o.operation), required, projectIds: touched, ...(actor.oauth ? { client: actor.oauth.clientName } : {}) })
@@ -183,7 +184,7 @@ export async function listProposals(actor: Actor, f: ProposalFilter = {}) {
   const conds: SQL[] = [canSeeRow(actor)]
   if (f.status?.length) conds.push(inArray(proposals.status, f.status))
   if (f.mine === 'proposed') conds.push(eq(proposals.proposedBy, actor.userId))
-  if (f.mine === 'to_approve') conds.push(or(sql`${proposals.proposedBy} <> ${actor.userId}`, sql`${proposals.viaGrantId} is not null`)!, eq(proposals.status, 'pending'))
+  if (f.mine === 'to_approve') conds.push(or(sql`${proposals.proposedBy} <> ${actor.userId}`, sql`${proposals.viaGrantId} is not null`, sql`${proposals.viaAssistantThreadId} is not null`)!, eq(proposals.status, 'pending'))
   const proposer = sql<string>`(select ${user.name} from ${user} where ${user.id} = ${proposals.proposedBy})`
   const rows = await db.select({
     id: proposals.id, title: proposals.title, status: proposals.status, required: proposals.required, projectId: proposals.projectId,
@@ -204,8 +205,8 @@ async function loadRow(actor: Actor, id: string) {
  * proposer, except a proposal their own assistant made through OAuth, which they confirm themselves (not via OAuth).
  */
 async function approvable(actor: Actor, p: typeof proposals.$inferSelect) {
-  if (actor.kind !== 'person' || actor.role === 'client' || actor.oauth) return false
-  if (p.proposedBy === actor.userId && !p.viaGrantId) return false
+  if (actor.kind !== 'person' || actor.role === 'client' || actsAsAssistant(actor)) return false
+  if (p.proposedBy === actor.userId && !p.viaGrantId && !p.viaAssistantThreadId) return false
   if (!(p.required as Permission[]).every(r => hasPermission(actor, r))) return false
   try {
     await touchedProjects(getDb(), actor, p.operations)
@@ -240,7 +241,7 @@ export async function getProposal(actor: Actor, id: string) {
     id: p.id, title: p.title, reason: p.reason, status: p.status, required: p.required, version: p.version,
     projectId: p.projectId, projectName: project?.name ?? null,
     proposedBy: p.proposedBy, proposedByName: names.get(p.proposedBy)?.name ?? '', proposedByKind: names.get(p.proposedBy)?.kind ?? 'person',
-    viaClient: p.viaGrantId ? (await db.select({ name: oauthGrants.clientName }).from(oauthGrants).where(eq(oauthGrants.id, p.viaGrantId)))[0]?.name ?? null : null,
+    viaClient: p.viaGrantId ? (await db.select({ name: oauthGrants.clientName }).from(oauthGrants).where(eq(oauthGrants.id, p.viaGrantId)))[0]?.name ?? null : p.viaAssistantThreadId ? 'assistant' : null,
     decidedBy: p.decidedBy, decidedByName: p.decidedBy ? names.get(p.decidedBy)?.name ?? null : null, decidedAt: p.decidedAt, decisionComment: p.decisionComment,
     failedStep: p.failedStep, expiresAt: p.expiresAt, createdAt: p.createdAt,
     canApprove: p.status === 'pending' && await approvable(actor, p),
@@ -266,7 +267,7 @@ function editableFields(c: Contract | undefined, o: ProposalOperation) {
 
 async function requireApprover(actor: Actor, p: typeof proposals.$inferSelect) {
   if (actor.kind !== 'person') fail(403, 'agent_not_allowed')
-  if (actor.oauth) fail(403, 'assistant_not_allowed')
+  if (actsAsAssistant(actor)) fail(403, 'assistant_not_allowed')
   if (p.status !== 'pending') fail(409, p.status === 'expired' ? 'expired' : 'not_pending')
   if (p.expiresAt < new Date()) fail(409, 'expired')
   if (!(await approvable(actor, p))) fail(403, 'forbidden')
@@ -365,7 +366,7 @@ export async function proposalApprovers(id: string): Promise<string[]> {
   const [p] = await db.select().from(proposals).where(eq(proposals.id, id))
   if (!p) return []
   // An assistant's proposal goes back to the person it acts for.
-  if (p.viaGrantId) return [p.proposedBy]
+  if (p.viaGrantId || p.viaAssistantThreadId) return [p.proposedBy]
   const can = async (userId: string) => {
     try { return await approvable(await loadActor(userId), p) }
     catch { return false }

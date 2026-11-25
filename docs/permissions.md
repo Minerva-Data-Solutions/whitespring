@@ -301,6 +301,24 @@ Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i
 - **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
   `direct_cost.rebillable`.
 
+## Xat amb l'assistent (v0.21.0)
+
+Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-identitat-i-permisos-de-l-agent.md), [dades, cost i límits](../product/plans/agent-chat/decisions/07-dades-cost-i-limits.md).
+
+- **Qui:** les persones de l'equip intern, quan l'admin l'ha activat. Mai els clients (403), mai els agents ni els
+  assistents OAuth (`personOnly`); cap ruta de l'assistent és eina MCP.
+- **Com qui actua:** cada torn fa servir un token intern de curta durada de la persona (`api_tokens.assistant_thread_id`),
+  que mor amb el torn o amb el fil. L'actor porta `assistant` i es comporta com un assistent OAuth: no arriba a rutes
+  `personOnly` (aprovar propostes, preferències), les rutes amb `approval` responen `approval_required` i la proposta torna
+  a la mateixa persona, i compta als límits per token. L'auditoria diu `client: assistant` (o `assistant-codex`) i el fil.
+- **Confirmar:** les accions pendents (destructives o propostes) només les decideix la persona propietària del fil, amb
+  la sessió del navegador (`auth: session`): un token, i encara menys el del torn, rep 403.
+- **Fils:** privats de la persona. Qualsevol altra, l'admin inclòs, rep 404; no surten a llistes, recomptes ni
+  exportacions. Esborrar és real; l'auditoria només en guarda que s'ha esborrat.
+- **Configuració i ús:** només l'admin, amb sessió. L'ús mostra torns, tokens i cost per persona i mes, mai el text.
+- **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
+  xifrada i mai es mostra ni es comparteix.
+
 ## Previsió de capacitat (v0.19.0)
 
 Decisions: [la disponibilitat](../product/plans/capacity/decisions/02-la-disponibilitat.md), [la vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md).

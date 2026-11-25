@@ -58,6 +58,15 @@ import { calendarBusy, calendarConnections } from '../server/database/schema'
 import { eq } from 'drizzle-orm'
 import { syncMyCalendar, connectCaldav, getMyCalendar, listCalendarConnections, setCalendarProviders, setCalendarTargets, startGoogle } from '../server/services/calendar-sync/connections'
 import { catalog } from '../server/services/automations/catalog'
+import { acceptNotice as acceptAssistantNotice, assistantStatus, getAssistantSettings, updateAssistantSettings } from '../server/services/assistant/settings'
+import { createThread as createAssistantThread, getThread as getAssistantThread, listThreads as listAssistantThreads, updateThread as updateAssistantThread } from '../server/services/assistant/threads'
+import { listUsage as listAssistantUsage, recordTurn } from '../server/services/assistant/usage'
+import { runTurn as runAssistantTurn } from '../server/services/assistant/loop'
+import { confirmAction as confirmAssistantAction, rejectAction as rejectAssistantAction } from '../server/services/assistant/actions'
+import { assistantActions } from '../server/database/schema'
+import { fakeModel } from './fake-model'
+import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
+import { serviceExecutor, serviceRunner } from './route-runner'
 import { createRule, getRule, listRules, listRuns, setRuleStatus, testRule, updateRule } from '../server/services/automations/rules'
 import { runAutomations } from '../server/services/automations/runner'
 import { createWebhook, listDeliveries, listWebhooks, processWebhookDeliveries, rotateWebhookSecret, setWebhookStatus, setWebhookTransport, testWebhook, updateWebhook } from '../server/services/automations/webhooks'
@@ -485,13 +494,43 @@ beforeAll(async () => {
   setCalendarProviders({ google: { authUrl: () => 'https://accounts.example/auth', exchangeCode: async () => ({ refreshToken: 'r', accessToken: 'a', expiresIn: 1 }), refresh: async () => ({ accessToken: 'a', expiresIn: 1 }), createCalendar: async () => 'c', calendarExists: async () => true, revoke: async () => undefined } })
   r('startGoogleCalendar', await startGoogle(admin))
   setCalendarProviders({ caldav: null, google: null })
+  // ---- assistant chat (v0.21.0)
+  process.env.AI_API_KEY = 'sk-test'; process.env.AI_PRICE_INPUT = '1'; process.env.AI_PRICE_OUTPUT = '2'
+  const aset = r('getAssistantSettings', await getAssistantSettings(admin)) as { version: number }
+  r('updateAssistantSettings', await updateAssistantSettings(admin, { version: aset.version, enabled: true, acceptNotice: true, monthlyLimit: '10', personLimit: null }))
+  r('acceptAssistantNotice', await acceptAssistantNotice(admin))
+  const athread = r('createAssistantThread', await createAssistantThread(admin, { context: { type: 'project', id: project.id } })) as { id: string, version: number }
+  await recordTurn(getDb(), admin.userId, 1000, 200, '0.001400')
+  r('updateAssistantThread', await updateAssistantThread(admin, athread.id, { version: athread.version, title: 'Fil' }))
+  r('getAssistantThread', await getAssistantThread(admin, athread.id))
+  r('listAssistantThreads', await listAssistantThreads(admin, {}))
+  r('assistantStatus', await assistantStatus(admin))
+  r('assistantUsage', await listAssistantUsage(admin))
+  const fm = await fakeModel([{ text: 'Hola' }])
+  process.env.AI_BASE_URL = fm.url; process.env.AI_MODEL = 'm'; process.env.AI_ALLOW_PRIVATE_ADDRESS = 'on'
+  r('sendAssistantMessage', await runAssistantTurn(admin, athread.id, { text: 'hola' }, { runner: serviceRunner }))
+  await fm.close()
+  delete process.env.AI_BASE_URL; delete process.env.AI_MODEL; delete process.env.AI_ALLOW_PRIVATE_ADDRESS
+  const [aAct1, aAct2] = await getDb().insert(assistantActions).values([
+    { threadId: athread.id, toolCallId: 'c1', operation: 'deleteBlock', args: { id: block.id }, kind: 'destructive' as const, expiresAt: new Date(Date.now() + 60_000) },
+    { threadId: athread.id, toolCallId: 'c2', operation: 'deleteBlock', args: { id: block.id }, kind: 'destructive' as const, expiresAt: new Date(Date.now() + 60_000) },
+  ]).returning()
+  r('rejectAssistantAction', await rejectAssistantAction(admin, aAct2!.id))
+  process.env.CODEX_ENABLED = 'on'; process.env.ENCRYPTION_KEY = Buffer.alloc(32, 5).toString('base64')
+  r('connectMyCodex', await connectMyCodex(admin, { accessToken: 'at-business-0123456789' }))
+  r('getMyCodex', await getMyCodex(admin))
+  delete process.env.CODEX_ENABLED; delete process.env.ENCRYPTION_KEY
+  r('confirmAssistantAction', await confirmAssistantAction(admin, aAct1!.id, serviceExecutor))
+  delete process.env.AI_API_KEY; delete process.env.AI_PRICE_INPUT; delete process.env.AI_PRICE_OUTPUT
   delete process.env.CALENDAR_ENCRYPTION_KEY; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET
 })
 
 // Self-describing documents: kept open on purpose.
 const OPEN = new Set<Op>(['openapi', 'exportData', 'exportQuickList'])
 // Proposals carry other routes' inputs and responses (each documented on its own route): those parts stay open.
-const OPEN_PARTS = new Set<Op>(['createProposal', 'getProposal', 'editProposal', 'approveProposal', 'rejectProposal'])
+const OPEN_PARTS = new Set<Op>(['createProposal', 'getProposal', 'editProposal', 'approveProposal', 'rejectProposal',
+  // Assistant actions carry a tool call's input and the route's answer (each documented on its own route).
+  'createAssistantThread', 'getAssistantThread', 'updateAssistantThread', 'sendAssistantMessage', 'confirmAssistantAction', 'rejectAssistantAction'])
 
 describe('M4 response schemas match the services', () => {
   it('every JSON route with a response is exercised here', () => {

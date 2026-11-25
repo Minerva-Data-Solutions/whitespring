@@ -59,6 +59,7 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 - MCP (v0.4.0): `server/routes/mcp.ts` + `server/mcp/` (eines generades des dels contractes; cada crida passa per la ruta HTTP). Una ruta nova de `/api/v1` apareix com a eina automàticament si és `auth: 'any'`, interna i JSON: revisa'n `summary` i `errors`, que el model llegeix.
 - Propostes (v0.7.0): una ruta nova que el client veu o que toca imports porta `approval: 'publish' | 'finance'` (i `approvalIf` si depèn del cos, o `approvalWhen` si depèn de dades desades, com guanyar un projecte plantejat amb import). Els agents i els assistents OAuth reben `403 approval_required` i la proposen (`server/services/proposals.ts`). `tests/proposals.test.ts` té la llista tancada i falla si en falta una. Les rutes que només pot fer una persona (aprovar, editar o rebutjar propostes) porten `personOnly`.
 - OAuth (v0.7.0, opcional amb `MCP_OAUTH=on`): `server/services/oauth.ts` + `server/routes/oauth/*`. Els tokens d'accés són files d'`api_tokens` amb `grant_id`; l'`Actor` hi porta `oauth`.
+- Assistent (v0.21.0, opcional): `server/services/assistant/` (bucle, Codex, accions, ús) i `server/assistant/tools.ts` (nucli d'eines). Whitespring **sí que pot cridar un model** des del servidor, només per a aquest xat i si l'operador el configura (CONFIRMAT 2026-11-24). Una ruta nova destructiva (arxivar, cancel·lar, esborrar, treure) porta `confirm: 'destructive'` (i `confirmIf` si depèn del cos): l'assistent la deixa pendent al fil. `tests/assistant.test.ts` en té la llista tancada. Les rutes de l'assistent (etiqueta `Assistant`) mai són eines MCP.
 - UI: les escriptures amb `$fetch` porten el tipus i la URL com a `string` (`$fetch<T>(url as string, …)`): `nuxt.config.ts` treu dels tipus de Nitro els camins sense GET perquè més de 190 superen la profunditat de TypeScript (v0.10.0). `defineExpose` va abans de qualsevol `await` del `<script setup>`.
 - Proves: ignoren `DATABASE_URL` (fan servir `TEST_DATABASE_URL` o la BD de `compose.test.yaml`) perquè buiden totes les taules.
 
@@ -82,6 +83,8 @@ CONFIRMAT pel propietari (2026-11-09): **tot ha de ser operable per API i per ag
 | `zod-openapi` 6.0.2 per a l'OpenAPI des dels contractes Zod | INICIAL ([acces-api 05](product/plans/acces-api/decisions/05-generacio-de-l-openapi.md)) |
 | `tsdav` 2.5.0 (MIT) per a CalDAV (iCloud), amb el `fetch` protegit de `server/services/net.ts`; Google Calendar per REST propi, sense `googleapis` | INICIAL (spec `calendari-real`, OR-1) |
 | `undici` 8.12.4 (MIT, ja dependència de Nuxt) per a les connexions sortints protegides de `server/services/net.ts`: el socket connecta a l'adreça que s'acaba de validar (sense DNS rebinding) | INICIAL (automatitzacions, recerca 01) |
+| Client propi de Chat Completions (compatible amb OpenAI) sobre `server/services/net.ts`, sense el paquet `openai` (cap reintent automàtic) | INICIAL (spec `agent-chat`) |
+| CLI de Codex `@openai/codex` 0.172.0 (Apache-2.0) a la imatge, cridat directament (`codex exec --json`), mai al bundle; només amb `CODEX_ENABLED=on` | INICIAL (spec `agent-chat`, OR-5) |
 | `@milkdown/kit` 7.23.0 (MIT; tot el que entra al bundle és MIT) per a l'editor de blocs de les descripcions, amb UI pròpia (sense Crepe ni `@milkdown/vue`); es carrega a part (`LazyBlockEditor`). `@milkdown/components` instal·la `dompurify` i `@codemirror/*` com a dependències, però no entren al bundle | INICIAL ([block-editor 01](product/plans/block-editor/decisions/01-biblioteca-d-editor-de-blocs.md)) |
 
 Versions: fixades a l'[asset 02](product/plans/primer-llancament/assets/02-versions-i-runtime-de-l-stack.md) (exactes, sense `^`, + `bun.lock`; imatges amb tag complet). Res de `latest` en producció.
@@ -143,14 +146,14 @@ Totes apliquen excepte on diu el contrari. Si una regla xoca amb l'especificaci�
 - Pressupost inicial i revisions es conserven. Canviar una tarifa no recalcula l'històric en silenci.
 - Arxivar/desactivar abans d'esborrar. Revocar accés no esborra historial. Auditoria de canvis d'accés, edicions de temps alienes, revisions de pressupost i publicacions.
 - Cap integració fictícia: ni endpoints de Minervaly, ni connectors de calendari, ni factures/cobraments inventats, ni correus simulats. Integració absent = s'explica a la UI.
-- L'app funciona sense Minervaly, Akaunting, SMTP, IA ni API de calendari. Telemetria externa desactivada.
+- L'app funciona sense Minervaly, Akaunting, SMTP, IA ni API de calendari (l'assistent és opcional i, sense proveïdor, ho diu). Telemetria externa desactivada.
 - Sense secrets al bundle, a exportacions ordinàries ni als logs. Sense credencials predefinides; primer admin per mecanisme d'un sol ús.
 - Una arrencada mai esborra, migra destructivament ni re-seedeja dades. Cap dada real ni credencial de Minerva al seed.
 - UI en català via i18n (cap text dur); marca, logotip i colors configurables sense fork. Accessible: teclat, focus visible, alternativa al drag-and-drop, estats no només per color.
 
 ## Fora del MVP (no construir, ni taules buides)
 
-Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM complet (automatització de vendes, correu massiu, previsions; un CRM lleuger —pipeline de clients, reunions, propers passos i projectes plantejats— hi entra a la v0.10.0: CONFIRMAT 2026-11-16), signatura electrònica, IA pròpia / xat IA (les converses amb agents externs sí, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, Proton. (La sincronització bidireccional de calendaris hi entra a la v0.8.0 per a Google i iCloud/CalDAV: CONFIRMAT 2026-11-10.)
+Motor comptable / facturació fiscal, migració d'Akaunting, pagaments i subscripcions, CRM complet (automatització de vendes, correu massiu, previsions; un CRM lleuger —pipeline de clients, reunions, propers passos i projectes plantejats— hi entra a la v0.10.0: CONFIRMAT 2026-11-16), signatura electrònica, IA pròpia (model entrenat o allotjat per Whitespring; el xat amb un assistent que crida un proveïdor extern, opcional, sí: v0.21.0, CONFIRMAT 2026-11-24; les converses amb agents externs, des de la v0.7.0: CONFIRMAT 2026-11-10), xat general entre persones, multiempresa, plugins, desplegador (només ADR del límit), control de presència, Proton. (La sincronització bidireccional de calendaris hi entra a la v0.8.0 per a Google i iCloud/CalDAV: CONFIRMAT 2026-11-10.)
 
 ## Verificació
 

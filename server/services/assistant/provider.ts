@@ -1,0 +1,93 @@
+// Chat Completions client for any OpenAI-compatible provider (agent-chat 02, 08), streamed. Own small client instead of
+// the `openai` package: no automatic retries (a write must never run twice) and every byte goes through the guarded
+// fetch of server/services/net.ts — HTTPS, public addresses, no redirects — unless the operator set
+// AI_ALLOW_PRIVATE_ADDRESS=on for a model inside the network. The key travels only in the Authorization header.
+import { fetch as undiciFetch } from 'undici'
+import { safeFetch } from '../net'
+import type { ApiVia } from './config'
+import type { ModelTool } from '../../assistant/tools'
+
+export type ChatMessage =
+  | { role: 'system' | 'user', content: string }
+  | { role: 'assistant', content: string | null, tool_calls?: ToolCall[] }
+  | { role: 'tool', tool_call_id: string, content: string }
+export interface ToolCall { id: string, type: 'function', function: { name: string, arguments: string } }
+export interface ModelReply { text: string, toolCalls: ToolCall[], tokensIn: number, tokensOut: number }
+
+export class ProviderError extends Error {
+  constructor(public code: 'assistant_provider_error' | 'assistant_timeout', public reason: string) { super(code) }
+}
+
+async function post(via: ApiVia, body: unknown, signal: AbortSignal): Promise<Response> {
+  const init = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'accept': 'text/event-stream', 'authorization': `Bearer ${via.apiKey}` },
+    body: JSON.stringify(body),
+    signal,
+  }
+  const url = `${via.baseUrl}/chat/completions`
+  if (via.allowPrivate) return await undiciFetch(url, { ...init, redirect: 'manual' } as never) as unknown as Response
+  return safeFetch(url, init, { maxRedirects: 0 })
+}
+
+/** One model call: streams text deltas to `onDelta`, returns the whole reply with the tool calls and token counts. */
+export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelTool[], opts: { signal: AbortSignal, onDelta: (text: string) => void }): Promise<ModelReply> {
+  let res: Response
+  try {
+    res = await post(via, {
+      model: via.model, messages, tools, stream: true, stream_options: { include_usage: true },
+      // OpenAI keeps nothing of the conversation when told so (decision 02); other providers do not take the field.
+      ...(via.isOpenAI ? { store: false } : {}),
+    }, opts.signal)
+  }
+  catch (err) {
+    if (opts.signal.aborted) throw new ProviderError('assistant_timeout', 'timeout')
+    throw new ProviderError('assistant_provider_error', (err as Error).message === 'private_address' || (err as Error).message === 'https_only' ? (err as Error).message : 'network')
+  }
+  if (!res.ok || !res.body) {
+    await res.body?.cancel().catch(() => undefined)
+    throw new ProviderError('assistant_provider_error', `http_${res.status}`)
+  }
+  const reply: ModelReply = { text: '', toolCalls: [], tokensIn: 0, tokensOut: 0 }
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const handle = (line: string) => {
+    if (!line.startsWith('data:')) return
+    const data = line.slice(5).trim()
+    if (!data || data === '[DONE]') return
+    let chunk: { choices?: { delta?: { content?: string | null, tool_calls?: { index: number, id?: string, function?: { name?: string, arguments?: string } }[] } }[], usage?: { prompt_tokens?: number, completion_tokens?: number } }
+    try { chunk = JSON.parse(data) }
+    catch { return }
+    if (chunk.usage) {
+      reply.tokensIn = chunk.usage.prompt_tokens ?? 0
+      reply.tokensOut = chunk.usage.completion_tokens ?? 0
+    }
+    const delta = chunk.choices?.[0]?.delta
+    if (delta?.content) {
+      reply.text += delta.content
+      opts.onDelta(delta.content)
+    }
+    for (const tc of delta?.tool_calls ?? []) {
+      const cur = reply.toolCalls[tc.index] ??= { id: '', type: 'function', function: { name: '', arguments: '' } }
+      if (tc.id) cur.id = tc.id
+      if (tc.function?.name) cur.function.name += tc.function.name
+      if (tc.function?.arguments) cur.function.arguments += tc.function.arguments
+    }
+  }
+  try {
+    for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(part, { stream: true })
+      let nl: number
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        handle(buffer.slice(0, nl).replace(/\r$/, ''))
+        buffer = buffer.slice(nl + 1)
+      }
+    }
+    handle(buffer)
+  }
+  catch {
+    throw new ProviderError(opts.signal.aborted ? 'assistant_timeout' : 'assistant_provider_error', opts.signal.aborted ? 'timeout' : 'stream')
+  }
+  reply.toolCalls = reply.toolCalls.filter(Boolean).map((t, i) => ({ ...t, id: t.id || `call_${i}` }))
+  return reply
+}

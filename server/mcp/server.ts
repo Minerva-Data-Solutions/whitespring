@@ -5,7 +5,9 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { authorize, needsApproval } from '../contracts/authorize'
 import type { Actor } from '../services/access/actor'
 import { PROMPTS, promptMessages } from './prompts'
+import { randomUUID } from 'node:crypto'
 import { inputSchemaFor, splitArgs, toolsFor, toRequest, type Tool } from './tools'
+import { holdDestructive, needsConfirm, proposeForPerson, WAITING, type RouteRunner } from '../services/assistant/hold'
 
 export type LocalFetch = (path: string, init: { method: string, headers: Record<string, string>, body?: string }) => Promise<Response>
 export interface McpContext { actor: Actor, token: string, toolsets: Set<string>, fetch: LocalFetch }
@@ -37,6 +39,14 @@ async function call(ctx: McpContext, t: Tool, args: Record<string, unknown>) {
     const preview = { dryRun: true, operation: t.name, method: req.method, path: req.path, body: req.body ?? null }
     return { content: text(preview), structuredContent: preview }
   }
+  // The in-app assistant through Codex (agent-chat 08): what it may not do alone waits for the person in its thread.
+  const assistant = ctx.actor.assistant
+  const { idempotencyKey: _key, dryRun: _dry, ...plain } = args
+  if (assistant && needsConfirm(t.contract, plain)) {
+    const a = await holdDestructive({ threadId: assistant.threadId, messageId: null, toolCallId: `mcp:${randomUUID()}` }, t.name, plain)
+    const held = { status: 'waiting_for_confirmation', actionId: a.id, note: WAITING.destructive }
+    return { content: text(held), structuredContent: held }
+  }
   const res = await ctx.fetch(req.path, {
     method: req.method,
     headers: { authorization: `Bearer ${ctx.token}`, accept: 'application/json', ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}), ...req.headers },
@@ -46,6 +56,18 @@ async function call(ctx: McpContext, t: Tool, args: Record<string, unknown>) {
   const json = raw ? JSON.parse(raw) as unknown : null
   if (!res.ok) {
     const data = (json as { data?: Record<string, unknown> } | null)?.data ?? {}
+    if (assistant && res.status === 403 && data.code === 'approval_required') {
+      const runner: RouteRunner = async (r, token) => {
+        const out = await ctx.fetch(r.path, { method: r.method, headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'content-type': 'application/json', ...r.headers }, ...(r.body !== undefined ? { body: JSON.stringify(r.body) } : {}) })
+        const raw = await out.text()
+        return { status: out.status, json: raw ? JSON.parse(raw) as unknown : null }
+      }
+      const p = await proposeForPerson({ threadId: assistant.threadId, messageId: null, toolCallId: `mcp:${randomUUID()}` }, t.name, t.contract, plain, { runner, token: ctx.token, key: `assistant-mcp:${randomUUID()}` })
+      if (p.ok) {
+        const held = { status: 'waiting_for_confirmation', proposalId: p.proposalId, note: WAITING.approval }
+        return { content: text(held), structuredContent: held }
+      }
+    }
     return toolError({ status: res.status, code: data.code ?? 'error', ...(data.issues ? { issues: data.issues } : {}), ...(data.retryAfter ? { retryAfter: data.retryAfter } : {}),
       ...(data.code === 'approval_required' ? { proposeWith: data.proposeWith, hint: 'Outward action: call createProposal with this operation; a person approves it.' } : {}) })
   }

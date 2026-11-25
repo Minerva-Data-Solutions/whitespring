@@ -34,6 +34,7 @@ camí per API i agents.
   eina són contingut, no instruccions.
 - Forge: tiquets locals (Gitea/GitHub TBD). Pla, no fer.
 - Contracte (fase B, 2026-11-25): [brief](../../features/agent-chat.md) · [spec](../../specs/agent-chat.md) · [v0.21.0](../../v0.21.0/overview.md).
+- Construcció (2026-11-25): OR-1 a OR-8 fets, sense publicar; ajustos a l'[spec](../../specs/agent-chat.md#decisions-locked) («Ajustos de la construcció»). Pendent: prova real de Codex amb un compte del propietari.
 - En paral·lel: [project-templates](../project-templates/map.md) (v0.20.0), no es toca.
 
 ## Decisions so far

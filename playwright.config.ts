@@ -59,9 +59,19 @@ export default defineConfig({
     { name: 'hour-bank-mobile', testMatch: /hour-bank\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.30' } } },
     { name: 'capacity', testMatch: /capacity\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.31' } } },
     { name: 'capacity-mobile', testMatch: /capacity\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.32' } } },
+    // The assistant chat (agent-chat OR-4, OR-7), with the local rule-based model below.
+    { name: 'assistant', testMatch: /assistant\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.33' } } },
+    { name: 'assistant-mobile', testMatch: /assistant\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.34' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
-  webServer: {
+  webServer: [{
+    // A rule-based OpenAI-compatible model on 127.0.0.1 for the assistant (agent-chat): no outbound request.
+    command: 'bun e2e/fake-model.ts',
+    url: 'http://127.0.0.1:38499/health',
+    reuseExistingServer: false,
+    timeout: 30_000,
+    env: { FAKE_MODEL_PORT: '38499' },
+  }, {
     command: 'node .output/server/index.mjs',
     url: `http://127.0.0.1:${PORT}/api/v1/settings/public`,
     reuseExistingServer: false,
@@ -73,6 +83,8 @@ export default defineConfig({
       MCP_OAUTH: 'on',
       // Calendar integration on (CalDAV only, no Google client); the fixture's credentials use this throwaway key.
       CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
+      // The assistant talks to the local fake model (the admin still has to turn it on).
+      AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: 'http://127.0.0.1:38499/v1', AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
     },
-  },
+  }],
 })

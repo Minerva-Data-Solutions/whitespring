@@ -11,6 +11,8 @@ export async function audit(db: DbOrTx, actor: Actor | string | null, action: st
   const tokenId = typeof actor === 'object' && actor ? actor.tokenId ?? null : null
   // An approved proposal: the approver is the actor, the agent that proposed it is recorded too (agents-actius 01).
   const via = typeof actor === 'object' && actor?.via ? { viaProposal: actor.via.proposalId, proposedBy: actor.via.proposedBy }
-    : typeof actor === 'object' && actor?.automation ? { via: 'automation', ruleId: actor.automation.ruleId } : null
+    : typeof actor === 'object' && actor?.automation ? { via: 'automation', ruleId: actor.automation.ruleId }
+      // The in-app assistant (agent-chat): «via l'assistent», with its thread; never the conversation text.
+      : typeof actor === 'object' && actor?.assistant ? { client: actor.assistant.via === 'codex' ? 'assistant-codex' : 'assistant', assistantThread: actor.assistant.threadId } : null
   await db.insert(auditEvents).values({ actorId, tokenId, action, resourceType, resourceId, changes: via ? { ...changes, ...via } : changes ?? null })
 }

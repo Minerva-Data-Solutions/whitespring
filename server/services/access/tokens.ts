@@ -79,7 +79,21 @@ export async function createOwnToken(actor: Actor, raw: TokenInput) {
 }
 
 export async function listOwnTokens(actor: Actor) {
-  return getDb().select(publicColumns).from(apiTokens).where(eq(apiTokens.userId, actor.userId)).orderBy(desc(apiTokens.createdAt))
+  return getDb().select(publicColumns).from(apiTokens).where(and(eq(apiTokens.userId, actor.userId), isNull(apiTokens.assistantVia))).orderBy(desc(apiTokens.createdAt))
+}
+
+/** Assistant turn tokens (agent-chat): a few minutes long, the person's, tied to one thread; revoked when the turn ends. */
+export const TURN_TOKEN_TTL_MS = 15 * 60_000
+export async function issueTurnToken(userId: string, threadId: string, via: 'api' | 'codex') {
+  const db = getDb()
+  const { prefix, token, tokenHash } = newApiSecret()
+  const [row] = await db.insert(apiTokens).values({
+    userId, name: via === 'codex' ? 'Assistent (Codex)' : 'Assistent', prefix, tokenHash, scope: 'write',
+    expiresAt: new Date(Date.now() + TURN_TOKEN_TTL_MS), createdBy: userId, assistantThreadId: threadId, assistantVia: via,
+  }).returning({ id: apiTokens.id })
+  const revoke = () => db.update(apiTokens).set({ revokedAt: new Date(), revokedBy: userId, updatedAt: new Date() })
+    .where(and(eq(apiTokens.id, row!.id), isNull(apiTokens.revokedAt))).then(() => undefined)
+  return { token, tokenId: row!.id, revoke }
 }
 
 async function revoke(actor: Actor, ownerId: string, tokenId: string) {
@@ -107,7 +121,7 @@ async function requireUserExists(id: string) {
 export async function listUserTokens(actor: Actor, userId: string) {
   requireAdmin(actor)
   await requireUserExists(userId)
-  return getDb().select(publicColumns).from(apiTokens).where(eq(apiTokens.userId, userId)).orderBy(desc(apiTokens.createdAt))
+  return getDb().select(publicColumns).from(apiTokens).where(and(eq(apiTokens.userId, userId), isNull(apiTokens.assistantVia))).orderBy(desc(apiTokens.createdAt))
 }
 
 export async function revokeUserToken(actor: Actor, userId: string, tokenId: string) {
@@ -125,13 +139,19 @@ export async function revokeAllTokens(db: DbOrTx, userId: string, by: string) {
 export async function resolveToken(secret: string) {
   if (!TOKEN_RE.test(secret)) fail(401, 'invalid_token')
   const db = getDb()
-  const [t] = await db.select({ id: apiTokens.id, userId: apiTokens.userId, scope: apiTokens.scope, grantId: apiTokens.grantId, clientName: oauthGrants.clientName }).from(apiTokens)
+  const [t] = await db.select({ id: apiTokens.id, userId: apiTokens.userId, scope: apiTokens.scope, grantId: apiTokens.grantId, clientName: oauthGrants.clientName, threadId: apiTokens.assistantThreadId, via: apiTokens.assistantVia }).from(apiTokens)
     .leftJoin(oauthGrants, eq(oauthGrants.id, apiTokens.grantId))
     .where(and(eq(apiTokens.tokenHash, hashToken(secret)), isNull(apiTokens.revokedAt), sql`(${apiTokens.expiresAt} is null or ${apiTokens.expiresAt} > now())`,
       // An OAuth token dies with its grant, and only works while OAuth is enabled.
-      sql`(${apiTokens.grantId} is null or (${oauthGrants.revokedAt} is null and ${process.env.MCP_OAUTH === 'on'}))`))
+      sql`(${apiTokens.grantId} is null or (${oauthGrants.revokedAt} is null and ${process.env.MCP_OAUTH === 'on'}))`,
+      // An assistant turn token dies with its thread.
+      sql`(${apiTokens.assistantVia} is null or ${apiTokens.assistantThreadId} is not null)`))
   if (!t) fail(401, 'invalid_token')
   await db.update(apiTokens).set({ lastUsedAt: sql`now()` })
     .where(and(eq(apiTokens.id, t!.id), sql`(${apiTokens.lastUsedAt} is null or ${apiTokens.lastUsedAt} < now() - interval '1 minute')`))
-  return { tokenId: t!.id, userId: t!.userId, scope: t!.scope as TokenScope, oauth: t!.grantId ? { grantId: t!.grantId, clientName: t!.clientName ?? '' } : undefined }
+  return {
+    tokenId: t!.id, userId: t!.userId, scope: t!.scope as TokenScope,
+    oauth: t!.grantId ? { grantId: t!.grantId, clientName: t!.clientName ?? '' } : undefined,
+    assistant: t!.via && t!.threadId ? { threadId: t!.threadId, via: t!.via } : undefined,
+  }
 }

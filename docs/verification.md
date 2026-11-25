@@ -2,6 +2,22 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.21.0 — xat amb l'assistent (no publicada)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-8 docs i verificació | Al dia: `docs/decisions.md` (la decisió del 2026-11-10 «Whitespring no crida cap model» queda substituïda), `integrations.md` («Xat amb l'assistent»), `permissions.md`, `data-model.md` (sis taules; migració 0041), `product-spec.md`, `deployment.md` (variables `AI_*`, `CODEX_ENABLED`, «Upgrading to v0.21.0»), `roadmap.md` i `AGENTS.md`. L'OpenAPI té 257 camins (246 + 11) | `bun run test` 495/495, tipus nets; e2e complet: vegeu la fila següent |
+| e2e complet | `bun run test:e2e` amb el model fals local (`e2e/fake-model.ts`) | en curs |
+| OR-7 accessibilitat | axe 4.14, 0 violacions a escriptori i 375 px, clar i fosc: `assistant-panel` (amb fil i targeta), `assistant-panel-notice`, `assistant-page`, `settings-assistant-admin`, `settings-assistant-mine`. Recorregut només amb teclat a `e2e/assistant.spec.ts › keyboard only` (⌘J, escriure, Retorn, Maj+Tab fins a «Confirma», Esc) | execució dirigida en verd (27/27) |
+| OR-6 configuració i ús | Navegador (dev amb el model fals): l'admin activa l'assistent amb l'avís, posa un límit per persona i veu l'ús per persona («Desconegut» sense preus) i el CSV; `tests/assistant.test.ts › usage and limits` | en verd |
+| OR-5 Codex | `tests/assistant.test.ts › OR-5` amb un CLI fals: configuració tancada (sense shell, fitxers, web ni apps; un sol MCP amb el token del torn i el mateix conjunt d'eines), inici de sessió amb codi, credencial xifrada i mai en clar fora del `CODEX_HOME` privat (0700/0600, esborrat després), renovació desada, token d'accés només a l'entorn del torn, `assistant_codex_reauth` i `assistant_codex_quota`, sense `ENCRYPTION_KEY` no existeix, `/mcp` reté les destructives. **Pendent:** la prova manual amb un compte real del propietari (format real de `codex login --device-auth` i dels esdeveniments JSON de la 0.172.0) | 495/495; prova real PENDENT |
+| OR-4 panell i pàgina | `e2e/assistant.spec.ts` (escriptori i 375 px): des de la fitxa d'Acme, «crea'm el projecte … amb un pressupost de 4.500 €» → el projecte es crea en directe, el pressupost surt com a targeta, «Confirma» l'aprova per la ruta real (revisió 2 amb 4.500), el fil queda a l'historial. Navegador: mòbil a pantalla sencera, focus al títol o al camp | en verd |
+| OR-3 confirmacions | `tests/assistant.test.ts › OR-3`: llista tancada de rutes `confirm: 'destructive'`, la crida destructiva no s'executa fins que la persona confirma (i aleshores fa exactament aquella ruta com ella), rebutjar no fa res i el model ho sap al torn següent, caducitat, cap altra persona (404) ni el token del torn (403) poden decidir, una proposta de cost es confirma des del fil, un `PATCH` que cancel·la espera i un que reanomena no | en verd |
+| OR-2 bucle d'eines | `tests/assistant.test.ts › OR-2` amb un servidor compatible amb OpenAI dins de la prova: crear un projecte per la seva ruta en directe amb l'ús comptat (cost exacte), una despesa es converteix en proposta enllaçada, 12 crides per missatge, temps límit i error del proveïdor amb els codis de l'API, adreça privada bloquejada i permesa amb `AI_ALLOW_PRIVATE_ADDRESS`, `loadToolset`, `Idempotency-Key`, límit mensual; el nucli existeix i és elegible | en verd |
+| OR-1 fonaments | `tests/assistant.test.ts › OR-1` (activació només per l'admin amb l'avís i amb una via, auditada sense la clau; avís de la persona; fils privats amb 404 per a l'admin; context només si es veu; retenció; desactivar arxiva; el token de torn és la persona amb les restriccions d'un assistent OAuth i mor amb el fil; usage i límits en diners o tokens), `contracts.test`, `api-access` | en verd |
+
+Criteris: A17 (l'app funciona sense IA: sense proveïdor, Integracions i el panell ho diuen i no hi ha cap resposta simulada), A19 (vistes noves sense violacions) i A20 (rutes noves amb contracte, OpenAPI i proves).
+
 ## v0.19.0 — previsió de capacitat (publicada 2026-11-24)
 
 | Tiquet | Prova | Resultat |
