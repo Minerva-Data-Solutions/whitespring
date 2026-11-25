@@ -3,7 +3,8 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '../server/contracts/routes'
-import { needsApproval } from '../server/contracts/authorize'
+import { needsApproval, needsApprovalFor } from '../server/contracts/authorize'
+import { portalOpen } from '../server/services/publishing'
 import { getDb } from '../server/database'
 import { auditEvents, automationRules, notifications, plannedBlocks, projectMembers, projects, tasks, timeEntries } from '../server/database/schema'
 import type { Actor } from '../server/services/access/actor'
@@ -156,7 +157,9 @@ describe('moving a project (POST /projects/{id}/move)', () => {
     expect(needsApproval(routes.moveProject, agent, { areaId: w.code.id, version: 1, preview: true })).toBe(false)
     expect(needsApproval(routes.moveProject, agent, { areaId: w.code.id, version: 1 })).toBe(true)
     expect(needsApproval(routes.updateProject, agent, { areaId: w.code.id, version: 1 })).toBe(true)
-    expect(needsApproval(routes.updateProject, agent, { name: 'x', version: 1 })).toBe(false)
+    // Renaming is outward only while the client sees the project in the portal (agent-chat, judge pass 5).
+    expect(await needsApprovalFor(routes.updateProject, agent, { id: w.web.id }, { name: 'x', version: 1 })).toBe(await portalOpen(w.web.id))
+    expect(await needsApprovalFor(routes.updateProject, agent, { id: w.web.id }, { description: 'x', version: 1 })).toBe(false)
     expect(needsApproval(routes.moveProject, { kind: 'person' } as Actor, { areaId: w.code.id, version: 1 })).toBe(false)
   })
 })
