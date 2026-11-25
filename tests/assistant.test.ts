@@ -455,7 +455,8 @@ describe('OR-3 confirmations', () => {
     const t = await createThread(admin, {})
     const res = await runTurn(admin, t.id, { text: 'hem gastat 300 €' }, { runner: serviceRunner })
     const action = res.thread.actions[0]!
-    const done = await confirmAction(admin, action.id, serviceExecutor)
+    await expectFail(confirmAction(admin, action.id, serviceExecutor), 409, 'stale') // the reviewed version is required
+    const done = await confirmAction(admin, action.id, serviceExecutor, action.proposalVersion!)
     expect(done.status).toBe('confirmed')
     const costs = await getDb().select().from(directCosts)
     expect(costs).toHaveLength(1)
@@ -684,5 +685,68 @@ describe('judge pass 1', () => {
     await holdDestructive({ threadId: tM.id, messageId: null, toolCallId: 'm' }, 'updateProject', { id: p.id, version: 1, status: 'archived' })
     expect((await getThread(admin, tA.id)).actions[0]!.labels).toEqual({ id: 'Web secreta' })
     expect((await getThread(mia, tM.id)).actions[0]!.labels).toEqual({})
+  })
+})
+
+// ---- nasty judge, pass 2
+import { needsApprovalFor } from '../server/contracts/authorize'
+import { addVersion, createDeliverable, publishVersion } from '../server/services/deliverables'
+import { proposals as proposalsT } from '../server/database/schema'
+
+describe('judge pass 2', () => {
+  it('once a deliverable reached the portal, renaming or restoring it is outward (a proposal); before, it is not', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const area = await createArea(admin, { name: 'Ops' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web' })
+    const d = await createDeliverable(admin, p.id, { title: 'Brand book' })
+    const t = await createThread(admin, {})
+    const turn = await actorFromBearer(`Bearer ${(await issueTurnToken(admin.userId, t.id, 'api')).token}`)
+    expect(await needsApprovalFor(routes.updateDeliverable, turn, { id: d.id }, { title: 'Nou' })).toBe(false)
+    await publishVersion(admin, (await addVersion(admin, d.id, { note: 'v1' })).id)
+    expect(await needsApprovalFor(routes.updateDeliverable, turn, { id: d.id }, { title: 'Nou' })).toBe(true)
+    expect(await needsApprovalFor(routes.updateDeliverable, turn, { id: d.id }, { archived: false })).toBe(true)
+    expect(await needsApprovalFor(routes.updateDeliverable, admin, { id: d.id }, { title: 'Nou' })).toBe(false) // people act directly
+  })
+
+  it('a failed reject leaves the card pending, so card and proposal always agree', async () => {
+    const script = [{ tools: [{ name: 'addDirectCost', args: { id: 'P', description: 'Llicències', amount: '300.00', currency: 'EUR', incurredOn: '2026-11-25' } as Record<string, unknown> }] }, { text: 'Pendent.' }]
+    const { model, admin, area } = await ready(script)
+    closers.push(model.close)
+    const p = await createProject(admin, { areaId: area.id, name: 'X' })
+    script[0]!.tools![0]!.args.id = p.id
+    const t = await createThread(admin, {})
+    const action = (await runTurn(admin, t.id, { text: 'despesa' }, { runner: serviceRunner })).thread.actions[0]!
+    // The proposal can no longer be rejected (its time ran out while the card was open).
+    await getDb().update(proposalsT).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(proposalsT.id, action.proposalId!))
+    await expect(rejectAction(admin, action.id)).rejects.toBeTruthy()
+    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.id, action.id))
+    expect(row!.status).toBe('pending')
+  })
+
+  it('a broken stream still counts the tokens it used', async () => {
+    const { model, admin } = await ready([{ text: 'x'.repeat(2000), delayMs: 0, status: 0 }])
+    closers.push(model.close)
+    void model
+    const t = await createThread(admin, {})
+    // Simulate a stream cut: the provider closes the connection mid-answer.
+    const http = await import('node:http')
+    const srv = http.createServer((_q, res) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'y'.repeat(4000) } }] })}\n\n`); setTimeout(() => res.destroy(), 50) })
+    await new Promise<void>(r => srv.listen(0, '127.0.0.1', r))
+    process.env.AI_BASE_URL = `http://127.0.0.1:${(srv.address() as { port: number }).port}/v1`
+    const r = await runTurn(admin, t.id, { text: 'hola' }, { runner: serviceRunner })
+    srv.close()
+    expect(r.error).toBe('assistant_provider_error')
+    expect(r.usage!.tokensOut).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('Codex hears what the person decided about earlier actions', async () => {
+    const { admin, fake } = await codexReady()
+    await connectCodex(admin, { accessToken: 'at-business-0123456789' })
+    const t = await createThread(admin, { via: 'codex' })
+    await runTurn(admin, t.id, { text: 'esborra el bloc' }, { runner: serviceRunner })
+    const a = await holdDestructive({ threadId: t.id, messageId: null, toolCallId: 'mcp:x' }, 'deleteBlock', { id: 'x' })
+    await rejectAction(admin, a.id)
+    await runTurn(admin, t.id, { text: 'continua' }, { runner: serviceRunner })
+    expect(fake.seen().prompt).toContain('deleteBlock: rebutjada per la persona')
   })
 })

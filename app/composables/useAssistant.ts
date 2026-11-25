@@ -27,7 +27,7 @@ export interface AssistantMessage {
 }
 export interface AssistantAction {
   id: string, messageId: string | null, toolCallId: string, operation: string, args: Record<string, unknown>, kind: 'destructive' | 'approval',
-  proposalId: string | null, status: 'pending' | 'executing' | 'confirmed' | 'rejected' | 'expired' | 'failed', result: unknown, decidedAt: string | null, expiresAt: string, labels?: Record<string, string>
+  proposalId: string | null, status: 'pending' | 'executing' | 'confirmed' | 'rejected' | 'expired' | 'failed', result: unknown, decidedAt: string | null, expiresAt: string, labels?: Record<string, string>, proposalVersion?: number | null
 }
 export interface AssistantThread {
   id: string, title: string, via: 'api' | 'codex', context: (AssistantContext & { label: string }) | null, toolsets: string[], archived: boolean,

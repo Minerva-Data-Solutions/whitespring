@@ -146,7 +146,14 @@ export async function getThread(actor: Actor, id: string) {
   ])
   return {
     ...await summary(actor, t), messages: messages.map(messageView),
-    actions: await Promise.all(actions.map(async a => ({ ...actionView(a), labels: a.status === 'pending' || a.status === 'executing' ? await labelsFor(actor, a.args) : {} }))),
+    actions: await Promise.all(actions.map(async (a) => {
+      const open = a.status === 'pending' || a.status === 'executing'
+      // A proposal can be edited by an approver at /proposals: the card shows what would run now, with its version.
+      const p = open && a.proposalId ? (await db.select({ version: proposals.version, operations: proposals.operations }).from(proposals).where(eq(proposals.id, a.proposalId)))[0] : null
+      const op = p?.operations[0]
+      const args = op ? { ...(op.params ?? {}), ...(op.query ?? {}), ...(op.body && typeof op.body === 'object' ? op.body as Record<string, unknown> : {}) } : a.args
+      return { ...actionView(a), args, proposalVersion: p?.version ?? null, labels: open ? await labelsFor(actor, args) : {} }
+    })),
   }
 }
 

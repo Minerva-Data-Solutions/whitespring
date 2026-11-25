@@ -653,6 +653,7 @@ export const AssistantAction = z.object({
   status: z.enum(['pending', 'executing', 'confirmed', 'rejected', 'expired', 'failed']).meta({ description: 'executing: confirmed, running now' }),
   result: z.unknown().meta({ description: 'The route answer once confirmed, or { code } when it failed' }),
   decidedAt: n(dt), expiresAt: dt,
+  proposalVersion: n(z.number().int()).optional().meta({ description: 'The proposal\'s current version (send it back to confirm: 409 stale if it changed)' }),
   labels: z.record(z.string(), z.string()).optional().meta({ description: 'Names of the things the call points at (argument → name), only what I can see; on pending cards' }),
 }).meta({ id: 'AssistantAction' })
 export const AssistantThread = z.object({

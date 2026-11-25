@@ -238,6 +238,7 @@ async function claimedTurn(actor: Actor, threadId: string, input: TurnInput, opt
   catch (err) {
     if (!(err instanceof ProviderError)) throw err
     error = err.code
+    if (err.partial) { tokensIn += err.partial.tokensIn; tokensOut += err.partial.tokensOut }
     // Codes and reasons only: never the text, the arguments or the key.
     console.error('[assistant] turn failed', err.code, err.reason)
   }

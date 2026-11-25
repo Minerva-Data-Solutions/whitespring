@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '../../database'
-import { assistantCodexCredentials, assistantMessages, assistantThreads } from '../../database/schema'
+import { assistantActions, assistantCodexCredentials, assistantMessages, assistantThreads } from '../../database/schema'
 import { assistantTools, LOAD_TOOLSET } from '../../assistant/tools'
 import { actorFromBearer, requirePerson, type Actor } from '../access/actor'
 import { issueTurnToken } from '../access/tokens'
@@ -189,9 +189,14 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
     const rows = await db.select({ role: assistantMessages.role, content: assistantMessages.content }).from(assistantMessages)
       .where(eq(assistantMessages.threadId, thread.id)).orderBy(asc(assistantMessages.seq))
     const said = rows.filter(r => r.role !== 'tool' && r.content).slice(-HISTORY)
+    // What the person decided about what was asked earlier (confirmed, rejected…), so it is never asked again blindly.
+    const decided = await db.select({ operation: assistantActions.operation, status: assistantActions.status }).from(assistantActions)
+      .where(eq(assistantActions.threadId, thread.id)).orderBy(asc(assistantActions.createdAt))
+    const STATUS: Record<string, string> = { pending: 'encara pendent de la persona', executing: 'en curs', confirmed: 'confirmada i feta', rejected: 'rebutjada per la persona', expired: 'caducada', failed: 'ha fallat' }
+    const decisions = decided.length ? `Accions que vas demanar en aquest fil:\n${decided.map(d => `- ${d.operation}: ${STATUS[d.status] ?? d.status}`).join('\n')}\n\n` : ''
     const prompt = said.length > 1
-      ? `${said.slice(0, -1).map(r => `${r.role === 'user' ? 'Persona' : 'Assistent'}: ${r.content}`).join('\n\n')}\n\n---\nPersona: ${said.at(-1)!.content}`
-      : said.at(-1)?.content ?? ''
+      ? `${said.slice(0, -1).map(r => `${r.role === 'user' ? 'Persona' : 'Assistent'}: ${r.content}`).join('\n\n')}\n\n${decisions}---\nPersona: ${said.at(-1)!.content}`
+      : `${decisions}${said.at(-1)?.content ?? ''}`
 
     const env: Record<string, string> = { ...baseEnv(home), WHITESPRING_TURN_TOKEN: turn.token, ...(cred!.kind === 'access_token' ? { CODEX_ACCESS_TOKEN: secret } : {}) }
     const child = spawn(bin(), ['exec', '--json', '--skip-git-repo-check', '--cd', join(home, 'work'), '-'], { cwd: join(home, 'work'), env, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -201,7 +206,8 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
     let timedOut = false
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM') }, LIMITS.turnMs)
     let buffer = ''
-    const pendingWrites: Promise<unknown>[] = []
+    // One write at a time, in order: two events never race for the same message number.
+    let writes: Promise<unknown> = Promise.resolve()
     const onEvent = (e: CodexEvent) => {
       if (e.type === 'item.completed' && e.item?.type === 'agent_message' && e.item.text) {
         text += (text ? '\n\n' : '') + e.item.text
@@ -210,7 +216,7 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
       else if (e.type === 'item.completed' && e.item?.type === 'mcp_tool_call' && e.item.tool) {
         const held = JSON.stringify(e.item.result ?? '').includes('waiting_for_confirmation')
         const status = e.item.status === 'completed' && !e.item.error ? (held ? 'pending' as const : 'done' as const) : 'error' as const
-        pendingWrites.push(opts.append({ role: 'tool', toolName: e.item.tool, toolStatus: status }))
+        writes = writes.then(() => opts.append({ role: 'tool', toolName: e.item!.tool, toolStatus: status }))
         opts.emit({ event: 'tool', data: { name: e.item.tool, status, resource: null } })
       }
       else if (e.type === 'turn.failed' || e.type === 'error') failure = e.error?.message ?? e.message ?? 'error'
@@ -233,7 +239,7 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
       child.on('exit', c => resolve(c))
     })
     clearTimeout(timer)
-    await Promise.all(pendingWrites)
+    await writes
     if (timedOut) error = 'assistant_timeout'
     else if (failure || code !== 0) error = failure === 'spawn' ? 'assistant_unavailable' : classify(`${failure ?? ''} ${stderr}`)
     if (text) await opts.append({ role: 'assistant', content: text })

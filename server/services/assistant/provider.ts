@@ -16,7 +16,8 @@ export interface ToolCall { id: string, type: 'function', function: { name: stri
 export interface ModelReply { text: string, toolCalls: ToolCall[], tokensIn: number, tokensOut: number, estimated: boolean }
 
 export class ProviderError extends Error {
-  constructor(public code: 'assistant_provider_error' | 'assistant_timeout', public reason: string) { super(code) }
+  /** `partial`: tokens already used (estimated) when the stream broke — they still count, a broken turn is not free. */
+  constructor(public code: 'assistant_provider_error' | 'assistant_timeout', public reason: string, public partial?: { tokensIn: number, tokensOut: number }) { super(code) }
 }
 
 async function post(via: ApiVia, body: unknown, signal: AbortSignal): Promise<Response> {
@@ -89,7 +90,10 @@ export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelToo
     handle(buffer)
   }
   catch {
-    throw new ProviderError(opts.signal.aborted ? 'assistant_timeout' : 'assistant_provider_error', opts.signal.aborted ? 'timeout' : 'stream')
+    const partial = reply.estimated
+      ? { tokensIn: Math.ceil(JSON.stringify(body).length / 4), tokensOut: Math.ceil((reply.text.length + JSON.stringify(reply.toolCalls).length) / 4) }
+      : { tokensIn: reply.tokensIn, tokensOut: reply.tokensOut }
+    throw new ProviderError(opts.signal.aborted ? 'assistant_timeout' : 'assistant_provider_error', opts.signal.aborted ? 'timeout' : 'stream', partial)
   }
   reply.toolCalls = reply.toolCalls.filter(Boolean).map((t, i) => ({ ...t, id: t.id || `call_${i}` }))
   if (reply.estimated) {

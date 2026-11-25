@@ -165,3 +165,11 @@ export async function internalFile(actor: Actor, fileId: string) {
   }
   return { path: filePath(f!.storageKey), name: f!.originalName, type: f!.mimeType, size: f!.sizeBytes }
 }
+
+/** A version of this deliverable reached the portal (its title and state are then visible to the client). */
+export async function hasPublishedVersion(deliverableId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(deliverableId)) return false
+  const [v] = await getDb().select({ id: deliverableVersions.id }).from(deliverableVersions)
+    .where(and(eq(deliverableVersions.deliverableId, deliverableId), eq(deliverableVersions.status, 'published'))).limit(1)
+  return !!v
+}

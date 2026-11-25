@@ -131,7 +131,7 @@ function onKey(ev: KeyboardEvent) {
 async function decide(a: AssistantAction, how: 'confirm' | 'reject') {
   deciding.value = a.id
   try {
-    await $fetch(`/api/v1/assistant/actions/${a.id}/${how}` as string, { method: 'POST' })
+    await $fetch(`/api/v1/assistant/actions/${a.id}/${how}` as string, { method: 'POST', body: how === 'confirm' && a.proposalVersion ? { proposalVersion: a.proposalVersion } : {} })
     toasts.success(t(how === 'confirm' ? 'assistant.confirmed' : 'assistant.rejected'))
     if (thread.value) await loadThread(thread.value.id)
     emit('changed')

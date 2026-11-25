@@ -58,22 +58,38 @@ async function claim(a: ActionRow, to: 'executing' | 'rejected') {
   if (!won.length) fail(409, 'not_pending')
 }
 
-export async function confirmAction(actor: Actor, id: string, exec: Executor) {
+/** Undo a claim when the decision could not be carried out: the card is pending again, nothing was decided. */
+async function release(a: ActionRow, from: 'executing' | 'rejected') {
+  await getDb().update(assistantActions).set({ status: 'pending', decidedAt: null })
+    .where(and(eq(assistantActions.id, a.id), eq(assistantActions.status, from)))
+}
+
+/**
+ * Confirm a card. For a proposal, `proposalVersion` is the version the person reviewed on the card: if anyone edited
+ * the proposal since, 409 stale and nothing runs (the card shows the current content after a reload).
+ */
+export async function confirmAction(actor: Actor, id: string, exec: Executor, proposalVersion?: number) {
   const a = await pendingAction(actor, id)
-  await claim(a, 'executing')
   if (a.kind === 'approval') {
     const [p] = await getDb().select({ version: proposals.version }).from(proposals).where(eq(proposals.id, a.proposalId!))
     if (!p) notFound()
-    const done = await approveProposal(actor, a.proposalId!, { version: p!.version }, exec)
+    if (proposalVersion === undefined || proposalVersion !== p!.version) fail(409, 'stale')
+    await claim(a, 'executing')
+    let done
+    try { done = await approveProposal(actor, a.proposalId!, { version: p!.version }, exec) }
+    catch (err) { await release(a, 'executing'); throw err }
     const ok = done.status === 'approved'
     const response = ok ? done.operations[0]?.result : undefined
     const result = ok ? (response && typeof response === 'object' && 'response' in response ? (response as { response: unknown }).response : null) : { code: 'proposal_failed' }
     await audit(getDb(), actor, 'assistant.action_confirm', 'assistant_action', a.id, { operation: a.operation, proposalId: a.proposalId, ok })
     return settle(a, ok ? 'confirmed' : 'failed', result, ok ? 'done' : 'error', ok ? resourceOf(contractOf(a.operation)!, a.args, result) : null)
   }
+  await claim(a, 'executing')
   const c = contractOf(a.operation)
   if (!c) return settle(a, 'failed', { code: 'operation_invalid' }, 'error', null)
-  const run = await exec({ operation: a.operation, ...splitArgs(c, a.args) }, c, { actor, idempotencyKey: `assistant-action:${a.id}` })
+  let run
+  try { run = await exec({ operation: a.operation, ...splitArgs(c, a.args) }, c, { actor, idempotencyKey: `assistant-action:${a.id}` }) }
+  catch (err) { await release(a, 'executing'); throw err }
   await audit(getDb(), actor, 'assistant.action_confirm', 'assistant_action', a.id, { operation: a.operation, ok: run.ok })
   if (!run.ok) return settle(a, 'failed', { status: run.httpStatus, code: run.code }, 'error', null)
   return settle(a, 'confirmed', run.response, 'done', resourceOf(c, a.args, run.response))
@@ -83,8 +99,12 @@ export async function rejectAction(actor: Actor, id: string) {
   const a = await pendingAction(actor, id)
   await claim(a, 'rejected')
   if (a.kind === 'approval') {
-    const [p] = await getDb().select({ version: proposals.version, status: proposals.status }).from(proposals).where(eq(proposals.id, a.proposalId!))
-    if (p?.status === 'pending') await rejectProposal(actor, a.proposalId!, { version: p.version, comment: 'Rebutjada al fil de l\'assistent.' })
+    try {
+      const [p] = await getDb().select({ version: proposals.version, status: proposals.status }).from(proposals).where(eq(proposals.id, a.proposalId!))
+      if (p?.status === 'pending') await rejectProposal(actor, a.proposalId!, { version: p.version, comment: 'Rebutjada al fil de l\'assistent.' })
+    }
+    // The proposal could not be rejected (edited meanwhile, say): the card stays pending, so both always agree.
+    catch (err) { await release(a, 'rejected'); throw err }
   }
   await audit(getDb(), actor, 'assistant.action_reject', 'assistant_action', a.id, { operation: a.operation })
   return settle(a, 'rejected', null, 'rejected', null)
