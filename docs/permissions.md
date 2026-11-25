@@ -312,7 +312,12 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
   `personOnly` (aprovar propostes, preferències), les rutes amb `approval` responen `approval_required` i la proposta torna
   a la mateixa persona, i compta als límits per token. L'auditoria diu `client: assistant` (o `assistant-codex`) i el fil.
 - **Confirmar:** les accions pendents (destructives o propostes) només les decideix la persona propietària del fil, amb
-  la sessió del navegador (`auth: session`): un token, i encara menys el del torn, rep 403.
+  la sessió del navegador (`auth: session`): un token, i encara menys el del torn, rep 403. Per a una proposta cal la
+  versió que mostra la targeta (`409 stale` si algú l'ha editada); una proposta ja decidida en un altre lloc retorna 409.
+- **Esperen la persona** també: canviar la visibilitat d'una àrea, afegir membres a una àrea o un projecte i aturar
+  repeticions (llista ràpida i objectius).
+- **Nous `publish` (també per als agents):** canviar el títol, la descripció o restaurar un lliurable amb una versió
+  publicada, editar una fita compartida amb el client i canviar el nom d'un projecte obert al portal.
 - **Fils:** privats de la persona. Qualsevol altra, l'admin inclòs, rep 404; no surten a llistes, recomptes ni
   exportacions. Esborrar és real; l'auditoria només en guarda que s'ha esborrat.
 - **Configuració i ús:** només l'admin, amb sessió. L'ús mostra torns, tokens i cost per persona i mes, mai el text.

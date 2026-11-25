@@ -180,7 +180,7 @@ rotate each secret (or recreate the destination). Nothing else is affected.
 
 ## Upgrading to v0.21.0
 
-Nothing manual: `migrate` applies migration 0041 before `app` starts. It adds six tables (`assistant_*`) and three
+Nothing manual: `migrate` applies migrations 0041 and 0042 before `app` starts. It adds six tables (`assistant_*`) and three
 nullable columns (`user.assistant_notice_at`, `api_tokens.assistant_thread_id` / `assistant_via`,
 `proposals.via_assistant_thread_id`); no existing data changes. The assistant is off until you set a provider
 (`AI_API_KEY`, and `AI_BASE_URL` / `AI_MODEL` for anything other than OpenAI) and an admin switches it on in Settings →

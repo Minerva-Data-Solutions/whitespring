@@ -53,7 +53,10 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   pendents. La persona les confirma al fil amb la seva sessió; el model no es pot confirmar a si mateix.
 - **Contingut:** el que retornen les eines arriba al model com a dades; el prompt del sistema ho diu. Els logs només
   porten codis i durades: mai text, arguments, la clau ni capçaleres.
-- **Errors:** `assistant_disabled`, `assistant_unavailable`, `assistant_notice_required`, `assistant_limit` (429),
+- **Un torn per fil:** el fil es reserva de manera atòmica mentre el torn corre (`409 assistant_busy` per a un segon).
+  Els noms (empresa, persona, pàgina) arriben al model en un missatge «Context» marcat com a dades, mai al prompt de
+  sistema.
+- **Errors:** `assistant_disabled`, `assistant_unavailable`, `assistant_notice_required`, `assistant_limit` (429), `assistant_busy`,
   `assistant_provider_error`, `assistant_timeout`, `assistant_tool_limit`, `assistant_codex_reauth`,
   `assistant_codex_quota`, `action_expired`.
 - **Rutes:** `/api/v1/assistant` (estat i avís), `/assistant/threads` (fils i missatges; amb
