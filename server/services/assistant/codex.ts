@@ -21,7 +21,7 @@ import { decryptSecret, encryptSecret } from '../calendar-sync/crypto'
 import { fail } from '../errors'
 import { codexAvailable } from './config'
 import type { Append, Emit, TurnResult } from './loop'
-import { LIMITS, systemPrompt } from './loop'
+import { contextData, LIMITS, systemPrompt } from './loop'
 import { getThread, type resolveContext } from './threads'
 import { recordTurn } from './usage'
 
@@ -104,12 +104,14 @@ export async function codexStatus(actor: Actor) {
  */
 export async function connectCodex(actor: Actor, input: { accessToken?: string | null }) {
   requireCodex(actor)
+  // Any new connection cancels a login still waiting at OpenAI: only the latest attempt may ever be stored.
+  logins.get(actor.userId)?.kill()
+  logins.delete(actor.userId)
   if (input.accessToken) {
     await storeCredential(actor.userId, 'access_token', input.accessToken.trim())
     await audit(getDb(), actor, 'assistant.codex_connect', 'user', actor.userId, { kind: 'access_token' })
     return codexStatus(actor)
   }
-  logins.get(actor.userId)?.kill()
   const home = await privateHome()
   const child = spawn(bin(), ['login', '--device-auth'], { cwd: join(home, 'work'), env: baseEnv(home), stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
@@ -132,7 +134,7 @@ export async function connectCodex(actor: Actor, input: { accessToken?: string |
     clearTimeout(timer)
     void (async () => {
       try {
-        if (code === 0 && !pending.error) {
+        if (code === 0 && !pending.error && logins.get(actor.userId) === pending) {
           await storeCredential(actor.userId, 'device', await readFile(join(home, 'auth.json'), 'utf8'))
           await audit(getDb(), actor, 'assistant.codex_connect', 'user', actor.userId, { kind: 'device' })
           logins.delete(actor.userId)
@@ -184,7 +186,7 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
   try {
     const asAssistant = await actorFromBearer(`Bearer ${turn.token}`)
     const tools = [...assistantTools(asAssistant, thread.toolsets).map(t => t.name), LOAD_TOOLSET]
-    await writeFile(join(home, 'config.toml'), codexConfig({ tools, instructions: await systemPrompt(actor, ctx) }), { mode: 0o600 })
+    await writeFile(join(home, 'config.toml'), codexConfig({ tools, instructions: await systemPrompt(actor) }), { mode: 0o600 })
     if (cred!.kind === 'device') await writeFile(join(home, 'auth.json'), secret, { mode: 0o600 })
     const rows = await db.select({ role: assistantMessages.role, content: assistantMessages.content }).from(assistantMessages)
       .where(eq(assistantMessages.threadId, thread.id)).orderBy(asc(assistantMessages.seq))
@@ -194,9 +196,10 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
       .where(eq(assistantActions.threadId, thread.id)).orderBy(asc(assistantActions.createdAt))
     const STATUS: Record<string, string> = { pending: 'encara pendent de la persona', executing: 'en curs', confirmed: 'confirmada i feta', rejected: 'rebutjada per la persona', expired: 'caducada', failed: 'ha fallat' }
     const decisions = decided.length ? `Accions que vas demanar en aquest fil:\n${decided.map(d => `- ${d.operation}: ${STATUS[d.status] ?? d.status}`).join('\n')}\n\n` : ''
-    const prompt = said.length > 1
+    const data = `${await contextData(actor, ctx)}\n\n`
+    const prompt = data + (said.length > 1
       ? `${said.slice(0, -1).map(r => `${r.role === 'user' ? 'Persona' : 'Assistent'}: ${r.content}`).join('\n\n')}\n\n${decisions}---\nPersona: ${said.at(-1)!.content}`
-      : `${decisions}${said.at(-1)?.content ?? ''}`
+      : `${decisions}${said.at(-1)?.content ?? ''}`)
 
     const env: Record<string, string> = { ...baseEnv(home), WHITESPRING_TURN_TOKEN: turn.token, ...(cred!.kind === 'access_token' ? { CODEX_ACCESS_TOKEN: secret } : {}) }
     const child = spawn(bin(), ['exec', '--json', '--skip-git-repo-check', '--cd', join(home, 'work'), '-'], { cwd: join(home, 'work'), env, stdio: ['pipe', 'pipe', 'pipe'] })

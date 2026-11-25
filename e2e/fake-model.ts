@@ -9,7 +9,6 @@ const port = Number(process.env.FAKE_MODEL_PORT ?? 38499)
 let n = 0
 
 function decide(messages: Msg[]): { text?: string, call?: { name: string, args: Record<string, unknown> } } {
-  const system = messages[0]?.content ?? ''
   const user = [...messages].reverse().find(m => m.role === 'user')?.content ?? ''
   const last = messages[messages.length - 1]!
   const ask = /projecte\s+(.+?)(?:\s+per a\s+.+?)?(?:\s+amb (?:un )?pressupost de\s+([\d.,]+))?\s*€?\s*$/i.exec(user)
@@ -23,7 +22,10 @@ function decide(messages: Msg[]): { text?: string, call?: { name: string, args: 
   const name = ask?.[1]?.trim() ?? 'Projecte'
   const amount = ask?.[2]?.replace(/\./g, '').replace(',', '.')
   if (call?.function.name === 'listAreas' && Array.isArray(output) && output[0]) {
-    const clientId = /client «.+?» \(id ([0-9a-f-]{36})\)/.exec(system)?.[1] ?? null
+    // The page comes in the «Context» message (data), never in the system prompt.
+    const ctx = messages.find(m => m.role === 'user' && m.content?.startsWith('Context (dades'))?.content ?? ''
+    const page = (JSON.parse(ctx.slice(ctx.indexOf('{')) || '{}') as { page?: { type: string, id: string } | null }).page
+    const clientId = page?.type === 'client' ? page.id : null
     const area = (output as { id: string, kind: string }[]).find(a => a.kind === 'business') ?? output[0] as { id: string }
     return { call: { name: 'createProject', args: { name, areaId: area.id, ...(clientId ? { clientId } : {}) } } }
   }
