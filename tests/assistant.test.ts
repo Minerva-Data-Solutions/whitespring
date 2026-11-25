@@ -383,7 +383,7 @@ import { createTask } from '../server/services/tasks'
 describe('OR-3 confirmations', () => {
   it('the routes the assistant must have confirmed form a closed list', () => {
     const marked = Object.entries(routes).filter(([, c]) => (c as { confirm?: string }).confirm === 'destructive').map(([n]) => n).sort()
-    expect(marked).toEqual(['addAreaMember', 'addProjectMember', 'archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteMilestone', 'deleteQuickItem', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'unlinkDocumentTask', 'unlinkRequestTask', 'updateArea', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
+    expect(marked).toEqual(['addAreaMember', 'addProjectMember', 'archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteMilestone', 'deleteQuickItem', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'stopGoalRepeat', 'stopQuickSeries', 'unlinkDocumentTask', 'unlinkRequestTask', 'updateArea', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
     expect(routes.updateTask.confirmIf!({ status: 'cancelled' })).toBe(true)
     expect(routes.updateTask.confirmIf!({ title: 'x' })).toBe(false)
   })
@@ -800,3 +800,35 @@ describe('judge pass 4', () => {
     expect(await codexStatus(admin)).toMatchObject({ connected: true, kind: 'access_token' })
   })
 })
+
+// ---- nasty judge, pass 5
+describe('judge pass 5', () => {
+  it('renaming a project open in the portal, or changing a shared milestone, is outward', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const area = await createArea(admin, { name: 'Ops' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web' })
+    const t = await createThread(admin, {})
+    const turn = await actorFromBearer(`Bearer ${(await issueTurnToken(admin.userId, t.id, 'api')).token}`)
+    expect(await needsApprovalFor(routes.updateProject, turn, { id: p.id }, { version: 1, name: 'Nou' })).toBe(false)
+    await getDb().update(projectsT).set({ portalEnabled: true }).where(eq(projectsT.id, p.id))
+    expect(await needsApprovalFor(routes.updateProject, turn, { id: p.id }, { version: 1, name: 'Nou' })).toBe(true)
+    expect(await needsApprovalFor(routes.updateProject, turn, { id: p.id }, { version: 1, description: 'intern' })).toBe(false)
+    const [m] = await getDb().insert(milestonesT).values({ projectId: p.id, title: 'Llançament', sharedWithClient: true }).returning()
+    expect(await needsApprovalFor(routes.updateMilestone, turn, { id: p.id, mid: m!.id }, { title: 'Llançament', dueDate: '2027-01-15' })).toBe(true)
+  })
+
+  it('rejecting a proposal someone already approved never says «rejected»', async () => {
+    const script = [{ tools: [{ name: 'addDirectCost', args: { id: 'P', description: 'Llicències', amount: '300.00', currency: 'EUR', incurredOn: '2026-11-25' } as Record<string, unknown> }] }, { text: 'Pendent.' }]
+    const { model, admin, area } = await ready(script)
+    closers.push(model.close)
+    const p = await createProject(admin, { areaId: area.id, name: 'X' })
+    script[0]!.tools![0]!.args.id = p.id
+    const t = await createThread(admin, {})
+    const action = (await runTurn(admin, t.id, { text: 'despesa' }, { runner: serviceRunner })).thread.actions[0]!
+    await approveProposal(await loadActor(admin.userId), action.proposalId!, { version: action.proposalVersion! }, serviceExecutor) // from /proposals
+    await expectFail(rejectAction(admin, action.id), 409, 'not_pending')
+    const [row] = await getDb().select().from(assistantActions).where(eq(assistantActions.id, action.id))
+    expect(row!.status).toBe('confirmed')
+  })
+})
+import { milestones as milestonesT, projects as projectsT } from '../server/database/schema'

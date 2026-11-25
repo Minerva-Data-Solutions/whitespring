@@ -66,7 +66,7 @@ describe('approval marker (agents-actius 01)', () => {
       'addDirectCost:finance', 'closeMonthGroup:finance', 'markMonthCloseSent:finance', 'unmarkMonthCloseSent:finance', 'commentOnRequest:publish', 'createAutomation:automation', 'createComment:publish', 'enableAutomation:automation', 'updateAutomation:automation', 'createHourlyRate:finance', 'createProject:finance', 'createPlannedProject:finance', 'updatePlannedProject:finance', 'winPlannedProject:finance',
       'createRate:finance', 'createRequestForClient:publish', 'deleteDirectCost:finance', 'moveProject:publish', 'publishProjectInfo:publish', 'publishUpdate:publish', 'updateProject:publish',
       'publishVersion:publish', 'reviseBudget:finance', 'setBilling:finance', 'setBudget:finance', 'setMilestoneSharing:publish',
-      'setProjectPortal:publish', 'setRequestStatus:publish', 'updateDeliverable:publish', 'setHourBankEnd:finance', 'setHourBankTerms:finance', 'setMonthFixedAmount:finance', 'updateDirectCost:finance', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
+      'setProjectPortal:publish', 'setRequestStatus:publish', 'updateDeliverable:publish', 'updateMilestone:publish', 'setHourBankEnd:finance', 'setHourBankTerms:finance', 'setMonthFixedAmount:finance', 'updateDirectCost:finance', 'updateHourlyRate:finance', 'updateRate:finance', 'withdrawUpdate:publish', 'withdrawVersion:publish',
     ].sort())
     // A new write route in these families, or with an amount or a client audience in its body, must be marked or
     // listed here as not outward (drafts, previews, internal-only state).

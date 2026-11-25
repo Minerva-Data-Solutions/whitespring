@@ -99,9 +99,15 @@ export async function rejectAction(actor: Actor, id: string) {
   const a = await pendingAction(actor, id)
   await claim(a, 'rejected')
   if (a.kind === 'approval') {
+    const [p] = await getDb().select({ version: proposals.version, status: proposals.status }).from(proposals).where(eq(proposals.id, a.proposalId!))
+    if (p?.status !== 'pending') {
+      // Decided elsewhere meanwhile (approved, running, rejected…): the card takes the real outcome, never «rejected».
+      await release(a, 'rejected')
+      await syncApprovalActions(a.threadId)
+      fail(409, 'not_pending')
+    }
     try {
-      const [p] = await getDb().select({ version: proposals.version, status: proposals.status }).from(proposals).where(eq(proposals.id, a.proposalId!))
-      if (p?.status === 'pending') await rejectProposal(actor, a.proposalId!, { version: p.version, comment: 'Rebutjada al fil de l\'assistent.' })
+      await rejectProposal(actor, a.proposalId!, { version: p!.version, comment: 'Rebutjada al fil de l\'assistent.' })
     }
     // The proposal could not be rejected (edited meanwhile, say): the card stays pending, so both always agree.
     catch (err) { await release(a, 'rejected'); throw err }

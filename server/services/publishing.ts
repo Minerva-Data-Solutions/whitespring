@@ -69,3 +69,19 @@ export async function setMilestoneSharing(actor: Actor, projectId: string, miles
     return { ok: true as const }
   })
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** The project is open in the client portal (its name is then visible to the client). */
+export async function portalOpen(projectId: string) {
+  if (!UUID_RE.test(projectId)) return false
+  const [p] = await getDb().select({ open: projects.portalEnabled }).from(projects).where(eq(projects.id, projectId))
+  return !!p?.open
+}
+
+/** The milestone is shared with the client (shown in the portal). */
+export async function milestoneShared(milestoneId: string) {
+  if (!UUID_RE.test(milestoneId)) return false
+  const [m] = await getDb().select({ shared: milestones.sharedWithClient }).from(milestones).where(eq(milestones.id, milestoneId))
+  return !!m?.shared
+}
