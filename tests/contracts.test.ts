@@ -65,6 +65,7 @@ import { runTurn as runAssistantTurn } from '../server/services/assistant/loop'
 import { confirmAction as confirmAssistantAction, rejectAction as rejectAssistantAction } from '../server/services/assistant/actions'
 import { assistantActions } from '../server/database/schema'
 import { fakeModel } from './fake-model'
+import { archiveTemplate as archiveProjectTemplate, createTemplate as createProjectTemplate, getTemplate as getProjectTemplate, listTemplates as listProjectTemplates, setTemplateShared as setProjectTemplateShared, updateTemplate as updateProjectTemplate } from '../server/services/templates/templates'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -495,6 +496,15 @@ beforeAll(async () => {
   setCalendarProviders({ google: { authUrl: () => 'https://accounts.example/auth', exchangeCode: async () => ({ refreshToken: 'r', accessToken: 'a', expiresIn: 1 }), refresh: async () => ({ accessToken: 'a', expiresIn: 1 }), createCalendar: async () => 'c', calendarExists: async () => true, revoke: async () => undefined } })
   r('startGoogleCalendar', await startGoogle(admin))
   setCalendarProviders({ caldav: null, google: null })
+  // ---- project templates (v0.20.0)
+  const tpl = r('createProjectTemplate', await createProjectTemplate(admin, { name: 'Web', roles: ['Disseny'], agreedAmount: '1000.00', milestones: [{ key: 'm', title: 'Fita', offsetDays: 7 }], tasks: [{ key: 't', title: 'Tasca', milestoneKey: 'm', role: 'Disseny', dueOffsetDays: 3 }], automations: [{ name: 'Avís', rule: { trigger: { type: 'task.created', params: {} }, conditions: [], actions: [{ kind: 'notify', roles: ['project_owner'], text: 'Nova' }] } as never }] })) as { id: string, version: number }
+  const tpl2 = r('updateProjectTemplate', await updateProjectTemplate(admin, tpl.id, { name: 'Web 2', version: tpl.version })) as { version: number }
+  r('shareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, true))
+  r('unshareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, false))
+  r('getProjectTemplate', await getProjectTemplate(admin, tpl.id))
+  r('listProjectTemplates', await listProjectTemplates(admin))
+  r('archiveProjectTemplate', await archiveProjectTemplate(admin, tpl.id, true))
+  void tpl2
   // ---- assistant chat (v0.21.0)
   process.env.AI_API_KEY = 'sk-test'; process.env.AI_PRICE_INPUT = '1'; process.env.AI_PRICE_OUTPUT = '2'
   const aset = r('getAssistantSettings', await getAssistantSettings(admin)) as { version: number }

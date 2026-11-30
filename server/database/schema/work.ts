@@ -84,6 +84,8 @@ export const projects = pgTable('projects', {
   billingIncrementMinutes: integer('billing_increment_minutes').notNull().default(1),
   estimatedRemainingMinutes: integer('estimated_remaining_minutes'),
   portalEnabled: boolean('portal_enabled').notNull().default(false),
+  /** The template it was created from (v0.20.0): information only, the project never follows the template. */
+  templateId: uuid('template_id'),
   // Client-facing follow-up (v0.3.0). Drafts are private; the portal only reads the published copy (author + date).
   clientObjective: text('client_objective'),
   clientStatus: text('client_status', { enum: CLIENT_STATUSES }),

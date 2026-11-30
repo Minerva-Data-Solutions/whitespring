@@ -1587,6 +1587,7 @@
     "change_set_stale": "La llista ha canviat o el client s'ha mogut mentrestant. Torna-la a carregar.",
     "target_required": "Tria de quin client o projecte es tracta.",
     "group_incomplete": "Aquests canvis van junts: marca'ls tots o cap.",
+    "template_archived": "Aquesta plantilla està arxivada: recupera-la abans d'editar-la.",
     "assignee_unknown": "No sé qui és aquesta persona de l'equip: escriu-ne el nom complet o treu-la.",
     "lost_reason_required": "Per marcar-lo com a perdut cal dir-ne el motiu.",
     "assistant_codex_reauth": "La connexió amb el teu ChatGPT ha caducat. Torna-la a connectar a El meu compte → Assistent.",

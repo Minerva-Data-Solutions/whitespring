@@ -42,7 +42,7 @@ const DescriptionHtml = n(z.string()).meta({ description: 'The description as sa
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(PROJECT_STATUSES), ownerId: uid,
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
-  portalEnabled: z.boolean(), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
+  portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
@@ -694,3 +694,24 @@ export const CodexStatus = z.object({
   lastError: n(z.string()).meta({ description: 'assistant_codex_reauth · assistant_codex_quota · …' }),
   pending: n(z.object({ verificationUri: z.string(), userCode: z.string(), expiresAt: dt })).meta({ description: 'A device-code login waiting for me at OpenAI' }),
 }).meta({ id: 'CodexStatus' })
+
+// ---- project templates (v0.20.0)
+const TemplateRuleView = z.object({ description: n(z.string()).optional(), trigger: AutomationTriggerSchema, conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })
+export const ProjectTemplate = z.object({
+  id, name: z.string(), description: n(z.string()), createdBy: uid, createdByName: z.string(),
+  mine: z.boolean(), canManage: z.boolean().meta({ description: 'Its creator or an admin: edit, share, archive' }),
+  shared: z.boolean().meta({ description: 'Seen by the whole internal team; otherwise only by its creator' }), sharedAt: n(dt), archived: z.boolean(),
+  currency: n(z.string()), contractType: z.enum(CONTRACT_TYPES), billingIncrementMinutes: z.number().int(), budgetMinutes: n(z.number().int()),
+  agreedAmount: n(money).optional().meta({ description: 'Finance permission only (absent otherwise)' }),
+  hourlyAmount: n(money).optional().meta({ description: 'Finance permission only (absent otherwise)' }),
+  hourBank: n(z.object({ includedMinutes: z.number().int(), monthlyFee: n(money).optional() })),
+  roles: z.array(z.string()),
+  milestones: z.array(z.object({ key: z.string(), title: z.string(), offsetDays: n(z.number().int()) })),
+  tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), description: n(z.string()), priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()), role: n(z.string()) })),
+  automations: z.array(z.object({ id, name: z.string(), rule: TemplateRuleView })),
+  version: z.number().int(), createdAt: dt, updatedAt: dt,
+}).meta({ id: 'ProjectTemplate' })
+export const ProjectTemplateListItem = z.object({
+  id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
+  roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
+}).meta({ id: 'ProjectTemplateListItem' })
