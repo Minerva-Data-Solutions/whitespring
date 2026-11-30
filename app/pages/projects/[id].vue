@@ -15,6 +15,8 @@ const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary(), board.v
 // Agents can be task assignees and members, never project owners.
 const { data: users } = await useFetch('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
+// The people the tasks are assigned to: each becomes a role when the project is saved as a template.
+const assignees = computed(() => [...new Map((tasks.value ?? []).filter(x => x.assigneeId && x.assigneeName && x.status !== 'cancelled').map(x => [x.assigneeId!, { id: x.assigneeId!, name: x.assigneeName! }])).values()])
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
@@ -397,6 +399,7 @@ const amount = computed(() => (project.value?.budget.current as { agreedAmount?:
         </fieldset>
       </form>
       <MoveProject :project-id="id" :version="project.version" :area="project.area" @moved="reloadAll" @changed="refresh" />
+      <SaveAsTemplate :project-id="id" :project-name="project.name" :assignees="assignees" />
       <BudgetCard :project-id="id" :version="project.version" :currency="project.currency" :can-finance="!!me?.canViewFinance" @changed="reloadAll" />
       <HourlyBilling v-if="me?.canViewFinance" :project-id="id" :version="project.version" :currency="project.currency" :contract-type="project.contractType" :increment-minutes="project.billingIncrementMinutes" :personal="project.area.kind === 'personal'" @changed="reloadAll" />
       <HourBankTerms v-if="me?.canViewFinance && project.contractType === 'hour_bank'" :project-id="id" :currency="project.currency" @changed="reloadAll" />

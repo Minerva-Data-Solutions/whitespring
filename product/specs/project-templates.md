@@ -33,6 +33,13 @@ Decisions de spec, INICIALS:
   el que el plantejat no diu (sense hores o sense import) surt de la plantilla. El projecte neix en esborrany, com sempre
   que es guanya. La resposta continua sent el plantejat (sense avisos): la vista prèvia es demana a
   `instantiate` amb `preview: true`. Amb imports al plantejat o a la plantilla, un agent ho proposa.
+- **Interfície** (OR-5, INICIAL): Projectes té dues pestanyes, «Projectes» i «Plantilles» (`?tab=templates`). La fitxa
+  de la plantilla (`/projects/templates/{id}`) n'és també l'editor: fites, tasques i rols en llistes, amb botons per
+  pujar i baixar en lloc d'arrossegar. Reanomenar un rol el canvia també a les tasques i a les regles (`role:<rol>`).
+  Les regles només es poden treure des d'aquí: per canviar-les, es desa de nou des d'un projecte. Al formulari de nou
+  projecte, triar una plantilla amaga els camps de contracte, pressupost i venciment, que surten de la plantilla.
+  «Crea un projecte amb aquesta plantilla» obre aquest formulari amb la plantilla triada (`/projects?template={id}`).
+  «Desa com a plantilla» és a la pestanya «Detalls» del projecte.
 - **Estructura:** fites (`key`, títol, dia relatiu, ordre) i tasques (`key`, `parentKey`, `milestoneKey`, títol,
   descripció Markdown, prioritat, estimació en minuts, dia relatiu de venciment, rol, ordre). Màxim 200 tasques i 50
   fites per plantilla; subtasques d'un sol nivell, com als projectes.

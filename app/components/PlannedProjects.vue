@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TemplateChoice } from '~/components/TemplatePicker.vue'
 // A client's planned projects (clients-pipeline 05): put one forward, mark it sent (and, if the client is still early,
 // offer to move it to «Proposal sent»), won (creates the real project) or lost (with a reason). The amount fields exist
 // only for people with the finance permission: the API neither returns nor accepts them otherwise.
@@ -23,6 +24,8 @@ const editing = ref<string | null>(null)
 const edit = reactive(blank())
 const acting = ref<{ id: string, kind: 'win' | 'lose' } | null>(null)
 const win = reactive({ areaId: '', ownerId: '' })
+// Winning with a template (project-templates OR-4): the planned project's budget wins over the template's.
+const winTemplate = ref<TemplateChoice>({ templateId: '', startDate: '', roles: {} })
 const lose = reactive({ reason: '', note: '' })
 const offerMove = ref(false)
 
@@ -58,10 +61,14 @@ async function moveClient() {
 function startAct(p: Planned, kind: 'win' | 'lose') {
   acting.value = acting.value?.id === p.id && acting.value.kind === kind ? null : { id: p.id, kind }
   Object.assign(win, { areaId: usableAreas.value[0]?.id ?? '', ownerId: props.client.salesOwnerId ?? me.value?.id ?? '' })
+  winTemplate.value = { templateId: '', startDate: '', roles: {} }
   Object.assign(lose, { reason: '', note: '' })
 }
 async function saveWin(p: Planned) {
-  if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/win` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { version: p.version, areaId: win.areaId, ownerId: win.ownerId || null } }))) acting.value = null
+  if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/win` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: {
+    version: p.version, areaId: win.areaId, ownerId: win.ownerId || null,
+    ...(winTemplate.value.templateId ? { template: { id: winTemplate.value.templateId, startDate: winTemplate.value.startDate || null, roles: winTemplate.value.roles } } : {}),
+  } }))) acting.value = null
 }
 async function saveLose(p: Planned) {
   if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/lose` as string, { method: 'POST', body: { version: p.version, lostReason: lose.reason, lostNote: lose.note || null } }))) acting.value = null
@@ -124,6 +131,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
             <label class="form-control"><span class="label">{{ t('planned.owner') }}</span>
               <select v-model="win.ownerId" required class="select select-sm w-full"><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option></select>
             </label>
+            <TemplatePicker v-model="winTemplate" :id-prefix="`win-${p.id}`" planned :area-id="win.areaId" :name="p.name" :client-id="client.id" :currency="p.currency" />
             <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('planned.createProject') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="acting = null">{{ t('common.cancel') }}</button></div>
           </form>
           <form v-if="acting?.id === p.id && acting.kind === 'lose'" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveLose(p)">
