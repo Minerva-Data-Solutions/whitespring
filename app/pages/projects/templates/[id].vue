@@ -279,7 +279,7 @@ async function archive(archived: boolean) {
                     </div>
                   </div>
                   <details class="text-sm">
-                    <summary class="cursor-pointer w-fit muted">{{ t('projectTemplates.more') }}</summary>
+                    <summary class="cursor-pointer w-fit muted py-1">{{ t('projectTemplates.more') }}</summary>
                     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-2">
                       <label class="form-control"><span class="label">{{ t('tasks.parent') }}</span>
                         <select v-model="x.parentKey" class="select select-sm w-full" :disabled="hasChildren(x)">

@@ -284,9 +284,24 @@ await getDb().insert(assistantChangeItems).values([
 ])
 await getDb().insert(assistantActions).values({ threadId: assistantThread.id, messageId: toolMsg!.id, toolCallId: 'call_seed', operation: 'deleteBlock', args: { id: web.id, note: 'Bloc de proves' }, kind: 'destructive', expiresAt: new Date(Date.now() + 7 * 86_400_000) })
 
+// v0.20.0 project templates: a shared one with roles, a milestone, tasks (one a subtask) and a paused rule.
+const { createTemplate, setTemplateShared } = await import('../server/services/templates/templates')
+const webTemplate = await createTemplate(adm, {
+  name: 'Web corporativa', description: 'Disseny i desenvolupament d\'un web.', currency: 'EUR', contractType: 'fixed_price', budgetMinutes: 2400, agreedAmount: '4000.00',
+  roles: ['Disseny', 'Desenvolupament'],
+  milestones: [{ key: 'm1', title: 'Disseny aprovat', offsetDays: 14 }],
+  tasks: [
+    { key: 't1', title: 'Wireframes', milestoneKey: 'm1', role: 'Disseny', estimateMinutes: 600, dueOffsetDays: 7 },
+    { key: 't2', title: 'Revisió amb el client', parentKey: 't1', role: 'Disseny', dueOffsetDays: 10 },
+    { key: 't3', title: 'Maquetació', role: 'Desenvolupament', dueOffsetDays: 21 },
+  ],
+  automations: [{ name: 'Tasca bloquejada', rule: { trigger: { type: 'task.status_changed', params: {} }, conditions: [], actions: [{ kind: 'notify', roles: ['project_owner'], userIds: ['role:Disseny'], text: 'Tasca bloquejada' }] } as never }],
+})
+await setTemplateShared(adm, webTemplate.id, true)
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

@@ -1447,7 +1447,7 @@
     "projectsTab": "Projectes",
     "title": "Plantilles de projecte",
     "new": "Nova plantilla",
-    "newHelp": "Comença en blanc, o desa un projecte que ja funciona des de la seva pestanya «Detalls».",
+    "newHelp": "Comença en blanc, o desa un projecte que ja funciona des de la seva pestanya «Edita».",
     "empty": "Encara no hi ha cap plantilla",
     "emptyText": "Desa un projecte com a plantilla o crea'n una de nova per començar els projectes semblants amb l'estructura feta.",
     "showArchived": "Només les arxivades",

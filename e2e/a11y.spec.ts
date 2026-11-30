@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
 
@@ -212,7 +212,30 @@ const VIEWS: View[] = [
     await dlg.getByText('Una fila no hi cap: revisa-la.').waitFor()
   } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
+  // v0.20.0 project templates: the tab, a template's page (editable and read-only), the save dialog, and the picker with
+  // its preview in the new-project form and the win form.
+  { name: 'templates', role: 'admin', path: '/projects?tab=templates' },
+  { name: 'template-new', role: 'admin', path: '/projects?tab=templates', open: 'Nova plantilla' },
+  { name: 'template-page', role: 'admin', path: `/projects/templates/${state.templateId}`, act: async (page) => { await page.locator('summary', { hasText: 'Més detalls' }).first().click() } },
+  { name: 'template-page-member', role: 'member', path: `/projects/templates/${state.templateId}` },
+  { name: 'template-unshare', role: 'admin', path: `/projects/templates/${state.templateId}`, open: 'Deixa de compartir' },
+  { name: 'project-save-template', role: 'admin', path: P, tab: 'Edita', open: 'Desa com a plantilla' },
+  { name: 'project-new-template', role: 'admin', path: `/projects?template=${state.templateId}`, act: templatePreview },
+  { name: 'client-planned-win-template', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
+    await templatePreview(page)
+  } },
 ]
+
+/** Day 0 and a person for «Disseny», then the server's preview. */
+async function templatePreview(page: Page) {
+  const area = page.locator('#new-project').getByRole('combobox', { name: 'Àrea', exact: true })
+  if (await area.count()) await area.selectOption({ label: 'Estudi' })
+  await page.getByLabel("Data d'inici").fill('2027-02-01')
+  await page.getByRole('combobox', { name: 'Disseny' }).selectOption({ label: 'Mia E2E' })
+  await page.getByRole('button', { name: 'Vista prèvia', exact: true }).click()
+  await page.getByRole('heading', { name: 'Què es crearà' }).waitFor()
+}
 
 async function workedOpen(page: Page) {
   const dlg = page.getByRole('dialog', { name: /^Afegeix temps fet/ })

@@ -39,7 +39,7 @@ Decisions de spec, INICIALS:
   Les regles només es poden treure des d'aquí: per canviar-les, es desa de nou des d'un projecte. Al formulari de nou
   projecte, triar una plantilla amaga els camps de contracte, pressupost i venciment, que surten de la plantilla.
   «Crea un projecte amb aquesta plantilla» obre aquest formulari amb la plantilla triada (`/projects?template={id}`).
-  «Desa com a plantilla» és a la pestanya «Detalls» del projecte.
+  «Desa com a plantilla» és a la pestanya «Edita» del projecte.
 - **Estructura:** fites (`key`, títol, dia relatiu, ordre) i tasques (`key`, `parentKey`, `milestoneKey`, títol,
   descripció Markdown, prioritat, estimació en minuts, dia relatiu de venciment, rol, ordre). Màxim 200 tasques i 50
   fites per plantilla; subtasques d'un sol nivell, com als projectes.
