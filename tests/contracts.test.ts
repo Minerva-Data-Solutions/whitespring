@@ -66,6 +66,7 @@ import { confirmAction as confirmAssistantAction, rejectAction as rejectAssistan
 import { assistantActions } from '../server/database/schema'
 import { fakeModel } from './fake-model'
 import { archiveTemplate as archiveProjectTemplate, createTemplate as createProjectTemplate, getTemplate as getProjectTemplate, listTemplates as listProjectTemplates, setTemplateShared as setProjectTemplateShared, updateTemplate as updateProjectTemplate } from '../server/services/templates/templates'
+import { saveAsTemplate as saveProjectAsTemplate } from '../server/services/templates/snapshot'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -504,6 +505,7 @@ beforeAll(async () => {
   r('getProjectTemplate', await getProjectTemplate(admin, tpl.id))
   r('listProjectTemplates', await listProjectTemplates(admin))
   r('archiveProjectTemplate', await archiveProjectTemplate(admin, tpl.id, true))
+  r('saveProjectAsTemplate', await saveProjectAsTemplate(admin, project.id, { name: 'Des del projecte' }))
   void tpl2
   // ---- assistant chat (v0.21.0)
   process.env.AI_API_KEY = 'sk-test'; process.env.AI_PRICE_INPUT = '1'; process.env.AI_PRICE_OUTPUT = '2'

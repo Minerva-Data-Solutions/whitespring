@@ -34,7 +34,12 @@ Decisions de spec, INICIALS:
 - **Desar des d'un projecte:** el formulari tria què s'hi inclou (descripcions, pressupost i contracte,
   automatitzacions) i proposa un rol per a cada responsable de les tasques (el nom de la persona, editable); les dates
   passen a dies relatius des de la data d'inici del projecte (o la primera data, si no en té). Només el que la persona
-  veu del projecte.
+  veu del projecte (les regles, només les que pot llegir). Les tasques cancel·lades no es copien. Una persona amb `null`
+  al mapa de rols queda sense rol.
+- **Persones a les regles d'una plantilla** (OR-2): s'escriuen `role:<rol>` (`assigneeId`, `userIds`, condicions sobre
+  una persona) i el rol ha d'existir a la plantilla; mai una persona concreta, un `projectId` ni una conversa
+  (`threadId`). En desar, una acció cap a algú sense rol s'omet (i la regla si no li queda cap acció); una condició sobre
+  algú sense rol omet la regla sencera, perquè treure-la l'eixamplaria. La resposta en diu les omeses (`omitted`).
 - **Visibilitat:** privada (només el creador) o compartida (`shared_at`) amb tot l'equip intern; els clients mai.
   Compartir i deixar de compartir: el creador o un admin, auditats. Arxivar abans d'esborrar; no hi ha esborrat.
 - **Origen:** `projects.template_id` (informació, sense sincronització; `set null` no cal perquè no s'esborra).

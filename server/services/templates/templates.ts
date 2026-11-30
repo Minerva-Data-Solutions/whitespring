@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { projectTemplateAutomations, projectTemplateMilestones, projectTemplates, projectTemplateTasks, user } from '../../database/schema'
 import { CONTRACT_TYPES, TASK_PRIORITIES } from '../../database/schema/work'
+import { EVENTS } from '../automations/catalog'
 import { Action, Condition, Trigger } from '../automations/schemas'
 import { requireInternal, type Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -16,6 +17,13 @@ import { onceByKey } from '../idempotency'
 const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
 const key = z.string().trim().min(1).max(40)
 const days = z.number().int().min(-3650).max(3650)
+
+/**
+ * In a template a person is a role: rule actions and conditions write `role:<role>` where a rule of a project names a
+ * person (`assigneeId`, `userIds`, conditions on a person field); creating a project puts the person chosen for it.
+ */
+export const ROLE_REF = 'role:'
+export const roleRef = (role: string) => `${ROLE_REF}${role}`
 
 export const TemplateRule = z.object({
   description: z.string().trim().max(2000).nullish(),
@@ -41,7 +49,8 @@ export const TemplateBody = z.object({
     title: z.string().trim().min(1).max(300), description: z.string().max(20000).nullish(), priority: z.enum(TASK_PRIORITIES).optional(),
     estimateMinutes: z.number().int().min(0).max(1_000_000).nullish(), dueOffsetDays: days.nullish(), role: z.string().trim().min(1).max(60).nullish(),
   })).max(200).default([]),
-  automations: z.array(z.object({ name: z.string().trim().min(1).max(120), rule: TemplateRule })).max(20).default([]),
+  automations: z.array(z.object({ name: z.string().trim().min(1).max(120), rule: TemplateRule })).max(20).default([])
+    .meta({ description: 'Project rules, created paused. A person is written `role:<role>` (assigneeId, userIds, person conditions); no projectId or threadId' }),
 })
 export type TemplateInput = z.input<typeof TemplateBody>
 type Parsed = z.output<typeof TemplateBody>
@@ -63,6 +72,21 @@ function checkStructure(b: Parsed) {
     if (t.parentKey && (!tKeys.has(t.parentKey) || parents.get(t.parentKey) || t.parentKey === t.key)) issues.push({ path: `tasks.${i}.parentKey`, code: 'invalid_parent' })
     if (t.milestoneKey && !mKeys.has(t.milestoneKey)) issues.push({ path: `tasks.${i}.milestoneKey`, code: 'not_found' })
     if (t.role && !roles.has(t.role)) issues.push({ path: `tasks.${i}.role`, code: 'role_unknown' })
+  })
+  // People in rules are roles of this template, never someone in particular.
+  const person = (v: string | null | undefined, path: string) => {
+    if (v != null && !(v.startsWith(ROLE_REF) && roles.has(v.slice(ROLE_REF.length)))) issues.push({ path, code: 'role_unknown' })
+  }
+  b.automations.forEach(({ rule }, i) => {
+    const userFields = new Set((EVENTS[rule.trigger.type]?.fields ?? []).filter(f => f.kind === 'user').map(f => f.field))
+    rule.conditions.forEach((c, j) => { if (userFields.has(c.field)) c.values.forEach((v, k) => person(v, `automations.${i}.rule.conditions.${j}.values.${k}`)) })
+    rule.actions.forEach((a, j) => {
+      const at = `automations.${i}.rule.actions.${j}`
+      if (a.kind === 'task.create' || a.kind === 'task.update') person(a.assigneeId, `${at}.assigneeId`)
+      if (a.kind === 'notify') a.userIds.forEach((u, k) => person(u, `${at}.userIds.${k}`))
+      if (a.kind === 'task.create' && a.projectId) issues.push({ path: `${at}.projectId`, code: 'not_allowed' })
+      if (a.kind === 'agent.message' && a.threadId) issues.push({ path: `${at}.threadId`, code: 'not_allowed' })
+    })
   })
   if (issues.length) fail(400, 'validation_error', { issues })
 }

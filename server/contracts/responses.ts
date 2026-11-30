@@ -711,6 +711,10 @@ export const ProjectTemplate = z.object({
   automations: z.array(z.object({ id, name: z.string(), rule: TemplateRuleView })),
   version: z.number().int(), createdAt: dt, updatedAt: dt,
 }).meta({ id: 'ProjectTemplate' })
+export const SavedProjectTemplate = ProjectTemplate.extend({
+  omitted: z.array(z.object({ automation: z.string(), reason: z.enum(['person_without_role', 'other_project', 'conversation']) }))
+    .meta({ description: 'Rule actions (or whole rules) left out: aimed at someone without a role, or at a conversation of the project' }),
+}).meta({ id: 'SavedProjectTemplate' })
 export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
