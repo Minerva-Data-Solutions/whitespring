@@ -50,6 +50,22 @@ services:
       # Optional per-token API limits per minute.
       API_RATE_READ_PER_MINUTE: ${API_RATE_READ_PER_MINUTE:-600}
       API_RATE_WRITE_PER_MINUTE: ${API_RATE_WRITE_PER_MINUTE:-120}
+      # Optional secrets at rest (webhooks, calendars, each person's ChatGPT for the assistant): 32 random bytes, base64.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      CALENDAR_ENCRYPTION_KEY: ${CALENDAR_ENCRYPTION_KEY:-}
+      # Optional real calendars (Google needs your own OAuth client) and OAuth for MCP clients (`on`).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MCP_OAUTH: ${MCP_OAUTH:-}
+      # Optional assistant chat (v0.21.0): an OpenAI-compatible provider, and/or each person's own ChatGPT via Codex.
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_ALLOW_PRIVATE_ADDRESS: ${AI_ALLOW_PRIVATE_ADDRESS:-}
+      AI_PRICE_INPUT: ${AI_PRICE_INPUT:-}
+      AI_PRICE_OUTPUT: ${AI_PRICE_OUTPUT:-}
+      AI_PRICE_CURRENCY: ${AI_PRICE_CURRENCY:-}
+      CODEX_ENABLED: ${CODEX_ENABLED:-}
     volumes:
       - app_files:/data/files
     expose:

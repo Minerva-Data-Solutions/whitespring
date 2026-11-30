@@ -15,7 +15,8 @@ const ERRORS: Record<SecretPurpose, { unavailable: string, unreadable: string }>
 }
 
 function key(purpose: SecretPurpose = 'calendar', env: Record<string, string | undefined> = process.env) {
-  const raw = purpose === 'calendar' ? env.CALENDAR_ENCRYPTION_KEY ?? env.ENCRYPTION_KEY : env.ENCRYPTION_KEY ?? env.CALENDAR_ENCRYPTION_KEY
+  // An empty value (compose passes unset variables as '') counts as not set.
+  const raw = purpose === 'calendar' ? env.CALENDAR_ENCRYPTION_KEY || env.ENCRYPTION_KEY : env.ENCRYPTION_KEY || env.CALENDAR_ENCRYPTION_KEY
   if (!raw) return null
   const k = Buffer.from(raw, 'base64')
   return k.length === 32 ? k : null

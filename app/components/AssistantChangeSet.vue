@@ -117,12 +117,12 @@ async function apply() {
               <span class="break-words">{{ summary(i) }}</span>
             </label>
             <details class="text-xs">
-              <summary class="cursor-pointer muted">{{ t('assistant.because') }}</summary>
+              <summary class="cursor-pointer muted inline-flex items-center min-h-6">{{ t('assistant.because') }}</summary>
               <blockquote class="border-l-2 border-base-300 pl-2 italic break-words">{{ i.quote }}</blockquote>
             </details>
             <!-- The record: chosen among the candidates, or among all I can see when none fits; it can also be changed. -->
             <details v-if="open && i.status === 'pending' && i.target" class="text-xs" :open="!i.target.id || undefined" @toggle="loadOptions(i)">
-              <summary class="cursor-pointer">{{ i.target.id ? t('assistant.changeTarget', { name: i.target.label }) : t('assistant.chooseTarget') }}</summary>
+              <summary class="cursor-pointer inline-flex items-center min-h-6">{{ i.target.id ? t('assistant.changeTarget', { name: i.target.label }) : t('assistant.chooseTarget') }}</summary>
               <label class="form-control mt-1">
                 <span class="sr-only">{{ t('assistant.chooseTarget') }}</span>
                 <select class="select select-xs w-full max-w-xs" :disabled="busy" @change="patch(i, { targetId: ($event.target as HTMLSelectElement).value, selected: true })">

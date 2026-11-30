@@ -185,6 +185,10 @@ a column marking pasted transcripts, and two tables for the changes taken from t
 environment variable and no new dependency. Pasting a transcript uses the same provider as the assistant
 (`AI_*`, Structured Outputs) or, on a person's own ChatGPT, the Codex CLI with `--output-schema`.
 
+`compose.yaml` now passes the optional variables to `app` (`ENCRYPTION_KEY`, `CALENDAR_ENCRYPTION_KEY`, `GOOGLE_CLIENT_*`,
+`MCP_OAUTH`, `AI_*`, `CODEX_ENABLED`). Before v0.22.0 they reached only Compose's interpolation, not the container, so
+setting them in Dokploy had no effect: set them again if you had tried. An empty value counts as not set.
+
 ## Upgrading to v0.21.0
 
 Nothing manual: `migrate` applies migrations 0041 and 0042 before `app` starts. It adds six tables (`assistant_*`) and three
