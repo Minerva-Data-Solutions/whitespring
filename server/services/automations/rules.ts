@@ -45,7 +45,8 @@ function visibleRules(actor: Actor) {
   return sql`(${onVisibleProject} and (${owns} or ${automationRules.createdBy} = ${actor.userId}))`
 }
 
-async function validate(db: DbOrTx, input: { trigger: RuleInputT['trigger'], conditions: RuleInputT['conditions'], actions: RuleInputT['actions'] }, scope: 'project' | 'installation', projectId: string | null, creator: Actor | null) {
+/** Checks a rule against the catalogue (also used to create a template's rules in a new project). */
+export async function validateRule(db: DbOrTx, input: { trigger: RuleInputT['trigger'], conditions: RuleInputT['conditions'], actions: RuleInputT['actions'] }, scope: 'project' | 'installation', projectId: string | null, creator: Actor | null) {
   const ev = EVENTS[input.trigger.type]
   if (!ev) return invalid('trigger.type', 'unknown_event')
   if (ev.installationOnly && scope === 'project') invalid('trigger.type', 'installation_only')
@@ -147,7 +148,7 @@ export async function createRule(actor: Actor, input: RuleInputT, key?: string) 
   const projectId = input.scope === 'project' ? input.projectId ?? invalid('projectId', 'required') : null
   if (input.scope === 'installation' && input.projectId) invalid('projectId', 'not_allowed')
   await assertCanManage(actor, input.scope, projectId)
-  await validate(db, input, input.scope, projectId, actor)
+  await validateRule(db, input, input.scope, projectId, actor)
   const id = await onceByKey(actor.userId, key, 'automations.create', async (tx) => {
     const [r] = await tx.insert(automationRules).values({
       name: input.name, description: input.description ?? null, scope: input.scope, projectId, createdBy: actor.userId,
@@ -170,7 +171,7 @@ export async function updateRule(actor: Actor, id: string, patch: RulePatchT) {
   const db = getDb()
   const r = await requireManageable(actor, id)
   const next = { trigger: patch.trigger ?? r.trigger, conditions: patch.conditions ?? r.conditions, actions: (patch.actions ?? r.actions) as RuleInputT['actions'] }
-  await validate(db, next as RuleInputT, r.scope, r.projectId, await loadActor(r.createdBy).catch(() => null))
+  await validateRule(db, next as RuleInputT, r.scope, r.projectId, await loadActor(r.createdBy).catch(() => null))
   await db.transaction(async (tx) => {
     const [u] = await tx.update(automationRules).set({
       ...(patch.name !== undefined ? { name: patch.name } : {}),

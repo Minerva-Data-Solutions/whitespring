@@ -95,14 +95,14 @@ const canSee = (actor: Actor) => or(eq(projectTemplates.createdBy, actor.userId)
 const canManage = (actor: Actor, t: { createdBy: string }) => t.createdBy === actor.userId || actor.role === 'admin'
 
 /** A template `actor` can see; 404 otherwise (a private template of someone else does not exist for them). */
-async function visible(actor: Actor, id: string, db: DbOrTx = getDb()) {
+export async function visibleTemplate(actor: Actor, id: string, db: DbOrTx = getDb()) {
   requireInternal(actor)
   const [t] = await db.select().from(projectTemplates).where(and(eq(projectTemplates.id, id), canSee(actor)))
   return t ?? notFound()
 }
 
 async function manageable(actor: Actor, id: string, db: DbOrTx) {
-  const t = await visible(actor, id, db)
+  const t = await visibleTemplate(actor, id, db)
   if (!canManage(actor, t)) fail(403, 'forbidden')
   return t
 }
@@ -197,7 +197,7 @@ const iso = (d: Date | null) => d?.toISOString() ?? null
 
 export async function getTemplate(actor: Actor, id: string) {
   const db = getDb()
-  const t = await visible(actor, id, db)
+  const t = await visibleTemplate(actor, id, db)
   const [milestones, tasks, automations, [creator]] = await Promise.all([
     db.select().from(projectTemplateMilestones).where(eq(projectTemplateMilestones.templateId, id)).orderBy(asc(projectTemplateMilestones.position)),
     db.select().from(projectTemplateTasks).where(eq(projectTemplateTasks.templateId, id)).orderBy(asc(projectTemplateTasks.position)),

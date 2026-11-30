@@ -715,6 +715,22 @@ export const SavedProjectTemplate = ProjectTemplate.extend({
   omitted: z.array(z.object({ automation: z.string(), reason: z.enum(['person_without_role', 'other_project', 'conversation']) }))
     .meta({ description: 'Rule actions (or whole rules) left out: aimed at someone without a role, or at a conversation of the project' }),
 }).meta({ id: 'SavedProjectTemplate' })
+export const TemplateWarning = z.object({
+  code: z.enum(['no_schedule', 'no_start_date', 'moved_to_workday', 'amounts_not_copied', 'hour_bank_without_fee', 'role_unassigned', 'automations_need_person', 'automation_omitted', 'automation_action_omitted']),
+  count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day' }),
+  reason: z.enum(['finance_permission', 'currency']).optional(), role: z.string().optional(), automation: z.string().optional(),
+}).meta({ id: 'TemplateWarning' })
+export const ProjectFromTemplate = z.object({
+  project: n(ProjectDetail).meta({ description: 'The project created (null with `preview`)' }),
+  preview: n(z.object({
+    currency: z.string(), contractType: z.enum(CONTRACT_TYPES), budgetMinutes: n(z.number().int()),
+    amounts: z.object({ agreedAmount: n(money), hourlyAmount: n(money), hourBankFee: n(money) }).optional().meta({ description: 'Finance permission only' }),
+    milestones: z.array(z.object({ title: z.string(), dueDate: n(date) })),
+    tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()) })),
+    automations: z.array(z.object({ name: z.string() })).meta({ description: 'Created paused' }),
+  })),
+  warnings: z.array(TemplateWarning),
+}).meta({ id: 'ProjectFromTemplate' })
 export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,

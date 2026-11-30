@@ -3,7 +3,7 @@ import { getDb, type DbOrTx } from '../database'
 import {
   budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, user, workAreas,
 } from '../database/schema'
-import type { PROJECT_STATUSES } from '../database/schema/work'
+import type { CONTRACT_TYPES, PROJECT_STATUSES } from '../database/schema/work'
 import { queuePublishForProject } from './calendar-sync/publish'
 import { requireInternalUser, type Actor } from './access/actor'
 import { projectVisible, visibleAreaIds } from './access/scope'
@@ -105,7 +105,7 @@ export interface ProjectInput {
   dueDate?: string | null
   currency?: string
   estimatedRemainingMinutes?: number | null
-  contractType?: 'fixed_price' | 'hourly'
+  contractType?: typeof CONTRACT_TYPES[number]
   billingIncrementMinutes?: number
   agreedAmount?: string | null
   budgetMinutes?: number | null

@@ -19,8 +19,15 @@ Tiquets:
 
 Decisions de spec, INICIALS:
 - **Dies laborables:** la jornada de l'empresa (`work_schedules` sense persona) i els festius (v0.19.0); un dia sense
-  minuts a la jornada o festiu no és laborable. Sense cap jornada definida, tots els dies ho són (s'avisa a la vista
-  prèvia). L'`offset` 0 és la data d'inici.
+  minuts a la jornada o festiu no és laborable. Sense cap jornada definida, tots els dies ho són excepte els festius
+  (s'avisa a la vista prèvia). L'`offset` 0 és la data d'inici; una data cau en dies naturals i, si no és laborable,
+  passa al laborable següent (com a molt 60 dies).
+- **Crear des d'una plantilla** (OR-3, INICIAL): sense permís financer els imports de la plantilla no es copien (avís
+  `amounts_not_copied`); amb una moneda diferent de la de la plantilla, tampoc. Un rol sense persona deixa les seves
+  tasques sense responsable i les accions de regla cap a aquest rol s'ometen. Les regles les crea una persona: un agent
+  crea el projecte sense regles (avís `automations_need_person`). Avisos: `no_schedule`, `no_start_date`,
+  `moved_to_workday`, `amounts_not_copied`, `hour_bank_without_fee`, `role_unassigned`, `automations_need_person`,
+  `automation_omitted`, `automation_action_omitted`.
 - **Estructura:** fites (`key`, títol, dia relatiu, ordre) i tasques (`key`, `parentKey`, `milestoneKey`, títol,
   descripció Markdown, prioritat, estimació en minuts, dia relatiu de venciment, rol, ordre). Màxim 200 tasques i 50
   fites per plantilla; subtasques d'un sol nivell, com als projectes.
@@ -73,8 +80,10 @@ Decisions de spec, INICIALS:
   `POST …/{id}/archive` (`{ archived }`).
 - `POST /api/v1/projects/{id}/save-as-template` (`{ name, include: { descriptions, budget, automations }, roles: { userId: role } }`).
 - `POST /api/v1/project-templates/{id}/instantiate` (`Idempotency-Key`; `{ name, areaId, clientId?, ownerId?, currency?,
-  startDate?, roles: { role: userId | null }, amounts?, dryRun? }`) → el projecte, o amb `dryRun` la vista prèvia
-  (fites i tasques amb dates i responsables, automatitzacions, avisos). `approval: 'finance'` quan porta imports.
+  startDate?, roles: { role: userId | null }, amounts?, preview? }`) → `{ project, preview, warnings }`: el projecte, o
+  amb `preview: true` la vista prèvia (fites i tasques amb dates i responsables, automatitzacions) sense escriure res.
+  `approval: 'finance'` quan porta imports o la plantilla en té (mai per a la vista prèvia). INICIAL (OR-3): el camp es
+  diu `preview` i no `dryRun` perquè `dryRun` ja és el paràmetre genèric de l'MCP (validar sense executar).
 - `POST /api/v1/planned-projects/{id}/win` accepta `template?: { id, startDate?, roles? }`.
 - Errors nous: `template_not_found` (no visible), `template_archived`, `template_too_large`, `role_unknown`.
 

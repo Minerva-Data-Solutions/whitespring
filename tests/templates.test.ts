@@ -1,17 +1,21 @@
 // v0.20.0 project-templates OR-1: templates private until shared, managed by their creator or an admin, amounts only
 // with the finance permission (product/specs/project-templates.md, behaviors 1–2).
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { needsApproval } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { auditEvents, internalMemberships, projectTemplates, workAreas } from '../server/database/schema'
+import { auditEvents, automationRules, budgetRevisions, hourBankTerms, internalMemberships, milestones, projectHourlyRates, projects, projectTemplates, tasks, workAreas } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { createRule } from '../server/services/automations/rules'
 import { createProject, saveMilestone } from '../server/services/projects'
 import { createTask } from '../server/services/tasks'
 import { saveAsTemplate } from '../server/services/templates/snapshot'
+import { instantiateTemplate, templateHasAmounts } from '../server/services/templates/instantiate'
+import { addHoliday, setSchedule } from '../server/services/capacity/availability'
+import { createAgent } from '../server/services/agents'
+import { isOutward } from '../server/contracts/authorize'
 import { archiveTemplate, createTemplate, getTemplate, listTemplates, setTemplateShared, updateTemplate, type TemplateInput } from '../server/services/templates/templates'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -171,5 +175,122 @@ describe('OR-2 save a project as a template', () => {
     expect(needsApproval(routes.saveProjectAsTemplate, agent, { name: 'x' })).toBe(true)
     const { projectHasAmounts } = await import('../server/services/templates/snapshot')
     expect(await projectHasAmounts(p.id)).toBe(true)
+  })
+})
+
+describe('OR-3 create a project from a template', () => {
+  // Start Monday 2027-02-01; Mon–Fri schedule; 2027-02-15 (Monday) is a holiday.
+  async function setup() {
+    const { admin, mia, bo } = await team()
+    const laia = await makeUser('member', 'Laia')
+    const area = await createArea(admin, { name: 'Studio', visibility: 'members' })
+    for (const u of [mia, bo, laia]) await setAreaMember(admin, area.id, u.userId, true)
+    await setSchedule(admin, { validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 480, 0, 0] })
+    await addHoliday(admin, { date: '2027-02-15', name: 'Festa' })
+    const tpl = await createTemplate(mia, {
+      ...WEB, currency: 'EUR', agreedAmount: '4500.00',
+      tasks: [
+        { key: 't1', title: 'Wireframes', milestoneKey: 'm1', role: 'Disseny', estimateMinutes: 600, dueOffsetDays: 7, priority: 'high', description: 'Pàgines clau' },
+        { key: 't2', title: 'Revisió amb el client', parentKey: 't1', role: 'Disseny', dueOffsetDays: 12 },
+        { key: 't3', title: 'Maquetació', milestoneKey: 'm2', role: 'Desenvolupament', estimateMinutes: 1200, dueOffsetDays: 35 },
+      ],
+      automations: [{ name: 'Avisa disseny', rule: { trigger: { type: 'task.status_changed', params: {} }, conditions: [], actions: [{ kind: 'notify', userIds: ['role:Disseny'], roles: ['project_owner'], text: 'Canvi a {data.title}' }] } as never }],
+    })
+    await setTemplateShared(mia, tpl.id, true)
+    return { admin, mia, bo, laia, area, tpl }
+  }
+  const projectRows = async () => getDb().select().from(projects)
+
+  it('the whole project in one step: working-day dates, people for roles, amounts, paused rules, template_id', async () => {
+    const { mia, laia, area, tpl } = await setup()
+    const out = await instantiateTemplate(mia, tpl.id, { name: 'Web Acme', areaId: area.id, startDate: '2027-02-01', roles: { Disseny: laia.userId } })
+    const p = out.project!
+    expect(p).toMatchObject({ name: 'Web Acme', startDate: '2027-02-01', currency: 'EUR', templateId: tpl.id, description: WEB.description })
+    expect(p.budget.current).toMatchObject({ agreedAmount: '4500.00', budgetMinutes: 2400 })
+    // 14 → Mon 15 (holiday) → Tue 16; 42 → Mon 15 March.
+    expect(p.milestones.map(m => [m.title, m.dueDate])).toEqual([['Disseny aprovat', '2027-02-16'], ['Llançament', '2027-03-15']])
+    const ts = await getDb().select().from(tasks).where(eq(tasks.projectId, p.id)).orderBy(asc(tasks.title))
+    const byTitle = Object.fromEntries(ts.map(t => [t.title, t]))
+    expect(byTitle['Wireframes']).toMatchObject({ dueDate: '2027-02-08', assigneeId: laia.userId, estimateMinutes: 600, priority: 'high', description: 'Pàgines clau', milestoneId: p.milestones[0]!.id, parentId: null, status: 'pending' })
+    // 12 → Sat 13 → (Sun, holiday Mon) → Tue 16.
+    expect(byTitle['Revisió amb el client']).toMatchObject({ dueDate: '2027-02-16', assigneeId: laia.userId, parentId: byTitle['Wireframes']!.id })
+    expect(byTitle['Maquetació']).toMatchObject({ dueDate: '2027-03-08', assigneeId: null, milestoneId: p.milestones[1]!.id })
+    expect(out.warnings).toEqual(expect.arrayContaining([{ code: 'role_unassigned', role: 'Desenvolupament' }, { code: 'moved_to_workday', count: 2 }]))
+    const rules = await getDb().select().from(automationRules).where(eq(automationRules.projectId, p.id))
+    expect(rules.map(r => [r.name, r.status, r.createdBy, r.actions])).toEqual([['Avisa disseny', 'disabled', mia.userId, [expect.objectContaining({ userIds: [laia.userId] })]]])
+    const audits = (await getDb().select().from(auditEvents).where(eq(auditEvents.resourceId, tpl.id))).map(a => a.action)
+    expect(audits).toContain('template.use')
+  })
+
+  it('preview writes nothing; without a start date there are no dates; editing the template leaves the project alone', async () => {
+    const { mia, laia, area, tpl } = await setup()
+    const pv = await instantiateTemplate(mia, tpl.id, { name: 'Prova', areaId: area.id, startDate: '2027-02-01', roles: { Disseny: laia.userId }, preview: true })
+    expect(pv.project).toBeNull()
+    expect(pv.preview!.milestones.map(m => m.dueDate)).toEqual(['2027-02-16', '2027-03-15'])
+    expect(pv.preview!.tasks.map(t => t.assigneeName)).toEqual(['Laia', 'Laia', null])
+    expect(pv.preview!.automations).toEqual([{ name: 'Avisa disseny' }])
+    expect(await projectRows()).toEqual([])
+    const out = await instantiateTemplate(mia, tpl.id, { name: 'Sense data', areaId: area.id })
+    expect(out.warnings).toContainEqual({ code: 'no_start_date' })
+    const ts = await getDb().select().from(tasks).where(eq(tasks.projectId, out.project!.id))
+    expect(ts.every(t => t.dueDate === null && t.assigneeId === null)).toBe(true)
+    const t = await getTemplate(mia, tpl.id)
+    await updateTemplate(mia, tpl.id, { ...WEB, name: 'Canviada', tasks: [], milestones: [], version: t.version })
+    expect(await getDb().select().from(tasks).where(eq(tasks.projectId, out.project!.id))).toHaveLength(3)
+  })
+
+  it('amounts: only with the finance permission (never 0), not across currencies; the body can set them', async () => {
+    const { mia, bo, area, tpl } = await setup()
+    const byBo = await instantiateTemplate(bo, tpl.id, { name: 'Bo', areaId: area.id })
+    expect(byBo.warnings).toContainEqual({ code: 'amounts_not_copied', reason: 'finance_permission' })
+    const [rev] = await getDb().select().from(budgetRevisions).where(eq(budgetRevisions.projectId, byBo.project!.id))
+    expect(rev).toMatchObject({ agreedAmount: null, budgetMinutes: 2400 })
+    await expectFail(instantiateTemplate(bo, tpl.id, { name: 'Bo', areaId: area.id, amounts: { agreedAmount: '1.00' } }), 403, 'finance_forbidden')
+    const usd = await instantiateTemplate(mia, tpl.id, { name: 'USD', areaId: area.id, currency: 'USD' })
+    expect(usd.warnings).toContainEqual({ code: 'amounts_not_copied', reason: 'currency' })
+    expect(usd.project!.budget.current).toMatchObject({ agreedAmount: null })
+    const own = await instantiateTemplate(mia, tpl.id, { name: 'Propi', areaId: area.id, amounts: { agreedAmount: '5000.00' } })
+    expect(own.project!.budget.current).toMatchObject({ agreedAmount: '5000.00' })
+  })
+
+  it('hourly price and hour-bank terms come along, from the start date', async () => {
+    const { mia, area } = await setup()
+    const bank = await createTemplate(mia, { name: 'Manteniment', contractType: 'hour_bank', currency: 'EUR', hourlyAmount: '60.00', hourBank: { includedMinutes: 600, monthlyFee: '500.00' } })
+    const out = await instantiateTemplate(mia, bank.id, { name: 'Manteniment Acme', areaId: area.id, startDate: '2027-03-10' })
+    expect(out.project).toMatchObject({ contractType: 'hour_bank' })
+    expect(await getDb().select({ a: projectHourlyRates.hourlyAmount, f: projectHourlyRates.validFrom }).from(projectHourlyRates).where(eq(projectHourlyRates.projectId, out.project!.id))).toEqual([{ a: '60.00', f: '2027-03-10' }])
+    expect(await getDb().select({ m: hourBankTerms.includedMinutes, fee: hourBankTerms.monthlyFee, from: hourBankTerms.validFrom }).from(hourBankTerms).where(eq(hourBankTerms.projectId, out.project!.id))).toEqual([{ m: 600, fee: '500.00', from: '2027-03' }])
+  })
+
+  it('all or nothing, idempotent; unknown roles, archived or private templates refused', async () => {
+    const { admin, mia, bo, area, tpl } = await setup()
+    await expectFail(instantiateTemplate(mia, tpl.id, { name: 'X', areaId: '00000000-0000-4000-8000-000000000000' }), 400, 'invalid_area')
+    await expectFail(instantiateTemplate(mia, tpl.id, { name: 'X', areaId: area.id, roles: { Màrqueting: bo.userId } }), 400, 'role_unknown')
+    expect(await projectRows()).toEqual([])
+    expect(await getDb().select().from(milestones)).toEqual([])
+    const a = await instantiateTemplate(mia, tpl.id, { name: 'Un', areaId: area.id }, 'key-1')
+    const b = await instantiateTemplate(mia, tpl.id, { name: 'Un', areaId: area.id }, 'key-1')
+    expect(b.project!.id).toBe(a.project!.id)
+    expect(await projectRows()).toHaveLength(1)
+    const priv = await createTemplate(admin, { name: 'Privada' })
+    await expectFail(instantiateTemplate(mia, priv.id, { name: 'X', areaId: area.id }), 404)
+    await archiveTemplate(mia, tpl.id, true)
+    await expectFail(instantiateTemplate(mia, tpl.id, { name: 'X', areaId: area.id }), 409, 'template_archived')
+  })
+
+  it('agents create from templates; with amounts they propose it; rules wait for a person', async () => {
+    const { admin, mia, area, tpl } = await setup()
+    const { agent: a } = await createAgent(admin, { name: 'Bot', scope: 'write', expiresInDays: null })
+    await setAreaMember(admin, area.id, a.id, true)
+    const agent = await loadActor(a.id)
+    expect(needsApproval(routes.instantiateProjectTemplate, agent, { name: 'x', preview: true })).toBe(false)
+    expect(await isOutward(routes.instantiateProjectTemplate, { id: tpl.id }, { name: 'x' })).toBe(true)
+    const plain = await createTemplate(mia, { name: 'Sense imports', automations: WEB.automations })
+    await setTemplateShared(mia, plain.id, true)
+    expect(await templateHasAmounts(plain.id)).toBe(false)
+    expect(await isOutward(routes.instantiateProjectTemplate, { id: plain.id }, { name: 'x' })).toBe(false)
+    const out = await instantiateTemplate(agent, plain.id, { name: 'Del bot', areaId: area.id, ownerId: mia.userId })
+    expect(out.warnings).toContainEqual({ code: 'automations_need_person' })
+    expect(await getDb().select().from(automationRules).where(eq(automationRules.projectId, out.project!.id))).toEqual([])
   })
 })
