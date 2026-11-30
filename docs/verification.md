@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.21.0 — xat amb l'assistent (no publicada)
+## v0.21.0 — xat amb l'assistent (publicada 2026-11-30)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|

@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.21.0 | 2026-11-30 | Xat amb l'assistent: demanar coses en una frase des de qualsevol pàgina i que l'assistent les faci com la persona, amb confirmació al fil per a imports, client i accions destructives; opcional (proveïdor compatible amb OpenAI o el ChatGPT de cada persona) |
 
 Changelogs a `product/v<versió>/changelog.md`.
 
