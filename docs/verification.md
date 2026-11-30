@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.22.0 — l'assistent ho fa tot, també des d'una transcripció (no publicada)
+## v0.22.0 — l'assistent ho fa tot, també des d'una transcripció (publicada 2026-11-30)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
