@@ -178,6 +178,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.20.0 (project templates)
+
+Nothing manual: `migrate` applies migration 0045 before `app` starts. It adds four tables (`project_templates` and its
+milestones, tasks and automations) and a nullable `projects.template_id`; no existing data changes. No new environment
+variable and no new dependency. Dates move to working days using the company schedule and holidays already set under
+Settings → Time; without a company schedule only holidays are skipped.
+
 ## Upgrading to v0.22.0
 
 Nothing manual: `migrate` applies migrations 0043 and 0044 before `app` starts (a column for the tools a thread found,

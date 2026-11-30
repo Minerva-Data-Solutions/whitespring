@@ -184,6 +184,27 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Exportació personal:** `GET /exports/quick-list.json|csv` dona només la llista, les sèries i els objectius personals de qui la demana (persones; els agents, 403). L'exportació de dades de l'admin no en porta res.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
+## Plantilles de projecte (v0.20.0)
+
+Decisions: [gestió i permisos](../product/plans/project-templates/decisions/04-gestio-i-permisos.md).
+
+- **Qui les veu:** una plantilla és privada de qui la crea fins que la comparteix; compartida, la veu i la fa servir
+  tot l'equip intern (persones i agents). Els clients mai. Una que no es veu és 404.
+- **Qui les gestiona:** editar, compartir, deixar de compartir i arxivar, qui la va crear o una administració
+  (auditat: `template.create`, `template.update`, `template.share`, `template.unshare`, `template.archive`).
+  No hi ha esborrat.
+- **Imports** (import acordat, preu per hora, quota de bossa): només amb el permís «Imports», per llegir-los i
+  desar-los. Sense el permís no hi surten (la clau no hi és, mai 0) i editar la plantilla conserva els que hi ha.
+- **Desar un projecte:** només el que la persona veu del projecte (un projecte que no veu és 404, també d'una àrea
+  personal d'una altra persona) i, de les regles, només les que pot llegir.
+- **Crear des d'una plantilla:** a una àrea on la persona pot crear projectes; cada persona triada per a un rol ha de
+  ser una persona interna activa. Amb imports al cos sense permís, `403 finance_forbidden`; els de la plantilla
+  simplement no es copien. Les automatitzacions les crea qui crea el projecte i ha de ser una persona: un agent crea
+  el projecte sense regles (avís `automations_need_person`). Auditat com a `template.use`.
+- **Agents i assistents:** desar un projecte amb el pressupost, crear des d'una plantilla amb imports, i guanyar un
+  plantejat amb una plantilla que en té són propostes (`approval: 'finance'`). La vista prèvia no ho és mai.
+  Arxivar i deixar de compartir són destructives per a l'assistent (`confirm`).
+
 ## Clients i pipeline (v0.10.0)
 
 - **Qui:** tot l'equip intern (persones i agents) veu el kanban i la fitxa comercial de tots els clients i hi escriu: moure d'etapa, responsable, origen i web. Els usuaris de client no hi arriben (403) i cap projecció del portal porta camps comercials.

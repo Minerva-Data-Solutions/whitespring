@@ -35,7 +35,8 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següents peticions del propietari, sense pathfinder encara: plantilles de projecte i salut dels
+En curs: **v0.20.0, plantilles de projecte** ([spec](../product/specs/project-templates.md)): construïda (OR-1–OR-7),
+falta la suite e2e sencera i publicar-la. Següent petició del propietari, sense pathfinder encara: salut dels
 projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari

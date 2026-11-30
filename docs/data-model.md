@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0045). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -59,6 +59,19 @@ Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el c
 | `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown` |
 | `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
 | `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
+
+### Plantilles de projecte (`templates.ts`, v0.20.0, migració 0045)
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `project_templates` | Una plantilla | nom, descripció Markdown, creador; `shared_at` + `shared_by` (null = privada), `archived_at`; moneda opcional, contracte (`fixed_price` · `hourly` · `hour_bank`) i increment 1/6/15/30 (check); `budget_minutes`, `hour_bank_minutes`; imports `numeric(14,2)` opcionals (`agreed_amount`, `hourly_amount`, `hour_bank_fee`; tots ≥ 0, nul = sense import); `roles text[]`; `version` |
+| `project_template_milestones` | Fites | `key` únic per plantilla, títol, `offset_days` (dies des de l'inici; nul = sense data), ordre |
+| `project_template_tasks` | Tasques i subtasques | `key` únic per plantilla, `parent_key` (un nivell) i `milestone_key` per clau, títol, descripció, prioritat, estimació en minuts, `due_offset_days`, rol, ordre |
+| `project_template_automations` | Regles de projecte | nom, `rule` jsonb (activador, condicions, accions; les persones s'escriuen `role:<rol>`), ordre. Es creen en pausa en crear el projecte |
+
+Les tres taules filles s'esborren amb la plantilla (`cascade`), però una plantilla no s'esborra mai: s'arxiva. Desar-la
+substitueix les files filles senceres dins d'una transacció. `projects.template_id`: de quina plantilla ve un projecte,
+només informació (sense FK ni sincronització).
 
 ### Planificació i temps (`time.ts`)
 

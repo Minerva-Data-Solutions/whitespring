@@ -42,6 +42,23 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   - Spec: [project-area](../product/specs/project-area.md).
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 
+### Plantilles de projecte (v0.20.0)
+- Projectes → **Plantilles**: estructures per començar projectes semblants. Una plantilla guarda fites i tasques (amb
+  subtasques), amb els dies comptats des de l'inici, **rols** en lloc de persones («Disseny»), el contracte i el
+  pressupost (imports només amb permís financer) i les automatitzacions del projecte, que es creen en pausa.
+- **Desa com a plantilla** (pestanya «Edita» d'un projecte): tries què s'hi inclou i el rol de cada persona. Mai s'hi
+  copien hores, comentaris, fitxers, portal, membres ni el client. Les accions de regla cap a algú sense rol s'ometen
+  i es diu.
+- **Crear des d'una plantilla** (formulari de nou projecte): data d'inici, persona per rol i **vista prèvia** amb les
+  dates calculades. Una data que cau en festiu o en un dia sense jornada d'empresa passa al dia laborable següent.
+  Sense data d'inici, el projecte no té dates. Es crea tot d'un cop; el projecte recorda de quina plantilla ve, però
+  editar la plantilla després no el canvia.
+- **Guanyar un plantejat** amb plantilla: el nom, el client, la moneda i el pressupost surten del plantejat;
+  l'estructura, el contracte i les automatitzacions, de la plantilla. Una plantilla en una altra moneda no hi porta
+  preus (cap conversió).
+- Privades fins que es comparteixen amb tot l'equip intern; les gestiona qui les crea o l'administració. S'arxiven,
+  mai s'esborren. Spec: [project-templates](../product/specs/project-templates.md).
+
 ### Clients i pipeline (v0.10.0)
 - **Kanban:** Clients mostra tots els clients en sis etapes que descriuen la relació (Potencial, En conversa, Proposta enviada, Client actiu, En pausa, Perdut), o en llista. Es mouen arrossegant, amb el menú «Mou…» de cada targeta (teclat), des de la llista o des de la fitxa; Perdut demana motiu; cada moviment queda a l'auditoria. Només guanyar un projecte plantejat mou un client sol (a Client actiu). Filtres «només els meus» i «mostra els inactius»; CSV.
 - **Fitxa comercial:** responsable comercial (una persona), origen, web i «Seguiment»: reunions, trucades, notes i correus enganxats (Markdown), amb assistents de l'equip i del client, barrejats amb els canvis d'etapa. Només l'autor o l'admin edita o arxiva; res s'esborra.

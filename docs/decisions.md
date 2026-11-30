@@ -172,6 +172,16 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.20.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Les plantilles en eines comparables](../product/plans/project-templates/decisions/01-les-plantilles-en-eines-comparables.md) | INICIAL (recerca) | taula pròpia, no un projecte marcat; dies des de l'inici; rols en lloc de persones |
+| [Què desa una plantilla](../product/plans/project-templates/decisions/02-que-desa-una-plantilla.md) | CONFIRMAT | fites, tasques i subtasques, pressupost i contracte (imports amb permís financer), automatitzacions en pausa; mai hores, comentaris, fitxers, portal ni client |
+| [Crear des d'una plantilla](../product/plans/project-templates/decisions/03-crear-des-d-una-plantilla.md) | CONFIRMAT | formulari de nou projecte amb data d'inici, persona per rol i vista prèvia; només en crear; també en guanyar un plantejat, amb el pressupost del plantejat |
+| [Gestió i permisos](../product/plans/project-templates/decisions/04-gestio-i-permisos.md) | CONFIRMAT | privada fins que es comparteix amb l'equip; la gestionen qui la crea o un admin; s'arxiva, mai s'esborra |
+| Decisions de construcció ([spec](../product/specs/project-templates.md#decisions-locked)) | INICIAL | persones a les regles com a `role:<rol>`; vista prèvia amb `preview` (no `dryRun`, que és de l'MCP); dies laborables segons la jornada d'empresa i els festius (com a molt 60 dies endavant); una altra moneda no copia preus; un agent crea el projecte sense regles; reordenar amb botons, no arrossegant |
+
 ## L'assistent ho fa tot, també des d'una transcripció (mapa [assistant-transcripts](../product/plans/assistant-transcripts/map.md), v0.22.0)
 
 | Decisió | Estat | Resum |
