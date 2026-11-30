@@ -192,6 +192,12 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   en veu l'ús per persona sense el contingut. Cada persona pot connectar el seu propi ChatGPT (Codex) a Configuració →
   Assistent.
 - Sense proveïdor configurat, l'app funciona igual i el panell ho explica. Spec: [agent-chat](../product/specs/agent-chat.md).
+- **v0.22.0:** el xat arriba a tot amb una frase («actualitza Acme: hem fet reunió i li passarem proposta»): el CRM
+  (reunió amb proper pas, etapa, plantejats), la llista ràpida i «avui» són al nucli, i l'assistent troba la resta amb
+  una cerca d'eines. **Enganxa una transcripció** (o notes) d'una reunió: l'assistent en treu els canvis en una llista
+  per revisar —agrupada per client o projecte, actual al costat de proposat, amb la frase que ho justifica—; imports,
+  «perdut» i els clients dubtosos surten desmarcats, i s'apliquen els que marques. La reunió desa el resum; la
+  transcripció només queda al fil. Spec: [assistant-transcripts](../product/specs/assistant-transcripts.md).
 
 ### Còpies i portabilitat
 - Exportació JSON de dades amb referències a fitxers; còpies de BD i fitxers a Dokploy; restauració provada en una instal·lació neta. Vegeu [deployment.md](deployment.md).

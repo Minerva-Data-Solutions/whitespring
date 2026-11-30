@@ -172,6 +172,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## L'assistent ho fa tot, també des d'una transcripció (mapa [assistant-transcripts](../product/plans/assistant-transcripts/map.md), v0.22.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Abast](../product/plans/assistant-transcripts/decisions/01-abast.md) | CONFIRMAT | el xat ho cobreix tot + enganxar una transcripció; sense veu ni àudio |
+| [Què li falta al xat](../product/plans/assistant-transcripts/decisions/02-que-li-falta-al-xat-per-cobrir-ho-tot.md) | INICIAL (recerca) | cap ruta nova; el CRM era fora del nucli; <20–30 eines per torn |
+| [De la transcripció als canvis](../product/plans/assistant-transcripts/decisions/03-de-la-transcripcio-als-canvis.md) | INICIAL (recerca) | proposar i aprovar; actual vs proposat amb la cita; registre triat, no endevinat |
+| [Revisió](../product/plans/assistant-transcripts/decisions/04-com-es-revisen-els-canvis-duna-transcripcio.md) | CONFIRMAT | llista amb caselles per registre; imports, client, «perdut» i dubtes desmarcats; grups tots o cap |
+| [Què es desa](../product/plans/assistant-transcripts/decisions/05-que-es-desa-de-la-transcripcio.md) | CONFIRMAT | resum a l'entrada «reunió»; transcripció només al fil privat |
+| [Eines](../product/plans/assistant-transcripts/decisions/06-com-sofereixen-totes-les-eines.md) | CONFIRMAT | nucli de 32 amb el CRM + `searchTools` (màxim 10 al fil); Codex cerca abans del torn |
+| Decisions de construcció ([spec](../product/specs/assistant-transcripts.md#decisions-locked)) | INICIAL | cerca local per paraules (amb sinònims en català); 60.000 caràcters; 7 tipus de canvi; la cita ha de ser al text; noms exactes o «comença per»; grups validats sencers abans d'executar |
+
 ## Xat amb l'assistent (mapa [agent-chat](../product/plans/agent-chat/map.md), v0.21.0)
 
 | Decisió | Estat | Resum |

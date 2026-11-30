@@ -118,6 +118,13 @@ const VIEWS: View[] = [
   { name: 'assistant-page', role: 'admin', path: `/assistant?thread=${state.assistantThreadId}`, act: async (page) => {
     await page.getByRole('group', { name: /^Confirma-ho abans que es faci/ }).waitFor()
   } },
+  { name: 'assistant-change-set', role: 'admin', path: `/assistant?thread=${state.assistantThreadId}`, act: async (page) => {
+    await page.getByRole('region', { name: 'Canvis trets de la transcripció' }).waitFor()
+  } },
+  { name: 'assistant-transcript-form', role: 'admin', path: `/assistant?thread=${state.assistantThreadId}`, act: async (page) => {
+    await page.getByRole('button', { name: 'Enganxa una transcripció' }).click()
+    await page.getByRole('textbox', { name: 'Transcripció o notes' }).waitFor()
+  } },
   { name: 'assistant-panel', role: 'admin', path: '/today', act: async (page) => {
     await page.getByRole('button', { name: /^Assistent/ }).first().click()
     const panel = page.getByRole('dialog', { name: 'Assistent' })

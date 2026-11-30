@@ -123,6 +123,11 @@ Esquema vigent de PostgreSQL (v0.14.0, migracions 0000–0037). La font és el c
 | `assistant_usage` | Torns, tokens i cost per persona i mes | mai text; `cost` nul = desconegut (sense preus), mai 0 |
 | `assistant_codex_credentials` | La credencial de ChatGPT d'una persona per a Codex | xifrada amb `ENCRYPTION_KEY`; una per persona |
 
+Migracions 0043–0044 (v0.22.0): `assistant_threads.extra_tools` (eines trobades amb `searchTools`), `assistant_messages.kind`
+(`text` · `transcript`) i dues taules: `assistant_change_sets` (llista de canvis d'una transcripció: `open` → `applied` ·
+`partial`, `version`) i `assistant_change_items` (tipus, el que s'ha extret i la persona pot editar, la frase, el grup,
+el registre o els candidats, el valor actual, si està marcat i com ha acabat).
+
 Migració 0042: `assistant_threads.turn_until` (un torn per fil), `assistant_usage.unpriced_tokens_in/out` (tokens sense
 preu, separats del cost conegut, que ja no és nul) i l'estat `executing` de les accions.
 

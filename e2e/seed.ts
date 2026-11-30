@@ -273,6 +273,15 @@ const [, toolMsg] = await getDb().insert(assistantMessages).values([
   { threadId: assistantThread.id, seq: 3, role: 'tool', toolName: 'deleteBlock', toolCallId: 'call_seed', toolStatus: 'pending', toolArgs: {}, toolOutput: '{}' },
   { threadId: assistantThread.id, seq: 4, role: 'assistant', content: 'Ho has de **confirmar** a la targeta.' },
 ]).returning()
+// v0.22.0: a pasted transcript and its list of changes to review (one needs the client chosen).
+const { assistantChangeSets, assistantChangeItems } = await import('../server/database/schema')
+const [tMsg] = await getDb().insert(assistantMessages).values({ threadId: assistantThread.id, seq: 5, role: 'user', kind: 'transcript', content: 'Maria: Ens agrada la proposta.\nMia: Us passarem la revisada dilluns.' }).returning()
+const [cset] = await getDb().insert(assistantChangeSets).values({ threadId: assistantThread.id, messageId: tMsg!.id }).returning()
+await getDb().insert(assistantChangeItems).values([
+  { changeSetId: cset!.id, position: 0, kind: 'meeting', draft: { title: 'Seguiment', body: 'Els agrada la proposta.' }, quote: 'Ens agrada la proposta.', targetType: 'client', targetId: acme.id, selected: true },
+  { changeSetId: cset!.id, position: 1, kind: 'stage', draft: { stage: 'proposal_sent' }, quote: 'Us passarem la revisada dilluns.', targetType: 'client', targetId: acme.id, current: { stage: 'active' }, selected: true },
+  { changeSetId: cset!.id, position: 2, kind: 'nextStep', draft: { title: 'Enviar la revisada', date: '2027-01-11' }, quote: 'Us passarem la revisada dilluns.', targetType: 'client', targetId: null, candidates: [{ id: acme.id, label: 'Acme Fictícia' }, { id: fusteria.id, label: 'Fusteria Prova' }], selected: false },
+])
 await getDb().insert(assistantActions).values({ threadId: assistantThread.id, messageId: toolMsg!.id, toolCallId: 'call_seed', operation: 'deleteBlock', args: { id: web.id, note: 'Bloc de proves' }, kind: 'destructive', expiresAt: new Date(Date.now() + 7 * 86_400_000) })
 
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })

@@ -38,8 +38,10 @@ export const assistantThreads = pgTable('assistant_threads', {
   via: text('via', { enum: ASSISTANT_VIAS }).notNull().default('api'),
   contextType: text('context_type', { enum: ASSISTANT_CONTEXT_TYPES }),
   contextId: uuid('context_id'),
-  /** Tool groups the model loaded with loadToolset (at most 3). */
+  /** v0.21.0 tool groups (loadToolset); kept for old threads, no longer written. */
   toolsets: text('toolsets').array().notNull().default(sql`'{}'::text[]`),
+  /** Tools the model found with searchTools (v0.22.0), newest last, at most MAX_EXTRA. */
+  extraTools: text('extra_tools').array().notNull().default(sql`'{}'::text[]`),
   archivedAt: ts('archived_at'),
   lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
   /** A turn is running until then: one turn per thread at a time (claimed atomically, released at the end). */
@@ -56,6 +58,8 @@ export const assistantMessages = pgTable('assistant_messages', {
   threadId: uuid('thread_id').notNull().references(() => assistantThreads.id, { onDelete: 'cascade' }),
   seq: integer('seq').notNull(),
   role: text('role', { enum: ['user', 'assistant', 'tool'] }).notNull(),
+  /** `transcript`: a pasted meeting transcript or notes (v0.22.0); only in this private thread. */
+  kind: text('kind', { enum: ['text', 'transcript'] }).notNull().default('text'),
   content: text('content').notNull().default(''),
   /** Tool lines: the operation, how it ended and what it touched (the resource the person can open). */
   toolName: text('tool_name'),
@@ -127,3 +131,39 @@ export const assistantCodexCredentials = pgTable('assistant_codex_credentials', 
   lastErrorCode: text('last_error_code'),
   ...stamps(),
 })
+
+// ---- v0.22.0 (assistant-transcripts): changes taken from a pasted transcript, reviewed before anything runs.
+export const CHANGE_KINDS = ['meeting', 'note', 'stage', 'nextStep', 'plannedProject', 'task', 'quickItem'] as const
+export type ChangeKind = typeof CHANGE_KINDS[number]
+
+export const assistantChangeSets = pgTable('assistant_change_sets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  threadId: uuid('thread_id').notNull().references(() => assistantThreads.id, { onDelete: 'cascade' }),
+  messageId: uuid('message_id').references(() => assistantMessages.id, { onDelete: 'set null' }),
+  status: text('status', { enum: ['open', 'applying', 'applied', 'partial', 'discarded'] }).notNull().default('open'),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [index('assistant_change_sets_thread').on(t.threadId, t.createdAt)])
+
+export const assistantChangeItems = pgTable('assistant_change_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  changeSetId: uuid('change_set_id').notNull().references(() => assistantChangeSets.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  kind: text('kind', { enum: CHANGE_KINDS }).notNull(),
+  /** What the model extracted (titles, dates, amount, names): edited by the person; the route arguments are built from it. */
+  draft: jsonb('draft').$type<Record<string, unknown>>().notNull(),
+  /** The literal sentence of the transcript that justifies it (checked against the text). */
+  quote: text('quote').notNull(),
+  groupKey: text('group_key'),
+  targetType: text('target_type', { enum: ['client', 'project', 'none'] }).notNull(),
+  targetId: uuid('target_id'),
+  /** When the record is not certain: up to 5 the person can see, to choose from. */
+  candidates: jsonb('candidates').$type<{ id: string, label: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  /** The value before (e.g. the client's current stage), read as the person. */
+  current: jsonb('current'),
+  selected: boolean('selected').notNull(),
+  status: text('status', { enum: ['pending', 'applied', 'failed', 'skipped'] }).notNull().default('pending'),
+  result: jsonb('result'),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [uniqueIndex('assistant_change_items_position').on(t.changeSetId, t.position)])

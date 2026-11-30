@@ -65,6 +65,7 @@ import { runTurn as runAssistantTurn } from '../server/services/assistant/loop'
 import { confirmAction as confirmAssistantAction, rejectAction as rejectAssistantAction } from '../server/services/assistant/actions'
 import { assistantActions } from '../server/database/schema'
 import { fakeModel } from './fake-model'
+import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
 import { createRule, getRule, listRules, listRuns, setRuleStatus, testRule, updateRule } from '../server/services/automations/rules'
@@ -510,6 +511,13 @@ beforeAll(async () => {
   process.env.AI_BASE_URL = fm.url; process.env.AI_MODEL = 'm'; process.env.AI_ALLOW_PRIVATE_ADDRESS = 'on'
   r('sendAssistantMessage', await runAssistantTurn(admin, athread.id, { text: 'hola' }, { runner: serviceRunner }))
   await fm.close()
+  const fm2 = await fakeModel([{ json: { changes: [{ kind: 'quickItem', targetType: 'none', targetName: null, quote: 'Cal trucar al client dijous sense falta', group: null, title: 'Trucar al client', body: null, date: null, stage: null, amount: null, assignee: null }] } }])
+  process.env.AI_BASE_URL = fm2.url
+  const cset = r('sendAssistantTranscript', await submitAssistantTranscript(admin, athread.id, { text: 'Notes: Cal trucar al client dijous sense falta.' })) as { id: string, version: number, items: { id: string, version: number }[] }
+  await fm2.close()
+  const cset2 = r('updateAssistantChangeItem', await updateAssistantChangeItem(admin, cset.items[0]!.id, { version: cset.items[0]!.version, fields: { title: 'Trucar al client dijous' } })) as { version: number, items: { id: string }[] }
+  r('getAssistantChangeSet', await getAssistantChangeSet(admin, cset.id))
+  r('applyAssistantChangeSet', await applyAssistantChangeSet(admin, cset.id, { itemIds: cset2.items.map(i => i.id), version: cset2.version }, serviceExecutor))
   delete process.env.AI_BASE_URL; delete process.env.AI_MODEL; delete process.env.AI_ALLOW_PRIVATE_ADDRESS
   const [aAct1, aAct2] = await getDb().insert(assistantActions).values([
     { threadId: athread.id, toolCallId: 'c1', operation: 'deleteBlock', args: { id: block.id }, kind: 'destructive' as const, expiresAt: new Date(Date.now() + 60_000) },
@@ -530,7 +538,8 @@ const OPEN = new Set<Op>(['openapi', 'exportData', 'exportQuickList'])
 // Proposals carry other routes' inputs and responses (each documented on its own route): those parts stay open.
 const OPEN_PARTS = new Set<Op>(['createProposal', 'getProposal', 'editProposal', 'approveProposal', 'rejectProposal',
   // Assistant actions carry a tool call's input and the route's answer (each documented on its own route).
-  'createAssistantThread', 'getAssistantThread', 'updateAssistantThread', 'sendAssistantMessage', 'confirmAssistantAction', 'rejectAssistantAction'])
+  'createAssistantThread', 'getAssistantThread', 'updateAssistantThread', 'sendAssistantMessage', 'confirmAssistantAction', 'rejectAssistantAction',
+  'sendAssistantTranscript', 'getAssistantChangeSet', 'updateAssistantChangeItem', 'applyAssistantChangeSet'])
 
 describe('M4 response schemas match the services', () => {
   it('every JSON route with a response is exercised here', () => {

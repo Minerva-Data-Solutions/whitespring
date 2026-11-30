@@ -122,6 +122,45 @@ async function send() {
     box.value?.focus()
   }
 }
+// ---- paste a transcript
+const pasting = ref(false)
+const transcript = ref('')
+const extracting = ref(false)
+const pasteBox = ref<HTMLTextAreaElement>()
+async function openPaste() {
+  pasting.value = true
+  await nextTick()
+  pasteBox.value?.focus()
+}
+async function extractChanges() {
+  const body = transcript.value.trim()
+  if (body.length < 20 || extracting.value) return
+  extracting.value = true
+  turnError.value = null
+  const at = shown
+  try {
+    let id = props.threadId ?? thread.value?.id ?? null
+    const context = shownContext.value ? { type: shownContext.value.type, id: shownContext.value.id } : null
+    if (!id) {
+      const created = await $fetch<AssistantThread>('/api/v1/assistant/threads', { method: 'POST', body: { via: via.value?.via ?? 'api', context } })
+      id = created.id
+      if (at === shown) { thread.value = created; emit('thread', id) }
+    }
+    await $fetch(`/api/v1/assistant/threads/${id}/transcripts` as string, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() }, body: { text: body, context } })
+    transcript.value = ''
+    pasting.value = false
+    await loadThread(id, at)
+    announce.value = t('assistant.changes')
+    emit('changed')
+  }
+  catch (e) { turnError.value = errorCode(e); announce.value = errorText(turnError.value) }
+  finally { extracting.value = false; void loadStatus() }
+}
+function replaceSet(set: { id: string }) {
+  if (!thread.value) return
+  thread.value = { ...thread.value, changeSets: thread.value.changeSets.map(s => (s.id === set.id ? set as typeof s : s)) }
+}
+
 const errorText = (code: string) => (te(`errors.${code}`) ? t(`errors.${code}`) : t('errors.generic'))
 
 function onKey(ev: KeyboardEvent) {
@@ -186,7 +225,11 @@ const isAdmin = computed(() => me.value?.role === 'admin')
       <div ref="list" class="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3" :aria-busy="sending || undefined" :aria-label="t('assistant.messages')" role="log">
         <p v-if="!thread?.messages.length && !pendingUser" class="muted text-sm">{{ t('assistant.empty') }}</p>
         <template v-for="m in thread?.messages ?? []" :key="m.id">
-          <div v-if="m.role === 'user'" class="self-end max-w-[85%] rounded-box bg-[var(--tone-sand)] px-3 py-2 whitespace-pre-wrap break-words text-sm">
+          <details v-if="m.role === 'user' && m.kind === 'transcript'" class="self-end max-w-[85%] rounded-box bg-[var(--tone-sand)] px-3 py-2 text-sm">
+            <summary class="cursor-pointer">{{ t('assistant.transcriptShown', { n: m.content.length }) }}</summary>
+            <p class="whitespace-pre-wrap break-words mt-2 max-h-60 overflow-y-auto" tabindex="0">{{ m.content }}</p>
+          </details>
+          <div v-else-if="m.role === 'user'" class="self-end max-w-[85%] rounded-box bg-[var(--tone-sand)] px-3 py-2 whitespace-pre-wrap break-words text-sm">
             <span class="sr-only">{{ t('assistant.you') }}: </span>{{ m.content }}
           </div>
           <div v-else-if="m.role === 'assistant' && m.html" class="max-w-full text-sm break-words [&_a]:link [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono">
@@ -200,6 +243,8 @@ const isAdmin = computed(() => me.value?.role === 'admin')
           <!-- Cards: what waits for me, right below the step that asked for it. -->
           <AssistantActionCard v-for="a in (m.tool ? actionsFor(m.tool.callId) : [])" :key="a.id" :action="a" :busy="deciding === a.id" :tool-name="toolName(a.operation)" @decide="how => decide(a, how)" />
         </template>
+        <AssistantChangeSet v-for="cs in thread?.changeSets ?? []" :key="cs.id" :set="cs" @changed="replaceSet" />
+        <p v-if="extracting" class="text-sm muted" role="status">{{ t('assistant.extracting') }}</p>
         <AssistantActionCard v-for="a in looseActions" :key="a.id" :action="a" :busy="deciding === a.id" :tool-name="toolName(a.operation)" @decide="how => decide(a, how)" />
         <template v-if="pendingUser">
           <div class="self-end max-w-[85%] rounded-box bg-[var(--tone-sand)] px-3 py-2 whitespace-pre-wrap break-words text-sm">{{ pendingUser }}</div>
@@ -208,7 +253,19 @@ const isAdmin = computed(() => me.value?.role === 'admin')
         </template>
         <p v-if="turnError" class="text-sm text-error flex items-center gap-1.5" role="alert"><AppIcon name="warn" :size="16" />{{ errorText(turnError) }}</p>
       </div>
-      <form class="border-t border-[var(--line)] p-3 flex flex-col gap-2" @submit.prevent="send">
+      <!-- Paste a transcript (assistant-transcripts): the changes come back as a list to review below. -->
+      <form v-if="pasting" class="border-t border-[var(--line)] p-3 flex flex-col gap-2" @submit.prevent="extractChanges">
+        <p class="text-sm font-semibold">{{ t('assistant.transcriptTitle') }}</p>
+        <p class="text-xs muted">{{ t('assistant.transcriptHelp') }}</p>
+        <label class="sr-only" for="assistant-transcript">{{ t('assistant.transcriptLabel') }}</label>
+        <textarea id="assistant-transcript" ref="pasteBox" v-model="transcript" rows="8" maxlength="60000" class="textarea textarea-sm w-full" :placeholder="t('assistant.transcriptLabel')" :disabled="extracting" aria-describedby="assistant-transcript-count" />
+        <div class="flex items-center gap-2">
+          <span id="assistant-transcript-count" class="text-xs muted">{{ t('assistant.transcriptCount', { n: transcript.length }) }}</span>
+          <button type="button" class="btn btn-ghost btn-sm ml-auto" :disabled="extracting" @click="pasting = false">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="extracting || transcript.trim().length < 20">{{ extracting ? t('assistant.extracting') : t('assistant.extract') }}</button>
+        </div>
+      </form>
+      <form v-else class="border-t border-[var(--line)] p-3 flex flex-col gap-2" @submit.prevent="send">
         <div v-if="shownContext" class="flex items-center gap-2 text-xs">
           <span class="badge badge-sm gap-1 max-w-full">
             <span class="truncate">{{ contextLabel(shownContext) }}</span>
@@ -223,7 +280,8 @@ const isAdmin = computed(() => me.value?.role === 'admin')
             <option v-for="v in usable" :key="v.via" :value="v.via">{{ v.via === 'api' ? `${v.provider} · ${v.model}` : t('assistant.yourChatgpt') }}</option>
           </select>
           <span v-else-if="via" class="text-xs muted truncate">{{ via.via === 'api' ? `${via.provider} · ${via.model}` : t('assistant.yourChatgpt') }}</span>
-          <button type="submit" class="btn btn-primary btn-sm ml-auto" :disabled="sending || !text.trim()">{{ sending ? t('assistant.sending') : t('assistant.send') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm ml-auto" :disabled="sending" @click="openPaste">{{ t('assistant.transcript') }}</button>
+          <button type="submit" class="btn btn-primary btn-sm" :disabled="sending || !text.trim()">{{ sending ? t('assistant.sending') : t('assistant.send') }}</button>
         </div>
       </form>
     </template>

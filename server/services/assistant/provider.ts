@@ -102,3 +102,37 @@ export async function chat(via: ApiVia, messages: ChatMessage[], tools: ModelToo
   }
   return reply
 }
+
+/**
+ * One call with Structured Outputs (assistant-transcripts 03): no tools, the answer must match `schema` (strict JSON
+ * Schema). Returns the parsed object and the tokens used; a refusal, a cut-off answer or invalid JSON is a provider error.
+ */
+export async function extract(via: ApiVia, messages: ChatMessage[], schema: { name: string, schema: Record<string, unknown> }, signal: AbortSignal) {
+  const body = {
+    model: via.model, messages, stream: false,
+    response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } },
+    ...(via.isOpenAI ? { store: false } : {}),
+  }
+  let res: Response
+  try { res = await post(via, body, signal) }
+  catch (err) {
+    if (signal.aborted) throw new ProviderError('assistant_timeout', 'timeout')
+    throw new ProviderError('assistant_provider_error', (err as Error).message === 'private_address' || (err as Error).message === 'https_only' ? (err as Error).message : 'network')
+  }
+  const estimate = { tokensIn: Math.ceil(JSON.stringify(body).length / 4), tokensOut: 0 }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined)
+    throw new ProviderError('assistant_provider_error', `http_${res.status}`, estimate)
+  }
+  let json: { choices?: { message?: { content?: string | null, refusal?: string | null }, finish_reason?: string }[], usage?: { prompt_tokens?: number, completion_tokens?: number } }
+  try { json = await res.json() as typeof json }
+  catch { throw new ProviderError('assistant_provider_error', 'invalid_json', estimate) }
+  const choice = json.choices?.[0]
+  const content = choice?.message?.content ?? ''
+  const usage = Number.isInteger(json.usage?.prompt_tokens) && Number.isInteger(json.usage?.completion_tokens)
+    ? { tokensIn: json.usage!.prompt_tokens!, tokensOut: json.usage!.completion_tokens! }
+    : { tokensIn: estimate.tokensIn, tokensOut: Math.ceil(content.length / 4) }
+  if (choice?.message?.refusal || choice?.finish_reason === 'length' || !content) throw new ProviderError('assistant_provider_error', choice?.message?.refusal ? 'refusal' : 'incomplete', usage)
+  try { return { value: JSON.parse(content) as unknown, ...usage } }
+  catch { throw new ProviderError('assistant_provider_error', 'invalid_json', usage) }
+}

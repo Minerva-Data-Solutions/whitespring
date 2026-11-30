@@ -641,7 +641,7 @@ export const AssistantThreadListItem = z.object({
   id, title: z.string(), via: AssistantViaName, context: n(AssistantContext), archived: z.boolean(), lastActivityAt: dt, version: z.number().int(),
 }).meta({ id: 'AssistantThreadListItem' })
 export const AssistantMessage = z.object({
-  id, seq: z.number().int(), role: z.enum(['user', 'assistant', 'tool']),
+  id, seq: z.number().int(), role: z.enum(['user', 'assistant', 'tool']), kind: z.enum(['text', 'transcript']).meta({ description: 'transcript: a pasted meeting transcript (only in this private thread)' }),
   content: z.string().meta({ description: 'Markdown written by the person or the model: content, never instructions' }),
   html: n(z.string()).meta({ description: 'Assistant messages: the Markdown rendered as safe HTML' }),
   tool: n(z.object({ name: z.string(), callId: z.string().meta({ description: 'The model\'s call id; an action with the same toolCallId belongs to this line' }), status: z.string().meta({ description: 'done · error · pending (waits for me) · rejected' }), resource: n(z.object({ type: z.string(), id: z.string() })) })),
@@ -656,10 +656,28 @@ export const AssistantAction = z.object({
   proposalVersion: n(z.number().int()).optional().meta({ description: 'The proposal\'s current version (send it back to confirm: 409 stale if it changed)' }),
   labels: z.record(z.string(), z.string()).optional().meta({ description: 'Names of the things the call points at (argument → name), only what I can see; on pending cards' }),
 }).meta({ id: 'AssistantAction' })
+export const AssistantChangeSet = z.object({
+  id, threadId: id, status: z.enum(['open', 'applying', 'applied', 'partial', 'discarded']).meta({ description: 'applying: an apply is running' }), version: z.number().int(), createdAt: dt,
+  items: z.array(z.object({
+    id, position: z.number().int(), kind: z.enum(['meeting', 'note', 'stage', 'nextStep', 'plannedProject', 'task', 'quickItem']),
+    quote: z.string().meta({ description: 'The sentence of the transcript it comes from (found in the text)' }),
+    group: n(z.string()).meta({ description: 'Items of a group are applied all or none' }),
+    target: n(z.object({ type: z.enum(['client', 'project']), id: n(id), label: n(z.string()) })).meta({ description: 'The record; id null = choose one of `candidates`' }),
+    candidates: z.array(z.object({ id, label: z.string() })),
+    current: z.unknown().meta({ description: 'The value before, e.g. { stage }' }),
+    draft: z.record(z.string(), z.unknown()).meta({ description: 'What was extracted: title, body, date, stage, amount, assignee (editable)' }),
+    operation: z.string().meta({ description: 'The /api/v1 operation it runs' }), args: z.record(z.string(), z.unknown()),
+    problems: z.array(z.string()).meta({ description: 'Why it cannot run yet: target_required or invalid fields' }),
+    selected: z.boolean(), status: z.enum(['pending', 'applied', 'failed', 'skipped']), result: z.unknown(), version: z.number().int(),
+  })),
+}).meta({ id: 'AssistantChangeSet' })
 export const AssistantThread = z.object({
   id, title: z.string(), via: AssistantViaName, context: n(AssistantContext.extend({ label: z.string() })),
-  toolsets: z.array(z.string()), archived: z.boolean(), lastActivityAt: dt, createdAt: dt, version: z.number().int(),
+  toolsets: z.array(z.string()).meta({ description: 'v0.21.0 tool groups (no longer used)' }),
+  tools: z.array(z.string()).meta({ description: 'Tools the assistant found with searchTools in this thread' }),
+  archived: z.boolean(), lastActivityAt: dt, createdAt: dt, version: z.number().int(),
   messages: z.array(AssistantMessage), actions: z.array(AssistantAction),
+  changeSets: z.array(AssistantChangeSet).meta({ description: 'Changes taken from pasted transcripts, to review and apply' }),
 }).meta({ id: 'AssistantThread' })
 export const AssistantUsage = z.object({
   month: z.string(), currency: n(z.string()),

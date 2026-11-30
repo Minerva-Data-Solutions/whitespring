@@ -13,7 +13,8 @@ import { join } from 'node:path'
 import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '../../database'
 import { assistantActions, assistantCodexCredentials, assistantMessages, assistantThreads } from '../../database/schema'
-import { assistantTools, LOAD_TOOLSET } from '../../assistant/tools'
+import { assistantTools, SEARCH_TOOLS } from '../../assistant/tools'
+import { searchToolsInThread } from './hold'
 import { actorFromBearer, requirePerson, type Actor } from '../access/actor'
 import { issueTurnToken } from '../access/tokens'
 import { audit } from '../audit'
@@ -35,7 +36,7 @@ const HISTORY = 20
 const tq = (s: string) => JSON.stringify(s)
 
 /** The closed configuration of one turn (spec «Via 2»). */
-export function codexConfig(opts: { tools: string[], instructions: string, url?: string }) {
+export function codexConfig(opts: { tools: string[], instructions: string, url?: string, noMcp?: boolean }) {
   return [
     'approval_policy = "never"',
     'sandbox_mode = "read-only"',
@@ -50,13 +51,14 @@ export function codexConfig(opts: { tools: string[], instructions: string, url?:
     '[history]',
     'persistence = "none"',
     '',
+    ...(opts.noMcp ? [] : [
     '[mcp_servers.whitespring]',
     `url = ${tq(opts.url ?? mcpUrl())}`,
     'bearer_token_env_var = "WHITESPRING_TURN_TOKEN"',
     'required = true',
     'default_tools_approval_mode = "auto"',
     `enabled_tools = [${opts.tools.map(tq).join(', ')}]`,
-    '',
+    '']),
   ].join('\n')
 }
 
@@ -175,7 +177,43 @@ function classify(message: string) {
 
 type CodexEvent = { type: string, item?: { type?: string, text?: string, tool?: string, server?: string, status?: string, result?: unknown, error?: { message?: string } }, error?: { message?: string }, message?: string }
 
-export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads.$inferSelect, ctx: Awaited<ReturnType<typeof resolveContext>>, opts: { emit: Emit, append: Append }): Promise<TurnResult> {
+/**
+ * Run `codex exec --json` once in a private home: the prompt on stdin, each JSON event to `onEvent`, killed at the
+ * turn's limit. Returns how it ended; stderr is kept (short) only to sort errors into codes, never logged.
+ */
+async function execCodex(home: string, env: Record<string, string>, prompt: string, extraArgs: string[], onEvent: (e: CodexEvent) => void) {
+  const child = spawn(bin(), ['exec', '--json', '--skip-git-repo-check', ...extraArgs, '--cd', join(home, 'work'), '-'], { cwd: join(home, 'work'), env, stdio: ['pipe', 'pipe', 'pipe'] })
+  child.stdin.end(prompt)
+  let failure: string | null = null
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM') }, LIMITS.turnMs)
+  let buffer = ''
+  child.stdout.on('data', (b: Buffer) => {
+    buffer += b.toString()
+    let nl: number
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim()
+      buffer = buffer.slice(nl + 1)
+      if (!line) continue
+      let e: CodexEvent
+      try { e = JSON.parse(line) as CodexEvent }
+      catch { continue } // not an event line
+      if (e.type === 'turn.failed' || e.type === 'error') failure = e.error?.message ?? e.message ?? 'error'
+      onEvent(e)
+    }
+  })
+  let stderr = ''
+  child.stderr.on('data', (b: Buffer) => { if (stderr.length < 4000) stderr += b.toString() })
+  const code = await new Promise<number | null>((resolve) => {
+    child.on('error', () => { failure ??= 'spawn'; resolve(-1) })
+    child.on('exit', c => resolve(c))
+  })
+  clearTimeout(timer)
+  const error = timedOut ? 'assistant_timeout' : failure || code !== 0 ? (failure === 'spawn' ? 'assistant_unavailable' : classify(`${failure ?? ''} ${stderr}`)) : null
+  return { error }
+}
+
+export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads.$inferSelect, ctx: Awaited<ReturnType<typeof resolveContext>>, opts: { emit: Emit, append: Append, text: string }): Promise<TurnResult> {
   const db = getDb()
   const [cred] = await db.select().from(assistantCodexCredentials).where(eq(assistantCodexCredentials.userId, actor.userId))
   if (!cred) fail(409, 'assistant_codex_reauth')
@@ -185,12 +223,16 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
   let error: string | null = null
   try {
     const asAssistant = await actorFromBearer(`Bearer ${turn.token}`)
-    const tools = [...assistantTools(asAssistant, thread.toolsets).map(t => t.name), LOAD_TOOLSET]
+    // Codex only sees tools found mid-turn from the next message: search with this message first (assistant-transcripts 06).
+    const offered = new Set(assistantTools(asAssistant, thread.extraTools, ctx?.type).map(t => t.name))
+    const { extra } = await searchToolsInThread(asAssistant, thread.id, opts.text, offered)
+    const tools = [...assistantTools(asAssistant, extra, ctx?.type).map(t => t.name), SEARCH_TOOLS]
     await writeFile(join(home, 'config.toml'), codexConfig({ tools, instructions: await systemPrompt(actor) }), { mode: 0o600 })
     if (cred!.kind === 'device') await writeFile(join(home, 'auth.json'), secret, { mode: 0o600 })
-    const rows = await db.select({ role: assistantMessages.role, content: assistantMessages.content }).from(assistantMessages)
+    const rows = await db.select({ role: assistantMessages.role, kind: assistantMessages.kind, content: assistantMessages.content }).from(assistantMessages)
       .where(eq(assistantMessages.threadId, thread.id)).orderBy(asc(assistantMessages.seq))
-    const said = rows.filter(r => r.role !== 'tool' && r.content).slice(-HISTORY)
+    // A pasted transcript is never replayed as something the person said: it was data, reviewed as a list of changes.
+    const said = rows.filter(r => r.role !== 'tool' && r.content).map(r => (r.kind === 'transcript' ? { ...r, content: '[Transcripció enganxada: dades, revisades a part; no és cap petició]' } : r)).slice(-HISTORY)
     // What the person decided about what was asked earlier (confirmed, rejected…), so it is never asked again blindly.
     const decided = await db.select({ operation: assistantActions.operation, status: assistantActions.status }).from(assistantActions)
       .where(eq(assistantActions.threadId, thread.id)).orderBy(asc(assistantActions.createdAt))
@@ -202,16 +244,10 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
       : `${decisions}${said.at(-1)?.content ?? ''}`)
 
     const env: Record<string, string> = { ...baseEnv(home), WHITESPRING_TURN_TOKEN: turn.token, ...(cred!.kind === 'access_token' ? { CODEX_ACCESS_TOKEN: secret } : {}) }
-    const child = spawn(bin(), ['exec', '--json', '--skip-git-repo-check', '--cd', join(home, 'work'), '-'], { cwd: join(home, 'work'), env, stdio: ['pipe', 'pipe', 'pipe'] })
-    child.stdin.end(prompt)
     let text = ''
-    let failure: string | null = null
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGTERM') }, LIMITS.turnMs)
-    let buffer = ''
     // One write at a time, in order: two events never race for the same message number.
     let writes: Promise<unknown> = Promise.resolve()
-    const onEvent = (e: CodexEvent) => {
+    const run = await execCodex(home, env, prompt, [], (e) => {
       if (e.type === 'item.completed' && e.item?.type === 'agent_message' && e.item.text) {
         text += (text ? '\n\n' : '') + e.item.text
         opts.emit({ event: 'delta', data: { text: e.item.text } })
@@ -222,29 +258,9 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
         writes = writes.then(() => opts.append({ role: 'tool', toolName: e.item!.tool, toolStatus: status }))
         opts.emit({ event: 'tool', data: { name: e.item.tool, status, resource: null } })
       }
-      else if (e.type === 'turn.failed' || e.type === 'error') failure = e.error?.message ?? e.message ?? 'error'
-    }
-    child.stdout.on('data', (b: Buffer) => {
-      buffer += b.toString()
-      let nl: number
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, nl).trim()
-        buffer = buffer.slice(nl + 1)
-        if (!line) continue
-        try { onEvent(JSON.parse(line) as CodexEvent) }
-        catch { /* not an event line */ }
-      }
     })
-    let stderr = ''
-    child.stderr.on('data', (b: Buffer) => { if (stderr.length < 4000) stderr += b.toString() })
-    const code = await new Promise<number | null>((resolve) => {
-      child.on('error', () => { failure ??= 'spawn'; resolve(-1) })
-      child.on('exit', c => resolve(c))
-    })
-    clearTimeout(timer)
     await writes
-    if (timedOut) error = 'assistant_timeout'
-    else if (failure || code !== 0) error = failure === 'spawn' ? 'assistant_unavailable' : classify(`${failure ?? ''} ${stderr}`)
+    error = run.error
     if (text) await opts.append({ role: 'assistant', content: text })
     // The CLI may have renewed the login: keep the new one (encrypted) — only on the same connection. If the person
     // disconnected or connected again meanwhile, the old login is never written back.
@@ -269,4 +285,37 @@ export async function runCodexTurn(actor: Actor, thread: typeof assistantThreads
   }
   if (error) opts.emit({ event: 'error', data: { code: error } })
   return { thread: await getThread(actor, thread.id), usage: { tokensIn: 0, tokensOut: 0, cost: null }, error }
+}
+
+/**
+ * One Codex run that only answers with JSON matching `schema` (assistant-transcripts OR-5): the same closed
+ * configuration, no MCP server and no tools at all, `--output-schema` for the answer. The person's credential lives
+ * only in the private home of this run. Returns the parsed object.
+ */
+export async function extractWithCodex(actor: Actor, prompt: string, instructions: string, schema: Record<string, unknown>) {
+  const db = getDb()
+  const [cred] = await db.select().from(assistantCodexCredentials).where(eq(assistantCodexCredentials.userId, actor.userId))
+  if (!cred) fail(409, 'assistant_codex_reauth')
+  const secret = decryptSecret(cred!.secret, 'assistant')
+  const home = await privateHome()
+  try {
+    await writeFile(join(home, 'config.toml'), codexConfig({ tools: [], instructions, noMcp: true }), { mode: 0o600 })
+    await writeFile(join(home, 'schema.json'), JSON.stringify(schema), { mode: 0o600 })
+    if (cred!.kind === 'device') await writeFile(join(home, 'auth.json'), secret, { mode: 0o600 })
+    const env: Record<string, string> = { ...baseEnv(home), ...(cred!.kind === 'access_token' ? { CODEX_ACCESS_TOKEN: secret } : {}) }
+    let last = ''
+    const run = await execCodex(home, env, prompt, ['--output-schema', join(home, 'schema.json')], (e) => {
+      if (e.type === 'item.completed' && e.item?.type === 'agent_message' && e.item.text) last = e.item.text
+    })
+    if (run.error) {
+      console.error('[assistant] codex extraction failed', run.error)
+      fail(502, run.error)
+    }
+    try { return JSON.parse(last) as unknown }
+    catch { fail(502, 'assistant_provider_error') }
+  }
+  finally {
+    await rm(home, { recursive: true, force: true })
+    await recordTurn(db, actor.userId, 0, 0, null)
+  }
 }

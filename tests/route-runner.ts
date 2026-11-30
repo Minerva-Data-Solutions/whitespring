@@ -5,7 +5,12 @@ import { authorize, needsApprovalFor } from '../server/contracts/authorize'
 import { routes, type Contract } from '../server/contracts/routes'
 import { actorFromBearer, type Actor } from '../server/services/access/actor'
 import type { RouteRunner } from '../server/services/assistant/loop'
-import { saveClient, listClients } from '../server/services/clients'
+import { getClient, saveClient, listClients } from '../server/services/clients'
+import { createActivity } from '../server/services/pipeline/activities'
+import { moveStage } from '../server/services/pipeline/board'
+import { createPlanned } from '../server/services/pipeline/planned-projects'
+import { createStep } from '../server/services/pipeline/next-steps'
+import { createItem } from '../server/services/quick-list/items'
 import { archiveGoal, listGoals } from '../server/services/goals/goals'
 import { createProject, getProject, listProjects, updateProject } from '../server/services/projects'
 import { createProposal } from '../server/services/proposals'
@@ -21,6 +26,12 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   search: (a, _p, q) => search(a, q.q),
   listClients: (a, _p, q) => listClients(a, q),
   createClient: (a, _p, _q, b) => saveClient(a, b),
+  getClient: (a, p) => getClient(a, p.id),
+  createClientActivity: (a, p, _q, b, k) => createActivity(a, p.id, b, k),
+  moveClientStage: (a, p, _q, b) => moveStage(a, p.id, b),
+  createPlannedProject: (a, p, _q, b, k) => createPlanned(a, p.id, b, k),
+  createNextStep: (a, p, _q, b, k) => createStep(a, p.id, b, k),
+  createQuickItem: (a, _p, _q, b, k) => createItem(a, b, k),
   listProjects: (a, _p, q) => listProjects(a, q),
   getProject: (a, p) => getProject(a, p.id),
   createProject: (a, _p, _q, b) => createProject(a, b),
@@ -82,10 +93,15 @@ export const serviceExecutor: Executor = async (op, _c, { actor, idempotencyKey 
   if (!svc) throw new Error(`route-runner: no service for ${op.operation}`)
   calls.push(op.operation)
   try {
-    return { ok: true, response: JSON.parse(JSON.stringify(await svc(actor, op.params, op.query, op.body, idempotencyKey) ?? null)) }
+    // As the route would: params and body through the contract's schemas (dates become Date, defaults apply).
+    const c = routes[op.operation as keyof typeof routes] as Contract
+    const params = c.params ? c.params.parse(op.params ?? {}) : op.params
+    const body = c.body ? c.body.parse(op.body ?? {}) : op.body
+    return { ok: true, response: JSON.parse(JSON.stringify(await svc(actor, params, op.query, body, idempotencyKey) ?? null)) }
   }
   catch (err) {
-    const e = err as { statusCode?: number, data?: { code?: string } }
+    const e = err as { statusCode?: number, data?: { code?: string }, issues?: unknown }
+    if (e.issues) return { ok: false, httpStatus: 400, code: 'validation_error' }
     if (!e.statusCode) throw err
     return { ok: false, httpStatus: e.statusCode, code: e.data?.code ?? 'error' }
   }

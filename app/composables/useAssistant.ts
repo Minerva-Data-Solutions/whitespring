@@ -22,7 +22,7 @@ export function useAssistant() {
 }
 
 export interface AssistantMessage {
-  id: string, seq: number, role: 'user' | 'assistant' | 'tool', content: string, html: string | null,
+  id: string, seq: number, role: 'user' | 'assistant' | 'tool', kind: 'text' | 'transcript', content: string, html: string | null,
   tool: { name: string, callId: string, status: string, resource: { type: string, id: string } | null } | null, createdAt: string
 }
 export interface AssistantAction {
@@ -31,7 +31,7 @@ export interface AssistantAction {
 }
 export interface AssistantThread {
   id: string, title: string, via: 'api' | 'codex', context: (AssistantContext & { label: string }) | null, toolsets: string[], archived: boolean,
-  lastActivityAt: string, createdAt: string, version: number, messages: AssistantMessage[], actions: AssistantAction[]
+  lastActivityAt: string, createdAt: string, version: number, messages: AssistantMessage[], actions: AssistantAction[], changeSets: import('~/components/AssistantChangeSet.vue').ChangeSet[]
 }
 export interface AssistantThreadItem { id: string, title: string, via: 'api' | 'codex', context: AssistantContext | null, archived: boolean, lastActivityAt: string, version: number }
 export interface AssistantStatus {

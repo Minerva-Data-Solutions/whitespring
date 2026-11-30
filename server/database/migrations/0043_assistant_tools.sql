@@ -1,0 +1,1 @@
+ALTER TABLE "assistant_threads" ADD COLUMN "extra_tools" text[] DEFAULT '{}'::text[] NOT NULL;

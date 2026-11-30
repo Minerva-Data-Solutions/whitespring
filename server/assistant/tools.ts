@@ -1,37 +1,94 @@
-// The assistant's tools (agent-chat 09): a curated core of everyday operations, plus whole groups the model loads with
-// `loadToolset` when it needs them (at most 3, kept on the thread). Every tool is an /api/v1 route — the same names,
-// inputs and filters as the MCP tools (server/mcp/tools.ts) — so permissions, approvals and audit are the API's own.
-// Pure module: no I/O.
+// The assistant's tools (agent-chat 09, assistant-transcripts 06): a core of everyday operations — the CRM included —,
+// the few tools of the page the person is on, and the specific tools the model found with `searchTools` (kept on the
+// thread, at most MAX_EXTRA). Every tool is an /api/v1 route — the same names, inputs and filters as the MCP tools
+// (server/mcp/tools.ts) — so permissions, approvals and audit are the API's own. Pure module: no I/O.
 import { z } from 'zod'
 import type { Contract } from '../contracts/routes'
 import type { Actor } from '../services/access/actor'
 import { inputSchemaFor, toolsFor, TOOLSETS, type Tool } from '../mcp/tools'
 
-/** The core: what people ask for every day. A test fails if a name stops existing or being eligible. */
+/** The core: what people ask for every day (v0.22.0: 32). A test fails if a name stops existing or being eligible. */
 export const CORE_TOOLS = [
-  'search', 'listAreas', 'listClients', 'getClient', 'createClient', 'listProjects', 'getProject', 'createProject', 'updateProject',
-  'reviseBudget', 'projectFinance', 'addDirectCost', 'listTasks', 'getTask', 'createTask', 'updateTask', 'startTimer', 'stopTimer',
-  'createEntry', 'addWorkedTime', 'planningLoad', 'createBlock', 'getCapacity', 'listProposals', 'getProposal', 'myAttention',
+  'search', 'today', 'myAttention', 'listUsers', 'listAreas',
+  'listClients', 'getClient', 'createClient', 'listClientActivities', 'createClientActivity', 'moveClientStage',
+  'createNextStep', 'completeNextStep', 'createPlannedProject',
+  'listProjects', 'getProject', 'createProject', 'updateProject', 'reviseBudget', 'projectFinance', 'addDirectCost',
+  'listTasks', 'getTask', 'createTask', 'updateTask',
+  'startTimer', 'stopTimer', 'createEntry', 'addWorkedTime', 'createBlock',
+  'createQuickItem', 'listProposals',
 ] as const
 
-export const MAX_TOOLSETS = 3
-export const LOAD_TOOLSET = 'loadToolset'
+export const SEARCH_TOOLS = 'searchTools'
+/** Tools found with searchTools kept on a thread; older ones leave first. */
+export const MAX_EXTRA = 10
+/** Results of one search. */
+export const SEARCH_LIMIT = 8
 
-/** Groups the model may load: every tag that has tools, except the assistant's own routes. */
-export const LOADABLE = TOOLSETS.filter(t => t !== 'Assistant').sort()
-
-/** The group that comes loaded with the page the person is on. */
-export function pageToolset(type: string | null | undefined) {
-  return type === 'project' ? 'Projects' : type === 'client' ? 'Clients' : type === 'task' ? 'Tasks' : type === 'goal' ? 'Goals' : null
+/** The few tools of the record the person is looking at, offered with the page (never a whole group). */
+const PAGE_TOOLS: Record<string, string[]> = {
+  project: ['projectSummary', 'listEntries'],
+  client: ['updateClient', 'listClientNextSteps'],
+  task: ['listEntries'],
+  goal: ['getGoal', 'updateGoal', 'countGoal'],
 }
 
-/** The tools for this turn: the core plus the loaded groups, filtered exactly like the MCP tools for this actor. */
-export function assistantTools(actor: Actor, loaded: string[]): Tool[] {
-  const all = toolsFor(actor, new Set(TOOLSETS))
-  const core = new Set<string>(CORE_TOOLS)
-  const groups = new Set(loaded)
-  return all.filter(t => core.has(t.name) || groups.has(t.contract.tag))
+/** Everything the assistant could ever use for this actor (the MCP filters, minus the assistant's own routes). */
+const eligible = (actor: Actor) => toolsFor(actor, new Set(TOOLSETS))
+
+/** The tools for this turn: core + the page's + the ones found earlier in the thread. */
+export function assistantTools(actor: Actor, extra: string[], pageType?: string | null): Tool[] {
+  const wanted = new Set<string>([...CORE_TOOLS, ...(PAGE_TOOLS[pageType ?? ''] ?? []), ...extra])
+  return eligible(actor).filter(t => wanted.has(t.name))
 }
+
+// ---- searchTools: a local search over names, summaries and groups; no model involved.
+
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+/** Catalan words people use → the English words of operation names and summaries. */
+const SYNONYMS: Record<string, string[]> = {
+  client: ['client'], clients: ['client'], contacte: ['contact'], contactes: ['contact'], projecte: ['project'], projectes: ['project'],
+  tasca: ['task'], tasques: ['task'], subtasca: ['task'], reunio: ['activity', 'meeting'], trucada: ['activity', 'call'], nota: ['note', 'activity'],
+  correu: ['email', 'activity'], etapa: ['stage'], pas: ['step'], passos: ['step'], plantejat: ['planned'], proposta: ['proposal'],
+  pressupost: ['budget'], despesa: ['cost'], despeses: ['cost'], tarifa: ['rate'], preu: ['rate', 'price'], hores: ['time', 'entry', 'hour'],
+  temps: ['time', 'entry'], temporitzador: ['timer'], bloc: ['block'], blocs: ['block'], planificacio: ['planning', 'block'],
+  capacitat: ['capacity'], objectiu: ['goal'], objectius: ['goal'], fita: ['milestone'], fites: ['milestone'], llista: ['quick'],
+  absencia: ['absence'], vacances: ['absence'], festiu: ['holiday'], jornada: ['schedule'], lliurable: ['deliverable'],
+  versio: ['version'], sollicitud: ['request'], peticio: ['request'], conversa: ['thread'], portal: ['portal'],
+  publica: ['publish'], actualitzacio: ['update'], tancament: ['close', 'month'], factura: ['month', 'close'], mes: ['month'],
+  arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
+  canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
+  membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
+  economia: ['finance'], marge: ['finance'], banc: ['hour', 'bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+}
+/** camelCase name → words: createClientActivity → create client activity. */
+const words = (name: string) => fold(name.replace(/([a-z])([A-Z])/g, '$1 $2'))
+
+export function searchTools(actor: Actor, query: string, exclude: Set<string> = new Set(), limit = SEARCH_LIMIT) {
+  const terms = [...new Set(fold(query).split(/[^a-z0-9]+/).filter(w => w.length > 2).flatMap(w => [w, ...(SYNONYMS[w] ?? [])]))]
+  if (!terms.length) return []
+  const stem = (w: string) => w.replace(/(ies|es|s)$/, '')
+  const scored = eligible(actor).filter(t => !exclude.has(t.name)).map((t) => {
+    const name = words(t.name)
+    const text = fold(`${t.contract.summary} ${t.contract.tag}`)
+    let score = 0
+    for (const term of terms) {
+      const s = stem(term)
+      if (name.split(' ').some(w => stem(w) === s)) score += 3
+      else if (text.includes(s)) score += 1
+    }
+    return { t, score }
+  }).filter(x => x.score > 0)
+  scored.sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name))
+  return scored.slice(0, limit).map(x => x.t)
+}
+
+/** The thread's found tools after adding `found` (newest last, at most MAX_EXTRA). */
+export function mergeExtra(current: string[], found: string[]) {
+  const merged = [...current.filter(n => !found.includes(n)), ...found]
+  return merged.slice(-MAX_EXTRA)
+}
+
+// ---- tool definitions for the model
 
 export interface ModelTool { type: 'function', function: { name: string, description: string, parameters: Record<string, unknown> } }
 
@@ -49,18 +106,18 @@ function parameters(c: Contract) {
   return z.toJSONSchema(z.object(shape), { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>
 }
 
-const loadToolsetTool = (loaded: string[]): ModelTool => ({
+export const searchToolsDefinition: ModelTool = {
   type: 'function',
   function: {
-    name: LOAD_TOOLSET,
-    description: `Load a whole group of Whitespring tools for the rest of this thread (at most ${MAX_TOOLSETS}). Loaded: ${loaded.join(', ') || 'none'}.`,
-    parameters: { type: 'object', properties: { name: { type: 'string', enum: LOADABLE } }, required: ['name'], additionalProperties: false },
+    name: SEARCH_TOOLS,
+    description: `Find Whitespring tools you do not have yet (goals, milestones, absences, portal, month close…). Describe what you need in a few words; the matching tools (up to ${SEARCH_LIMIT}) are added to this thread and can be called right away.`,
+    parameters: { type: 'object', properties: { query: { type: 'string', description: 'What you need, e.g. «project milestones», «mark a goal done»' } }, required: ['query'], additionalProperties: false },
   },
-})
+}
 
-export function modelTools(tools: Tool[], loaded: string[]): ModelTool[] {
+export function modelTools(tools: Tool[]): ModelTool[] {
   return [
     ...tools.map(t => ({ type: 'function' as const, function: { name: t.name, description: describe(t), parameters: parameters(t.contract) } })),
-    loadToolsetTool(loaded),
+    searchToolsDefinition,
   ]
 }

@@ -54,7 +54,7 @@ type ThreadRow = typeof assistantThreads.$inferSelect
 async function summary(actor: Actor, t: ThreadRow) {
   const context = t.contextType ? await resolveContext(actor, { type: t.contextType, id: t.contextId! }) : null
   return {
-    id: t.id, title: t.title, via: t.via, context, toolsets: t.toolsets, archived: !!t.archivedAt,
+    id: t.id, title: t.title, via: t.via, context, toolsets: t.toolsets, tools: t.extraTools, archived: !!t.archivedAt,
     lastActivityAt: t.lastActivityAt.toISOString(), createdAt: t.createdAt.toISOString(), version: t.version,
   }
 }
@@ -84,7 +84,7 @@ export async function createThread(actor: Actor, input: { context?: PageContext 
 
 /** A message as the person reads it (the model's private tool context stays out). */
 const messageView = (m: typeof assistantMessages.$inferSelect) => ({
-  id: m.id, seq: m.seq, role: m.role, content: m.role === 'tool' ? '' : m.content,
+  id: m.id, seq: m.seq, role: m.role, kind: m.kind, content: m.role === 'tool' ? '' : m.content,
   // The model's Markdown, rendered safely on the server (raw HTML and images off) — content, never instructions.
   html: m.role === 'assistant' && m.content ? renderMarkdown(m.content) : null,
   tool: m.toolName ? { name: m.toolName, callId: m.toolCallId ?? '', status: m.toolStatus ?? 'done', resource: m.resourceType && m.resourceId ? { type: m.resourceType, id: m.resourceId } : null } : null,
@@ -144,8 +144,9 @@ export async function getThread(actor: Actor, id: string) {
     db.select().from(assistantMessages).where(eq(assistantMessages.threadId, id)).orderBy(asc(assistantMessages.seq)),
     db.select().from(assistantActions).where(eq(assistantActions.threadId, id)).orderBy(asc(assistantActions.createdAt)),
   ])
+  const { changeSetsOf } = await import('./transcripts')
   return {
-    ...await summary(actor, t), messages: messages.map(messageView),
+    ...await summary(actor, t), messages: messages.map(messageView), changeSets: await changeSetsOf(actor, id),
     actions: await Promise.all(actions.map(async (a) => {
       const open = a.status === 'pending' || a.status === 'executing'
       // A proposal can be edited by an approver at /proposals: the card shows what would run now, with its version.
@@ -213,4 +214,10 @@ export async function archiveThreadsOf(db: DbOrTx, userId: string) {
 export async function expireActions(now = new Date()) {
   await getDb().update(assistantActions).set({ status: 'expired' })
     .where(and(eq(assistantActions.status, 'pending'), lt(assistantActions.expiresAt, now)))
+}
+
+/** Append a message at the end of a thread (next `seq`, under the thread's one-turn claim). */
+export async function appendMessage(db: DbOrTx, threadId: string, row: Omit<typeof assistantMessages.$inferInsert, 'threadId' | 'seq'>) {
+  const [m] = await db.insert(assistantMessages).values({ ...row, threadId, seq: sql`(select coalesce(max(seq), 0) + 1 from assistant_messages where thread_id = ${threadId})` as never }).returning()
+  return m!
 }

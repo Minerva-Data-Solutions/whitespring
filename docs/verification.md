@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.22.0 — l'assistent ho fa tot, també des d'una transcripció (no publicada)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| Jutge (1 ronda) | Codex `gpt-6-astra`, només lectura: 11 troballes corregides — una sola aplicació alhora (`applying`) i cada edició mou la versió de la llista (aplicar el que s'havia revisat abans és `change_set_stale`); candidats i resultats llegits de nou com la persona (només l'id del que s'ha creat); un nom sense coincidència mai és el registre de la pàgina; Codex no reprèn les transcripcions com a peticions; persones només amb nom únic, i si no, `assignee_unknown`; validació de visibilitat de tot el grup abans d'executar; cites que es normalitzen a res no compten; dates i persones fixades en treure el canvi; triar qualsevol client o projecte visible des de la llista; «perdut» amb motiu. Proves a `tests/assistant-transcripts.test.ts` (*judge pass 1*) | 565/566 (la fallada, `calendar-busy`, depèn de la data; aliena) |
+| Revisió de neteja | `release-refactor-review`: un sol lloc per afegir missatges al fil (`appendMessage`), el directori de clients, projectes i persones llegit una vegada per vista, i un sol executor del CLI de Codex (`execCodex`) per al torn i per a l'extracció | sense canvi de comportament; proves en verd |
+| OR-6 docs | `product-spec.md`, `integrations.md`, `permissions.md`, `data-model.md` (migracions 0043–0044), `decisions.md`, `deployment.md` («Upgrading to v0.22.0»), AGENTS.md | — |
+| OR-5 Codex | `tests/assistant.test.ts › v0.22.0 OR-5` amb el CLI fals: `--output-schema`, cap servidor MCP ni eina, la mateixa llista. **Pendent:** prova amb el CLI real | en verd |
+| OR-4 interfície | Navegador (dev amb el model fals): enganxar una transcripció des de la fitxa d'Acme, llista agrupada amb etapa actual → proposada, desmarcar l'etapa i aplicar la resta per les rutes reals («Fet» ×2, «No aplicat» ×1). `e2e/assistant.spec.ts › a pasted transcript…`; axe a `assistant-change-set` i `assistant-transcript-form` | E2E_022 |
+| OR-3 revisar i aplicar | `tests/assistant-transcripts.test.ts › OR-3` (només els marcats, com la persona; el resum a la reunió i no la transcripció; grup tot o res; etapa moguda mentrestant; una altra persona 404; el token de torn no pot aplicar) | en verd |
+| OR-2 extreure | `tests/assistant-transcripts.test.ts › OR-2` (Structured Outputs estricte, text com a dades, cita al text, desmarcats per defecte, client ambigu a triar, mida màxima) | en verd |
+| OR-1 nucli i `searchTools` | `tests/assistant-coverage.test.ts` (40 frases típiques troben la seva eina; nucli de 32; mai rutes de persona, sessió, fitxers ni de l'assistent) i `tests/assistant.test.ts › one sentence, the whole meeting` (reunió amb proper pas, etapa i plantejat en un torn, ≤ 40 eines) | en verd |
+
 ## v0.21.0 — xat amb l'assistent (publicada 2026-11-30)
 
 | Tiquet | Prova | Resultat |

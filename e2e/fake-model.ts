@@ -43,7 +43,23 @@ createServer((req, res) => {
   req.on('end', () => {
     if (req.url === '/health') { res.writeHead(200).end('ok'); return }
     if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) { res.writeHead(404).end(); return }
-    const { messages } = JSON.parse(raw) as { messages: Msg[] }
+    const parsed = JSON.parse(raw) as { messages: Msg[], stream?: boolean, response_format?: unknown }
+    const { messages } = parsed
+    // A transcript (Structured Outputs, not streamed): one change per line that says something we know how to take.
+    if (parsed.stream === false) {
+      const last = messages[messages.length - 1]?.content ?? ''
+      const text = last.slice(last.indexOf('<<<') + 3, last.lastIndexOf('>>>'))
+      const lines = text.split('\n').map(l => l.replace(/^[^:]{1,30}:\s*/, '').trim()).filter(l => l.length > 10)
+      const base = { targetType: 'client', targetName: null, group: null, title: null, body: null, date: null, stage: null, amount: null, assignee: null }
+      const changes: Record<string, unknown>[] = []
+      for (const l of lines) {
+        if (/proposta/i.test(l)) changes.push({ ...base, kind: 'stage', quote: l, stage: 'proposal_sent' })
+        else if (/trucar/i.test(l)) changes.push({ ...base, kind: 'nextStep', quote: l, title: 'Trucar per tancar dates', date: '2027-01-15' })
+        else if (!changes.some(c => c.kind === 'meeting')) changes.push({ ...base, kind: 'meeting', quote: l, title: 'Reunió de seguiment', body: l })
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ changes }) }, finish_reason: 'stop' }], usage: { prompt_tokens: 800, completion_tokens: 120 } }))
+      return
+    }
     const step = decide(messages)
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`)

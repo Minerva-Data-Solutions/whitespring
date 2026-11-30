@@ -7,8 +7,8 @@ import type { Actor } from '../services/access/actor'
 import { PROMPTS, promptMessages } from './prompts'
 import { randomUUID } from 'node:crypto'
 import { inputSchemaFor, splitArgs, toolsFor, toRequest, type Tool } from './tools'
-import { holdDestructive, loadToolsetInThread, needsConfirm, proposeForPerson, WAITING, type RouteRunner } from '../services/assistant/hold'
-import { LOAD_TOOLSET, LOADABLE } from '../assistant/tools'
+import { holdDestructive, needsConfirm, proposeForPerson, searchToolsInThread, WAITING, type RouteRunner } from '../services/assistant/hold'
+import { SEARCH_TOOLS } from '../assistant/tools'
 import { z } from 'zod'
 
 export type LocalFetch = (path: string, init: { method: string, headers: Record<string, string>, body?: string }) => Promise<Response>
@@ -91,12 +91,15 @@ export function buildServer(ctx: McpContext) {
   // The in-app assistant through Codex loads more tool groups for its thread, like the tool loop (agent-chat 09).
   const assistant = ctx.actor.assistant
   if (assistant) {
-    server.registerTool(LOAD_TOOLSET, {
-      title: 'Load a group of Whitespring tools for this thread',
-      description: `Load a whole group of tools for the rest of this thread (at most 3); they are offered from the person's next message. Groups: ${LOADABLE.join(', ')}.`,
-      inputSchema: { name: z.string().max(40) } as never,
+    server.registerTool(SEARCH_TOOLS, {
+      title: 'Find more Whitespring tools for this thread',
+      description: 'Find tools you do not have yet by describing what you need in a few words (English works best). They are added to this thread and offered from the person\'s next message.',
+      inputSchema: { query: z.string().max(200) } as never,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, (async (args: { name?: string }) => { const r = await loadToolsetInThread(assistant.threadId, String(args?.name ?? '')); return { content: text(r), structuredContent: r } }) as never)
+    }, (async (args: { query?: string }) => {
+      const r = await searchToolsInThread(ctx.actor, assistant.threadId, String(args?.query ?? ''), new Set())
+      return { content: text(r.output), structuredContent: r.output as Record<string, unknown> }
+    }) as never)
   }
   // One prompt per curated tool, when the Assist tools are offered (agents-actius 04).
   if (ctx.toolsets.has('Assist')) {

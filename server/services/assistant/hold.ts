@@ -4,7 +4,8 @@
 import { eq } from 'drizzle-orm'
 import { getDb } from '../../database'
 import { assistantActions, assistantThreads } from '../../database/schema'
-import { LOADABLE, MAX_TOOLSETS } from '../../assistant/tools'
+import { mergeExtra, searchTools } from '../../assistant/tools'
+import type { Actor } from '../access/actor'
 import { routes, type Contract } from '../../contracts/routes'
 import { splitArgs, toRequest } from '../../mcp/tools'
 import { actionView } from './threads'
@@ -41,18 +42,19 @@ export async function proposeForPerson(at: Where, name: string, c: Contract, arg
   return { ok: true as const, proposalId, action: actionView(a!) }
 }
 
-/** Load a tool group for the rest of a thread (at most MAX_TOOLSETS), from Codex through /mcp. */
-export async function loadToolsetInThread(threadId: string, raw: string) {
-  const group = LOADABLE.find(t => t.toLowerCase() === raw.trim().toLowerCase())
-  if (!group) return { error: { code: 'unknown_toolset', allowed: LOADABLE } }
+/**
+ * searchTools for a thread (assistant-transcripts 06): find the tools that match, add them to the thread (newest last,
+ * at most MAX_EXTRA) and say what was added. `offered` are the names the model already has.
+ */
+export async function searchToolsInThread(actor: Actor, threadId: string, query: string, offered: Set<string>) {
   const db = getDb()
-  const [t] = await db.select({ toolsets: assistantThreads.toolsets }).from(assistantThreads).where(eq(assistantThreads.id, threadId))
-  if (!t) return { error: { code: 'not_found' } }
-  if (t.toolsets.includes(group)) return { loaded: t.toolsets, note: 'Already loaded.' }
-  if (t.toolsets.length >= MAX_TOOLSETS) return { error: { code: 'too_many_toolsets', loaded: t.toolsets } }
-  const loaded = [...t.toolsets, group]
-  await db.update(assistantThreads).set({ toolsets: loaded }).where(eq(assistantThreads.id, threadId))
-  return { loaded, note: 'The tools of this group are available from the person\'s next message.' }
+  const [t] = await db.select({ extra: assistantThreads.extraTools }).from(assistantThreads).where(eq(assistantThreads.id, threadId))
+  if (!t) return { extra: [] as string[], output: { error: { code: 'not_found' } } }
+  const found = searchTools(actor, query, offered)
+  if (!found.length) return { extra: t.extra, output: { added: [], note: 'No tool matches; try other words (English works best).' } }
+  const extra = mergeExtra(t.extra, found.map(f => f.name))
+  await db.update(assistantThreads).set({ extraTools: extra }).where(eq(assistantThreads.id, threadId))
+  return { extra, output: { added: found.map(f => ({ name: f.name, summary: f.contract.summary })) } }
 }
 
 export const WAITING = {

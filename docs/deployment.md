@@ -178,6 +178,13 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.22.0
+
+Nothing manual: `migrate` applies migrations 0043 and 0044 before `app` starts (a column for the tools a thread found,
+a column marking pasted transcripts, and two tables for the changes taken from them; no existing data changes). No new
+environment variable and no new dependency. Pasting a transcript uses the same provider as the assistant
+(`AI_*`, Structured Outputs) or, on a person's own ChatGPT, the Codex CLI with `--output-schema`.
+
 ## Upgrading to v0.21.0
 
 Nothing manual: `migrate` applies migrations 0041 and 0042 before `app` starts. It adds six tables (`assistant_*`) and three

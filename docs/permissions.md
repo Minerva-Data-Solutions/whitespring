@@ -321,6 +321,9 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
 - **Fils:** privats de la persona. Qualsevol altra, l'admin inclòs, rep 404; no surten a llistes, recomptes ni
   exportacions. Esborrar és real; l'auditoria només en guarda que s'ha esborrat.
 - **Configuració i ús:** només l'admin, amb sessió. L'ús mostra torns, tokens i cost per persona i mes, mai el text.
+- **Transcripcions (v0.22.0):** la transcripció només és al fil privat; la llista de canvis també. Els candidats per
+  triar un client o projecte només surten d'entre els que la persona veu. Aplicar és de la persona propietària amb la
+  seva sessió (cap token, cap assistent) i cada canvi passa per la seva ruta com ella (imports amb el permís financer).
 - **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
   xifrada i mai es mostra ni es comparteix.
 

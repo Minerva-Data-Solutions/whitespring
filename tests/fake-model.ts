@@ -11,8 +11,10 @@ export interface Scripted {
   delayMs?: number
   /** Send no usage chunk (some compatible providers do not). */
   noUsage?: boolean
+  /** For a non-streamed Structured Outputs call: the object the model answers with. */
+  json?: unknown
 }
-export interface SeenRequest { headers: IncomingMessage['headers'], body: { model: string, messages: { role: string, content: string | null, tool_calls?: unknown[], tool_call_id?: string }[], tools: { function: { name: string } }[], store?: boolean, stream: boolean } }
+export interface SeenRequest { headers: IncomingMessage['headers'], body: { response_format?: { type: string, json_schema: { strict: boolean } }, model: string, messages: { role: string, content: string | null, tool_calls?: unknown[], tool_call_id?: string }[], tools: { function: { name: string } }[], store?: boolean, stream: boolean } }
 
 export async function fakeModel(script: Scripted[]) {
   const requests: SeenRequest[] = []
@@ -27,6 +29,13 @@ export async function fakeModel(script: Scripted[]) {
       if (res.destroyed) return
       if (step.status && step.status >= 300) {
         res.writeHead(step.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'scripted failure' } }))
+        return
+      }
+      if (requests.at(-1)!.body.stream === false) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(step.json ?? { changes: [] }) }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: step.usage?.input ?? 300, completion_tokens: step.usage?.output ?? 80 },
+        }))
         return
       }
       res.writeHead(200, { 'content-type': 'text/event-stream' })

@@ -45,9 +45,16 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   ni apps, i amb un sol servidor MCP: el `/mcp` de la mateixa instal·lació amb el token de torn. La credencial només
   existeix en clar dins d'un `CODEX_HOME` privat que s'esborra en acabar. Avís: OpenAI diu que l'autenticació de
   l'app-server no s'ha permès mai per a serveis comercials o allotjats; cada persona fa servir només el seu compte.
-- **Eines:** un nucli de 26 operacions de cada dia (cercar, clients, projectes, pressupost, despeses, tasques,
-  temporitzador, temps, planificació, capacitat, propostes) i `loadToolset` per carregar grups sencers (màxim 3). Mai
-  rutes de sessió, de portal, de fitxers, `personOnly` ni les del mateix assistent.
+- **Eines (v0.22.0):** un nucli de 32 operacions de cada dia (cercar, avui, persones, àrees, clients i tot el CRM,
+  projectes, pressupost, despeses, tasques, temporitzador, temps, blocs, llista ràpida, propostes), les poques de la
+  pàgina oberta i `searchTools`: una cerca local (sense model) que afegeix al fil fins a 8 eines concretes per cerca
+  (màxim 10 al fil). Codex les cerca abans de cada torn amb el missatge. Mai rutes de sessió, de portal, de fitxers,
+  `personOnly` ni les del mateix assistent. (A la v0.21.0 hi havia `loadToolset` per grups sencers.)
+- **Transcripcions (v0.22.0):** `POST /assistant/threads/{id}/transcripts` (fins a 60.000 caràcters). Una sola crida
+  al model amb Structured Outputs (esquema tancat de 7 tipus de canvi, sense eines; a Codex, `--output-schema` sense
+  MCP); cada canvi porta la frase literal, que el servidor comprova al text. Clients, projectes i persones es resolen
+  entre el que la persona veu; si n'hi ha 0 o més d'un, ho tria ella. `POST /assistant/change-sets/{id}/apply` (només
+  sessió) aplica els marcats per les seves rutes, en ordre; els grups, tots o cap.
 - **Confirmacions:** les rutes amb `approval` (imports, el que veu el client) es converteixen en una proposta de la
   persona, enllaçada al fil; les marcades `confirm: 'destructive'` (arxivar, cancel·lar, esborrar, treure) queden
   pendents. La persona les confirma al fil amb la seva sessió; el model no es pot confirmar a si mateix.
@@ -58,7 +65,8 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   sistema.
 - **Errors:** `assistant_disabled`, `assistant_unavailable`, `assistant_notice_required`, `assistant_limit` (429), `assistant_busy`,
   `assistant_provider_error`, `assistant_timeout`, `assistant_tool_limit`, `assistant_codex_reauth`,
-  `assistant_codex_quota`, `action_expired`.
+  `assistant_codex_quota`, `action_expired`; v0.22.0: `transcript_too_long`, `change_set_stale`, `target_required`,
+  `group_incomplete`.
 - **Rutes:** `/api/v1/assistant` (estat i avís), `/assistant/threads` (fils i missatges; amb
   `Accept: text/event-stream` en directe), `/assistant/actions/{id}/confirm|reject` (només sessió),
   `/assistant/settings` i `/assistant/usage` (admin, només sessió), `/exports/assistant-usage.csv`,
