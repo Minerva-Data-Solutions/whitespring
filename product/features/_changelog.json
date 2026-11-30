@@ -15,6 +15,14 @@
       "agent-chat"
     ]
   },
+  "v0.20.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Plantilles de projecte",
+    "features": [
+      "project-templates"
+    ]
+  },
   "v0.19.0": {
     "status": "released",
     "date": "2026-11-24",
