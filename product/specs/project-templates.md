@@ -28,6 +28,11 @@ Decisions de spec, INICIALS:
   crea el projecte sense regles (avís `automations_need_person`). Avisos: `no_schedule`, `no_start_date`,
   `moved_to_workday`, `amounts_not_copied`, `hour_bank_without_fee`, `role_unassigned`, `automations_need_person`,
   `automation_omitted`, `automation_action_omitted`.
+- **Guanyar un plantejat amb plantilla** (OR-4, INICIAL): del plantejat surten el nom, el client, la moneda, la
+  descripció (si en té; si no, la de la plantilla) i el pressupost; les hores i l'import estimats del plantejat manen, i
+  el que el plantejat no diu (sense hores o sense import) surt de la plantilla. El projecte neix en esborrany, com sempre
+  que es guanya. La resposta continua sent el plantejat (sense avisos): la vista prèvia es demana a
+  `instantiate` amb `preview: true`. Amb imports al plantejat o a la plantilla, un agent ho proposa.
 - **Estructura:** fites (`key`, títol, dia relatiu, ordre) i tasques (`key`, `parentKey`, `milestoneKey`, títol,
   descripció Markdown, prioritat, estimació en minuts, dia relatiu de venciment, rol, ordre). Màxim 200 tasques i 50
   fites per plantilla; subtasques d'un sol nivell, com als projectes.
@@ -84,7 +89,7 @@ Decisions de spec, INICIALS:
   amb `preview: true` la vista prèvia (fites i tasques amb dates i responsables, automatitzacions) sense escriure res.
   `approval: 'finance'` quan porta imports o la plantilla en té (mai per a la vista prèvia). INICIAL (OR-3): el camp es
   diu `preview` i no `dryRun` perquè `dryRun` ja és el paràmetre genèric de l'MCP (validar sense executar).
-- `POST /api/v1/planned-projects/{id}/win` accepta `template?: { id, startDate?, roles? }`.
+- `POST /api/v1/planned-projects/{id}/win` accepta `template?: { id, startDate?, roles? }` (OR-4).
 - Errors nous: `template_not_found` (no visible), `template_archived`, `template_too_large`, `role_unknown`.
 
 ## Schema

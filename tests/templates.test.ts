@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { needsApproval } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { auditEvents, automationRules, budgetRevisions, hourBankTerms, internalMemberships, milestones, projectHourlyRates, projects, projectTemplates, tasks, workAreas } from '../server/database/schema'
+import { auditEvents, automationRules, budgetRevisions, clientAccounts, plannedProjects, hourBankTerms, internalMemberships, milestones, projectHourlyRates, projects, projectTemplates, tasks, workAreas } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { createRule } from '../server/services/automations/rules'
@@ -17,6 +17,8 @@ import { addHoliday, setSchedule } from '../server/services/capacity/availabilit
 import { createAgent } from '../server/services/agents'
 import { isOutward } from '../server/contracts/authorize'
 import { archiveTemplate, createTemplate, getTemplate, listTemplates, setTemplateShared, updateTemplate, type TemplateInput } from '../server/services/templates/templates'
+import { saveClient } from '../server/services/clients'
+import { createPlanned, winPlanned } from '../server/services/pipeline/planned-projects'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -292,5 +294,86 @@ describe('OR-3 create a project from a template', () => {
     const out = await instantiateTemplate(agent, plain.id, { name: 'Del bot', areaId: area.id, ownerId: mia.userId })
     expect(out.warnings).toContainEqual({ code: 'automations_need_person' })
     expect(await getDb().select().from(automationRules).where(eq(automationRules.projectId, out.project!.id))).toEqual([])
+  })
+})
+
+describe('OR-4 win a planned project with a template', () => {
+  async function setup() {
+    const { admin, mia, bo } = await team()
+    const laia = await makeUser('member', 'Laia')
+    const area = await createArea(admin, { name: 'Studio', visibility: 'members' })
+    for (const u of [mia, bo, laia]) await setAreaMember(admin, area.id, u.userId, true)
+    await setSchedule(admin, { validFrom: '2026-01-01', minutes: [480, 480, 480, 480, 480, 0, 0] })
+    const tpl = await createTemplate(mia, { ...WEB, currency: 'EUR', agreedAmount: '4500.00', hourlyAmount: '60.00' })
+    await setTemplateShared(mia, tpl.id, true)
+    const beta = await saveClient(mia, { name: 'Beta', locale: 'ca', status: 'active' })
+    return { admin, mia, bo, laia, area, tpl, beta }
+  }
+  const tasksOf = (projectId: string) => getDb().select().from(tasks).where(eq(tasks.projectId, projectId)).orderBy(asc(tasks.title))
+  const rateOf = async (projectId: string) => (await getDb().select().from(projectHourlyRates).where(eq(projectHourlyRates.projectId, projectId)))[0]?.hourlyAmount ?? null
+
+  it('«Botiga Beta»: the planned budget, the template\'s structure, the client active', async () => {
+    const { mia, laia, area, tpl, beta } = await setup()
+    const pp = await createPlanned(mia, beta.id, { name: 'Botiga Beta', description: 'Botiga en línia', estimatedAmount: '3000.00', estimatedMinutes: 1800 })
+    const won = await winPlanned(mia, pp.id, { version: pp.version, areaId: area.id, template: { id: tpl.id, startDate: '2027-02-01', roles: { Disseny: laia.userId } } })
+    expect(won).toMatchObject({ status: 'won', projectId: expect.any(String) })
+    const [p] = await getDb().select().from(projects).where(eq(projects.id, won.projectId!))
+    expect(p).toMatchObject({ name: 'Botiga Beta', clientId: beta.id, status: 'draft', currency: 'EUR', templateId: tpl.id, contractType: 'fixed_price', description: 'Botiga en línia', startDate: '2027-02-01' })
+    const [rev] = await getDb().select().from(budgetRevisions).where(eq(budgetRevisions.projectId, p!.id))
+    expect(rev).toMatchObject({ agreedAmount: '3000.00', budgetMinutes: 1800 })
+    expect(await rateOf(p!.id)).toBe('60.00')
+    const ts = await tasksOf(p!.id)
+    expect(ts.map(t => [t.title, t.dueDate, t.assigneeId])).toEqual([
+      ['Maquetació', '2027-03-08', null], ['Revisió amb el client', '2027-02-11', laia.userId], ['Wireframes', '2027-02-08', laia.userId],
+    ])
+    expect(await getDb().select().from(milestones).where(eq(milestones.projectId, p!.id))).toHaveLength(2)
+    const rules = await getDb().select().from(automationRules).where(eq(automationRules.projectId, p!.id))
+    expect(rules.map(r => r.status)).toEqual(['disabled'])
+    const [c] = await getDb().select().from(clientAccounts).where(eq(clientAccounts.id, beta.id))
+    expect(c!.stage).toBe('active')
+    // Repeating it returns the same project.
+    const again = await winPlanned(mia, pp.id, { version: pp.version, areaId: area.id, template: { id: tpl.id } })
+    expect(again.projectId).toBe(p!.id)
+    expect(await getDb().select().from(projects)).toHaveLength(1)
+  })
+
+  it('what the planned project does not say comes from the template; another currency brings no prices', async () => {
+    const { mia, area, tpl, beta } = await setup()
+    const bare = await createPlanned(mia, beta.id, { name: 'Sense estimació' })
+    const w1 = await winPlanned(mia, bare.id, { version: bare.version, areaId: area.id, template: { id: tpl.id } })
+    const [r1] = await getDb().select().from(budgetRevisions).where(eq(budgetRevisions.projectId, w1.projectId!))
+    expect(r1).toMatchObject({ agreedAmount: '4500.00', budgetMinutes: 2400 })
+    const [p1] = await getDb().select().from(projects).where(eq(projects.id, w1.projectId!))
+    expect(p1!.description).toBe(WEB.description)
+    const usd = await createPlanned(mia, beta.id, { name: 'En dòlars', currency: 'USD', estimatedMinutes: 900 })
+    const w2 = await winPlanned(mia, usd.id, { version: usd.version, areaId: area.id, template: { id: tpl.id } })
+    const [p2] = await getDb().select().from(projects).where(eq(projects.id, w2.projectId!))
+    expect(p2!.currency).toBe('USD')
+    const [r2] = await getDb().select().from(budgetRevisions).where(eq(budgetRevisions.projectId, p2!.id))
+    expect(r2).toMatchObject({ agreedAmount: null, budgetMinutes: 900 })
+    expect(await rateOf(p2!.id)).toBeNull()
+  })
+
+  it('without finance no amounts; a failure leaves the planned project open; agents propose it when the template has amounts', async () => {
+    const { mia, bo, area, tpl, beta } = await setup()
+    const pp = await createPlanned(mia, beta.id, { name: 'Botiga Beta', estimatedAmount: '3000.00' })
+    const byBo = await winPlanned(bo, pp.id, { version: pp.version, areaId: area.id, template: { id: tpl.id } })
+    const [rev] = await getDb().select().from(budgetRevisions).where(eq(budgetRevisions.projectId, byBo.projectId!))
+    expect(rev).toMatchObject({ agreedAmount: null, budgetMinutes: 2400 })
+    expect(await rateOf(byBo.projectId!)).toBeNull()
+
+    const other = await createPlanned(mia, beta.id, { name: 'Una altra' })
+    await expectFail(winPlanned(mia, other.id, { version: other.version, areaId: area.id, template: { id: tpl.id, roles: { Inexistent: null } } }), 400, 'role_unknown')
+    await archiveTemplate(mia, tpl.id, true)
+    await expectFail(winPlanned(mia, other.id, { version: other.version, areaId: area.id, template: { id: tpl.id } }), 409, 'template_archived')
+    const [still] = await getDb().select().from(plannedProjects).where(eq(plannedProjects.id, other.id))
+    expect(still).toMatchObject({ status: 'idea', projectId: null })
+    expect(await getDb().select().from(projects)).toHaveLength(1)
+
+    const plain = await createTemplate(mia, { name: 'Sense imports' })
+    expect(await isOutward(routes.winPlannedProject, { id: other.id }, { template: { id: tpl.id } })).toBe(true)
+    expect(await isOutward(routes.winPlannedProject, { id: pp.id }, {})).toBe(true)
+    expect(await isOutward(routes.winPlannedProject, { id: other.id }, { template: { id: plain.id } })).toBe(false)
+    expect(await isOutward(routes.winPlannedProject, { id: other.id }, {})).toBe(false)
   })
 })

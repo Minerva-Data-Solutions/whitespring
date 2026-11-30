@@ -3,6 +3,7 @@
 // neither returned nor accepted). Winning one creates the real project (draft, initial budget) and makes the client an
 // active client, in one audited transaction; repeating it never duplicates.
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
 import { clientAccounts, plannedProjects } from '../../database/schema'
 import type { Actor } from '../access/actor'
@@ -12,6 +13,8 @@ import { onceByKey } from '../idempotency'
 import { renderMarkdown } from '../markdown'
 import { emitEvent } from '../automations/events'
 import { insertProject } from '../projects'
+import { buildFromTemplate, InstantiateBody, plan } from '../templates/instantiate'
+import { WinTemplate } from '../templates/win-template'
 import { getSettings } from '../settings'
 import { emitStageChanged, type LostReason } from './board'
 import { localNow } from './next-steps'
@@ -158,9 +161,11 @@ export async function losePlanned(actor: Actor, id: string, input: { version: nu
 /**
  * Won: the real project (draft; client, name, description, currency; the chosen area and owner, by default the client's
  * sales owner) with the estimate as its initial budget — the amount only with the finance permission, else unknown —
- * and the client becomes an active client. One transaction; a repeat returns the same project.
+ * and the client becomes an active client. One transaction; a repeat returns the same project. With a template (OR-4) the
+ * project also gets the template's structure, contract and rules; the planned estimate (hours, and the amount with the
+ * finance permission) wins over the template's budget, and a template in another currency brings no prices.
  */
-export async function winPlanned(actor: Actor, id: string, input: { version: number, areaId: string, ownerId?: string | null }, key?: string) {
+export async function winPlanned(actor: Actor, id: string, input: { version: number, areaId: string, ownerId?: string | null, template?: z.input<typeof WinTemplate> | null }, key?: string) {
   requireInternal(actor)
   const db = getDb()
   const first = await getRow(db, id)
@@ -171,12 +176,26 @@ export async function winPlanned(actor: Actor, id: string, input: { version: num
     const c = await requireClient(tx, r.clientId)
     const ownerId = input.ownerId ?? c.salesOwnerId ?? (actor.kind === 'person' ? actor.userId : null)
     if (!ownerId) fail(400, 'validation_error', { issues: [{ path: 'ownerId', code: 'required' }] })
-    const project = await insertProject(tx, actor, {
-      areaId: input.areaId, clientId: r.clientId, name: r.name, description: r.description, descriptionFormat: 'plain', status: 'draft', ownerId: ownerId!, currency: r.currency,
-      agreedAmount: actor.canViewFinance ? r.estimatedAmount : null, budgetMinutes: r.estimatedMinutes,
-    })
+    const amount = actor.canViewFinance ? r.estimatedAmount : null
+    let project: { id: string }
+    if (input.template) {
+      const t = WinTemplate.parse(input.template)
+      const p = await plan(tx, actor, t.id, InstantiateBody.parse({ name: r.name, areaId: input.areaId, clientId: r.clientId, currency: r.currency, startDate: t.startDate, roles: t.roles }))
+      // The planned estimate wins; what it does not say comes from the template.
+      project = { id: await buildFromTemplate(tx, actor, p, {
+        areaId: input.areaId, clientId: r.clientId, name: r.name, status: 'draft', ownerId: ownerId!, startDate: t.startDate ?? null,
+        ...(r.description ? { description: r.description, descriptionFormat: 'plain' as const } : { description: p.t.description }),
+        ...(amount != null ? { agreedAmount: amount } : {}), ...(r.estimatedMinutes != null ? { budgetMinutes: r.estimatedMinutes } : {}),
+      }) }
+    }
+    else {
+      project = await insertProject(tx, actor, {
+        areaId: input.areaId, clientId: r.clientId, name: r.name, description: r.description, descriptionFormat: 'plain', status: 'draft', ownerId: ownerId!, currency: r.currency,
+        agreedAmount: amount, budgetMinutes: r.estimatedMinutes,
+      })
+    }
     await update(tx, id, input.version, { status: 'won', projectId: project.id })
-    await audit(tx, actor, 'planned_project.status', 'planned_project', id, { from: r.status, to: 'won', projectId: project.id })
+    await audit(tx, actor, 'planned_project.status', 'planned_project', id, { from: r.status, to: 'won', projectId: project.id, ...(input.template ? { templateId: input.template.id } : {}) })
     await emitStatus(tx, actor, r, 'won')
     if (c.stage !== 'active') {
       await tx.update(clientAccounts).set({ stage: 'active', stageChangedAt: new Date(), lostReason: null, lostNote: null, version: sql`${clientAccounts.version} + 1`, updatedAt: new Date() })

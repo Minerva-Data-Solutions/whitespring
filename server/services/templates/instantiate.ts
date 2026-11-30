@@ -16,7 +16,7 @@ import { validateRule } from '../automations/rules'
 import type { ActionT, ConditionT, RuleInputT } from '../automations/schemas'
 import { fail } from '../errors'
 import { onceByKey } from '../idempotency'
-import { civilDate, getProject, insertProject } from '../projects'
+import { civilDate, getProject, insertProject, type ProjectInput } from '../projects'
 import { getSettings } from '../settings'
 import { ROLE_REF, visibleTemplate } from './templates'
 import { workdays } from './workdays'
@@ -86,7 +86,7 @@ function resolveRule(rule: StoredRule, personOf: (role: string) => string | null
   return { ...rule, conditions, actions }
 }
 
-interface Plan {
+export interface Plan {
   t: TemplateRow
   currency: string
   amounts: { agreedAmount: string | null, hourlyAmount: string | null, hourBankFee: string | null }
@@ -96,7 +96,7 @@ interface Plan {
   warnings: Warning[]
 }
 
-async function plan(db: DbOrTx, actor: Actor, templateId: string, input: z.output<typeof InstantiateBody>): Promise<Plan> {
+export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: z.output<typeof InstantiateBody>): Promise<Plan> {
   const t = await visibleTemplate(actor, templateId, db)
   if (t.archivedAt) fail(409, 'template_archived')
   const [ms, ts, autos, settings] = await Promise.all([
@@ -187,49 +187,60 @@ export async function instantiateTemplate(actor: Actor, templateId: string, raw:
 
   const created = await onceByKey(actor.userId, key, 'project_templates.instantiate', async (tx) => {
     const p = await plan(tx, actor, templateId, input)
-    const settings = await getSettings()
-    const project = await insertProject(tx, actor, {
+    const projectId = await buildFromTemplate(tx, actor, p, {
       areaId: input.areaId, clientId: input.clientId ?? null, ownerId: input.ownerId ?? undefined, name: input.name,
-      description: p.t.description, startDate: input.startDate ?? null, currency: p.currency,
-      contractType: p.t.contractType, billingIncrementMinutes: p.t.billingIncrementMinutes,
-      agreedAmount: p.amounts.agreedAmount, budgetMinutes: p.t.budgetMinutes,
+      description: p.t.description, startDate: input.startDate ?? null,
     })
-    await tx.update(projects).set({ templateId: p.t.id }).where(eq(projects.id, project.id))
-    const from = input.startDate ?? civilDate(settings.timezone)
-    if (p.amounts.hourlyAmount != null) {
-      await tx.insert(projectHourlyRates).values({ projectId: project.id, hourlyAmount: p.amounts.hourlyAmount, validFrom: from, createdBy: actor.userId })
-    }
-    if (p.t.contractType === 'hour_bank' && p.t.hourBankMinutes != null && p.amounts.hourBankFee != null) {
-      await tx.insert(hourBankTerms).values({ projectId: project.id, validFrom: from.slice(0, 7), includedMinutes: p.t.hourBankMinutes, monthlyFee: p.amounts.hourBankFee, reason: 'template', createdBy: actor.userId })
-    }
-
-    const mIds = new Map<string, string>()
-    for (const [i, m] of p.milestones.entries()) {
-      const [row] = await tx.insert(milestones).values({ projectId: project.id, title: m.title, dueDate: m.dueDate, position: i }).returning({ id: milestones.id })
-      mIds.set(m.key, row!.id)
-    }
-    const tIds = new Map<string, string>()
-    // Parents before their subtasks (one level).
-    for (const x of [...p.tasks.filter(x => !x.parentKey), ...p.tasks.filter(x => x.parentKey)]) {
-      const [row] = await tx.insert(tasks).values({
-        projectId: project.id, title: x.title, description: x.description, priority: x.priority, estimateMinutes: x.estimateMinutes, dueDate: x.dueDate,
-        assigneeId: x.assigneeId, milestoneId: x.milestoneKey ? mIds.get(x.milestoneKey) ?? null : null, parentId: x.parentKey ? tIds.get(x.parentKey) ?? null : null,
-      }).returning()
-      tIds.set(x.key, row!.id)
-      await emitEvent(tx, actor, 'task.created', project.id, taskEventData(row!))
-    }
-
-    // The template's rules, paused, as the creator's (checked against the catalogue like any rule).
-    for (const r of p.rules) {
-      await validateRule(tx, r.rule, 'project', project.id, actor)
-      const [rule] = await tx.insert(automationRules).values({
-        name: r.name, description: r.rule.description ?? null, scope: 'project', projectId: project.id, createdBy: actor.userId, status: 'disabled',
-        trigger: r.rule.trigger, conditions: r.rule.conditions, actions: r.rule.actions as AutomationAction[],
-      }).returning({ id: automationRules.id })
-      await audit(tx, actor, 'automation.create', 'automation_rule', rule!.id, { name: r.name, scope: 'project', projectId: project.id, trigger: r.rule.trigger.type, fromTemplate: p.t.id })
-    }
-    await audit(tx, actor, 'template.use', 'project_template', p.t.id, { projectId: project.id, tasks: p.tasks.length, milestones: p.milestones.length, automations: p.rules.length })
-    return { projectId: project.id, warnings: p.warnings }
+    return { projectId, warnings: p.warnings }
   })
   return { project: await getProject(actor, created.projectId), preview: null, warnings: created.warnings }
+}
+
+/**
+ * Inside the caller's transaction: the project (its fields from `fields`, the rest from the plan), its hourly rate and
+ * hour-bank terms, milestones, tasks and the template's rules (paused). Also used when winning a planned project (OR-4).
+ */
+export async function buildFromTemplate(tx: DbOrTx, actor: Actor, p: Plan, fields: Pick<ProjectInput, 'areaId' | 'clientId' | 'ownerId' | 'name' | 'description' | 'descriptionFormat' | 'status' | 'startDate'> & { agreedAmount?: string | null, budgetMinutes?: number | null }) {
+  const settings = await getSettings()
+  const project = await insertProject(tx, actor, {
+    ...fields, currency: p.currency, contractType: p.t.contractType, billingIncrementMinutes: p.t.billingIncrementMinutes,
+    agreedAmount: fields.agreedAmount !== undefined ? fields.agreedAmount : p.amounts.agreedAmount,
+    budgetMinutes: fields.budgetMinutes !== undefined ? fields.budgetMinutes : p.t.budgetMinutes,
+  })
+  await tx.update(projects).set({ templateId: p.t.id }).where(eq(projects.id, project.id))
+  const from = fields.startDate ?? civilDate(settings.timezone)
+  if (p.amounts.hourlyAmount != null) {
+    await tx.insert(projectHourlyRates).values({ projectId: project.id, hourlyAmount: p.amounts.hourlyAmount, validFrom: from, createdBy: actor.userId })
+  }
+  if (p.t.contractType === 'hour_bank' && p.t.hourBankMinutes != null && p.amounts.hourBankFee != null) {
+    await tx.insert(hourBankTerms).values({ projectId: project.id, validFrom: from.slice(0, 7), includedMinutes: p.t.hourBankMinutes, monthlyFee: p.amounts.hourBankFee, reason: 'template', createdBy: actor.userId })
+  }
+
+  const mIds = new Map<string, string>()
+  for (const [i, m] of p.milestones.entries()) {
+    const [row] = await tx.insert(milestones).values({ projectId: project.id, title: m.title, dueDate: m.dueDate, position: i }).returning({ id: milestones.id })
+    mIds.set(m.key, row!.id)
+  }
+  const tIds = new Map<string, string>()
+  // Parents before their subtasks (one level).
+  for (const x of [...p.tasks.filter(x => !x.parentKey), ...p.tasks.filter(x => x.parentKey)]) {
+    const [row] = await tx.insert(tasks).values({
+      projectId: project.id, title: x.title, description: x.description, priority: x.priority, estimateMinutes: x.estimateMinutes, dueDate: x.dueDate,
+      assigneeId: x.assigneeId, milestoneId: x.milestoneKey ? mIds.get(x.milestoneKey) ?? null : null, parentId: x.parentKey ? tIds.get(x.parentKey) ?? null : null,
+    }).returning()
+    tIds.set(x.key, row!.id)
+    await emitEvent(tx, actor, 'task.created', project.id, taskEventData(row!))
+  }
+
+  // The template's rules, paused, as the creator's (checked against the catalogue like any rule).
+  for (const r of p.rules) {
+    await validateRule(tx, r.rule, 'project', project.id, actor)
+    const [rule] = await tx.insert(automationRules).values({
+      name: r.name, description: r.rule.description ?? null, scope: 'project', projectId: project.id, createdBy: actor.userId, status: 'disabled',
+      trigger: r.rule.trigger, conditions: r.rule.conditions, actions: r.rule.actions as AutomationAction[],
+    }).returning({ id: automationRules.id })
+    await audit(tx, actor, 'automation.create', 'automation_rule', rule!.id, { name: r.name, scope: 'project', projectId: project.id, trigger: r.rule.trigger.type, fromTemplate: p.t.id })
+  }
+  await audit(tx, actor, 'template.use', 'project_template', p.t.id, { projectId: project.id, tasks: p.tasks.length, milestones: p.milestones.length, automations: p.rules.length })
+  return project.id
 }
