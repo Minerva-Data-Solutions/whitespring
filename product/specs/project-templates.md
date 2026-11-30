@@ -2,7 +2,7 @@
 
 ## Version & scope
 
-**v0.20.0** · brief [features/project-templates.md](../features/project-templates.md) · mapa
+**v0.23.0** · brief [features/project-templates.md](../features/project-templates.md) · mapa
 [project-templates](../plans/project-templates/map.md).
 
 **Dins:** R1–R7 del brief. **Fora** (mapa): marketplace o plantilles entre instal·lacions; plantilles de client, de

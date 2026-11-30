@@ -184,7 +184,7 @@ Decisions: [dades i privacitat](../product/plans/calendari-real/decisions/02-dad
 - **Exportació personal:** `GET /exports/quick-list.json|csv` dona només la llista, les sèries i els objectius personals de qui la demana (persones; els agents, 403). L'exportació de dades de l'admin no en porta res.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
-## Plantilles de projecte (v0.20.0)
+## Plantilles de projecte (v0.23.0)
 
 Decisions: [gestió i permisos](../product/plans/project-templates/decisions/04-gestio-i-permisos.md).
 

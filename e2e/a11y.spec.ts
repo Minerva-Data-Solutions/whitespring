@@ -212,7 +212,7 @@ const VIEWS: View[] = [
     await dlg.getByText('Una fila no hi cap: revisa-la.').waitFor()
   } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
-  // v0.20.0 project templates: the tab, a template's page (editable and read-only), the save dialog, and the picker with
+  // v0.23.0 project templates: the tab, a template's page (editable and read-only), the save dialog, and the picker with
   // its preview in the new-project form and the win form.
   { name: 'templates', role: 'admin', path: '/projects?tab=templates' },
   { name: 'template-new', role: 'admin', path: '/projects?tab=templates', open: 'Nova plantilla' },

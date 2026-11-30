@@ -60,7 +60,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0045). La font és el codi: `ser
 | `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
 | `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
 
-### Plantilles de projecte (`templates.ts`, v0.20.0, migració 0045)
+### Plantilles de projecte (`templates.ts`, v0.23.0, migració 0045)
 
 | Taula | Què guarda | Regles |
 |---|---|---|

@@ -498,7 +498,7 @@ beforeAll(async () => {
   setCalendarProviders({ google: { authUrl: () => 'https://accounts.example/auth', exchangeCode: async () => ({ refreshToken: 'r', accessToken: 'a', expiresIn: 1 }), refresh: async () => ({ accessToken: 'a', expiresIn: 1 }), createCalendar: async () => 'c', calendarExists: async () => true, revoke: async () => undefined } })
   r('startGoogleCalendar', await startGoogle(admin))
   setCalendarProviders({ caldav: null, google: null })
-  // ---- project templates (v0.20.0)
+  // ---- project templates (v0.23.0)
   const tpl = r('createProjectTemplate', await createProjectTemplate(admin, { name: 'Web', roles: ['Disseny'], agreedAmount: '1000.00', milestones: [{ key: 'm', title: 'Fita', offsetDays: 7 }], tasks: [{ key: 't', title: 'Tasca', milestoneKey: 'm', role: 'Disseny', dueOffsetDays: 3 }], automations: [{ name: 'Avís', rule: { trigger: { type: 'task.created', params: {} }, conditions: [], actions: [{ kind: 'notify', roles: ['project_owner'], text: 'Nova' }] } as never }] })) as { id: string, version: number }
   const tpl2 = r('updateProjectTemplate', await updateProjectTemplate(admin, tpl.id, { name: 'Web 2', version: tpl.version })) as { version: number }
   r('shareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, true))

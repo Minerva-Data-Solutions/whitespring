@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.23.0 | 2026-11-30 | Plantilles de projecte: desar un projecte com a plantilla, compartir-la i començar-ne de nous (també en guanyar un plantejat) amb data d'inici, persona per rol i vista prèvia |
 | v0.22.0 | 2026-11-30 | L'assistent ho fa tot amb una frase i, d'una transcripció de reunió enganxada, en treu els canvis per revisar i aplicar |
 | v0.21.0 | 2026-11-30 | Xat amb l'assistent: demanar coses en una frase des de qualsevol pàgina i que l'assistent les faci com la persona, amb confirmació al fil per a imports, client i accions destructives; opcional (proveïdor compatible amb OpenAI o el ChatGPT de cada persona) |
 
@@ -35,9 +36,8 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-En curs: **v0.20.0, plantilles de projecte** ([spec](../product/specs/project-templates.md)): construïda (OR-1–OR-7),
-falta la suite e2e sencera i publicar-la. Següent petició del propietari, sense pathfinder encara: salut dels
-projectes ([product/backlog.md](../product/backlog.md)).
+Cap versió en curs. Següent petició del propietari, sense pathfinder encara: salut dels projectes
+([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari
 

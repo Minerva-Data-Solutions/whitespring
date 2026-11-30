@@ -284,7 +284,7 @@ await getDb().insert(assistantChangeItems).values([
 ])
 await getDb().insert(assistantActions).values({ threadId: assistantThread.id, messageId: toolMsg!.id, toolCallId: 'call_seed', operation: 'deleteBlock', args: { id: web.id, note: 'Bloc de proves' }, kind: 'destructive', expiresAt: new Date(Date.now() + 7 * 86_400_000) })
 
-// v0.20.0 project templates: a shared one with roles, a milestone, tasks (one a subtask) and a paused rule.
+// v0.23.0 project templates: a shared one with roles, a milestone, tasks (one a subtask) and a paused rule.
 const { createTemplate, setTemplateShared } = await import('../server/services/templates/templates')
 const webTemplate = await createTemplate(adm, {
   name: 'Web corporativa', description: 'Disseny i desenvolupament d\'un web.', currency: 'EUR', contractType: 'fixed_price', budgetMinutes: 2400, agreedAmount: '4000.00',

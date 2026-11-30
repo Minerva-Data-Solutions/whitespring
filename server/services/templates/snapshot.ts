@@ -1,4 +1,4 @@
-// Save a project as a template (v0.20.0, project-templates OR-2): its structure as the person sees it — milestones,
+// Save a project as a template (v0.23.0, project-templates OR-2): its structure as the person sees it — milestones,
 // tasks and subtasks with days from the project's start, a role instead of each assignee —, and, if chosen, the
 // descriptions, the budget and contract (amounts only with the finance permission) and its project rules with people
 // turned into roles. Never members, client, time, blocks, comments, files, portal, follow-up, direct costs, CRM or goals.

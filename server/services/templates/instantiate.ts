@@ -1,4 +1,4 @@
-// Create a project from a template (v0.20.0, project-templates OR-3): the whole project in one transaction — milestones
+// Create a project from a template (v0.23.0, project-templates OR-3): the whole project in one transaction — milestones
 // and tasks with dates from the start day (a non-working day moves to the next working one), a person for each role,
 // the contract and (finance permission only) its amounts, and the template's rules, paused, created by whoever creates
 // the project. `preview` returns what would be created without writing anything. The project never follows the template.

@@ -1,4 +1,4 @@
-// Project templates (v0.20.0, project-templates 02 and 04): what a template holds, who sees and manages it. A template
+// Project templates (v0.23.0, project-templates 02 and 04): what a template holds, who sees and manages it. A template
 // is private to its creator until shared with the internal team; its creator or an admin edits, shares and archives it.
 // Amounts (agreed amount, hourly price, hour-bank fee) are read and written only with the finance permission: without
 // it they are neither shown nor saved, and editing keeps the stored ones. Templates are archived, never deleted.

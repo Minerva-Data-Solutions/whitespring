@@ -1,4 +1,4 @@
-// Project templates (v0.20.0, project-templates): the structure of a project to start new ones from — milestones,
+// Project templates (v0.23.0, project-templates): the structure of a project to start new ones from — milestones,
 // tasks and subtasks with relative days and roles instead of people, the contract and (finance permission only) its
 // amounts, and paused automations. Private to their creator until shared with the internal team; archived, never deleted.
 import { sql } from 'drizzle-orm'

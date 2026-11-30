@@ -1,4 +1,12 @@
 {
+  "v0.23.0": {
+    "status": "released",
+    "date": "2026-11-30",
+    "theme": "Plantilles de projecte",
+    "features": [
+      "project-templates"
+    ]
+  },
   "v0.22.0": {
     "status": "released",
     "date": "2026-11-30",
@@ -13,14 +21,6 @@
     "theme": "Xat amb l'assistent",
     "features": [
       "agent-chat"
-    ]
-  },
-  "v0.20.0": {
-    "status": "unreleased",
-    "date": null,
-    "theme": "Plantilles de projecte",
-    "features": [
-      "project-templates"
     ]
   },
   "v0.19.0": {

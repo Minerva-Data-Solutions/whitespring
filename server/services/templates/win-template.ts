@@ -1,4 +1,4 @@
-// The `template` option of winning a planned project (v0.20.0, project-templates OR-4). Only zod here: the contracts
+// The `template` option of winning a planned project (v0.23.0, project-templates OR-4). Only zod here: the contracts
 // import it, and the services behind winning import the contracts (through proposals), so it must not pull them in.
 import { z } from 'zod'
 

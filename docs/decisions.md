@@ -172,7 +172,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
-## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.20.0)
+## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.23.0)
 
 | Decisió | Estat | Resum |
 |---|---|---|

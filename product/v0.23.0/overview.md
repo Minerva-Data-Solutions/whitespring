@@ -1,4 +1,4 @@
-# v0.20.0 — Plantilles de projecte
+# v0.23.0 — Plantilles de projecte
 
 **Tema:** els projectes que es repeteixen es munten en un minut des d'una plantilla, amb l'estructura, les estimacions i
 el pressupost que ja funcionen; el mateix per API i agents.

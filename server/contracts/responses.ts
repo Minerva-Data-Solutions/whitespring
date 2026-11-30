@@ -695,7 +695,7 @@ export const CodexStatus = z.object({
   pending: n(z.object({ verificationUri: z.string(), userCode: z.string(), expiresAt: dt })).meta({ description: 'A device-code login waiting for me at OpenAI' }),
 }).meta({ id: 'CodexStatus' })
 
-// ---- project templates (v0.20.0)
+// ---- project templates (v0.23.0)
 const TemplateRuleView = z.object({ description: n(z.string()).optional(), trigger: AutomationTriggerSchema, conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })
 export const ProjectTemplate = z.object({
   id, name: z.string(), description: n(z.string()), createdBy: uid, createdByName: z.string(),

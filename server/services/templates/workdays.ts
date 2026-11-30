@@ -1,4 +1,4 @@
-// Working days for templates (v0.20.0, project-templates 02/03): a day is not a working day when the company's schedule
+// Working days for templates (v0.23.0, project-templates 02/03): a day is not a working day when the company's schedule
 // (`work_schedules` without a person) gives it no minutes, or it is a company holiday. Without any company schedule
 // every day counts as one (and the preview says so). A date the template puts on a non-working day moves to the next.
 import { and, gte, isNull, lte } from 'drizzle-orm'

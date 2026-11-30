@@ -8,7 +8,7 @@ en guanyar un projecte plantejat del pipeline; el mateix per API i agents.
 
 ## Notes
 
-- Versió: **v0.20.0** (CONFIRMAT pel propietari, 2026-11-24).
+- Versió: **v0.23.0** (CONFIRMAT pel propietari, 2026-11-30; planificada com a v0.20.0, es publica després de la v0.22.0).
 - Demanat pel propietari (`product/backlog.md`, punt 10, 2026-11-23): «desar un projecte com a plantilla (tasques,
   estimacions, fites amb dates relatives, pressupost) i crear-ne de nous des d'aquí o en guanyar un plantejat del
   pipeline».
@@ -27,7 +27,7 @@ en guanyar un projecte plantejat del pipeline; el mateix per API i agents.
   sense decisió); imports només amb permís financer i, per als agents, via proposta; desconegut ≠ zero; tot per API i
   agents.
 - Forge: tiquets locals (Gitea/GitHub TBD). Pla, no fer.
-- Contracte (fase B, 2026-11-30): [brief](../../features/project-templates.md) · [spec](../../specs/project-templates.md) · [v0.20.0](../../v0.20.0/overview.md).
+- Contracte (fase B, 2026-11-30): [brief](../../features/project-templates.md) · [spec](../../specs/project-templates.md) · [v0.23.0](../../v0.23.0/overview.md).
 
 ## Decisions so far
 

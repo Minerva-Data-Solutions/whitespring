@@ -1,4 +1,4 @@
-// v0.20.0 project-templates OR-1: templates private until shared, managed by their creator or an admin, amounts only
+// v0.23.0 project-templates OR-1: templates private until shared, managed by their creator or an admin, amounts only
 // with the finance permission (product/specs/project-templates.md, behaviors 1–2).
 import { and, asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'

@@ -42,7 +42,7 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   - Spec: [project-area](../product/specs/project-area.md).
 - Specs: [nucli-intern](../product/specs/nucli-intern.md), [us-diari](../product/specs/us-diari.md).
 
-### Plantilles de projecte (v0.20.0)
+### Plantilles de projecte (v0.23.0)
 - Projectes → **Plantilles**: estructures per començar projectes semblants. Una plantilla guarda fites i tasques (amb
   subtasques), amb els dies comptats des de l'inici, **rols** en lloc de persones («Disseny»), el contracte i el
   pressupost (imports només amb permís financer) i les automatitzacions del projecte, que es creen en pausa.

@@ -2,8 +2,8 @@
 
 ## Version
 
-**v0.20.0** (CONFIRMAT pel propietari, 2026-11-24). El número es va reservar abans de l'assistent; es construeix després
-de la v0.22.0 (2026-11-30) i manté el número planificat.
+**v0.23.0** (CONFIRMAT pel propietari, 2026-11-30). Es va planificar com a v0.20.0 abans de l'assistent; es construeix
+després de la v0.22.0 i el propietari la publica com a v0.23.0 perquè els números segueixin l'ordre de publicació.
 
 ## Plan
 

@@ -2,12 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.20.0 — plantilles de projecte (no publicada)
+## v0.23.0 — plantilles de projecte (publicada 2026-11-30)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
-| OR-7 docs | `product-spec.md`, `permissions.md`, `data-model.md` (migració 0045), `decisions.md`, `deployment.md` («Upgrading to v0.20.0») | — |
-| OR-6 accessibilitat | `e2e/a11y.spec.ts`: 8 vistes noves (pestanya Plantilles, nova plantilla, fitxa editable i de només lectura, deixar de compartir, «Desa com a plantilla», selector amb vista prèvia al nou projecte i en guanyar) × escriptori/375 px × clar/fosc; `e2e/templates.spec.ts` (desar i crear amb teclat, focus visible, Esc torna al botó) a escriptori i 375 px | 39/39, 0 violacions. Suite e2e sencera: **pendent** (al final de la versió) |
+| OR-7 docs | `product-spec.md`, `permissions.md`, `data-model.md` (migració 0045), `decisions.md`, `deployment.md` («Upgrading to v0.23.0») | — |
+| OR-6 accessibilitat | `e2e/a11y.spec.ts`: 8 vistes noves (pestanya Plantilles, nova plantilla, fitxa editable i de només lectura, deixar de compartir, «Desa com a plantilla», selector amb vista prèvia al nou projecte i en guanyar) × escriptori/375 px × clar/fosc; `e2e/templates.spec.ts` (desar i crear amb teclat, focus visible, Esc torna al botó) a escriptori i 375 px | 39/39, 0 violacions. Suite e2e sencera (`bun run test:e2e`, 2026-11-30): 667 correctes, 5 omeses |
 | OR-5 interfície | Navegador (dev, dades fictícies): desar «Web Acme» com a plantilla amb rols, reanomenar un rol i afegir una tasca, compartir; crear «Web Gamma» (inici dv. 5/2/2027: +2 dies → dl. 8, amb la Mia); guanyar «Botiga en línia» amb la plantilla (esborrany, 11 tasques, 6.500 € i 60 h del plantejat); 375 px sense desbordament | en verd |
 | OR-4 guanyar amb plantilla | `tests/templates.test.ts › OR-4` (pressupost del plantejat i estructura de la plantilla, client actiu, repetir no duplica; el que el plantejat no diu surt de la plantilla; una altra moneda sense preus; sense permís financer sense imports; una plantilla arxivada o un rol desconegut deixen el plantejat obert; proposta d'agent si la plantilla té imports) | en verd |
 | OR-3 crear des d'una plantilla | `tests/templates.test.ts › OR-3` (dies laborables i festius, persones per rol, regles en pausa, `template_id`; vista prèvia sense escriure; imports per permís, moneda i cos; preu per hora i bossa; atomicitat, idempotència i refusos; agent: proposta i sense regles) | en verd |
