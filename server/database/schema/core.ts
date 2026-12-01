@@ -6,6 +6,7 @@ import { user } from './auth'
 import { clientAccounts } from './work'
 import { files } from './portal'
 import { assistantThreads } from './assistant'
+import { taxExemptions, taxRates } from './accounting'
 import { stamps, ts } from './columns'
 
 
@@ -55,6 +56,10 @@ export const legalEntities = pgTable('legal_entities', {
   defaultNotes: text('default_notes'),
   /** Days to pay when the client has none of its own. */
   defaultDueDays: integer('default_due_days').notNull().default(30),
+  // Tax proposal (OR-2): a line for a client of the company's country gets this rate; a client of another country gets
+  // «no tax» with this exemption reason. Both belong to this company (checked by the service). Null = nothing proposed.
+  defaultTaxRateId: uuid('default_tax_rate_id').references((): AnyPgColumn => taxRates.id),
+  foreignExemptionId: uuid('foreign_exemption_id').references((): AnyPgColumn => taxExemptions.id),
   ...stamps(),
 }, t => [
   check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),

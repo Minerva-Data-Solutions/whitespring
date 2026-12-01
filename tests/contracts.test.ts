@@ -83,6 +83,9 @@ import { dismissSummary, dueSummaries, getSummary } from '../server/services/goa
 import { completeItem, convertItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
 import { createBankAccount, listBankAccounts, setLogo as setLegalEntityLogo, updateBankAccount } from '../server/services/accounting/config'
 import { listAccountingClients } from '../server/services/accounting/clients'
+import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, updateTaxExemption, updateTaxRate } from '../server/services/accounting/taxes'
+import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
+import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -141,6 +144,18 @@ beforeAll(async () => {
   r('updateBankAccount', await updateBankAccount(admin, bank.id, { name: 'Principal EUR', version: bank.version }))
   r('listBankAccounts', await listBankAccounts(admin, ent.id))
   r('listAccountingClients', await listAccountingClients(admin, {}))
+  // Accounting OR-2: tax rates, «no tax» reasons, series and the catalogue.
+  const taxRate = r('createTaxRate', await createTaxRate(admin, ent.id, routes.createTaxRate.body.parse({ name: 'General', percent: '4.5', validFrom: '2026-01-01', isDefault: true }))) as { id: string, version: number }
+  r('updateTaxRate', await updateTaxRate(admin, taxRate.id, { name: 'IGI general', version: taxRate.version }))
+  r('listTaxRates', await listTaxRates(admin, ent.id, { on: '2026-06-01' }))
+  const exemption = r('createTaxExemption', await createTaxExemption(admin, ent.id, { code: 'export', label: 'Fora', legalText: 'No subjecta.', isForeignDefault: true })) as { id: string, version: number }
+  r('updateTaxExemption', await updateTaxExemption(admin, exemption.id, { label: 'Clients de fora', version: exemption.version }))
+  r('listTaxExemptions', await listTaxExemptions(admin, ent.id))
+  const series = r('listNumberSeries', await listNumberSeries(admin, ent.id)) as { id: string, pattern: string, version: number }[]
+  r('updateNumberSeries', await updateNumberSeries(admin, series[0]!.id, { pattern: series[0]!.pattern, nextNumber: 400, resetYearly: false, version: series[0]!.version }))
+  const item = r('createCatalogItem', await createCatalogItem(admin, routes.createCatalogItem.body.parse({ name: 'Hora', unit: 'hour', unitPrice: '65' }))) as { id: string, version: number }
+  r('updateCatalogItem', await updateCatalogItem(admin, item.id, { description: 'Consultoria', version: item.version }))
+  r('listCatalogItems', await listCatalogItems(admin, {}))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))

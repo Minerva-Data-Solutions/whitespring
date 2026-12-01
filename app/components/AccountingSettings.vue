@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Accounting → Configuració (accounting-invoicing OR-1): the issuing company's fiscal data and document template, its
-// logo and its bank accounts. Everyone with the accounting flag reads it; only an admin changes it (the API decides).
+// Accounting → Configuració (accounting-invoicing OR-1, OR-2): the issuing company's fiscal data and document template,
+// its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting flag reads it; only an admin changes it (the API decides).
 interface Entity {
   id: string, name: string, taxId: string | null, country: string | null, currency: string, active: boolean,
   legalName: string | null, addressLine1: string | null, addressLine2: string | null, postalCode: string | null, city: string | null,
@@ -196,6 +196,9 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
           </form>
         </div>
       </section>
+
+      <AccountingTaxes :entity-id="entity.id" :can-edit="canEdit" @changed="refreshEntities()" />
+      <AccountingSeries :entity-id="entity.id" :can-edit="canEdit" />
     </template>
   </div>
 </template>

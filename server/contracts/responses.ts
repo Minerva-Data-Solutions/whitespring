@@ -40,6 +40,8 @@ export const LegalEntity = z.object({
   legalName: n(z.string()), ...address, registryText: n(z.string()).meta({ description: 'Registry line printed on documents' }),
   logoFileId: n(id).meta({ description: 'Current logo; download it with GET /legal-entities/{id}/logo' }), accentColor: n(z.string()).meta({ description: '#RRGGBB' }),
   footerText: n(z.string()), defaultNotes: n(z.string()), defaultDueDays: z.number().int().meta({ description: 'Days to pay when the client has none' }),
+  defaultTaxRateId: n(id).meta({ description: 'Tax rate proposed for clients of the company\'s country; null = none proposed' }),
+  foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
 /** Accounting (v0.24.0, accounting-invoicing OR-1). */
@@ -47,6 +49,27 @@ export const BankAccount = z.object({
   id, legalEntityId: id, name: z.string(), holder: n(z.string()), bankName: n(z.string()), iban: z.string(), bic: n(z.string()),
   currency: z.string(), isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
 }).meta({ id: 'BankAccount' })
+const percent = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Exact percentage, decimal string with 3 decimals (e.g. "4.500"); "0.000" is a real 0 % rate' })
+export const TaxRate = z.object({
+  id, legalEntityId: id, name: z.string(), percent, validFrom: n(date).meta({ description: 'First day it applies; null = always' }),
+  validTo: n(date).meta({ description: 'Last day it applies; null = open' }), active: z.boolean(), isDefault: z.boolean().meta({ description: 'The company\'s default rate (proposed for clients of its country)' }),
+  version: z.number().int(), ...stamps,
+}).meta({ id: 'TaxRate' })
+export const TaxExemption = z.object({
+  id, legalEntityId: id, code: z.string(), label: z.string(), legalText: z.string().meta({ description: 'Printed on the document' }), active: z.boolean(),
+  isForeignDefault: z.boolean().meta({ description: 'The reason proposed for clients of other countries' }), version: z.number().int(), ...stamps,
+}).meta({ id: 'TaxExemption', description: 'A reason for «no tax» on a line' })
+export const NumberSeries = z.object({
+  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote']), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
+  lastYear: n(z.number().int()).meta({ description: 'Year of the last number issued' }), issuedCount: z.number().int().meta({ description: 'Documents issued with this series' }),
+  locked: z.boolean().meta({ description: 'It has issued something: the next number only goes up, with a reason' }),
+  nextPreview: z.string().meta({ description: 'The number the next document issued today would get' }), version: z.number().int(), ...stamps,
+}).meta({ id: 'NumberSeries' })
+export const CatalogItem = z.object({
+  id, name: z.string(), description: n(z.string()), unit: z.enum(['hour', 'day', 'month', 'unit']),
+  unitPrice: n(money).meta({ description: 'Net price per unit; null = no known price (never 0 by default)' }), currency: z.string(), active: z.boolean(),
+  version: z.number().int(), ...stamps,
+}).meta({ id: 'CatalogItem' })
 export const AccountingClient = z.object({
   id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()), isBusiness: z.boolean(),
   billingEmail: n(z.string()), dueDays: n(z.number().int()), status: z.enum(['active', 'inactive']),

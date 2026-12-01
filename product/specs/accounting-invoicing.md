@@ -291,6 +291,30 @@ Per ordre de risc:
 - **Deps:** OR-1.
 - **Done means:** puc crear un impost, un motiu, posar el proper número a 400 i tenir articles; res d'això ve sembrat.
 - **Checklist:** `tests/accounting-config.test.ts` (patró del número, sèrie bloquejada després d'emetre, vigències).
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0047_accounting_config`: `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items` i
+    `legal_entities.default_tax_rate_id` / `foreign_exemption_id`. Crea les tres sèries de cada societat existent; cap
+    impost ni motiu. Una societat nova les rep en crear-se (`saveLegalEntity`, mateixa transacció).
+  - «Ha emès alguna cosa» = `number_series.issued_count > 0`. L'OR-4 l'ha d'incrementar (i desar `last_year`) en
+    emetre, dins la transacció que bloqueja la sèrie. Bloquejada: `next_number` només puja (`409 series_locked`) i
+    qualsevol canvi (també de patró o de reinici anual) demana `reason` (`400 reason_required`); tot canvi queda a
+    `series.update` (de/a, patró, motiu).
+  - Patró: fins a 40 caràcters; lletres, xifres, espais i `. / _ -`, més `{YYYY}`, `{YY}` i exactament un `{N}` o
+    `{N:k}` (k = 1–9; un comptador més llarg no es talla). `reset_yearly` exigeix l'any al patró
+    (`400 pattern_needs_year`). Funcions pures `formatNumber` i `upcomingNumber` a `series.ts` (any al fus de la
+    instal·lació; amb `reset_yearly` i un any nou, el comptador torna a 1).
+  - `PUT /number-series/{id}` accepta `preview: true` (no desa ni demana motiu): la UI mostra el proper número que
+    calcula l'API, mai el navegador. La resposta porta `nextPreview` i `locked`.
+  - Impostos: `percent` string decimal (fins a 3 decimals, 0–100; la resposta sempre amb 3: `"4.500"`); vigència
+    opcional pels dos costats (`400 invalid_interval`); `GET …/tax-rates?on=` torna els actius vigents aquell dia.
+    Motius: `code` únic per societat (`409 code_taken`), `legal_text` obligatori.
+  - El tipus per defecte i el motiu per a clients de fora es marquen amb `isDefault` / `isForeignDefault` a l'impost o
+    al motiu (o amb `defaultTaxRateId` / `foreignExemptionId` a `PUT /legal-entities/{id}`); han de ser de la societat
+    i actius (`400 invalid_tax_rate` / `invalid_exemption`). Arxivar-ne un en treu la marca.
+  - Catàleg comú a la instal·lació (no per societat), per a qualsevol amb la marca, agents inclosos, sense aprovació;
+    moneda per defecte la de la instal·lació; preu nul = sense preu, ≥ 0. Arxivar (`active: false`) porta
+    `confirm: 'destructive'` per a l'assistent. Canvis auditats (`catalog_item.*`, `tax_rate.*`, `tax_exemption.*`).
+  - UI: pestanya «Catàleg» (primera) i, a «Configuració», «Impostos», «Motius de no tributació» i «Numeració».
 
 ### OR-3 — Esborrany de factura i càlcul
 

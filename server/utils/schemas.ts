@@ -33,6 +33,9 @@ export const LegalEntityBody = z.object({
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish().meta({ description: 'Document accent colour, #RRGGBB' }),
   footerText: optText(1000), defaultNotes: optText(2000),
   defaultDueDays: dueDays.optional().meta({ description: 'Days to pay when the client has none (default 30)' }),
+  // Proposed tax (OR-2): ids of this company's own active rate and exemption reason. Omitted = kept; null = none.
+  defaultTaxRateId: id.nullish().meta({ description: 'Tax rate proposed for clients of the company\'s country' }),
+  foreignExemptionId: id.nullish().meta({ description: '«No tax» reason proposed for clients of other countries' }),
 })
 
 export const ClientBody = z.object({
