@@ -261,6 +261,27 @@ Per ordre de risc:
   logotip; sense la marca, `403` i cap entrada de menú.
 - **Checklist:** `tests/accounting-access.test.ts` (marca, admin per defecte, `canViewFinance` no hi entra, agent,
   comptable sense projectes); `contracts.test`; tipus; i18n.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0046_accounting_invoicing` (marca, camps de societat i client, `bank_accounts`, FK del logotip) amb un
+    `UPDATE` que dona la marca als admins existents. `default_tax_rate_id` i `foreign_exemption_id` queden per a l'OR-2.
+  - `requireAccounting` (`server/services/accounting/access.ts`) només mira la marca: un admin a qui l'han tret rep
+    `403 accounting_forbidden`. La configuració (`requireAccountingAdmin`) demana marca + admin + persona.
+  - La marca també va a `invitations.can_manage_accounting` (els admins la tenen sempre) i a `PATCH /agents/{id}`.
+    Canviar-la deixa `user.accounting_flag` a l'auditoria; promoure a admin la dona.
+  - Les dades fiscals del client van a l'actual `PUT /clients/{id}` (no hi ha `PATCH`): camps opcionals, ometre'ls els
+    conserva. Mateixa regla per a `PUT /legal-entities/{id}`, que segueix sent d'admin amb sessió (ruta de
+    Configuració); l'auditoria `legal_entity.fiscal` diu quins camps, no els valors. Qui pot editar clients no canvia.
+  - `GET /legal-entities` s'obre a qui té la marca (abans només admin): el comptable ha de veure la societat.
+  - `client_accounts.is_business` no nul, per defecte cert; `due_days` nul = el de la societat
+    (`legal_entities.default_due_days`, per defecte 30).
+  - Comptes bancaris: IBAN normalitzat i amb dígits de control (mod 97) al contracte; un sol compte per defecte actiu
+    per societat (índex únic parcial); arxivar en treu el «per defecte»; `version` per a `409 stale`; crear accepta
+    `Idempotency-Key`.
+  - Logotip: només PNG i JPEG (≤ 2 MB). `files.ts` no reconeix l'SVG (el llegeix com a text), així que es rebutja. El
+    fitxer anterior es conserva; només canvia `logo_file_id`. La UI el mostra amb el mateix `GET …/logo`.
+  - `GET /accounting/clients`: `q` busca a nom, raó social i NIF; `status`; `limit` (200 per defecte, 1.000 màxim).
+  - Pàgina `/accounting` amb una sola pestanya («Configuració») fins que arribin les altres; un comptable no admin la
+    veu en lectura. Entrada «Comptabilitat» al grup Empresa i a la paleta d'ordres, sense drecera de teclat.
 
 ### OR-2 — Impostos, sèries i catàleg
 

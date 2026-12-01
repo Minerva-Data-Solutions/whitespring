@@ -37,17 +37,27 @@ export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   return s!
 }
 
+/** Issuing companies: the admin (settings) and whoever has the accounting flag (accounting 14) read them. */
 export async function listLegalEntities(actor: Actor) {
-  requireAdmin(actor)
+  if (!actor.canManageAccounting) requireAdmin(actor)
   return getDb().select().from(legalEntities).orderBy(asc(legalEntities.name))
 }
 
+/** Fiscal data and document template (accounting-invoicing OR-1). Omitted fields keep their value. */
+export const FISCAL_FIELDS = ['legalName', 'addressLine1', 'addressLine2', 'postalCode', 'city', 'region', 'registryText', 'accentColor', 'footerText', 'defaultNotes', 'defaultDueDays'] as const
 export type LegalEntityInput = Pick<typeof legalEntities.$inferInsert, 'name' | 'taxId' | 'country' | 'currency' | 'active'>
+  & Partial<Pick<typeof legalEntities.$inferInsert, typeof FISCAL_FIELDS[number]>>
 
 export async function saveLegalEntity(actor: Actor, input: LegalEntityInput, id?: string) {
   requireAdmin(actor)
   const db = getDb()
   if (!id) return (await db.insert(legalEntities).values(input).returning())[0]!
-  const [row] = await db.update(legalEntities).set({ ...input, updatedAt: new Date() }).where(eq(legalEntities.id, id)).returning()
-  return row ?? notFound()
+  return db.transaction(async (tx) => {
+    const [row] = await tx.update(legalEntities).set({ ...input, updatedAt: new Date() }).where(eq(legalEntities.id, id)).returning()
+    if (!row) notFound()
+    // Which fields, never their values (an address or a tax id is not for the audit trail's readers).
+    const fields = [...FISCAL_FIELDS, 'taxId', 'country'].filter(k => (input as Record<string, unknown>)[k] !== undefined)
+    if (fields.length) await audit(tx, actor, 'legal_entity.fiscal', 'legal_entity', id, { fields })
+    return row!
+  })
 }

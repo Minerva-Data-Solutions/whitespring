@@ -19,12 +19,14 @@ export const AgentPatch = z.object({
   canViewFinance: z.boolean().optional(),
   canPublish: z.boolean().optional(),
   canEditOthersTime: z.boolean().optional(),
+  canManageAccounting: z.boolean().optional(),
   ownerId: z.string().min(1).nullable().optional().meta({ description: 'Person told about this agent\'s proposals; null = the admins' }),
 })
 
 const agentColumns = {
   id: user.id, name: user.name, kind: user.kind, banned: user.banned, createdAt: user.createdAt, ownerId: user.agentOwnerId,
   canViewFinance: internalMemberships.canViewFinance, canPublish: internalMemberships.canPublish, canEditOthersTime: internalMemberships.canEditOthersTime,
+  canManageAccounting: internalMemberships.canManageAccounting,
 }
 
 export async function listAgents(actor: Actor) {
@@ -90,8 +92,12 @@ export async function updateAgent(actor: Actor, id: string, patch: z.infer<typeo
       // It leaves its conversations; the history stays (agents-actius 02).
       await tx.update(agentThreadParticipants).set({ removedAt: new Date() }).where(and(eq(agentThreadParticipants.userId, id), isNull(agentThreadParticipants.removedAt)))
     }
-    const flags = Object.fromEntries(Object.entries({ canViewFinance: patch.canViewFinance, canPublish: patch.canPublish, canEditOthersTime: patch.canEditOthersTime }).filter(([, v]) => v !== undefined))
+    const flags = Object.fromEntries(Object.entries({ canViewFinance: patch.canViewFinance, canPublish: patch.canPublish, canEditOthersTime: patch.canEditOthersTime, canManageAccounting: patch.canManageAccounting }).filter(([, v]) => v !== undefined))
+    const [before] = await tx.select({ accounting: internalMemberships.canManageAccounting }).from(internalMemberships).where(eq(internalMemberships.userId, id))
     if (Object.keys(flags).length) await tx.update(internalMemberships).set({ ...flags, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
+    if (patch.canManageAccounting !== undefined && patch.canManageAccounting !== before?.accounting) {
+      await audit(tx, actor, 'user.accounting_flag', 'user', id, { canManageAccounting: patch.canManageAccounting })
+    }
     await audit(tx, actor, patch.active === false ? 'agent.deactivate' : 'agent.update', 'user', id, { ...patch })
   })
   return { ok: true }

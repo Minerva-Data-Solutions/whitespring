@@ -6,7 +6,10 @@ import { projectVisible } from './access/scope'
 import { audit } from './audit'
 import { notFound } from './errors'
 
+/** Fiscal data (accounting-invoicing OR-1): optional on every write; omitted = kept. */
+export const CLIENT_FISCAL_FIELDS = ['addressLine1', 'addressLine2', 'postalCode', 'city', 'region', 'country', 'isBusiness', 'billingEmail', 'dueDays'] as const
 export type ClientInput = Pick<typeof clientAccounts.$inferInsert, 'name' | 'legalName' | 'taxId' | 'email' | 'phone' | 'locale' | 'status' | 'notes'>
+  & Partial<Pick<typeof clientAccounts.$inferInsert, typeof CLIENT_FISCAL_FIELDS[number]>>
 export type ContactInput = Pick<typeof clientContacts.$inferInsert, 'name' | 'email' | 'phone' | 'role'>
 
 // Client accounts are company-wide for internal users; their projects stay scoped by area.

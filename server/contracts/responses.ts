@@ -23,15 +23,34 @@ export const AreaListItem = z.object({ id, name: z.string(), kind: z.enum(['busi
 export const ClientStage = z.enum(CLIENT_STAGES).meta({ description: 'prospect · talking · proposal_sent · active · on_hold · lost' })
 export const LostReason = z.enum(LOST_REASONS)
 export const ClientSource = z.enum(CLIENT_SOURCES)
+/** Postal address (accounting-invoicing OR-1). */
+const address = { addressLine1: n(z.string()), addressLine2: n(z.string()), postalCode: n(z.string()), city: n(z.string()), region: n(z.string()) }
 export const Client = z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), email: n(z.string()), phone: n(z.string()), locale: z.string(), status: z.enum(['active', 'inactive']), notes: n(z.string()), fileQuotaBytes: n(z.number().int()).meta({ description: 'Own file quota (bytes); null = installation default' }),
   stage: ClientStage, stageChangedAt: dt, lostReason: n(LostReason), lostNote: n(z.string()),
   salesOwnerId: n(uid).meta({ description: 'Sales owner (a person of the team)' }), source: n(ClientSource), website: n(z.string()), version: z.number().int(),
+  ...address, country: n(z.string()).meta({ description: 'ISO 3166-1 alpha-2' }), isBusiness: z.boolean().meta({ description: 'A company (true) or a private person (false)' }),
+  billingEmail: n(z.string()).meta({ description: 'Where invoices go' }), dueDays: n(z.number().int()).meta({ description: 'Days to pay; null = the issuing company\'s default' }),
   ...stamps }).meta({ id: 'Client' })
 export const ClientListItem = z.object({ id, name: z.string(), status: z.enum(['active', 'inactive']), email: n(z.string()) }).meta({ id: 'ClientListItem' })
 export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z.string()), phone: n(z.string()), role: n(z.string()), ...stamps }).meta({ id: 'Contact' })
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
 
-export const LegalEntity = z.object({ id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(), ...stamps }).meta({ id: 'LegalEntity' })
+export const LegalEntity = z.object({
+  id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(),
+  legalName: n(z.string()), ...address, registryText: n(z.string()).meta({ description: 'Registry line printed on documents' }),
+  logoFileId: n(id).meta({ description: 'Current logo; download it with GET /legal-entities/{id}/logo' }), accentColor: n(z.string()).meta({ description: '#RRGGBB' }),
+  footerText: n(z.string()), defaultNotes: n(z.string()), defaultDueDays: z.number().int().meta({ description: 'Days to pay when the client has none' }),
+  ...stamps,
+}).meta({ id: 'LegalEntity' })
+/** Accounting (v0.24.0, accounting-invoicing OR-1). */
+export const BankAccount = z.object({
+  id, legalEntityId: id, name: z.string(), holder: n(z.string()), bankName: n(z.string()), iban: z.string(), bic: n(z.string()),
+  currency: z.string(), isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'BankAccount' })
+export const AccountingClient = z.object({
+  id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()), isBusiness: z.boolean(),
+  billingEmail: n(z.string()), dueDays: n(z.number().int()), status: z.enum(['active', 'inactive']),
+}).meta({ id: 'AccountingClient', description: 'A client as the accounting module sees it: name and fiscal data, nothing else' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
@@ -300,7 +319,7 @@ export const DeliverableListItem = z.object({
 export const VersionDecision = z.object({ id, versionId: id, number: z.number().int(), decision: z.enum(['approved', 'changes_requested']), decidedAt: dt, decidedByName: z.string(), comment: n(z.string()) }).meta({ id: 'VersionDecision' })
 export const Comment = z.object({ id, resourceType: z.enum(['deliverable']), resourceId: id, audience: z.enum(['internal', 'client']), authorId: uid, body: z.string(), createdAt: dt }).meta({ id: 'Comment' })
 
-export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })
+export const InvitationListItem = z.object({ id, email: n(z.string()), role: z.enum(['admin', 'member']), canManageAccounting: z.boolean(), expiresAt: dt, createdAt: dt }).meta({ id: 'InvitationListItem' })
 export const NewInvitation = z.object({ id, token: z.string().meta({ description: 'Shown once' }), expiresAt: dt, emailed: z.boolean().meta({ description: 'True when an email was queued (SMTP configured and an address given)' }) }).meta({ id: 'NewInvitation' })
 export const ResetLink = z.object({ token: z.string().meta({ description: 'Shown once' }), url: z.string(), expiresAt: dt }).meta({ id: 'ResetLink' })
 export const InvitationPeek = z.object({ email: n(z.string()), role: z.enum(['admin', 'member', 'client']), clientName: n(z.string()) }).meta({ id: 'InvitationPeek' })
@@ -312,6 +331,7 @@ export const ClientAccess = z.object({
 export const UserListItem = z.object({
   id: uid, name: z.string(), kind: z.enum(['person', 'agent']), email: n(z.string()).optional(), role: z.enum(['admin', 'member']).optional(), banned: n(z.boolean()).optional(),
   canViewFinance: n(z.boolean()).optional(), canPublish: n(z.boolean()).optional(), canEditOthersTime: n(z.boolean()).optional(),
+  canManageAccounting: n(z.boolean()).optional(),
 }).meta({ id: 'UserListItem' })
 const NotificationKind = z.enum(NOTIFICATION_KINDS)
 export const Notification = z.object({

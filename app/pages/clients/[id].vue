@@ -9,16 +9,29 @@ const id = String(route.params.id)
 const { data: client, refresh, error } = await useFetch(`/api/v1/clients/${id}`)
 useHead({ title: () => client.value?.name ?? t('clients.title') })
 
-const form = reactive({ name: '', legalName: '', taxId: '', email: '', phone: '', status: 'active' as 'active' | 'inactive', notes: '' })
+const form = reactive({
+  name: '', legalName: '', taxId: '', email: '', phone: '', status: 'active' as 'active' | 'inactive', notes: '',
+  // Fiscal data (accounting-invoicing OR-1): who an invoice is addressed to.
+  addressLine1: '', addressLine2: '', postalCode: '', city: '', region: '', country: '', isBusiness: true, billingEmail: '', dueDays: '' as number | '',
+})
 watchEffect(() => {
-  if (!client.value) return
-  Object.assign(form, { name: client.value.name, legalName: client.value.legalName ?? '', taxId: client.value.taxId ?? '', email: client.value.email ?? '', phone: client.value.phone ?? '', status: client.value.status, notes: client.value.notes ?? '' })
+  const c = client.value
+  if (!c) return
+  Object.assign(form, {
+    name: c.name, legalName: c.legalName ?? '', taxId: c.taxId ?? '', email: c.email ?? '', phone: c.phone ?? '', status: c.status, notes: c.notes ?? '',
+    addressLine1: c.addressLine1 ?? '', addressLine2: c.addressLine2 ?? '', postalCode: c.postalCode ?? '', city: c.city ?? '', region: c.region ?? '',
+    country: c.country ?? '', isBusiness: c.isBusiness, billingEmail: c.billingEmail ?? '', dueDays: c.dueDays ?? '',
+  })
 })
 const nul = (s: string) => (s.trim() ? s.trim() : null)
 
 async function save() {
   try {
-    await $fetch(`/api/v1/clients/${id}`, { method: 'PUT', body: { ...form, legalName: nul(form.legalName), taxId: nul(form.taxId), email: nul(form.email), phone: nul(form.phone), notes: nul(form.notes) } })
+    await $fetch(`/api/v1/clients/${id}`, { method: 'PUT', body: {
+      ...form, legalName: nul(form.legalName), taxId: nul(form.taxId), email: nul(form.email), phone: nul(form.phone), notes: nul(form.notes),
+      addressLine1: nul(form.addressLine1), addressLine2: nul(form.addressLine2), postalCode: nul(form.postalCode), city: nul(form.city), region: nul(form.region),
+      country: nul(form.country.toUpperCase()), billingEmail: nul(form.billingEmail), dueDays: form.dueDays === '' ? null : Number(form.dueDays),
+    } })
     toasts.success(t('common.saved'))
     await refresh()
   }
@@ -61,6 +74,18 @@ async function removeContact(cid: string) {
             <select v-model="form.status" class="select select-sm w-full"><option value="active">{{ t('clients.active') }}</option><option value="inactive">{{ t('clients.inactive') }}</option></select>
           </label>
           <label class="form-control sm:col-span-2"><span class="label">{{ t('common.notes') }}</span><textarea v-model="form.notes" class="textarea textarea-sm w-full" rows="2" /></label>
+          <fieldset class="sm:col-span-2 grid sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--line)]">
+            <legend class="font-semibold float-left w-full mb-1">{{ t('clients.billingTitle') }}</legend>
+            <label class="flex items-center gap-2 cursor-pointer text-sm sm:col-span-2"><input v-model="form.isBusiness" type="checkbox" class="checkbox checkbox-sm">{{ t('clients.isBusiness') }}</label>
+            <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.address1') }}</span><input v-model="form.addressLine1" class="input input-sm w-full"></label>
+            <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.address2') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="form.addressLine2" class="input input-sm w-full"></label>
+            <label class="form-control"><span class="label">{{ t('accounting.postalCode') }}</span><input v-model="form.postalCode" class="input input-sm w-full"></label>
+            <label class="form-control"><span class="label">{{ t('accounting.city') }}</span><input v-model="form.city" class="input input-sm w-full"></label>
+            <label class="form-control"><span class="label">{{ t('accounting.region') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="form.region" class="input input-sm w-full"></label>
+            <label class="form-control"><span class="label">{{ t('settings.country') }}</span><input v-model="form.country" pattern="[A-Za-z]{2}" maxlength="2" class="input input-sm w-full uppercase"></label>
+            <label class="form-control"><span class="label">{{ t('clients.billingEmail') }}</span><input v-model="form.billingEmail" type="email" class="input input-sm w-full"></label>
+            <label class="form-control"><span class="label">{{ t('clients.dueDays') }}</span><input v-model.number="form.dueDays" type="number" min="0" max="365" class="input input-sm w-full" :placeholder="t('clients.dueDaysDefault')"></label>
+          </fieldset>
           <div class="sm:col-span-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
         </div>
       </form>

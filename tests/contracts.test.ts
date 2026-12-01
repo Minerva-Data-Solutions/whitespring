@@ -81,6 +81,8 @@ import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, u
 import { activeGoals, archiveGoal, carryGoal, closeGoal, countGoal, createGoal, getGoal, listGoals, setGoalDone, stopGoalRepeat, updateGoal } from '../server/services/goals/goals'
 import { dismissSummary, dueSummaries, getSummary } from '../server/services/goals/summary'
 import { completeItem, convertItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
+import { createBankAccount, listBankAccounts, setLogo as setLegalEntityLogo, updateBankAccount } from '../server/services/accounting/config'
+import { listAccountingClients } from '../server/services/accounting/clients'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -133,6 +135,12 @@ beforeAll(async () => {
   const ent = r('createLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SL', currency: 'EUR', active: true })) as { id: string }
   r('updateLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true }, ent.id))
   r('listLegalEntities', await listLegalEntities(admin))
+  // Accounting (v0.24.0, accounting-invoicing OR-1).
+  r('setLegalEntityLogo', await setLegalEntityLogo(admin, ent.id, Readable.from([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2])]), 'logo.png'))
+  const bank = r('createBankAccount', await createBankAccount(admin, ent.id, routes.createBankAccount.body.parse({ name: 'Principal', iban: 'AD1200012030200359100100', isDefault: true }))) as { id: string, version: number }
+  r('updateBankAccount', await updateBankAccount(admin, bank.id, { name: 'Principal EUR', version: bank.version }))
+  r('listBankAccounts', await listBankAccounts(admin, ent.id))
+  r('listAccountingClients', await listAccountingClients(admin, {}))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))

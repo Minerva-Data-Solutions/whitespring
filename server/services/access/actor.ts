@@ -19,6 +19,8 @@ export interface Actor {
   canViewFinance: boolean
   canPublish: boolean
   canEditOthersTime: boolean
+  /** Accounting module (v0.24.0, accounting 14). Independent of `canViewFinance`. */
+  canManageAccounting: boolean
   /** Set when the request was authenticated with an API token instead of a browser session. */
   tokenId?: string
   scope?: TokenScope
@@ -57,7 +59,7 @@ function takeExecution(nonce: string): Actor {
 export async function ensureInternalProfile(db: DbOrTx, userId: string, role: InternalRole, kind: Kind = 'person') {
   const isAdmin = role === 'admin'
   await db.insert(internalMemberships)
-    .values({ userId, canViewFinance: isAdmin, canPublish: isAdmin, canEditOthersTime: isAdmin })
+    .values({ userId, canViewFinance: isAdmin, canPublish: isAdmin, canEditOthersTime: isAdmin, canManageAccounting: isAdmin })
     .onConflictDoNothing()
   if (kind === 'person') await db.insert(workAreas).values({ name: 'Personal', kind: 'personal', ownerUserId: userId }).onConflictDoNothing()
 }
@@ -70,7 +72,7 @@ export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<A
     // A client user exists only through an active grant: revoking it cuts the very next request.
     const [a] = await db.select({ id: clientAccess.id }).from(clientAccess).where(and(eq(clientAccess.userId, userId), isNull(clientAccess.revokedAt)))
     if (!a) fail(401, 'unauthenticated')
-    return { userId, role: 'client', kind: 'person', canViewFinance: false, canPublish: false, canEditOthersTime: false }
+    return { userId, role: 'client', kind: 'person', canViewFinance: false, canPublish: false, canEditOthersTime: false, canManageAccounting: false }
   }
   if (u.role !== 'admin' && u.role !== 'member') fail(403, 'forbidden')
   const role = u.role as InternalRole
@@ -80,7 +82,7 @@ export async function loadActor(userId: string, db: DbOrTx = getDb()): Promise<A
     await ensureInternalProfile(db, userId, role, kind)
     ;[m] = await db.select().from(internalMemberships).where(eq(internalMemberships.userId, userId))
   }
-  return { userId, role, kind, canViewFinance: m!.canViewFinance, canPublish: m!.canPublish, canEditOthersTime: m!.canEditOthersTime }
+  return { userId, role, kind, canViewFinance: m!.canViewFinance, canPublish: m!.canPublish, canEditOthersTime: m!.canEditOthersTime, canManageAccounting: m!.canManageAccounting }
 }
 
 /**

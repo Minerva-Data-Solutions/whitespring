@@ -29,7 +29,8 @@
     "expand": "Amplia el menú",
     "account": "El meu compte",
     "waiting": "{n} per atendre",
-    "close": "Tanca"
+    "close": "Tanca",
+    "accounting": "Comptabilitat"
   },
   "common": {
     "save": "Desa",
@@ -167,7 +168,12 @@
     "emptyTitle": "Cap client amb aquests filtres",
     "emptyText": "Canvia els filtres o crea el primer client.",
     "deleteContactTitle": "Vols eliminar aquest contacte?",
-    "noContacts": "Encara no hi ha contactes."
+    "noContacts": "Encara no hi ha contactes.",
+    "billingTitle": "Dades de facturació",
+    "isBusiness": "És una empresa (no un particular)",
+    "billingEmail": "Correu de facturació",
+    "dueDays": "Dies per pagar",
+    "dueDaysDefault": "Els de la societat"
   },
   "projects": {
     "title": "Projectes",
@@ -592,7 +598,8 @@
     "noEntities": "Encara no hi ha cap entitat de facturació.",
     "peopleTitle": "Equip",
     "addMember": "Afegeix un membre",
-    "permissions": "Permisos"
+    "permissions": "Permisos",
+    "accounting": "Comptabilitat"
   },
   "webhooks": {
     "tab": "Webhooks",
@@ -1554,6 +1561,7 @@
     }
   },
   "errors": {
+    "accounting_forbidden": "No tens accés a la comptabilitat.",
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
     "unauthenticated": "La sessió ha caducat. Torna a entrar.",
     "forbidden": "No tens permís per fer això.",
@@ -1953,6 +1961,52 @@
     "missingOpen": "{n} sessió en marxa | {n} sessions en marxa",
     "missingAmount": "Sense import acordat",
     "costStatus": "Cost"
+  },
+  "accounting": {
+    "title": "Comptabilitat",
+    "subtitle": "Pressupostos i factures de cada societat.",
+    "tabs": { "config": "Configuració" },
+    "entity": "Societat",
+    "inactive": "inactiva",
+    "readOnly": "Només l'administració pot canviar aquesta configuració.",
+    "noEntityTitle": "Encara no hi ha cap societat",
+    "noEntity": "Demana a l'administració que en creï una.",
+    "noEntityAdmin": "Crea la societat que emet les factures a Configuració → Entitats de facturació.",
+    "goEntities": "Ves a les entitats de facturació",
+    "fiscalTitle": "Dades fiscals",
+    "fiscalHelp": "Surten a cada factura i pressupost.",
+    "address1": "Adreça",
+    "address2": "Adreça (segona línia)",
+    "postalCode": "Codi postal",
+    "city": "Població",
+    "region": "Parròquia o província",
+    "defaultDueDays": "Dies per pagar per defecte",
+    "registryText": "Línia registral",
+    "templateTitle": "Plantilla dels documents",
+    "accentColor": "Color d'accent",
+    "defaultNotes": "Notes per defecte",
+    "footerText": "Text del peu",
+    "logoTitle": "Logotip",
+    "logoHelp": "PNG o JPEG, fins a 2 MB. Surt a la capçalera dels documents.",
+    "logoAlt": "Logotip de {name}",
+    "noLogo": "Encara no hi ha logotip.",
+    "uploadLogo": "Puja un logotip",
+    "replaceLogo": "Canvia el logotip",
+    "upload": "Puja",
+    "logoSaved": "Logotip desat.",
+    "banksTitle": "Comptes bancaris",
+    "banksHelp": "El compte per defecte surt als documents nous. Un compte arxivat es conserva.",
+    "noBanks": "Encara no hi ha cap compte.",
+    "default": "Per defecte",
+    "archived": "Arxivat",
+    "makeDefault": "Fes-lo per defecte",
+    "archive": "Arxiva",
+    "unarchive": "Recupera",
+    "newBank": "Nou compte",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "holder": "Titular",
+    "bankName": "Banc"
   },
   "access": {
     "title": "Accés al portal",

@@ -17,6 +17,7 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
   const rows = await getDb().select({
     id: user.id, name: user.name, email: user.email, role: user.role, kind: user.kind, banned: user.banned,
     canViewFinance: internalMemberships.canViewFinance, canPublish: internalMemberships.canPublish, canEditOthersTime: internalMemberships.canEditOthersTime,
+    canManageAccounting: internalMemberships.canManageAccounting,
   }).from(user).leftJoin(internalMemberships, eq(internalMemberships.userId, user.id))
     .where(and(inArray(user.role, ['admin', 'member']), kind === 'all' ? undefined : eq(user.kind, kind))).orderBy(asc(user.name))
   if (actor.role === 'admin') return rows.map(r => (r.kind === 'agent' ? { ...r, email: null } : r))
@@ -27,7 +28,7 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
 export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
   const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart }).from(user).where(eq(user.id, actor.userId))
   if (!u) notFound()
-  return { ...u, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime }
+  return { ...u, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime, canManageAccounting: actor.canManageAccounting }
 }
 
 /** A person's own preferences (task-hours-by-day 07): only their workday start, for now. Agents have none. */
@@ -44,7 +45,7 @@ async function otherActiveAdmins(db: DbOrTx, exceptId: string) {
   return r?.n ?? 0
 }
 
-export interface UserPatch { role?: 'admin' | 'member', canViewFinance?: boolean, canPublish?: boolean, canEditOthersTime?: boolean, active?: boolean }
+export interface UserPatch { role?: 'admin' | 'member', canViewFinance?: boolean, canPublish?: boolean, canEditOthersTime?: boolean, canManageAccounting?: boolean, active?: boolean }
 
 export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
   requireAdmin(actor)
@@ -74,9 +75,14 @@ export async function updateUser(actor: Actor, id: string, patch: UserPatch) {
       canViewFinance: patch.canViewFinance ?? (promoted ? true : undefined),
       canPublish: patch.canPublish ?? (promoted ? true : undefined),
       canEditOthersTime: patch.canEditOthersTime ?? (promoted ? true : undefined),
+      canManageAccounting: patch.canManageAccounting ?? (promoted ? true : undefined),
     }
     const set = Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== undefined))
+    const [before] = await tx.select({ accounting: internalMemberships.canManageAccounting }).from(internalMemberships).where(eq(internalMemberships.userId, id))
     if (Object.keys(set).length) await tx.update(internalMemberships).set({ ...set, updatedAt: new Date() }).where(eq(internalMemberships.userId, id))
+    if (flags.canManageAccounting !== undefined && flags.canManageAccounting !== before?.accounting) {
+      await audit(tx, actor, 'user.accounting_flag', 'user', id, { canManageAccounting: flags.canManageAccounting })
+    }
     await audit(tx, actor, patch.active === false ? 'user.deactivate' : 'user.update', 'user', id, { ...patch })
   })
 }

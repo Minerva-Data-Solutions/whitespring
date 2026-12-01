@@ -32,9 +32,21 @@ export const clientAccounts = pgTable('client_accounts', {
   salesOwnerId: text('sales_owner_id').references(() => user.id),
   source: text('source', { enum: CLIENT_SOURCES }),
   website: text('website'),
+  // Fiscal data (v0.24.0, accounting-invoicing OR-1): who an invoice is addressed to. Internal only, never in the portal.
+  addressLine1: text('address_line1'),
+  addressLine2: text('address_line2'),
+  postalCode: text('postal_code'),
+  city: text('city'),
+  region: text('region'),
+  country: char('country', { length: 2 }),
+  isBusiness: boolean('is_business').notNull().default(true),
+  billingEmail: text('billing_email'),
+  /** Days to pay; null = the issuing company's default. */
+  dueDays: integer('due_days'),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [
+  check('client_accounts_due_days', sql`${t.dueDays} is null or ${t.dueDays} between 0 and 365`),
   index('client_accounts_stage').on(t.stage),
   check('client_accounts_stage_check', sql`${t.stage} in ('prospect', 'talking', 'proposal_sent', 'active', 'on_hold', 'lost')`),
   check('client_accounts_lost_reason', sql`${t.stage} <> 'lost' or ${t.lostReason} is not null`),

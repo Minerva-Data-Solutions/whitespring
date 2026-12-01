@@ -9,6 +9,7 @@ import { AUTOMATION_STATUSES } from '../database/schema/automations'
 import { RuleInput, RulePatch } from '../services/automations/schemas'
 import { TokenInput } from '../services/access/tokens'
 import { AgentInput, AgentPatch } from '../services/agents'
+import { BankAccountInput, BankAccountPatch } from '../services/accounting/config'
 import { InstantiateBody } from '../services/templates/instantiate'
 import { WinTemplate } from '../services/templates/win-template'
 import { SaveAsTemplateBody } from '../services/templates/snapshot'
@@ -154,7 +155,7 @@ const NewApiToken = ApiToken.extend({ token: z.string().meta({ description: 'The
 const Agent = z.object({
   id: z.string(), name: z.string(), kind: z.literal('agent'), banned: z.boolean().nullable(), createdAt: z.iso.datetime(),
   ownerId: z.string().nullable().meta({ description: 'Person told about this agent\'s proposals; null = the admins' }),
-  canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
+  canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(), canManageAccounting: z.boolean(),
 }).meta({ id: 'Agent' })
 const NewAgent = ApiToken.extend({
   agent: z.object({ id: z.string(), name: z.string(), kind: z.literal('agent') }),
@@ -164,6 +165,7 @@ const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).meta({ descripti
 const Me = z.object({
   id: z.string(), name: z.string(), email: z.string(), role: z.enum(['admin', 'member', 'client']), kind: z.enum(['person', 'agent']),
   canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
+  canManageAccounting: z.boolean().meta({ description: 'Accounting module (invoices, quotes); not implied by canViewFinance' }),
   workdayStart: clockTime.nullable().meta({ description: 'My own workday start; null = the installation\'s (`/settings`)' }),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
@@ -336,7 +338,7 @@ export const routes = {
   revokeOAuthGrant: op({ method: 'delete', path: '/me/oauth-grants/{id}', tag: 'Access', auth: 'session', summary: 'Disconnect an assistant: its tokens stop working at the next request (idempotent)', params: P.id, response: Ok }),
   revokeOwnToken: op({ method: 'delete', path: '/me/tokens/{id}', tag: 'Access', auth: 'session', summary: 'Revoke one of my tokens (idempotent)', params: P.id, response: Ok }),
   listUsers: op({ method: 'get', path: '/users', tag: 'Access', auth: 'any', summary: 'Internal people (and agents with kind=agent|all)', query: z.object({ kind: z.enum(['person', 'agent', 'all']).optional() }), response: z.array(R.UserListItem)}),
-  updateUser: op({ method: 'patch', path: '/users/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Change a person\'s role, flags or status', params: P.userId, body: z.object({ role: z.enum(['admin', 'member']), canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(), active: z.boolean() }).partial(), response: Ok, errors: ['last_admin'] }),
+  updateUser: op({ method: 'patch', path: '/users/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Change a person\'s role, flags or status', params: P.userId, body: z.object({ role: z.enum(['admin', 'member']), canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(), canManageAccounting: z.boolean(), active: z.boolean() }).partial(), response: Ok, errors: ['last_admin'] }),
   listUserTokens: op({ method: 'get', path: '/users/{id}/tokens', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Tokens of a person or agent (metadata only)', params: P.userId, response: z.array(ApiToken) }),
   issueAgentToken: op({ method: 'post', path: '/users/{id}/tokens', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Issue another token for an agent (expiry optional)', params: P.userId, body: TokenInput, response: NewApiToken, errors: ['not_agent', 'agent_inactive'] }),
   revokeUserToken: op({ method: 'delete', path: '/users/{id}/tokens/{tokenId}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Revoke a person\'s or agent\'s token (audited)', params: P.userToken, response: Ok }),
@@ -344,7 +346,7 @@ export const routes = {
   createAgent: op({ method: 'post', path: '/agents', tag: 'Access', auth: 'session', adminOnly: true, idempotencyKey: true, summary: 'Create an agent and its first token in one call', body: AgentInput, response: NewAgent }),
   updateAgent: op({ method: 'patch', path: '/agents/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Rename, (de)activate or set an agent\'s flags; deactivating revokes its tokens', params: P.userId, body: AgentPatch, response: Ok, errors: ['invalid_user', 'not_found'] }),
   listInvitations: op({ method: 'get', path: '/invitations', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Pending invitations', response: z.array(R.InvitationListItem)}),
-  createInvitation: op({ method: 'post', path: '/invitations', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Invite an internal person (link shown once)', body: z.object({ email: z.email().nullish(), role: z.enum(['admin', 'member']) }), response: R.NewInvitation}),
+  createInvitation: op({ method: 'post', path: '/invitations', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Invite an internal person (link shown once)', body: z.object({ email: z.email().nullish(), role: z.enum(['admin', 'member']), canManageAccounting: z.boolean().optional().meta({ description: 'Accounting flag on acceptance; admins always get it' }) }), response: R.NewInvitation}),
   revokeInvitation: op({ method: 'delete', path: '/invitations/{id}', tag: 'Access', auth: 'session', adminOnly: true, summary: 'Revoke a pending invitation', params: P.id, response: Ok }),
   requestPasswordReset: op({ method: 'post', path: '/password-resets', tag: 'Access', auth: 'public', summary: 'Email a one-hour reset link if the address belongs to someone who can sign in (same answer for every address; needs SMTP; rate limited)', body: z.object({ email: z.email() }), response: Ok, errors: ['rate_limited'] }),
   peekPasswordReset: op({ method: 'post', path: '/password-resets/peek', tag: 'Access', auth: 'public', summary: 'Check a reset link before choosing a new password (rate limited)', body: z.object({ token: z.string().min(10).max(200) }), response: z.object({ email: z.string() }), errors: ['reset_invalid', 'rate_limited'] }),
@@ -455,9 +457,16 @@ export const routes = {
   legal: op({ method: 'get', path: '/legal', tag: 'Settings', auth: 'public', summary: 'Terms of use and privacy text of the installation (rendered, safe HTML)', response: R.Legal }),
   githubStars: op({ method: 'get', path: '/public/github', tag: 'Settings', auth: 'public', summary: 'Source repository link and star count (cached)', response: z.object({ url: z.string().nullable(), stars: z.number().nullable() }) }),
   integrations: op({ method: 'get', path: '/integrations', tag: 'Settings', auth: 'any', summary: 'Honest status of optional integrations', response: z.array(z.object({ key: z.string(), status: z.string() })) }),
-  listLegalEntities: op({ method: 'get', path: '/legal-entities', tag: 'Settings', auth: 'any', adminOnly: true, summary: 'Billing legal entities', response: z.array(R.LegalEntity)}),
+  listLegalEntities: op({ method: 'get', path: '/legal-entities', tag: 'Settings', auth: 'any', summary: 'Billing legal entities (issuing companies) with their fiscal data. Admins and people or agents with the accounting flag', response: z.array(R.LegalEntity), errors: ['forbidden'] }),
   createLegalEntity: op({ method: 'post', path: '/legal-entities', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Add a billing legal entity', body: LegalEntityBody, response: R.LegalEntity}),
-  updateLegalEntity: op({ method: 'put', path: '/legal-entities/{id}', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Replace a billing legal entity', params: P.id, body: LegalEntityBody, response: R.LegalEntity}),
+  updateLegalEntity: op({ method: 'put', path: '/legal-entities/{id}', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Replace a billing legal entity; fiscal and template fields left out keep their value', params: P.id, body: LegalEntityBody, response: R.LegalEntity}),
+  // Accounting (v0.24.0, accounting-invoicing OR-1): the issuing company's logo and bank accounts, and the client picker.
+  setLegalEntityLogo: op({ method: 'post', path: '/legal-entities/{id}/logo', tag: 'Accounting', auth: 'any', adminOnly: true, personOnly: true, multipart: true, summary: 'Upload the logo printed on the company\'s documents (PNG or JPEG, ≤ 2 MB, type checked by content). Replaces the current one', params: P.id, body: z.object({ file: z.string().meta({ format: 'binary' }) }), response: R.LegalEntity, errors: ['accounting_forbidden', 'forbidden', 'file_required', 'file_too_large', 'file_type_not_allowed', 'file_infected', 'scan_unavailable', 'disk_full', 'unsupported_media_type', 'not_found'] }),
+  getLegalEntityLogo: op({ method: 'get', path: '/legal-entities/{id}/logo', tag: 'Accounting', auth: 'any', produces: 'application/octet-stream', summary: 'Download the company\'s current logo (404 when it has none)', params: P.id, errors: ['accounting_forbidden', 'not_found'] }),
+  listBankAccounts: op({ method: 'get', path: '/legal-entities/{id}/bank-accounts', tag: 'Accounting', auth: 'any', summary: 'Bank accounts of an issuing company (archived ones too unless `active` is given)', params: P.id, query: z.object({ active: z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true')) }), response: z.array(R.BankAccount), errors: ['accounting_forbidden', 'not_found'] }),
+  createBankAccount: op({ method: 'post', path: '/legal-entities/{id}/bank-accounts', tag: 'Accounting', auth: 'any', adminOnly: true, personOnly: true, idempotencyKey: true, summary: 'Add a bank account to an issuing company (IBAN checked); `isDefault` makes it the one printed on new documents', params: P.id, body: BankAccountInput, response: R.BankAccount, errors: ['accounting_forbidden', 'forbidden', 'not_found'] }),
+  updateBankAccount: op({ method: 'patch', path: '/bank-accounts/{id}', tag: 'Accounting', auth: 'any', adminOnly: true, personOnly: true, summary: 'Edit, make default or archive (`active: false`) a bank account; never deleted (optimistic `version`)', params: P.id, body: BankAccountPatch, response: R.BankAccount, errors: ['accounting_forbidden', 'forbidden', 'not_found', 'stale'] }),
+  listAccountingClients: op({ method: 'get', path: '/accounting/clients', tag: 'Accounting', auth: 'any', summary: 'Clients with their fiscal data, for invoices and quotes (accounting flag; independent of areas, no project content)', query: z.object({ q: z.string().max(100).optional(), status: z.enum(['active', 'inactive']).optional(), limit: z.coerce.number().int().min(1).max(1000).optional() }), response: z.array(R.AccountingClient), errors: ['accounting_forbidden'] }),
   openapi: op({ method: 'get', path: '/openapi.json', tag: 'Settings', auth: 'public', summary: 'This OpenAPI document', response: z.looseObject({}) }),
 
   // ---- areas
@@ -472,7 +481,7 @@ export const routes = {
   listClients: op({ method: 'get', path: '/clients', tag: 'Clients', auth: 'any', summary: 'Client accounts', query: z.object({ q: z.string().max(100).optional(), status: z.enum(['active', 'inactive']).optional() }), response: z.array(R.ClientListItem)}),
   createClient: op({ method: 'post', path: '/clients', tag: 'Clients', auth: 'any', summary: 'Create a client account', body: ClientBody, response: R.Client}),
   getClient: op({ method: 'get', path: '/clients/{id}', tag: 'Clients', auth: 'any', summary: 'Client with contacts and external links', params: P.id, response: R.ClientDetail}),
-  updateClient: op({ confirm: 'destructive', confirmIf: (b: { status?: string }) => b?.status === 'inactive', method: 'put', path: '/clients/{id}', tag: 'Clients', auth: 'any', summary: 'Replace a client account', params: P.id, body: ClientBody, response: R.Client}),
+  updateClient: op({ confirm: 'destructive', confirmIf: (b: { status?: string }) => b?.status === 'inactive', method: 'put', path: '/clients/{id}', tag: 'Clients', auth: 'any', summary: 'Replace a client account; fiscal fields left out keep their value', params: P.id, body: ClientBody, response: R.Client}),
   createContact: op({ method: 'post', path: '/clients/{id}/contacts', tag: 'Clients', auth: 'any', summary: 'Add a contact (not a user)', params: P.id, body: ContactBody, response: R.Contact}),
   updateContact: op({ method: 'put', path: '/clients/{id}/contacts/{contactId}', tag: 'Clients', auth: 'any', summary: 'Replace a contact', params: P.contact, body: ContactBody, response: R.Contact}),
   deleteContact: op({ confirm: 'destructive', method: 'delete', path: '/clients/{id}/contacts/{contactId}', tag: 'Clients', auth: 'any', summary: 'Delete a contact', params: P.contact, response: Ok }),

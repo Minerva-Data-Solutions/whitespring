@@ -65,6 +65,7 @@ const pages = computed<Item[]>(() => [
   { id: 'p-time', label: t('nav.time'), hint: 'g h', group: t('palette.goTo'), run: go('/time') },
   { id: 'p-clients', label: t('nav.clients'), hint: 'g c', group: t('palette.goTo'), run: go('/clients') },
   ...(me.value?.canViewFinance ? [{ id: 'p-finance', label: t('nav.finance'), hint: 'g e', group: t('palette.goTo'), run: go('/finance') }] : []),
+  ...(me.value?.canManageAccounting ? [{ id: 'p-accounting', label: t('nav.accounting'), group: t('palette.goTo'), run: go('/accounting') }] : []),
   { id: 'p-settings', label: t('nav.settings'), hint: 'g s', group: t('palette.goTo'), run: go('/settings') },
 ])
 const actions = computed<Item[]>(() => [

@@ -100,6 +100,7 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
   ] },
   { label: t('nav.groupAdmin'), items: [
     ...(me.value?.canViewFinance ? [{ to: '/finance', label: t('nav.finance'), icon: 'money' as Icon, keys: 'g e' }] : []),
+    ...(me.value?.canManageAccounting ? [{ to: '/accounting', label: t('nav.accounting'), icon: 'invoice' as Icon }] : []),
     { to: '/settings', label: t('nav.settings'), icon: 'settings', keys: 'g s' },
   ] },
 ])
