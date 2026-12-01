@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
+import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
@@ -33,7 +34,7 @@ export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects
 
 export const LegalEntity = z.object({ id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(), ...stamps }).meta({ id: 'LegalEntity' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconHash: n(z.string()), appIconUpdatedAt: n(dt), ...stamps }).meta({ id: 'Settings' })
-export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
+export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
 /** block-editor 02: read only; what is written through the API is always `markdown`. */

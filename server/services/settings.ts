@@ -6,6 +6,7 @@ import { requireAdmin, type Actor } from './access/actor'
 import { audit } from './audit'
 import { notFound } from './errors'
 import { renderMarkdown } from './markdown'
+import { pwaWorkerMode } from '../../shared/utils/pwa-worker'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
 export async function getSettings(db: DbOrTx = getDb()) {
@@ -16,7 +17,7 @@ export async function getSettings(db: DbOrTx = getDb()) {
 /** Branding needed before sign-in (login page). Nothing sensitive. */
 export async function getPublicSettings() {
   const s = await getSettings()
-  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim() }
+  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim(), pwaWorker: pwaWorkerMode(process.env.PWA_WORKER) }
 }
 
 /** Terms of use and privacy, public (before sign-in and in the portal). Markdown rendered safely on the server. */

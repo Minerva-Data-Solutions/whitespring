@@ -7,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = Number(process.env.E2E_PORT ?? 38400)
 // E2E_FAKE_MODEL_PORT: the local model of a second checkout's run.
 const FAKE = Number(process.env.E2E_FAKE_MODEL_PORT ?? 38499)
+// A second copy of the same build with PWA_WORKER=all (installable-app OR-4): only the `offline` projects use it, so
+// no other project ever has a service worker between it and the network. E2E_WORKER_PORT (default: E2E_PORT + 1).
+const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? PORT + 1)
 const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
 const matrix = [
   { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
@@ -73,6 +76,9 @@ export default defineConfig({
     // The connection strip, the new-version notice and the app badge (installable-app OR-3).
     { name: 'connection', testMatch: /connection\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.60' } } },
     { name: 'connection-mobile', testMatch: /connection\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.61' } } },
+    // The service worker and the «Sense connexió» page (installable-app OR-4), against the server that registers it everywhere.
+    { name: 'offline', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.62' } } },
+    { name: 'offline-mobile', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.63' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: [{
@@ -96,6 +102,17 @@ export default defineConfig({
       CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
       // The assistant talks to the local fake model (the admin still has to turn it on).
       AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: `http://127.0.0.1:${FAKE}/v1`, AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
+    },
+  }, {
+    // Same build and database, with the service worker registered everywhere (the default, `push`, registers none).
+    command: 'node .output/server/index.mjs',
+    url: `http://127.0.0.1:${WORKER_PORT}/health`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      DATABASE_URL: DB, PORT: String(WORKER_PORT), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${WORKER_PORT}`, WHITESPRING_SCHEDULER: 'off',
+      BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+      PWA_WORKER: 'all',
     },
   }],
 })
