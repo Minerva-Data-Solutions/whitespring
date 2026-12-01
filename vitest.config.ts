@@ -8,5 +8,7 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
     fileParallelism: false,
     testTimeout: 20000,
+    // The contract suite builds one of everything in a single beforeAll.
+    hookTimeout: 180000,
   },
 })

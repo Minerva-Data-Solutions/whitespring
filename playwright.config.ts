@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 // E2E_PORT / E2E_DB_NAME: run a second checkout's suite alongside (same names in e2e/seed.ts).
 const PORT = Number(process.env.E2E_PORT ?? 38400)
+// E2E_FAKE_MODEL_PORT: the local model of a second checkout's run.
+const FAKE = Number(process.env.E2E_FAKE_MODEL_PORT ?? 38499)
 const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
 const matrix = [
   { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
@@ -73,10 +75,10 @@ export default defineConfig({
   webServer: [{
     // A rule-based OpenAI-compatible model on 127.0.0.1 for the assistant (agent-chat): no outbound request.
     command: 'bun e2e/fake-model.ts',
-    url: 'http://127.0.0.1:38499/health',
+    url: `http://127.0.0.1:${FAKE}/health`,
     reuseExistingServer: false,
     timeout: 30_000,
-    env: { FAKE_MODEL_PORT: '38499' },
+    env: { FAKE_MODEL_PORT: String(FAKE) },
   }, {
     command: 'node .output/server/index.mjs',
     url: `http://127.0.0.1:${PORT}/api/v1/settings/public`,
@@ -90,7 +92,7 @@ export default defineConfig({
       // Calendar integration on (CalDAV only, no Google client); the fixture's credentials use this throwaway key.
       CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
       // The assistant talks to the local fake model (the admin still has to turn it on).
-      AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: 'http://127.0.0.1:38499/v1', AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
+      AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: `http://127.0.0.1:${FAKE}/v1`, AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
     },
   }],
 })

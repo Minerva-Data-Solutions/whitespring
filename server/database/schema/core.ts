@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import { user } from './auth'
+import { session, user } from './auth'
 import { clientAccounts } from './work'
 import { assistantThreads } from './assistant'
 import { stamps, ts } from './columns'
@@ -25,6 +25,11 @@ export const instanceSettings = pgTable('instance_settings', {
   /** Terms of use and privacy text (Markdown) shown at /legal and linked from the portal and the invitation page. */
   legalText: text('legal_text'),
   legalUpdatedAt: ts('legal_updated_at'),
+  /** Installed app (installable-app 07): optional short name under the icon; null = the brand name. */
+  appShortName: text('app_short_name'),
+  /** Content hash of the uploaded app icon (PNG files in `FILES_DIR/app-icon/`); null = the neutral Whitespring mark. */
+  appIconHash: text('app_icon_hash'),
+  appIconUpdatedAt: ts('app_icon_updated_at'),
   ...stamps(),
 }, t => [
   check('instance_settings_singleton', sql`id = 1`),
@@ -168,13 +173,54 @@ export const notifications = pgTable('notifications', {
   uniqueIndex('notifications_dedupe').on(t.userId, t.kind, t.dedupeKey).where(sql`dedupe_key IS NOT NULL`),
 ])
 
-/** Per person and kind; absent row = defaults (in-app always, email on). */
+/** Per person and kind; absent row = defaults (in-app always, email on, push by kind). */
 export const notificationPreferences = pgTable('notification_preferences', {
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   kind: text('kind', { enum: NOTIFICATION_KINDS }).notNull(),
   email: boolean('email').notNull(),
+  /** Push for this kind (installable-app 06); null = the kind's default (`PUSH_DEFAULT_KINDS`). */
+  push: boolean('push'),
   ...stamps(),
 }, t => [primaryKey({ columns: [t.userId, t.kind] })])
+
+// Web Push (installable-app 06, v0.25.0). Team only; off without VAPID keys.
+/** Kinds pushed unless the person turns them off: the ones that ask for action. Every other team kind is off by default. */
+export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
+
+/**
+ * One browser or installed app of a person. `endpoint` is a credential (whoever knows it can push to the device):
+ * never in logs, responses or exports. Tied to the session that created it: signing out or revoking it removes the row.
+ */
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  sessionId: text('session_id').notNull().references(() => session.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  /** What the person sees in «Els meus dispositius» (e.g. «Safari · iPhone»). */
+  label: text('label'),
+  lastSuccessAt: ts('last_success_at'),
+  /** Status or error code of the last failed delivery; never the endpoint. */
+  lastError: text('last_error'),
+  ...stamps(),
+}, t => [index('push_subscriptions_user').on(t.userId)])
+
+/** Queued pushes: written with the notification, sent later by the outbox worker (best effort, retried, expiring). */
+export const pushOutbox = pgTable('push_outbox', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  notificationId: uuid('notification_id').notNull().references(() => notifications.id, { onDelete: 'cascade' }),
+  subscriptionId: uuid('subscription_id').notNull().references(() => pushSubscriptions.id, { onDelete: 'cascade' }),
+  /** `gone`: the push service answered 404 or 410 and the subscription was removed. */
+  status: text('status', { enum: ['pending', 'sent', 'failed', 'gone'] }).notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
+  /** Past this instant the push is not worth sending (24 h; 1 h for a long session). */
+  expiresAt: ts('expires_at').notNull(),
+  lastError: text('last_error'),
+  sentAt: ts('sent_at'),
+  ...stamps(),
+}, t => [index('push_outbox_pending').on(t.status, t.nextAttemptAt)])
 
 export const auditEvents = pgTable('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
