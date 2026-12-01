@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Accounting (v0.24.0, accounting-invoicing): only with the accounting flag; anyone else gets a 404, like /finance.
-// Tabs so far: «Factures» (OR-3), «Catàleg» (OR-2) and «Configuració» (OR-1, OR-2); quotes arrive as their own tab.
+// Tabs: «Factures» (OR-3), «Pressupostos» (OR-8), «Catàleg» (OR-2) and «Configuració» (OR-1, OR-2).
 const { t } = useI18n()
 const me = useMe()
 useHead({ title: t('accounting.title') })
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 
-const tabs = ['invoices', 'catalog', 'config'] as const
+const tabs = ['invoices', 'quotes', 'catalog', 'config'] as const
 const tab = usePersistedRef<typeof tabs[number]>('accounting.tab', 'invoices')
 if (!tabs.includes(tab.value)) tab.value = 'invoices'
 </script>
@@ -23,6 +23,9 @@ if (!tabs.includes(tab.value)) tab.value = 'invoices'
 
     <div v-if="tab === 'invoices'" id="accounting-panel-invoices" role="tabpanel" aria-labelledby="accounting-tab-invoices">
       <AccountingInvoices />
+    </div>
+    <div v-else-if="tab === 'quotes'" id="accounting-panel-quotes" role="tabpanel" aria-labelledby="accounting-tab-quotes">
+      <AccountingQuotes />
     </div>
     <div v-else-if="tab === 'catalog'" id="accounting-panel-catalog" role="tabpanel" aria-labelledby="accounting-tab-catalog">
       <AccountingCatalog />

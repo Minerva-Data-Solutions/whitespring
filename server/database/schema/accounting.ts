@@ -5,7 +5,8 @@ import { stamps, ts } from './columns'
 import { user } from './auth'
 import { legalEntities } from './core'
 import { files } from './portal'
-import { clientAccounts } from './work'
+import { plannedProjects } from './pipeline'
+import { clientAccounts, projects } from './work'
 
 /**
  * Bank accounts of an issuing company (OR-1): the one printed on a document and, from phase 3, the treasury accounts.
@@ -185,11 +186,16 @@ export const invoices = pgTable('invoices', {
   sentAt: ts('sent_at'),
   sentTo: text('sent_to').array(),
   sentVia: text('sent_via', { enum: SENT_VIA }),
+  /** Made from a quote (OR-8): all of it, one milestone of its billing plan, or what was left. */
+  quoteId: uuid('quote_id').references((): AnyPgColumn => quotes.id),
+  quoteMilestoneId: uuid('quote_milestone_id').references((): AnyPgColumn => quoteMilestones.id, { onDelete: 'set null' }),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [
   index('invoices_entity').on(t.legalEntityId),
+  index('invoices_quote').on(t.quoteId),
+  index('invoices_quote_milestone').on(t.quoteMilestoneId),
   uniqueIndex('invoices_number').on(t.legalEntityId, t.kind, t.number).where(sql`number is not null`),
   index('invoices_rectifies').on(t.rectifiesInvoiceId),
   index('invoices_client').on(t.clientId),
@@ -206,6 +212,166 @@ export const invoices = pgTable('invoices', {
   check('invoices_cancelled_invoice', sql`${t.status} <> 'cancelled' or ${t.kind} = 'invoice'`),
   check('invoices_pdf_issued', sql`${t.pdfFileId} is null or ${t.status} <> 'draft'`),
   check('invoices_sent', sql`(${t.sentAt} is null) = (${t.sentVia} is null) and (${t.sentAt} is null or (${t.status} <> 'draft' and ${t.sentTo} is not null and ${t.sentVia} in ('email', 'manual')))`),
+  check('invoices_quote_milestone', sql`${t.quoteMilestoneId} is null or ${t.quoteId} is not null`),
+])
+
+export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected'] as const
+export type QuoteStatus = typeof QUOTE_STATUSES[number]
+
+/** A quote line as kept in a revision's snapshot (the stored columns, amounts included). */
+export interface QuoteLineSnapshot {
+  catalogItemId: string | null
+  description: string
+  quantity: string
+  unit: DocumentUnit
+  unitPrice: string
+  discountPercent: string | null
+  taxRateId: string | null
+  taxPercent: string | null
+  taxExemptionId: string | null
+  base: string
+  tax: string | null
+}
+
+/** A previous revision of a quote, frozen when it was revised (OR-8): what the client received then. Read only. */
+export interface QuoteSnapshot {
+  revision: number
+  number: string | null
+  status: QuoteStatus
+  clientId: string
+  currency: string
+  issueDate: string | null
+  validUntil: string | null
+  discountKind: 'percent' | 'amount' | null
+  discountValue: string | null
+  notes: string | null
+  secondLocale: 'es' | 'en' | null
+  bankAccountId: string | null
+  subtotal: string
+  discountAmount: string
+  netTotal: string
+  taxTotal: string | null
+  total: string | null
+  sentAt: string | null
+  sentTo: string[] | null
+  sentVia: 'email' | 'manual' | null
+  /** The PDF the client got for that revision (`files.owner_type = 'quote_pdf'`). */
+  pdfFileId: string | null
+  lines: QuoteLineSnapshot[]
+}
+
+/**
+ * Quotes (OR-8, accounting 08): a client's offer, optionally linked to a planned project (the proposal itself stays the
+ * planned project's description). Draft → sent → accepted or rejected; «expired» is derived from `valid_until` while
+ * sent. The number comes from the company's quote series on the first sending and is kept by every revision: editing a
+ * sent quote stores the current revision in `quote_revisions` and brings it back to draft with `revision + 1`. Lines and
+ * totals work exactly like an invoice's (`totals.ts`). `pdf_file_id` is the current revision's PDF, stored when sent.
+ */
+export const quotes = pgTable('quotes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  clientId: uuid('client_id').notNull().references(() => clientAccounts.id),
+  plannedProjectId: uuid('planned_project_id').references(() => plannedProjects.id),
+  projectId: uuid('project_id').references(() => projects.id),
+  number: text('number'),
+  revision: integer('revision').notNull().default(1),
+  status: text('status', { enum: QUOTE_STATUSES }).notNull().default('draft'),
+  currency: char('currency', { length: 3 }).notNull(),
+  issueDate: date('issue_date', { mode: 'string' }),
+  validUntil: date('valid_until', { mode: 'string' }),
+  discountKind: text('discount_kind', { enum: DISCOUNT_KINDS }),
+  discountValue: numeric('discount_value', { precision: 14, scale: 3 }),
+  notes: text('notes'),
+  secondLocale: text('second_locale', { enum: SECOND_LOCALES }),
+  bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id),
+  subtotal: numeric('subtotal', { precision: 16, scale: 2 }).notNull().default('0'),
+  discountAmount: numeric('discount_amount', { precision: 16, scale: 2 }).notNull().default('0'),
+  netTotal: numeric('net_total', { precision: 16, scale: 2 }).notNull().default('0'),
+  taxTotal: numeric('tax_total', { precision: 16, scale: 2 }).default('0'),
+  total: numeric('total', { precision: 16, scale: 2 }).default('0'),
+  pdfFileId: uuid('pdf_file_id').references((): AnyPgColumn => files.id),
+  sentAt: ts('sent_at'),
+  sentTo: text('sent_to').array(),
+  sentVia: text('sent_via', { enum: SENT_VIA }),
+  decidedAt: ts('decided_at'),
+  rejectReason: text('reject_reason'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('quotes_client').on(t.clientId),
+  index('quotes_planned').on(t.plannedProjectId),
+  index('quotes_created').on(t.createdAt, t.id),
+  uniqueIndex('quotes_number').on(t.legalEntityId, t.number).where(sql`number is not null`),
+  check('quotes_status', sql`${t.status} in ('draft', 'sent', 'accepted', 'rejected')`),
+  check('quotes_revision', sql`${t.revision} >= 1`),
+  check('quotes_discount', sql`(${t.discountKind} is null) = (${t.discountValue} is null) and (${t.discountKind} is null or ${t.discountKind} in ('percent', 'amount'))`),
+  check('quotes_discount_value', sql`${t.discountValue} is null or (${t.discountValue} >= 0 and (${t.discountKind} <> 'percent' or ${t.discountValue} <= 100))`),
+  check('quotes_second_locale', sql`${t.secondLocale} is null or ${t.secondLocale} in ('es', 'en')`),
+  check('quotes_total_complete', sql`(${t.taxTotal} is null) = (${t.total} is null)`),
+  // Sent once = numbered; a revision back in draft keeps its number.
+  check('quotes_number_sent', sql`${t.status} = 'draft' or (${t.number} is not null and ${t.issueDate} is not null and ${t.sentAt} is not null and ${t.total} is not null)`),
+  check('quotes_sent', sql`(${t.sentAt} is null) = (${t.sentVia} is null) and (${t.sentAt} is null or (${t.status} <> 'draft' and ${t.sentTo} is not null and ${t.sentVia} in ('email', 'manual')))`),
+  check('quotes_pdf_sent', sql`${t.pdfFileId} is null or ${t.status} <> 'draft'`),
+  check('quotes_decided', sql`(${t.decidedAt} is not null) = (${t.status} in ('accepted', 'rejected')) and (${t.rejectReason} is null or ${t.status} = 'rejected')`),
+])
+
+/** Quote lines (OR-8): the same columns and rules as invoice lines. */
+export const quoteLines = pgTable('quote_lines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  quoteId: uuid('quote_id').notNull().references(() => quotes.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  catalogItemId: uuid('catalog_item_id').references(() => catalogItems.id),
+  description: text('description').notNull(),
+  quantity: numeric('quantity', { precision: 12, scale: 3 }).notNull(),
+  unit: text('unit', { enum: DOCUMENT_UNITS }).notNull(),
+  unitPrice: numeric('unit_price', { precision: 12, scale: 2 }).notNull(),
+  discountPercent: numeric('discount_percent', { precision: 6, scale: 3 }),
+  taxRateId: uuid('tax_rate_id').references(() => taxRates.id),
+  taxPercent: numeric('tax_percent', { precision: 6, scale: 3 }),
+  taxExemptionId: uuid('tax_exemption_id').references(() => taxExemptions.id),
+  base: numeric('base', { precision: 16, scale: 2 }).notNull(),
+  tax: numeric('tax', { precision: 16, scale: 2 }),
+  ...stamps(),
+}, t => [
+  uniqueIndex('quote_lines_position').on(t.quoteId, t.position),
+  check('quote_lines_unit', sql`${t.unit} in ('hour', 'day', 'month', 'unit')`),
+  check('quote_lines_discount', sql`${t.discountPercent} is null or ${t.discountPercent} between 0 and 100`),
+  check('quote_lines_one_tax', sql`${t.taxRateId} is null or ${t.taxExemptionId} is null`),
+  check('quote_lines_tax_percent', sql`(${t.taxRateId} is null) = (${t.taxPercent} is null)`),
+])
+
+/** Earlier revisions of a quote (OR-8): a read-only snapshot of each one, taken when the next one started. */
+export const quoteRevisions = pgTable('quote_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  quoteId: uuid('quote_id').notNull().references(() => quotes.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  snapshot: jsonb('snapshot').$type<QuoteSnapshot>().notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  uniqueIndex('quote_revisions_revision').on(t.quoteId, t.revision),
+])
+
+/**
+ * Billing plan of a quote (OR-8, accounting 08): milestones with a label, a share (all percentages or all amounts,
+ * adding up to 100 % or the quote's net) and an optional expected date. The invoice made for a milestone points to it
+ * (`invoices.quote_milestone_id`); a milestone is «invoiced» while that invoice is not cancelled.
+ */
+export const quoteMilestones = pgTable('quote_milestones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  quoteId: uuid('quote_id').notNull().references(() => quotes.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  label: text('label').notNull(),
+  percent: numeric('percent', { precision: 6, scale: 3 }),
+  amount: numeric('amount', { precision: 16, scale: 2 }),
+  expectedOn: date('expected_on', { mode: 'string' }),
+  ...stamps(),
+}, t => [
+  uniqueIndex('quote_milestones_position').on(t.quoteId, t.position),
+  check('quote_milestones_share', sql`(${t.percent} is null) <> (${t.amount} is null)`),
+  check('quote_milestones_percent', sql`${t.percent} is null or (${t.percent} > 0 and ${t.percent} <= 100)`),
+  check('quote_milestones_amount', sql`${t.amount} is null or ${t.amount} > 0`),
 ])
 
 export const PAYMENT_METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const

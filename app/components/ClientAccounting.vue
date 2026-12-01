@@ -1,0 +1,69 @@
+<script setup lang="ts">
+// «Pressupostos i factures» on the client page (accounting-invoicing OR-8): the client's latest quotes and invoices from
+// the accounting routes, and «Nou pressupost». Shown only to people with the accounting flag (the page decides); the
+// amounts come from those routes, never from the client's own projection.
+import type { QuoteStatus } from '~/utils/documents'
+
+const props = defineProps<{ clientId: string }>()
+const { t } = useI18n()
+const { money, day } = useFormat()
+const toasts = useToasts()
+
+interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, plannedProject: { id: string, name: string } | null }
+interface InvoiceItem { id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean }
+const LIMIT = 10
+const [{ data: quotes, error: qError, refresh: qRefresh }, { data: invoices, error: iError, refresh: iRefresh }] = await Promise.all([
+  useFetch<{ items: QuoteItem[], nextCursor: string | null }>('/api/v1/quotes', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
+  useFetch<{ items: InvoiceItem[], nextCursor: string | null }>('/api/v1/invoices', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
+])
+const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
+
+const creating = ref(false)
+async function newQuote() {
+  creating.value = true
+  try {
+    const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.clientId } })
+    await navigateTo(`/accounting/quotes/${q.id}`)
+  }
+  catch (e) { toasts.error(e) }
+  finally { creating.value = false }
+}
+</script>
+
+<template>
+  <section class="card bg-base-100" aria-labelledby="h-client-accounting">
+    <div class="card-body gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 id="h-client-accounting" class="card-title mr-auto">{{ t('accounting.clientCard.title') }}</h2>
+        <button type="button" class="btn btn-sm" :disabled="creating" @click="newQuote"><AppIcon name="plus" :size="16" />{{ t('accounting.quotes.new') }}</button>
+      </div>
+      <h3 class="font-semibold text-sm">{{ t('accounting.tabs.quotes') }}</h3>
+      <LoadError v-if="qError" compact @retry="qRefresh()" />
+      <p v-else-if="!quotes.items.length" class="text-sm muted">{{ t('accounting.clientCard.noQuotes') }}</p>
+      <ul v-else class="rows">
+        <li v-for="q in quotes.items" :key="q.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <NuxtLink :to="`/accounting/quotes/${q.id}`" class="link link-hover font-semibold mr-auto">
+            {{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}<template v-if="q.plannedProject"> · {{ q.plannedProject.name }}</template>
+          </NuxtLink>
+          <QuoteStatusBadge :status="q.status" :expired="q.expired" small />
+          <span class="num">{{ q.complete ? money(q.total, q.currency) : t('accounting.quotes.incomplete') }}</span>
+        </li>
+      </ul>
+      <h3 class="font-semibold text-sm">{{ t('accounting.tabs.invoices') }}</h3>
+      <LoadError v-if="iError" compact @retry="iRefresh()" />
+      <p v-else-if="!invoices.items.length" class="text-sm muted">{{ t('accounting.clientCard.noInvoices') }}</p>
+      <ul v-else class="rows">
+        <li v-for="i in invoices.items" :key="i.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold mr-auto">
+            {{ i.number ?? t('accounting.invoices.draftTitle') }}<template v-if="i.issueDate"> · {{ day(i.issueDate) }}</template>
+          </NuxtLink>
+          <span class="badge badge-sm status-pill" :class="statusClass[i.status]">{{ t(`accounting.invoices.status.${i.status}`) }}</span>
+          <span v-if="i.kind === 'credit_note'" class="badge badge-sm badge-outline">{{ t('accounting.invoices.creditNote') }}</span>
+          <PaymentBadge :status="i.paymentStatus" :overdue="i.overdue" small />
+          <span class="num">{{ i.complete ? money(i.total, i.currency) : t('accounting.invoices.incomplete') }}</span>
+        </li>
+      </ul>
+      <NuxtLink to="/accounting" class="link text-sm self-start">{{ t('accounting.clientCard.all') }}</NuxtLink>
+    </div>
+  </section>
+</template>

@@ -91,6 +91,10 @@ import { createCreditNote, issueInvoice } from '../server/services/accounting/is
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
 import { getInvoiceMailDraft, sendInvoice } from '../server/services/accounting/send'
 import { createShareLink, listShareLinks } from '../server/services/accounting/share-links'
+import { createQuote, getQuote, listQuoteRevisions, listQuotes, updateQuote } from '../server/services/accounting/quotes'
+import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
+import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
+import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -188,6 +192,26 @@ beforeAll(async () => {
   const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
   r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
   r('getInvoice', await getInvoice(admin, issued.id))
+  // Accounting OR-8: a quote from a planned project, revised, sent, accepted and invoiced by milestone.
+  const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
+  const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }
+  const qPlan = r('setQuoteBillingPlan', await setBillingPlan(admin, quote.id, routes.setQuoteBillingPlan.body.parse({ version: quote.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60', expectedOn: '2026-08-01' }] }))) as { version: number }
+  r('getQuoteMailDraft', await getQuoteMailDraft(admin, quote.id))
+  const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true }))
+  void qPlan
+  const qRev = await updateQuote(admin, quote.id, routes.updateQuote.body.parse({ revise: true, version: qSent.version, notes: 'Revisat', issueDate: '2026-06-10', validUntil: '2026-07-10' }))
+  r('updateQuote', qRev)
+  const qSent2 = r('sendQuote', await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, to: ['p@fiscal.test'] }))) as { version: number }
+  r('listQuoteRevisions', await listQuoteRevisions(admin, quote.id))
+  r('createQuoteShareLink', await createShareLink(admin, 'quote', quote.id, routes.createQuoteShareLink.body.parse({})))
+  r('listQuoteShareLinks', await listShareLinks(admin, 'quote', quote.id))
+  const qAccepted = r('acceptQuote', await acceptQuote(admin, quote.id, routes.acceptQuote.body.parse({ version: qSent2.version }))) as { billingPlan: { milestones: { id: string }[] } }
+  r('createQuoteInvoice', await createQuoteInvoice(admin, quote.id, routes.createQuoteInvoice.body.parse({ milestoneId: qAccepted.billingPlan.milestones[0]!.id })))
+  r('getQuote', await getQuote(admin, quote.id))
+  r('listQuotes', await listQuotes(admin, { limit: 5 }))
+  const qOther = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, lines: [{ description: 'Altra', quantity: '1', unitPrice: '10', taxRateId: taxRate.id }] }))
+  const qOtherSent = await sendQuote(admin, qOther.id, routes.sendQuote.body.parse({ sentManually: true }))
+  r('rejectQuote', await rejectQuote(admin, qOther.id, routes.rejectQuote.body.parse({ version: qOtherSent.version, reason: 'No' })))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))

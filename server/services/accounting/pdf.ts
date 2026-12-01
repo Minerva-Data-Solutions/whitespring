@@ -323,10 +323,31 @@ const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `
 
 type Invoice = typeof invoices.$inferSelect
 
-const partyFrom = (r: typeof legalEntities.$inferSelect | typeof clientAccounts.$inferSelect): PartySnapshot => ({
+/** The live fiscal data of the company or client (a draft's PDF, and quotes, which are never frozen). */
+export const partyFrom = (r: typeof legalEntities.$inferSelect | typeof clientAccounts.$inferSelect): PartySnapshot => ({
   name: r.name, legalName: r.legalName, taxId: r.taxId, addressLine1: r.addressLine1, addressLine2: r.addressLine2,
   postalCode: r.postalCode, city: r.city, region: r.region, country: r.country,
 })
+
+/** The company's logo file for the template (PNG or JPEG), or null. */
+export async function logoFor(db: DbOrTx, entity: { logoFileId: string | null }): Promise<{ path: string, ext: 'png' | 'jpg' } | null> {
+  if (!entity.logoFileId) return null
+  const [f] = await db.select().from(files).where(and(eq(files.id, entity.logoFileId), eq(files.ownerType, 'legal_entity_logo')))
+  return f && (f.mimeType === 'image/png' || f.mimeType === 'image/jpeg') ? { path: filePath(f.storageKey), ext: f.mimeType === 'image/png' ? 'png' : 'jpg' } : null
+}
+
+/** The «no tax» reasons the lines use, with the legal text the PDF prints. */
+export async function exemptionsOf(db: DbOrTx, lines: { taxExemptionId: string | null }[]) {
+  const ids = [...new Set(lines.map(l => l.taxExemptionId).filter((x): x is string => !!x))]
+  const rows = ids.length ? await db.select().from(taxExemptions).where(inArray(taxExemptions.id, ids)) : []
+  return new Map(rows.map(e => [e.id, { label: e.label, legalText: e.legalText }]))
+}
+
+/** The bank account printed on a document, or null. */
+export async function bankFor(db: DbOrTx, bankAccountId: string | null) {
+  const [bank] = bankAccountId ? await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId)) : []
+  return bank ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null
+}
 
 /** Render an invoice or credit note as it is now: an issued one from its frozen parties, a draft from the live ones. */
 async function renderInvoice(db: DbOrTx, inv: Invoice) {
@@ -335,9 +356,6 @@ async function renderInvoice(db: DbOrTx, inv: Invoice) {
   const lines = (await linesOf(db, inv.id)).map(resolvedOf)
   const discount = discountOf(inv.discountKind, inv.discountValue)
   const view = await documentView(db, lines, totalsOf(lines, discount))
-  const exemptionIds = [...new Set(lines.map(l => l.taxExemptionId).filter((x): x is string => !!x))]
-  const exemptions = exemptionIds.length ? await db.select().from(taxExemptions).where(inArray(taxExemptions.id, exemptionIds)) : []
-  const [bank] = inv.bankAccountId ? await db.select().from(bankAccounts).where(eq(bankAccounts.id, inv.bankAccountId)) : []
   let rectifies: PdfSource['rectifies'] = null
   if (inv.rectifiesInvoiceId) {
     const [o] = await db.select({ number: invoices.number, issueDate: invoices.issueDate }).from(invoices).where(eq(invoices.id, inv.rectifiesInvoiceId))
@@ -351,15 +369,11 @@ async function renderInvoice(db: DbOrTx, inv: Invoice) {
     entity: { accentColor: entity!.accentColor, footerText: entity!.footerText },
     dates: { issueDate: inv.issueDate, operationDate: inv.operationDate, dueDate: inv.kind === 'invoice' ? inv.dueDate : null },
     rectifies, discount, view,
-    exemptions: new Map(exemptions.map(e => [e.id, { label: e.label, legalText: e.legalText }])),
-    bank: bank ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null,
+    exemptions: await exemptionsOf(db, lines),
+    bank: await bankFor(db, inv.bankAccountId),
     notes: inv.notes,
   })
-  let logo: { path: string, ext: 'png' | 'jpg' } | null = null
-  if (entity!.logoFileId) {
-    const [f] = await db.select().from(files).where(and(eq(files.id, entity!.logoFileId), eq(files.ownerType, 'legal_entity_logo')))
-    if (f && (f.mimeType === 'image/png' || f.mimeType === 'image/jpeg')) logo = { path: filePath(f.storageKey), ext: f.mimeType === 'image/png' ? 'png' : 'jpg' }
-  }
+  const logo = await logoFor(db, entity!)
   // Issued: the issue date (UTC midnight) as creation date, so the file says when the document is from.
   const createdAt = !draft && inv.issueDate ? new Date(`${inv.issueDate}T00:00:00Z`) : new Date()
   return renderPdf(data, logo, createdAt)

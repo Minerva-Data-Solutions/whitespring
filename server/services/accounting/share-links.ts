@@ -2,7 +2,7 @@
 // PDF without a session until the link expires (1–30 days, default 7) or is revoked. The token is shown once, in the
 // create response, and only its SHA-256 is stored. Creating a link puts an amount outside the session: agents propose it
 // (`approval: 'accounting'`); revoking is always safe. Unknown, expired and revoked tokens get the same 404, and the
-// public route is limited per IP. Documents plug in through `DOCUMENTS` (invoices now; quotes in OR-8).
+// public route is limited per IP. Documents plug in through `DOCUMENTS` (invoices; quotes since OR-8).
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
@@ -19,6 +19,8 @@ import { rateLimit } from '../../utils/rate-limit'
 import { requireAccounting } from './access'
 import { load } from './invoices'
 import { invoicePdf, pdfFileName } from './pdf'
+import { quotePdf, quoteSharedFile } from './quote-actions'
+import { loadQuote } from './quotes'
 
 export const ShareLinkInput = z.object({
   expiresInDays: z.number().int().min(1).max(30).optional().meta({ description: 'Days until the link stops working (1–30, default 7)' }),
@@ -34,6 +36,8 @@ interface SharedDocument {
   prepare: (actor: Actor, id: string) => Promise<{ number: string | null }>
   /** The stored PDF a valid link opens; null when there is none (the link then answers 404 like any other). */
   file: (db: DbOrTx, id: string) => Promise<{ path: string, name: string } | null>
+  /** 404 when the document does not exist (listing its links). */
+  exists: (db: DbOrTx, id: string) => Promise<unknown>
 }
 
 const DOCUMENTS: Partial<Record<ShareResourceType, SharedDocument>> = {
@@ -51,6 +55,19 @@ const DOCUMENTS: Partial<Record<ShareResourceType, SharedDocument>> = {
         .innerJoin(files, and(eq(files.id, invoices.pdfFileId), eq(files.ownerType, 'invoice_pdf'))).where(eq(invoices.id, id))
       return r && r.inv.status !== 'draft' ? { path: filePath(r.storageKey), name: pdfFileName(r.inv) } : null
     },
+    exists: load,
+  },
+  // OR-8: a quote's link opens the PDF of its current sent revision; while a new revision is a draft, it opens nothing.
+  quote: {
+    authorize: requireAccounting,
+    async prepare(actor, id) {
+      const q = await loadQuote(getDb(), id)
+      if (q.status === 'draft') fail(409, 'not_sent')
+      if (!q.pdfFileId) await quotePdf(actor, id)
+      return { number: q.number }
+    },
+    file: quoteSharedFile,
+    exists: loadQuote,
   },
 }
 
@@ -90,12 +107,12 @@ export async function createShareLink(actor: Actor, type: ShareResourceType, res
   })
 }
 
-/** GET /invoices/{id}/share-links: every link of the document, newest first, without its token (never stored). */
+/** GET /invoices/{id}/share-links (and /quotes/…): every link of the document, newest first, without its token (never stored). */
 export async function listShareLinks(actor: Actor, type: ShareResourceType, resourceId: string) {
   const doc = documentOf(type)
   doc.authorize(actor)
   const db = getDb()
-  if (type === 'invoice') await load(db, resourceId)
+  await doc.exists(db, resourceId)
   const rows = await db.select().from(shareLinks).where(and(eq(shareLinks.resourceType, type), eq(shareLinks.resourceId, resourceId)))
     .orderBy(desc(shareLinks.createdAt), desc(shareLinks.id)).limit(100)
   const now = new Date()

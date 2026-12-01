@@ -29,12 +29,12 @@ export const SendInput = z.object({
 /** What a document mail says by default, from the Catalan templates (`mail.*` in ca.json). */
 export interface MailDraft { to: string[], cc: string[], subject: string, message: string, attachmentName: string, mailAvailable: boolean }
 
-const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
+export const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 /** Without repeated addresses (case-insensitive), keeping the first spelling. */
-const unique = (xs: string[]) => xs.filter((x, i) => xs.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i)
+export const unique = (xs: string[]) => xs.filter((x, i) => xs.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i)
 
 /** The client's address for documents: its billing email, else its general one; none → empty. */
-async function defaultRecipients(db: DbOrTx, clientId: string) {
+export async function defaultRecipients(db: DbOrTx, clientId: string) {
   const [c] = await db.select({ billingEmail: clientAccounts.billingEmail, email: clientAccounts.email }).from(clientAccounts).where(eq(clientAccounts.id, clientId))
   const to = c?.billingEmail?.trim() || c?.email?.trim()
   return to ? [to] : []

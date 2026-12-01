@@ -2,10 +2,10 @@
 // notes. Everything a person or an agent sends for a line is resolved here on the server: catalogue item → text, unit
 // and price; the proposed tax for a new line; rate and reason checks; and the totals (`totals.ts`). The UI never
 // computes: while editing it calls POST /accounting/calculate with the unsaved document.
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { catalogItems, clientAccounts, legalEntities, taxExemptions, taxRates } from '../../database/schema'
+import { bankAccounts, catalogItems, clientAccounts, legalEntities, taxExemptions, taxRates } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { civilDate } from '../projects'
@@ -45,7 +45,8 @@ export type Discount = z.output<typeof DiscountInput>
 
 export const CalculateInput = z.object({
   invoiceId: id.optional().meta({ description: 'The saved invoice being edited: its lines (by `id`) keep their saved tax, and omitted fields come from it' }),
-  legalEntityId: id.optional().meta({ description: 'Issuing company; default the invoice\'s, else the only active one' }),
+  quoteId: id.optional().meta({ description: 'The saved quote being edited (instead of `invoiceId`): its lines keep their saved tax, and omitted fields come from it' }),
+  legalEntityId: id.optional().meta({ description: 'Issuing company; default the saved document\'s, else the only active one' }),
   clientId: id.nullish().meta({ description: 'The client decides the proposed tax (same country as the company or not)' }),
   currency: Currency.optional(),
   issueDate: dateOnly.nullish(),
@@ -172,6 +173,20 @@ export async function resolveLines(db: DbOrTx, ctx: DocumentContext, input: Line
       unitPrice: dec2(price), discountPercent, ...tax, taxPercent: tax.taxPercent === null ? null : dec3(tax.taxPercent),
     }
   })
+}
+
+/** A bank account of the company, active (400 invalid_bank_account otherwise); null stays null. */
+export async function checkBankAccount(db: DbOrTx, legalEntityId: string, bankAccountId: string | null) {
+  if (!bankAccountId) return null
+  const [b] = await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId))
+  if (!b || b.legalEntityId !== legalEntityId || !b.active) fail(400, 'invalid_bank_account')
+  return b!.id
+}
+
+/** The company's default active account, printed on new documents. */
+export async function defaultBankAccount(db: DbOrTx, legalEntityId: string) {
+  const [b] = await db.select({ id: bankAccounts.id }).from(bankAccounts).where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.isDefault, true), eq(bankAccounts.active, true)))
+  return b?.id ?? null
 }
 
 // ---- totals and the wire shape

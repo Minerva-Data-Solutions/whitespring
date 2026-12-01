@@ -63,6 +63,7 @@ async function removeContact(cid: string) {
       <ClientSalesCard :client="client" @changed="refresh(); timeline?.refreshStages(); steps?.refresh()" />
       <ClientNextSteps ref="steps" :client-id="id" :projects="client.projects" @changed="timeline?.refresh()" />
       <PlannedProjects :client="client" @changed="refresh(); timeline?.refreshStages()" />
+      <ClientAccounting v-if="me?.canManageAccounting" :client-id="id" />
       <form class="card bg-base-100" v-submit="save">
         <div class="card-body grid sm:grid-cols-2 gap-4">
           <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="form.name" required class="input input-sm w-full"></label>

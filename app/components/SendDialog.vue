@@ -2,12 +2,14 @@
 // «Envia» (accounting-invoicing OR-7): the mail the server would send by default (recipients, subject and text from
 // GET …/mail-draft), editable, with the stored PDF attached. Without SMTP the dialog says so and only offers «Marca com
 // a enviada» (nothing is mailed); with SMTP that option stays available for documents sent another way. `base` is the
-// document's API path (`/api/v1/invoices/<id>`; quotes reuse it in OR-8).
+// document's API path (`/api/v1/invoices/<id>` or `/api/v1/quotes/<id>`); `kind="quote"` uses the quote wording (OR-8).
 interface MailDraft { to: string[], cc: string[], subject: string, message: string, attachmentName: string, mailAvailable: boolean }
-const props = defineProps<{ base: string, number: string | null }>()
+const props = defineProps<{ base: string, number: string | null, kind?: 'invoice' | 'quote' }>()
 const emit = defineEmits<{ sent: [doc: unknown] }>()
 
 const { t } = useI18n()
+/** The quote's own wording where it differs from an invoice's. */
+const tk = (key: 'title' | 'intro' | 'noSmtp' | 'manual' | 'markSent' | 'marked') => (props.kind === 'quote' ? `accounting.send.quote.${key}` : `accounting.send.${key}`)
 const toasts = useToasts()
 
 const dialog = ref<HTMLDialogElement>()
@@ -36,7 +38,7 @@ async function submit() {
       : { to: split(form.to), cc: split(form.cc), subject: form.subject.trim(), message: form.message.trim() }
     const doc = await $fetch<unknown>(`${props.base}/send` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body })
     dialog.value?.close()
-    toasts.success(t(form.manual ? 'accounting.send.marked' : 'accounting.send.queued'))
+    toasts.success(t(form.manual ? tk('marked') : 'accounting.send.queued'))
     emit('sent', doc)
   }
   catch (e) { toasts.error(e) }
@@ -47,18 +49,18 @@ async function submit() {
 <template>
   <Teleport to="body">
     <dialog ref="dialog" class="modal" aria-labelledby="send-title" @close="form.open = false">
-      <form v-if="form.open" class="modal-box max-w-lg flex flex-col gap-4" :aria-busy="!form.ready" v-submit="submit">
+      <form v-if="form.open" class="modal-box max-w-lg flex flex-col gap-4" :aria-busy="!form.ready || undefined" v-submit="submit">
         <div>
-          <h2 id="send-title" class="section-title">{{ t('accounting.send.title', { number: number ?? '' }) }}</h2>
-          <p v-if="form.mailAvailable" class="text-sm muted mt-1">{{ t('accounting.send.intro') }}</p>
+          <h2 id="send-title" class="section-title">{{ t(tk('title'), { number: number ?? '' }) }}</h2>
+          <p v-if="form.mailAvailable" class="text-sm muted mt-1">{{ t(tk('intro')) }}</p>
         </div>
         <div v-if="form.ready && !form.mailAvailable" role="note" class="alert alert-warning flex-col items-start gap-1">
           <p class="font-semibold">{{ t('accounting.send.noSmtpTitle') }}</p>
-          <p class="text-sm">{{ t('accounting.send.noSmtp') }}</p>
+          <p class="text-sm">{{ t(tk('noSmtp')) }}</p>
         </div>
         <label v-if="form.mailAvailable" class="flex items-start gap-2 text-sm">
           <input v-model="form.manual" type="checkbox" class="checkbox checkbox-sm mt-0.5" aria-describedby="send-manual-help">
-          <span>{{ t('accounting.send.manual') }}</span>
+          <span>{{ t(tk('manual')) }}</span>
         </label>
         <p v-if="form.manual" id="send-manual-help" class="text-meta muted -mt-2">{{ t('accounting.send.manualHelp') }}</p>
         <label class="form-control"><span class="label">{{ t('accounting.send.to') }}</span>
@@ -81,7 +83,7 @@ async function submit() {
         </template>
         <div class="modal-action mt-1">
           <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="form.busy || !form.ready">{{ form.manual ? t('accounting.send.markSent') : t('accounting.send.submit') }}</button>
+          <button class="btn btn-primary btn-sm" :disabled="form.busy || !form.ready">{{ form.manual ? t(tk('markSent')) : t('accounting.send.submit') }}</button>
         </div>
       </form>
       <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>

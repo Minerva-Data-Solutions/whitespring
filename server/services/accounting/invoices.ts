@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { bankAccounts, clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, SECOND_LOCALES } from '../../database/schema'
+import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, quotes, SECOND_LOCALES } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -17,8 +17,8 @@ import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { PAYMENT_FILTERS, paymentFilter, paymentState, paymentStateOf } from './payments'
 import {
-  calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, loadClient, pickEntity,
-  resolveLines, storedTotals, today, totalsOf, type DocumentContext, type ResolvedLine,
+  calculateDocument, CalculateInput, checkBankAccount, Currency, defaultBankAccount, DiscountInput, discountOf, DocumentLineInput, documentView, loadClient,
+  pickEntity, resolveLines, storedTotals, today, totalsOf, type DocumentContext, type ResolvedLine,
 } from './documents'
 
 const fields = {
@@ -55,7 +55,6 @@ export const InvoiceListQuery = z.object({
 })
 
 type Invoice = typeof invoices.$inferSelect
-type Line = typeof invoiceLines.$inferSelect
 
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
@@ -64,19 +63,8 @@ export function dueFrom(base: string | null | undefined, client: { dueDays: numb
   return base ? addDays(base, client.dueDays ?? entity.defaultDueDays) : null
 }
 
-async function checkBankAccount(db: DbOrTx, legalEntityId: string, bankAccountId: string | null) {
-  if (!bankAccountId) return null
-  const [b] = await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId))
-  if (!b || b.legalEntityId !== legalEntityId || !b.active) fail(400, 'invalid_bank_account')
-  return b!.id
-}
-
-async function defaultBankAccount(db: DbOrTx, legalEntityId: string) {
-  const [b] = await db.select({ id: bankAccounts.id }).from(bankAccounts).where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.isDefault, true), eq(bankAccounts.active, true)))
-  return b?.id ?? null
-}
-
-export const resolvedOf = (l: Line): ResolvedLine => ({
+/** A stored line (of an invoice or a quote) as a resolved line. */
+export const resolvedOf = (l: Omit<ResolvedLine, 'id'> & { id: string }): ResolvedLine => ({
   id: l.id, catalogItemId: l.catalogItemId, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice,
   discountPercent: l.discountPercent, taxRateId: l.taxRateId, taxPercent: l.taxPercent, taxExemptionId: l.taxExemptionId,
 })
@@ -144,6 +132,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
   }
   const payment = await paymentStateOf(db, inv.id)
   const [pdf] = inv.pdfFileId ? await db.select({ sha256: files.sha256 }).from(files).where(eq(files.id, inv.pdfFileId)) : []
+  const [quote] = inv.quoteId ? await db.select({ id: quotes.id, number: quotes.number }).from(quotes).where(eq(quotes.id, inv.quoteId)) : []
   return {
     id: inv.id, kind: inv.kind, status: inv.status, number: inv.number,
     legalEntity: { id: inv.legalEntityId, name: p!.entityName },
@@ -154,6 +143,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     issuedAt: inv.issuedAt, issuedBy: inv.issuedBy, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot,
     rectifies, rectifyReason: inv.rectifyReason, pdfSha256: pdf?.sha256 ?? null,
     sentAt: inv.sentAt, sentTo: inv.sentTo, sentVia: inv.sentVia,
+    quote: quote ? { ...quote, milestoneId: inv.quoteMilestoneId } : null,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
     ...payment,
     warnings,
@@ -247,9 +237,11 @@ export async function deleteInvoice(actor: Actor, invoiceId: string, version?: n
   })
 }
 
-/** POST /accounting/calculate: with `invoiceId`, the saved invoice fills what the body omits. */
+/** POST /accounting/calculate: with `invoiceId` (or `quoteId`), the saved document fills what the body omits. */
 export async function calculate(actor: Actor, input: z.output<typeof CalculateInput>) {
   requireAccounting(actor)
+  // Loaded on demand: quotes.ts builds on this module.
+  if (input.quoteId && !input.invoiceId) return (await import('./quotes')).calculateQuote(actor, { ...input, quoteId: input.quoteId })
   if (!input.invoiceId) return calculateDocument(actor, input, null)
   const db = getDb()
   const inv = await load(db, input.invoiceId)
@@ -262,8 +254,8 @@ export async function calculate(actor: Actor, input: z.output<typeof CalculateIn
 
 // ---- list
 
-const encodeCursor = (at: string, rowId: string) => Buffer.from(JSON.stringify([at, rowId])).toString('base64url')
-function decodeCursor(cursor: string): [string, string] {
+export const encodeCursor = (at: string, rowId: string) => Buffer.from(JSON.stringify([at, rowId])).toString('base64url')
+export function decodeCursor(cursor: string): [string, string] {
   try {
     const v = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown
     if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && z.uuid().safeParse(v[1]).success && !Number.isNaN(Date.parse(v[0]))) return v as [string, string]

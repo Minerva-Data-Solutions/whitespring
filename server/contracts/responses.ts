@@ -125,6 +125,8 @@ export const Invoice = z.object({
   sentAt: n(dt).meta({ description: 'Last time it was sent (POST /invoices/{id}/send); null if never' }),
   sentTo: n(z.array(z.string())).meta({ description: 'Addresses it was last sent to (may be empty when marked as sent by hand)' }),
   sentVia: n(z.enum(['email', 'manual'])).meta({ description: '`email`: queued with the PDF attached; `manual`: marked as sent by hand, no mail' }),
+  quote: n(z.object({ id, number: n(z.string()), milestoneId: n(id).meta({ description: 'The milestone of its billing plan it invoices; null for the whole quote or what was left' }) }))
+    .meta({ description: 'The quote it was made from (POST /quotes/{id}/invoices)' }),
   creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
@@ -154,6 +156,50 @@ export const ShareLink = z.object({
 }).meta({ id: 'ShareLink' })
 export const ShareLinkCreated = ShareLink.extend({ url: z.string().meta({ description: 'APP_URL/d/<token>: shown only in this response, never stored' }) }).meta({ id: 'ShareLinkCreated' })
 export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
+/** Accounting OR-8: quotes, their revisions and billing plan. */
+const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
+const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })
+const sentFields = {
+  sentAt: n(dt).meta({ description: 'Last time it was sent; null on a draft' }), sentTo: n(z.array(z.string())), sentVia: n(z.enum(['email', 'manual'])),
+}
+export const QuoteMilestone = z.object({
+  id, position: z.number().int(), label: z.string(), percent: n(percent), amount: n(money), expectedOn: n(date),
+  net: n(money).meta({ description: 'The net it invoices (the last milestone takes what rounding left); null while the plan does not add up' }),
+  invoice: n(z.object({ id, number: n(z.string()), status: InvoiceStatus })).meta({ description: 'Its invoice, unless cancelled' }),
+}).meta({ id: 'QuoteMilestone' })
+export const Quote = z.object({
+  id, status: QuoteStatus, expired: quoteExpired,
+  number: n(z.string()).meta({ description: 'From the quote series on the first sending; kept by every revision' }),
+  revision: z.number().int().meta({ description: '1, 2…: editing a sent quote starts the next revision' }),
+  previousRevisions: z.number().int().meta({ description: 'Earlier revisions kept (GET /quotes/{id}/revisions)' }),
+  legalEntity: Named, client: z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()) }),
+  plannedProject: n(Named), project: n(Named),
+  currency: z.string(), issueDate: n(date), validUntil: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
+  secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals,
+  pdfSha256: n(z.string()).meta({ description: 'SHA-256 of the PDF stored when this revision was sent' }), ...sentFields,
+  decidedAt: n(dt), rejectReason: n(z.string()),
+  billingPlan: z.object({
+    kind: n(z.enum(['percent', 'amount'])), matches: z.boolean().meta({ description: 'The milestones add up to 100 % or the net' }), milestones: z.array(QuoteMilestone),
+  }),
+  invoices: z.array(z.object({ id, number: n(z.string()), status: InvoiceStatus, issueDate: n(date), netTotal: money, total: n(money), milestoneId: n(id) }))
+    .meta({ description: 'Invoices made from it, drafts included' }),
+  invoiced: money.meta({ description: 'Net invoiced: issued invoices made from it minus their issued credit notes' }),
+  pending: money.meta({ description: 'Net still to invoice: net total − invoiced' }),
+  createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Quote' })
+export const QuoteListItem = z.object({
+  id, status: QuoteStatus, expired: quoteExpired, number: n(z.string()), revision: z.number().int(), legalEntity: Named, client: Named, plannedProject: n(Named),
+  currency: z.string(), issueDate: n(date), validUntil: n(date), netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(),
+  sentAt: n(dt), decidedAt: n(dt), version: z.number().int(), ...stamps,
+}).meta({ id: 'QuoteListItem' })
+export const QuoteList = z.object({ items: z.array(QuoteListItem), nextCursor: n(z.string()) }).meta({ id: 'QuoteList' })
+export const QuoteRevision = z.object({
+  revision: z.number().int(), revisedAt: dt.meta({ description: 'When the next revision started' }), revisedBy: uid,
+  number: n(z.string()), status: QuoteStatus, currency: z.string(), issueDate: n(date), validUntil: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
+  secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), subtotal: money, discountAmount: money, netTotal: money, taxTotal: n(money), total: n(money),
+  sentAt: n(dt), sentTo: n(z.array(z.string())), sentVia: n(z.enum(['email', 'manual'])), pdfSha256: n(z.string()),
+  lines: z.array(z.object({ description: z.string(), quantity: z.string(), unit: z.enum(['hour', 'day', 'month', 'unit']), unitPrice: money, discountPercent: n(percent), taxPercent: n(percent), taxExemptionId: n(id), base: money, tax: n(money) })),
+}).meta({ id: 'QuoteRevision', description: 'An earlier revision, as it was sent (read only)' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })

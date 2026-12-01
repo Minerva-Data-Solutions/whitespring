@@ -13,6 +13,12 @@ export interface TaxGroup { kind: 'rate' | 'exempt' | 'missing', taxRateId: stri
 export interface DocumentTotals {
   lines: DocumentLine[], taxGroups: TaxGroup[], subtotal: string, discountAmount: string, netTotal: string, taxTotal: string | null, total: string | null, complete: boolean
 }
+/** What the editor (`DocumentEditor`) needs of a saved invoice or quote. */
+export interface EditableDocument extends DocumentTotals {
+  id: string, version: number, legalEntity: { id: string, name: string }, client: { id: string, name: string },
+  currency: string, issueDate: string | null, operationDate?: string | null, dueDate?: string | null, validUntil?: string | null,
+  discount: { kind: 'percent' | 'amount', value: string } | null, notes: string | null, secondLocale: 'es' | 'en' | null, bankAccountId: string | null
+}
 export interface InvoiceDocument extends DocumentTotals {
   id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', version: number,
   legalEntity: { id: string, name: string }, client: { id: string, name: string, legalName: string | null, taxId: string | null, country: string | null },
@@ -26,6 +32,28 @@ export interface InvoiceDocument extends DocumentTotals {
   paidTotal: string | null, pendingTotal: string | null, paymentStatus: PaymentStatus | null, overdue: boolean
   // Sending (OR-7): the last time it was mailed or marked as sent
   sentAt: string | null, sentTo: string[] | null, sentVia: 'email' | 'manual' | null
+  // Made from a quote (OR-8)
+  quote: { id: string, number: string | null, milestoneId: string | null } | null
+}
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'rejected'
+export interface QuoteMilestone {
+  id: string, position: number, label: string, percent: string | null, amount: string | null, expectedOn: string | null, net: string | null,
+  invoice: { id: string, number: string | null, status: 'draft' | 'issued' | 'cancelled' } | null
+}
+/** A quote (OR-8): an invoice-like document with revisions, the client's answer and a billing plan. */
+export interface QuoteDocument extends EditableDocument {
+  status: QuoteStatus, expired: boolean, number: string | null, revision: number, previousRevisions: number,
+  client: { id: string, name: string, legalName: string | null, taxId: string | null, country: string | null },
+  plannedProject: { id: string, name: string } | null, project: { id: string, name: string } | null, validUntil: string | null,
+  pdfSha256: string | null, sentAt: string | null, sentTo: string[] | null, sentVia: 'email' | 'manual' | null, decidedAt: string | null, rejectReason: string | null,
+  billingPlan: { kind: 'percent' | 'amount' | null, matches: boolean, milestones: QuoteMilestone[] },
+  invoices: { id: string, number: string | null, status: 'draft' | 'issued' | 'cancelled', issueDate: string | null, netTotal: string, total: string | null, milestoneId: string | null }[]
+  invoiced: string, pending: string, createdAt: string
+}
+export interface QuoteRevision {
+  revision: number, revisedAt: string, number: string | null, issueDate: string | null, validUntil: string | null, currency: string,
+  netTotal: string, taxTotal: string | null, total: string | null, sentAt: string | null, sentVia: 'email' | 'manual' | null,
+  lines: { description: string, quantity: string, unit: DocumentUnit, unitPrice: string, base: string }[]
 }
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
 export interface InvoicePayment {

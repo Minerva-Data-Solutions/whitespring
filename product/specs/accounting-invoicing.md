@@ -533,6 +533,53 @@ Per ordre de risc:
 - **Done means:** d'un plantejat surt un pressupost revisable, acceptar-lo pot guanyar el plantejat, i les factures de
   totes les fites sumen el total.
 - **Checklist:** `tests/quotes.test.ts` (revisions, estats, acceptar tot o res, pla, cèntim sobrant, facturat i pendent).
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0053_accounting_quotes`: `quotes`, `quote_lines` (mateixes columnes i regles que les de factura),
+    `quote_revisions` (fotografia jsonb amb línies, totals, enviament i PDF de la revisió) i `quote_milestones`;
+    `invoices.quote_id` i `quote_milestone_id`; `files.owner_type = 'quote_pdf'`. Número únic per societat; un pressupost
+    no esborrany sempre té número, data, `sent_*` i total.
+  - El vincle fita → factura viu a `invoices.quote_milestone_id` (no a la fita): una fita és «facturada» mentre té una
+    factura no anul·lada (esborranys inclosos). Esborrar una fita sense factura viva deixa a nul el vincle de les anul·lades.
+  - Serveis: `quotes.ts` (CRUD, vista, llista, revisions, càlcul amb `quoteId` a `POST /accounting/calculate`),
+    `quote-actions.ts` (PDF, enviar, acceptar, rebutjar) i `quote-billing.ts` (pla i factures). Reutilitzen
+    `documents.ts`, `totals.ts`, `series.ts`, `pdf.ts` (`buildPdfData`, `renderPdf`, `logoFor`…), `send.ts` i el registre
+    `DOCUMENTS` de `share-links.ts`.
+  - Enviar un esborrany el «congela» en una transacció: línies amb impost (`409 no_lines` / `tax_required`), data d'avui
+    si no en té, número de la sèrie `quote` (bloquejada `FOR UPDATE`, com emetre) només el primer cop, PDF de la revisió
+    desat. Reenviar un enviat fa servir el mateix PDF. No es demanen dades fiscals (el pressupost no és un document
+    legal). Una revisió posterior a la primera surt al PDF com `P-2026-0001 · v2` i el fitxer, `P-2026-0001-v2.pdf`.
+  - Revisar (`PATCH` amb `revise: true`; sense, `409 revise_required`): desa la fotografia, puja `revision`, torna a
+    esborrany i buida data, `sent_*` i PDF (el proper enviament posa la data d'avui; si `validUntil` ha quedat enrere,
+    `400 invalid_interval` fins que es canviï). Acceptat o rebutjat: `409 quote_locked`. Esborrar: només un esborrany
+    sense número (mai enviat).
+  - Acceptar i rebutjar només des d'enviat (`409 not_sent`); un caducat també es pot acceptar. `winPlanned: true` demana
+    `areaId` i el permís d'imports (`403 finance_forbidden`: l'import acordat és un import de projecte), un plantejat
+    obert i en la moneda del pressupost (`409 no_planned_project` / `planned_project_closed` / `currency_mismatch`).
+    `winPlannedIn` (extret de `winPlanned`) corre dins la mateixa transacció amb el net com a import acordat i enllaça
+    el projecte al pressupost: si falla res, el pressupost segueix enviat. El mòdul de pipeline es carrega dins la
+    funció per no tancar un cicle d'imports amb els contractes.
+  - Pla (`PUT …/billing-plan`, directe per a agents, amb `version` del pressupost): tot percentatges o tot imports
+    (`400 plan_mixed`), suma 100 % o el net (`409 plan_mismatch`); una fita facturada no es treu ni canvia la part
+    (`409 milestone_invoiced`), sí el nom i la data. Si una revisió canvia el net, la vista diu `matches: false` i facturar
+    una fita torna `409 plan_mismatch`. No es pot editar en un rebutjat.
+  - Factura des del pressupost (només acceptat, `409 not_accepted`): el net de cada fita (percentatge arrodonit; la
+    darrera agafa la resta) es reparteix entre els grups d'impost en proporció a la base (la darrera fita agafa el que
+    queda de cada grup). Així les bases sumen exactament les del pressupost; cada factura calcula el seu impost, que en
+    casos extrems pot diferir d'algun cèntim del del pressupost. Línies «{fita} · pressupost {número}», quantitat 1 (−1 si
+    és negatiu), impost copiat (sense tornar a validar la vigència). `remaining` resta les bases de totes les factures del
+    pressupost (esborranys inclosos) i de les seves rectificatives emeses (`409 nothing_pending`). Sense pla: copia les
+    línies i el descompte, una sola vegada (`409 already_invoiced`); amb pla, `400 milestone_required`.
+  - `invoiced` / `pending` (nets): factures emeses o anul·lades del pressupost més les seves rectificatives emeses; els
+    esborranys no compten. La factura torna `quote: { id, number, milestoneId }`.
+  - Aprovació `accounting`: `sendQuote`, `acceptQuote`, `rejectQuote`, `createQuoteShareLink`. `deleteQuote` porta
+    `confirm: 'destructive'`. Auditoria `quote.create`, `quote.delete`, `quote.revise`, `quote.send` (nombre d'adreces),
+    `quote.accept`, `quote.reject`, `quote.billing_plan`.
+  - Enllaç signat d'un pressupost: obre el PDF de la revisió enviada vigent; mentre una revisió és esborrany, 404.
+  - UI: pestanya «Pressupostos», `/accounting/quotes/[id]` (editor amb «Vàlid fins al», Envia/Revisa/Accepta/Rebutja,
+    «Facturació» amb el pla editable amb botons per moure fites, revisions de només lectura), targeta «Pressupostos i
+    factures» al client i «Crea un pressupost» i els pressupostos de cada plantejat (tot només amb la marca). `SendDialog`
+    pren `kind` i deixa de marcar el formulari `aria-busy="false"`, que `v-submit` llegia com a ocupat i no enviava
+    (també afectava les factures). L'error `not_sent` passa a dir «Encara no s'ha enviat.» (servia al tancament del mes).
 
 ### OR-9 — Des del tancament del mes
 

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// Editor of an invoice draft (OR-3), built to serve quotes too (OR-8: `kind="quote"` hides the invoice-only dates).
+// Editor of an invoice draft (OR-3) or a quote draft (OR-8: `kind="quote"` swaps the invoice-only dates for «valid until»).
 // The editor keeps the person's edits locally and asks the server for the totals while they type
 // (POST /accounting/calculate, debounced); it never adds anything up itself. New lines ask the server for the proposed
 // tax and adopt it, so what is saved is explicit. Saving emits the full body (lines replace the saved ones).
-import { PERCENT_PATTERN, plainDecimal, taxFields, taxValue, type DocumentTotals, type EditLine, type InvoiceDocument } from '~/utils/documents'
+import { PERCENT_PATTERN, plainDecimal, taxFields, taxValue, type DocumentTotals, type EditableDocument, type EditLine } from '~/utils/documents'
 
 const props = defineProps<{
   kind: 'invoice' | 'quote'
-  doc: InvoiceDocument
+  doc: EditableDocument
   readonly?: boolean
   /** Sent with every calculation so the server knows which saved document is being edited (e.g. `{ invoiceId }`). */
   calcExtra?: Record<string, string>
@@ -29,7 +29,7 @@ const [{ data: clients }, { data: rates }, { data: exemptions }, { data: banks }
 
 // ---- local edit state
 const form = reactive({
-  clientId: '', currency: '', issueDate: '', operationDate: '', dueDate: '', dueTouched: false, bankAccountId: '', secondLocale: '' as '' | 'es' | 'en',
+  clientId: '', currency: '', issueDate: '', operationDate: '', dueDate: '', validUntil: '', dueTouched: false, bankAccountId: '', secondLocale: '' as '' | 'es' | 'en',
   notes: '', discountKind: '' as '' | 'percent' | 'amount', discountValue: '',
 })
 const lines = ref<EditLine[]>([])
@@ -38,9 +38,9 @@ const calcState = ref<'idle' | 'pending' | 'invalid' | 'error'>('idle')
 const calcError = ref('')
 const pristine = ref('')
 
-function load(d: InvoiceDocument) {
+function load(d: EditableDocument) {
   Object.assign(form, {
-    clientId: d.client.id, currency: d.currency, issueDate: d.issueDate ?? '', operationDate: d.operationDate ?? '', dueDate: d.dueDate ?? '', dueTouched: false,
+    clientId: d.client.id, currency: d.currency, issueDate: d.issueDate ?? '', operationDate: d.operationDate ?? '', dueDate: d.dueDate ?? '', validUntil: d.validUntil ?? '', dueTouched: false,
     bankAccountId: d.bankAccountId ?? '', secondLocale: d.secondLocale ?? '', notes: d.notes ?? '',
     discountKind: d.discount?.kind ?? '', discountValue: d.discount ? (d.discount.kind === 'percent' ? plainDecimal(d.discount.value) : d.discount.value) : '',
   })
@@ -68,7 +68,7 @@ function body() {
   return {
     clientId: form.clientId, currency: form.currency.trim().toUpperCase(), issueDate: nul(form.issueDate), discount: discount(),
     notes: nul(form.notes), secondLocale: form.secondLocale || null, bankAccountId: form.bankAccountId || null,
-    ...(props.kind === 'invoice' ? { operationDate: nul(form.operationDate), ...(form.dueTouched ? { dueDate: nul(form.dueDate) } : {}) } : {}),
+    ...(props.kind === 'invoice' ? { operationDate: nul(form.operationDate), ...(form.dueTouched ? { dueDate: nul(form.dueDate) } : {}) } : { validUntil: nul(form.validUntil) }),
     lines: lines.value.map(lineBody),
   }
 }
@@ -88,7 +88,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let calculated = ''
 function calcBody() {
   const b = body()
-  return { ...props.calcExtra, legalEntityId: entityId.value, clientId: b.clientId, currency: b.currency, issueDate: b.issueDate, ...(props.kind === 'invoice' ? { operationDate: b.operationDate } : {}), discount: b.discount, lines: b.lines }
+  return { ...props.calcExtra, legalEntityId: entityId.value, clientId: b.clientId, currency: b.currency, issueDate: b.issueDate, ...('operationDate' in b ? { operationDate: b.operationDate } : {}), discount: b.discount, lines: b.lines }
 }
 function schedule() {
   seq++
@@ -143,7 +143,10 @@ const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === 
             </label>
             <label class="form-control"><span class="label">{{ t('accounting.document.issueDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
               <input v-model="form.issueDate" type="date" class="input input-sm w-full" aria-describedby="issue-help">
-              <span id="issue-help" class="text-meta muted mt-1">{{ t('accounting.document.issueDateHelp') }}</span>
+              <span id="issue-help" class="text-meta muted mt-1">{{ t(kind === 'quote' ? 'accounting.quotes.issueDateHelp' : 'accounting.document.issueDateHelp') }}</span>
+            </label>
+            <label v-if="kind === 'quote'" class="form-control"><span class="label">{{ t('accounting.quotes.validUntil') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
+              <input v-model="form.validUntil" type="date" class="input input-sm w-full" :min="form.issueDate || undefined">
             </label>
             <label v-if="kind === 'invoice'" class="form-control"><span class="label">{{ t('accounting.document.operationDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
               <input v-model="form.operationDate" type="date" class="input input-sm w-full">
