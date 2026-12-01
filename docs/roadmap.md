@@ -41,8 +41,12 @@ Changelogs a `product/v<versió>/changelog.md`.
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
 en quatre versions:
 
-1. **v0.24.0 `accounting-invoicing`** (planificada): permís de comptabilitat, dades fiscals, impostos, sèries, catàleg,
-   pressupostos, factures amb PDF, cobraments i enviament ([brief](../product/features/accounting-invoicing.md)).
+1. **v0.24.0 `accounting-invoicing`** (construïda, sense publicar): marca de comptabilitat, dades fiscals i plantilla de
+   la societat, impostos, motius de «sense impost», sèries de numeració, catàleg; pressupostos amb revisions, acceptar i
+   guanyar el plantejat i pla de fites; factures amb número consecutiu, PDF amb Typst, rectificatives, cobraments i
+   venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
+   API, MCP i l'assistent, amb «Proposa línies» i l'enllaç de pujada del document de la proposta
+   ([brief](../product/features/accounting-invoicing.md), [spec](../product/specs/accounting-invoicing.md)).
 2. `accounting-expenses`: proveïdors, despeses, subscripcions, avisos i push.
 3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.

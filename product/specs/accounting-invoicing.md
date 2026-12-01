@@ -704,3 +704,14 @@ Per ordre de risc:
 - **Deps:** OR-11.
 - **Done means:** cada comportament de la llista té la seva prova anotada a `docs/verification.md`.
 - **Checklist:** `bun run test`, `bun run typecheck`.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Al dia: `docs/product-spec.md` (secció «Comptabilitat», marca a «Qui l'usa», tancament del mes, propostes, «Fora del
+    producte»), `data-model.md` (secció `accounting.ts`, columnes noves, restriccions; migracions 0046–0055),
+    `permissions.md` (secció «Comptabilitat», matriu, classe `accounting`, rutes públiques i els seus límits),
+    `integrations.md` (Typst, correu amb adjunt, «Proposa línies», Akaunting, MCP i codis d'error), `deployment.md`
+    (`TYPST_BIN`, `PDF_ASSETS_DIR`, `PDF_TIMEOUT_MS`, rutes públiques darrere el proxy, «Upgrading to v0.24.0»),
+    `verification.md` (els 16 comportaments amb les seves proves i A04, A07, A17, A19, A20), `roadmap.md` (construïda,
+    sense publicar), `decisions.md`, AGENTS.md (Typst a l'stack i la classe `accounting`), `NOTICE` i changelog.
+  - Les dades de 0046 (marca als admins) i 0047 (sèries de les societats existents) surten a «Restriccions fora de
+    Drizzle» marcades com a dades: no hi ha cap restricció a mà, totes són a l'esquema.
+  - L'avís de la UI sense Typst no té prova automàtica (l'e2e sempre té un binari); ho diu `verification.md`.

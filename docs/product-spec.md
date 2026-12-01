@@ -19,6 +19,10 @@ Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs
 
 L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
 
+Comptabilitat (v0.24.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
+membre de l'equip amb aquesta marca (veu factures, pressupostos i clients amb les seves dades fiscals, no el contingut
+dels projectes). El permís d'imports no hi dona accés.
+
 ## Àrees funcionals
 
 ### Instal·lació i accés
@@ -152,7 +156,7 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 ### Economia operativa (amb permís financer)
 - Pressupost inicial i revisions conservades; tarifes de cost per persona i general per períodes (un canvi no recalcula l'històric; la correcció retroactiva és explícita, amb motiu i auditada); costos directes.
 - Resum per projecte: hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
-- Resum econòmic global. No és comptabilitat ni facturació.
+- Resum econòmic global. No és comptabilitat: les factures són a Comptabilitat (v0.24.0, més avall).
 - Spec: [economia-i-portal](../product/specs/economia-i-portal.md).
 - **Tancament del mes (v0.17.0):** Economia → «Tancament». Per a cada mes (per defecte, l'anterior), una fila per
   client × societat emissora × moneda amb el que s'hauria de facturar:
@@ -166,8 +170,11 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   projectes del client que qui tanca no veu. Tancar congela les línies i bloqueja les sessions, els costos i els preus
   d'aquell mes per a aquell client (a Temps surten amb un candau). Després es marca «enviat», amb la referència de la
   factura externa si es vol; es pot desfer i reobrir (amb motiu). S'exporta en CSV (per concepte i per sessió), sense
-  impostos ni número de factura: la factura es fa a la comptabilitat. Avisos el primer dia laborable del mes. Spec:
+  impostos ni número de factura. Avisos el primer dia laborable del mes. Spec:
   [month-close](../product/specs/month-close.md).
+  - **Des de la v0.24.0**, qui té la marca de comptabilitat hi veu «Crea la factura»: un esborrany de factura amb una
+    línia per línia congelada (vegeu Comptabilitat). Emetre-la marca el tancament «enviat» amb el número; mentre la
+    factura emesa és viva, el tancament no es pot reobrir ni desfer «enviat».
 - **Bosses d'hores (v0.18.0):** un tipus de contracte del projecte amb hores incloses cada mes per una quota, amb
   condicions per mesos (un canvi val des d'un mes; els anteriors no canvien) i un darrer mes opcional. Gasten la bossa
   les sessions facturables arrodonides a l'increment del projecte: primer les que sobren del mes anterior (només valen
@@ -176,6 +183,68 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   queden, i el responsable rep un avís al 80 % i al 100 %. Al tancament del mes hi entren sola la quota (amb el resum
   d'hores) i les hores de més; els mesos d'un client amb bossa es tanquen i es reobren en ordre. El client no en veu
   res. Spec: [hour-bank](../product/specs/hour-bank.md).
+
+### Comptabilitat: pressupostos i factures (v0.24.0, sense publicar)
+Un registre de gestió: Whitespring emet pressupostos i factures amb número i impostos i en registra els cobraments. No
+és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
+- **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
+  «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Catàleg i
+  Configuració. Al client, la targeta «Pressupostos i factures»; a cada projecte plantejat, «Crea un pressupost». Res
+  surt al portal.
+- **Configuració** (admin amb la marca; el comptable la veu en lectura), tot per societat emissora i sense cap valor
+  sembrat: dades fiscals (raó social, NRT, domicili, línia registral), plantilla del PDF (logotip PNG o JPEG, color
+  d'accent, peu, notes per defecte, dies de venciment), comptes bancaris (IBAN comprovat, un per defecte), impostos
+  (percentatge exacte amb vigència; 0 % és un tipus real), motius de «sense impost» amb el text legal, i les sèries de
+  numeració (factura, rectificativa, pressupost) amb patró (`F-{YYYY}-{N:4}`), proper número i reinici anual opcional.
+  Un cop una sèrie ha emès, el proper número només puja, amb motiu i auditat. Al client: domicili, país, NRT, empresa o
+  particular, correu de facturació i dies de venciment propis.
+- **Catàleg:** articles comuns a la instal·lació (nom, descripció, unitat —hora, dia, mes, unitat— i preu opcional:
+  sense preu no és 0). S'arxiven.
+- **Línies i totals:** article del catàleg o text lliure, quantitat (3 decimals), unitat, preu, descompte de línia i un
+  impost (o «sense impost» amb motiu), més un descompte global (percentatge o import) repartit entre les línies. Tot ho
+  calcula el servidor en cèntims exactes, també mentre s'escriu; l'impost es calcula per tipus sobre la suma de bases.
+  En una línia nova es proposa l'impost: mateix país que la societat → el tipus per defecte; un altre → el motiu per a
+  clients de fora; país desconegut → res. Una línia sense impost ni motiu deixa el document «incomplet» (impostos i total
+  desconeguts, mai 0) i no es pot emetre.
+- **Factures:** esborrany (s'edita i s'esborra) → **Emet** → emesa (immutable) → anul·lada. Emetre demana les dades
+  fiscals de la societat i del client (si en falta alguna, ho diu amb la llista), assigna el número consecutiu de la
+  sèrie (sense forats, també amb dues emissions alhora), la data (avui si és buida, mai abans de l'última de la sèrie),
+  el venciment, congela una còpia de l'emissor i del client i genera i desa el PDF. Abans, el diàleg mostra el número
+  que tindrà. Una emesa es corregeix amb **Rectifica** (motiu, pel total o parcial): una rectificativa de la seva
+  sèrie, amb imports negatius; quan les rectificatives sumen tot el total, l'original queda anul·lada.
+- **Cobraments:** «Registra un cobrament» (data, import, mètode, compte); n'hi pot haver diversos, mai més del pendent.
+  L'estat de cobrament es calcula en llegir: pendent, parcial, cobrada i, amb pendent passat el venciment, vençuda (avís
+  a qui té la marca, un cop per factura, sense import). Un cobrament equivocat s'esborra (auditat). La llista filtra per
+  client, societat, estat, cobrament, dates i text.
+- **PDF:** A4 amb Typst, la plantilla de la societat (logotip, color, peu, línia registral), les dades congelades,
+  impostos per tipus amb «0 %» i «sense impost» separats (i el text legal de cada motiu), el compte bancari triat i, si
+  es vol, una segona llengua (castellà o anglès) al costat del català. Un esborrany surt amb marca d'aigua i no es desa;
+  el d'una emesa es genera un cop i sempre es baixa el mateix fitxer (amb el seu hash). Sense Typst al servidor no es
+  pot emetre ni baixar cap PDF (`503 pdf_unavailable`) i la factura i Integracions ho expliquen.
+- **Enviar:** «Envia» proposa destinataris (el correu de facturació del client), assumpte i text editables, i el correu
+  surt amb el PDF adjunt per la bústia de sortida. Sense SMTP només es pot «Marcar com a enviada». La factura diu quan
+  i a qui s'ha enviat.
+- **Enllaços signats:** una URL `/d/<token>` que obre el PDF sense sessió fins que caduca (1–30 dies, 7 per defecte) o
+  es revoca. Es mostra un sol cop; la llista en diu l'estat, els usos i el darrer ús.
+- **Pressupostos:** des del client o del plantejat, amb les mateixes línies, descomptes i impostos. Esborrany →
+  enviat (número de la sèrie en el primer enviament i PDF desat) → acceptat o rebutjat; «caducat» si passa la data de
+  validesa. Editar-ne un d'enviat és «Revisa»: la versió enviada es conserva de només lectura i el pressupost torna a
+  esborrany amb el mateix número (`P-2026-0001 · v2`). «Marca com a acceptat» pot guanyar alhora el projecte plantejat,
+  amb el net com a import acordat (tot o res; cal el permís d'imports).
+- **Pla de facturació:** fites amb nom, percentatge o import (han de sumar el total) i data prevista. Un pressupost
+  acceptat es factura sencer, per fites o «el que queda»; les factures de totes les fites sumen exactament el pressupost,
+  que mostra el facturat i el pendent.
+- **Des del tancament del mes:** vegeu Economia.
+- **Agents i assistent:** amb la marca (agent per agent), un agent crea i edita esborranys, catàleg, pla de fites i la
+  factura des d'un pressupost directament; emetre, enviar, cobrar, acceptar o rebutjar, crear enllaços i facturar un
+  tancament els proposa i ho aprova qui té la marca. Les eines MCP són al grup `Accounting` (fora dels per defecte).
+  L'assistent porta factures, pressupostos i catàleg al nucli. **Proposa línies** (a l'esborrany d'un pressupost amb
+  plantejat): un model llegeix la descripció del plantejat i el catàleg i proposa línies (sense preu conegut, buit) que
+  la persona tria; no desa res. Només si hi ha model (el de l'assistent o el ChatGPT propi de la persona).
+- **Document de la proposta:** a cada plantejat, els seus fitxers i «Genera un enllaç de pujada»: una URL `/u/<token>`
+  de 30 minuts i un sol fitxer per pujar el document original des del telèfon, sense sessió (mateixos tipus, mides i
+  antivirus que les pujades de client). Un agent el pot demanar per a la persona: l'MCP no porta fitxers.
+- Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
@@ -191,9 +260,9 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
-- **Propostes:** el que un agent no pot fer sol (publicar al client, imports) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
+- **Propostes:** el que un agent no pot fer sol (publicar al client, imports, i des de la v0.24.0 emetre, enviar i cobrar factures) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
 - **Converses** entre persones i agents, amb safata per als agents (ells hi passen a llegir; Whitespring no els crida).
-- Fora del xat amb l'assistent (més avall), Whitespring no crida cap model d'IA.
+- Fora del xat amb l'assistent (més avall) i de «Proposa línies» dels pressupostos (v0.24.0, amb el mateix model), Whitespring no crida cap model d'IA.
 - Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
 
 ### Xat amb l'assistent (v0.21.0, opcional)
@@ -239,8 +308,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
-- Les integracions absents (SMTP, calendari, antivirus, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+- Les integracions absents (SMTP, calendari, antivirus, Typst per als PDF de factures, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.24.0), factura electrònica, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

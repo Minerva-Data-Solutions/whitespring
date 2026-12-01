@@ -21,7 +21,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations and password resets (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations, password resets, notices and (v0.24.0) invoices and quotes with their PDF attached (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
 | `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time, automation rules and webhook deliveries every 5 seconds). On by default; safe with several replicas (idempotent). With it off, no automation rule runs. |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
 | `ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts secrets at rest: webhook signing secrets and headers (and calendar credentials when `CALENDAR_ENCRYPTION_KEY` is not set). Without it (and without `CALENDAR_ENCRYPTION_KEY`) signed webhooks are off. One key is enough for everything. Keep it with your secrets, not in the database backup. |
@@ -33,13 +33,15 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `AI_ALLOW_PRIVATE_ADDRESS` | no | `on` lets the assistant reach a model on a private address or over plain `http` (a model inside your network). |
 | `AI_PRICE_INPUT`, `AI_PRICE_OUTPUT`, `AI_PRICE_CURRENCY` | no | Price per million input / output tokens (decimal) and its currency (default `USD`), to estimate cost and apply money limits. Without them cost is unknown and limits count tokens. |
 | `CODEX_ENABLED` | no | `on` lets each person connect their own ChatGPT for the assistant (the image ships the Codex CLI, pinned). Needs `ENCRYPTION_KEY` (credentials are stored encrypted). Read OpenAI's terms first: app-server authentication is not permitted for commercial or hosted services. |
-| `TYPST_BIN` | no | Typst CLI used for invoice PDFs. The image ships Typst 0.15.1 (pinned, checksum verified) at `/usr/local/bin/typst` and sets this; outside the image, default `typst` on the `PATH`. Without it the app runs, but issuing invoices and downloading PDFs answer `503 pdf_unavailable`, and Settings → Integrations says so. `PDF_ASSETS_DIR` (image: `/app/pdf`) holds the template and fonts. |
+| `TYPST_BIN` | no | Typst CLI used for invoice and quote PDFs. The image ships Typst 0.15.1 (pinned, checksum verified) at `/usr/local/bin/typst` and sets this; outside the image, default `typst` on the `PATH`. Without it the app runs, but issuing invoices, sending quotes and downloading PDFs answer `503 pdf_unavailable` (nothing is issued), and Settings → Integrations and the invoice page say so. |
+| `PDF_ASSETS_DIR` | no | Directory with the PDF template (`invoice.typ`), its labels (`i18n/`) and fonts (`fonts/`). The image copies `server/pdf` to `/app/pdf` and sets this; outside the image, default `server/pdf` under the working directory. |
+| `PDF_TIMEOUT_MS` | no | Time limit for one PDF rendering, in milliseconds (default `20000`); the Typst process is killed after it. At most two renderings run at once. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
 External telemetry is off (Nuxt and Better Auth). No outbound service is required; the only outbound requests are the
-ones you configure (CalDAV/Google calendars, OAuth client documents, webhook destinations), always HTTPS to public
-addresses, checked when connecting.
+ones you configure (CalDAV/Google calendars, OAuth client documents, webhook destinations, the assistant's model),
+always HTTPS to public addresses, checked when connecting. Typst runs locally and makes no connection.
 
 ## First install
 
@@ -178,6 +180,29 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
+
+## Upgrading to v0.24.0 (accounting: quotes and invoices)
+
+Rebuild the image: it now carries the [Typst](https://github.com/typst/typst) CLI 0.15.1 (Apache-2.0), downloaded in
+a throwaway build stage for `TARGETARCH` (`amd64` or `arm64`, static musl build), checked against a pinned SHA-256 and
+copied alone to `/usr/local/bin/typst`; the PDF template, its labels and the DM Sans fonts (SIL OFL 1.1) are copied
+from `server/pdf` to `/app/pdf`. The image sets `TYPST_BIN` and `PDF_ASSETS_DIR`; nothing to add in Compose or Dokploy.
+System fonts are never used, so the image needs no font packages. To change the Typst version, update `TYPST_VERSION`
+and both checksums in the `Dockerfile` (`gh release view v<version> --repo typst/typst --json assets`).
+
+`migrate` applies migrations 0046–0055 before `app` starts. They add the accounting tables (`bank_accounts`,
+`tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`, `invoices`, `invoice_lines`, `invoice_payments`,
+`quotes`, `quote_lines`, `quote_revisions`, `quote_milestones`, `share_links`, `upload_links`) and nullable or defaulted
+columns to `legal_entities`, `client_accounts`, `internal_memberships`, `invitations`, `month_closes` and
+`email_outbox`; existing admins get the accounting flag, and each existing issuing company gets its three numbering
+series (invoice, credit note, quote, next number 1). No tax rate, reason or catalogue item is seeded. No existing data
+changes otherwise.
+
+Before the first invoice, an admin fills in Comptabilitat → Configuració (Accounting → Settings): the company's fiscal data, logo, bank account, tax
+rate, «no tax» reason and the next number of each series (e.g. 400 to continue a previous numbering). Optional: SMTP to
+email PDFs (without it, invoices can still be marked as sent and shared by signed link), and the assistant's provider
+for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
+kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
 
 ## Upgrading to v0.23.2
 
@@ -341,9 +366,15 @@ Whitespring itself speaks plain HTTP on port 3000; TLS terminates at the proxy i
 
 Whatever the proxy: set `APP_URL=https://<domain>` (cookies become `Secure`, CSRF checks use this origin) and redeploy.
 
-Request bodies: deliverable versions accept files up to **50 MB**, streamed to the files volume. Traefik and Caddy do not
+Request bodies: deliverable versions and the public upload page `/u/<token>` (v0.24.0) accept files up to **50 MB**, streamed to the files volume. Traefik and Caddy do not
 limit body size by default; nginx does (1 MB), so set `client_max_body_size 51m;` there. Sign-in rate limits are per client
 IP, read from `X-Forwarded-For`: make sure the proxy sets it, or every visitor shares one bucket.
+
+Public routes (v0.24.0): `/d/<token>` (a signed link to an invoice or quote PDF) and `/u/<token>` (a one-time upload
+page) are served by `app` without a session, under `APP_URL`; route them to `app:3000` like everything else (no extra
+proxy rule). Their per-IP limits (30 and 20 requests a minute) are kept in memory, like the invitation and feed limits:
+they hold for a single `app` replica; with several replicas each one counts on its own. Both answer `no-store`,
+`X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`; do not cache them at the proxy.
 
 ### Checklist for a new domain (e.g. `whitespring.app`)
 

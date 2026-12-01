@@ -172,7 +172,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
-## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.24.0 i següents, planificada)
+## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.24.0 construïda, fases següents planificades)
 
 | Decisió | Estat | Resum |
 |---|---|---|
@@ -190,6 +190,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Actius i nòmines](../product/plans/accounting/decisions/12-actius-amortitzacions-i-nomines.md) | CONFIRMAT | amortització lineal informativa i configurable; nòmines només registrades |
 | [Tresoreria, gràfics i exportacions](../product/plans/accounting/decisions/13-tresoreria-grafics-i-exportacions.md) | CONFIRMAT | comptes manuals; panell com el d'Akaunting; registres en CSV i JSON |
 | [Permisos](../product/plans/accounting/decisions/14-permisos-de-comptabilitat.md) | CONFIRMAT | marques `canManageAccounting` i `canViewPayroll`; `canViewFinance` no hi dona accés |
+| Decisions de construcció ([spec](../product/specs/accounting-invoicing.md#decisions-locked); «Fet» a cada [tiquet](../product/specs/accounting-invoicing.md#build-tickets)) | INICIAL | classe d'aprovació `accounting` (no `finance`); totals en cèntims, impost per tipus sobre la suma de bases, meitat lluny de zero i el sobrant a la línia més gran; sèrie bloquejada en emetre i PDF desat a la mateixa transacció (sense Typst no s'emet); emesa immutable i rectificativa amb signe; estat de cobrament derivat; Typst amb tot el text com a dades; enllaç signat de 7 dies i de pujada de 30 min, sense `Idempotency-Key`; logotip PNG/JPEG; catàleg comú; la factura del tancament només demana la marca; «Proposa línies» amb el model de l'assistent o el Codex de la persona; migracions 0046–0055 |
 
 ## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.23.0)
 
@@ -242,7 +243,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 
 | Decisió | Estat | Resum |
 |---|---|---|
-| Abast ([mapa](../product/plans/month-close/map.md#notes)) | CONFIRMAT | v0.17.0; preparar i exportar el que s'ha de facturar, sense emetre factures; fora: numeració, impostos, API d'Akaunting, XLSX, portal, bosses d'hores |
+| Abast ([mapa](../product/plans/month-close/map.md#notes)) | CONFIRMAT | v0.17.0; preparar i exportar el que s'ha de facturar, sense emetre factures (des de la v0.24.0 el tancament genera l'esborrany de factura: [abast i fases](../product/plans/accounting/decisions/06-abast-i-fases.md)); fora: numeració, impostos, API d'Akaunting, XLSX, portal, bosses d'hores |
 | [El tancament del mes en eines comparables](../product/plans/month-close/decisions/01-el-tancament-del-mes-en-eines-comparables.md) | INICIAL (recerca) | tothom agrupa per client; preu tancat = acordat − facturat; bloqueig per data i per entrada facturada; l'XLSX d'Akaunting obliga a numerar |
 | [Què entra al tancament](../product/plans/month-close/decisions/02-que-entra-al-tancament.md) | CONFIRMAT | sessions facturables arrodonides al preu del dia; preu tancat a mà amb motiu; costos «repercutibles» sense recàrrec; client × societat × moneda × mes |
 | [Tancar i reobrir el període](../product/plans/month-close/decisions/03-tancar-i-reobrir-el-periode.md) | CONFIRMAT | bloqueja el que hi ha dins; permís financer; reobrir amb motiu; bloquegen sessions per revisar, temporitzador i falta de preu; agents proposen |
