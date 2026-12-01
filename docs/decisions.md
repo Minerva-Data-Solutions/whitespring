@@ -172,6 +172,25 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.24.0 i següents, planificada)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Requisits legals a Andorra](../product/plans/accounting/decisions/01-requisits-legals-de-factures-i-pressupostos-a-andorra.md) | INICIAL (recerca) | factura completa amb identificador fiscal i domicili de tots dos; numeració consecutiva per sèrie; emesa = immutable, es rectifica; 12 punts per confirmar amb el gestor |
+| [Generació de PDF](../product/plans/accounting/decisions/02-generacio-de-pdf-al-servidor.md) | INICIAL (recerca) | Typst CLI com a binari a la imatge; pdfmake de segona opció |
+| [Biblioteca de gràfics](../product/plans/accounting/decisions/03-biblioteca-de-grafics.md) | INICIAL (recerca) | ApexCharts descartat per llicència; Unovis o Chart.js |
+| [Eines comparables](../product/plans/accounting/decisions/04-la-comptabilitat-lleugera-en-eines-comparables.md) | INICIAL (recerca) | estat del document i de cobrament separats; número en emetre; despesa en una sola entitat |
+| [Fitxers, foto i avisos per a agents](../product/plans/accounting/decisions/05-fitxers-foto-i-avisos-per-a-agents-i-mobil.md) | INICIAL (recerca) | l'MCP no porta fitxers: enllaç de pujada d'un sol ús; Web Push viable sense `web-push` |
+| [Abast i fases](../product/plans/accounting/decisions/06-abast-i-fases.md) | CONFIRMAT | registre de gestió sí, comptabilitat formal no; Akaunting es deixa, la numeració continua a la 400; quatre fases; sense OCR |
+| [Fiscalitat, numeració i llengua](../product/plans/accounting/decisions/07-fiscalitat-impostos-numeracio-i-llengua.md) | CONFIRMAT (format del número, INICIAL) | tot per societat emissora, res d'un país al codi; un impost per línia; `F-2026-0400`; català amb segona llengua opcional |
+| [Pressupost, proposta i facturació parcial](../product/plans/accounting/decisions/08-pressupost-proposta-i-facturacio-parcial.md) | CONFIRMAT (pla de fites, INICIAL) | pressupost amb revisions vinculat al plantejat; fites de facturació; el tancament del mes genera l'esborrany; res al portal |
+| [Factura, cobraments, PDF i enviament](../product/plans/accounting/decisions/09-factura-cobraments-pdf-i-enviament.md) | CONFIRMAT | esborrany → emesa → anul·lada; cobraments parcials; descomptes; Typst; correu amb adjunt i enllaç signat |
+| [Agents i IA](../product/plans/accounting/decisions/10-agents-i-ia.md) | CONFIRMAT | esborranys i despeses, directes; emetre, enviar, cobrar i anul·lar, amb aprovació; les fotos les llegeix l'agent extern |
+| [Despeses, subscripcions i avisos](../product/plans/accounting/decisions/11-despeses-proveidors-subscripcions-i-avisos.md) | CONFIRMAT | una entitat de despesa; només amb la marca; alimenta el cost directe; push real amb codi propi |
+| [Actius i nòmines](../product/plans/accounting/decisions/12-actius-amortitzacions-i-nomines.md) | CONFIRMAT | amortització lineal informativa i configurable; nòmines només registrades |
+| [Tresoreria, gràfics i exportacions](../product/plans/accounting/decisions/13-tresoreria-grafics-i-exportacions.md) | CONFIRMAT | comptes manuals; panell com el d'Akaunting; registres en CSV i JSON |
+| [Permisos](../product/plans/accounting/decisions/14-permisos-de-comptabilitat.md) | CONFIRMAT | marques `canManageAccounting` i `canViewPayroll`; `canViewFinance` no hi dona accés |
+
 ## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.23.0)
 
 | Decisió | Estat | Resum |

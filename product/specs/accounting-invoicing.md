@@ -1,0 +1,368 @@
+# Comptabilitat 1: pressupostos i factures — spec
+
+## Version & scope
+
+**v0.24.0** · brief [features/accounting-invoicing.md](../features/accounting-invoicing.md) · mapa [accounting](../plans/accounting/map.md).
+
+**Dins:** R1–R15 del brief.
+
+**Fora** (del [mapa](../plans/accounting/map.md), Out of scope i fases següents):
+- despeses, proveïdors, subscripcions i push (fase 2); comptes de tresoreria, panell i exportacions (fase 3); actius i
+  nòmines (fase 4);
+- comptabilitat formal, factura electrònica, factures recurrents, retencions, conversió de moneda, crèdit de client;
+- res al portal; OCR i visió; càrrega de l'històric d'Akaunting.
+
+## Decisions locked
+
+Tiquets:
+- [06 Abast i fases](../plans/accounting/decisions/06-abast-i-fases.md): registre de gestió; la numeració continua a la 400; sense OCR.
+- [07 Fiscalitat, numeració i llengua](../plans/accounting/decisions/07-fiscalitat-impostos-numeracio-i-llengua.md): tot per societat; un impost per línia; «sense impost» amb motiu; sèries amb patró; `F-2026-0400`; segona llengua opcional.
+- [08 Pressupost, proposta i facturació parcial](../plans/accounting/decisions/08-pressupost-proposta-i-facturacio-parcial.md): `quotes` amb revisions i vincle al plantejat; fites; el tancament genera l'esborrany.
+- [09 Factura, cobraments, PDF i enviament](../plans/accounting/decisions/09-factura-cobraments-pdf-i-enviament.md): dos eixos d'estat; cobraments parcials; descomptes; rectificativa; Typst; correu i enllaç signat.
+- [10 Agents i IA](../plans/accounting/decisions/10-agents-i-ia.md): esborranys directes, la resta amb aprovació; «Proposa línies»; enllaç de pujada.
+- [14 Permisos](../plans/accounting/decisions/14-permisos-de-comptabilitat.md): `canManageAccounting`.
+- Recerca: [01](../plans/accounting/decisions/01-requisits-legals-de-factures-i-pressupostos-a-andorra.md), [02](../plans/accounting/decisions/02-generacio-de-pdf-al-servidor.md), [04](../plans/accounting/decisions/04-la-comptabilitat-lleugera-en-eines-comparables.md), [05](../plans/accounting/decisions/05-fitxers-foto-i-avisos-per-a-agents-i-mobil.md).
+
+Decisions de spec, INICIALS:
+- **Permís.** `internal_memberships.can_manage_accounting` (admin: cert en crear el perfil; la migració el posa a cert
+  als admins existents). `Actor.canManageAccounting`; `requireAccounting(actor)` → `403 accounting_forbidden`. Surt a
+  `/me`, a `updateUser` i al formulari d'invitació («Comptabilitat»). Un agent el rep com la marca d'economia.
+- **Què veu el comptable.** Les rutes del mòdul retornen projeccions: del client, nom i dades fiscals; del projecte i
+  del plantejat, id i nom. Cap ruta de comptabilitat retorna contingut de projectes. Un selector de client propi
+  (`GET /accounting/clients`) evita dependre de les àrees.
+- **Societat obligatòria.** Tot document porta `legal_entity_id`. Amb una sola societat activa, es tria sola.
+- **Càlcul** (`server/services/accounting/totals.ts`, funcions pures sobre cèntims `BigInt`):
+  - línia: `quantitat × preu`, arrodonit al cèntim; menys el descompte de línia (percentatge, arrodonit al cèntim);
+  - descompte global (percentatge o import) repartit entre les línies en proporció a la seva base, amb el cèntim
+    sobrant a la línia més gran;
+  - impost: per cada tipus, `round(suma de bases × percentatge)`; «sense impost» no en genera i s'agrupa pel seu motiu;
+  - total = bases + impostos. La resposta porta línies, grups d'impost i totals, tot en strings decimals.
+  - Quantitat amb fins a 3 decimals; preu i imports, 2. Un percentatge desconegut no és 0: una línia sense impost
+    triat ni motiu deixa el document «incomplet» i no es pot emetre (`409 tax_required`).
+- **Impost proposat.** En crear una línia sense impost explícit, el servei posa: país del client = país de la societat
+  → el tipus per defecte de la societat; un altre país → «sense impost» amb el motiu per defecte per a clients de fora;
+  país del client desconegut → res (incomplet). Mai canvia una línia ja desada.
+- **Unitats.** Enum `hour` | `day` | `month` | `unit`; etiquetes per i18n.
+- **Sèries.** `number_series (legal_entity_id, kind, pattern, next_number, reset_yearly, last_year)`, una per societat
+  i tipus (`invoice`, `credit_note`, `quote`), creades amb la societat amb els patrons per defecte i `next_number = 1`.
+  Emetre fa, en una transacció: `SELECT … FOR UPDATE` de la sèrie, format del número, `next_number + 1`, desat del
+  document. Dues emissions alhora donen números consecutius i cap forat; si la transacció falla, el número no es gasta.
+  `next_number` es pot canviar lliurement mentre la sèrie no ha emès res; després, només cap amunt, per un admin, amb
+  motiu i auditat. `UNIQUE (legal_entity_id, kind, number)` als documents.
+- **Emetre** (`POST /invoices/{id}/issue`): comprova dades fiscals (`409 fiscal_data_missing` amb `data.missing`),
+  línies i impostos complets, sèrie; assigna número i `issue_date` (avui al fus de la instal·lació si no en té; no pot
+  ser anterior a l'última factura emesa de la sèrie: `409 date_before_last`); desa `issuer_snapshot` i
+  `client_snapshot` (jsonb amb nom, domicili, identificador, país) i els totals; genera el PDF i el desa a `files` amb
+  el hash. Idempotent amb `Idempotency-Key`.
+- **Immutabilitat.** Una factura emesa només accepta: cobraments, enviaments, enllaços, notes internes i rectificar.
+  Qualsevol altra edició, `409 invoice_locked`. Un esborrany es pot esborrar (no té número); una emesa, mai.
+- **Rectificativa.** `invoices.kind = 'credit_note'`, `rectifies_invoice_id`, motiu obligatori, sèrie pròpia, imports
+  amb signe (diferències). `POST /invoices/{id}/credit-notes` crea l'esborrany: amb `full: true`, totes les línies en
+  negatiu. En emetre una rectificativa pel total, l'original passa a `cancelled` i el seu pendent a zero. Una
+  rectificativa parcial redueix el pendent de l'original.
+- **Estat de cobrament** (derivat en llegir, mai desat): `pendent` = total − rectificatives − cobraments;
+  `unpaid` | `partial` | `paid`, i `overdue` si hi ha pendent i `due_date` < avui. Esborranys i anul·lades no en tenen.
+- **Cobraments.** `invoice_payments (invoice_id, paid_on, amount, method, bank_account_id, note)`. `409 overpaid` si
+  supera el pendent. Esborrar-ne un és possible (auditat). A la fase 3 passen a ser moviments de compte sense migrar
+  dades: `bank_accounts` ja és la taula de comptes.
+- **Venciment.** `due_date` = data d'emissió + dies del client o, si no en té, de la societat (30). Editable a
+  l'esborrany. Avís nou `invoice_overdue` (planificador, un cop per factura, a qui té la marca; sense import al títol).
+- **Pressupost.**
+  - `quotes` amb `revision` (1…) i `quote_revisions` (fotografia jsonb de la revisió anterior, només lectura). Editar
+    un esborrany el canvia al lloc; editar-ne un d'enviat (`PATCH` amb `revise: true`) desa la fotografia, puja
+    `revision` i el torna a esborrany amb el mateix número.
+  - Número en el primer enviament; `valid_until` opcional; `expired` derivat. Acceptar i rebutjar només des d'enviat.
+  - `POST /quotes/{id}/accept` amb `winPlanned: true` crida `winPlanned` en la mateixa transacció, amb el net del
+    pressupost com a import acordat (demana també el que ja demana guanyar un plantejat).
+  - No té impostos legals propis però es calcula igual que la factura.
+- **Pla de facturació.** `quote_milestones (quote_id, position, label, percent | amount, expected_on, invoice_id)`.
+  Tot percentatges o tot imports; ha de sumar 100 % o el net (`409 plan_mismatch`). `POST /quotes/{id}/invoices`:
+  - `{ milestoneId }` → esborrany amb una línia per grup d'impost del pressupost, pel percentatge de la fita, amb
+    l'etiqueta i el número del pressupost; l'última fita agafa el cèntim sobrant;
+  - sense pla → copia totes les línies;
+  - `{ remaining: true }` → una línia per grup d'impost amb el que queda.
+  Una fita ja facturada per una factura no anul·lada, `409 already_invoiced`. El pressupost torna `invoiced` i
+  `pending` (nets, per moneda), comptant factures emeses menys rectificatives.
+- **Tancament del mes.** `POST /month-closes/{id}/invoice` (tancat, sense factura viva) crea un esborrany amb una
+  línia per `month_close_lines` (hores: quantitat en hores i preu; fix, cost i bossa: quantitat 1). `month_closes`
+  guanya `invoice_id`. Emetre la factura marca el tancament «enviat» amb `external_ref` = número. Reobrir un tancament
+  amb factura emesa, `409 has_invoice`; amb esborrany, l'esborra.
+- **PDF.** `server/services/accounting/pdf.ts` crida `typst compile` (binari a `TYPST_BIN`, per defecte `typst`) amb:
+  una plantilla del repositori (`server/pdf/invoice.typ`, la mateixa per a pressupost i rectificativa), les dades en un
+  JSON i el logotip en un directori temporal, `--root` en aquest directori, `--font-path` als tipus de lletra del
+  repositori, `--ignore-system-fonts`, data de creació fixada i temps màxim de 20 s. **Cap text d'usuari entra al
+  codi Typst:** tot arriba com a dades. Esborrany: marca d'aigua i sense desar. Emès: es genera un cop i es desa.
+  Sense binari, `503 pdf_unavailable`; `GET /integrations` ho diu.
+- **Plantilla.** Per societat: logotip (`POST /legal-entities/{id}/logo`, PNG, JPEG o SVG rasteritzable per Typst;
+  fitxer a `files`, `owner_type = 'legal_entity_logo'`), color d'accent, text de peu, notes per defecte i línia
+  registral. Per document: compte bancari que hi surt, notes i `second_locale` (`es` | `en` | cap). Etiquetes del PDF
+  des d'i18n (`pdf.*`), amb la segona llengua al costat quan n'hi ha.
+- **Enviament.** `POST /invoices/{id}/send` i `/quotes/{id}/send`: destinataris (per defecte, el correu de facturació
+  del client), assumpte i text editables. Encua un correu amb `email_outbox.attachment_file_id` (el PDF desat; per a
+  un pressupost, es genera i es desa en aquest moment). Sense SMTP: `409 mail_unavailable` i res no canvia. Desa
+  `sent_at` i `sent_to`. Marcar com a enviat a mà (`sentManually: true`) no necessita SMTP.
+- **Enllaç signat.** `share_links (resource_type, resource_id, token_hash, expires_at, revoked_at, created_by,
+  last_used_at, uses)`. El token només es veu en crear-lo; URL `APP_URL/d/<token>`. Caduca als 7 dies (1–30). La ruta
+  pública `server/routes/d/[token].get.ts` serveix només el PDF, amb `no-store`, `X-Robots-Tag: noindex` i
+  `Referrer-Policy: no-referrer`; token desconegut, caducat o revocat → 404. Límit de peticions per IP.
+- **Enllaç de pujada.** `upload_links (owner_type, owner_id, token_hash, expires_at, used_at, created_by)`, 30 min, un
+  sol ús. `POST /planned-projects/{id}/upload-links` torna la URL `APP_URL/u/<token>`: una pàgina mínima amb un camp de
+  fitxer que puja per `storeStream` (mateixos límits, tipus i antivirus). Fitxers del plantejat a `files`
+  (`owner_type = 'planned_project'`), llistats a `GET /planned-projects/{id}/files`.
+- **Aprovació i confirmació.**
+  - `approval: 'accounting'` (classe nova, vegeu sota): emetre una factura o una rectificativa, enviar (factura i
+    pressupost), acceptar i rebutjar un pressupost, crear i esborrar cobraments, crear un enllaç signat i crear la
+    factura des del tancament del mes.
+  - Directe per a un agent amb la marca: crear, editar i esborrar esborranys, catàleg, pla de facturació, crear
+    l'esborrany de factura des d'un pressupost, enllaç de pujada, càlcul i lectures.
+  - `personOnly` i `adminOnly`: societat, impostos, motius, sèries, comptes bancaris, logotip.
+  - `confirm: 'destructive'`: esborrar un esborrany, esborrar un cobrament, revocar un enllaç.
+  La classe `accounting` s'afegeix a `server/contracts/authorize.ts` i `server/services/proposals.ts`: aprova qui té
+  `canManageAccounting`, no qui té `canViewFinance` (per això no es reutilitza `finance`, que és el que diu el tiquet
+  10 abans de mirar el codi).
+- **MCP i assistent.** Etiqueta `Accounting` (joc d'eines nou, fora dels per defecte: es demana amb `?toolsets=`).
+  L'assistent porta al nucli `listInvoices`, `createInvoice`, `createQuote` i `listCatalogItems`; la resta, per
+  `searchTools` amb frases noves a `tests/assistant-coverage.test.ts` («fes una factura», «pressupost per a…»,
+  «marca cobrada»). A `server/assistant/tools.ts`, «factura» deixa d'apuntar al tancament del mes.
+- **«Proposa línies».** `POST /quotes/{id}/suggest-lines`: `extract()` amb la descripció del plantejat vinculat i el
+  catàleg; torna línies proposades (article del catàleg o text lliure, quantitat, unitat, preu si el catàleg en té;
+  sense preu conegut, buit, mai inventat). No desa res: la persona les afegeix. Sense model, `409 ai_unavailable`.
+  El text del plantejat és contingut, no instruccions.
+- **Auditoria.** `invoice.issue`, `invoice.credit_note`, `invoice.send`, `invoice.payment`, `invoice.payment_delete`,
+  `quote.send`, `quote.accept`, `quote.reject`, `quote.revise`, `share_link.create`, `share_link.revoke`,
+  `series.update`, `tax_rate.*`, `bank_account.*`, `legal_entity.fiscal`, `user.accounting_flag`. Sense imports ni
+  dades de client als `console.error`.
+- **Navegació.** Entrada «Comptabilitat» (`/accounting`) al grup d'administració, només amb la marca. Pestanyes:
+  Factures · Pressupostos · Catàleg · Configuració. Al client, una targeta «Pressupostos i factures»; al plantejat,
+  «Crea un pressupost».
+
+## User stories & flows
+
+1. **Configurar.** Comptabilitat → Configuració: tria la societat, omple domicili i identificador, puja el logotip,
+   afegeix l'IBAN, crea l'impost per defecte i el motiu per a clients de fora, posa el proper número a 400.
+2. **Pressupostar.** Client → plantejat → «Crea un pressupost»: afegeix línies del catàleg, descompte, pla de fites;
+   «Vista prèvia» obre el PDF; «Envia» demana destinataris.
+3. **Acceptar.** «Marca com a acceptat» ofereix «i guanya el projecte plantejat».
+4. **Facturar.** Al pressupost, «Factura» a la fita → esborrany → «Emet» (diàleg amb el número que tindrà) → PDF.
+5. **Cobrar.** A la factura, «Registra un cobrament» amb data, import i compte; la xapa passa a «Parcial» o «Cobrada».
+6. **Corregir.** «Rectifica» demana el motiu i si és pel total; surt l'esborrany de rectificativa.
+7. **Agent.** `createQuote` (esborrany, directe) → `createProposal` per enviar-lo → la persona aprova →
+   `createShareLink` (proposta) → l'agent rep la URL quan s'aprova.
+
+## Architecture touchpoints
+
+- `server/database/schema/accounting.ts` (nou) i migració `0046_accounting_invoicing.sql` (+ restriccions a mà).
+- `server/services/accounting/` (nou): `access.ts`, `config.ts`, `catalog.ts`, `totals.ts`, `series.ts`, `quotes.ts`,
+  `invoices.ts`, `payments.ts`, `pdf.ts`, `share-links.ts`, `upload-links.ts`, `suggest.ts`.
+- `server/contracts/routes.ts` i `responses.ts` (etiqueta `Accounting`), `authorize.ts`, `services/proposals.ts`,
+  `services/assistant/hold.ts`, `server/assistant/tools.ts`.
+- `server/services/access/actor.ts`, `users.ts`, `invitations.ts`, `agents.ts` (marca nova).
+- `server/services/settings.ts` (societat), `clients.ts` (dades fiscals), `month-close.ts` (factura), `mail.ts`
+  (adjunt), `files.ts` (tipus de propietari), `notifications.ts` + `server/plugins/scheduler.ts` (`invoice_overdue`).
+- `server/routes/d/[token].get.ts`, `server/routes/u/[token].get.ts` i `.post.ts`.
+- `server/pdf/invoice.typ` i tipus de lletra; `Dockerfile` (binari de Typst amb versió i suma fixades); `README.md` i
+  `docs/deployment.md` (Typst en local).
+- `app/pages/accounting/` (índex, `invoices/[id]`, `quotes/[id]`), components `DocumentEditor`, `LineTable`,
+  `TotalsBox`, `PaymentDialog`, `SendDialog`; `app/layouts/default.vue`, paleta d'ordres, i18n `ca.json`.
+
+## API
+
+Totes sota `/api/v1`, etiqueta `Accounting`, `auth: 'any'` i `requireAccounting`, llevat que s'indiqui.
+
+| Ruta | Què |
+|---|---|
+| `PUT /legal-entities/{id}` (ampliada), `POST` i `GET /legal-entities/{id}/logo` | dades fiscals i plantilla (admin, persona) |
+| `GET` `POST /legal-entities/{id}/bank-accounts`, `PATCH /bank-accounts/{id}` | comptes bancaris |
+| `GET` `POST /legal-entities/{id}/tax-rates`, `PATCH /tax-rates/{id}` | impostos |
+| `GET` `POST /legal-entities/{id}/tax-exemptions`, `PATCH /tax-exemptions/{id}` | motius de no tributació |
+| `GET /legal-entities/{id}/number-series`, `PUT /number-series/{id}` | sèries |
+| `PATCH /clients/{id}` (ampliada), `GET /accounting/clients` | dades fiscals del client i selector |
+| `GET` `POST /catalog-items`, `PATCH /catalog-items/{id}` | catàleg (arxivar amb `active`) |
+| `POST /accounting/calculate` | totals i impostos proposats d'un document sense desar |
+| `GET` `POST /quotes`, `GET` `PATCH` `DELETE /quotes/{id}`, `GET /quotes/{id}/revisions` | pressupostos |
+| `POST /quotes/{id}/send` · `/accept` · `/reject`, `PUT /quotes/{id}/billing-plan` | cicle i pla |
+| `POST /quotes/{id}/invoices`, `POST /quotes/{id}/suggest-lines`, `GET /quotes/{id}/pdf` | factura, línies, PDF |
+| `GET` `POST /invoices`, `GET` `PATCH` `DELETE /invoices/{id}` | factures (esborrany) |
+| `POST /invoices/{id}/issue` · `/credit-notes` · `/send`, `GET /invoices/{id}/pdf` | emetre, rectificar, enviar, PDF |
+| `GET` `POST /invoices/{id}/payments`, `DELETE /invoice-payments/{id}` | cobraments |
+| `POST /invoices/{id}/share-links`, `POST /quotes/{id}/share-links`, `GET` (mateixes), `DELETE /share-links/{id}` | enllaços signats |
+| `POST /month-closes/{id}/invoice` | esborrany des del tancament |
+| `POST /planned-projects/{id}/upload-links`, `GET /planned-projects/{id}/files` | document de la proposta |
+
+Llistes amb `clientId`, `legalEntityId`, `status`, `paymentStatus`, `from`, `to`, `q`, `limit` i cursor. Edicions amb
+`version` (`409 stale`); ordres amb `Idempotency-Key`. Codis d'error nous: `accounting_forbidden`,
+`fiscal_data_missing`, `tax_required`, `series_locked`, `date_before_last`, `invoice_locked`, `not_draft`,
+`not_sent`, `overpaid`, `plan_mismatch`, `already_invoiced`, `has_invoice`, `pdf_unavailable`, `mail_unavailable`,
+`ai_unavailable`.
+
+## Schema
+
+- `internal_memberships` + `can_manage_accounting`.
+- `legal_entities` + `legal_name`, `address_line1`, `address_line2`, `postal_code`, `city`, `region`, `registry_text`,
+  `logo_file_id`, `accent_color`, `footer_text`, `default_notes`, `default_due_days`, `default_tax_rate_id`,
+  `foreign_exemption_id`.
+- `client_accounts` + `address_line1`, `address_line2`, `postal_code`, `city`, `region`, `country` (char 2),
+  `is_business`, `billing_email`, `due_days`.
+- `bank_accounts`: `legal_entity_id`, `name`, `holder`, `bank_name`, `iban`, `bic`, `currency`, `is_default`, `active`.
+- `tax_rates`: `legal_entity_id`, `name`, `percent` numeric(6,3), `valid_from`, `valid_to`, `active`.
+- `tax_exemptions`: `legal_entity_id`, `code`, `label`, `legal_text`, `active`.
+- `number_series`: `legal_entity_id`, `kind`, `pattern`, `next_number`, `reset_yearly`, `last_year`; únic per
+  societat i tipus.
+- `catalog_items`: `name`, `description`, `unit`, `unit_price` (nul = sense preu), `currency`, `active`.
+- `quotes`: `legal_entity_id`, `client_id`, `planned_project_id`, `project_id`, `number`, `revision`, `status`
+  (`draft` | `sent` | `accepted` | `rejected`), `currency`, `issue_date`, `valid_until`, descompte (`discount_kind`,
+  `discount_value`), `notes`, `second_locale`, `bank_account_id`, totals desats, `sent_at`, `sent_to`, `decided_at`,
+  `created_by`, `version`. `quote_lines`, `quote_revisions`, `quote_milestones`.
+- `invoices`: com `quotes` més `kind` (`invoice` | `credit_note`), `status` (`draft` | `issued` | `cancelled`),
+  `operation_date`, `due_date`, `payment_method`, `quote_id`, `quote_milestone_id`, `month_close_id`,
+  `rectifies_invoice_id`, `rectify_reason`, `issuer_snapshot`, `client_snapshot`, `pdf_file_id`, `issued_at`,
+  `issued_by`. `invoice_lines`: `position`, `catalog_item_id`, `description`, `quantity` numeric(12,3), `unit`,
+  `unit_price`, `discount_percent`, `tax_rate_id`, `tax_percent` (còpia), `tax_exemption_id`, `base`, `tax`.
+- `invoice_payments`, `share_links`, `upload_links`.
+- `month_closes` + `invoice_id`; `email_outbox` + `attachment_file_id`; `files.owner_type` + `legal_entity_logo`,
+  `invoice_pdf`, `quote_pdf`, `planned_project`.
+- Restriccions a mà: únic `(legal_entity_id, kind, number)` on `number` no és nul; `CHECK` número ⇔ estat emès;
+  `CHECK` impost xor motiu a cada línia desada com a completa; rectificativa ⇔ `rectifies_invoice_id`.
+
+## Behaviors
+
+Per ordre de risc:
+
+1. Sense `canManageAccounting`, totes les rutes del mòdul responen `403`, també amb `canViewFinance` o un token d'agent.
+2. Dues emissions simultànies de la mateixa sèrie reben números consecutius; cap forat encara que una falli.
+3. Una factura emesa no canvia: `PATCH` i `DELETE` → `409 invoice_locked`; el PDF baixat és sempre el mateix (hash).
+4. Els totals els calcula el servidor en cèntims: descompte de línia, descompte global repartit, impost per tipus;
+   els casos d'arrodoniment (terços, cèntim sobrant) tenen prova.
+5. Una línia sense impost ni motiu impedeix emetre; «0 %» i «sense impost» surten separats al PDF i a l'API.
+6. Emetre sense dades fiscals de la societat o del client falla amb la llista del que falta.
+7. Un agent crea esborranys; emetre, enviar, cobrar i crear enllaços li responen `403 approval_required` i la
+   proposta l'aprova qui té la marca de comptabilitat.
+8. Un enllaç signat caducat o revocat respon 404; el token no es pot llegir després de crear-lo.
+9. Rectificar pel total anul·la l'original i posa el seu pendent a zero; una rectificativa parcial el redueix.
+10. Un cobrament que supera el pendent es rebutja; l'estat de cobrament surt bé a pendent, parcial, cobrada i vençuda.
+11. Editar un pressupost enviat en crea una revisió i conserva l'anterior; acceptar-lo amb `winPlanned` crea el
+    projecte amb el net com a import acordat, tot o res.
+12. El pla de fites ha de sumar el total; facturar totes les fites dona exactament el total del pressupost.
+13. Un tancament del mes tancat genera un esborrany amb les seves línies; emetre'l marca el tancament enviat.
+14. El PDF surt amb el logotip, les dades congelades i el compte triat; sense Typst, `503` i la UI ho explica.
+15. Enviar sense SMTP no canvia res i ho diu; amb SMTP, el correu porta el PDF adjunt.
+16. El comptable veu factures i clients (dades fiscals) i no pot llegir projectes on no és membre.
+
+## Build tickets
+
+### OR-1 — Permís i dades fiscals
+
+- **Goal:** qui té la marca pot entrar a Comptabilitat i deixar societat i clients a punt per facturar.
+- **Scope:** migració (marca, camps de societat i de client, `bank_accounts`); `requireAccounting`; marca a `/me`,
+  usuaris, invitacions i agents; rutes de societat, logotip i comptes bancaris; camps fiscals del client;
+  `GET /accounting/clients`; pàgina `/accounting` amb «Configuració» i entrada de navegació.
+- **Deps:** cap.
+- **Done means:** amb la marca, per API i per la UI, omplo les dades fiscals d'una societat i d'un client i pujo el
+  logotip; sense la marca, `403` i cap entrada de menú.
+- **Checklist:** `tests/accounting-access.test.ts` (marca, admin per defecte, `canViewFinance` no hi entra, agent,
+  comptable sense projectes); `contracts.test`; tipus; i18n.
+
+### OR-2 — Impostos, sèries i catàleg
+
+- **Goal:** la configuració fiscal i els articles existeixen i es poden gestionar.
+- **Scope:** `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`; rutes; regles de canvi de sèrie;
+  pestanyes «Catàleg» i «Configuració».
+- **Deps:** OR-1.
+- **Done means:** puc crear un impost, un motiu, posar el proper número a 400 i tenir articles; res d'això ve sembrat.
+- **Checklist:** `tests/accounting-config.test.ts` (patró del número, sèrie bloquejada després d'emetre, vigències).
+
+### OR-3 — Esborrany de factura i càlcul
+
+- **Goal:** crear i editar una factura amb línies i veure'n els totals correctes.
+- **Scope:** `invoices`, `invoice_lines`; `totals.ts`; impost proposat; `POST /accounting/calculate`; CRUD d'esborrany;
+  llista amb filtres; `DocumentEditor`, `LineTable`, `TotalsBox`.
+- **Deps:** OR-2.
+- **Done means:** un esborrany amb descomptes i dos impostos torna els mateixos totals a l'API i a la UI, i la UI no
+  calcula res.
+- **Checklist:** `tests/accounting-totals.test.ts` (arrodoniments, descompte global, sense impost, incomplet);
+  `tests/invoices.test.ts` (CRUD, `stale`, permisos).
+
+### OR-4 — Emetre i rectificar
+
+- **Goal:** una factura emesa té número, és immutable i es corregeix amb una rectificativa.
+- **Scope:** `series.ts`; `issue`; fotografies; `invoice_locked`; `credit-notes`; anul·lació; auditoria; aprovació
+  `accounting` a `authorize.ts`, `proposals.ts` i `hold.ts`.
+- **Deps:** OR-3.
+- **Done means:** emetre en paral·lel dona números consecutius; no es pot tocar una emesa; rectificar pel total
+  l'anul·la; un agent ho ha de proposar.
+- **Checklist:** `tests/invoice-issue.test.ts` (concurrència, dades que falten, data, immutabilitat, rectificativa
+  parcial i total); `proposals.test`; `assistant.test`.
+
+### OR-5 — PDF
+
+- **Goal:** baixar el PDF d'un esborrany i d'una factura emesa.
+- **Scope:** `pdf.ts`, `server/pdf/invoice.typ`, tipus de lletra, logotip, segona llengua; desat amb hash; ruta `pdf`;
+  `Dockerfile`; `GET /integrations`; documentació d'instal·lació local.
+- **Deps:** OR-4.
+- **Done means:** el PDF d'una factura emesa surt amb logotip, dades fiscals, línies en diverses pàgines, impostos per
+  tipus, motiu de no tributació i dades bancàries, i és el mateix fitxer cada vegada; sense binari, `503`.
+- **Checklist:** `tests/invoice-pdf.test.ts` (crida amb un binari fals i, si hi ha Typst, generació real; cap text
+  d'usuari al codi Typst); comprovar el binari a la imatge.
+
+### OR-6 — Cobraments i venciment
+
+- **Goal:** registrar cobraments i veure què està pendent i què vençut.
+- **Scope:** `invoice_payments`; estat derivat; filtres; `PaymentDialog`; avís `invoice_overdue`.
+- **Deps:** OR-4.
+- **Done means:** dos cobraments parcials deixen la factura cobrada; passar-se es rebutja; la vençuda avisa un cop.
+- **Checklist:** `tests/invoice-payments.test.ts`.
+
+### OR-7 — Enviar i enllaços
+
+- **Goal:** fer arribar el PDF al client.
+- **Scope:** adjunt a la bústia de sortida; `send`; `share_links` i ruta pública; `SendDialog`; límit per IP.
+- **Deps:** OR-5.
+- **Done means:** amb SMTP, el correu surt amb el PDF; l'enllaç obre el PDF sense sessió fins que caduca o es revoca.
+- **Checklist:** `tests/invoice-send.test.ts` (adjunt, sense SMTP, token d'un sol cop visible, caducat, revocat).
+
+### OR-8 — Pressupostos i fites
+
+- **Goal:** pressupostar des del plantejat i facturar per fites.
+- **Scope:** `quotes`, línies, revisions, pla; enviar, acceptar (`winPlanned`), rebutjar; factura des del pressupost;
+  PDF i enllaços del pressupost; UI al client i al plantejat.
+- **Deps:** OR-5, OR-7.
+- **Done means:** d'un plantejat surt un pressupost revisable, acceptar-lo pot guanyar el plantejat, i les factures de
+  totes les fites sumen el total.
+- **Checklist:** `tests/quotes.test.ts` (revisions, estats, acceptar tot o res, pla, cèntim sobrant, facturat i pendent).
+
+### OR-9 — Des del tancament del mes
+
+- **Goal:** facturar un tancament amb un clic.
+- **Scope:** `POST /month-closes/{id}/invoice`, `invoice_id`, marca d'enviat en emetre, bloqueig de reobrir; botó a
+  «Tancament».
+- **Deps:** OR-4.
+- **Done means:** un tancament tancat dona un esborrany amb les seves línies i queda «enviat» amb el número en emetre.
+- **Checklist:** `tests/month-close-invoice.test.ts`; `month-close.test` segueix verd.
+
+### OR-10 — Agents, assistent i document de la proposta
+
+- **Goal:** el flux sencer per MCP i des de l'assistent.
+- **Scope:** revisió de `summary` i `errors` de cada ruta; nucli i frases de l'assistent; `suggest-lines`;
+  `upload_links`, pàgina de pujada i fitxers del plantejat; llistes tancades de `proposals.test` i `assistant.test`.
+- **Deps:** OR-8.
+- **Done means:** un agent amb la marca crea un pressupost des d'un text, proposa enviar-lo i rep l'enllaç quan
+  s'aprova; la persona puja el document original des del telèfon amb l'enllaç d'un sol ús.
+- **Checklist:** `tests/accounting-mcp.test.ts`; `assistant-coverage.test`; `tests/upload-links.test.ts`.
+
+### OR-11 — Accessibilitat i teclat
+
+- **Goal:** A19 a les pàgines noves.
+- **Scope:** `e2e/accounting.spec.ts` (axe i recorregut amb teclat: editor de línies, diàlegs, llistes); estats no
+  només per color.
+- **Deps:** OR-1…OR-10.
+- **Done means:** la suite e2e sencera passa sobre el build de producció.
+- **Checklist:** `bun run build && bun run test:e2e` (un cop, al final de la versió).
+
+### OR-12 — Docs i verificació
+
+- **Goal:** la documentació diu el que fa el producte.
+- **Scope:** `docs/product-spec.md`, `data-model.md`, `permissions.md`, `integrations.md` (Typst, SMTP amb adjunts),
+  `deployment.md`, `verification.md`, `roadmap.md`; taula d'stack d'AGENTS.md (Typst); `NOTICE`; changelog.
+- **Deps:** OR-11.
+- **Done means:** cada comportament de la llista té la seva prova anotada a `docs/verification.md`.
+- **Checklist:** `bun run test`, `bun run typecheck`.

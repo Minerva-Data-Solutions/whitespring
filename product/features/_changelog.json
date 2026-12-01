@@ -1,4 +1,12 @@
 {
+  "v0.24.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Comptabilitat 1: pressupostos i factures",
+    "features": [
+      "accounting-invoicing"
+    ]
+  },
   "v0.23.2": {
     "status": "released",
     "date": "2026-12-01",

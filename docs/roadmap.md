@@ -38,8 +38,16 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següent petició del propietari, sense pathfinder encara: salut dels projectes
-([product/backlog.md](../product/backlog.md)).
+**Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
+en quatre versions:
+
+1. **v0.24.0 `accounting-invoicing`** (planificada): permís de comptabilitat, dades fiscals, impostos, sèries, catàleg,
+   pressupostos, factures amb PDF, cobraments i enviament ([brief](../product/features/accounting-invoicing.md)).
+2. `accounting-expenses`: proveïdors, despeses, subscripcions, avisos i push.
+3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
+4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
+
+Després, sense pathfinder encara: salut dels projectes ([product/backlog.md](../product/backlog.md)).
 
 ## Pendent del propietari
 
@@ -61,4 +69,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments i subscripcions, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.24.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
