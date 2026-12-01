@@ -4,6 +4,7 @@ import { boolean, char, check, date, index, integer, jsonb, numeric, pgTable, te
 import { stamps, ts } from './columns'
 import { user } from './auth'
 import { legalEntities } from './core'
+import { monthCloses } from './finance'
 import { files } from './portal'
 import { plannedProjects } from './pipeline'
 import { clientAccounts, projects } from './work'
@@ -121,6 +122,7 @@ export const catalogItems = pgTable('catalog_items', {
 
 export const INVOICE_KINDS = ['invoice', 'credit_note'] as const
 export const INVOICE_STATUSES = ['draft', 'issued', 'cancelled'] as const
+export type InvoiceStatus = typeof INVOICE_STATUSES[number]
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const
 export const SECOND_LOCALES = ['es', 'en'] as const
 export const SENT_VIA = ['email', 'manual'] as const
@@ -189,6 +191,9 @@ export const invoices = pgTable('invoices', {
   /** Made from a quote (OR-8): all of it, one milestone of its billing plan, or what was left. */
   quoteId: uuid('quote_id').references((): AnyPgColumn => quotes.id),
   quoteMilestoneId: uuid('quote_milestone_id').references((): AnyPgColumn => quoteMilestones.id, { onDelete: 'set null' }),
+  /** Made from a closed month (OR-9): one line per frozen line. Reopening the close removes a draft; the link of a
+   *  cancelled invoice goes when the close is reopened. */
+  monthCloseId: uuid('month_close_id').references((): AnyPgColumn => monthCloses.id, { onDelete: 'set null' }),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
@@ -196,6 +201,7 @@ export const invoices = pgTable('invoices', {
   index('invoices_entity').on(t.legalEntityId),
   index('invoices_quote').on(t.quoteId),
   index('invoices_quote_milestone').on(t.quoteMilestoneId),
+  index('invoices_month_close').on(t.monthCloseId),
   uniqueIndex('invoices_number').on(t.legalEntityId, t.kind, t.number).where(sql`number is not null`),
   index('invoices_rectifies').on(t.rectifiesInvoiceId),
   index('invoices_client').on(t.clientId),

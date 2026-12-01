@@ -12,6 +12,7 @@ import { audit } from '../audit'
 import { fail } from '../errors'
 import { discard } from '../files'
 import { onceByKey } from '../idempotency'
+import { markSentByInvoice } from '../month-close'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { requireAccounting } from './access'
 import { discountOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
@@ -163,6 +164,8 @@ async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number,
     await tx.update(invoices).set({ status: 'cancelled', version: sqlVersionInc(), updatedAt: now }).where(eq(invoices.id, plan.original.id))
     await audit(tx, actor, 'invoice.cancel', 'invoice', plan.original.id, { creditNoteId: inv.id, creditNoteNumber: plan.number })
   }
+  // Made from a closed month (OR-9): the close becomes «sent» with this number, in the same transaction.
+  if (inv.kind === 'invoice' && inv.monthCloseId) await markSentByInvoice(tx, actor, inv.monthCloseId, { id: inv.id, number: plan.number, issueDate: plan.issueDate })
   // The legal copy (OR-5), generated and stored inside the transaction. Without Typst (503 pdf_unavailable) or if it
   // fails, nothing is issued and the number is not used.
   written.push(await storeInvoicePdf(tx, actor, inv.id))

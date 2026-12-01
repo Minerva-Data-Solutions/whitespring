@@ -1,12 +1,13 @@
 // Month close (v0.17.0, month-close 02–05): per client × issuing company × currency and month, what should be invoiced —
 // billable sessions of hourly projects rounded and valued at the price of their day, the month's amount of fixed-price
 // projects (set by a person), and rebillable direct costs. A draft is computed on read; a closed month is a frozen
-// snapshot (see OR-2). Whitespring never invoices: no numbering, no taxes. Finance permission only; never in the portal.
+// snapshot (see OR-2). Finance permission only; never in the portal. Since v0.24.0 (accounting-invoicing OR-9) a closed
+// month can become an invoice draft (`accounting/month-close-invoice.ts`); issuing it marks the close «sent».
 import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  budgetRevisions, clientAccounts, directCosts, legalEntities, monthCloseFixedAmounts, monthCloseLines, monthCloses,
-  projectHourlyRates, projects, tasks, timeEntries, user, workAreas,
+  budgetRevisions, clientAccounts, directCosts, invoices, legalEntities, monthCloseFixedAmounts, monthCloseLines, monthCloses,
+  projectHourlyRates, projects, tasks, timeEntries, user, workAreas, type InvoiceStatus,
 } from '../database/schema'
 import { fromCents, toCents } from '../../shared/utils/money'
 import { addMonths, fromZoned, isMonth } from '../../shared/utils/tz'
@@ -58,6 +59,8 @@ export interface MonthCloseGroup {
   sentAt: string | null
   externalRef: string | null
   externalDate: string | null
+  /** The invoice made from it (accounting-invoicing OR-9): the latest one, whatever its state. */
+  invoice: { id: string, number: string | null, status: InvoiceStatus } | null
 }
 
 export function assertMonth(month: string) {
@@ -112,7 +115,8 @@ async function loadMonth(db: DbOrTx, actor: Actor, month: string) {
       id: monthCloses.id, clientId: monthCloses.clientId, legalEntityId: monthCloses.legalEntityId, currency: monthCloses.currency, status: monthCloses.status,
       total: monthCloses.total, closedAt: monthCloses.closedAt, closedById: monthCloses.closedBy, closedByName: user.name, sentAt: monthCloses.sentAt,
       externalRef: monthCloses.externalRef, externalDate: monthCloses.externalDate, version: monthCloses.version,
-    }).from(monthCloses).innerJoin(user, eq(user.id, monthCloses.closedBy)).where(eq(monthCloses.month, month)),
+      invoiceId: monthCloses.invoiceId, invoiceNumber: invoices.number, invoiceStatus: invoices.status,
+    }).from(monthCloses).innerJoin(user, eq(user.id, monthCloses.closedBy)).leftJoin(invoices, eq(invoices.id, monthCloses.invoiceId)).where(eq(monthCloses.month, month)),
   ])
   const lines = closes.length
     ? await db.select({ line: monthCloseLines, projectName: projects.name }).from(monthCloseLines).innerJoin(projects, eq(projects.id, monthCloseLines.projectId))
@@ -139,7 +143,7 @@ function emptyGroup(month: string, key: GroupKey, names: Names): MonthCloseGroup
     month, key, client: { id: key.clientId, name: names.clients.get(key.clientId) ?? '' },
     legalEntity: key.legalEntityId ? { id: key.legalEntityId, name: names.entities.get(key.legalEntityId) ?? '' } : null,
     currency: key.currency, status: 'draft', id: null, version: null, hours: [], fixed: [], costs: [], bank: [], nonBillable: { sessions: 0, seconds: 0 },
-    total: '0.00', complete: true, canClose: false, blockers: [], closedAt: null, closedBy: null, sentAt: null, externalRef: null, externalDate: null,
+    total: '0.00', complete: true, canClose: false, blockers: [], closedAt: null, closedBy: null, sentAt: null, externalRef: null, externalDate: null, invoice: null,
   }
 }
 
@@ -287,6 +291,7 @@ function frozenGroup(d: Loaded, month: string, close: Loaded['closes'][number], 
     total: close.total,
     closedAt: iso(close.closedAt), closedBy: { id: close.closedById, name: close.closedByName }, sentAt: iso(close.sentAt),
     externalRef: close.externalRef, externalDate: close.externalDate,
+    invoice: close.invoiceId ? { id: close.invoiceId, number: close.invoiceNumber, status: close.invoiceStatus! } : null,
   }
 }
 
@@ -427,22 +432,60 @@ async function requireClose(tx: DbOrTx, id: string, version: number) {
 }
 const keyOfClose = (c: typeof monthCloses.$inferSelect): GroupKey => ({ clientId: c.clientId, legalEntityId: c.legalEntityId, currency: c.currency })
 
-/** POST /month-closes/{id}/reopen (people only): back to a draft; the frozen lines go, the audit keeps the totals. */
+/**
+ * Invoices made from a close that are not cancelled (accounting-invoicing OR-9). With `lock`, held `FOR UPDATE`: they
+ * are taken before the close row, in the order issuing takes them (invoice, then close), so the two never deadlock.
+ */
+export async function liveCloseInvoices(tx: DbOrTx, closeId: string, lock = false) {
+  const q = tx.select({ id: invoices.id, status: invoices.status }).from(invoices)
+    .where(and(eq(invoices.monthCloseId, closeId), eq(invoices.kind, 'invoice'), ne(invoices.status, 'cancelled'))).orderBy(asc(invoices.createdAt))
+  return lock ? q.for('update') : q
+}
+
+/** An issued invoice is the close's «sent»: it cannot be reopened, unsent or re-marked by hand while it stands. */
+async function refuseIssuedInvoice(tx: DbOrTx, closeId: string) {
+  const issued = (await liveCloseInvoices(tx, closeId)).find(i => i.status === 'issued')
+  if (issued) fail(409, 'has_invoice', { invoiceId: issued.id })
+}
+
+/**
+ * POST /month-closes/{id}/reopen (people only): back to a draft; the frozen lines go, the audit keeps the totals. With an
+ * issued invoice, 409 has_invoice (correct it with a credit note); a draft invoice made from it is deleted (audited).
+ */
 export async function reopenClose(actor: Actor, id: string, input: { version: number, reason: string }) {
   requireFinance(actor)
   const reason = input.reason?.trim()
   if (!reason) fail(400, 'reason_required')
   return getDb().transaction(async (tx) => {
+    await liveCloseInvoices(tx, id, true)
     const c = await requireClose(tx, id, input.version)
+    // Read again under the close's lock: nothing can be added to it any more.
+    const linked = await liveCloseInvoices(tx, id, true)
+    const issued = linked.find(i => i.status === 'issued')
+    if (issued) fail(409, 'has_invoice', { invoiceId: issued.id })
     if (c.status === 'sent') fail(409, 'close_sent')
     await lockGroupMonth(tx, keyOfClose(c), c.month)
     // A month with an hour bank reopens only while the next one is open: its carried hours would change under it.
     const [bank] = await tx.select({ id: monthCloseLines.id }).from(monthCloseLines).where(and(eq(monthCloseLines.closeId, id), eq(monthCloseLines.kind, 'hour_bank'))).limit(1)
     if (bank && await groupClosed(tx, addMonths(c.month, 1), keyOfClose(c))) fail(409, 'next_month_closed', { month: addMonths(c.month, 1) })
+    for (const draft of linked) {
+      const [inv] = await tx.delete(invoices).where(and(eq(invoices.id, draft.id), eq(invoices.status, 'draft'))).returning({ legalEntityId: invoices.legalEntityId, clientId: invoices.clientId })
+      if (inv) await audit(tx, actor, 'invoice.delete', 'invoice', draft.id, { ...inv, monthCloseId: id, reason: 'month_close.reopen' })
+    }
     await tx.delete(monthCloses).where(eq(monthCloses.id, id))
     await audit(tx, actor, 'month_close.reopen', 'month_close', id, { month: c.month, ...keyOfClose(c), total: c.total, reason })
     return groupDetailOrEmpty(actor, c.month, keyOfClose(c), tx)
   })
+}
+
+/** Mark a locked close «sent» (audited): by hand, or by issuing its invoice. The first sending keeps its date and author. */
+async function setSent(tx: DbOrTx, actor: Actor, c: typeof monthCloses.$inferSelect, ref: { externalRef: string | null, externalDate: string | null, invoiceId?: string }) {
+  await tx.update(monthCloses).set({
+    status: 'sent', sentAt: c.sentAt ?? new Date(), sentBy: c.sentBy ?? actor.userId,
+    externalRef: ref.externalRef, externalDate: ref.externalDate,
+    version: sql`${monthCloses.version} + 1`, updatedAt: new Date(),
+  }).where(eq(monthCloses.id, c.id))
+  await audit(tx, actor, 'month_close.sent', 'month_close', c.id, { month: c.month, ...ref })
 }
 
 /** POST /month-closes/{id}/sent: the invoice was made outside; its reference and date are optional free text. */
@@ -450,14 +493,20 @@ export async function markSent(actor: Actor, id: string, input: { version: numbe
   requireFinance(actor)
   return getDb().transaction(async (tx) => {
     const c = await requireClose(tx, id, input.version)
-    await tx.update(monthCloses).set({
-      status: 'sent', sentAt: c.sentAt ?? new Date(), sentBy: c.sentBy ?? actor.userId,
-      externalRef: input.externalRef?.trim() || null, externalDate: input.externalDate ?? null,
-      version: sql`${monthCloses.version} + 1`, updatedAt: new Date(),
-    }).where(eq(monthCloses.id, id))
-    await audit(tx, actor, 'month_close.sent', 'month_close', id, { month: c.month, externalRef: input.externalRef?.trim() || null, externalDate: input.externalDate ?? null })
+    await refuseIssuedInvoice(tx, id)
+    await setSent(tx, actor, c, { externalRef: input.externalRef?.trim() || null, externalDate: input.externalDate ?? null })
     return groupDetail(actor, c.month, keyOfClose(c), tx)
   })
+}
+
+/**
+ * Issuing an invoice made from a close (inside the issuing transaction, accounting-invoicing OR-9): the close becomes
+ * «sent» with the invoice's number and issue date, as if marked by hand. A close that no longer exists is left alone.
+ */
+export async function markSentByInvoice(tx: DbOrTx, actor: Actor, closeId: string, invoice: { id: string, number: string, issueDate: string }) {
+  const [c] = await tx.select().from(monthCloses).where(eq(monthCloses.id, closeId)).for('update')
+  if (!c) return
+  await setSent(tx, actor, c, { externalRef: invoice.number, externalDate: invoice.issueDate, invoiceId: invoice.id })
 }
 
 /** DELETE /month-closes/{id}/sent: back to closed (the reference goes; the audit keeps it). */
@@ -466,6 +515,7 @@ export async function unmarkSent(actor: Actor, id: string, input: { version: num
   return getDb().transaction(async (tx) => {
     const c = await requireClose(tx, id, input.version)
     if (c.status !== 'sent') fail(409, 'not_sent')
+    await refuseIssuedInvoice(tx, id)
     await tx.update(monthCloses).set({ status: 'closed', sentAt: null, sentBy: null, externalRef: null, externalDate: null, version: sql`${monthCloses.version} + 1`, updatedAt: new Date() })
       .where(eq(monthCloses.id, id))
     await audit(tx, actor, 'month_close.unsent', 'month_close', id, { month: c.month, externalRef: c.externalRef })

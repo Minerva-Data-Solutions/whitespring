@@ -94,6 +94,7 @@ import { createShareLink, listShareLinks } from '../server/services/accounting/s
 import { createQuote, getQuote, listQuoteRevisions, listQuotes, updateQuote } from '../server/services/accounting/quotes'
 import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
 import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
+import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
 import { makeUser, resetDb } from './helpers'
 
@@ -316,17 +317,20 @@ beforeAll(async () => {
   {
     // Month close (v0.17.0): a fixed-price project of a client with a rebillable cost in October.
     const mcClient = await saveClient(admin, { name: 'Tancament SA' })
-    const fixed = await createProject(admin, { areaId: area.id, clientId: mcClient.id, name: 'Fix', status: 'active', agreedAmount: '1000.00' })
+    const fixed = await createProject(admin, { areaId: area.id, clientId: mcClient.id, legalEntityId: ent.id, name: 'Fix', status: 'active', agreedAmount: '1000.00' })
     const cost = await addDirectCost(admin, fixed.id, { description: 'Llicència', amount: '20.00', currency: 'EUR', incurredOn: '2026-10-03' })
     r('updateDirectCost', await updateDirectCost(admin, fixed.id, cost.id, { rebillable: true }))
     r('setMonthFixedAmount', await setFixedAmount(admin, { month: '2026-10', projectId: fixed.id, amount: '400.00', reason: 'Primer lliurament' }))
     r('listMonthCloses', await listMonth(admin, '2026-10'))
-    r('getMonthCloseGroup', await groupDetail(admin, '2026-10', { clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }))
-    const mcKey = { month: '2026-10', clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }
+    r('getMonthCloseGroup', await groupDetail(admin, '2026-10', { clientId: mcClient.id, legalEntityId: ent.id, currency: 'EUR' }))
+    const mcKey = { month: '2026-10', clientId: mcClient.id, legalEntityId: ent.id, currency: 'EUR' }
     r('closeMonthGroup', await closeGroup(admin, { ...mcKey, preview: true }))
     let mc = r('closeMonthGroup', await closeGroup(admin, mcKey)) as { id: string, version: number }
     mc = r('markMonthCloseSent', await markSent(admin, mc.id, { version: mc.version, externalRef: 'FAC-1', externalDate: '2026-11-02' })) as typeof mc
     mc = r('unmarkMonthCloseSent', await unmarkSent(admin, mc.id, { version: mc.version })) as typeof mc
+    // Accounting OR-9: the closed month as an invoice draft (reopening deletes it).
+    r('invoiceMonthClose', await invoiceMonthClose(admin, mc.id))
+    mc = r('getMonthCloseGroup', await groupDetail(admin, '2026-10', mcKey)) as typeof mc
     r('reopenMonthClose', await reopenClose(admin, mc.id, { version: mc.version, reason: 'Prova' }))
   }
   r('listEntries', await listEntries(admin, {}))

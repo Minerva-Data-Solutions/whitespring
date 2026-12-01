@@ -127,6 +127,7 @@ export const Invoice = z.object({
   sentVia: n(z.enum(['email', 'manual'])).meta({ description: '`email`: queued with the PDF attached; `manual`: marked as sent by hand, no mail' }),
   quote: n(z.object({ id, number: n(z.string()), milestoneId: n(id).meta({ description: 'The milestone of its billing plan it invoices; null for the whole quote or what was left' }) }))
     .meta({ description: 'The quote it was made from (POST /quotes/{id}/invoices)' }),
+  monthClose: n(z.object({ id, month: z.string().meta({ description: 'YYYY-MM' }) })).meta({ description: 'The closed month it was made from (POST /month-closes/{id}/invoice); issuing it marks that month «sent»' }),
   creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
@@ -405,6 +406,7 @@ export const MonthCloseGroup = z.object({
   nonBillable: z.object({ sessions: z.number().int(), seconds: z.number().int() }),
   total: money, complete: z.boolean().meta({ description: 'False with unpriced sessions or hidden projects: the total is a lower bound' }), canClose: z.boolean().meta({ description: 'A draft with something to invoice and nothing that stops it' }), blockers: z.array(MonthCloseBlocker),
   closedAt: n(dt), closedBy: n(z.object({ id: uid, name: z.string() })), sentAt: n(dt), externalRef: n(z.string()), externalDate: n(date),
+  invoice: n(z.object({ id, number: n(z.string()), status: z.enum(['draft', 'issued', 'cancelled']) })).meta({ description: 'The latest invoice made from this closed month (POST /month-closes/{id}/invoice), whatever its state' }),
 }).meta({ id: 'MonthCloseGroup', description: 'What should be invoiced for one client × issuing company × currency in a month. Drafts are computed now; closed and sent ones are frozen' })
 export const MonthCloseList = z.object({
   month: z.string(),

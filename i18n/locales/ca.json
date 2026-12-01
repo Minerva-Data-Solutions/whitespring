@@ -1671,6 +1671,8 @@
     "terms_after_end": "Hi ha condicions després d'aquest mes: treu-les o posa una fi més tardana.",
     "close_sent": "Aquest tancament ja és enviat: primer desfés «enviat».",
     "not_sent": "Encara no s'ha enviat.",
+    "has_invoice": "Aquest tancament té una factura emesa: corregeix-la amb una rectificativa abans.",
+    "close_without_legal_entity": "Aquest tancament no té societat emissora: assigna-la als projectes i torna a tancar el mes.",
     "invalid_user": "Aquesta persona no és vàlida.",
     "finance_forbidden": "No tens permís per veure o canviar imports.",
     "budget_has_revisions": "El pressupost ja té revisions.",
@@ -1961,7 +1963,7 @@
       "exportDetail": "Exporta CSV (detall per sessió)",
       "markSent": "Marca com a enviat",
       "sentTitle": "La factura ja s'ha fet",
-      "sentHelp": "Opcional: la referència i la data de la factura de la comptabilitat. Whitespring no numera factures.",
+      "sentHelp": "Opcional: la referència i la data de la factura feta fora de Whitespring.",
       "externalRef": "Referència de la factura",
       "externalDate": "Data de la factura",
       "confirmSent": "Marca com a enviat",
@@ -1972,7 +1974,14 @@
       "reopenTitle": "Reobrir {month} per a {client}",
       "reopenHelp": "Les dades del mes es podran tornar a canviar. Queda a l'auditoria.",
       "reopenReason": "Per què el reobres?",
-      "reopened": "Mes reobert."
+      "reopened": "Mes reobert.",
+      "reopenDraft": "L'esborrany de factura fet des d'aquest mes s'esborrarà.",
+      "invoiceCreate": "Crea la factura",
+      "invoiceCreated": "Esborrany de factura creat.",
+      "invoiceHelp": "Un esborrany de factura amb aquestes línies i els impostos proposats. En emetre'l, el mes queda enviat amb el número.",
+      "invoiceDraft": "Esborrany de factura",
+      "invoiceNumber": "Factura {number}",
+      "invoiceCancelled": "Factura {number} (anul·lada)"
     }
   },
   "finance": {
@@ -2117,6 +2126,7 @@
     "invoices": {
       "help": "Esborranys i factures de totes les societats. Els totals els calcula el servidor.",
       "new": "Nova factura",
+      "fromMonthClose": "del tancament de {month}",
       "createDraft": "Crea l'esborrany",
       "none": "Encara no hi ha cap factura.",
       "noMatch": "Cap factura coincideix amb els filtres.",
@@ -2500,6 +2510,15 @@
   "quoteInvoice": {
     "milestone": "{label} · pressupost {number}",
     "remaining": "Pendent del pressupost {number}"
+  },
+  "monthCloseInvoice": {
+    "hours": "{project} · hores ({month})",
+    "hoursFlat": "{project} · {hours} h a {price}/h ({month})",
+    "hoursFlatNoPrice": "{project} · {hours} h ({month})",
+    "fixed": "{project} · {reason}",
+    "fixedNoReason": "{project} · preu tancat ({month})",
+    "cost": "{project} · {description}",
+    "bank": "{project} · bossa d'hores ({month})"
   },
   "reset": {
     "forgotTitle": "He oblidat la contrasenya",

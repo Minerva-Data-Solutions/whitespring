@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, quotes, SECOND_LOCALES } from '../../database/schema'
+import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, monthCloses, quotes, SECOND_LOCALES } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -133,6 +133,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
   const payment = await paymentStateOf(db, inv.id)
   const [pdf] = inv.pdfFileId ? await db.select({ sha256: files.sha256 }).from(files).where(eq(files.id, inv.pdfFileId)) : []
   const [quote] = inv.quoteId ? await db.select({ id: quotes.id, number: quotes.number }).from(quotes).where(eq(quotes.id, inv.quoteId)) : []
+  const [monthClose] = inv.monthCloseId ? await db.select({ id: monthCloses.id, month: monthCloses.month }).from(monthCloses).where(eq(monthCloses.id, inv.monthCloseId)) : []
   return {
     id: inv.id, kind: inv.kind, status: inv.status, number: inv.number,
     legalEntity: { id: inv.legalEntityId, name: p!.entityName },
@@ -144,6 +145,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     rectifies, rectifyReason: inv.rectifyReason, pdfSha256: pdf?.sha256 ?? null,
     sentAt: inv.sentAt, sentTo: inv.sentTo, sentVia: inv.sentVia,
     quote: quote ? { ...quote, milestoneId: inv.quoteMilestoneId } : null,
+    monthClose: monthClose ?? null,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
     ...payment,
     warnings,
@@ -159,29 +161,32 @@ export async function getInvoice(actor: Actor, invoiceId: string) {
 
 export async function createInvoice(actor: Actor, input: z.output<typeof InvoiceInput>, key?: string) {
   requireAccounting(actor)
-  return onceByKey(actor.userId, key, 'invoices.create', async (tx) => {
-    const entity = await pickEntity(tx, input.legalEntityId)
-    const client = await loadClient(tx, input.clientId)
-    const currency = input.currency ?? entity.currency
-    const issueDate = input.issueDate ?? null
-    const operationDate = input.operationDate ?? null
-    const ctx: DocumentContext = { entity, client, currency, date: issueDate ?? operationDate ?? await today(tx) }
-    const lines = await resolveLines(tx, ctx, input.lines, null)
-    const discount = input.discount ?? null
-    const t = totalsOf(lines, discount)
-    const [row] = await tx.insert(invoices).values({
-      legalEntityId: entity.id, clientId: client.id, currency, issueDate, operationDate,
-      dueDate: input.dueDate !== undefined ? input.dueDate : dueFrom(issueDate ?? operationDate, client, entity),
-      discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
-      notes: input.notes !== undefined ? input.notes ?? null : entity.defaultNotes,
-      secondLocale: input.secondLocale ?? null,
-      bankAccountId: input.bankAccountId !== undefined ? await checkBankAccount(tx, entity.id, input.bankAccountId) : await defaultBankAccount(tx, entity.id),
-      ...storedTotals(t), createdBy: actor.userId,
-    }).returning()
-    await writeLines(tx, row!.id, lines, t)
-    await audit(tx, actor, 'invoice.create', 'invoice', row!.id, { legalEntityId: entity.id, clientId: client.id })
-    return view(tx, row!)
-  })
+  return onceByKey(actor.userId, key, 'invoices.create', tx => insertInvoice(tx, actor, input))
+}
+
+/** A new draft from `input` (lines resolved and taxes proposed as in createInvoice); `links` says where it came from. */
+export async function insertInvoice(tx: DbOrTx, actor: Actor, input: z.output<typeof InvoiceInput>, links: { monthCloseId?: string } = {}) {
+  const entity = await pickEntity(tx, input.legalEntityId)
+  const client = await loadClient(tx, input.clientId)
+  const currency = input.currency ?? entity.currency
+  const issueDate = input.issueDate ?? null
+  const operationDate = input.operationDate ?? null
+  const ctx: DocumentContext = { entity, client, currency, date: issueDate ?? operationDate ?? await today(tx) }
+  const lines = await resolveLines(tx, ctx, input.lines, null)
+  const discount = input.discount ?? null
+  const t = totalsOf(lines, discount)
+  const [row] = await tx.insert(invoices).values({
+    legalEntityId: entity.id, clientId: client.id, currency, issueDate, operationDate,
+    dueDate: input.dueDate !== undefined ? input.dueDate : dueFrom(issueDate ?? operationDate, client, entity),
+    discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
+    notes: input.notes !== undefined ? input.notes ?? null : entity.defaultNotes,
+    secondLocale: input.secondLocale ?? null,
+    bankAccountId: input.bankAccountId !== undefined ? await checkBankAccount(tx, entity.id, input.bankAccountId) : await defaultBankAccount(tx, entity.id),
+    ...storedTotals(t), monthCloseId: links.monthCloseId ?? null, createdBy: actor.userId,
+  }).returning()
+  await writeLines(tx, row!.id, lines, t)
+  await audit(tx, actor, 'invoice.create', 'invoice', row!.id, { legalEntityId: entity.id, clientId: client.id, ...links })
+  return view(tx, row!)
 }
 
 /**
@@ -232,8 +237,9 @@ export async function deleteInvoice(actor: Actor, invoiceId: string, version?: n
     const cur = await load(tx, invoiceId, true)
     if (cur.status !== 'draft') fail(409, 'invoice_locked')
     if (version !== undefined && cur.version !== version) fail(409, 'stale')
+    // A draft made from a closed month frees it (`month_closes.invoice_id` is set to null by its foreign key).
     await tx.delete(invoices).where(eq(invoices.id, invoiceId))
-    await audit(tx, actor, 'invoice.delete', 'invoice', invoiceId, { legalEntityId: cur.legalEntityId, clientId: cur.clientId })
+    await audit(tx, actor, 'invoice.delete', 'invoice', invoiceId, { legalEntityId: cur.legalEntityId, clientId: cur.clientId, ...(cur.monthCloseId ? { monthCloseId: cur.monthCloseId } : {}) })
   })
 }
 

@@ -1,6 +1,7 @@
 // Operating economics (v0.3.0): internal cost rates by validity period and direct project costs.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { invoices } from './accounting'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { legalEntities } from './core'
@@ -93,6 +94,11 @@ export const monthCloses = pgTable('month_closes', {
   sentBy: text('sent_by').references(() => user.id),
   externalRef: text('external_ref'),
   externalDate: date('external_date', { mode: 'string' }),
+  /**
+   * The invoice made from it (v0.24.0, accounting-invoicing OR-9): the latest one, draft, issued or cancelled. Deleting
+   * the draft clears it; issuing it marks the close «sent» with its number.
+   */
+  invoiceId: uuid('invoice_id').references((): AnyPgColumn => invoices.id, { onDelete: 'set null' }),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [

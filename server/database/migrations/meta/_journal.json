@@ -379,6 +379,13 @@
       "when": 1796153867835,
       "tag": "0053_accounting_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796155660955,
+      "tag": "0054_accounting_month_close",
+      "breakpoints": true
     }
   ]
 }

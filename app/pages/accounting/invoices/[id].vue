@@ -10,7 +10,7 @@
 // /accounting.
 import type { InvoiceDocument, InvoicePayment, PartySnapshot } from '~/utils/documents'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const me = useMe()
 const toasts = useToasts()
@@ -183,7 +183,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
   <PageError v-if="error" :error="error" :back="{ to: '/accounting', label: t('accounting.title') }" @retry="refresh()" />
   <div v-else-if="invoice" class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
-      {{ invoice.client.name }} · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="`/accounting/quotes/${invoice.quote.id}`" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template>
+      {{ invoice.client.name }} · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="`/accounting/quotes/${invoice.quote.id}`" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template><template v-if="invoice.monthClose"> · {{ t('accounting.invoices.fromMonthClose', { month: formatMonth(invoice.monthClose.month, locale) }) }}</template>
       <template #actions>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
         <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />

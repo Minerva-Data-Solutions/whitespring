@@ -589,6 +589,33 @@ Per ordre de risc:
 - **Deps:** OR-4.
 - **Done means:** un tancament tancat dona un esborrany amb les seves línies i queda «enviat» amb el número en emetre.
 - **Checklist:** `tests/month-close-invoice.test.ts`; `month-close.test` segueix verd.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0054_accounting_month_close`: `month_closes.invoice_id` (la factura més recent, sigui quin sigui l'estat;
+    `ON DELETE SET NULL`: esborrar l'esborrany a mà allibera el tancament) i `invoices.month_close_id` (`SET NULL`
+    si es reobre el tancament). «Factura viva» = una factura (no rectificativa) del tancament que no és anul·lada.
+  - `POST /month-closes/{id}/invoice` (`server/services/accounting/month-close-invoice.ts`): només la marca de
+    comptabilitat, sense permís d'imports (els imports ja són congelats per qui va tancar el mes amb permís financer).
+    Les línies porten el nom del projecte encara que el comptable no en sigui membre: la factura és per al client.
+    Només un tancament `closed` (enviat → `409 close_sent`), sense factura viva (`409 already_invoiced` amb
+    `invoiceId`) i amb societat (`409 close_without_legal_entity`, codi nou: `legal_entity_required` ja vol dir «tria
+    societat»). `approval: 'accounting'`, `Idempotency-Key`. Puja la `version` del tancament.
+  - Línies: hores → quantitat en hores (3 decimals) × preu quan dona exactament l'import de la línia; si no (l'import
+    és la suma de sessions arrodonides), 1 unitat a l'import amb «0,33 h a 50,00 EUR/h» al text. Preu tancat, cost i
+    quota de bossa: 1 unitat (−1 si l'import és negatiu). Textos `monthCloseInvoice.*` («{projecte} · hores (octubre
+    del 2026)», «{projecte} · {motiu}», «{projecte} · {cost}»), mes amb `Intl` en català. Data d'operació = últim dia
+    del mes (també decideix l'impost vigent); data d'emissió buida fins a emetre; impost proposat per la regla habitual.
+    El net de l'esborrany és exactament el total del tancament.
+  - Emetre (`issue.ts`, dins la mateixa transacció, després de bloquejar factura i sèrie) crida `markSentByInvoice`:
+    el tancament passa a `sent` amb `external_ref` = número i `external_date` = data d'emissió, auditat
+    `month_close.sent` amb `invoiceId` (mateix `setSent` que el «Marca com a enviat» manual).
+  - Amb una factura emesa viva: reobrir, desfer «enviat» i marcar enviat a mà responen `409 has_invoice`. Rectificar-la
+    pel total no reobre ni desfà res; un cop anul·lada, es pot desfer «enviat» i tornar a facturar. Reobrir amb un
+    esborrany l'esborra (auditat `invoice.delete` amb `monthCloseId` i `reason: 'month_close.reopen'`). Reobrir bloqueja
+    primer les factures i després el tancament, en el mateix ordre que emetre.
+  - Respostes: `MonthCloseGroup.invoice` (`{ id, number, status }`) i `Invoice.monthClose` (`{ id, month }`).
+  - UI: a «Tancament», un tancament tancat sense factura viva i amb societat mostra «Crea la factura» (només amb la
+    marca) i porta a l'esborrany; amb factura, «Esborrany de factura» / «Factura F-…» (enllaç amb la marca, text sense).
+    Amb factura emesa s'amaguen «Marca com a enviat», «Desfés» i «Reobre». La factura diu «del tancament de {mes}».
 
 ### OR-10 — Agents, assistent i document de la proposta
 
