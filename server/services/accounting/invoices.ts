@@ -153,6 +153,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     ...doc,
     issuedAt: inv.issuedAt, issuedBy: inv.issuedBy, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot,
     rectifies, rectifyReason: inv.rectifyReason, pdfSha256: pdf?.sha256 ?? null,
+    sentAt: inv.sentAt, sentTo: inv.sentTo, sentVia: inv.sentVia,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
     ...payment,
     warnings,

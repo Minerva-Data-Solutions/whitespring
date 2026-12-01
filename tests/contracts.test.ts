@@ -89,6 +89,8 @@ import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../serve
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
+import { getInvoiceMailDraft, sendInvoice } from '../server/services/accounting/send'
+import { createShareLink, listShareLinks } from '../server/services/accounting/share-links'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -178,6 +180,11 @@ beforeAll(async () => {
   const issued = await issueInvoice(admin, toIssue.id, { version: toIssue.version })
   r('createInvoicePayment', await createInvoicePayment(admin, issued.id, routes.createInvoicePayment.body.parse({ amount: '10', method: 'transfer', note: 'Avançament' })))
   r('listInvoicePayments', await listInvoicePayments(admin, issued.id))
+  // Accounting OR-7: the default mail, «mark as sent» (no SMTP in tests) and a signed link.
+  r('getInvoiceMailDraft', await getInvoiceMailDraft(admin, issued.id))
+  r('sendInvoice', await sendInvoice(admin, issued.id, routes.sendInvoice.body.parse({ sentManually: true, to: ['factures@fiscal.test'] })))
+  r('createInvoiceShareLink', await createShareLink(admin, 'invoice', issued.id, routes.createInvoiceShareLink.body.parse({ expiresInDays: 3 })))
+  r('listInvoiceShareLinks', await listShareLinks(admin, 'invoice', issued.id))
   const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
   r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
   r('getInvoice', await getInvoice(admin, issued.id))

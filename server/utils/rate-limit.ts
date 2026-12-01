@@ -1,4 +1,4 @@
-import type { H3Event } from 'h3'
+import { getRequestIP, type H3Event } from 'h3'
 import { fail } from '../services/errors'
 
 // ponytail: in-memory fixed window, valid for the single-replica deployment. Upgrade path: a Postgres-backed counter.

@@ -488,6 +488,41 @@ Per ordre de risc:
 - **Deps:** OR-5.
 - **Done means:** amb SMTP, el correu surt amb el PDF; l'enllaç obre el PDF sense sessió fins que caduca o es revoca.
 - **Checklist:** `tests/invoice-send.test.ts` (adjunt, sense SMTP, token d'un sol cop visible, caducat, revocat).
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0052_accounting_send`: `email_outbox.cc`, `attachment_file_id` (FK a `files`) i `attachment_name` (tots
+    dos o cap); `invoices.sent_at`, `sent_to` (`text[]`) i `sent_via` (`email` | `manual`; mai en un esborrany);
+    `share_links` (amb `revoked_by`; `resource_type` ja admet `quote` per a l'OR-8, sense migració nova).
+  - Correu: `enqueueDocumentMail` (`mail.ts`) desa assumpte i text de la persona i hi afegeix només el peu de la
+    marca; `to` porta les adreces separades per comes. El worker llegeix el fitxer del disc i el passa com a adjunt
+    (`path`, en streaming); si el fitxer ja no hi és, la fila falla amb `attachment_missing` sense reintentar ni
+    enviar-se sense adjunt. Plantilles `mail.invoice*` i `mail.creditNote*` a `ca.json` (assumpte
+    «{societat}: factura {número}»).
+  - `GET /invoices/{id}/mail-draft` (nou, directe per a agents): destinataris per defecte (correu de facturació del
+    client, si no el general), assumpte, text, nom de l'adjunt i `mailAvailable`. La UI i els agents parteixen del
+    mateix text.
+  - `POST /invoices/{id}/send`: només emesa (factura o rectificativa; esborrany i anul·lada → `409 not_issued`). Sense
+    SMTP, `409 mail_unavailable` abans de tocar res. Adreces validades amb `z.email()` (màx. 10 + 10), sense repetides;
+    assumpte d'una línia; sense destinataris ni correu del client, `400 recipients_required`. `sentManually: true` no
+    necessita SMTP ni adreces. Cada enviament sobreescriu `sent_*` (no puja `version`: no és una edició) i deixa
+    `invoice.send` amb el nombre d'adreces, mai les adreces. `approval: 'accounting'` (també el manual: diu què ha
+    rebut el client), `Idempotency-Key`. Una factura sense PDF desat (d'abans de l'OR-5) el genera abans d'encuar.
+  - Enllaços (`server/services/accounting/share-links.ts`): registre `DOCUMENTS` per tipus (l'OR-8 hi afegeix
+    `quote`); token de `newToken()` (256 bits, només el hash). Factura emesa o anul·lada (esborrany → `409 not_issued`).
+    Crear porta `approval: 'accounting'` però **no** `Idempotency-Key`: la resposta amb la URL es desaria a
+    `idempotency_keys`; dos enllaços per error es revoquen. Quan un agent la proposa, la URL queda al resultat de la
+    proposta aprovada (és com la rep, flux 7). Revocar és directe (també per a agents), `confirm: 'destructive'` per a
+    l'assistent, idempotent i auditat un sol cop. La llista porta `status` (`active` | `expired` | `revoked`), usos i
+    darrer ús, mai la URL.
+  - Ruta pública `server/routes/d/[token].get.ts` (fora de `/api/v1`, sense contracte): un sol `UPDATE` comprova i
+    compta l'ús; desconegut, caducat, revocat o sense fitxer → el mateix 404. PDF `inline`, `private, no-store`,
+    `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `nosniff` i CSP `frame-ancestors 'none'` (sense
+    `sandbox`: els navegadors no pintarien el PDF). Límit 30 peticions/minut per IP amb el `rateLimit` en memòria que
+    ja feien servir el feed i les invitacions (ara importa `getRequestIP` explícitament perquè les proves el puguin
+    muntar amb h3).
+  - UI: «Envia» a la capçalera d'una emesa obre `SendDialog` (dades de `mail-draft`; sense SMTP, avís i només «Marca
+    com a enviada»; amb SMTP, la casella «Ja l'he enviat per un altre camí»). El bloc «Emissió» diu quan i a qui s'ha
+    enviat. `ShareLinks` (caducitat 1/7/14/30 dies, URL mostrada un cop amb «Copia», actius amb caducitat, usos i
+    «Revoca»). Tots dos reben el camí de l'API del document per reutilitzar-los als pressupostos.
 
 ### OR-8 — Pressupostos i fites
 

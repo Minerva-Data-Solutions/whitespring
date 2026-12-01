@@ -155,13 +155,21 @@ export const emailOutbox = pgTable('email_outbox', {
   text: text('text').notNull(),
   html: text('html'),
   kind: text('kind').notNull(),
+  /** Copy recipients (OR-7, documents); `to` may hold several addresses separated by commas. */
+  cc: text('cc'),
+  /** A stored file sent as attachment (OR-7: an invoice's PDF). The worker reads it from disk when sending. */
+  attachmentFileId: uuid('attachment_file_id').references(() => files.id),
+  attachmentName: text('attachment_name'),
   status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
   lastError: text('last_error'),
   sentAt: ts('sent_at'),
   ...stamps(),
-}, t => [index('email_outbox_pending').on(t.status, t.nextAttemptAt)])
+}, t => [
+  index('email_outbox_pending').on(t.status, t.nextAttemptAt),
+  check('email_outbox_attachment', sql`(${t.attachmentFileId} is null) = (${t.attachmentName} is null)`),
+])
 
 /** One-use password reset links (1 h). `createdBy` null = requested by the person through email. */
 export const passwordResets = pgTable('password_resets', {

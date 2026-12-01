@@ -24,6 +24,8 @@ export interface InvoiceDocument extends DocumentTotals {
   warnings: 'original_older_than_3_years'[]
   // Payments (OR-6), derived by the server when reading
   paidTotal: string | null, pendingTotal: string | null, paymentStatus: PaymentStatus | null, overdue: boolean
+  // Sending (OR-7): the last time it was mailed or marked as sent
+  sentAt: string | null, sentTo: string[] | null, sentVia: 'email' | 'manual' | null
 }
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
 export interface InvoicePayment {

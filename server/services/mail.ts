@@ -1,11 +1,13 @@
 // Optional email (v0.5.0, us-diari ticket 01). No SMTP configured = nothing is queued and the app works as before
 // (links are shared by hand). Mails are written to an outbox inside the caller's transaction and sent by a worker,
 // so a mail failure never fails the action; failures are retried with backoff and never logged with content.
+import { access } from 'node:fs/promises'
 import { and, asc, eq, lte, sql } from 'drizzle-orm'
 import { createTransport } from 'nodemailer'
 import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
-import { emailOutbox } from '../database/schema'
+import { emailOutbox, files } from '../database/schema'
+import { filePath } from './files'
 import { getSettings } from './settings'
 
 export interface SmtpConfig { host: string, port: number, secure: boolean, user?: string, password?: string, from: string }
@@ -37,13 +39,41 @@ export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: R
   return true
 }
 
-export interface MailTransport { sendMail: (m: { from: string, to: string, subject: string, text: string }) => Promise<unknown> }
+/**
+ * A document sent to a client (OR-7: an invoice's PDF; quotes in OR-8). Subject and text are the ones the person wrote
+ * (or accepted); only the brand footer is added. The attachment is a reference to a stored file, read from disk by the
+ * worker when sending. Returns whether it was queued (false without SMTP: the caller decides what that means).
+ */
+export async function enqueueDocumentMail(db: DbOrTx, m: { kind: 'invoice' | 'quote', to: string[], cc: string[], subject: string, text: string, fileId: string, fileName: string }) {
+  if (!smtpConfig()) return false
+  const { brandName } = await getSettings(db)
+  await db.insert(emailOutbox).values({
+    kind: m.kind, to: m.to.join(', '), cc: m.cc.length ? m.cc.join(', ') : null,
+    subject: m.subject,
+    text: `${m.text.trimEnd()}\n\n${fill((ca.mail as Record<string, string>).footer!, { brand: brandName })}\n`,
+    attachmentFileId: m.fileId, attachmentName: m.fileName,
+  })
+  return true
+}
+
+export interface MailAttachment { filename: string, path: string, contentType: string }
+export interface MailMessage { from: string, to: string, cc?: string, subject: string, text: string, attachments?: MailAttachment[] }
+export interface MailTransport { sendMail: (m: MailMessage) => Promise<unknown> }
 const MAX_ATTEMPTS = 5
 
 function defaultTransport(): MailTransport | null {
   const c = smtpConfig()
   if (!c) return null
   return createTransport({ host: c.host, port: c.port, secure: c.secure, ...(c.user ? { auth: { user: c.user, pass: c.password } } : {}) }) as MailTransport
+}
+
+/** The stored file of an outbox row, as a nodemailer attachment streamed from disk; null when it no longer exists. */
+async function attachmentOf(db: DbOrTx, fileId: string, filename: string): Promise<MailAttachment[] | null> {
+  const [f] = await db.select({ storageKey: files.storageKey, mimeType: files.mimeType }).from(files).where(eq(files.id, fileId))
+  if (!f) return null
+  const path = filePath(f.storageKey)
+  if (!await access(path).then(() => true, () => false)) return null
+  return [{ filename, path, contentType: f.mimeType }]
 }
 
 /** Send due mails (at most `limit`). Rows are locked with SKIP LOCKED so several replicas never send twice. */
@@ -58,7 +88,14 @@ export async function processOutbox(transport: MailTransport | null = defaultTra
     for (const m of due) {
       const attempts = m.attempts + 1
       try {
-        await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text })
+        const attachments = m.attachmentFileId ? await attachmentOf(tx, m.attachmentFileId, m.attachmentName!) : undefined
+        if (attachments === null) {
+          // The file is gone: retrying cannot help, and a document mail is never sent without its attachment.
+          await tx.update(emailOutbox).set({ status: 'failed', attempts, lastError: 'attachment_missing', updatedAt: new Date() }).where(eq(emailOutbox.id, m.id))
+          console.error('[mail] attachment missing', { id: m.id, kind: m.kind })
+          continue
+        }
+        await transport.sendMail({ from, to: m.to, ...(m.cc ? { cc: m.cc } : {}), subject: m.subject, text: m.text, ...(attachments ? { attachments } : {}) })
         await tx.update(emailOutbox).set({ status: 'sent', attempts, sentAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(emailOutbox.id, m.id))
         sent++
       }

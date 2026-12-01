@@ -365,7 +365,8 @@ async function renderInvoice(db: DbOrTx, inv: Invoice) {
   return renderPdf(data, logo, createdAt)
 }
 
-const fileName = (inv: Invoice) => (inv.number ? `${inv.number.replace(/[^\w.-]+/g, '_')}.pdf` : `esborrany-${inv.id.slice(0, 8)}.pdf`)
+/** `F-2026-0400.pdf`, or `esborrany-<id>.pdf` for a draft: the download, the attachment and the signed link use it. */
+export const pdfFileName = (inv: Invoice) => (inv.number ? `${inv.number.replace(/[^\w.-]+/g, '_')}.pdf` : `esborrany-${inv.id.slice(0, 8)}.pdf`)
 
 /**
  * The legal copy of an issued invoice: render it and store it (`files.owner_type = 'invoice_pdf'`, with its SHA-256),
@@ -376,7 +377,7 @@ export async function storeInvoicePdf(tx: DbOrTx, actor: Actor, invoiceId: strin
   const inv = await load(tx, invoiceId)
   const bytes = await renderInvoice(tx, inv)
   // Our own output: no antivirus round trip (issuing must not depend on clamd).
-  const stored = await storeFile(bytes, fileName(inv), { scan: false })
+  const stored = await storeFile(bytes, pdfFileName(inv), { scan: false })
   try {
     const [f] = await tx.insert(files).values({ ...stored, ownerType: 'invoice_pdf', ownerId: inv.id, createdBy: actor.userId }).returning({ id: files.id })
     await tx.update(invoices).set({ pdfFileId: f!.id }).where(eq(invoices.id, inv.id))
@@ -398,7 +399,7 @@ export async function invoicePdf(actor: Actor, invoiceId: string): Promise<Invoi
   requireAccounting(actor)
   const db = getDb()
   let inv = await load(db, invoiceId)
-  if (inv.status === 'draft') return { stored: false, bytes: await renderInvoice(db, inv), name: fileName(inv) }
+  if (inv.status === 'draft') return { stored: false, bytes: await renderInvoice(db, inv), name: pdfFileName(inv) }
   if (!inv.pdfFileId) {
     const created: string[] = []
     try {
@@ -415,5 +416,5 @@ export async function invoicePdf(actor: Actor, invoiceId: string): Promise<Invoi
   }
   const [f] = await db.select().from(files).where(and(eq(files.id, inv.pdfFileId!), eq(files.ownerType, 'invoice_pdf')))
   if (!f) notFound()
-  return { stored: true, path: filePath(f!.storageKey), name: fileName(inv), type: f!.mimeType, size: f!.sizeBytes }
+  return { stored: true, path: filePath(f!.storageKey), name: pdfFileName(inv), type: f!.mimeType, size: f!.sizeBytes }
 }

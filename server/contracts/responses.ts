@@ -122,6 +122,9 @@ export const Invoice = z.object({
   customer: n(PartySnapshot).meta({ description: 'The client as it was when issued (null on a draft)' }),
   rectifies: n(InvoiceRef).meta({ description: 'Credit note: the invoice it corrects' }), rectifyReason: n(z.string()),
   pdfSha256: n(z.string()).meta({ description: 'SHA-256 of the PDF stored when it was issued (GET /invoices/{id}/pdf returns exactly those bytes); null on a draft' }),
+  sentAt: n(dt).meta({ description: 'Last time it was sent (POST /invoices/{id}/send); null if never' }),
+  sentTo: n(z.array(z.string())).meta({ description: 'Addresses it was last sent to (may be empty when marked as sent by hand)' }),
+  sentVia: n(z.enum(['email', 'manual'])).meta({ description: '`email`: queued with the PDF attached; `manual`: marked as sent by hand, no mail' }),
   creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
@@ -138,6 +141,18 @@ export const InvoicePayment = z.object({
   bankAccount: n(Named).meta({ description: 'Account it arrived to' }), note: n(z.string()), createdBy: uid, createdAt: dt,
 }).meta({ id: 'InvoicePayment' })
 export const InvoicePaymentList = z.object({ invoiceId: id, currency: z.string(), items: z.array(InvoicePayment), ...paymentState }).meta({ id: 'InvoicePaymentList' })
+/** Accounting OR-7. */
+export const DocumentMailDraft = z.object({
+  to: z.array(z.string()).meta({ description: 'Default recipients: the client\'s billing email, else its email; empty when it has neither' }),
+  cc: z.array(z.string()), subject: z.string(), message: z.string().meta({ description: 'Mail text; the installation\'s brand line is added when sending' }),
+  attachmentName: z.string().meta({ description: 'File name of the attached PDF' }),
+  mailAvailable: z.boolean().meta({ description: 'Whether SMTP is configured; without it only «mark as sent» (sentManually) works' }),
+}).meta({ id: 'DocumentMailDraft' })
+export const ShareLink = z.object({
+  id, resourceType: z.enum(['invoice', 'quote']), resourceId: id, status: z.enum(['active', 'expired', 'revoked']),
+  expiresAt: dt, revokedAt: n(dt), revokedBy: n(uid), createdBy: uid, createdAt: dt, lastUsedAt: n(dt), uses: z.number().int().meta({ description: 'Times the PDF was opened with it' }),
+}).meta({ id: 'ShareLink' })
+export const ShareLinkCreated = ShareLink.extend({ url: z.string().meta({ description: 'APP_URL/d/<token>: shown only in this response, never stored' }) }).meta({ id: 'ShareLinkCreated' })
 export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })

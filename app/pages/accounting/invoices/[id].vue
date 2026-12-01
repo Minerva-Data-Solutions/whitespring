@@ -5,7 +5,9 @@
 // (a credit-note draft). An issued invoice lists its payments («Cobraments», OR-6): register one, delete a wrong one;
 // the payment state and what is pending come from the server. «Vista prèvia» / «Baixa el PDF» (OR-5) fetch the PDF the
 // server makes (a draft's with a watermark; an issued one's is the copy stored when it was issued); without Typst on the
-// server, the page says so and issuing is off. Only with the accounting flag; anyone else gets a 404, like /accounting.
+// server, the page says so and issuing is off. «Envia» (OR-7) mails the stored PDF (or marks it as sent when there is no
+// SMTP) and «Comparteix un enllaç» makes signed links to it. Only with the accounting flag; anyone else gets a 404, like
+// /accounting.
 import type { InvoiceDocument, InvoicePayment, PartySnapshot } from '~/utils/documents'
 
 const { t } = useI18n()
@@ -160,6 +162,19 @@ async function removePayment(p: InvoicePayment) {
   catch (e) { toasts.error(e) }
 }
 
+// ---- sending (OR-7): the dialog asks the server for the default mail and returns the invoice with `sentAt`
+const sendDialog = ref<{ open: () => Promise<void> }>()
+function sent(doc: unknown) {
+  invoice.value = doc as InvoiceDocument
+}
+const sentLine = computed(() => {
+  const inv = invoice.value
+  if (!inv?.sentAt) return t('accounting.send.notSent')
+  const to = (inv.sentTo ?? []).join(', ')
+  if (inv.sentVia === 'email') return t('accounting.send.sentEmail', { when: when(inv.sentAt), to })
+  return to ? t('accounting.send.sentManualTo', { when: when(inv.sentAt), to }) : t('accounting.send.sentManual', { when: when(inv.sentAt) })
+})
+
 const address = (p: PartySnapshot) => [p.addressLine1, p.addressLine2, [p.postalCode, p.city].filter(Boolean).join(' '), p.region, p.country].filter(Boolean).join(', ')
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 </script>
@@ -179,6 +194,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
           <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
         </template>
         <button v-else-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="openRectify">{{ t('accounting.rectify.action') }}</button>
+        <button v-if="invoice.status === 'issued'" type="button" class="btn btn-primary btn-sm" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
       </template>
     </PageHeader>
     <p v-if="invoice.status === 'draft' && editing" id="issue-unsaved" class="text-sm muted">{{ t('accounting.issue.saveFirst') }}</p>
@@ -213,6 +229,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         <h2 id="h-issued" class="section-title">{{ t('accounting.issue.issuedTitle') }}</h2>
         <p class="text-sm">{{ t('accounting.issue.issuedLine', { number: invoice.number, date: day(invoice.issueDate), at: when(invoice.issuedAt) }) }}</p>
         <p class="text-sm muted">{{ t('accounting.invoices.lockedHelp') }} {{ t('accounting.pdf.issuedHelp') }}</p>
+        <p class="text-sm">{{ sentLine }}</p>
         <div class="grid sm:grid-cols-2 gap-4">
           <div v-for="[label, p] in ([[t('accounting.issue.issuer'), invoice.issuer], [t('accounting.issue.customer'), invoice.customer]] as const)" :key="label" class="text-sm">
             <h3 class="font-semibold">{{ label }}</h3>
@@ -271,6 +288,8 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       </div>
     </section>
     <PaymentDialog v-if="hasPayments" ref="paymentDialog" :invoice="invoice" @saved="paymentsChanged" />
+    <ShareLinks v-if="invoice.status !== 'draft'" :base="`/api/v1/invoices/${invoice.id}`" />
+    <SendDialog v-if="invoice.status === 'issued'" ref="sendDialog" :base="`/api/v1/invoices/${invoice.id}`" :number="invoice.number" @sent="sent" />
 
     <DocumentEditor kind="invoice" :doc="invoice" :readonly="invoice.status !== 'draft'" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" @save="save" @dirty="editing = $event" />
 

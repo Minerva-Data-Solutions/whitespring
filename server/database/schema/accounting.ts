@@ -122,6 +122,7 @@ export const INVOICE_KINDS = ['invoice', 'credit_note'] as const
 export const INVOICE_STATUSES = ['draft', 'issued', 'cancelled'] as const
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const
 export const SECOND_LOCALES = ['es', 'en'] as const
+export const SENT_VIA = ['email', 'manual'] as const
 
 /** Who an issued document was from or to, frozen when it was issued (OR-4): later edits of the company or client never change it. */
 export interface PartySnapshot {
@@ -180,6 +181,10 @@ export const invoices = pgTable('invoices', {
   rectifyReason: text('rectify_reason'),
   /** The PDF generated when it was issued (OR-5, `files.owner_type = 'invoice_pdf'`): the legal copy, downloaded as is. */
   pdfFileId: uuid('pdf_file_id').references((): AnyPgColumn => files.id),
+  /** Last time it was sent (OR-7): by email through the outbox, or marked as sent by hand. Each sending is audited. */
+  sentAt: ts('sent_at'),
+  sentTo: text('sent_to').array(),
+  sentVia: text('sent_via', { enum: SENT_VIA }),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
@@ -200,6 +205,7 @@ export const invoices = pgTable('invoices', {
   check('invoices_credit_note', sql`(${t.kind} = 'credit_note') = (${t.rectifiesInvoiceId} is not null) and (${t.kind} <> 'credit_note' or ${t.rectifyReason} is not null)`),
   check('invoices_cancelled_invoice', sql`${t.status} <> 'cancelled' or ${t.kind} = 'invoice'`),
   check('invoices_pdf_issued', sql`${t.pdfFileId} is null or ${t.status} <> 'draft'`),
+  check('invoices_sent', sql`(${t.sentAt} is null) = (${t.sentVia} is null) and (${t.sentAt} is null or (${t.status} <> 'draft' and ${t.sentTo} is not null and ${t.sentVia} in ('email', 'manual')))`),
 ])
 
 export const PAYMENT_METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const
@@ -254,4 +260,32 @@ export const invoiceLines = pgTable('invoice_lines', {
   check('invoice_lines_discount', sql`${t.discountPercent} is null or ${t.discountPercent} between 0 and 100`),
   check('invoice_lines_one_tax', sql`${t.taxRateId} is null or ${t.taxExemptionId} is null`),
   check('invoice_lines_tax_percent', sql`(${t.taxRateId} is null) = (${t.taxPercent} is null)`),
+])
+
+export const SHARE_RESOURCE_TYPES = ['invoice', 'quote'] as const
+export type ShareResourceType = typeof SHARE_RESOURCE_TYPES[number]
+
+/**
+ * Signed links to a document's PDF (OR-7, accounting 09): `APP_URL/d/<token>` opens it without a session until it
+ * expires (1–30 days) or is revoked. Only the SHA-256 of the token is stored; the token is shown once, when created.
+ * `resource_type` names what it points to (an issued invoice; quotes from OR-8). Never deleted: revoking keeps the row.
+ */
+export const shareLinks = pgTable('share_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  resourceType: text('resource_type', { enum: SHARE_RESOURCE_TYPES }).notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
+  revokedBy: text('revoked_by').references(() => user.id),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  lastUsedAt: ts('last_used_at'),
+  uses: integer('uses').notNull().default(0),
+}, t => [
+  index('share_links_resource').on(t.resourceType, t.resourceId, t.createdAt),
+  check('share_links_resource_type', sql`${t.resourceType} in ('invoice', 'quote')`),
+  check('share_links_expiry', sql`${t.expiresAt} > ${t.createdAt}`),
+  check('share_links_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
+  check('share_links_uses', sql`${t.uses} >= 0`),
 ])
