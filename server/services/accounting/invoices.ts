@@ -184,7 +184,10 @@ export async function updateInvoice(actor: Actor, invoiceId: string, patch: z.ou
     if (cur.status !== 'draft') fail(409, 'invoice_locked')
     if (cur.version !== version) fail(409, 'stale')
     // A credit note goes to the client of the invoice it rectifies, in its currency.
-    if (cur.kind === 'credit_note' && ((set.clientId && set.clientId !== cur.clientId) || (set.currency && set.currency !== cur.currency))) fail(400, 'credit_note_fixed')
+    const movesParty = (set.clientId && set.clientId !== cur.clientId) || (set.currency && set.currency !== cur.currency)
+    if (cur.kind === 'credit_note' && movesParty) fail(400, 'credit_note_fixed')
+    // Made from a quote or a month close: what it counts against is in that client's currency.
+    if ((cur.quoteId || cur.monthCloseId) && movesParty) fail(400, 'linked_invoice_fixed')
     const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
     const client = await loadClient(tx, set.clientId ?? cur.clientId)
     const issueDate = set.issueDate === undefined ? cur.issueDate : set.issueDate

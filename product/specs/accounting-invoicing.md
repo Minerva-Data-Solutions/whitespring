@@ -704,6 +704,13 @@ Per ordre de risc:
 - **Una fita no pot superar el que queda per facturar** per grup d'impost (`409 exceeds_pending`): abans, després d'una
   factura del romanent es podia facturar encara l'altra fita i passar del total del pressupost.
 
+### Revisió del nasty judge (ronda 2, 2026-12-02)
+
+- **Una factura feta des d'un pressupost o d'un tancament conserva el client i la moneda** (`400 linked_invoice_fixed`):
+  el facturat i el pendent del pressupost no barregen monedes.
+- **Un comptador amb reinici anual no recula**: numerar un document d'un any anterior a l'últim numerat respon
+  `409 date_before_last` (abans, als pressupostos, reiniciava el comptador i topava amb `number_taken`).
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

@@ -65,6 +65,8 @@ export const numberOn = (s: SeriesState, day: string) => upcomingNumber(s, yearO
 /** Take the number for a document dated `day`: the counter moves on inside the transaction that holds the row. */
 export async function takeNumber(tx: DbOrTx, s: Row, day: string) {
   const year = yearOf(day)
+  // A yearly counter belongs to the newest year it numbered: going back would restart it and reuse that year's numbers.
+  if (s.resetYearly && s.lastYear != null && year < s.lastYear) fail(409, 'date_before_last', { lastYear: s.lastYear })
   const { n, number } = upcomingNumber(s, year)
   await tx.update(numberSeries).set({ nextNumber: n + 1, issuedCount: sql`${numberSeries.issuedCount} + 1`, lastYear: year, updatedAt: new Date() }).where(eq(numberSeries.id, s.id))
   return number

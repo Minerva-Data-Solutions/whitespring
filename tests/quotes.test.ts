@@ -18,6 +18,7 @@ import { createCreditNote, issueInvoice } from '../server/services/accounting/is
 import { acceptQuote, getQuoteMailDraft, quotePdf, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
 import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { createQuote, deleteQuote, getQuote, listQuoteRevisions, listQuotes, milestoneNets, updateQuote } from '../server/services/accounting/quotes'
+import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createShareLink, listShareLinks, serveShareLink } from '../server/services/accounting/share-links'
 import { createTaxExemption, createTaxRate } from '../server/services/accounting/taxes'
 import { createAgent, updateAgent } from '../server/services/agents'
@@ -123,6 +124,17 @@ describe('revisions and number (behaviour 11)', () => {
     await expectFail(send(w.accountant, q.id, { sentManually: true, version: reviewed }), 409, 'stale')
     expect(await getQuote(w.accountant, q.id)).toMatchObject({ status: 'draft', number: null, netTotal: '1300.00' })
     expect(await audits('quote.send')).toHaveLength(0)
+  })
+
+  it('with a yearly counter, a quote dated in an earlier year than the last one sent is refused and the counter stays', async () => {
+    const w = await world()
+    const s = (await listNumberSeries(w.admin, w.minerva.id)).find(x => x.kind === 'quote')!
+    await updateNumberSeries(w.admin, s.id, { pattern: s.pattern, nextNumber: 1, resetYearly: true, version: s.version })
+    expect((await send(w.accountant, (await draft(w, { issueDate: '2027-01-10', validUntil: '2027-02-10' })).id)).number).toBe('P-2027-0001')
+    const older = await draft(w, { issueDate: '2026-12-20', validUntil: '2027-01-20' })
+    await expectFail(send(w.accountant, older.id), 409, 'date_before_last')
+    expect((await getQuote(w.accountant, older.id))).toMatchObject({ status: 'draft', number: null })
+    expect((await send(w.accountant, (await draft(w, { issueDate: '2027-01-12', validUntil: '2027-02-12' })).id)).number).toBe('P-2027-0002')
   })
 
   it('sending checks the lines: no tax or no lines → 409 and no number is used', async () => {
@@ -332,6 +344,16 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     expect((await invoiceFrom(w.accountant, q.id, { milestoneId: m1!.id })).netTotal).toBe('325.00')
     expect((await invoiceFrom(w.accountant, q.id, { remaining: true })).netTotal).toBe('325.00')
     await expectFail(invoiceFrom(w.accountant, q.id, { milestoneId: m2!.id }), 409, 'exceeds_pending')
+  })
+
+  it('an invoice made from a quote keeps the quote\'s client and currency (400 linked_invoice_fixed)', async () => {
+    const w = await world()
+    const q = await accepted(w)
+    const inv = await invoiceFrom(w.accountant, q.id)
+    await expectFail(updateInvoice(w.accountant, inv.id, routes.updateInvoice.body.parse({ version: inv.version, currency: 'USD' })), 400, 'linked_invoice_fixed')
+    const other = await saveClient(w.admin, { name: 'Altra', locale: 'ca', status: 'active' })
+    await expectFail(updateInvoice(w.accountant, inv.id, routes.updateInvoice.body.parse({ version: inv.version, clientId: other.id })), 400, 'linked_invoice_fixed')
+    expect((await updateInvoice(w.accountant, inv.id, routes.updateInvoice.body.parse({ version: inv.version, notes: 'Gràcies' }))).currency).toBe('EUR')
   })
 
   it('without a plan, «Factura» copies every line once; with a plan a milestone is needed', async () => {
