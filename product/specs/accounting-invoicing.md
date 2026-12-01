@@ -326,6 +326,36 @@ Per ordre de risc:
   calcula res.
 - **Checklist:** `tests/accounting-totals.test.ts` (arrodoniments, descompte global, sense impost, incomplet);
   `tests/invoices.test.ts` (CRUD, `stale`, permisos).
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_invoices`: `invoices` (ja amb `kind` i els tres estats; número, fotografies i vincles
+    arriben amb els seus tiquets) i `invoice_lines` (esborrat en cascada amb la factura). Totals desats per a les
+    llistes; `tax_total` i `total` nuls mentre el document és incomplet.
+  - Arrodoniment: meitat lluny de zero a cada pas, així negar totes les quantitats nega tots els resultats
+    (rectificatives). El repartiment proporcional (descompte global i impost de cada tipus entre les seves línies)
+    trunca cap a zero i dona el que sobra a la línia de més import (la primera si n'hi ha d'iguals): les parts sumen
+    sempre el total. Descompte global en import: com a màxim la suma de les línies (`400 discount_too_large`); s'aplica
+    amb el signe de la suma.
+  - Incomplet: `taxTotal` i `total` són `null` (desconegut, no 0); la base sí que es coneix. Les línies sense impost
+    surten com a grup `missing`. Una factura sense línies és completa (emetre-la ho decidirà l'OR-4).
+  - Línies: quantitat amb signe (3 decimals), preu ≥ 0. Article del catàleg: el text (descripció o nom), la unitat i
+    el preu (si en té en la moneda del document) omplen el que no s'envia; sense preu, `400 price_required`.
+  - Impost: cap camp d'impost en una línia nova → proposat (tipus per defecte vigent el dia del document; si no és
+    vigent, res); tots dos `null` → cap. Una línia desada (amb `id`) conserva l'impost i la còpia del percentatge si no
+    se'n tria un altre; un de nou ha de ser de la societat, actiu i vigent el dia del document (emissió, si no operació,
+    si no avui) (`400 invalid_tax_rate` / `invalid_exemption`).
+  - `PATCH` amb `lines` substitueix la llista sencera en l'ordre enviat; un `id` que no és de l'esborrany,
+    `400 invalid_line`. La societat no es canvia un cop creat (cal un esborrany nou). Societat: la indicada (activa) o
+    l'única activa (`400 legal_entity_required`); per defecte la moneda, les notes i el compte bancari per defecte.
+  - Venciment: data d'emissió (si no, d'operació) + dies del client o de la societat; es recalcula si canvia la data i
+    no s'envia `dueDate`; sense cap data, nul.
+  - `DELETE /invoices/{id}?version=` (opcional, `409 stale`), auditat `invoice.delete` (també `invoice.create`);
+    `confirm: 'destructive'`. Esborrany emès o anul·lat: `409 invoice_locked`.
+  - `POST /accounting/calculate` amb `invoiceId` opcional (omple el que falta i respecta l'impost desat de les línies);
+    no escriu res. Llista: `{ items, nextCursor }`, de més nova a més antiga (cursor opac sobre `created_at` + `id`);
+    `from`/`to` sobre la data d'emissió, si no d'operació, si no de creació; `q` busca al client, les notes i les línies.
+  - UI: pestanya «Factures» (primera) i `/accounting/invoices/[id]` amb `DocumentEditor` (`kind` per als pressupostos
+    de l'OR-8), `LineTable` (ordre amb botons, impost amb «Sense triar», tipus i motius) i `TotalsBox`. L'editor
+    demana el càlcul al servidor mentre s'escriu i adopta l'impost proposat de les línies noves.
 
 ### OR-4 — Emetre i rectificar
 

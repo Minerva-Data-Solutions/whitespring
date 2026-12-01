@@ -74,6 +74,44 @@ export const AccountingClient = z.object({
   id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()), isBusiness: z.boolean(),
   billingEmail: n(z.string()), dueDays: n(z.number().int()), status: z.enum(['active', 'inactive']),
 }).meta({ id: 'AccountingClient', description: 'A client as the accounting module sees it: name and fiscal data, nothing else' })
+/** Accounting OR-3: lines, tax groups and totals as the server computes them (decimal strings, never floats). */
+export const DocumentLine = z.object({
+  id: n(id).meta({ description: 'Saved line id; null on a line that is not saved yet' }), catalogItemId: n(id), description: z.string(),
+  quantity: z.string().regex(/^-?\d+\.\d{3}$/).meta({ description: 'Decimal string with 3 decimals' }), unit: z.enum(['hour', 'day', 'month', 'unit']),
+  unitPrice: money, discountPercent: n(percent).meta({ description: 'Line discount; null = none' }),
+  taxRateId: n(id), taxPercent: n(percent).meta({ description: 'Copy of the rate\'s percentage when the line got it (a later change of the rate does not change it)' }),
+  taxExemptionId: n(id).meta({ description: '«No tax» reason. A line with neither a rate nor a reason leaves the document incomplete' }),
+  amount: money.meta({ description: 'Quantity × unit price, rounded to the cent' }), net: money.meta({ description: 'After the line discount' }),
+  base: money.meta({ description: 'After its share of the global discount: the taxable base' }), tax: n(money).meta({ description: 'Its share of its rate\'s tax; null without a rate' }),
+}).meta({ id: 'DocumentLine' })
+export const TaxGroup = z.object({
+  kind: z.enum(['rate', 'exempt', 'missing']).meta({ description: 'rate: taxed (0 % included) · exempt: «no tax» with a reason · missing: lines without either' }),
+  taxRateId: n(id), taxExemptionId: n(id), name: n(z.string()).meta({ description: 'Rate name or reason label' }), percent: n(percent),
+  base: money, tax: n(money).meta({ description: 'round(sum of bases × percentage); null for «no tax» and missing' }),
+}).meta({ id: 'TaxGroup' })
+const documentTotals = {
+  lines: z.array(DocumentLine), taxGroups: z.array(TaxGroup),
+  subtotal: money.meta({ description: 'Sum of the lines after their own discounts' }), discountAmount: money.meta({ description: 'Global discount' }),
+  netTotal: money.meta({ description: 'Sum of the bases' }), taxTotal: n(money).meta({ description: 'null while the document is incomplete (unknown, never 0)' }),
+  total: n(money).meta({ description: 'Bases + taxes; null while the document is incomplete' }),
+  complete: z.boolean().meta({ description: 'Every line has a tax rate or a «no tax» reason (needed to issue)' }),
+}
+export const DocumentCalculation = z.object({ legalEntityId: id, currency: z.string(), ...documentTotals }).meta({ id: 'DocumentCalculation' })
+const DocumentDiscount = z.object({ kind: z.enum(['percent', 'amount']), value: z.string().meta({ description: 'Percentage with 3 decimals or amount with 2' }) }).meta({ id: 'DocumentDiscount' })
+const InvoiceKind = z.enum(['invoice', 'credit_note'])
+const InvoiceStatus = z.enum(['draft', 'issued', 'cancelled'])
+const Named = z.object({ id, name: z.string() })
+export const Invoice = z.object({
+  id, kind: InvoiceKind, status: InvoiceStatus, legalEntity: Named,
+  client: z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()) }).meta({ description: 'Projection of the client: name and fiscal identity' }),
+  currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
+  secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals, createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Invoice' })
+export const InvoiceListItem = z.object({
+  id, kind: InvoiceKind, status: InvoiceStatus, legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
+  netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'InvoiceListItem' })
+export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })

@@ -337,6 +337,13 @@
       "when": 1796147042923,
       "tag": "0047_accounting_config",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796148086675,
+      "tag": "0048_accounting_invoices",
+      "breakpoints": true
     }
   ]
 }

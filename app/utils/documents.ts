@@ -1,0 +1,46 @@
+// Invoice and quote documents in the UI (accounting-invoicing OR-3): the shapes the API returns and the editor's local
+// lines. Nothing here computes an amount: totals always come from the server (POST /accounting/calculate).
+
+export const DOCUMENT_UNITS = ['hour', 'day', 'month', 'unit'] as const
+export type DocumentUnit = typeof DOCUMENT_UNITS[number]
+
+export interface DocumentLine {
+  id: string | null, catalogItemId: string | null, description: string, quantity: string, unit: DocumentUnit, unitPrice: string,
+  discountPercent: string | null, taxRateId: string | null, taxPercent: string | null, taxExemptionId: string | null,
+  amount: string, net: string, base: string, tax: string | null
+}
+export interface TaxGroup { kind: 'rate' | 'exempt' | 'missing', taxRateId: string | null, taxExemptionId: string | null, name: string | null, percent: string | null, base: string, tax: string | null }
+export interface DocumentTotals {
+  lines: DocumentLine[], taxGroups: TaxGroup[], subtotal: string, discountAmount: string, netTotal: string, taxTotal: string | null, total: string | null, complete: boolean
+}
+export interface InvoiceDocument extends DocumentTotals {
+  id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', version: number,
+  legalEntity: { id: string, name: string }, client: { id: string, name: string, legalName: string | null, taxId: string | null, country: string | null },
+  currency: string, issueDate: string | null, operationDate: string | null, dueDate: string | null,
+  discount: { kind: 'percent' | 'amount', value: string } | null, notes: string | null, secondLocale: 'es' | 'en' | null, bankAccountId: string | null
+}
+
+/**
+ * A line being edited. `tax` is `rate:<id>`, `exempt:<id>`, `''` (none chosen) or undefined: a new line that asks the
+ * server for the proposed tax (the editor adopts what the calculation returns, so saving sends it explicitly).
+ */
+export interface EditLine {
+  key: string, id: string | null, catalogItemId: string | null, description: string, quantity: string, unit: DocumentUnit, unitPrice: string,
+  discountPercent: string, tax: string | undefined
+}
+
+/** Decimal string without trailing zeros, for an input: "2.500" → "2.5", "1.000" → "1". Text only. */
+export const plainDecimal = (v: string | null | undefined) => (v ? v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : '')
+
+export const taxValue = (l: { taxRateId: string | null, taxExemptionId: string | null }) => (l.taxRateId ? `rate:${l.taxRateId}` : l.taxExemptionId ? `exempt:${l.taxExemptionId}` : '')
+
+/** The API's tax fields for an edit line: omitted (proposal), none, a rate or a reason. */
+export function taxFields(tax: string | undefined) {
+  if (tax === undefined) return {}
+  if (tax.startsWith('rate:')) return { taxRateId: tax.slice(5), taxExemptionId: null }
+  if (tax.startsWith('exempt:')) return { taxRateId: null, taxExemptionId: tax.slice(7) }
+  return { taxRateId: null, taxExemptionId: null }
+}
+
+export const QUANTITY_PATTERN = String.raw`-?\d{1,9}([.,]\d{1,3})?`
+export const PERCENT_PATTERN = String.raw`\d{1,3}([.,]\d{1,3})?`

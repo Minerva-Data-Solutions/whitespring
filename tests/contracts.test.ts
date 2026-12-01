@@ -86,6 +86,7 @@ import { listAccountingClients } from '../server/services/accounting/clients'
 import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, updateTaxExemption, updateTaxRate } from '../server/services/accounting/taxes'
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
+import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -156,6 +157,17 @@ beforeAll(async () => {
   const item = r('createCatalogItem', await createCatalogItem(admin, routes.createCatalogItem.body.parse({ name: 'Hora', unit: 'hour', unitPrice: '65' }))) as { id: string, version: number }
   r('updateCatalogItem', await updateCatalogItem(admin, item.id, { description: 'Consultoria', version: item.version }))
   r('listCatalogItems', await listCatalogItems(admin, {}))
+  // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
+  const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
+    { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },
+    { description: 'Sense impost', quantity: '1.5', unitPrice: '1', discountPercent: '10' },
+  ] }
+  await createInvoice(admin, routes.createInvoice.body.parse({ legalEntityId: ent.id, clientId: client.id }))
+  const invoice = r('createInvoice', await createInvoice(admin, routes.createInvoice.body.parse(invBody))) as { id: string, version: number }
+  r('updateInvoice', await updateInvoice(admin, invoice.id, routes.updateInvoice.body.parse({ notes: 'Gràcies', secondLocale: 'en', dueDate: '2026-07-01', version: invoice.version })))
+  r('getInvoice', await getInvoice(admin, invoice.id))
+  r('listInvoices', await listInvoices(admin, { limit: 1 }))
+  r('calculateDocument', await calculateDocument(admin, routes.calculateDocument.body.parse({ invoiceId: invoice.id, lines: invBody.lines })))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))

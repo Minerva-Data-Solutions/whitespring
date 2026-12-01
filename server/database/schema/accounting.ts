@@ -2,7 +2,9 @@
 import { sql } from 'drizzle-orm'
 import { boolean, char, check, date, index, integer, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { stamps } from './columns'
+import { user } from './auth'
 import { legalEntities } from './core'
+import { clientAccounts } from './work'
 
 /**
  * Bank accounts of an issuing company (OR-1): the one printed on a document and, from phase 3, the treasury accounts.
@@ -113,4 +115,80 @@ export const catalogItems = pgTable('catalog_items', {
 }, t => [
   check('catalog_items_unit', sql`${t.unit} in ('hour', 'day', 'month', 'unit')`),
   check('catalog_items_price', sql`${t.unitPrice} is null or ${t.unitPrice} >= 0`),
+])
+
+export const INVOICE_KINDS = ['invoice', 'credit_note'] as const
+export const INVOICE_STATUSES = ['draft', 'issued', 'cancelled'] as const
+export const DISCOUNT_KINDS = ['percent', 'amount'] as const
+export const SECOND_LOCALES = ['es', 'en'] as const
+
+/**
+ * Invoices (OR-3, accounting 09). A draft has no number and can be edited and deleted; issuing (OR-4) numbers it and
+ * freezes it. `kind = 'credit_note'` and the issue columns arrive with OR-4. Totals are computed by the server
+ * (`services/accounting/totals.ts`) on every save and stored here for lists; `tax_total` and `total` are null while a
+ * line has neither a tax rate nor a «no tax» reason (unknown, never 0). The global discount is a percentage
+ * (`discount_value` 0–100, 3 decimals) or an amount (2 decimals), applied before taxes.
+ */
+export const invoices = pgTable('invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  clientId: uuid('client_id').notNull().references(() => clientAccounts.id),
+  kind: text('kind', { enum: INVOICE_KINDS }).notNull().default('invoice'),
+  status: text('status', { enum: INVOICE_STATUSES }).notNull().default('draft'),
+  currency: char('currency', { length: 3 }).notNull(),
+  issueDate: date('issue_date', { mode: 'string' }),
+  operationDate: date('operation_date', { mode: 'string' }),
+  dueDate: date('due_date', { mode: 'string' }),
+  discountKind: text('discount_kind', { enum: DISCOUNT_KINDS }),
+  discountValue: numeric('discount_value', { precision: 14, scale: 3 }),
+  notes: text('notes'),
+  secondLocale: text('second_locale', { enum: SECOND_LOCALES }),
+  bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id),
+  subtotal: numeric('subtotal', { precision: 16, scale: 2 }).notNull().default('0'),
+  discountAmount: numeric('discount_amount', { precision: 16, scale: 2 }).notNull().default('0'),
+  netTotal: numeric('net_total', { precision: 16, scale: 2 }).notNull().default('0'),
+  taxTotal: numeric('tax_total', { precision: 16, scale: 2 }).default('0'),
+  total: numeric('total', { precision: 16, scale: 2 }).default('0'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('invoices_entity').on(t.legalEntityId),
+  index('invoices_client').on(t.clientId),
+  index('invoices_created').on(t.createdAt, t.id),
+  check('invoices_kind', sql`${t.kind} in ('invoice', 'credit_note')`),
+  check('invoices_status', sql`${t.status} in ('draft', 'issued', 'cancelled')`),
+  check('invoices_discount', sql`(${t.discountKind} is null) = (${t.discountValue} is null) and (${t.discountKind} is null or ${t.discountKind} in ('percent', 'amount'))`),
+  check('invoices_discount_value', sql`${t.discountValue} is null or (${t.discountValue} >= 0 and (${t.discountKind} <> 'percent' or ${t.discountValue} <= 100))`),
+  check('invoices_second_locale', sql`${t.secondLocale} is null or ${t.secondLocale} in ('es', 'en')`),
+  check('invoices_total_complete', sql`(${t.taxTotal} is null) = (${t.total} is null)`),
+])
+
+/**
+ * Invoice lines (OR-3): a catalogue item or free text, a signed quantity (3 decimals, negative for credit notes), a
+ * unit, a net unit price, an optional line discount and at most one tax: a rate (with a copy of its percentage, so
+ * changing the rate never changes a saved line) or a «no tax» reason. `base` and `tax` are the server's computation.
+ */
+export const invoiceLines = pgTable('invoice_lines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invoiceId: uuid('invoice_id').notNull().references(() => invoices.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  catalogItemId: uuid('catalog_item_id').references(() => catalogItems.id),
+  description: text('description').notNull(),
+  quantity: numeric('quantity', { precision: 12, scale: 3 }).notNull(),
+  unit: text('unit', { enum: DOCUMENT_UNITS }).notNull(),
+  unitPrice: numeric('unit_price', { precision: 12, scale: 2 }).notNull(),
+  discountPercent: numeric('discount_percent', { precision: 6, scale: 3 }),
+  taxRateId: uuid('tax_rate_id').references(() => taxRates.id),
+  taxPercent: numeric('tax_percent', { precision: 6, scale: 3 }),
+  taxExemptionId: uuid('tax_exemption_id').references(() => taxExemptions.id),
+  base: numeric('base', { precision: 16, scale: 2 }).notNull(),
+  tax: numeric('tax', { precision: 16, scale: 2 }),
+  ...stamps(),
+}, t => [
+  uniqueIndex('invoice_lines_position').on(t.invoiceId, t.position),
+  check('invoice_lines_unit', sql`${t.unit} in ('hour', 'day', 'month', 'unit')`),
+  check('invoice_lines_discount', sql`${t.discountPercent} is null or ${t.discountPercent} between 0 and 100`),
+  check('invoice_lines_one_tax', sql`${t.taxRateId} is null or ${t.taxExemptionId} is null`),
+  check('invoice_lines_tax_percent', sql`(${t.taxRateId} is null) = (${t.taxPercent} is null)`),
 ])
