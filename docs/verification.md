@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.23.2 — fitxers estàtics comprimits (publicada 2026-12-01)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| `compressPublicAssets` a `nuxt.config.ts` | Abans, a producció (v0.23.1): `/_nuxt/*.js` sense `Content-Encoding` (un fitxer de 214 KB). Build de producció en local (`node .output/server/index.mjs`): `Accept-Encoding: br` → `Content-Encoding: br`, `gzip` → `gzip`, `identity` → sense comprimir, sempre amb `Vary: Accept-Encoding` i `cache-control: public, max-age=31536000, immutable`; el fitxer descomprimit és idèntic a l'original (`cmp`); el JavaScript més gran, 528 KB → 138 KB (brotli) o 161 KB (gzip). Typecheck sense errors. | ✅ en local. L'HTML renderitzat i el JSON de l'API continuen sense comprimir (caldria fer-ho al proxy). Sense execució e2e: no canvia cap comportament de l'app |
+
 ## v0.23.1 — Codex a la imatge de producció (publicada 2026-12-01)
 
 | Canvi | Prova | Resultat |

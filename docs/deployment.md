@@ -178,6 +178,12 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.23.2
+
+Rebuild the image; nothing else. The build now writes gzip and brotli copies of the static files (`/_nuxt/**`,
+`public/`) and the server picks one by `Accept-Encoding`, at no runtime cost. Rendered pages and API responses are not
+compressed by the app: enable compression at your reverse proxy if you want it. No migration, no new variable.
+
 ## Upgrading to v0.23.1
 
 Rebuild the image; nothing else. The runtime image now installs `ca-certificates` when it includes the Codex CLI: the
