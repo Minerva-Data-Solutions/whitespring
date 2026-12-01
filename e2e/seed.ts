@@ -3,6 +3,7 @@
 // Never touches any other database. Run with bun: `bun e2e/seed.ts` (the Playwright global setup does it).
 import { randomBytes } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -299,9 +300,51 @@ const webTemplate = await createTemplate(adm, {
 })
 await setTemplateShared(adm, webTemplate.id, true)
 
+// v0.24.0 accounting-invoicing: a fictitious issuing company with fiscal data, an IGI rate, a «no tax» reason, a bank
+// account and catalogue items; a client with fiscal data; an invoice draft, an issued invoice with a partial payment and
+// a sent quote with a billing plan. Issuing and sending store a PDF: the stand-in Typst unless E2E_TYPST_BIN names a
+// real one (the e2e server uses the same, playwright.config.ts). The admin has the accounting flag (bootstrap admin).
+// Added last, so the projects above keep no issuing company («Sense societat» in the month close).
+process.env.TYPST_BIN = process.env.E2E_TYPST_BIN || resolve('tests/fixtures/fake-typst.mjs')
+const { routes } = await import('../server/contracts/routes')
+const { saveLegalEntity } = await import('../server/services/settings')
+const { createTaxRate, createTaxExemption } = await import('../server/services/accounting/taxes')
+const { createBankAccount } = await import('../server/services/accounting/config')
+const { createCatalogItem } = await import('../server/services/accounting/catalog')
+const { createInvoice } = await import('../server/services/accounting/invoices')
+const { issueInvoice } = await import('../server/services/accounting/issue')
+const { createInvoicePayment } = await import('../server/services/accounting/payments')
+const { createQuote } = await import('../server/services/accounting/quotes')
+const { setBillingPlan } = await import('../server/services/accounting/quote-billing')
+const { sendQuote } = await import('../server/services/accounting/quote-actions')
+const exemple = await saveLegalEntity(adm, { name: 'Exemple Serveis', currency: 'EUR', country: 'AD', active: true, taxId: 'L-000000-X', legalName: 'Exemple Serveis SL', addressLine1: 'Carrer de Prova 1', postalCode: 'AD500', city: 'Andorra la Vella' } as Parameters<typeof saveLegalEntity>[1])
+const igi = await createTaxRate(adm, exemple.id, { name: 'IGI general', percent: '4.5', isDefault: true })
+await createTaxExemption(adm, exemple.id, { code: 'export', label: 'Exportació de serveis', legalText: 'Operació no subjecta (text fictici).', isForeignDefault: true })
+await createBankAccount(adm, exemple.id, { name: 'Compte principal', iban: 'AD1200012030200359100100', isDefault: true })
+await createCatalogItem(adm, { name: 'Hora de consultoria', description: 'Consultoria tècnica', unit: 'hour', unitPrice: '60.00', currency: 'EUR' })
+await createCatalogItem(adm, { name: 'Manteniment mensual', unit: 'month', unitPrice: '250.00', currency: 'EUR' })
+const fiscalClient = await saveClient(adm, { name: 'Client Exemple', legalName: 'Client Exemple SA', taxId: 'A-000000-Z', addressLine1: 'Avinguda Fictícia 3', postalCode: 'AD700', city: 'Escaldes-Engordany', country: 'AD', locale: 'ca', status: 'active', billingEmail: 'factures@client-exemple.test', dueDays: 30 } as Parameters<typeof saveClient>[1])
+const invoiceLines = [{ description: 'Disseny de la portada', quantity: '10', unit: 'hour', unitPrice: '60.00', taxRateId: igi.id }, { description: 'Allotjament anual', quantity: '1', unitPrice: '120.00', taxRateId: igi.id }]
+const draftInvoice = await createInvoice(adm, routes.createInvoice.body.parse({ clientId: fiscalClient.id, notes: 'Esborrany de prova.', lines: invoiceLines }))
+const toIssue = await createInvoice(adm, routes.createInvoice.body.parse({ clientId: fiscalClient.id, lines: invoiceLines }))
+const issuedInvoice = await issueInvoice(adm, toIssue.id, { version: toIssue.version })
+await createInvoicePayment(adm, issuedInvoice.id, routes.createInvoicePayment.body.parse({ amount: '200.00', method: 'transfer', note: 'Primer termini' }))
+const quoteDraft = await createQuote(adm, routes.createQuote.body.parse({ clientId: fiscalClient.id, validUntil: addDays(today, 30), lines: [{ description: 'Web corporativa', quantity: '1', unitPrice: '3000.00', taxRateId: igi.id }] }))
+await setBillingPlan(adm, quoteDraft.id, routes.setQuoteBillingPlan.body.parse({ version: quoteDraft.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Lliurament', percent: '60', expectedOn: addDays(today, 45) }] }))
+const quote = await sendQuote(adm, quoteDraft.id, routes.sendQuote.body.parse({ sentManually: true }))
+// A full credit-note draft of the issued invoice; a quote draft pricing Acme's planned «Botiga en línia» («Proposa
+// línies»: the e2e server has a model); and last month closed for this client and company, ready to invoice (OR-9).
+const { createCreditNote } = await import('../server/services/accounting/issue')
+const creditNote = await createCreditNote(adm, issuedInvoice.id, { reason: 'Import duplicat (prova)', full: true })
+const plannedQuote = await createQuote(adm, routes.createQuote.body.parse({ clientId: acme.id, plannedProjectId: shop.id, lines: [{ description: 'Botiga en línia', quantity: '1', unitPrice: '6500.00' }] }))
+const exempleSupport = await createProject(adm, { areaId: area.id, clientId: fiscalClient.id, legalEntityId: exemple.id, name: 'Suport Client Exemple', status: 'active', contractType: 'hourly', billingIncrementMinutes: 15 })
+await createHourlyRate(adm, exempleSupport.id, { hourlyAmount: '70.00', validFrom: `${prevMonth}-01` })
+await createEntry(mia, { taskId: (await createTask(adm, exempleSupport.id, { title: 'Consultes Client Exemple', assigneeId: mia.userId })).id, startedAt: fromZoned(`${prevMonth}-12`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-12`, 11 * 60, tz) })
+await closeGroup(adm, { month: prevMonth, clientId: fiscalClient.id, legalEntityId: exemple.id, currency: 'EUR' })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

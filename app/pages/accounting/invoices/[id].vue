@@ -61,7 +61,9 @@ const missing = ref<string[]>([])
 const issuing = ref(false)
 async function issue() {
   const inv = invoice.value
-  if (!inv) return
+  // «Emet» is not disabled while busy (a focused button that turns disabled loses the focus, and the confirmation could
+  // not give it back): a second press is ignored here instead.
+  if (!inv || issuing.value) return
   missing.value = []
   issuing.value = true
   try {
@@ -190,8 +192,8 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         <button v-if="invoice.status === 'draft'" type="button" class="btn btn-sm" :disabled="!pdfReady || !!pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="pdf('preview')"><AppIcon name="invoice" :size="16" />{{ t('accounting.pdf.preview') }}</button>
         <button v-else type="button" class="btn btn-sm" :disabled="!pdfReady || !!pdfBusy" :aria-describedby="!pdfReady ? 'pdf-unavailable' : undefined" @click="pdf('download')"><AppIcon name="download" :size="16" />{{ t('accounting.pdf.download') }}</button>
         <template v-if="invoice.status === 'draft'">
-          <button type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-busy="issuing || undefined" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
         </template>
         <button v-else-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="openRectify">{{ t('accounting.rectify.action') }}</button>
         <button v-if="invoice.status === 'issued'" type="button" class="btn btn-primary btn-sm" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>

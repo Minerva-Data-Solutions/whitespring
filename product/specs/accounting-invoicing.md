@@ -671,6 +671,30 @@ Per ordre de risc:
 - **Deps:** OR-1…OR-10.
 - **Done means:** la suite e2e sencera passa sobre el build de producció.
 - **Checklist:** `bun run build && bun run test:e2e` (un cop, al final de la versió).
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Fixture (`e2e/seed.ts`, dades fictícies): societat «Exemple Serveis» amb dades fiscals, IGI 4,5 % per defecte, un
+    motiu «sense impost», compte bancari, dos articles de catàleg, «Client Exemple» amb dades fiscals; un esborrany, una
+    factura emesa amb un cobrament parcial i el seu esborrany de rectificativa total, un pressupost enviat amb pla de fites,
+    un esborrany de pressupost d'un projecte plantejat («Proposa línies») i el mes passat tancat per a aquest client i
+    societat (OR-9). S'afegeix al final perquè els projectes anteriors continuïn «Sense societat».
+  - Typst a l'e2e: per defecte el binari de prova (`tests/fixtures/fake-typst.mjs`, sense instal·lar res, igual a CI);
+    `E2E_TYPST_BIN` hi posa un binari real (servidor i fixture fan servir el mateix).
+  - Matriu axe (`a11y.spec.ts`): les quatre pestanyes de Comptabilitat, esborrany, confirmació d'«Emet», factura emesa i
+    els diàlegs de cobrament, «Rectifica» i «Envia», rectificativa, pressupost enviat (pla, acceptar), esborrany de
+    pressupost, «Crea la factura» del tancament i la targeta del client. Recorreguts amb teclat a `accounting.spec.ts`
+    (projectes `accounting` i `accounting-mobile`).
+  - Correccions de UI: el botó que es desactiva mentre treballa perdia el focus (Chrome el treu) i el diàleg no el podia
+    tornar: «Emet» i «Desa» de l'editor ja no es desactiven; un segon clic s'ignora. Moure una línia fins a un extrem
+    deixa el focus al botó contrari (abans anava a un botó desactivat). El pla de fites posa el focus al primer nom en
+    obrir-lo, a la fita nova en afegir-ne, a la següent en treure'n i torna a «Edita el pla» en desar o cancel·lar.
+    «Esborra l'esborrany» de la capçalera sense `text-error` (contrast 4,4:1 sobre el fons de pàgina); «Sense impost
+    triat» dels totals amb icona i sense `text-warning-content` (il·legible en fosc); cada «Document de la proposta» té
+    nom únic (afegeix el del projecte plantejat, només per a lectors de pantalla). Al mòbil, l'entrada «Comptabilitat»
+    (OR-1) feia el calaix del menú més alt que la pantalla i el compte i «Tanca la sessió» quedaven sota la barra de
+    pestanyes: ara la llista del menú es desplaça dins el calaix (`app/layouts/default.vue`).
+  - Resultat: `bun run build && bun run test:e2e` sencer (2026-12-01, binari de prova de Typst): 739 passades,
+    5 omeses, 0 fallades, 26,5 min. (La passada anterior, abans de la correcció del calaix, en tenia 2: el calaix i
+    `planning-create-mobile`, que depèn de l'hora del dia i va passar en repetir-la.)
 
 ### OR-12 — Docs i verificació
 

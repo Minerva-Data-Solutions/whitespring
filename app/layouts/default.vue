@@ -140,14 +140,15 @@ async function signOut() {
     </div>
     <div class="drawer-side z-30">
       <label for="nav-drawer" class="drawer-overlay" aria-hidden="true" />
-      <!-- On a phone the drawer ends above the tab bar, so its last row (the account) is never hidden behind it. -->
-      <aside id="nav-side" ref="side" class="group/side bg-base-100 border-r border-base-300 min-h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
+      <!-- On a phone the drawer ends above the tab bar, so its last row (the account) is never hidden behind it; a menu
+           taller than the screen scrolls inside its list (v0.24.0 added «Comptabilitat»). -->
+      <aside id="nav-side" ref="side" class="group/side bg-base-100 border-r border-base-300 h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
         <div class="px-5 h-16 flex items-center gap-2.5 font-extrabold text-lg tracking-tight shrink-0 lg:group-data-[collapsed]/side:px-0 lg:group-data-[collapsed]/side:justify-center">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
           <BrandMark v-else class="size-7 shrink-0" />
           <span class="truncate lg:group-data-[collapsed]/side:sr-only">{{ settings?.brandName ?? 'Whitespring' }}</span>
         </div>
-        <nav :aria-label="t('app.menu')" class="flex flex-col gap-4 px-3 pt-2 overflow-y-auto">
+        <nav :aria-label="t('app.menu')" class="flex flex-col gap-4 px-3 pt-2 overflow-y-auto min-h-0">
           <div v-for="(group, gi) in nav" :key="gi" role="group" :aria-labelledby="`nav-group-${gi}`">
             <p :id="`nav-group-${gi}`" class="px-3 pb-1 text-xs font-semibold muted lg:group-data-[collapsed]/side:sr-only">{{ group.label }}</p>
             <hr v-if="gi" class="hidden lg:group-data-[collapsed]/side:block mx-2 mb-3 border-0 border-t border-[var(--line)]" aria-hidden="true">

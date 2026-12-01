@@ -31,6 +31,15 @@ function startEdit() {
   }))
   if (!rows.value.length) rows.value = [blankRow(), blankRow()]
   editing.value = true
+  // The button that opened the form is gone: the focus goes to the first milestone's name.
+  void nextTick(() => formEl.value?.querySelector<HTMLElement>('input:not([type=radio])')?.focus())
+}
+const formEl = ref<HTMLFormElement | null>(null)
+const editButton = ref<HTMLButtonElement | null>(null)
+/** Leaving the form (saved, removed or cancelled): the focus goes back to «Edita el pla». */
+function stopEdit() {
+  editing.value = false
+  void nextTick(() => editButton.value?.focus())
 }
 const blankRow = (): Row => ({ key: newKey(), id: null, label: '', share: '', expectedOn: '', locked: false })
 function move(i: number, d: -1 | 1) {
@@ -42,6 +51,16 @@ function move(i: number, d: -1 | 1) {
   const atEnd = d < 0 ? j === 0 : j === r.length - 1
   void nextTick(() => document.getElementById(`ms-${r[j]!.key}-${(d < 0) !== atEnd ? 'up' : 'down'}`)?.focus())
 }
+/** A new milestone at the end, with the focus on its name. */
+function addRow() {
+  rows.value.push(blankRow())
+  void nextTick(() => [...(formEl.value?.querySelectorAll<HTMLElement>('li input:not([type=radio])') ?? [])].at(-3)?.focus())
+}
+/** Removes a milestone; the focus goes to the name of the one now in its place (or the last one). */
+function removeRow(i: number) {
+  rows.value.splice(i, 1)
+  void nextTick(() => formEl.value?.querySelectorAll<HTMLElement>('li input:not([type=radio])')[Math.min(i, rows.value.length - 1) * 3]?.focus())
+}
 const anyLocked = computed(() => rows.value.some(r => r.locked))
 async function save() {
   saving.value = true
@@ -50,7 +69,7 @@ async function save() {
       ...(r.id ? { id: r.id } : {}), label: r.label.trim(), [mode.value]: toApiAmount(r.share), expectedOn: r.expectedOn || null,
     }))
     const updated = await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}/billing-plan` as string, { method: 'PUT', body: { version: q.value.version, milestones } })
-    editing.value = false
+    stopEdit()
     toasts.success(t('common.saved'))
     emit('changed', updated)
   }
@@ -61,7 +80,7 @@ async function removePlan() {
   saving.value = true
   try {
     emit('changed', await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}/billing-plan` as string, { method: 'PUT', body: { version: q.value.version, milestones: [] } }))
-    editing.value = false
+    stopEdit()
     toasts.success(t('accounting.plan.removed'))
   }
   catch (e) { toasts.error(e) }
@@ -91,7 +110,7 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
           <h2 id="h-billing" class="section-title">{{ t('accounting.plan.title') }}</h2>
           <p class="text-sm muted mt-1">{{ t('accounting.plan.help') }}</p>
         </div>
-        <button v-if="editable && !editing" type="button" class="btn btn-sm" @click="startEdit">{{ plan.milestones.length ? t('accounting.plan.edit') : t('accounting.plan.create') }}</button>
+        <button v-if="editable && !editing" ref="editButton" type="button" class="btn btn-sm" @click="startEdit">{{ plan.milestones.length ? t('accounting.plan.edit') : t('accounting.plan.create') }}</button>
       </div>
 
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm max-w-sm">
@@ -100,7 +119,7 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
       </dl>
       <p class="text-meta muted">{{ t('accounting.plan.netHelp') }}</p>
 
-      <form v-if="editing" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" v-submit="save">
+      <form v-if="editing" ref="formEl" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" v-submit="save">
         <fieldset class="flex flex-wrap gap-4" :disabled="anyLocked">
           <legend class="label">{{ t('accounting.plan.mode') }}</legend>
           <label class="flex items-center gap-2 text-sm"><input v-model="mode" type="radio" value="percent" class="radio radio-sm">{{ t('accounting.plan.modes.percent') }}</label>
@@ -121,16 +140,16 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
             <div class="flex gap-1">
               <button :id="`ms-${r.key}-up`" type="button" class="btn btn-ghost btn-sm btn-square" :disabled="i === 0" :aria-label="t('accounting.plan.moveUp', { n: i + 1 })" @click="move(i, -1)"><AppIcon name="left" :size="16" class="rotate-90" /></button>
               <button :id="`ms-${r.key}-down`" type="button" class="btn btn-ghost btn-sm btn-square" :disabled="i === rows.length - 1" :aria-label="t('accounting.plan.moveDown', { n: i + 1 })" @click="move(i, 1)"><AppIcon name="right" :size="16" class="rotate-90" /></button>
-              <button type="button" class="btn btn-ghost btn-sm btn-square text-error" :disabled="r.locked" :aria-label="t('accounting.plan.remove', { n: i + 1 })" @click="rows.splice(i, 1)"><AppIcon name="trash" :size="16" /></button>
+              <button type="button" class="btn btn-ghost btn-sm btn-square text-error" :disabled="r.locked" :aria-label="t('accounting.plan.remove', { n: i + 1 })" @click="removeRow(i)"><AppIcon name="trash" :size="16" /></button>
             </div>
             <p v-if="r.locked" :id="`ms-${r.key}-locked`" class="text-meta muted sm:col-span-4">{{ t('accounting.plan.locked') }}</p>
           </li>
         </ol>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn btn-sm" @click="rows.push(blankRow())"><AppIcon name="plus" :size="16" />{{ t('accounting.plan.add') }}</button>
+          <button type="button" class="btn btn-sm" @click="addRow"><AppIcon name="plus" :size="16" />{{ t('accounting.plan.add') }}</button>
           <button class="btn btn-primary btn-sm" :disabled="saving">{{ t('common.save') }}</button>
           <button v-if="plan.milestones.length && !anyLocked" type="button" class="btn btn-ghost btn-sm text-error" :disabled="saving" @click="removePlan">{{ t('accounting.plan.removePlan') }}</button>
-          <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">{{ t('common.cancel') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="stopEdit">{{ t('common.cancel') }}</button>
         </div>
       </form>
 

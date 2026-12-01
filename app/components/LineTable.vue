@@ -44,7 +44,9 @@ function move(i: number, by: -1 | 1) {
   const next = [...lines.value]
   ;[next[i], next[j]] = [next[j]!, next[i]!]
   lines.value = next
-  nextTick(() => list.value?.querySelector<HTMLElement>(`[data-move="${j}-${by}"]`)?.focus())
+  // Keep the focus on the moved line: the same button, or the other one when it reached either end (that one is off).
+  const atEnd = by < 0 ? j === 0 : j === next.length - 1
+  nextTick(() => list.value?.querySelector<HTMLElement>(`[data-move="${j}-${atEnd ? -by : by}"]`)?.focus())
 }
 function remove(i: number) {
   lines.value = lines.value.filter((_, k) => k !== i)

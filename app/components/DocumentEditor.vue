@@ -136,12 +136,18 @@ function addSuggested(found: SuggestedLine[]) {
   })))
 }
 
+// «Desa» is never disabled (a focused button that turns disabled drops the focus, as it would after every save): with
+// nothing to save, or while saving, pressing it does nothing.
+function submit() {
+  if (dirty.value && !props.saving) emit('save', body())
+}
+
 const clientOptions = computed(() => clients.value.filter(c => c.status === 'active' || c.id === form.clientId))
 const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === form.bankAccountId))
 </script>
 
 <template>
-  <form class="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] items-start" v-submit="() => emit('save', body())">
+  <form class="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] items-start" v-submit="submit">
     <div class="flex flex-col gap-4 sm:gap-6 min-w-0">
       <section class="card bg-base-100" aria-labelledby="h-doc-header">
         <fieldset :disabled="readonly" class="card-body gap-3">
@@ -207,7 +213,7 @@ const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === 
     <div class="flex flex-col gap-3 lg:sticky lg:top-4">
       <TotalsBox :totals="totals" :currency="form.currency.toUpperCase()" :state="calcState" :error="calcError" />
       <div v-if="!readonly" class="flex flex-wrap items-center gap-2">
-        <button class="btn btn-primary btn-sm" :disabled="saving || !dirty">{{ saving ? t('common.saving') : t('common.save') }}</button>
+        <button class="btn btn-primary btn-sm" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : t('common.save') }}</button>
         <span v-if="dirty" class="text-meta muted" role="status">{{ t('accounting.document.unsaved') }}</span>
       </div>
     </div>

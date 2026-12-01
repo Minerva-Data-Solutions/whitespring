@@ -28,7 +28,7 @@ const { money } = useFormat()
           <dt class="muted">
             <template v-if="g.kind === 'rate'">{{ t('accounting.document.taxGroup', { name: g.name ?? '—', percent: formatPercent(g.percent!, locale) }) }}</template>
             <template v-else-if="g.kind === 'exempt'">{{ t('accounting.document.exemptGroup', { name: g.name ?? '—' }) }}</template>
-            <template v-else><span class="text-warning-content font-semibold">{{ t('accounting.document.missingGroup') }}</span></template>
+            <template v-else><span class="font-semibold"><AppIcon name="warn" :size="14" class="inline align-text-bottom" /> {{ t('accounting.document.missingGroup') }}</span></template>
             <span class="num"> · {{ money(g.base, currency) }}</span>
           </dt>
           <dd class="num text-right">{{ g.kind === 'rate' ? money(g.tax, currency) : '—' }}</dd>

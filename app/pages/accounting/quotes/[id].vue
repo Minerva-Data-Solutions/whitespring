@@ -145,7 +145,7 @@ async function submitDecide() {
           <AppIcon :name="quote.status === 'draft' ? 'invoice' : 'download'" :size="16" />{{ quote.status === 'draft' ? t('accounting.pdf.preview') : t('accounting.pdf.download') }}
         </button>
         <template v-if="quote.status === 'draft'">
-          <button v-if="!quote.number" type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.quotes.delete') }}</button>
+          <button v-if="!quote.number" type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.quotes.delete') }}</button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
         </template>
         <template v-else-if="quote.status === 'sent'">

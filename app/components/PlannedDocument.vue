@@ -32,7 +32,7 @@ const headingId = computed(() => `h-pdoc-${props.plannedId}`)
 <template>
   <section class="flex flex-col gap-2 border border-[var(--line)] rounded-box p-3" :aria-labelledby="headingId">
     <div class="flex flex-wrap items-center gap-2">
-      <h4 :id="headingId" class="text-sm font-semibold mr-auto">{{ t('planned.document.title') }}</h4>
+      <h4 :id="headingId" class="text-sm font-semibold mr-auto">{{ t('planned.document.title') }}<span class="sr-only">: {{ name }}</span></h4>
       <button v-if="link" type="button" class="btn btn-ghost btn-xs" @click="refresh()">{{ t('planned.document.refresh') }}</button>
       <button v-if="canLink" type="button" class="btn btn-xs gap-1" :disabled="busy" :aria-label="`${t('planned.document.createLink')}: ${name}`" @click="createLink"><AppIcon name="upload" :size="14" />{{ t('planned.document.createLink') }}</button>
     </div>

@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
 interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
 
@@ -225,6 +225,26 @@ const VIEWS: View[] = [
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
     await templatePreview(page)
   } },
+  // v0.24.0 accounting-invoicing: the four tabs, an invoice draft and its «Emet» confirmation, an issued invoice with a
+  // payment and its dialogs (payment, «Rectifica», «Envia»), a sent quote with a billing plan (editing it, accepting it)
+  // and the client's «Pressupostos i factures».
+  ...['Factures', 'Pressupostos', 'Catàleg', 'Configuració'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
+  { name: 'invoice-draft', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}` },
+  { name: 'invoice-issue-confirm', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'Emet', act: async (page) => { await page.getByRole('dialog', { name: /^Vols emetre-la amb el número / }).waitFor() } },
+  { name: 'invoice-issued', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}` },
+  { name: 'invoice-payment', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Registra un cobrament', act: async (page) => { await page.getByRole('dialog', { name: /^Registra un cobrament de / }).waitFor() } },
+  { name: 'invoice-rectify', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Rectifica', act: async (page) => { await page.getByRole('dialog', { name: /^Rectificar la factura / }).waitFor() } },
+  { name: 'invoice-send', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Envia', act: async (page) => { await page.getByRole('dialog', { name: /^Envia / }).getByRole('button', { name: 'Marca com a enviada' }).waitFor() } },
+  { name: 'quote-sent', role: 'admin', path: `/accounting/quotes/${state.quoteId}` },
+  { name: 'quote-plan-edit', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Edita el pla' },
+  { name: 'quote-accept', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Marca com a acceptat', act: async (page) => { await page.getByRole('dialog', { name: /^Accepta / }).waitFor() } },
+  { name: 'credit-note-draft', role: 'admin', path: `/accounting/invoices/${state.creditNoteId}` },
+  { name: 'quote-draft', role: 'admin', path: `/accounting/quotes/${state.plannedQuoteId}`, act: async (page) => { await page.getByRole('region', { name: 'Línies proposades' }).waitFor() } },
+  { name: 'month-close-invoice', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Client Exemple · Exemple Serveis · EUR' }).click()
+    await page.getByRole('button', { name: 'Crea la factura' }).waitFor()
+  } },
+  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
 ]
 
 /** Day 0 and a person for «Disseny», then the server's preview. */
