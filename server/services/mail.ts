@@ -23,7 +23,8 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
 }
 
 type MailKey = 'invite' | 'clientInvite' | 'reset' | 'notification' | 'clientUpdate' | 'clientVersion' | 'clientReply'
-const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
+/** A template with its `{name}` placeholders filled (unknown ones left empty). */
+export const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '')
 
 /** Queue a templated mail if SMTP is configured. Returns whether it was queued. */
 export async function enqueueMail(db: DbOrTx, kind: MailKey, to: string, vars: Record<string, string>) {

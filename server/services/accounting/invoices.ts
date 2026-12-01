@@ -13,13 +13,16 @@ import { onceByKey } from '../idempotency'
 import { civilDate } from '../projects'
 import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { addDays } from '../../../shared/utils/tz'
 import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { PAYMENT_FILTERS, paymentFilter, paymentState, paymentStateOf } from './payments'
 import {
-  calculateDocument, CalculateInput, checkBankAccount, Currency, defaultBankAccount, DiscountInput, discountOf, DocumentLineInput, documentView, loadClient,
-  pickEntity, resolveLines, storedTotals, today, totalsOf, type DocumentContext, type ResolvedLine,
+  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, loadClient, newDraft,
+  pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type ResolvedLine,
 } from './documents'
+import { calculateQuote } from './quotes'
+import type { Totals } from './totals'
 
 const fields = {
   clientId: id.meta({ description: 'Client (GET /accounting/clients)' }),
@@ -56,31 +59,19 @@ export const InvoiceListQuery = z.object({
 
 type Invoice = typeof invoices.$inferSelect
 
-export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-
 /** Due date = issue date (else operation date) + the client's days to pay, else the company's. Null without a date. */
 export function dueFrom(base: string | null | undefined, client: { dueDays: number | null }, entity: { defaultDueDays: number }) {
   return base ? addDays(base, client.dueDays ?? entity.defaultDueDays) : null
 }
-
-/** A stored line (of an invoice or a quote) as a resolved line. */
-export const resolvedOf = (l: Omit<ResolvedLine, 'id'> & { id: string }): ResolvedLine => ({
-  id: l.id, catalogItemId: l.catalogItemId, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice,
-  discountPercent: l.discountPercent, taxRateId: l.taxRateId, taxPercent: l.taxPercent, taxExemptionId: l.taxExemptionId,
-})
 
 export async function linesOf(db: DbOrTx, invoiceId: string) {
   return db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)).orderBy(asc(invoiceLines.position))
 }
 
 /** Replace the stored lines with `lines` (positions 0…n−1; saved lines keep their id) and their computed amounts. */
-export async function writeLines(tx: DbOrTx, invoiceId: string, lines: ResolvedLine[], t: ReturnType<typeof totalsOf>) {
+export async function writeLines(tx: DbOrTx, invoiceId: string, lines: ResolvedLine[], t: Totals) {
   await tx.delete(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))
-  if (!lines.length) return
-  await tx.insert(invoiceLines).values(lines.map((l, i) => {
-    const { id: lineId, ...rest } = l
-    return { ...(lineId ? { id: lineId } : {}), ...rest, invoiceId, position: i, base: fromCents(t.lines[i]!.base), tax: t.lines[i]!.tax === null ? null : fromCents(t.lines[i]!.tax!) }
-  }))
+  if (lines.length) await tx.insert(invoiceLines).values(lineRows(lines, t).map(r => ({ ...r, invoiceId })))
 }
 
 const projections = {
@@ -88,11 +79,12 @@ const projections = {
   clientName: clientAccounts.name, clientLegalName: clientAccounts.legalName, clientTaxId: clientAccounts.taxId, clientCountry: clientAccounts.country,
 }
 
-export async function load(db: DbOrTx, invoiceId: string, lock = false) {
+/** The invoice row (`lock`: held `FOR UPDATE`), or undefined; `load` answers 404 instead. */
+export async function findInvoice(db: DbOrTx, invoiceId: string, lock = false): Promise<Invoice | undefined> {
   const q = db.select().from(invoices).where(eq(invoices.id, invoiceId))
-  const [row] = lock ? await q.for('update') : await q
-  return row ?? notFound()
+  return (lock ? await q.for('update') : await q)[0]
 }
+export const load = async (db: DbOrTx, invoiceId: string, lock = false) => (await findInvoice(db, invoiceId, lock)) ?? notFound()
 
 /** What issued credit notes have taken off an invoice, as a positive amount in cents (their totals are negative). */
 export async function creditedCents(db: DbOrTx, invoiceId: string) {
@@ -168,23 +160,14 @@ export async function createInvoice(actor: Actor, input: z.output<typeof Invoice
 export async function insertInvoice(tx: DbOrTx, actor: Actor, input: z.output<typeof InvoiceInput>, links: { monthCloseId?: string } = {}) {
   const entity = await pickEntity(tx, input.legalEntityId)
   const client = await loadClient(tx, input.clientId)
-  const currency = input.currency ?? entity.currency
   const issueDate = input.issueDate ?? null
   const operationDate = input.operationDate ?? null
-  const ctx: DocumentContext = { entity, client, currency, date: issueDate ?? operationDate ?? await today(tx) }
-  const lines = await resolveLines(tx, ctx, input.lines, null)
-  const discount = input.discount ?? null
-  const t = totalsOf(lines, discount)
+  const { lines, totals, columns } = await newDraft(tx, entity, client, input, issueDate ?? operationDate)
   const [row] = await tx.insert(invoices).values({
-    legalEntityId: entity.id, clientId: client.id, currency, issueDate, operationDate,
-    dueDate: input.dueDate !== undefined ? input.dueDate : dueFrom(issueDate ?? operationDate, client, entity),
-    discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
-    notes: input.notes !== undefined ? input.notes ?? null : entity.defaultNotes,
-    secondLocale: input.secondLocale ?? null,
-    bankAccountId: input.bankAccountId !== undefined ? await checkBankAccount(tx, entity.id, input.bankAccountId) : await defaultBankAccount(tx, entity.id),
-    ...storedTotals(t), monthCloseId: links.monthCloseId ?? null, createdBy: actor.userId,
+    ...columns, issueDate, operationDate, dueDate: input.dueDate !== undefined ? input.dueDate : dueFrom(issueDate ?? operationDate, client, entity),
+    monthCloseId: links.monthCloseId ?? null, createdBy: actor.userId,
   }).returning()
-  await writeLines(tx, row!.id, lines, t)
+  await writeLines(tx, row!.id, lines, totals)
   await audit(tx, actor, 'invoice.create', 'invoice', row!.id, { legalEntityId: entity.id, clientId: client.id, ...links })
   return view(tx, row!)
 }
@@ -206,26 +189,12 @@ export async function updateInvoice(actor: Actor, invoiceId: string, patch: z.ou
     const client = await loadClient(tx, set.clientId ?? cur.clientId)
     const issueDate = set.issueDate === undefined ? cur.issueDate : set.issueDate
     const operationDate = set.operationDate === undefined ? cur.operationDate : set.operationDate
-    const currency = set.currency ?? cur.currency
-    const stored = await linesOf(tx, invoiceId)
-    let lines = stored.map(resolvedOf)
-    if (lineInput) {
-      const ctx: DocumentContext = { entity: entity!, client, currency, date: issueDate ?? operationDate ?? await today(tx) }
-      lines = await resolveLines(tx, ctx, lineInput, new Map(stored.map(l => [l.id, resolvedOf(l)])))
-    }
-    const discount = set.discount === undefined ? discountOf(cur.discountKind, cur.discountValue) : set.discount
-    const t = totalsOf(lines, discount)
+    const { lines, totals, columns } = await patchDraft(tx, cur, entity!, client, await linesOf(tx, invoiceId), set, lineInput, issueDate ?? operationDate)
     const datesMoved = issueDate !== cur.issueDate || operationDate !== cur.operationDate
     const dueDate = set.dueDate !== undefined ? set.dueDate : datesMoved && (issueDate ?? operationDate) ? dueFrom(issueDate ?? operationDate, client, entity!) : cur.dueDate
-    const bankAccountId = set.bankAccountId === undefined || set.bankAccountId === cur.bankAccountId ? cur.bankAccountId : await checkBankAccount(tx, cur.legalEntityId, set.bankAccountId)
-    const [row] = await tx.update(invoices).set({
-      clientId: client.id, currency, issueDate, operationDate, dueDate, bankAccountId,
-      discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
-      ...(set.notes !== undefined ? { notes: set.notes ?? null } : {}),
-      ...(set.secondLocale !== undefined ? { secondLocale: set.secondLocale } : {}),
-      ...storedTotals(t), version: version + 1, updatedAt: new Date(),
-    }).where(eq(invoices.id, invoiceId)).returning()
-    await writeLines(tx, invoiceId, lines, t)
+    const [row] = await tx.update(invoices).set({ ...columns, issueDate, operationDate, dueDate, version: version + 1, updatedAt: new Date() })
+      .where(eq(invoices.id, invoiceId)).returning()
+    await writeLines(tx, invoiceId, lines, totals)
     return view(tx, row!)
   })
 }
@@ -246,29 +215,14 @@ export async function deleteInvoice(actor: Actor, invoiceId: string, version?: n
 /** POST /accounting/calculate: with `invoiceId` (or `quoteId`), the saved document fills what the body omits. */
 export async function calculate(actor: Actor, input: z.output<typeof CalculateInput>) {
   requireAccounting(actor)
-  // Loaded on demand: quotes.ts builds on this module.
-  if (input.quoteId && !input.invoiceId) return (await import('./quotes')).calculateQuote(actor, { ...input, quoteId: input.quoteId })
+  if (input.quoteId && !input.invoiceId) return calculateQuote(actor, { ...input, quoteId: input.quoteId })
   if (!input.invoiceId) return calculateDocument(actor, input, null)
   const db = getDb()
   const inv = await load(db, input.invoiceId)
-  const lines = (await linesOf(db, inv.id)).map(resolvedOf)
-  return calculateDocument(actor, input, {
-    legalEntityId: inv.legalEntityId, clientId: inv.clientId, currency: inv.currency, issueDate: inv.issueDate, operationDate: inv.operationDate,
-    discount: discountOf(inv.discountKind, inv.discountValue), lines: new Map(lines.map(l => [l.id!, l])),
-  })
+  return calculateDocument(actor, input, savedDocument(inv, (await linesOf(db, inv.id)).map(resolvedOf)))
 }
 
 // ---- list
-
-export const encodeCursor = (at: string, rowId: string) => Buffer.from(JSON.stringify([at, rowId])).toString('base64url')
-export function decodeCursor(cursor: string): [string, string] {
-  try {
-    const v = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown
-    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && z.uuid().safeParse(v[1]).success && !Number.isNaN(Date.parse(v[0]))) return v as [string, string]
-  }
-  catch { /* falls through */ }
-  return fail(400, 'invalid_cursor')
-}
 
 /** Newest first; `nextCursor` continues the list (null on the last page). */
 export async function listInvoices(actor: Actor, f: Partial<z.output<typeof InvoiceListQuery>> = {}) {
@@ -291,10 +245,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
       sql`exists (select 1 from ${invoiceLines} where ${invoiceLines.invoiceId} = ${invoices.id} and ${invoiceLines.description} ilike ${`%${q}%`})`,
     ) : undefined,
   ]
-  if (f.cursor) {
-    const [at, rowId] = decodeCursor(f.cursor)
-    where.push(sql`(${invoices.createdAt}, ${invoices.id}) < (${at}::timestamptz, ${rowId}::uuid)`)
-  }
+  if (f.cursor) where.push(afterCursor(invoices.createdAt, invoices.id, f.cursor))
   const rows = await db.select({
     id: invoices.id, kind: invoices.kind, status: invoices.status, number: invoices.number, rectifiesInvoiceId: invoices.rectifiesInvoiceId,
     legalEntityId: invoices.legalEntityId, clientId: invoices.clientId, ...projections,
@@ -304,8 +255,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
   }).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
     .where(and(...where)).orderBy(desc(invoices.createdAt), desc(invoices.id)).limit(limit + 1)
-  const page = rows.slice(0, limit)
-  const last = rows.length > limit ? page[page.length - 1] : undefined
+  const { page, nextCursor } = pageOf(rows, limit, r => [r.at, r.id])
   return {
     items: page.map(r => ({
       id: r.id, kind: r.kind, status: r.status, number: r.number, rectifiesInvoiceId: r.rectifiesInvoiceId, legalEntity: { id: r.legalEntityId, name: r.entityName }, client: { id: r.clientId, name: r.clientName },
@@ -314,6 +264,6 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
       paidTotal: r.paidTotal, pendingTotal: r.pendingTotal, paymentStatus: r.paymentStatus, overdue: r.overdue,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
-    nextCursor: last ? encodeCursor(last.at, last.id) : null,
+    nextCursor,
   }
 }

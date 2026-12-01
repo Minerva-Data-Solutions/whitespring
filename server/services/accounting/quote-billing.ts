@@ -5,7 +5,7 @@
 // milestone makes a draft with one line per tax group of the quote for that milestone's share of the net; the last
 // milestone takes what the rounding left, so the milestones' bases add up to exactly the quote's bases (each invoice then
 // computes its own tax). Without a plan, «Factura» copies every line; `remaining` invoices what is left per tax group.
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import ca from '../../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../../database'
@@ -14,14 +14,14 @@ import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
+import { fill } from '../mail'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { dateOnly, id, money } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { discountOf, Percent, storedTotals, totalsOf, type ResolvedLine } from './documents'
 import { view as invoiceView, writeLines } from './invoices'
-import { loadQuote, milestoneNets, milestonesOf, planMatches, quoteTotals, quoteView, type Quote } from './quotes'
+import { loadQuote, milestoneNets, milestonesOf, planMatches, quoteInvoices, quoteTotals, quoteView, type Quote } from './quotes'
 import { scaled, spread, type TaxGroup, type Totals } from './totals'
-import { fill } from './send'
 
 export const MilestoneInput = z.object({
   id: id.optional().meta({ description: 'A milestone already in the plan (keeps its invoice link)' }),
@@ -41,11 +41,8 @@ export const QuoteInvoiceInput = z.object({
 
 type Milestone = typeof quoteMilestones.$inferSelect
 
-/** Invoices made from the quote that are not cancelled, by milestone. */
-async function liveInvoices(db: DbOrTx, quoteId: string) {
-  return db.select({ id: invoices.id, milestoneId: invoices.quoteMilestoneId }).from(invoices)
-    .where(and(eq(invoices.quoteId, quoteId), eq(invoices.kind, 'invoice'), ne(invoices.status, 'cancelled')))
-}
+/** Invoices made from the quote that are not cancelled (drafts included), oldest first. */
+const liveInvoices = async (db: DbOrTx, quoteId: string) => (await quoteInvoices(db, quoteId)).filter(i => i.status !== 'cancelled')
 
 /**
  * PUT /quotes/{id}/billing-plan: the whole plan. A milestone that already has an invoice (not cancelled) stays, with its

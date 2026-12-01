@@ -2,25 +2,23 @@
 // PDF without a session until the link expires (1–30 days, default 7) or is revoked. The token is shown once, in the
 // create response, and only its SHA-256 is stored. Creating a link puts an amount outside the session: agents propose it
 // (`approval: 'accounting'`); revoking is always safe. Unknown, expired and revoked tokens get the same 404, and the
-// public route is limited per IP. Documents plug in through `DOCUMENTS` (invoices; quotes since OR-8).
+// public route is limited per IP. Documents plug in through `DOCUMENTS` (invoices; quotes since OR-8) with their PDF
+// (`documentPdfs`).
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { createError, eventHandler, getRouterParam, sendStream, setHeaders, type H3Event } from 'h3'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { files, invoices, shareLinks, type ShareResourceType } from '../../database/schema'
+import { shareLinks, type ShareResourceType } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
-import { filePath } from '../files'
 import { hashToken, newToken } from '../tokens'
 import { rateLimit } from '../../utils/rate-limit'
 import { requireAccounting } from './access'
-import { load } from './invoices'
-import { invoicePdf, pdfFileName } from './pdf'
-import { quotePdf, quoteSharedFile } from './quote-actions'
-import { loadQuote } from './quotes'
+import { invoicePdfs } from './pdf'
+import { quotePdfs } from './quote-actions'
 
 export const ShareLinkInput = z.object({
   expiresInDays: z.number().int().min(1).max(30).optional().meta({ description: 'Days until the link stops working (1–30, default 7)' }),
@@ -29,50 +27,21 @@ export const ShareLinkInput = z.object({
 /** Requests per minute and IP to the public route (`/d/<token>`), whatever the token. */
 export const SHARE_LINK_RATE_PER_MINUTE = 30
 
-/** A document that can be shared: who manages its links, whether it can be shared now, and the PDF a link opens. */
+/** A document that can be shared: its PDF, and the 409 code while it is a draft (not the document the client gets). */
 interface SharedDocument {
-  authorize: (actor: Actor) => void
-  /** 404 when it does not exist, 409 `not_issued` when it cannot be shared; makes sure its PDF is stored. */
-  prepare: (actor: Actor, id: string) => Promise<{ number: string | null }>
-  /** The stored PDF a valid link opens; null when there is none (the link then answers 404 like any other). */
-  file: (db: DbOrTx, id: string) => Promise<{ path: string, name: string } | null>
-  /** 404 when the document does not exist (listing its links). */
-  exists: (db: DbOrTx, id: string) => Promise<unknown>
+  pdf: {
+    load: (db: DbOrTx, id: string) => Promise<{ status: string, number: string | null, pdfFileId: string | null }>
+    get: (actor: Actor, id: string) => Promise<unknown>
+    shared: (db: DbOrTx, id: string) => Promise<{ path: string, name: string } | null>
+  }
+  draft: 'not_issued' | 'not_sent'
 }
 
-const DOCUMENTS: Partial<Record<ShareResourceType, SharedDocument>> = {
-  invoice: {
-    authorize: requireAccounting,
-    async prepare(actor, id) {
-      const inv = await load(getDb(), id)
-      // A draft is not the document the client gets; issued and cancelled ones are (a cancelled one with its stamp).
-      if (inv.status === 'draft') fail(409, 'not_issued')
-      if (!inv.pdfFileId) await invoicePdf(actor, id)
-      return { number: inv.number }
-    },
-    async file(db, id) {
-      const [r] = await db.select({ inv: invoices, storageKey: files.storageKey }).from(invoices)
-        .innerJoin(files, and(eq(files.id, invoices.pdfFileId), eq(files.ownerType, 'invoice_pdf'))).where(eq(invoices.id, id))
-      return r && r.inv.status !== 'draft' ? { path: filePath(r.storageKey), name: pdfFileName(r.inv) } : null
-    },
-    exists: load,
-  },
+const DOCUMENTS: Record<ShareResourceType, SharedDocument> = {
+  // Issued and cancelled invoices can be shared (a cancelled one with its stamp).
+  invoice: { pdf: invoicePdfs, draft: 'not_issued' },
   // OR-8: a quote's link opens the PDF of its current sent revision; while a new revision is a draft, it opens nothing.
-  quote: {
-    authorize: requireAccounting,
-    async prepare(actor, id) {
-      const q = await loadQuote(getDb(), id)
-      if (q.status === 'draft') fail(409, 'not_sent')
-      if (!q.pdfFileId) await quotePdf(actor, id)
-      return { number: q.number }
-    },
-    file: quoteSharedFile,
-    exists: loadQuote,
-  },
-}
-
-function documentOf(type: ShareResourceType) {
-  return DOCUMENTS[type] ?? notFound()
+  quote: { pdf: quotePdfs, draft: 'not_sent' },
 }
 
 const linkUrl = (token: string) => `${(process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/d/${token}`
@@ -93,9 +62,12 @@ function linkView(r: Row, now = new Date()) {
  */
 export async function createShareLink(actor: Actor, type: ShareResourceType, resourceId: string, input: z.output<typeof ShareLinkInput> = {}) {
   const days = input.expiresInDays ?? 7
-  const doc = documentOf(type)
-  doc.authorize(actor)
-  const { number } = await doc.prepare(actor, resourceId)
+  requireAccounting(actor)
+  const { pdf, draft } = DOCUMENTS[type]
+  const { status, number, pdfFileId } = await pdf.load(getDb(), resourceId)
+  if (status === 'draft') fail(409, draft)
+  // The link opens the stored copy: make sure there is one.
+  if (!pdfFileId) await pdf.get(actor, resourceId)
   const { token, tokenHash } = newToken()
   return getDb().transaction(async (tx) => {
     const [row] = await tx.insert(shareLinks).values({
@@ -109,10 +81,9 @@ export async function createShareLink(actor: Actor, type: ShareResourceType, res
 
 /** GET /invoices/{id}/share-links (and /quotes/…): every link of the document, newest first, without its token (never stored). */
 export async function listShareLinks(actor: Actor, type: ShareResourceType, resourceId: string) {
-  const doc = documentOf(type)
-  doc.authorize(actor)
+  requireAccounting(actor)
   const db = getDb()
-  await doc.exists(db, resourceId)
+  await DOCUMENTS[type].pdf.load(db, resourceId)
   const rows = await db.select().from(shareLinks).where(and(eq(shareLinks.resourceType, type), eq(shareLinks.resourceId, resourceId)))
     .orderBy(desc(shareLinks.createdAt), desc(shareLinks.id)).limit(100)
   const now = new Date()
@@ -124,7 +95,7 @@ export async function revokeShareLink(actor: Actor, linkId: string) {
   const db = getDb()
   const [found] = await db.select().from(shareLinks).where(eq(shareLinks.id, linkId))
   if (!found) notFound()
-  documentOf(found!.resourceType).authorize(actor)
+  requireAccounting(actor)
   await db.transaction(async (tx) => {
     const [row] = await tx.update(shareLinks).set({ revokedAt: new Date(), revokedBy: actor.userId })
       .where(and(eq(shareLinks.id, linkId), isNull(shareLinks.revokedAt))).returning()
@@ -142,9 +113,7 @@ export async function openShareLink(token: string) {
   const [link] = await db.update(shareLinks).set({ uses: sql`${shareLinks.uses} + 1`, lastUsedAt: new Date() })
     .where(and(eq(shareLinks.tokenHash, hashToken(token)), isNull(shareLinks.revokedAt), gt(shareLinks.expiresAt, sql`now()`)))
     .returning({ resourceType: shareLinks.resourceType, resourceId: shareLinks.resourceId })
-  if (!link) return null
-  const doc = DOCUMENTS[link.resourceType]
-  return doc ? doc.file(db, link.resourceId) : null
+  return link ? DOCUMENTS[link.resourceType].pdf.shared(db, link.resourceId) : null
 }
 
 /**

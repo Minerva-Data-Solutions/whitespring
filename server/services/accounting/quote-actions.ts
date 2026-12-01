@@ -5,24 +5,22 @@
 // and never lost if anything fails), sets today as its date if it has none, and stores the revision's PDF; a revision
 // keeps its number. Sending again a sent quote mails the same stored PDF. Accepting can win the linked planned project in
 // the same transaction, with the quote's net as the project's agreed amount: all or nothing.
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
-import ca from '../../../i18n/locales/ca.json'
 import { getDb, type DbOrTx, type Tx } from '../../database'
-import { clientAccounts, files, legalEntities, numberSeries, plannedProjects, quotes } from '../../database/schema'
+import { legalEntities, plannedProjects, quotes } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
-import { fail, notFound } from '../errors'
-import { discard, filePath, storeFile } from '../files'
+import { fail } from '../errors'
+import { discard } from '../files'
 import { onceByKey } from '../idempotency'
-import { enqueueDocumentMail, smtpConfig } from '../mail'
 import { id } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { discountOf, documentView, storedTotals, today } from './documents'
-import { bankFor, buildPdfData, exemptionsOf, logoFor, partyFrom, renderPdf } from './pdf'
-import { defaultRecipients, fill, unique, type MailDraft, type SendInput } from './send'
-import { upcomingNumber } from './series'
-import { loadQuote, quoteTotals, quoteView, writeQuoteLines, type Quote } from './quotes'
+import { storedTotals, today } from './documents'
+import { documentPdfs, renderDocument } from './pdf'
+import { deliver, mailDraft, requireMailer, type SendInput } from './send'
+import { numberOn, numberTaken, seriesOf, takeNumber } from './series'
+import { findQuote, loadQuote, quoteTotals, quoteView, writeQuoteLines, type Quote } from './quotes'
 
 export const AcceptInput = z.object({
   version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
@@ -41,75 +39,20 @@ export const RejectInput = z.object({
 export const quotePdfName = (q: Pick<Quote, 'id' | 'number' | 'revision'>) =>
   (q.number ? `${q.number.replace(/[^\w.-]+/g, '_')}${q.revision > 1 ? `-v${q.revision}` : ''}.pdf` : `esborrany-${q.id.slice(0, 8)}.pdf`)
 
-/** Render the quote as it is now (quotes are never frozen: the company's and client's data are the live ones). */
-async function renderQuote(db: DbOrTx, q: Quote) {
-  const [entity] = await db.select().from(legalEntities).where(eq(legalEntities.id, q.legalEntityId))
-  const [client] = await db.select().from(clientAccounts).where(eq(clientAccounts.id, q.clientId))
-  const { lines, totals } = await quoteTotals(db, q)
-  const discount = discountOf(q.discountKind, q.discountValue)
-  const draft = q.status === 'draft'
-  const data = buildPdfData({
-    kind: 'quote', draft, number: q.number && (q.revision > 1 ? `${q.number} · v${q.revision}` : q.number), secondLocale: q.secondLocale, currency: q.currency,
-    issuer: { ...partyFrom(entity!), registryText: entity!.registryText },
-    customer: { ...partyFrom(client!), legalName: client!.legalName ?? (client!.isBusiness ? null : client!.name) },
-    entity: { accentColor: entity!.accentColor, footerText: entity!.footerText },
+/** The quote as it is now (quotes are never frozen: the company's and client's data are the live ones). */
+export const quotePdfs = documentPdfs<Quote>({
+  ownerType: 'quote_pdf',
+  find: findQuote,
+  render: async (db, q) => renderDocument(db, q, (await quoteTotals(db, q)).lines, {
+    kind: 'quote', number: q.number && (q.revision > 1 ? `${q.number} · v${q.revision}` : q.number), rectifies: null,
     dates: { issueDate: q.issueDate, operationDate: null, dueDate: null, validUntil: q.validUntil },
-    rectifies: null, discount, view: await documentView(db, lines, totals),
-    exemptions: await exemptionsOf(db, lines), bank: await bankFor(db, q.bankAccountId), notes: q.notes,
-  })
-  const createdAt = !draft && q.issueDate ? new Date(`${q.issueDate}T00:00:00Z`) : new Date()
-  return renderPdf(data, await logoFor(db, entity!), createdAt)
-}
-
-/** Render and store the current revision's PDF (`files.owner_type = 'quote_pdf'`); returns the storage key. */
-async function storeQuotePdf(tx: DbOrTx, actor: Actor, quoteId: string): Promise<string> {
-  const q = await loadQuote(tx, quoteId)
-  const bytes = await renderQuote(tx, q)
-  const stored = await storeFile(bytes, quotePdfName(q), { scan: false })
-  try {
-    const [f] = await tx.insert(files).values({ ...stored, ownerType: 'quote_pdf', ownerId: q.id, createdBy: actor.userId }).returning({ id: files.id })
-    await tx.update(quotes).set({ pdfFileId: f!.id }).where(eq(quotes.id, q.id))
-  }
-  catch (err) {
-    await discard(stored.storageKey)
-    throw err
-  }
-  return stored.storageKey
-}
-
-export type QuotePdf = { stored: true, path: string, name: string, type: string, size: number } | { stored: false, bytes: Buffer, name: string }
+  }),
+  fileName: quotePdfName,
+  attach: (tx, id, fileId) => tx.update(quotes).set({ pdfFileId: fileId }).where(eq(quotes.id, id)),
+})
 
 /** GET /quotes/{id}/pdf. Draft: generated now with the watermark, not stored. Sent once: the revision's stored copy. */
-export async function quotePdf(actor: Actor, quoteId: string): Promise<QuotePdf> {
-  requireAccounting(actor)
-  const db = getDb()
-  let q = await loadQuote(db, quoteId)
-  if (q.status === 'draft') return { stored: false, bytes: await renderQuote(db, q), name: quotePdfName(q) }
-  if (!q.pdfFileId) {
-    const created: string[] = []
-    try {
-      await db.transaction(async (tx) => {
-        const cur = await loadQuote(tx, quoteId, true)
-        if (!cur.pdfFileId) created.push(await storeQuotePdf(tx, actor, quoteId))
-      })
-    }
-    catch (err) {
-      await Promise.all(created.map(discard))
-      throw err
-    }
-    q = await loadQuote(db, quoteId)
-  }
-  const [f] = await db.select().from(files).where(and(eq(files.id, q.pdfFileId!), eq(files.ownerType, 'quote_pdf')))
-  if (!f) notFound()
-  return { stored: true, path: filePath(f!.storageKey), name: quotePdfName(q), type: f!.mimeType, size: f!.sizeBytes }
-}
-
-/** The stored PDF a signed link opens (sent, accepted or rejected); null for a draft. */
-export async function quoteSharedFile(db: DbOrTx, quoteId: string) {
-  const [r] = await db.select({ q: quotes, storageKey: files.storageKey }).from(quotes)
-    .innerJoin(files, and(eq(files.id, quotes.pdfFileId), eq(files.ownerType, 'quote_pdf'))).where(eq(quotes.id, quoteId))
-  return r && r.q.status !== 'draft' ? { path: filePath(r.storageKey), name: quotePdfName(r.q) } : null
-}
+export const quotePdf = quotePdfs.get
 
 // ---- sending
 
@@ -119,21 +62,13 @@ const requireOpenQuote = (q: Quote) => {
 
 /** The number the quote has, or the one its first sending would take now (it can still be taken by someone else first). */
 async function numberFor(db: DbOrTx, q: Quote) {
-  if (q.number) return q.number
-  const [series] = await db.select().from(numberSeries).where(and(eq(numberSeries.legalEntityId, q.legalEntityId), eq(numberSeries.kind, 'quote')))
-  if (!series) fail(409, 'series_missing')
-  return upcomingNumber(series!, Number((q.issueDate ?? await today(db)).slice(0, 4))).number
+  return q.number ?? numberOn(await seriesOf(db, q.legalEntityId, 'quote'), q.issueDate ?? await today(db))
 }
 
-async function quoteMailDraft(db: DbOrTx, q: Quote): Promise<MailDraft> {
-  const m = ca.mail as Record<string, string>
+async function quoteMailDraft(db: DbOrTx, q: Quote) {
   const [entity] = await db.select({ name: legalEntities.name }).from(legalEntities).where(eq(legalEntities.id, q.legalEntityId))
   const number = await numberFor(db, q)
-  const vars = { number, company: entity?.name ?? '' }
-  return {
-    to: await defaultRecipients(db, q.clientId), cc: [], subject: fill(m.quoteSubject!, vars), message: fill(m.quoteText!, vars),
-    attachmentName: quotePdfName({ ...q, number }), mailAvailable: smtpConfig() !== null,
-  }
+  return mailDraft(db, q.clientId, 'quote', { number, company: entity?.name ?? '' }, quotePdfName({ ...q, number }))
 }
 
 /** GET /quotes/{id}/mail-draft: the mail «Envia» would send by default (for a draft, with the number it would take). */
@@ -156,21 +91,13 @@ async function freezeDraft(tx: Tx, actor: Actor, q: Quote, written: string[]) {
   if (!totals.complete) fail(409, 'tax_required', { positions: lines.flatMap((l, i) => (l.taxRateId || l.taxExemptionId ? [] : [i])) })
   const issueDate = q.issueDate ?? await today(tx)
   if (q.validUntil && q.validUntil < issueDate) fail(400, 'invalid_interval')
-  let number = q.number
-  if (!number) {
-    const [series] = await tx.select().from(numberSeries).where(and(eq(numberSeries.legalEntityId, q.legalEntityId), eq(numberSeries.kind, 'quote'))).for('update')
-    if (!series) fail(409, 'series_missing')
-    const year = Number(issueDate.slice(0, 4))
-    const next = upcomingNumber(series!, year)
-    number = next.number
-    await tx.update(numberSeries).set({ nextNumber: next.n + 1, issuedCount: series!.issuedCount + 1, lastYear: year, updatedAt: new Date() }).where(eq(numberSeries.id, series!.id))
-  }
+  const number = q.number ?? await takeNumber(tx, await seriesOf(tx, q.legalEntityId, 'quote', true), issueDate)
   await writeQuoteLines(tx, q.id, lines, totals)
   // Sent from this instant (a sent quote always has `sent_*`); the mail step below records how and to whom.
   await tx.update(quotes).set({ status: 'sent', number, issueDate, ...storedTotals(totals), sentAt: new Date(), sentTo: [], sentVia: 'manual', version: q.version + 1, updatedAt: new Date() })
     .where(eq(quotes.id, q.id))
-    .catch((err: unknown) => (isUniqueViolation(err) ? fail(409, 'number_taken', { number }) : Promise.reject(err)))
-  written.push(await storeQuotePdf(tx, actor, q.id))
+    .catch(numberTaken(number))
+  written.push(await quotePdfs.store(tx, actor, q.id))
   return loadQuote(tx, q.id)
 }
 
@@ -181,8 +108,7 @@ async function freezeDraft(tx: Tx, actor: Actor, q: Quote, written: string[]) {
  */
 export async function sendQuote(actor: Actor, quoteId: string, input: z.output<typeof SendInput>, key?: string) {
   requireAccounting(actor)
-  const manual = !!input.sentManually
-  if (!manual && !smtpConfig()) fail(409, 'mail_unavailable')
+  requireMailer(input)
   const written: string[] = []
   try {
     return await onceByKey(actor.userId, key, 'quotes.send', async (tx) => {
@@ -191,22 +117,12 @@ export async function sendQuote(actor: Actor, quoteId: string, input: z.output<t
       const first = q.status === 'draft'
       if (first) q = await freezeDraft(tx, actor, q, written)
       else if (!q.pdfFileId) {
-        written.push(await storeQuotePdf(tx, actor, q.id))
+        written.push(await quotePdfs.store(tx, actor, q.id))
         q = await loadQuote(tx, q.id)
       }
-      const draft = await quoteMailDraft(tx, q)
-      const to = unique(input.to ?? (manual ? [] : draft.to))
-      const cc = unique(input.cc ?? []).filter(a => !to.some(t => t.toLowerCase() === a.toLowerCase()))
-      if (!manual) {
-        if (!to.length) fail(400, 'recipients_required')
-        const queued = await enqueueDocumentMail(tx, {
-          kind: 'quote', to, cc, subject: input.subject ?? draft.subject, text: input.message ?? draft.message, fileId: q.pdfFileId!, fileName: draft.attachmentName,
-        })
-        if (!queued) fail(409, 'mail_unavailable')
-      }
-      const sentAt = new Date()
-      const [row] = await tx.update(quotes).set({ sentAt, sentTo: [...to, ...cc], sentVia: manual ? 'manual' : 'email', updatedAt: sentAt }).where(eq(quotes.id, q.id)).returning()
-      await audit(tx, actor, 'quote.send', 'quote', q.id, { number: q.number, revision: q.revision, first, via: manual ? 'manual' : 'email', recipients: to.length, cc: cc.length })
+      const { sent, audit: how } = await deliver(tx, 'quote', q.pdfFileId, await quoteMailDraft(tx, q), input)
+      const [row] = await tx.update(quotes).set(sent).where(eq(quotes.id, q.id)).returning()
+      await audit(tx, actor, 'quote.send', 'quote', q.id, { number: q.number, revision: q.revision, first, ...how })
       return quoteView(tx, row!)
     })
   }
@@ -262,5 +178,3 @@ export async function rejectQuote(actor: Actor, quoteId: string, input: z.output
     return quoteView(tx, row!)
   })
 }
-
-const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === '23505' || (err as { cause?: { code?: string } })?.cause?.code === '23505'

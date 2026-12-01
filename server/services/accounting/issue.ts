@@ -6,7 +6,7 @@
 import { and, eq, isNotNull, max, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
-import { clientAccounts, invoices, legalEntities, numberSeries, type PartySnapshot } from '../../database/schema'
+import { clientAccounts, invoices, legalEntities, type PartySnapshot } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail } from '../errors'
@@ -15,10 +15,10 @@ import { onceByKey } from '../idempotency'
 import { markSentByInvoice } from '../month-close'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { requireAccounting } from './access'
-import { discountOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
-import { creditedCents, dueFrom, linesOf, load, resolvedOf, view, writeLines } from './invoices'
+import { customerOf, discountOf, issuerOf, resolvedOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
+import { creditedCents, dueFrom, linesOf, load, view, writeLines } from './invoices'
 import { storeInvoicePdf } from './pdf'
-import { upcomingNumber } from './series'
+import { numberOn, numberTaken, seriesOf, takeNumber } from './series'
 
 export const IssueInput = z.object({
   version: z.number().int().positive().meta({ description: 'The draft\'s current version: what was reviewed (or proposed) is what gets issued (409 stale otherwise)' }),
@@ -51,22 +51,15 @@ function missingFiscalData(entity: Entity, client: Client) {
   return missing
 }
 
-const party = (r: Entity | Client) => ({
-  name: r.name, legalName: r.legalName, taxId: r.taxId, addressLine1: r.addressLine1, addressLine2: r.addressLine2,
-  postalCode: r.postalCode, city: r.city, region: r.region, country: r.country,
-})
-
 interface Plan {
   number: string
-  counter: number
-  year: number
   issueDate: string
   dueDate: string | null
   issuer: PartySnapshot
   customer: PartySnapshot
   lines: ResolvedLine[]
   totals: ReturnType<typeof totalsOf>
-  seriesId: string
+  series: Awaited<ReturnType<typeof seriesOf>>
   /** Credit note: the invoice it rectifies, and whether this one leaves nothing of it (it becomes cancelled). */
   original: { id: string, cancels: boolean } | null
 }
@@ -100,24 +93,16 @@ async function planIssue(tx: DbOrTx, inv: Invoice, version: number, lock: boolea
     original = { id: o.id, cancels: -totals.total! === remaining }
   }
 
-  const q = tx.select().from(numberSeries).where(and(eq(numberSeries.legalEntityId, inv.legalEntityId), eq(numberSeries.kind, inv.kind)))
-  const [series] = lock ? await q.for('update') : await q
-  if (!series) fail(409, 'series_missing')
+  const series = await seriesOf(tx, inv.legalEntityId, inv.kind, lock)
   const issueDate = inv.issueDate ?? await today(tx)
   const [last] = await tx.select({ day: max(invoices.issueDate) }).from(invoices)
     .where(and(eq(invoices.legalEntityId, inv.legalEntityId), eq(invoices.kind, inv.kind), isNotNull(invoices.number)))
   if (last?.day && issueDate < last.day) fail(409, 'date_before_last', { lastIssueDate: last.day })
-  const year = Number(issueDate.slice(0, 4))
-  const { n, number } = upcomingNumber(series!, year)
 
   // The due date follows the issue date when the draft had none and its due date was not set by hand.
   let dueDate = inv.dueDate
   if (inv.kind === 'invoice' && !inv.issueDate && (inv.dueDate === null || inv.dueDate === dueFrom(inv.operationDate, client!, entity!))) dueDate = dueFrom(issueDate, client!, entity!)
-  return {
-    number, counter: n, year, issueDate, dueDate, lines, totals, seriesId: series!.id, original,
-    issuer: { ...party(entity!), registryText: entity!.registryText },
-    customer: { ...party(client!), legalName: client!.legalName ?? (client!.isBusiness ? null : client!.name), isBusiness: client!.isBusiness },
-  }
+  return { number: numberOn(series, issueDate), issueDate, dueDate, lines, totals, series, original, issuer: issuerOf(entity!), customer: customerOf(client!) }
 }
 
 /**
@@ -151,14 +136,14 @@ async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number,
   const inv = await load(tx, invoiceId, true)
   const plan = await planIssue(tx, inv, version, true)
   const now = new Date()
-  await tx.update(numberSeries).set({ nextNumber: plan.counter + 1, issuedCount: sqlInc(), lastYear: plan.year, updatedAt: now }).where(eq(numberSeries.id, plan.seriesId))
+  await takeNumber(tx, plan.series, plan.issueDate)
   // Lines are written again with the computed amounts, so what is stored is exactly what was checked.
   await writeLines(tx, inv.id, plan.lines, plan.totals)
   await tx.update(invoices).set({
     status: 'issued', number: plan.number, issueDate: plan.issueDate, dueDate: plan.dueDate, issuedAt: now, issuedBy: actor.userId,
     issuerSnapshot: plan.issuer, clientSnapshot: plan.customer, ...storedTotals(plan.totals), version: inv.version + 1, updatedAt: now,
   }).where(eq(invoices.id, inv.id))
-    .catch((err: unknown) => (isUniqueViolation(err) ? fail(409, 'number_taken', { number: plan.number }) : Promise.reject(err)))
+    .catch(numberTaken(plan.number))
   await audit(tx, actor, 'invoice.issue', 'invoice', inv.id, { kind: inv.kind, number: plan.number, legalEntityId: inv.legalEntityId, ...(plan.original ? { rectifiesInvoiceId: plan.original.id } : {}) })
   if (plan.original?.cancels) {
     await tx.update(invoices).set({ status: 'cancelled', version: sqlVersionInc(), updatedAt: now }).where(eq(invoices.id, plan.original.id))
@@ -208,6 +193,4 @@ export async function createCreditNote(actor: Actor, invoiceId: string, input: z
 
 const negate = (q: string) => (/^-/.test(q) ? q.slice(1) : /^0(\.0+)?$/.test(q) ? q : `-${q}`)
 
-const sqlInc = () => sql`${numberSeries.issuedCount} + 1`
 const sqlVersionInc = () => sql`${invoices.version} + 1`
-const isUniqueViolation = (err: unknown) => (err as { code?: string, cause?: { code?: string } })?.code === '23505' || (err as { cause?: { code?: string } })?.cause?.code === '23505'

@@ -1,11 +1,11 @@
-// Document lines and their calculation (accounting-invoicing OR-3), shared by invoices and, later, quotes and credit
-// notes. Everything a person or an agent sends for a line is resolved here on the server: catalogue item → text, unit
-// and price; the proposed tax for a new line; rate and reason checks; and the totals (`totals.ts`). The UI never
-// computes: while editing it calls POST /accounting/calculate with the unsaved document.
-import { and, eq, inArray } from 'drizzle-orm'
+// What invoices, credit notes and quotes share (accounting-invoicing OR-3, OR-8): their lines and calculation, the
+// fiscal parties they print, and their lists. Everything a person or an agent sends for a line is resolved here on the
+// server: catalogue item → text, unit and price; the proposed tax for a new line; rate and reason checks; and the totals
+// (`totals.ts`). The UI never computes: while editing it calls POST /accounting/calculate with the unsaved document.
+import { and, eq, inArray, sql, type Column } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { bankAccounts, catalogItems, clientAccounts, legalEntities, taxExemptions, taxRates } from '../../database/schema'
+import { bankAccounts, catalogItems, clientAccounts, legalEntities, taxExemptions, taxRates, type PartySnapshot } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { civilDate } from '../projects'
@@ -72,6 +72,27 @@ export interface ResolvedLine {
 }
 type SavedTax = Pick<ResolvedLine, 'taxRateId' | 'taxPercent' | 'taxExemptionId'>
 type Entity = typeof legalEntities.$inferSelect
+type Client = typeof clientAccounts.$inferSelect
+
+/** A stored line (of an invoice or a quote) as a resolved line. */
+export const resolvedOf = (l: Omit<ResolvedLine, 'id'> & { id: string }): ResolvedLine => ({
+  id: l.id, catalogItemId: l.catalogItemId, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice,
+  discountPercent: l.discountPercent, taxRateId: l.taxRateId, taxPercent: l.taxPercent, taxExemptionId: l.taxExemptionId,
+})
+
+/** Rows for a document's line table (positions 0…n−1; saved lines keep their id) with their computed amounts. */
+export const lineRows = (lines: ResolvedLine[], t: Totals) => lines.map(({ id: lineId, ...rest }, i) => ({
+  ...(lineId ? { id: lineId } : {}), ...rest, position: i, base: fromCents(t.lines[i]!.base), tax: t.lines[i]!.tax === null ? null : fromCents(t.lines[i]!.tax!),
+}))
+
+const partyOf = (r: Entity | Client) => ({
+  name: r.name, legalName: r.legalName, taxId: r.taxId, addressLine1: r.addressLine1, addressLine2: r.addressLine2,
+  postalCode: r.postalCode, city: r.city, region: r.region, country: r.country,
+})
+/** The company's live fiscal data, as an issued invoice freezes it and a draft or quote prints it. */
+export const issuerOf = (e: Entity): PartySnapshot => ({ ...partyOf(e), registryText: e.registryText })
+/** The client's live fiscal data: a private person has no company name, so their name goes on the document. */
+export const customerOf = (c: Client): PartySnapshot => ({ ...partyOf(c), legalName: c.legalName ?? (c.isBusiness ? null : c.name), isBusiness: c.isBusiness })
 export interface DocumentContext {
   entity: Entity
   client: { country: string | null } | null
@@ -189,6 +210,65 @@ export async function defaultBankAccount(db: DbOrTx, legalEntityId: string) {
   return b?.id ?? null
 }
 
+// ---- the header every draft shares (company, client, currency, discount, notes, second language, bank account)
+
+type SecondLocale = 'es' | 'en'
+interface DraftInput {
+  currency?: string
+  discount?: Discount | null
+  notes?: string | null
+  secondLocale?: SecondLocale | null
+  bankAccountId?: string | null
+}
+type DraftRow = { legalEntityId: string, currency: string, bankAccountId: string | null, discountKind: string | null, discountValue: string | null }
+
+/**
+ * A new draft's lines (taxes proposed for the day `date`, else today), totals and shared columns, with the company's
+ * defaults for what `input` omits: currency, notes and default bank account.
+ */
+export async function newDraft(tx: DbOrTx, entity: Entity, client: { id: string, country: string | null }, input: DraftInput & { lines: LineInput[] }, date: string | null) {
+  const currency = input.currency ?? entity.currency
+  const lines = await resolveLines(tx, { entity, client, currency, date: date ?? await today(tx) }, input.lines, null)
+  const discount = input.discount ?? null
+  const totals = totalsOf(lines, discount)
+  return {
+    lines, totals,
+    columns: {
+      legalEntityId: entity.id, clientId: client.id, currency, discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
+      notes: input.notes !== undefined ? input.notes ?? null : entity.defaultNotes,
+      secondLocale: input.secondLocale ?? null,
+      bankAccountId: input.bankAccountId !== undefined ? await checkBankAccount(tx, entity.id, input.bankAccountId) : await defaultBankAccount(tx, entity.id),
+      ...storedTotals(totals),
+    },
+  }
+}
+
+/**
+ * A saved draft after a patch: `lineInput` (the full list, in order) resolved against the stored lines, which keep their
+ * tax, for the day `date` (else today); without it, the stored lines as they are. Returns the lines, the totals and the
+ * shared columns to write (notes and second language only when sent).
+ */
+export async function patchDraft(
+  tx: DbOrTx, cur: DraftRow, entity: Entity, client: { id: string, country: string | null }, stored: (Omit<ResolvedLine, 'id'> & { id: string })[],
+  set: DraftInput, lineInput: LineInput[] | undefined, date: string | null,
+) {
+  const currency = set.currency ?? cur.currency
+  let lines = stored.map(resolvedOf)
+  if (lineInput) lines = await resolveLines(tx, { entity, client, currency, date: date ?? await today(tx) }, lineInput, new Map(lines.map(l => [l.id!, l])))
+  const discount = set.discount === undefined ? discountOf(cur.discountKind, cur.discountValue) : set.discount
+  const totals = totalsOf(lines, discount)
+  const bankAccountId = set.bankAccountId === undefined || set.bankAccountId === cur.bankAccountId ? cur.bankAccountId : await checkBankAccount(tx, cur.legalEntityId, set.bankAccountId)
+  return {
+    lines, totals,
+    columns: {
+      clientId: client.id, currency, bankAccountId, discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
+      ...(set.notes !== undefined ? { notes: set.notes ?? null } : {}),
+      ...(set.secondLocale !== undefined ? { secondLocale: set.secondLocale } : {}),
+      ...storedTotals(totals),
+    },
+  }
+}
+
 // ---- totals and the wire shape
 
 export function discountOf(kind: string | null, value: string | null): Discount | null {
@@ -255,6 +335,15 @@ export interface SavedDocument {
   lines: Map<string, SavedTax>
 }
 
+/** A saved invoice or quote (a quote has no operation date) and its lines, as the calculation's starting point. */
+export const savedDocument = (
+  d: Pick<SavedDocument, 'legalEntityId' | 'clientId' | 'currency' | 'issueDate'> & { operationDate?: string | null, discountKind: string | null, discountValue: string | null },
+  lines: ResolvedLine[],
+): SavedDocument => ({
+  legalEntityId: d.legalEntityId, clientId: d.clientId, currency: d.currency, issueDate: d.issueDate, operationDate: d.operationDate ?? null,
+  discount: discountOf(d.discountKind, d.discountValue), lines: new Map(lines.map(l => [l.id!, l])),
+})
+
 /**
  * Totals and proposed taxes of a document that is not saved (yet): nothing is written. `saved` is the document being
  * edited (already checked by the caller), whose values fill what the body omits.
@@ -278,5 +367,30 @@ export async function calculateDocument(actor: Actor, input: z.output<typeof Cal
   const lines = await resolveLines(db, { entity, client, currency, date }, input.lines, saved?.lines ?? null)
   const discount = input.discount === undefined ? saved?.discount : input.discount
   return { legalEntityId: entity.id, currency, ...await documentView(db, lines, totalsOf(lines, discount)) }
+}
+
+// ---- lists: newest first, keyset cursor over (created_at, id)
+
+const encodeCursor = (at: string, rowId: string) => Buffer.from(JSON.stringify([at, rowId])).toString('base64url')
+function decodeCursor(cursor: string): [string, string] {
+  try {
+    const v = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && z.uuid().safeParse(v[1]).success && !Number.isNaN(Date.parse(v[0]))) return v as [string, string]
+  }
+  catch { /* falls through */ }
+  return fail(400, 'invalid_cursor')
+}
+
+/** The rows after `cursor` (400 invalid_cursor when it is not one of ours). */
+export function afterCursor(createdAt: Column, rowId: Column, cursor: string) {
+  const [at, id] = decodeCursor(cursor)
+  return sql`(${createdAt}, ${rowId}) < (${at}::timestamptz, ${id}::uuid)`
+}
+
+/** `limit + 1` rows read → the page and the cursor that continues it (null on the last page). */
+export function pageOf<R>(rows: R[], limit: number, key: (r: R) => [at: string, id: string]) {
+  const page = rows.slice(0, limit)
+  const last = rows.length > limit ? page[page.length - 1] : undefined
+  return { page, nextCursor: last ? encodeCursor(...key(last)) : null }
 }
 

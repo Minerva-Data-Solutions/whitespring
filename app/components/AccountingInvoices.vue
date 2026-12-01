@@ -8,56 +8,15 @@ interface Item {
   issueDate: string | null, operationDate: string | null, dueDate: string | null, total: string | null, netTotal: string, complete: boolean, createdAt: string
   pendingTotal: string | null, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean
 }
-interface Page { items: Item[], nextCursor: string | null }
 const STATUSES = ['draft', 'issued', 'cancelled'] as const
 const PAYMENT_FILTERS = ['unpaid', 'partial', 'paid', 'overdue'] as const
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 
 const { t } = useI18n()
 const { money, day } = useFormat()
-const toasts = useToasts()
-
-const [{ data: clients }, { data: entities }] = await Promise.all([
-  useFetch<{ id: string, name: string, status: string }[]>('/api/v1/accounting/clients', { default: () => [] }),
-  useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] }),
-])
-const activeEntities = computed(() => entities.value.filter(e => e.active))
-const activeClients = computed(() => clients.value.filter(c => c.status === 'active'))
 
 const filters = usePersistedRef('accounting.invoices', { clientId: '', legalEntityId: '', status: '', paymentStatus: '', from: '', to: '', q: '' })
-const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
-const { data: page, error, status, refresh } = await useFetch<Page>('/api/v1/invoices', { query, default: () => ({ items: [], nextCursor: null }) })
-const more = ref<Item[]>([])
-const cursor = ref<string | null>(null)
-watch(page, (p) => { more.value = []; cursor.value = p.nextCursor }, { immediate: true })
-const items = computed(() => [...page.value.items, ...more.value])
-const loadingMore = ref(false)
-async function loadMore() {
-  if (!cursor.value) return
-  loadingMore.value = true
-  try {
-    const next = await $fetch<Page>('/api/v1/invoices' as string, { query: { ...query.value, cursor: cursor.value } })
-    more.value.push(...next.items)
-    cursor.value = next.nextCursor
-  }
-  catch (e) { toasts.error(e) }
-  finally { loadingMore.value = false }
-}
-
-const draft = reactive({ clientId: '', legalEntityId: '' })
-const creating = ref(false)
-async function create() {
-  creating.value = true
-  try {
-    const inv = await $fetch<{ id: string }>('/api/v1/invoices' as string, {
-      method: 'POST', headers: { 'Idempotency-Key': newKey() },
-      body: { clientId: draft.clientId, ...(activeEntities.value.length > 1 ? { legalEntityId: draft.legalEntityId } : {}) },
-    })
-    await navigateTo(`/accounting/invoices/${inv.id}`)
-  }
-  catch (e) { toasts.error(e) }
-  finally { creating.value = false }
-}
+const { clients, entities, activeClients, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create } = await useDocumentList<Item>('invoices', filters)
 </script>
 
 <template>

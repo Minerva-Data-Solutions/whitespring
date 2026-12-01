@@ -542,8 +542,9 @@ Per ordre de risc:
     factura no anul·lada (esborranys inclosos). Esborrar una fita sense factura viva deixa a nul el vincle de les anul·lades.
   - Serveis: `quotes.ts` (CRUD, vista, llista, revisions, càlcul amb `quoteId` a `POST /accounting/calculate`),
     `quote-actions.ts` (PDF, enviar, acceptar, rebutjar) i `quote-billing.ts` (pla i factures). Reutilitzen
-    `documents.ts`, `totals.ts`, `series.ts`, `pdf.ts` (`buildPdfData`, `renderPdf`, `logoFor`…), `send.ts` i el registre
-    `DOCUMENTS` de `share-links.ts`.
+    `documents.ts` (línies, capçalera d'esborrany, parts fiscals, llistes), `totals.ts`, `series.ts` (`seriesOf`,
+    `takeNumber`: la numeració sota bloqueig, compartida amb emetre), `pdf.ts` (`renderDocument`, `documentPdfs`: PDF
+    desat, descàrrega i enllaç signat), `send.ts` (`deliver`) i el registre `DOCUMENTS` de `share-links.ts`.
   - Enviar un esborrany el «congela» en una transacció: línies amb impost (`409 no_lines` / `tax_required`), data d'avui
     si no en té, número de la sèrie `quote` (bloquejada `FOR UPDATE`, com emetre) només el primer cop, PDF de la revisió
     desat. Reenviar un enviat fa servir el mateix PDF. No es demanen dades fiscals (el pressupost no és un document

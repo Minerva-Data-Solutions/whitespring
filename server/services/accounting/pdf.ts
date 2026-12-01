@@ -22,8 +22,8 @@ import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { discard, filePath, storeFile } from '../files'
 import { requireAccounting } from './access'
-import { discountOf, documentView, totalsOf, type ResolvedLine } from './documents'
-import { linesOf, load, resolvedOf } from './invoices'
+import { customerOf, discountOf, documentView, issuerOf, resolvedOf, totalsOf, type ResolvedLine } from './documents'
+import { findInvoice, linesOf } from './invoices'
 
 // ---- the binary
 
@@ -319,116 +319,157 @@ export function buildPdfData(src: PdfSource): PdfData {
 
 const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`)
 
-// ---- invoices
+// ---- documents: rendering, the stored copy and its download
 
 type Invoice = typeof invoices.$inferSelect
-
-/** The live fiscal data of the company or client (a draft's PDF, and quotes, which are never frozen). */
-export const partyFrom = (r: typeof legalEntities.$inferSelect | typeof clientAccounts.$inferSelect): PartySnapshot => ({
-  name: r.name, legalName: r.legalName, taxId: r.taxId, addressLine1: r.addressLine1, addressLine2: r.addressLine2,
-  postalCode: r.postalCode, city: r.city, region: r.region, country: r.country,
-})
+type DocumentRow = Pick<Invoice, 'legalEntityId' | 'clientId' | 'currency' | 'issueDate' | 'secondLocale' | 'bankAccountId' | 'notes' | 'discountKind' | 'discountValue'> & { status: string }
 
 /** The company's logo file for the template (PNG or JPEG), or null. */
-export async function logoFor(db: DbOrTx, entity: { logoFileId: string | null }): Promise<{ path: string, ext: 'png' | 'jpg' } | null> {
+async function logoFor(db: DbOrTx, entity: { logoFileId: string | null }): Promise<{ path: string, ext: 'png' | 'jpg' } | null> {
   if (!entity.logoFileId) return null
   const [f] = await db.select().from(files).where(and(eq(files.id, entity.logoFileId), eq(files.ownerType, 'legal_entity_logo')))
   return f && (f.mimeType === 'image/png' || f.mimeType === 'image/jpeg') ? { path: filePath(f.storageKey), ext: f.mimeType === 'image/png' ? 'png' : 'jpg' } : null
 }
 
 /** The «no tax» reasons the lines use, with the legal text the PDF prints. */
-export async function exemptionsOf(db: DbOrTx, lines: { taxExemptionId: string | null }[]) {
+async function exemptionsOf(db: DbOrTx, lines: { taxExemptionId: string | null }[]) {
   const ids = [...new Set(lines.map(l => l.taxExemptionId).filter((x): x is string => !!x))]
   const rows = ids.length ? await db.select().from(taxExemptions).where(inArray(taxExemptions.id, ids)) : []
   return new Map(rows.map(e => [e.id, { label: e.label, legalText: e.legalText }]))
 }
 
 /** The bank account printed on a document, or null. */
-export async function bankFor(db: DbOrTx, bankAccountId: string | null) {
+async function bankFor(db: DbOrTx, bankAccountId: string | null) {
   const [bank] = bankAccountId ? await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId)) : []
   return bank ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null
 }
 
-/** Render an invoice or credit note as it is now: an issued one from its frozen parties, a draft from the live ones. */
+/**
+ * Render an invoice, credit note or quote as it is now. The parties are the frozen ones when given (an issued invoice),
+ * else the live data of its company and client (drafts, and quotes, which are never frozen).
+ */
+export async function renderDocument(
+  db: DbOrTx, doc: DocumentRow, lines: ResolvedLine[],
+  src: Pick<PdfSource, 'kind' | 'number' | 'dates' | 'rectifies'> & { issuer?: PartySnapshot | null, customer?: PartySnapshot | null },
+) {
+  const [entity] = await db.select().from(legalEntities).where(eq(legalEntities.id, doc.legalEntityId))
+  const [client] = await db.select().from(clientAccounts).where(eq(clientAccounts.id, doc.clientId))
+  const discount = discountOf(doc.discountKind, doc.discountValue)
+  const draft = doc.status === 'draft'
+  const data = buildPdfData({
+    ...src, draft, secondLocale: doc.secondLocale, currency: doc.currency,
+    issuer: src.issuer ?? issuerOf(entity!), customer: src.customer ?? customerOf(client!),
+    entity: { accentColor: entity!.accentColor, footerText: entity!.footerText },
+    discount, view: await documentView(db, lines, totalsOf(lines, discount)),
+    exemptions: await exemptionsOf(db, lines), bank: await bankFor(db, doc.bankAccountId), notes: doc.notes,
+  })
+  // Out of draft: the document date (UTC midnight) as creation date, so the file says when the document is from.
+  const createdAt = !draft && doc.issueDate ? new Date(`${doc.issueDate}T00:00:00Z`) : new Date()
+  return renderPdf(data, await logoFor(db, entity!), createdAt)
+}
+
+export type DocumentPdf = { stored: true, path: string, name: string, type: string, size: number } | { stored: false, bytes: Buffer, name: string }
+
+/**
+ * The PDF of one kind of document. A draft's is rendered on demand (with the watermark) and never stored. Out of draft,
+ * the copy stored in `files` (with its SHA-256) is the one downloaded, attached and opened by signed links: always the
+ * same bytes. A document out of draft without one (it predates PDFs) gets it stored on first use.
+ */
+export function documentPdfs<D extends { id: string, status: string, pdfFileId: string | null }>(kind: {
+  ownerType: 'invoice_pdf' | 'quote_pdf'
+  find: (db: DbOrTx, id: string, lock?: boolean) => Promise<D | undefined>
+  render: (db: DbOrTx, doc: D) => Promise<Buffer>
+  fileName: (doc: D) => string
+  /** Point the document to its stored PDF. */
+  attach: (tx: DbOrTx, id: string, fileId: string) => Promise<unknown>
+}) {
+  const load = async (db: DbOrTx, id: string, lock = false) => (await kind.find(db, id, lock)) ?? notFound()
+
+  /** Render and store the PDF inside the caller's transaction; returns the storage key, for the caller to remove on rollback. */
+  async function store(tx: DbOrTx, actor: Actor, id: string): Promise<string> {
+    const doc = await load(tx, id)
+    const bytes = await kind.render(tx, doc)
+    // Our own output: no antivirus round trip (issuing must not depend on clamd).
+    const stored = await storeFile(bytes, kind.fileName(doc), { scan: false })
+    try {
+      const [f] = await tx.insert(files).values({ ...stored, ownerType: kind.ownerType, ownerId: doc.id, createdBy: actor.userId }).returning({ id: files.id })
+      await kind.attach(tx, doc.id, f!.id)
+    }
+    catch (err) {
+      await discard(stored.storageKey)
+      throw err
+    }
+    return stored.storageKey
+  }
+
+  /** GET …/pdf: a draft rendered now; otherwise the stored copy. */
+  async function get(actor: Actor, id: string): Promise<DocumentPdf> {
+    requireAccounting(actor)
+    const db = getDb()
+    let doc = await load(db, id)
+    if (doc.status === 'draft') return { stored: false, bytes: await kind.render(db, doc), name: kind.fileName(doc) }
+    if (!doc.pdfFileId) {
+      const created: string[] = []
+      try {
+        await db.transaction(async (tx) => {
+          const cur = await load(tx, id, true)
+          if (!cur.pdfFileId) created.push(await store(tx, actor, id))
+        })
+      }
+      catch (err) {
+        await Promise.all(created.map(discard))
+        throw err
+      }
+      doc = await load(db, id)
+    }
+    const f = await storedFile(db, doc.pdfFileId!)
+    if (!f) notFound()
+    return { stored: true, path: filePath(f!.storageKey), name: kind.fileName(doc), type: f!.mimeType, size: f!.sizeBytes }
+  }
+
+  /** The stored PDF a signed link opens; null for a draft or a document without one. */
+  async function shared(db: DbOrTx, id: string) {
+    const doc = await kind.find(db, id)
+    const f = doc && doc.status !== 'draft' && doc.pdfFileId ? await storedFile(db, doc.pdfFileId) : undefined
+    return f ? { path: filePath(f.storageKey), name: kind.fileName(doc!) } : null
+  }
+
+  const storedFile = async (db: DbOrTx, fileId: string) =>
+    (await db.select().from(files).where(and(eq(files.id, fileId), eq(files.ownerType, kind.ownerType))))[0]
+
+  return { load, store, get, shared }
+}
+
+// ---- invoices and credit notes
+
+/** `F-2026-0400.pdf`, or `esborrany-<id>.pdf` for a draft: the download, the attachment and the signed link use it. */
+export const pdfFileName = (inv: Invoice) => (inv.number ? `${inv.number.replace(/[^\w.-]+/g, '_')}.pdf` : `esborrany-${inv.id.slice(0, 8)}.pdf`)
+
+/** An issued invoice prints its frozen parties; a draft, the live ones. */
 async function renderInvoice(db: DbOrTx, inv: Invoice) {
-  const [entity] = await db.select().from(legalEntities).where(eq(legalEntities.id, inv.legalEntityId))
-  const [client] = await db.select().from(clientAccounts).where(eq(clientAccounts.id, inv.clientId))
-  const lines = (await linesOf(db, inv.id)).map(resolvedOf)
-  const discount = discountOf(inv.discountKind, inv.discountValue)
-  const view = await documentView(db, lines, totalsOf(lines, discount))
   let rectifies: PdfSource['rectifies'] = null
   if (inv.rectifiesInvoiceId) {
     const [o] = await db.select({ number: invoices.number, issueDate: invoices.issueDate }).from(invoices).where(eq(invoices.id, inv.rectifiesInvoiceId))
     rectifies = { number: o?.number ?? null, issueDate: o?.issueDate ?? null, reason: inv.rectifyReason ?? '' }
   }
-  const draft = inv.status === 'draft'
-  const data = buildPdfData({
-    kind: inv.kind, draft, number: inv.number, secondLocale: inv.secondLocale, currency: inv.currency,
-    issuer: inv.issuerSnapshot ?? { ...partyFrom(entity!), registryText: entity!.registryText },
-    customer: inv.clientSnapshot ?? { ...partyFrom(client!), legalName: client!.legalName ?? (client!.isBusiness ? null : client!.name) },
-    entity: { accentColor: entity!.accentColor, footerText: entity!.footerText },
+  return renderDocument(db, inv, (await linesOf(db, inv.id)).map(resolvedOf), {
+    kind: inv.kind, number: inv.number, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot, rectifies,
     dates: { issueDate: inv.issueDate, operationDate: inv.operationDate, dueDate: inv.kind === 'invoice' ? inv.dueDate : null },
-    rectifies, discount, view,
-    exemptions: await exemptionsOf(db, lines),
-    bank: await bankFor(db, inv.bankAccountId),
-    notes: inv.notes,
   })
-  const logo = await logoFor(db, entity!)
-  // Issued: the issue date (UTC midnight) as creation date, so the file says when the document is from.
-  const createdAt = !draft && inv.issueDate ? new Date(`${inv.issueDate}T00:00:00Z`) : new Date()
-  return renderPdf(data, logo, createdAt)
 }
 
-/** `F-2026-0400.pdf`, or `esborrany-<id>.pdf` for a draft: the download, the attachment and the signed link use it. */
-export const pdfFileName = (inv: Invoice) => (inv.number ? `${inv.number.replace(/[^\w.-]+/g, '_')}.pdf` : `esborrany-${inv.id.slice(0, 8)}.pdf`)
+export const invoicePdfs = documentPdfs<Invoice>({
+  ownerType: 'invoice_pdf',
+  find: findInvoice,
+  render: renderInvoice,
+  fileName: pdfFileName,
+  attach: (tx, id, fileId) => tx.update(invoices).set({ pdfFileId: fileId }).where(eq(invoices.id, id)),
+})
 
 /**
- * The legal copy of an issued invoice: render it and store it (`files.owner_type = 'invoice_pdf'`, with its SHA-256),
- * pointed to by `invoices.pdf_file_id`. Runs inside the caller's transaction (issuing, or the first download of an
- * invoice issued before PDFs existed); returns the storage key so the caller can remove the bytes if it rolls back.
+ * The legal copy of an issued invoice, stored inside the issuing transaction (or on the first download of an invoice
+ * issued before PDFs existed), pointed to by `invoices.pdf_file_id`.
  */
-export async function storeInvoicePdf(tx: DbOrTx, actor: Actor, invoiceId: string): Promise<string> {
-  const inv = await load(tx, invoiceId)
-  const bytes = await renderInvoice(tx, inv)
-  // Our own output: no antivirus round trip (issuing must not depend on clamd).
-  const stored = await storeFile(bytes, pdfFileName(inv), { scan: false })
-  try {
-    const [f] = await tx.insert(files).values({ ...stored, ownerType: 'invoice_pdf', ownerId: inv.id, createdBy: actor.userId }).returning({ id: files.id })
-    await tx.update(invoices).set({ pdfFileId: f!.id }).where(eq(invoices.id, inv.id))
-  }
-  catch (err) {
-    await discard(stored.storageKey)
-    throw err
-  }
-  return stored.storageKey
-}
-
-export type InvoicePdf = { stored: true, path: string, name: string, type: string, size: number } | { stored: false, bytes: Buffer, name: string }
-
-/**
- * GET /invoices/{id}/pdf. Issued or cancelled: the stored file, always the same bytes (an invoice issued before PDFs
- * existed gets it generated and stored on its first download). Draft: generated now, with the watermark, not stored.
- */
-export async function invoicePdf(actor: Actor, invoiceId: string): Promise<InvoicePdf> {
-  requireAccounting(actor)
-  const db = getDb()
-  let inv = await load(db, invoiceId)
-  if (inv.status === 'draft') return { stored: false, bytes: await renderInvoice(db, inv), name: pdfFileName(inv) }
-  if (!inv.pdfFileId) {
-    const created: string[] = []
-    try {
-      await db.transaction(async (tx) => {
-        const cur = await load(tx, invoiceId, true)
-        if (!cur.pdfFileId) created.push(await storeInvoicePdf(tx, actor, invoiceId))
-      })
-    }
-    catch (err) {
-      await Promise.all(created.map(discard))
-      throw err
-    }
-    inv = await load(db, invoiceId)
-  }
-  const [f] = await db.select().from(files).where(and(eq(files.id, inv.pdfFileId!), eq(files.ownerType, 'invoice_pdf')))
-  if (!f) notFound()
-  return { stored: true, path: filePath(f!.storageKey), name: pdfFileName(inv), type: f!.mimeType, size: f!.sizeBytes }
-}
+export const storeInvoicePdf = invoicePdfs.store
+/** GET /invoices/{id}/pdf. Issued or cancelled: the stored legal copy. Draft: generated now, with the watermark. */
+export const invoicePdf = invoicePdfs.get

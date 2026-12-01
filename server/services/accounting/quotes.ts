@@ -17,16 +17,13 @@ import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
-import { civilDate } from '../projects'
-import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import {
-  calculateDocument, CalculateInput, checkBankAccount, Currency, defaultBankAccount, DiscountInput, discountOf, DocumentLineInput, documentView, loadClient,
-  pickEntity, resolveLines, storedTotals, today, totalsOf, type DocumentContext, type ResolvedLine,
+  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, loadClient, newDraft,
+  pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type ResolvedLine,
 } from './documents'
-import { decodeCursor, encodeCursor, resolvedOf } from './invoices'
 import { divRound, scaled, type Totals } from './totals'
 
 export const QUOTE_FILTERS = [...QUOTE_STATUSES, 'expired'] as const
@@ -75,18 +72,15 @@ export async function quoteLinesOf(db: DbOrTx, quoteId: string) {
 /** Replace the stored lines with `lines` (positions 0…n−1; saved lines keep their id) and their computed amounts. */
 export async function writeQuoteLines(tx: DbOrTx, quoteId: string, lines: ResolvedLine[], t: Totals) {
   await tx.delete(quoteLines).where(eq(quoteLines.quoteId, quoteId))
-  if (!lines.length) return
-  await tx.insert(quoteLines).values(lines.map((l, i) => {
-    const { id: lineId, ...rest } = l
-    return { ...(lineId ? { id: lineId } : {}), ...rest, quoteId, position: i, base: fromCents(t.lines[i]!.base), tax: t.lines[i]!.tax === null ? null : fromCents(t.lines[i]!.tax!) }
-  }))
+  if (lines.length) await tx.insert(quoteLines).values(lineRows(lines, t).map(r => ({ ...r, quoteId })))
 }
 
-export async function loadQuote(db: DbOrTx, quoteId: string, lock = false) {
+/** The quote row (`lock`: held `FOR UPDATE`), or undefined; `loadQuote` answers 404 instead. */
+export async function findQuote(db: DbOrTx, quoteId: string, lock = false): Promise<Quote | undefined> {
   const q = db.select().from(quotes).where(eq(quotes.id, quoteId))
-  const [row] = lock ? await q.for('update') : await q
-  return row ?? notFound()
+  return (lock ? await q.for('update') : await q)[0]
 }
+export const loadQuote = async (db: DbOrTx, quoteId: string, lock = false) => (await findQuote(db, quoteId, lock)) ?? notFound()
 
 export const quoteTotals = async (db: DbOrTx, q: Quote) => {
   const lines = (await quoteLinesOf(db, q.id)).map(resolvedOf)
@@ -225,23 +219,14 @@ export async function createQuote(actor: Actor, input: z.output<typeof QuoteInpu
     const entity = await pickEntity(tx, input.legalEntityId)
     const client = await loadClient(tx, input.clientId)
     await checkLinks(tx, client.id, input.plannedProjectId ?? null, input.projectId ?? null)
-    const currency = input.currency ?? entity.currency
     const issueDate = input.issueDate ?? null
     const validUntil = input.validUntil ?? null
     checkValidity(issueDate, validUntil)
-    const ctx: DocumentContext = { entity, client, currency, date: issueDate ?? await today(tx) }
-    const lines = await resolveLines(tx, ctx, input.lines, null)
-    const discount = input.discount ?? null
-    const t = totalsOf(lines, discount)
+    const { lines, totals, columns } = await newDraft(tx, entity, client, input, issueDate)
     const [row] = await tx.insert(quotes).values({
-      legalEntityId: entity.id, clientId: client.id, plannedProjectId: input.plannedProjectId ?? null, projectId: input.projectId ?? null,
-      currency, issueDate, validUntil, discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
-      notes: input.notes !== undefined ? input.notes ?? null : entity.defaultNotes,
-      secondLocale: input.secondLocale ?? null,
-      bankAccountId: input.bankAccountId !== undefined ? await checkBankAccount(tx, entity.id, input.bankAccountId) : await defaultBankAccount(tx, entity.id),
-      ...storedTotals(t), createdBy: actor.userId,
+      ...columns, plannedProjectId: input.plannedProjectId ?? null, projectId: input.projectId ?? null, issueDate, validUntil, createdBy: actor.userId,
     }).returning()
-    await writeQuoteLines(tx, row!.id, lines, t)
+    await writeQuoteLines(tx, row!.id, lines, totals)
     await audit(tx, actor, 'quote.create', 'quote', row!.id, { legalEntityId: entity.id, clientId: client.id, plannedProjectId: row!.plannedProjectId })
     return quoteView(tx, row!)
   })
@@ -288,25 +273,12 @@ export async function updateQuote(actor: Actor, quoteId: string, patch: z.output
     const issueDate = set.issueDate === undefined ? cur.issueDate : set.issueDate
     const validUntil = set.validUntil === undefined ? cur.validUntil : set.validUntil
     checkValidity(issueDate, validUntil)
-    const currency = set.currency ?? cur.currency
-    const stored = await quoteLinesOf(tx, quoteId)
-    let lines = stored.map(resolvedOf)
-    if (lineInput) {
-      const ctx: DocumentContext = { entity: entity!, client, currency, date: issueDate ?? await today(tx) }
-      lines = await resolveLines(tx, ctx, lineInput, new Map(stored.map(l => [l.id, resolvedOf(l)])))
-    }
-    const discount = set.discount === undefined ? discountOf(cur.discountKind, cur.discountValue) : set.discount
-    const t = totalsOf(lines, discount)
-    const bankAccountId = set.bankAccountId === undefined || set.bankAccountId === cur.bankAccountId ? cur.bankAccountId : await checkBankAccount(tx, cur.legalEntityId, set.bankAccountId)
+    const { lines, totals, columns } = await patchDraft(tx, cur, entity!, client, await quoteLinesOf(tx, quoteId), set, lineInput, issueDate)
     const [row] = await tx.update(quotes).set({
       status: cur.status, revision: cur.revision, sentAt: cur.sentAt, sentTo: cur.sentTo, sentVia: cur.sentVia, pdfFileId: cur.pdfFileId,
-      clientId: client.id, plannedProjectId, projectId, currency, issueDate, validUntil, bankAccountId,
-      discountKind: discount?.kind ?? null, discountValue: discount?.value ?? null,
-      ...(set.notes !== undefined ? { notes: set.notes ?? null } : {}),
-      ...(set.secondLocale !== undefined ? { secondLocale: set.secondLocale } : {}),
-      ...storedTotals(t), version: version + 1, updatedAt: new Date(),
+      ...columns, plannedProjectId, projectId, issueDate, validUntil, version: version + 1, updatedAt: new Date(),
     }).where(eq(quotes.id, quoteId)).returning()
-    await writeQuoteLines(tx, quoteId, lines, t)
+    await writeQuoteLines(tx, quoteId, lines, totals)
     return quoteView(tx, row!)
   })
 }
@@ -328,11 +300,7 @@ export async function calculateQuote(actor: Actor, input: z.output<typeof Calcul
   requireAccounting(actor)
   const db = getDb()
   const q = await loadQuote(db, input.quoteId)
-  const lines = (await quoteLinesOf(db, q.id)).map(resolvedOf)
-  return calculateDocument(actor, input, {
-    legalEntityId: q.legalEntityId, clientId: q.clientId, currency: q.currency, issueDate: q.issueDate, operationDate: null,
-    discount: discountOf(q.discountKind, q.discountValue), lines: new Map(lines.map(l => [l.id!, l])),
-  })
+  return calculateDocument(actor, input, savedDocument(q, (await quoteLinesOf(db, q.id)).map(resolvedOf)))
 }
 
 /** GET /quotes/{id}/revisions: the earlier revisions, newest first, as they were sent. Read only. */
@@ -360,7 +328,7 @@ export async function listQuotes(actor: Actor, f: Partial<z.output<typeof QuoteL
   requireAccounting(actor)
   const db = getDb()
   const limit = f.limit ?? 50
-  const day = civilDate((await getSettings(db)).timezone)
+  const day = await today(db)
   const expired = sql`(${quotes.status} = 'sent' and ${quotes.validUntil} < ${day}::date)`
   const q = f.q?.trim().replace(/[\\%_]/g, m => `\\${m}`)
   const statuses = (f.status ?? []).filter((s): s is typeof QUOTE_STATUSES[number] => s !== 'expired')
@@ -374,18 +342,14 @@ export async function listQuotes(actor: Actor, f: Partial<z.output<typeof QuoteL
       sql`exists (select 1 from ${quoteLines} where ${quoteLines.quoteId} = ${quotes.id} and ${quoteLines.description} ilike ${`%${q}%`})`,
     ) : undefined,
   ]
-  if (f.cursor) {
-    const [at, rowId] = decodeCursor(f.cursor)
-    where.push(sql`(${quotes.createdAt}, ${quotes.id}) < (${at}::timestamptz, ${rowId}::uuid)`)
-  }
+  if (f.cursor) where.push(afterCursor(quotes.createdAt, quotes.id, f.cursor))
   const rows = await db.select({
     quote: quotes, entityName: legalEntities.name, clientName: clientAccounts.name, plannedName: plannedProjects.name, at: sql<string>`${quotes.createdAt}::text`,
   }).from(quotes)
     .innerJoin(legalEntities, eq(legalEntities.id, quotes.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, quotes.clientId))
     .leftJoin(plannedProjects, eq(plannedProjects.id, quotes.plannedProjectId))
     .where(and(...where)).orderBy(desc(quotes.createdAt), desc(quotes.id)).limit(limit + 1)
-  const page = rows.slice(0, limit)
-  const last = rows.length > limit ? page[page.length - 1] : undefined
+  const { page, nextCursor } = pageOf(rows, limit, r => [r.at, r.quote.id])
   return {
     items: page.map(({ quote: r, ...x }) => ({
       id: r.id, status: r.status, expired: isExpired(r, day), number: r.number, revision: r.revision,
@@ -394,6 +358,6 @@ export async function listQuotes(actor: Actor, f: Partial<z.output<typeof QuoteL
       currency: r.currency, issueDate: r.issueDate, validUntil: r.validUntil, netTotal: r.netTotal, taxTotal: r.taxTotal, total: r.total, complete: r.total !== null,
       sentAt: r.sentAt, decidedAt: r.decidedAt, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
-    nextCursor: last ? encodeCursor(last.at, last.quote.id) : null,
+    nextCursor,
   }
 }

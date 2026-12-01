@@ -13,7 +13,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | OR-8 pressupostos i fites | `tests/quotes.test.ts` | en verd |
 | OR-7 enviar i enllaços | `tests/invoice-send.test.ts` | en verd |
 | OR-6 cobraments i venciment | `tests/invoice-payments.test.ts` | en verd |
-| OR-5 PDF | `tests/invoice-pdf.test.ts` amb el binari fals (`tests/fixtures/fake-typst.mjs`) i, amb `TYPST_REAL_BIN`, el Typst real. **Pendent:** construir la imatge i comprovar-hi el binari (UNVERIFIED a l'OR-5) | en verd |
+| OR-5 PDF | `tests/invoice-pdf.test.ts` amb el binari fals (`tests/fixtures/fake-typst.mjs`) i, amb `TYPST_REAL_BIN`, el Typst real. Imatge de producció construïda (`docker build .`, arm64, 2026-12-01): `typst 0.15.1` a `/usr/local/bin`, plantilla i lletra a `/app/pdf`, `TYPST_BIN` i `PDF_ASSETS_DIR` posats, i un PDF amb accents generat dins el contenidor. La variant amd64 (mateix pas, un altre sha256) no s'ha construït | en verd |
 | OR-4 emetre i rectificar | `tests/invoice-issue.test.ts` | en verd |
 | OR-3 esborrany i càlcul | `tests/accounting-totals.test.ts`, `tests/invoices.test.ts` | en verd |
 | OR-2 impostos, sèries i catàleg | `tests/accounting-config.test.ts` | en verd |

@@ -30,29 +30,8 @@ function replaced(q: QuoteDocument) {
   quote.value = q
 }
 
-const saving = ref(false)
 const editing = ref(false)
-async function save(body: Record<string, unknown>) {
-  if (!quote.value) return
-  saving.value = true
-  try {
-    replaced(await $fetch<QuoteDocument>(`/api/v1/quotes/${id.value}` as string, { method: 'PATCH', body: { ...body, version: quote.value.version } }))
-    toasts.success(t('common.saved'))
-  }
-  catch (e) { toasts.error(e) }
-  finally { saving.value = false }
-}
-
-async function remove() {
-  if (!quote.value) return
-  if (!await confirm({ title: t('accounting.quotes.deleteTitle'), text: t('accounting.quotes.deleteText'), confirmLabel: t('accounting.quotes.delete'), danger: true })) return
-  try {
-    await $fetch(`/api/v1/quotes/${id.value}` as string, { method: 'DELETE', query: { version: quote.value.version } })
-    toasts.success(t('accounting.quotes.deleted'))
-    await navigateTo('/accounting')
-  }
-  catch (e) { toasts.error(e) }
-}
+const { saving, save, remove } = useDraftActions('quotes', quote)
 
 // ---- «Revisa»: the sent revision is kept and the quote comes back as a draft (same number)
 async function revise() {
@@ -66,46 +45,15 @@ async function revise() {
   catch (e) { toasts.error(e) }
 }
 
-// ---- PDF (fetched with the session; shown or saved from a blob)
-const pdfBusy = ref(false)
-async function pdf() {
-  const draft = quote.value?.status === 'draft'
-  const win = draft ? window.open('', '_blank') : null
-  pdfBusy.value = true
-  try {
-    const res = await fetch(`/api/v1/quotes/${id.value}/pdf`, { credentials: 'same-origin' })
-    if (!res.ok) throw { statusCode: res.status, data: await res.json().catch(() => ({})) }
-    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'document.pdf'
-    const url = URL.createObjectURL(new Blob([await res.blob()], { type: 'application/pdf' }))
-    if (win) win.location.href = url
-    else {
-      if (draft) toasts.warning(t('accounting.pdf.popupBlocked'))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = name
-      a.click()
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  }
-  catch (e) {
-    win?.close()
-    toasts.error(e)
-  }
-  finally { pdfBusy.value = false }
-}
+// ---- PDF: a draft's preview opens in a tab; a sent one's stored copy is saved
+const { pdfBusy, pdf } = useDocumentPdf(() => `/api/v1/quotes/${id.value}/pdf`)
 
 // ---- sending: the dialog asks the server for the default mail (with the number a draft will take)
 const sendDialog = ref<{ open: () => Promise<void> }>()
 async function sent(doc: unknown) {
   replaced(doc as QuoteDocument)
 }
-const sentLine = computed(() => {
-  const q = quote.value
-  if (!q?.sentAt) return t('accounting.quotes.notSent')
-  const to = (q.sentTo ?? []).join(', ')
-  if (q.sentVia === 'email') return t('accounting.quotes.sentEmail', { when: when(q.sentAt), to })
-  return to ? t('accounting.quotes.sentManualTo', { when: when(q.sentAt), to }) : t('accounting.quotes.sentManual', { when: when(q.sentAt) })
-})
+const sentLine = useSentLine(() => quote.value, 'accounting.quotes')
 
 // ---- the client's answer
 const finance = computed(() => !!me.value?.canViewFinance)
@@ -141,7 +89,7 @@ async function submitDecide() {
       {{ quote.client.name }} · {{ quote.legalEntity.name }}
       <template #actions>
         <QuoteStatusBadge :status="quote.status" :expired="quote.expired" />
-        <button type="button" class="btn btn-sm" :disabled="!pdfReady || pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf">
+        <button type="button" class="btn btn-sm" :disabled="!pdfReady || pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf(quote.status === 'draft' ? 'preview' : 'download')">
           <AppIcon :name="quote.status === 'draft' ? 'invoice' : 'download'" :size="16" />{{ quote.status === 'draft' ? t('accounting.pdf.preview') : t('accounting.pdf.download') }}
         </button>
         <template v-if="quote.status === 'draft'">

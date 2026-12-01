@@ -1,13 +1,14 @@
 // Numbering series (accounting-invoicing OR-2, accounting 07): one per issuing company and document kind, with a pattern
-// and a counter. Issuing (OR-4) locks the series row, takes `upcomingNumber`, stores the document and moves the counter
-// on in the same transaction; here live the pattern rules and the configuration.
-import { eq } from 'drizzle-orm'
+// and a counter. Issuing an invoice (OR-4) and sending a quote for the first time (OR-8) lock the series row
+// (`seriesOf`), store the document and move the counter on (`takeNumber`) in the same transaction, so numbers are
+// consecutive and never lost; here live the pattern rules, the numbering and the configuration.
+import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
 import { legalEntities, numberSeries, SERIES_KINDS, type SeriesKind } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
-import { fail, notFound } from '../errors'
+import { fail, notFound, pgCode } from '../errors'
 import { civilDate } from '../projects'
 import { getSettings } from '../settings'
 import { requireAccounting, requireAccountingAdmin } from './access'
@@ -46,6 +47,32 @@ export function upcomingNumber(s: SeriesState, year: number) {
   return { n, number: formatNumber(s.pattern, n, year) }
 }
 
+// ---- numbering a document
+
+type Row = typeof numberSeries.$inferSelect
+const yearOf = (day: string) => Number(day.slice(0, 4))
+
+/** The company's series for `kind` (409 series_missing). `lock` holds the row `FOR UPDATE` until the transaction ends. */
+export async function seriesOf(db: DbOrTx, legalEntityId: string, kind: SeriesKind, lock = false) {
+  const q = db.select().from(numberSeries).where(and(eq(numberSeries.legalEntityId, legalEntityId), eq(numberSeries.kind, kind)))
+  const [series] = lock ? await q.for('update') : await q
+  return series ?? fail(409, 'series_missing')
+}
+
+/** The number a document dated `day` would get now (someone else can still take it first). */
+export const numberOn = (s: SeriesState, day: string) => upcomingNumber(s, yearOf(day)).number
+
+/** Take the number for a document dated `day`: the counter moves on inside the transaction that holds the row. */
+export async function takeNumber(tx: DbOrTx, s: Row, day: string) {
+  const year = yearOf(day)
+  const { n, number } = upcomingNumber(s, year)
+  await tx.update(numberSeries).set({ nextNumber: n + 1, issuedCount: sql`${numberSeries.issuedCount} + 1`, lastYear: year, updatedAt: new Date() }).where(eq(numberSeries.id, s.id))
+  return number
+}
+
+/** For the write that stores a numbered document: a unique violation means the number was taken (409 number_taken). */
+export const numberTaken = (number: string) => (err: unknown) => (pgCode(err) === '23505' ? fail(409, 'number_taken', { number }) : Promise.reject(err))
+
 // ---- configuration (admin person with the accounting flag changes; whoever has the flag reads)
 
 export const SeriesPattern = z.string().trim().refine(validPattern, { message: 'invalid pattern' })
@@ -58,8 +85,6 @@ export const SeriesUpdate = z.object({
   preview: z.boolean().optional().meta({ description: 'Return the series as it would be, with its next number, and write nothing' }),
   version: z.number().int().positive(),
 })
-
-type Row = typeof numberSeries.$inferSelect
 
 /** The year documents are issued in now: the installation's time zone, not UTC. */
 async function currentYear(db: DbOrTx) {

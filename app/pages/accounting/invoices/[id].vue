@@ -32,29 +32,8 @@ const title = computed(() => {
 })
 useHead({ title: () => invoice.value?.number ?? (invoice.value ? t('accounting.invoices.draftOf', { client: invoice.value.client.name }) : t('accounting.tabs.invoices')) })
 
-const saving = ref(false)
 const editing = ref(false)
-async function save(body: Record<string, unknown>) {
-  if (!invoice.value) return
-  saving.value = true
-  try {
-    invoice.value = await $fetch<InvoiceDocument>(`/api/v1/invoices/${id.value}` as string, { method: 'PATCH', body: { ...body, version: invoice.value.version } })
-    toasts.success(t('common.saved'))
-  }
-  catch (e) { toasts.error(e) }
-  finally { saving.value = false }
-}
-
-async function remove() {
-  if (!invoice.value) return
-  if (!await confirm({ title: t('accounting.invoices.deleteTitle'), text: t('accounting.invoices.deleteText'), confirmLabel: t('accounting.invoices.delete'), danger: true })) return
-  try {
-    await $fetch(`/api/v1/invoices/${id.value}` as string, { method: 'DELETE', query: { version: invoice.value.version } })
-    toasts.success(t('accounting.invoices.deleted'))
-    await navigateTo('/accounting')
-  }
-  catch (e) { toasts.error(e) }
-}
+const { saving, save, remove } = useDraftActions('invoices', invoice)
 
 // ---- issuing: the server previews the number and checks everything first; nothing is computed here
 const missing = ref<string[]>([])
@@ -90,39 +69,7 @@ async function issue() {
   finally { issuing.value = false }
 }
 
-// ---- PDF: fetched with the session, then shown or saved from a blob (the response itself is a sandboxed attachment)
-const pdfBusy = ref<'preview' | 'download' | null>(null)
-async function fetchPdf() {
-  const res = await fetch(`/api/v1/invoices/${id.value}/pdf`, { credentials: 'same-origin' })
-  if (!res.ok) throw { statusCode: res.status, data: await res.json().catch(() => ({})) }
-  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'document.pdf'
-  return { url: URL.createObjectURL(new Blob([await res.blob()], { type: 'application/pdf' })), name }
-}
-function saveAs(url: string, name: string) {
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-}
-async function pdf(mode: 'preview' | 'download') {
-  // Opened before the request so the browser still counts it as the person's click (no pop-up blocker).
-  const win = mode === 'preview' ? window.open('', '_blank') : null
-  pdfBusy.value = mode
-  try {
-    const { url, name } = await fetchPdf()
-    if (win) win.location.href = url
-    else {
-      if (mode === 'preview') toasts.warning(t('accounting.pdf.popupBlocked'))
-      saveAs(url, name)
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  }
-  catch (e) {
-    win?.close()
-    toasts.error(e)
-  }
-  finally { pdfBusy.value = null }
-}
+const { pdfBusy, pdf } = useDocumentPdf(() => `/api/v1/invoices/${id.value}/pdf`)
 
 // ---- «Rectifica»: a credit-note draft, for the total (cancels the invoice when issued) or for a difference
 const rectifyDialog = ref<HTMLDialogElement>()
@@ -169,13 +116,7 @@ const sendDialog = ref<{ open: () => Promise<void> }>()
 function sent(doc: unknown) {
   invoice.value = doc as InvoiceDocument
 }
-const sentLine = computed(() => {
-  const inv = invoice.value
-  if (!inv?.sentAt) return t('accounting.send.notSent')
-  const to = (inv.sentTo ?? []).join(', ')
-  if (inv.sentVia === 'email') return t('accounting.send.sentEmail', { when: when(inv.sentAt), to })
-  return to ? t('accounting.send.sentManualTo', { when: when(inv.sentAt), to }) : t('accounting.send.sentManual', { when: when(inv.sentAt) })
-})
+const sentLine = useSentLine(() => invoice.value, 'accounting.send')
 
 const address = (p: PartySnapshot) => [p.addressLine1, p.addressLine2, [p.postalCode, p.city].filter(Boolean).join(' '), p.region, p.country].filter(Boolean).join(', ')
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
