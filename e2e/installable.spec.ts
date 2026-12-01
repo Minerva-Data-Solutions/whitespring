@@ -107,6 +107,70 @@ test('the installed app does not offer to install itself', async ({ page }) => {
   expect(await hiddenWhenInstalled(page.getByRole('link', { name: /El meu compte/ }))).toBe(false)
 })
 
+test('the administration gives the app its own icon and short name, and can go back to the Whitespring mark', async ({ page, playwright, baseURL }) => {
+  const anonymous = await playwright.request.newContext({ baseURL })
+  const manifest = async () => await (await anonymous.get('/manifest.webmanifest')).json() as { name: string, short_name: string, icons: { src: string }[] }
+  const favicon = page.locator('link[rel="icon"]')
+  const card = page.getByRole('region', { name: 'Icona de l\'app' })
+  await page.goto('/settings?tab=general')
+  await ready(page)
+  // Start from the Whitespring mark whatever an earlier run left.
+  await page.evaluate(() => fetch('/api/v1/settings/app-icon', { method: 'DELETE' }))
+  await page.reload()
+  await ready(page)
+  await expect(card.getByText('Ara es fa servir la marca de Whitespring.')).toBeVisible()
+  await expect(favicon).toHaveAttribute('href', '/icons/icon-192.png')
+
+  // The short name goes under the icon.
+  const short = page.getByLabel('Nom curt de l\'app')
+  await short.fill('Nord')
+  await short.press('Enter')
+  await expect(page.getByText('Desat', { exact: true }).first()).toBeVisible()
+  expect((await manifest()).short_name).toBe('Nord')
+
+  // What is not a square image of 512 px or more is refused, in words, before anything is sent.
+  const picker = card.getByLabel('Imatge quadrada')
+  await picker.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') })
+  await expect(card.getByRole('alert')).toHaveText('Aquest fitxer no és una imatge PNG, JPEG o WebP.')
+  await picker.setInputFiles('public/icons/icon-192.png')
+  await expect(card.getByRole('alert')).toHaveText(/massa petita/)
+  await expect(card.getByRole('button', { name: 'Desa la icona' })).toHaveCount(0)
+
+  // A square image: preview, then save with the keyboard.
+  await picker.setInputFiles('public/icons/maskable-512.png')
+  await expect(card.getByText('Vista prèvia: encara no s\'ha desat.')).toBeVisible()
+  await expect(card.getByRole('img')).toHaveCount(2)
+  await card.getByRole('button', { name: 'Desa la icona' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Icona desada')).toBeVisible()
+  await expect(card.getByText('Ara es fa servir la icona que vau pujar.')).toBeVisible()
+  await expect(favicon).toHaveAttribute('href', /^\/app-icon\/[0-9a-f]{16}-192\.png$/)
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /^\/app-icon\/[0-9a-f]{16}-180\.png$/)
+  const own = (await manifest()).icons.map(i => i.src)
+  expect(own).toEqual([expect.stringMatching(/^\/app-icon\/[0-9a-f]{16}-192\.png$/), expect.stringMatching(/-512\.png$/), expect.stringMatching(/-maskable\.png$/)])
+  for (const src of own) {
+    const file = await anonymous.get(src) // no session: the operating system asks like this
+    expect(file.status(), src).toBe(200)
+    expect(file.headers()['content-type'], src).toBe('image/png')
+    expect(file.headers()['cache-control'], src).toContain('immutable')
+  }
+
+  // Back to the Whitespring mark; an address already handed out still answers with an icon.
+  await card.getByRole('button', { name: 'Treu la icona' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Treu la icona' }).click()
+  await expect(page.getByText('Icona treta')).toBeVisible()
+  await expect(favicon).toHaveAttribute('href', '/icons/icon-192.png')
+  expect((await manifest()).icons[0]!.src).toBe('/icons/icon-192.png')
+  const old = await anonymous.get(own[0]!)
+  expect(old.status()).toBe(200)
+  expect(old.url()).toContain('/icons/icon-192.png')
+
+  await short.fill('')
+  await short.press('Enter')
+  await expect.poll(async () => { const m = await manifest(); return m.short_name === m.name }).toBe(true)
+  await anonymous.dispose()
+})
+
 test.describe('portal', () => {
   test.use({ storageState: 'e2e/.state/client.json' })
 

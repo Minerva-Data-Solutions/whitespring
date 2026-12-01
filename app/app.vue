@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const settings = useSettings()
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 const brand = computed(() => settings.value?.brandName ?? pub.value?.brandName ?? 'Whitespring')
 const color = computed(() => settings.value?.primaryColor ?? pub.value?.primaryColor ?? '#4d5575')
 useHead({
@@ -18,7 +18,7 @@ useHead({
     // No `key` here: the head manager tells the two apart by `media`, and a key would duplicate them on hydration.
     { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#fbf8f2' },
     { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#24211e' },
-    { name: 'apple-mobile-web-app-title', content: pub.value?.appShortName ?? brand.value },
+    { name: 'apple-mobile-web-app-title', content: settings.value ? settings.value.appShortName || brand.value : pub.value?.appShortName ?? brand.value },
   ],
 })
 </script>

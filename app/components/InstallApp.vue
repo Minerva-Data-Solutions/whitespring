@@ -7,7 +7,7 @@ import type { InstallHow } from '~/composables/useInstall'
 const { t } = useI18n()
 const { how, install, installed } = useInstall()
 const toasts = useToasts()
-const { data: pub } = useFetch('/api/v1/settings/public')
+const { data: pub } = usePublicSettings()
 const brand = computed(() => pub.value?.brandName ?? 'Whitespring')
 const dialog = ref<HTMLDialogElement>()
 // Decided when the dialog opens, in the browser (it reads the device).
