@@ -38,8 +38,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següent petició del propietari, sense pathfinder encara: salut dels projectes
-([product/backlog.md](../product/backlog.md)).
+En curs: **v0.24.0**, assistent en modal i barra ràpida, i revisió de Projectes i Avui
+([changelog](../product/v0.24.0/changelog.md)). Després: app instal·lable (v0.25.0) i salut dels projectes
+(v0.26.0).
 
 ## Pendent del propietari
 

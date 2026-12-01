@@ -42,10 +42,11 @@ function onVisible() {
       <span v-if="timer.state.value?.longRunning" class="badge badge-warning badge-sm gap-1" :title="t('timer.longRunning')"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
       <button class="btn btn-sm gap-1.5 shrink-0" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>
     </div>
-    <div v-else class="flex items-center gap-3 min-w-0 text-sm">
-      <span class="font-bold truncate min-w-12">{{ t('timer.idle') }}</span>
-      <button v-if="last?.projectId" class="btn btn-sm gap-1.5 truncate max-w-[60vw]" @click="timer.start(last.taskId)">
-        <AppIcon name="play" :size="14" /><span class="truncate">{{ t('timer.resume') }}: {{ last.taskTitle }}</span>
+    <!-- Idle: on a phone the resume button takes the room left (never a cut «No timer…»); the state is still read out. -->
+    <div v-else class="flex items-center gap-3 min-w-0 flex-1 text-sm">
+      <span class="font-bold whitespace-nowrap" :class="{ 'max-sm:sr-only': last?.projectId }">{{ t('timer.idle') }}</span>
+      <button v-if="last?.projectId" class="btn btn-sm gap-1.5 min-w-0 max-w-full justify-start" :aria-label="`${t('timer.resume')}: ${last.taskTitle}`" @click="timer.start(last.taskId)">
+        <AppIcon name="play" :size="14" class="shrink-0" /><span class="shrink-0">{{ t('timer.resume') }}:</span><span class="truncate">{{ last.taskTitle }}</span>
       </button>
     </div>
   </div>

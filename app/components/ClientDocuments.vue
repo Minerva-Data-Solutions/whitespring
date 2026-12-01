@@ -5,19 +5,35 @@ const props = defineProps<{ projectId: string, tasks: { id: string, title: strin
 const { t } = useI18n()
 const toasts = useToasts()
 const showArchived = ref(false)
-const { data: docs, refresh } = await useFetch<Doc[]>(() => `/api/v1/projects/${props.projectId}/client-documents`, { query: computed(() => ({ archived: showArchived.value ? 'true' : undefined })), default: () => [] })
+const { data: docs, refresh, error } = await useFetch<Doc[]>(() => `/api/v1/projects/${props.projectId}/client-documents`, { query: computed(() => ({ archived: showArchived.value ? 'true' : undefined })), default: () => [] })
 const { day } = useFormat()
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 const linkPick = reactive<Record<string, string>>({})
+const linkFailed = reactive<Record<string, boolean>>({})
 watch(docs, list => { for (const d of list) linkPick[d.id] ??= '' }, { immediate: true })
+/** `true` when the server accepted it; either way the list is reloaded (a refusal shows what really is). */
 async function act(fn: () => Promise<unknown>) {
-  try { await fn() }
+  let ok = false
+  try { await fn(); ok = true }
   catch (e) { toasts.error(e) }
   await refresh()
+  return ok
 }
 const review = (d: Doc) => act(() => $fetch<unknown>(`/api/v1/client-documents/${d.id}/review` as string, { method: 'POST' }))
 const archive = (d: Doc) => act(() => $fetch<unknown>(`/api/v1/client-documents/${d.id}/archive` as string, { method: 'POST', body: { archived: !d.archivedAt } }))
-const link = (d: Doc) => linkPick[d.id] && act(async () => { await $fetch<unknown>(`/api/v1/client-documents/${d.id}/tasks/${linkPick[d.id]}` as string, { method: 'PUT' }); linkPick[d.id] = '' })
+async function link(d: Doc) {
+  if (!linkPick[d.id]) return
+  // Only a link the server made closes the picker; a refused one leaves it open with the choice and a «retry».
+  const ok = await act(async () => { await $fetch<unknown>(`/api/v1/client-documents/${d.id}/tasks/${linkPick[d.id]}` as string, { method: 'PUT' }); linkPick[d.id] = '' })
+  linkFailed[d.id] = !ok
+  if (ok) closeLink(d)
+}
+// The scan explanation is a real control (keyboard, touch), not a hover title; the task link opens on demand.
+const help = ref<string | null>(null)
+const linking = ref<string | null>(null)
+function openLink(d: Doc) { linking.value = d.id; nextTick(() => document.getElementById(`link-${d.id}`)?.focus()) }
+/** The select goes away: the focus goes back to the button that opened it, never to the page. */
+function closeLink(d: Doc) { linking.value = null; linkFailed[d.id] = false; nextTick(() => document.getElementById(`link-btn-${d.id}`)?.focus()) }
 const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/client-documents/${d.id}/tasks/${taskId}` as string, { method: 'DELETE' }))
 </script>
 
@@ -28,28 +44,41 @@ const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/cl
         <h2 id="h-cdocs" class="card-title mr-auto">{{ t('clientDocs.title') }}</h2>
         <label class="label cursor-pointer gap-2 text-sm"><input v-model="showArchived" type="checkbox" class="checkbox checkbox-sm">{{ t('clientDocs.showArchived') }}</label>
       </div>
-      <p class="text-meta muted">{{ t('clientDocs.help') }}</p>
-      <p v-if="!docs.length" class="text-sm muted">{{ t('clientDocs.empty') }}</p>
+      <details class="text-sm">
+        <summary class="disclosure">{{ t('projectView.aboutDocs') }}</summary>
+        <p class="muted mt-1">{{ t('clientDocs.help') }}</p>
+      </details>
+      <LoadError v-if="error" compact @retry="refresh()" />
+      <p v-else-if="!docs.length" class="text-sm muted">{{ t('clientDocs.empty') }}</p>
       <ul v-else class="flex flex-col rows">
-        <li v-for="d in docs" :key="d.id" class="flex flex-col gap-1 text-sm" :class="{ 'opacity-70': d.archivedAt }">
+        <li v-for="d in docs" :key="d.id" class="flex flex-col gap-1.5 text-sm" :class="{ 'opacity-70': d.archivedAt }">
           <div class="flex flex-wrap items-center gap-2">
-            <a :href="`/api/v1/files/${d.fileId}`" class="link font-medium mr-auto">{{ d.name }}</a>
+            <a :href="`/api/v1/files/${d.fileId}`" class="link font-semibold mr-auto break-all">{{ d.name }}</a>
             <span class="badge badge-sm" :class="d.reviewStatus === 'reviewed' ? 'badge-success' : 'badge-warning'">{{ t(`clientDocs.review.${d.reviewStatus}`) }}</span>
-            <span class="badge badge-sm badge-outline" :title="t(`clientDocs.scanHelp.${d.scanStatus}`)">{{ t(`clientDocs.scan.${d.scanStatus}`) }}</span>
             <span v-if="d.archivedAt" class="badge badge-sm">{{ t('deliverables.archived') }}</span>
           </div>
-          <p class="opacity-80">
-            {{ kb(d.size) }} · {{ d.uploadedByName }} · {{ day(d.createdAt) }}
-            <template v-if="d.requestId"> · <NuxtLink :to="`/requests/${d.requestId}`" class="link">{{ d.requestTitle }}</NuxtLink></template>
-            <template v-if="d.reviewedByName"> · {{ t('clientDocs.reviewedBy', { name: d.reviewedByName }) }}</template>
+          <p class="muted flex flex-wrap items-center gap-x-1.5">
+            <span>{{ kb(d.size) }} · {{ d.uploadedByName }} · {{ day(d.createdAt) }}</span>
+            <template v-if="d.requestId"><span aria-hidden="true">·</span><NuxtLink :to="`/requests/${d.requestId}`" class="link">{{ d.requestTitle }}</NuxtLink></template>
+            <template v-if="d.reviewedByName"><span aria-hidden="true">·</span><span>{{ t('clientDocs.reviewedBy', { name: d.reviewedByName }) }}</span></template>
+            <span aria-hidden="true">·</span>
+            <span class="inline-flex items-center gap-1">{{ t(`clientDocs.scan.${d.scanStatus}`) }}
+              <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-expanded="help === d.id" :aria-controls="`scan-${d.id}`" :aria-label="t('projectView.scanWhat', { state: t(`clientDocs.scan.${d.scanStatus}`) })" @click="help = help === d.id ? null : d.id"><AppIcon name="help" :size="16" /></button>
+            </span>
           </p>
+          <p v-if="help === d.id" :id="`scan-${d.id}`" class="rounded-field border border-base-300 bg-base-200 px-3 py-2">{{ t(`clientDocs.scanHelp.${d.scanStatus}`) }}</p>
+          <div v-if="d.tasks.length" class="flex flex-wrap items-center gap-2">
+            <span class="muted">{{ t('projectView.linked') }}:</span>
+            <span v-for="x in d.tasks" :key="x.id" class="badge badge-sm gap-1 h-auto py-0.5">{{ x.title }}<button type="button" class="btn btn-ghost btn-sm btn-circle -my-1 -mr-2" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(d, x.id)"><AppIcon name="close" :size="12" /></button></span>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span v-for="x in d.tasks" :key="x.id" class="badge badge-sm gap-1">{{ x.title }}<button type="button" class="ml-1" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(d, x.id)">×</button></span>
-            <select v-model="linkPick[d.id]" class="select select-sm w-48" :aria-label="`${t('clientDocs.linkTask')}: ${d.name}`" @change="link(d)">
+            <button v-if="d.reviewStatus === 'pending'" type="button" class="btn btn-sm gap-1.5" @click="review(d)"><AppIcon name="check" :size="16" />{{ t('clientDocs.markReviewed') }}</button>
+            <select v-if="linking === d.id" :id="`link-${d.id}`" v-model="linkPick[d.id]" class="select select-sm w-full sm:w-64" :aria-label="t('projectView.linkToOf', { name: d.name })" @change="link(d)" @keydown.esc.prevent="closeLink(d)">
               <option value="">{{ t('clientDocs.linkTask') }}…</option>
               <option v-for="x in tasks.filter(x => !d.tasks.some(y => y.id === x.id))" :key="x.id" :value="x.id">{{ x.title }}</option>
             </select>
-            <button v-if="d.reviewStatus === 'pending'" type="button" class="btn btn-primary btn-sm" @click="review(d)">{{ t('clientDocs.markReviewed') }}</button>
+            <button v-else-if="tasks.length" :id="`link-btn-${d.id}`" type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('projectView.linkTo')}: ${d.name}`" @click="openLink(d)">{{ t('projectView.linkTo') }}</button>
+            <button v-if="linking === d.id && linkFailed[d.id] && linkPick[d.id]" type="button" class="btn btn-sm" @click="link(d)">{{ t('common.retry') }}</button>
             <button type="button" class="btn btn-ghost btn-sm" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
           </div>
         </li>

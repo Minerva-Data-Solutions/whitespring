@@ -172,6 +172,19 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Assistent en modal i revisió de Projectes i Avui (v0.24.0, fast path)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Barra ràpida amb ⌘J ([spec](../product/specs/assistant-modal.md#decisions-locked)) | CONFIRMAT (2026-12-01) | ⌘J obre una barra al centre amb una conversa nova cada cop, recuperable («Continua «…»» i l'historial); «Obre la conversa» la passa al modal gran |
+| Modal gran de l'assistent | CONFIRMAT (2026-12-01) | centrat, uns 64rem × 85 % d'alçada, llista de converses a l'esquerra i «Nova conversa»; al mòbil, pantalla sencera; substitueix el panell lateral |
+| Un sol diàleg per a les dues formes | INICIAL | la conversa no es desmunta en passar de barra a modal ni en tancar: una resposta en curs no es talla |
+| Revisió amb el nasty judge ([revisions](../product/plans/ui-review-projects-today/assets/)) | CONFIRMAT (petició del propietari) | Avui i Projectes revisats per rondes fins al 9/10 o el que falti dit explícitament |
+| Avui ordenat per al matí | INICIAL | resum del que necessita atenció (xifres del servidor: `summary` a `GET /today`), ara, feina amb venciment per horitzó, agenda amb solapaments, passos amb clients; decisions i bloquejades al costat; objectius i llista ràpida al final |
+| Fitxa de projecte en seccions | INICIAL | Tasques (Llista/Tauler) · Fites · Client (Actualitzacions/Lliurables/Sol·licituds/Documents/Portal) · Seguiment (Hores/Economia/Pressupost i contracte) · Automatitzacions · Configuració; les claus antigues de `?tab=` continuen funcionant |
+| Accions secundàries en un menú per fila | INICIAL | llista ràpida i propers passos: una acció principal visible i la resta a «Accions» (36 px) |
+| Estat de valoració de les sessions | INICIAL | `GET /projects/{id}/time-entries` diu si el cost d'una sessió és conegut i per què no, només a qui té permís d'economia i sense imports |
+
 ## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.23.0)
 
 | Decisió | Estat | Resum |

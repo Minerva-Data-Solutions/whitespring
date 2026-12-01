@@ -130,7 +130,7 @@ async function signOut() {
         <TimerBar class="flex-1 min-w-0" />
         <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" aria-keyshortcuts="Meta+K Control+K" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">⌘K</kbd></button>
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
-        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" aria-keyshortcuts="Meta+J Control+J" :aria-expanded="assistant.open.value" @click="assistant.toggle()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">⌘J</kbd></button>
+        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">⌘J</kbd></button>
         <NotificationBell />
       </header>
       <main id="main" class="flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">

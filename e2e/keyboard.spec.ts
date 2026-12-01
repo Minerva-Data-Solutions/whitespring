@@ -65,17 +65,23 @@ test('keyboard only: sign in, timer, tabs, planning and a manual entry', async (
   expect(await page.evaluate(() => document.querySelector('dialog[open] input')?.getAttribute('placeholder') ?? null), '`t` stops instead of reopening the palette').toBeNull()
   await expect(page.getByRole('banner').getByText('Cap temporitzador en marxa')).toBeVisible()
 
-  // Project tabs: Tab to the selected tab, → selects the next one.
+  // Project sections: Tab to the selected tab, → selects the next one (a phone has one native select instead).
   await page.goto(`/projects/${creds.projectId}`)
   await page.waitForLoadState('networkidle')
   await layoutReady(page)
-  await tabTo(page, el => el.role === 'tab')
-  await expectVisibleFocus(page)
-  const first = await page.evaluate(() => document.activeElement?.textContent?.trim())
-  await page.keyboard.press('ArrowRight')
-  // Focus moves on the next tick (the selected tab is rendered first).
-  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).not.toBe(first)
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'))).toBe('true')
+  if (test.info().project.name.endsWith('-mobile')) {
+    await tabTo(page, el => el.tag === 'SELECT' && el.text === 'Secció')
+    await expectVisibleFocus(page)
+  }
+  else {
+    await tabTo(page, el => el.role === 'tab')
+    await expectVisibleFocus(page)
+    const first = await page.evaluate(() => document.activeElement?.textContent?.trim())
+    await page.keyboard.press('ArrowRight')
+    // Focus moves on the next tick (the selected tab is rendered first).
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).not.toBe(first)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-selected'))).toBe('true')
+  }
 
   // Planning: `l` → task → dialog (focus trapped, Esc-safe) → Enter creates a block; then move it with ↓.
   await page.goto('/planning')

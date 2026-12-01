@@ -9,6 +9,7 @@ import { audit } from './audit'
 import { notifyClientsOnPublish } from './notifications'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
+import { renderMarkdown } from './markdown'
 import { requireVisibleProject } from './projects'
 import { requirePublisher } from './publishing'
 
@@ -72,10 +73,12 @@ export async function listUpdates(actor: Actor, projectId: string) {
   await requireVisibleProject(actor, projectId)
   const author = alias(user, 'author')
   const publisher = alias(user, 'publisher')
-  return getDb().select({
+  const rows = await getDb().select({
     id: projectUpdates.id, title: projectUpdates.title, body: projectUpdates.body, status: projectUpdates.status, version: projectUpdates.version,
     authorName: author.name, createdAt: projectUpdates.createdAt, publishedAt: projectUpdates.publishedAt, publishedByName: publisher.name,
     withdrawnAt: projectUpdates.withdrawnAt,
   }).from(projectUpdates).innerJoin(author, eq(author.id, projectUpdates.authorId)).leftJoin(publisher, eq(publisher.id, projectUpdates.publishedBy))
     .where(eq(projectUpdates.projectId, projectId)).orderBy(desc(projectUpdates.createdAt))
+  // The same rendering as the portal: a draft reads exactly as the client will see it once published.
+  return rows.map(({ body, ...r }) => ({ ...r, body, bodyHtml: renderMarkdown(body) }))
 }

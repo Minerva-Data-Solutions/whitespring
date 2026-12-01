@@ -61,7 +61,11 @@ export const ProjectDetail = Project.extend({
 }).meta({ id: 'ProjectDetail' })
 export const ProjectListItem = z.object({
   id, name: z.string(), status: z.enum(PROJECT_STATUSES), dueDate: n(date), currency: z.string(), areaId: id, areaName: z.string(), areaKind: z.enum(['business', 'personal']),
-  clientId: n(id), clientName: n(z.string()), ownerId: uid, budget: BudgetView,
+  clientId: n(id), clientName: n(z.string()), ownerId: uid, ownerName: z.string(), budget: BudgetView,
+  tracking: z.object({
+    closedSeconds: z.number().int(), openTasks: z.number().int(), blockedTasks: z.number().int(),
+    consumption: n(z.number()).meta({ description: 'Fraction of the current hour budget consumed by closed sessions (0.5 = 50 %); null without a budget' }),
+  }).meta({ description: 'What the project needs at a glance: closed hours, open and blocked tasks (same numbers as GET /projects/{id}/summary)' }),
 }).meta({ id: 'ProjectListItem' })
 export const BudgetRevision = z.object({ id, revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), agreedAmount: n(money).optional(), reason: n(z.string()).optional() }).meta({ id: 'BudgetRevision' })
 export const HoursSummary = z.object({
@@ -96,6 +100,14 @@ export const TimeEntry = z.object({
   durationSeconds: n(z.number().int()), source: z.enum(['timer', 'manual']), billable: z.boolean(), note: n(z.string()), needsReview: z.boolean(),
   locked: z.boolean().meta({ description: 'In a closed month (month close): it cannot be changed until the month is reopened' }),
 }).meta({ id: 'TimeEntry' })
+export const ProjectTimeEntry = TimeEntry.extend({
+  userName: z.string(),
+  cost: n(z.object({
+    known: z.boolean(),
+    reason: n(z.enum(['no_rate', 'currency_mismatch', 'personal', 'open'])).meta({ description: 'Why the labour cost is unknown (same reasons as the finance summary); null when known' }),
+  })).optional().meta({ description: 'Only with the finance permission: whether this closed session\'s labour cost is known (no amounts). Null for a running session' }),
+  price: n(z.object({ known: z.boolean() })).optional().meta({ description: 'Only with the finance permission, on an hourly project: whether this billable, closed session has an hourly price on its day (unpriced sessions make the accrued amount partial). Null when it does not apply (not hourly, not billable, running)' }),
+}).meta({ id: 'ProjectTimeEntry' })
 export const WorkedTimeRow = z.object({
   index: z.number().int().meta({ description: 'Position of the row in the request' }), date: z.string(), minutes: z.number().int(),
   startedAt: n(dt).meta({ description: 'Where the session goes; null when the row does not fit' }), endedAt: n(dt),
@@ -212,6 +224,20 @@ export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
+  summary: z.object({
+    overdue: z.number().int().meta({ description: 'My open tasks due before today' }),
+    dueToday: z.number().int(), upcoming: z.number().int().meta({ description: 'Due in the next 7 days, after today' }),
+    stepsOverdue: z.number().int().meta({ description: 'My next steps with clients past their date' }),
+    plannedMinutes: z.number().int().meta({ description: 'Sum of my blocks today (overlaps counted twice)' }),
+    coveredMinutes: z.number().int().meta({ description: 'Clock time my blocks cover today (overlaps once)' }),
+    overlaps: z.array(z.object({ firstId: id, secondId: id, minutes: z.number().int() })).meta({ description: 'Pairs of my blocks today that overlap, and by how many minutes' }),
+    dueTotal: z.number().int().meta({ description: 'All my open tasks due up to 7 days ahead; `due` lists the first 20 of each horizon (overdue, today, the coming days)' }),
+    stepsTotal: z.number().int().meta({ description: 'All my open next steps up to 7 days ahead; `nextSteps` lists the first 50' }),
+    blockedTotal: z.number().int().meta({ description: 'All blocked tasks I am assigned or own the project of; `blocked` lists the first 50' }),
+    proposalsToApprove: z.number().int().meta({ description: 'Proposals waiting for my decision (all of them, not a page)' }),
+    newRequests: z.number().int().meta({ description: 'New client requests on projects I can see (all of them)' }),
+    horizon: z.object({ yesterday: date, today: date, tomorrow: date, week: date }).meta({ description: 'Civil dates of each horizon: overdue = up to yesterday, today, the coming days = tomorrow to week' }),
+  }),
 }).meta({ id: 'Today' })
 
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
@@ -289,7 +315,7 @@ export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPendin
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])
 export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()), body: z.string(), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), version: z.number().int(), ...stamps }).meta({ id: 'ProjectUpdate' })
-export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
+export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
 export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
 export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })

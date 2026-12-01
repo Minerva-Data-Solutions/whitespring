@@ -1,7 +1,8 @@
-// project-area OR-2: «Mou a una altra àrea…» on the project's «Edita» tab — the server's preview (who loses access, what
+// project-area OR-2: «Mou a una altra àrea…» on the project's «Configuració» — the server's preview (who loses access, what
 // of theirs is cleaned up), the move, and a destination the dialog refuses with the reason. Desktop and 375 px, each on
 // its own area and project (the same admin runs both).
 import { expect, test, type Page } from '@playwright/test'
+import { keyboardToSection, openSection } from './project-sections'
 
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
 
@@ -21,7 +22,7 @@ test('move a project: preview, clean-up, and a destination that is refused with 
   await page.goto(`/projects/${project.id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  await page.getByRole('tab', { name: 'Edita', exact: true }).click()
+  await openSection(page, 'settings', 'Configuració')
   await page.getByRole('button', { name: 'Mou a una altra àrea…' }).click()
   const dlg = page.getByRole('dialog', { name: 'Mou el projecte a una altra àrea' })
   await expect(dlg.getByRole('combobox', { name: 'Àrea de destí' })).toBeFocused()
@@ -60,10 +61,8 @@ test('keyboard only: open the dialog, Esc back, choose the area, move', async ({
   await page.goto(`/projects/${project.id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  // To the project's tabs, then End: «Edita» is the last one.
-  for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab')); i++) await page.keyboard.press('Tab')
-  await page.keyboard.press('End')
-  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true')
+  // To the project's sections (tabs, or the select on a phone), then «Configuració».
+  await keyboardToSection(page, 'settings', 'Configuració')
   for (let i = 0; i < 120 && (await focusText()) !== 'Mou a una altra àrea…'; i++) await page.keyboard.press('Tab')
   await focusShown()
   await page.keyboard.press('Enter')

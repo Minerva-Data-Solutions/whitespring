@@ -21,9 +21,11 @@ const VIEWS: View[] = [
   { name: 'today', role: 'admin', path: '/today' },
   { name: 'clients', role: 'admin', path: '/clients' },
   { name: 'projects', role: 'admin', path: '/projects' },
-  ...['Llista', 'Tauler', 'Fites', 'Actualitzacions', 'Lliurables', 'Sol·licituds', 'Documents del client', 'Hores', 'Economia', 'Edita'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: P, tab })),
-  // The in-app confirmation dialog (useConfirm), opened from a milestone's delete button.
-  { name: 'confirm-dialog', role: 'admin', path: P, tab: 'Fites', open: '~Elimina: Primera versió' },
+  // Every view of the project page by its address (`?tab=`): on a phone the sections are a select, not tabs.
+  ...['tasks', 'board', 'milestones', 'updates', 'deliverables', 'requests', 'clientDocs', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
+  // The in-app confirmation dialog (useConfirm), opened from a milestone's «Elimina la fita» (inside its edit form).
+  { name: 'milestone-edit', role: 'admin', path: `${P}?tab=milestones`, open: '~Edita: Primera versió' },
+  { name: 'confirm-dialog', role: 'admin', path: `${P}?tab=milestones`, open: '~Edita: Primera versió', then: 'Elimina la fita' },
   { name: 'tasks', role: 'admin', path: '/tasks' },
   { name: 'requests', role: 'admin', path: '/requests' },
   { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },
@@ -34,20 +36,21 @@ const VIEWS: View[] = [
   { name: 'planning-day', role: 'admin', path: '/planning?view=day' },
   // v0.16.0 «Mou a una altra àrea…»: the preview with clean-up (Web Acme to Estudi: Mia loses it) and a refused one
   // (to the personal area: the open portal and Mia's hours).
-  { name: 'project-move', role: 'admin', path: P, tab: 'Edita', open: 'Mou a una altra àrea…', act: async (page) => {
+  { name: 'project-move', role: 'admin', path: `${P}?tab=settings`, open: 'Mou a una altra àrea…', act: async (page) => {
     await page.getByRole('combobox', { name: 'Àrea de destí' }).selectOption({ label: 'Estudi' })
     await page.getByRole('dialog').getByText(/^Mia E2E:/).waitFor()
   } },
-  { name: 'project-move-blocked', role: 'admin', path: P, tab: 'Edita', open: 'Mou a una altra àrea…', act: async (page) => {
+  { name: 'project-move-blocked', role: 'admin', path: `${P}?tab=settings`, open: 'Mou a una altra àrea…', act: async (page) => {
     await page.getByRole('combobox', { name: 'Àrea de destí' }).selectOption({ label: 'Personal (només tu)' })
     await page.getByRole('dialog').getByRole('alert').waitFor()
   } },
   // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
   // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
-  // v0.18.0 hour bank: the card on «Hores» (admin and member) and its terms on «Edita».
-  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
-  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}`, tab: 'Hores' },
-  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}`, tab: 'Edita' },
+  // v0.18.0 hour bank: the card on «Seguiment → Hores» (admin and member) and its terms on «Pressupost i contracte».
+  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
+  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
+  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },
+  { name: 'project-sessions', role: 'admin', path: `${P}?tab=summary&sessions=open` },
   // v0.19.0 capacity: the view (admin and member) and one person's week in detail.
   { name: 'capacity', role: 'admin', path: '/planning?view=capacity' },
   { name: 'capacity-member', role: 'member', path: '/planning?view=capacity' },
@@ -106,11 +109,13 @@ const VIEWS: View[] = [
   { name: 'calendar-reauth', role: 'admin', path: '/settings?tab=calendar', mockFetch: { url: '**/api/v1/me/calendar', json: { available: { google: false, caldav: true }, connection: { provider: 'caldav', serverUrl: 'https://caldav.example.test', username: 'admin@e2e.test', calendarId: null, calendarReady: false, calendars: [{ url: 'https://caldav.example.test/h/a/', name: 'Casa' }], busyCalendars: null, status: 'reauth', lastErrorCode: 'calendar_auth_failed', lastSyncedAt: null, createdAt: '2026-11-11T08:00:00.000Z' } } } },
   // v0.9.0 automatitzacions: rules of a project (enabled with a run, paused), the editor, the dry run, the log, the
   // installation rules, webhook destinations and an agent's rule proposal.
-  { name: 'project-Automatitzacions', role: 'admin', path: P, tab: 'Automatitzacions' },
-  { name: 'automation-editor', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Nova regla' },
-  { name: 'automation-edit', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Edita' },
-  { name: 'automation-test', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Prova' },
-  { name: 'automation-runs', role: 'admin', path: P, tab: 'Automatitzacions', open: 'Registre' },
+  { name: 'project-Automatitzacions', role: 'admin', path: `${P}?tab=automations` },
+  { name: 'automation-editor', role: 'admin', path: `${P}?tab=automations`, open: 'Nova regla' },
+  { name: 'automation-edit', role: 'admin', path: `${P}?tab=automations`, open: 'Edita' },
+  // Dry run and log live under «Més accions» of each rule (here: the enabled one).
+  { name: 'automation-test', role: 'admin', path: `${P}?tab=automations`, act: async (page) => { const rule = page.locator('article').filter({ has: page.getByRole('button', { name: 'Desactiva', exact: true }) }).first(); await rule.locator('summary').click(); await rule.getByRole('button', { name: 'Prova', exact: true }).click() } },
+  { name: 'automation-runs', role: 'admin', path: `${P}?tab=automations`, act: async (page) => { const rule = page.locator('article').filter({ has: page.getByRole('button', { name: 'Desactiva', exact: true }) }).first(); await rule.locator('summary').click(); await rule.getByRole('button', { name: 'Registre', exact: true }).click() } },
+  { name: 'automation-paused-review', role: 'admin', path: `${P}?tab=automations`, open: "Revisa l'error" },
   { name: 'settings-automations', role: 'admin', path: '/settings?tab=automations' },
   // v0.21.0 assistant: the admin's switch, limits and usage; my own section; the history with a card; the side panel.
   { name: 'settings-assistant-admin', role: 'admin', path: '/settings?tab=integrations' },
@@ -128,9 +133,16 @@ const VIEWS: View[] = [
   { name: 'assistant-panel', role: 'admin', path: '/today', act: async (page) => {
     await page.getByRole('button', { name: /^Assistent/ }).first().click()
     const panel = page.getByRole('dialog', { name: 'Assistent' })
-    await panel.locator('summary[aria-label="Fils recents"]').click()
-    await panel.getByRole('button', { name: 'Pressupost de Web Acme' }).click()
+    // The conversations: on the side on a desktop, in a menu on a phone.
+    const menu = panel.locator('summary[aria-label="Converses"]')
+    if (await menu.isVisible()) await menu.click()
+    await panel.getByRole('button', { name: /^Pressupost de Web Acme/ }).filter({ visible: true }).first().click()
     await panel.getByRole('group', { name: /^Confirma-ho abans que es faci/ }).waitFor()
+  } },
+  // assistant-modal: the quick bar (Ctrl/⌘ + J) with «Continue the last one».
+  { name: 'assistant-quick', role: 'admin', path: '/today', act: async (page) => {
+    await page.keyboard.press('Control+j')
+    await page.getByRole('dialog', { name: 'Pregunta ràpida' }).getByRole('button', { name: /^Continua «/ }).waitFor()
   } },
   { name: 'assistant-panel-notice', role: 'member', path: '/today', act: async (page) => {
     await page.getByRole('button', { name: /^Assistent/ }).first().click()
@@ -149,17 +161,17 @@ const VIEWS: View[] = [
   { name: 'client-record-member', role: 'member', path: `/clients/${state.clientId}` },
   { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
-  { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Fet: Trucar per la factura' },
+  { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Completa…: Trucar per la factura' },
   { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nou projecte plantejat' },
   { name: 'client-planned-win', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga' },
   { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
   // v0.11.0 llista ràpida i objectius: Today with the goals strip and the list (decide, carried, done, repetition), every
   // form and menu of an item, the Done history, the Goals page (week, month, new, a past period's summary) and goals.
   { name: 'quick-more', role: 'admin', path: '/today', open: 'Opcions' },
-  { name: 'quick-edit', role: 'admin', path: '/today', open: '~Edita: Revisar els correus' },
-  { name: 'quick-edit-series', role: 'admin', path: '/today', open: '~Edita: Mirar la bústia compartida', then: 'Converteix en tasca' },
-  { name: 'quick-move', role: 'admin', path: '/today', open: '~Mou… Trucar al gestor' },
-  { name: 'quick-delete-series', role: 'admin', path: '/today', open: '~Elimina: Mirar la bústia compartida' },
+  { name: 'quick-edit', role: 'admin', path: '/today', open: 'Accions: Revisar els correus', then: 'Edita' },
+  { name: 'quick-edit-series', role: 'admin', path: '/today', open: 'Accions: Mirar la bústia compartida', act: async (page) => { await page.getByRole('button', { name: 'Edita', exact: true }).first().click(); await page.getByRole('button', { name: 'Converteix en tasca', exact: true }).first().click() } },
+  { name: 'quick-move', role: 'admin', path: '/today', open: 'Accions: Trucar al gestor' },
+  { name: 'quick-decide', role: 'admin', path: '/today', open: 'Reprograma: Actualitzar la intranet' },
   { name: 'quick-done', role: 'admin', path: '/quick-list/done' },
   { name: 'goals', role: 'admin', path: '/goals' },
   { name: 'goals-month', role: 'admin', path: '/goals', open: 'Mes' },
@@ -183,11 +195,12 @@ const VIEWS: View[] = [
   { name: 'editor-shortcuts', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/dreceres'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: 'Dreceres' }).waitFor() } },
   { name: 'editor-ask-agent', role: 'admin', path: `/tasks?task=${state.sheetTaskId}`, act: async (page) => { await editorAtEnd(page); await page.keyboard.type('/agent'); await page.keyboard.press('Enter'); await page.getByRole('dialog', { name: /Demana a un agent/ }).waitFor() } },
   { name: 'editor-review', role: 'admin', path: `/tasks?task=${state.reviewTaskId}`, act: async (page) => { await sheetReady(page); await page.getByRole('button', { name: 'Revisa: Ajudant E2E' }).click(); await page.getByRole('region', { name: 'Canvis suggerits' }).waitFor() } },
-  // v0.13.0 task-board: the board on Tasks, «Mou…» open, a folded column opened, and the minimap (wide) / tabs (phone).
+  // v0.13.0 task-board: the board on Tasks, «Mou…» open, a folded column opened, and the column buttons (wide) / the
+  // status select (phone).
   { name: 'board-tasks', role: 'admin', path: '/tasks?view=board', act: boardReady },
-  { name: 'board-move-menu', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); await page.getByRole('button', { name: /^Mou… / }).first().click(); await page.getByRole('list', { name: /^Mou «/ }).first().waitFor() } },
-  { name: 'board-open-done', role: 'admin', path: '/tasks?view=board', act: async (page) => { await boardReady(page); const open = page.getByRole('button', { name: /^Feta \d+ en 2 setmanes: desplega/ }); if (await open.count()) await open.click(); const tab = page.getByRole('tab', { name: /^Feta \d+$/ }); if (await tab.count()) await tab.click() } },
-  { name: 'board-minimap-jump', role: 'admin', path: `${P}`, tab: 'Tauler', act: async (page) => { await boardReady(page); const go = page.getByRole('button', { name: /^Ves a En revisió/ }); if (await go.count()) await go.click(); else await page.getByRole('tab', { name: /^En revisió \d+$/ }).click() } },
+  { name: 'board-move-menu', role: 'admin', path: `${P}?tab=board`, act: async (page) => { await boardReady(page); await page.getByRole('button', { name: /^Mou… / }).first().click(); await page.getByRole('list', { name: /^Mou «/ }).first().waitFor() } },
+  { name: 'board-open-done', role: 'admin', path: '/tasks?view=board', act: async (page) => { await boardReady(page); const open = page.getByRole('button', { name: /^Feta \d+ en 2 setmanes: desplega/ }); if (await open.count()) await open.click(); const pick = page.getByRole('combobox', { name: 'Estat que es mostra' }); if (await pick.count()) await pick.selectOption('done') } },
+  { name: 'board-column-jump', role: 'admin', path: `${P}?tab=board`, act: async (page) => { await boardReady(page); const go = page.getByRole('button', { name: /^Ves a En revisió/ }); if (await go.count()) await go.click(); else await page.getByRole('combobox', { name: 'Estat que es mostra' }).selectOption('in_review') } },
   // v0.14.0 task-hours-by-day: «Afegeix temps fet» empty (Time), with rows spread and placed (task sheet), and with
   // a row that does not fit and a total that does not add up.
   { name: 'worked-empty', role: 'admin', path: '/time', open: 'Afegeix temps fet', act: workedOpen },
@@ -219,7 +232,7 @@ const VIEWS: View[] = [
   { name: 'template-page', role: 'admin', path: `/projects/templates/${state.templateId}`, act: async (page) => { await page.locator('summary', { hasText: 'Més detalls' }).first().click() } },
   { name: 'template-page-member', role: 'member', path: `/projects/templates/${state.templateId}` },
   { name: 'template-unshare', role: 'admin', path: `/projects/templates/${state.templateId}`, open: 'Deixa de compartir' },
-  { name: 'project-save-template', role: 'admin', path: P, tab: 'Edita', open: 'Desa com a plantilla' },
+  { name: 'project-save-template', role: 'admin', path: `${P}?tab=settings`, open: 'Desa com a plantilla' },
   { name: 'project-new-template', role: 'admin', path: `/projects?template=${state.templateId}`, act: templatePreview },
   { name: 'client-planned-win-template', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga', act: async (page) => {
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })

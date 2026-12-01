@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.24.0 — assistent en modal i revisió de Projectes i Avui (en curs)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Barra ràpida ⌘J i modal gran | Navegador (dev, Codex real amb un compte de ChatGPT de prova): ⌘J → pregunta → resposta amb `listProjects`; «Obre la conversa» la continua al modal gran amb la llista de converses; `e2e/assistant.spec.ts` (barra ràpida només amb teclat, «Obre la conversa», Esc, ⌘J torna a obrir una conversa nova amb «Continua «…»») i `e2e/a11y.spec.ts` (`assistant-panel`, `assistant-quick`) | en verd |
+| Resum d'Avui al servidor | `tests/today-summary.test.ts`: horitzons, minuts en blocs i ocupats, solapaments (també un bloc dins d'un altre); totals comptats a la BD amb 55 tasques endarrerides (cada horitzó en llista 20 i la d'avui no queda fora), bloquejades i sol·licituds noves; ningú de fora de l'àrea en veu res | en verd |
+| Avui reordenat, llista ràpida amb «Accions», propers passos amb «Completa…» | `e2e/a11y.spec.ts` (`today`, `quick-*`, `client-step-done`), `e2e/keyboard-goals.spec.ts`, `e2e/keyboard-pipeline.spec.ts` (el formulari de completar pren el focus) | en verd |
+| Proves de comportament | `bun run test` (2026-12-01) | 589 correctes, 3 omeses; només falla `calendar-busy` (dates fixes de novembre, anterior a aquesta versió) |
+| Suite e2e sencera | `bun run build && bun run test:e2e` (2026-12-01) | 683 correctes, 5 omeses, 8 fallades (noms accessibles dels xips d'Avui al mòbil i un xoc de nom amb «Més» de la barra inferior), corregides i tornades a passar: `a11y › quick-more` (7/7) i `navigation-mobile` (16/16) |
+| Revisió del nasty judge | Rondes 1–3 a [ui-review-projects-today](../product/plans/ui-review-projects-today/assets/): Projectes UI 6,5 → 8 → 8,7 → 9 i UX 5,5 → 7,7 → 8,2 → 8,3; Avui UI 6 → 7,8 → 8,3 → 8,8 i UX 5 → 7,2 → 7,8 → 8,4 (ronda 4) | UI de Projectes al 9; la resta, amb la llista del que falta a les revisions 07 i 08 |
+
+Pendent: mesurar el contrast amb el color de marca efectiu de producció i el focus amb tacte sota les barres fixes; destacar a Planificació els blocs del solapament que obre Avui (ara obre el dia).
+
 ## v0.23.2 — fitxers estàtics comprimits (publicada 2026-12-01)
 
 | Canvi | Prova | Resultat |
@@ -458,3 +471,51 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 ## Pendent per tancar la v0.1.0
 
 - Res de bloquejant. Pendent del propietari: decidir la llicència abans de publicar el repositori.
+
+## Revisió UI/UX de Projectes, rondes 1 i 2 (2026-12-01)
+
+Fet i comprovat en aquesta ronda (servidor de desenvolupament amb dades de prova, no build de producció):
+
+| Recorregut | Resultat |
+|---|---|
+| Tipus (`bun run typecheck`) | Sense errors |
+| Proves de servei (`projects-tracking`, `contracts`, `task-board`, `mcp`, `time`) en una BD de proves pròpia | 37 + 6 passades: resum de seguiment de la llista, sessions del projecte amb estat de valoració i filtre `unvalued` (només amb permís d'economia, 403 sense), tauler amb `assigneeId=none`, actualitzacions renderitzades al servidor |
+| Desbordament horitzontal a 390, 900 i 1440 px, les 13 vistes de la fitxa | Cap (`scrollWidth − clientWidth = 0`) |
+| URL i historial: `?tab=` a la fitxa i a l'índex, enrere restaura la vista | Comprovat al navegador |
+| Moure una tasca al Tauler actualitza el resum («1 bloquejada» desapareix i torna) | Comprovat al navegador |
+| Filtres compartits Llista ↔ Tauler (responsable «Sense responsable» es conserva en canviar de vista) | Comprovat al navegador |
+| Canvis pendents: estimació d'Hores amb text → canviar a Economia demana confirmació; Dades generals → sortir demana confirmació | Comprovat al navegador |
+| Mòbil: primera tasca de Llista a ~450 px del capdamunt (abans ~560) | Mesurat a 390 px |
+
+Actualització: aquestes especificacions s'han executat després amb build de producció (vegeu la ronda 4). El contrast amb la marca efectiva i el focus sota les barres fixes amb tacte continuen sense mesurar.
+
+### Ronda 3 (2026-12-01)
+
+**Proves automàtiques executades** (BD de proves pròpia `whitespring_test_projects`): `bun run typecheck` net; vitest `projects-tracking`, `contracts`, `time`, `task-board`, `hourly`, `mcp`, `requests` → 49 passades. Noves: sessions sense preu separades de les sense valorar (`unpriced` / `unvalued`, camp `price`), els mateixos filtres a `GET /time-entries` amb 403 sense permís d'economia.
+
+**Comprovacions manuals al navegador** (servidor de desenvolupament, dades de prova):
+
+| Recorregut | Resultat |
+|---|---|
+| Economia → Pressupost → afegir un cost de 12,50 € → Economia, sense recarregar | «Conegut fins ara» passa de 0,00 € a 12,50 €; retirar-lo el torna a 0,00 € |
+| Hores: Totes ↔ Sense valorar | L'adreça segueix el filtre (`sessions=open` / `sessions=unvalued`) |
+| «Obre a Temps» d'una sessió sense valorar | Temps obre la persona i la setmana de la sessió, filtrat pel projecte i pel problema, amb el filtre visible i «Mostra tots els projectes» |
+| `/requests?status=resolved` | Mostra les resoltes; canviar el filtre treu `status` de l'adreça i es recorda |
+| Fita en edició amb el nom canviat + Esc | Demana «Vols descartar els canvis?»; Cancel·la conserva el text |
+| Desbordament horitzontal a 390 px: Configuració, Economia, Hores, Actualitzacions, Portal, Tauler, Automatitzacions, Pressupost | Cap |
+
+**Encara no verificat en aquesta ronda:** zoom/reflow al 200 %, contrast amb la marca efectiva, focus sota les barres fixes amb tacte. (La suite e2e amb build de producció s'ha executat a la ronda 4.)
+
+### Ronda 4 (2026-12-01)
+
+**Proves automàtiques executades amb build de producció** (`bun run build`, `bun e2e/seed.ts`, Playwright contra `.output`):
+
+| Especificació | Projectes | Resultat |
+|---|---|---|
+| `project-drafts` (nova): canviar de vista amb un formulari brut i cancel·lar conserva el mateix camp, el text i el fitxer triat; conflicte a «Dades generals» conserva el text fins que es tria la versió del servidor; reobrir l'actualització que s'edita no la reinicialitza; una vinculació fallida conserva el selector, la tria i «Torna-ho a provar»; una resposta lenta antiga no substitueix el filtre nou; una sessió de dilluns a les 00:30 (hora local) obre la setmana d'aquell dilluns a Temps | escriptori i 375 px | 15 passades (amb l'inici de sessió) |
+| `a11y`: totes les vistes `project-*`, Projectes, Plantilles, editor de plantilles, fites, diàleg de confirmació, automatitzacions, tauler, bossa d'hores | escriptori i mòbil, clar i fosc | 147 passades |
+| `keyboard`, `project-move`, `hour-bank`, `templates`, `keyboard-automations`, `keyboard-task-board` (escriptori i mòbil) i `resilience` | — | 47 passades |
+
+`bun run typecheck`: net.
+
+**No verificat:** zoom/reflow al 200 %, contrast mesurat amb la marca efectiva de la instal·lació, focus sota les barres fixes amb tacte real.

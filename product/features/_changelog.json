@@ -1,4 +1,19 @@
 {
+  "v0.25.0": {
+    "status": "planned",
+    "theme": "App instal·lable a l'escriptori i al mòbil",
+    "features": [
+      "installable-app"
+    ]
+  },
+  "v0.24.0": {
+    "status": "planned",
+    "theme": "Assistent en modal i barra ràpida; Projectes i Avui revisats",
+    "features": [
+      "assistant-modal",
+      "ui-review-projects-today"
+    ]
+  },
   "v0.23.2": {
     "status": "released",
     "date": "2026-12-01",

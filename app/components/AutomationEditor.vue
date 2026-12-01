@@ -11,7 +11,7 @@ type Params = Record<string, any>
 export interface Rule { id: string, name: string, description: string | null, scope: 'project' | 'installation', projectId: string | null, trigger: { type: string, params?: Params }, conditions: Cond[], actions: Act[], version: number }
 
 const props = defineProps<{ projectId: string | null, rule: Rule | null }>()
-const emit = defineEmits<{ saved: [rule: Rule], cancel: [] }>()
+const emit = defineEmits<{ saved: [rule: Rule], cancel: [], dirty: [dirty: boolean] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { data: cat } = await useFetch<Catalog>('/api/v1/automations/catalog')
@@ -35,6 +35,12 @@ const form = reactive({
   actions: clone(props.rule?.actions ?? [{ kind: 'notify', userIds: [], roles: ['project_owner'], text: '' }]) as Act[],
 })
 const template = ref('')
+// Unsaved edits: compared with the form as it settled after opening (defaults applied by the watchers below).
+const settled = ref('')
+onMounted(() => nextTick(() => { settled.value = JSON.stringify(form) }))
+const dirty = computed(() => !!settled.value && JSON.stringify(form) !== settled.value)
+useUnsavedForm(() => dirty.value)
+watch(dirty, v => emit('dirty', v))
 const event = computed(() => cat.value?.events.find(e => e.type === form.type))
 const fieldDef = (f: string) => event.value?.fields.find(x => x.field === f)
 // The people an event can name (catalogue): e.g. «Responsable de la tasca» only for task events, the sales owner for clients.

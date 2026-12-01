@@ -88,6 +88,24 @@
         "38332"
       ],
       "port": 38332
+    },
+    {
+      "name": "review-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_URL=postgres://whitespring:whitespring@127.0.0.1:54329/whitespring_e2e_codex",
+        "APP_URL=http://localhost:38333",
+        "PORT=38333",
+        "FILES_DIR=.data/e2e-files",
+        "WHITESPRING_SCHEDULER=off",
+        "NUXT_IGNORE_LOCK=1",
+        "bun",
+        "run",
+        "dev",
+        "--port",
+        "38333"
+      ],
+      "port": 38333
     }
   ]
 }

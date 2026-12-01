@@ -6,7 +6,10 @@
 import type { BoardCard } from './TaskCard.vue'
 
 interface Column { status: string, count: number, truncated: boolean, tasks: BoardCard[] }
-const props = defineProps<{ projectId?: string, assigneeId?: string, mine?: boolean, q?: string, showProject?: boolean }>()
+// `filtered`: the page applies filters, so an empty board means «nothing matches» and offers to clear them (`clear`).
+const props = defineProps<{ projectId?: string, assigneeId?: string, mine?: boolean, q?: string, showProject?: boolean, filtered?: boolean }>()
+// `changed`: a move was accepted — the page reloads what depends on it (the list, the project's counters).
+const emit = defineEmits<{ changed: [], clear: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const timer = useTimer()
@@ -32,7 +35,7 @@ const undo = ref<{ card: BoardCard, from: string, version: number } | null>(null
 const statusName = (s: string) => t(`tasks.status.${s}`)
 async function focusCard(id: string, status: string) {
   await nextTick()
-  const el = document.getElementById(`board-card-${id}`) ?? document.getElementById(`board-col-${status}`) ?? document.getElementById(`board-tab-${status}`)
+  const el = document.getElementById(`board-card-${id}`) ?? document.getElementById(`board-col-${status}`)
   el?.focus()
 }
 async function move(card: BoardCard, status: string, opts: { undoing?: boolean } = {}) {
@@ -44,6 +47,7 @@ async function move(card: BoardCard, status: string, opts: { undoing?: boolean }
     announce.value = t('board.moved', { title: card.title, from: statusName(from), to: statusName(status) })
     undo.value = status === 'cancelled' && !opts.undoing ? { card: { ...card, status, version: r.version }, from, version: r.version } : null
     if (narrow.value) current.value = status // on a phone the view follows the card
+    emit('changed')
     await refresh()
     await focusCard(card.id, status)
     await timer.afterStatusChange(card.id, status)
@@ -73,9 +77,15 @@ function drop(status: string) {
   over.value = null
   if (c) void move(c, status)
 }
-// ---- minimap (wide screens) and one column at a time with status tabs (phones), task-board 04
+// ---- column navigation (wide screens) and one column at a time with a status picker (phones), task-board 04 revised:
+// readable buttons above the board instead of a minimap; on a phone, a select with counts and «previous»/«next».
 const scroller = ref<HTMLElement | null>(null)
-const minis = computed(() => (data.value?.columns ?? []).map(c => ({ status: c.status, count: c.count, ticks: folded(c.status) ? [] : c.tasks.slice(0, 30).map(x => x.overdue) })))
+const overflow = ref(false)
+const measure = () => { const el = scroller.value; overflow.value = !!el && el.scrollWidth > el.clientWidth + 1 }
+let ro: ResizeObserver | null = null
+watch(scroller, (el) => { ro?.disconnect(); if (el) { ro = new ResizeObserver(measure); ro.observe(el); measure() } }, { flush: 'post' })
+watch(data, () => nextTick(measure))
+onBeforeUnmount(() => ro?.disconnect())
 async function jump(status: string) {
   if (folded(status)) toggle(status)
   await nextTick()
@@ -84,14 +94,11 @@ async function jump(status: string) {
   head?.focus({ preventScroll: true })
 }
 const shown = computed(() => (data.value?.columns ?? []).filter(c => !narrow.value || c.status === current.value))
-function tabKey(e: KeyboardEvent, i: number) {
+const statusIndex = computed(() => (data.value?.columns ?? []).findIndex(c => c.status === current.value))
+function step(by: number) {
   const list = data.value?.columns ?? []
-  const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null
-  if (n === null) return
-  e.preventDefault()
-  const next = list[(n + list.length) % list.length]!
-  current.value = next.status
-  void nextTick(() => document.getElementById(`board-tab-${next.status}`)?.focus())
+  if (!list.length) return
+  current.value = list[(Math.max(0, statusIndex.value) + by + list.length) % list.length]!.status
 }
 defineExpose({ refresh })
 </script>
@@ -101,24 +108,37 @@ defineExpose({ refresh })
     <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
     <div v-if="undo" class="alert alert-sm py-2 flex flex-wrap items-center gap-2 text-sm">
       <span>{{ t('board.cancelled', { title: undo.card.title }) }}</span>
-      <button type="button" class="btn btn-xs" @click="undoCancel">{{ t('board.undo') }}</button>
-      <button type="button" class="btn btn-ghost btn-xs" :aria-label="t('common.close')" @click="undo = null"><AppIcon name="close" :size="14" /></button>
+      <button type="button" class="btn btn-sm" @click="undoCancel">{{ t('board.undo') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm btn-square" :aria-label="t('common.close')" @click="undo = null"><AppIcon name="close" :size="16" /></button>
     </div>
     <LoadError v-if="error" @retry="refresh()" />
-    <EmptyState v-else-if="empty" icon="tasks" :title="t('board.emptyTitle')" :text="t('board.emptyText')" />
-    <div v-if="data && !error && !empty && narrow" role="tablist" :aria-label="t('board.statuses')" class="flex flex-wrap gap-1">
-      <button
-        v-for="(col, i) in data.columns" :id="`board-tab-${col.status}`" :key="col.status" type="button" role="tab" class="btn btn-sm"
-        :class="{ 'btn-active font-bold underline underline-offset-4': current === col.status }" :aria-selected="current === col.status" :tabindex="current === col.status ? 0 : -1"
-        :aria-controls="`board-panel`" @click="current = col.status" @keydown="tabKey($event, i)"
-      >
-        {{ t(`tasks.status.${col.status}`) }} <span class="num">{{ col.count }}</span>
-      </button>
+    <div v-else-if="empty && filtered" class="card bg-base-100 flex flex-col items-center gap-3 p-6">
+      <EmptyState icon="tasks" :title="t('projectView.noMatchTitle')" :text="t('projectView.noMatchText')" />
+      <button type="button" class="btn btn-sm" @click="emit('clear')">{{ t('projectView.clearFilters') }}</button>
     </div>
+    <EmptyState v-else-if="empty" icon="tasks" :title="t('board.emptyTitle')" :text="t('board.emptyText')" />
+    <!-- Phone: one status at a time — a select that names it with its count, and the statuses before and after. -->
+    <div v-if="data && !error && !empty && narrow" class="flex items-center gap-2">
+      <button type="button" class="btn btn-sm btn-square" :aria-label="t('projectView.prevStatus')" @click="step(-1)"><AppIcon name="left" :size="16" /></button>
+      <select v-model="current" class="select select-sm flex-1 min-w-0 font-semibold" :aria-label="t('projectView.statusShown')" aria-controls="board-panel">
+        <option v-for="col in data.columns" :key="col.status" :value="col.status">{{ t('projectView.statusCount', { status: t(`tasks.status.${col.status}`), n: col.count }) }}</option>
+      </select>
+      <button type="button" class="btn btn-sm btn-square" :aria-label="t('projectView.nextStatus')" @click="step(1)"><AppIcon name="right" :size="16" /></button>
+    </div>
+    <!-- Wide board that does not fit: readable buttons to reach any column (keyboard and pointer alike). -->
+    <nav v-if="data && !error && !empty && !narrow && overflow" :aria-label="t('projectView.columns')">
+      <ul class="flex flex-wrap gap-1">
+        <li v-for="col in data.columns" :key="col.status">
+          <button type="button" class="btn btn-ghost btn-sm gap-1.5" :aria-label="t('board.goTo', { status: t(`tasks.status.${col.status}`), n: col.count }, col.count)" @click="jump(col.status)">
+            <span class="inline-block w-2.5 h-2.5 rounded-full border border-base-300 status-pill" :class="`status-${col.status}`" aria-hidden="true" />{{ t(`tasks.status.${col.status}`) }} <span class="num muted">{{ col.count }}</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
     <div
-      v-if="data && !error && !empty" id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col overflow-x-auto pb-2 focus-visible:outline-2"
-      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" tabindex="0" :role="narrow ? 'tabpanel' : 'region'"
-      :aria-label="narrow ? undefined : t('board.label')" :aria-labelledby="narrow ? `board-tab-${current}` : undefined" :aria-busy="loadState === 'pending'"
+      v-if="data && !error && !empty" id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col items-start overflow-x-auto pb-2 focus-visible:outline-2"
+      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" tabindex="0" role="region"
+      :aria-label="narrow ? t('projectView.statusCount', { status: t(`tasks.status.${current}`), n: data.columns[statusIndex]?.count ?? 0 }) : t('board.label')" :aria-busy="loadState === 'pending'"
     >
       <section
         v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`"
@@ -134,11 +154,12 @@ defineExpose({ refresh })
           </button>
         </template>
         <template v-else>
-          <h2 :id="`board-col-${col.status}`" tabindex="-1" class="flex justify-between items-center gap-2 outline-none focus-visible:outline-2">
+          <!-- On a phone the select above already names the column and its count: the heading stays for screen readers. -->
+          <h2 :id="`board-col-${col.status}`" tabindex="-1" class="flex justify-between items-center gap-2 outline-none focus-visible:outline-2" :class="{ 'sr-only': narrow }">
             <span class="badge badge-sm status-pill" :class="`status-${col.status}`">{{ t(`tasks.status.${col.status}`) }}</span>
             <span class="muted text-sm num">{{ CLOSED.includes(col.status) ? t('board.recent', { n: col.count }) : col.count }}</span>
           </h2>
-          <button v-if="CLOSED.includes(col.status)" type="button" class="btn btn-ghost btn-xs self-start" :aria-expanded="true" @click="toggle(col.status)">{{ t('board.fold', { status: t(`tasks.status.${col.status}`) }) }}</button>
+          <button v-if="CLOSED.includes(col.status) && !narrow" type="button" class="btn btn-ghost btn-sm self-start" :aria-expanded="true" @click="toggle(col.status)">{{ t('board.fold', { status: t(`tasks.status.${col.status}`) }) }}</button>
           <p v-if="!col.tasks.length" class="muted text-sm">{{ t('board.emptyColumn') }}</p>
           <ul v-else class="flex flex-col gap-2">
             <li
@@ -150,7 +171,7 @@ defineExpose({ refresh })
                   <StartButton :task-id="card.id" :label="card.title" />
                   <PlanButton :task-id="card.id" :label="card.title" :assignee-id="card.assigneeId" />
                   <button
-                    :id="`board-move-${card.id}`" type="button" class="btn btn-ghost btn-xs ml-auto" aria-haspopup="true" :aria-expanded="openMenu === card.id"
+                    :id="`board-move-${card.id}`" type="button" class="btn btn-ghost btn-sm ml-auto" aria-haspopup="true" :aria-expanded="openMenu === card.id"
                     :aria-controls="`board-menu-${card.id}`" :aria-label="`${t('board.move')} ${card.title}`" @click="openMenu = openMenu === card.id ? null : card.id"
                   >{{ t('board.move') }}</button>
                 </template>
@@ -159,7 +180,7 @@ defineExpose({ refresh })
                 v-if="openMenu === card.id" :id="`board-menu-${card.id}`" class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
                 :aria-label="t('board.moveTo', { title: card.title })" @keydown="menuKey($event, card)"
               >
-                <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-6" @click="move(card, s)">{{ statusName(s) }}</button></li>
+                <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-9" @click="move(card, s)">{{ statusName(s) }}</button></li>
               </ul>
             </li>
           </ul>
@@ -167,6 +188,5 @@ defineExpose({ refresh })
         </template>
       </section>
     </div>
-    <BoardMinimap v-if="data && !error && !empty && !narrow" :scroller="scroller" :columns="minis" @jump="jump" />
   </div>
 </template>

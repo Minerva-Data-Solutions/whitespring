@@ -332,6 +332,13 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .md-body code { font-family: ui-monospace, monospace; font-size: .9em; background: var(--color-base-200); border-radius: .25em; padding: .05em .3em }
 .md-body pre { font-family: ui-monospace, monospace; font-size: .9em; background: var(--color-base-200); border-radius: var(--radius-field); padding: .6em .8em; overflow-x: auto }
 .md-body pre code { background: none; padding: 0 }
+
+/* A <summary> that opens more content: a chevron that turns when open (a shape, not only a colour). */
+summary.disclosure { display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; width: fit-content; cursor: pointer; font-weight: 600; list-style: none; }
+summary.disclosure::-webkit-details-marker { display: none; }
+summary.disclosure::before { content: ""; flex: none; width: .5rem; height: .5rem; margin-inline: .125rem .25rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+details[open] > summary.disclosure::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { summary.disclosure::before { transition: none; } }
 .md-body hr { border: 0; border-top: 1px solid var(--color-base-300) }
 .md-body a { text-decoration: underline }
 .md-body table { border-collapse: collapse }

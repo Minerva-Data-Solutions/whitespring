@@ -32,7 +32,14 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
 - Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals), **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min) o **bossa d'hores** (v0.18.0: hores incloses cada mes per una quota fixa; vegeu Economia).
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
-- **Moure un projecte d'àrea (v0.16.0):** a «Edita», la targeta «Àrea» té «Mou a una altra àrea…».
+- **Fitxa de projecte en seccions (v0.24.0):** Tasques (Llista i Tauler, amb cerca i filtre de persona compartits; la
+  Llista té també filtre d'estat), Fites, Client (Actualitzacions, Lliurables, Sol·licituds, Documents del client,
+  Portal), Seguiment (Hores, Economia, Pressupost i contracte), Automatitzacions i Configuració. Al mòbil, un selector
+  «Secció». La vista va a l'adreça (`?tab=`) i enrere la restaura. Un formulari amb canvis sense desar avisa abans de
+  canviar de vista o de sortir. La llista de Projectes mostra el responsable i el seguiment (hores sobre pressupost,
+  tasques obertes i bloquejades), calculats pel servidor. A Economia, amb cost incomplet, els titulars diuen «Cost
+  incomplet» i «Marge no determinat», i «Revisa les sessions» obre les sessions sense valorar a Hores.
+- **Moure un projecte d'àrea (v0.16.0):** a «Configuració», la targeta «Àrea» té «Mou a una altra àrea…».
   - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
     si no es pot moure, per què.
   - En moure'l: les tasques obertes de qui perd l'accés es desassignen, els seus blocs futurs s'esborren, les seves
@@ -69,7 +76,7 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
 
 ### Llista ràpida i objectius (v0.11.0)
-- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Cal decidir» (planificar, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia amb «Mou…». Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
+- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Arrossegats per revisar» («Reprograma»: un dia, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia, s'edita o s'esborra des del menú «Accions» de cada fila. Avui ensenya els 5 primers oberts («Mostra'n N més») i plega els fets del dia. Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
 - **Repeticions:** cada dia, dies laborables, cada setmana (dies triats), cada mes, trimestre o any, «cada N». Una sola oberta alhora: la següent substitueix la no feta, que queda com a «no feta». Editar pot aplicar-se a les següents; es poden aturar.
 - **Convertir en tasca:** un element passa a ser una tasca d'un projecte que la persona veu i queda fet.
 - **Objectius** (menú «Objectius»): setmanals (de dilluns a diumenge) o mensuals, d'empresa (tot l'equip els veu, amb un responsable) o personals (privats). Es mesuren amb un comptador amb meta, amb els elements i les tasques vinculats, o com a fet / no fet; sense res per mesurar no mostren 0 %. Vincular un element a un objectiu d'empresa en comparteix el títol i l'estat; un objectiu d'empresa només pren tasques d'àrees que veu tot l'equip. En acabar el període queden «per tancar» i es tanquen a mà (assolit, parcial, no assolit, descartat) o es porten al període següent; es poden repetir.
@@ -107,7 +114,7 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Spec: [task-board](../product/specs/task-board.md).
 
 ### Avui, planificació i temps
-- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
+- **Avui** (ordenat per al matí des de la v0.24.0): les hores en blocs i les ocupades, i què necessita atenció (tasques endarrerides, que vencen avui, passos amb clients endarrerits, decisions, solapaments a l'agenda i bloquejades), comptat pel servidor i enllaçat al seu grup; què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida, amb el motiu i si la seva planificació se solapa); el resum de la setmana o del mes passat (el dilluns i el dia 1); la feina amb venciment per horitzó (endarrerides, avui, pròxims 7 dies) i altres tasques suggerides; l'agenda del dia amb els solapaments dits amb les hores; els meus propers passos amb clients (v0.10.0); propostes per aprovar i sol·licituds noves, cadascuna amb el seu total; les tasques bloquejades; i al final els meus objectius en files i la meva llista ràpida (v0.11.0).
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
   - **Calendari (v0.15.0):**
     - vista de setmana o de dia, a l'adreça (`?view=day&date=…`) i recordada; al mòbil, un dia alhora;
@@ -197,8 +204,10 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
 
 ### Xat amb l'assistent (v0.21.0, opcional)
-- Un botó «Assistent» a la capçalera (o ⌘J) obre un panell des de qualsevol pàgina (a mòbil, a pantalla sencera) que
-  sap on ets (projecte, client, objectiu o la tasca oberta).
+- ⌘J (Ctrl+J) obre una barra ràpida des de qualsevol pàgina: una conversa nova cada cop, amb la resposta a sota;
+  «Obre la conversa» la continua al modal gran i «Continua «…»» recupera l'última (v0.24.0). El botó «Assistent» de
+  la capçalera obre el modal gran, amb les converses a l'esquerra i «Nova conversa» (al mòbil, a pantalla sencera).
+  Totes dues saben on ets (projecte, client, objectiu o la tasca oberta).
 - Demanes coses en una frase («crea'm el projecte Web Acme amb un pressupost de 4.500 €», «hem gastat 300 € en
   llicències al projecte X», «com va el client Y») i l'assistent les fa a Whitespring com tu, amb els teus permisos; la
   resposta arriba en directe i cada pas surt com una línia enllaçada al que ha creat o tocat.

@@ -42,6 +42,10 @@ const draft = reactive({
   roles: [] as Role[], milestones: [] as DraftMilestone[], tasks: [] as DraftTask[], automations: [] as Tpl['automations'],
 })
 const snapshot = ref('')
+/** The version the draft was copied from: what a save says it builds on (a newer one on the server is a conflict). */
+const baseVersion = ref(0)
+/** Someone else changed the template while this draft had unsaved edits: the draft stays, the reader chooses. */
+const conflict = ref(false)
 function reset(x: Tpl) {
   const roles = x.roles.map(name => ({ uid: ++uid, name, was: name }))
   const roleUid = (name: string | null) => String(roles.find(r => r.name === name)?.uid ?? '')
@@ -54,9 +58,18 @@ function reset(x: Tpl) {
     tasks: x.tasks.map(k => ({ key: k.key, parentKey: k.parentKey ?? '', milestoneKey: k.milestoneKey ?? '', title: k.title, description: k.description ?? '', priority: k.priority, estimate: hours(k.estimateMinutes), offset: str(k.dueOffsetDays), roleUid: roleUid(k.role) })),
   })
   snapshot.value = JSON.stringify(draft)
+  baseVersion.value = x.version
+  conflict.value = false
 }
-watch(tpl, (x) => { if (x) reset(x) }, { immediate: true })
 const dirty = computed(() => snapshot.value !== '' && JSON.stringify(draft) !== snapshot.value)
+// The draft follows the server only while it has no unsaved edits; otherwise what was typed is never overwritten.
+watch(tpl, (x) => { if (x && !dirty.value) reset(x) }, { immediate: true })
+const discard = useDiscard()
+onBeforeRouteLeave(() => discard(dirty.value))
+const onUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault() }
+onMounted(() => window.addEventListener('beforeunload', onUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onUnload))
+async function cancelEdits() { if (tpl.value && await discard(dirty.value)) reset(tpl.value) }
 const editable = computed(() => !!tpl.value?.canManage && !tpl.value.archived)
 
 // ---- lists (keys stay stable: tasks point to milestones and parents by key)
@@ -122,7 +135,7 @@ async function save() {
     await $fetch(`/api/v1/project-templates/${id}` as string, {
       method: 'PUT',
       body: {
-        version: tpl.value.version, name: draft.name, description: draft.description.trim() || null, currency: draft.currency.trim().toUpperCase() || null,
+        version: baseVersion.value, name: draft.name, description: draft.description.trim() || null, currency: draft.currency.trim().toUpperCase() || null,
         contractType: draft.contractType, billingIncrementMinutes: draft.increment, budgetMinutes: toMinutes(draft.budgetHours), hourBank,
         ...(finance.value ? { agreedAmount: draft.contractType === 'fixed_price' ? amount(draft.agreedAmount) : null, hourlyAmount: draft.contractType === 'fixed_price' ? null : amount(draft.hourlyAmount) } : {}),
         roles: draft.roles.map(r => r.name.trim()).filter(Boolean),
@@ -136,17 +149,25 @@ async function save() {
     })
     toasts.success(t('common.saved'))
     await refresh()
+    if (tpl.value) reset(tpl.value) // saved: the draft is the server's again
   }
   catch (e) {
     toasts.error(e)
-    if (errorCode(e) === 'stale') await refresh()
+    // Any failure keeps what was typed. A conflict also loads the server's version, shown next to the draft.
+    if (errorCode(e) === 'stale') { await refresh(); conflict.value = true }
   }
   finally { saving.value = false }
 }
 
 // ---- share, archive
 async function act(path: string, body?: Record<string, unknown>) {
-  try { await $fetch(`/api/v1/project-templates/${id}/${path}` as string, { method: 'POST', body }); await refresh(); return true }
+  try {
+    await $fetch(`/api/v1/project-templates/${id}/${path}` as string, { method: 'POST', body })
+    await refresh()
+    // Sharing and archiving do not touch what the draft edits: unsaved edits now build on the new version.
+    if (dirty.value && tpl.value) baseVersion.value = tpl.value.version
+    return true
+  }
   catch (e) { toasts.error(e); return false }
 }
 async function share() { if (await act('share')) toasts.success(t('projectTemplates.shareDone')) }
@@ -183,6 +204,13 @@ async function archive(archived: boolean) {
       <p v-else-if="!tpl.canManage" class="text-sm muted">{{ t('projectTemplates.readOnly') }}</p>
       <p v-else-if="!tpl.shared" class="text-sm muted">{{ t('projectTemplates.privateNote') }}</p>
 
+      <div v-if="conflict" role="alert" class="alert alert-warning flex flex-col items-start gap-2 text-sm">
+        <p class="font-medium">{{ t('projectView.conflict') }}</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm" @click="tpl && reset(tpl)">{{ t('projectView.loadServer') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="tpl && (baseVersion = tpl.version, conflict = false)">{{ t('projectView.keepMine') }}</button>
+        </div>
+      </div>
       <form class="flex flex-col gap-4 sm:gap-6" v-submit="save">
         <fieldset :disabled="!editable" class="contents">
           <section class="card bg-base-100" aria-labelledby="tpl-general">
@@ -325,7 +353,7 @@ async function archive(archived: boolean) {
 
         <div v-if="editable" class="flex flex-wrap items-center gap-3 sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:bottom-0 bg-base-200/95 py-3 z-10">
           <button class="btn btn-primary btn-sm" :disabled="saving || !dirty">{{ t('common.save') }}</button>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="tpl && reset(tpl)">{{ t('common.cancel') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="!dirty" @click="cancelEdits">{{ t('common.cancel') }}</button>
           <span v-if="dirty" class="text-sm muted" role="status">{{ t('projectTemplates.dirty') }}</span>
         </div>
       </form>

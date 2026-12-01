@@ -35,7 +35,7 @@ import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmou
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
-import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
+import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
@@ -251,6 +251,10 @@ beforeAll(async () => {
     r('reopenMonthClose', await reopenClose(admin, mc.id, { version: mc.version, reason: 'Prova' }))
   }
   r('listEntries', await listEntries(admin, {}))
+  r('listEntries', await listEntries(admin, { unvalued: true }))
+  r('listProjectEntries', await listProjectEntries(admin, project.id))
+  r('listProjectEntries', await listProjectEntries(admin, project.id, { unvalued: true }))
+  r('listProjectEntries', await listProjectEntries(admin, project.id, { unpriced: true }))
   r('dailyTotals', await dailyTotals(admin, { fromDate: '2026-11-01', toDate: '2026-11-08' }))
   r('startTimer', await startTimer(admin, task.id))
   r('getTimer', await getTimer(admin))
