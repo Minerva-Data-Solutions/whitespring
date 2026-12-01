@@ -178,6 +178,12 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
 
+## Upgrading to v0.23.1
+
+Rebuild the image; nothing else. The runtime image now installs `ca-certificates` when it includes the Codex CLI: the
+CLI trusts the system's CA store, which `node:*-slim` lacks, so every Codex turn failed with «workspace routing
+discovery failed». No migration, no new variable.
+
 ## Upgrading to v0.23.0 (project templates)
 
 Nothing manual: `migrate` applies migration 0045 before `app` starts. It adds four tables (`project_templates` and its

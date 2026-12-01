@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.23.1 — Codex a la imatge de producció (publicada 2026-12-01)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| `ca-certificates` a la imatge quan porta Codex | Contenidor `node:26.13.0-trixie-slim` + `@openai/codex` 0.172.0 i un compte de ChatGPT real: sense certificats, `turn.failed` «workspace routing discovery failed»; amb certificats i amb la imatge reconstruïda (`docker build .`), el torn respon. En local (`CODEX_ENABLED=on`), un torn sencer per `POST /api/v1/assistant/threads/{id}/messages` amb la via `codex`: `searchTools`, `listProjects` i resposta | en verd. Pendent: el propietari prova el xat amb Codex a whitespring.app |
+
 ## v0.23.0 — plantilles de projecte (publicada 2026-11-30)
 
 | Tiquet | Prova | Resultat |

@@ -1,4 +1,10 @@
 {
+  "v0.23.1": {
+    "status": "released",
+    "date": "2026-12-01",
+    "theme": "Codex funciona a la imatge de producció",
+    "features": []
+  },
   "v0.23.0": {
     "status": "released",
     "date": "2026-11-30",
