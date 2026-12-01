@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Accounting → Factures (OR-3): every invoice, newest first, with filters and «Carrega'n més» (the API's cursor).
-// «Nova factura» creates a draft and opens its editor. Totals are the ones the server stored; an incomplete draft shows
+// «Nova factura» creates a draft and opens its editor. Issued ones show their number; credit notes are marked (OR-4). Totals are the ones the server stored; an incomplete draft shows
 // «Incompleta», never 0.
 interface Named { id: string, name: string }
 interface Item {
-  id: string, status: 'draft' | 'issued' | 'cancelled', legalEntity: Named, client: Named, currency: string,
+  id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, legalEntity: Named, client: Named, currency: string,
   issueDate: string | null, operationDate: string | null, total: string | null, netTotal: string, complete: boolean, createdAt: string
 }
 interface Page { items: Item[], nextCursor: string | null }
@@ -112,8 +112,9 @@ async function create() {
         <ul v-else class="rows">
           <li v-for="i in items" :key="i.id" class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div class="flex-1 min-w-56">
-              <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold">{{ i.client.name }}</NuxtLink>
+              <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold"><span v-if="i.number" class="num">{{ i.number }} · </span>{{ i.client.name }}</NuxtLink>
               <span class="badge badge-sm status-pill ml-2 align-middle" :class="statusClass[i.status]">{{ t(`accounting.invoices.status.${i.status}`) }}</span>
+              <span v-if="i.kind === 'credit_note'" class="badge badge-sm badge-outline ml-1 align-middle">{{ t('accounting.invoices.creditNote') }}</span>
               <div class="text-meta muted">
                 {{ i.issueDate ? day(i.issueDate) : i.operationDate ? day(i.operationDate) : t('accounting.invoices.noDate') }}<template v-if="entities.length > 1"> · {{ i.legalEntity.name }}</template>
               </div>

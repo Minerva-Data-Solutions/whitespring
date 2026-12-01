@@ -203,13 +203,7 @@ describe('editing a draft', () => {
     expect((await updateInvoice(w.accountant, inv.id, { version: manual.version, bankAccountId: null })).bankAccountId).toBeNull()
   })
 
-  it('an issued invoice cannot be edited or deleted (409 invoice_locked)', async () => {
-    const w = await world()
-    const inv = await createInvoice(w.accountant, parse({ clientId: w.andorran.id }))
-    await getDb().update(invoices).set({ status: 'issued' }).where(eq(invoices.id, inv.id))
-    await expectFail(updateInvoice(w.accountant, inv.id, { version: inv.version, notes: 'x' }), 409, 'invoice_locked')
-    await expectFail(deleteInvoice(w.accountant, inv.id), 409, 'invoice_locked')
-  })
+  // An issued invoice cannot be edited or deleted (409 invoice_locked): tests/invoice-issue.test.ts issues one for real.
 })
 
 describe('deleting a draft', () => {

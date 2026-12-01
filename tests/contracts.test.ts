@@ -87,6 +87,7 @@ import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, upd
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
+import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -168,6 +169,15 @@ beforeAll(async () => {
   r('getInvoice', await getInvoice(admin, invoice.id))
   r('listInvoices', await listInvoices(admin, { limit: 1 }))
   r('calculateDocument', await calculateDocument(admin, routes.calculateDocument.body.parse({ invoiceId: invoice.id, lines: invBody.lines })))
+  // Accounting OR-4: issue an invoice, correct it in full (it is cancelled) and read it back with its frozen parties.
+  await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true, legalName: 'Minerva SLU', taxId: 'L-1', addressLine1: 'C/ 1', postalCode: 'AD500', city: 'Andorra', country: 'AD', registryText: 'Registre 1' }, ent.id)
+  const fiscalClient = await saveClient(admin, { name: 'Fiscal', legalName: 'Fiscal SA', taxId: 'A-1', addressLine1: 'C/ 2', postalCode: 'AD700', city: 'Escaldes', country: 'AD', locale: 'ca', status: 'active' })
+  const toIssue = await createInvoice(admin, routes.createInvoice.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, issueDate: '2026-06-02', lines: [{ description: 'Feina', quantity: '1', unitPrice: '100', taxRateId: taxRate.id }] }))
+  expect(routes.issueInvoice.response.strict().safeParse(JSON.parse(JSON.stringify(await issueInvoice(admin, toIssue.id, { version: toIssue.version, preview: true })))).error).toBeUndefined()
+  const issued = await issueInvoice(admin, toIssue.id, { version: toIssue.version })
+  const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
+  r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
+  r('getInvoice', await getInvoice(admin, issued.id))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))

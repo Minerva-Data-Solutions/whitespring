@@ -18,7 +18,17 @@ export interface InvoiceDocument extends DocumentTotals {
   legalEntity: { id: string, name: string }, client: { id: string, name: string, legalName: string | null, taxId: string | null, country: string | null },
   currency: string, issueDate: string | null, operationDate: string | null, dueDate: string | null,
   discount: { kind: 'percent' | 'amount', value: string } | null, notes: string | null, secondLocale: 'es' | 'en' | null, bankAccountId: string | null
+  // Issuing and credit notes (OR-4)
+  number: string | null, issuedAt: string | null, issuedBy: string | null, issuer: PartySnapshot | null, customer: PartySnapshot | null,
+  rectifies: InvoiceRef | null, rectifyReason: string | null, creditNotes: InvoiceRef[], creditedTotal: string | null, remainingTotal: string | null,
+  warnings: 'original_older_than_3_years'[]
 }
+/** Fiscal data frozen when the document was issued. */
+export interface PartySnapshot {
+  name: string, legalName: string | null, taxId: string | null, addressLine1: string | null, addressLine2: string | null,
+  postalCode: string | null, city: string | null, region: string | null, country: string | null, isBusiness?: boolean, registryText?: string | null
+}
+export interface InvoiceRef { id: string, number: string | null, status?: 'draft' | 'issued' | 'cancelled', issueDate: string | null, total: string | null }
 
 /**
  * A line being edited. `tax` is `rate:<id>`, `exempt:<id>`, `''` (none chosen) or undefined: a new line that asks the

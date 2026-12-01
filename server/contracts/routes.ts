@@ -13,6 +13,7 @@ import { BankAccountInput, BankAccountPatch } from '../services/accounting/confi
 import { CatalogItemInput, CatalogItemPatch } from '../services/accounting/catalog'
 import { CalculateInput } from '../services/accounting/documents'
 import { InvoiceInput, InvoiceListQuery, InvoicePatch } from '../services/accounting/invoices'
+import { CreditNoteInput, IssueInput } from '../services/accounting/issue'
 import { SeriesUpdate } from '../services/accounting/series'
 import { TaxExemptionInput, TaxExemptionPatch, TaxRateInput, TaxRatePatch } from '../services/accounting/taxes'
 import { InstantiateBody } from '../services/templates/instantiate'
@@ -50,11 +51,12 @@ export interface Contract {
   /** Domain error codes this route may return besides the common ones. */
   errors?: string[]
   /**
-   * Outward action (agents-actius 01): what the client sees (`publish`) or amounts (`finance`). Agents cannot call it
+   * Outward action (agents-actius 01): what the client sees (`publish`), amounts (`finance`) or accounting documents
+   * (`accounting`, v0.24.0: approved by whoever has the accounting flag, not the finance one). Agents cannot call it
    * directly (403 `approval_required`); they propose it and a person with that permission approves (POST /proposals).
    * `approvalIf` narrows it to some bodies (e.g. only the client audience).
    */
-  approval?: 'publish' | 'finance' | 'automation'
+  approval?: 'publish' | 'finance' | 'automation' | 'accounting'
   /** Only people may call it (agents get 403 `agent_not_allowed`); hidden from agents' MCP tools. */
   personOnly?: boolean
   approvalIf?: (body: any) => boolean
@@ -491,8 +493,10 @@ export const routes = {
   listInvoices: op({ method: 'get', path: '/invoices', tag: 'Accounting', auth: 'any', summary: 'Invoices, newest first, with their stored totals. Filters: client, company, status, document date (`from`/`to`) and text; `cursor` continues with `nextCursor`', query: InvoiceListQuery, response: R.InvoiceList, errors: ['accounting_forbidden', 'invalid_cursor'] }),
   createInvoice: op({ method: 'post', path: '/invoices', tag: 'Accounting', auth: 'any', idempotencyKey: true, summary: 'Create an invoice draft (no number until it is issued). The server resolves each line (catalogue item, proposed tax) and computes the totals', body: InvoiceInput, response: R.Invoice, errors: ['accounting_forbidden', 'legal_entity_required', 'invalid_legal_entity', 'invalid_client', 'invalid_bank_account', 'invalid_tax_rate', 'invalid_exemption', 'invalid_catalog_item', 'description_required', 'price_required', 'discount_too_large'] }),
   getInvoice: op({ method: 'get', path: '/invoices/{id}', tag: 'Accounting', auth: 'any', summary: 'An invoice with its lines, tax groups («0 %» and «no tax» apart) and totals', params: P.id, response: R.Invoice, errors: ['accounting_forbidden', 'not_found'] }),
-  updateInvoice: op({ method: 'patch', path: '/invoices/{id}', tag: 'Accounting', auth: 'any', summary: 'Edit a draft (optimistic `version`). `lines` replaces the whole list in order; a saved line sent with its `id` keeps its tax. Changing the date recomputes the due date unless `dueDate` is sent', params: P.id, body: InvoicePatch, response: R.Invoice, errors: ['accounting_forbidden', 'not_found', 'stale', 'invoice_locked', 'invalid_client', 'invalid_bank_account', 'invalid_line', 'invalid_tax_rate', 'invalid_exemption', 'invalid_catalog_item', 'description_required', 'price_required', 'discount_too_large'] }),
+  updateInvoice: op({ method: 'patch', path: '/invoices/{id}', tag: 'Accounting', auth: 'any', summary: 'Edit a draft (optimistic `version`). `lines` replaces the whole list in order; a saved line sent with its `id` keeps its tax. Changing the date recomputes the due date unless `dueDate` is sent. An issued or cancelled invoice never changes (409 invoice_locked); a credit note keeps the client and currency of its invoice', params: P.id, body: InvoicePatch, response: R.Invoice, errors: ['accounting_forbidden', 'not_found', 'stale', 'invoice_locked', 'credit_note_fixed', 'invalid_client', 'invalid_bank_account', 'invalid_line', 'invalid_tax_rate', 'invalid_exemption', 'invalid_catalog_item', 'description_required', 'price_required', 'discount_too_large'] }),
   deleteInvoice: op({ confirm: 'destructive', method: 'delete', path: '/invoices/{id}', tag: 'Accounting', auth: 'any', summary: 'Delete a draft (it has no number). An issued invoice is never deleted (409 invoice_locked); correct it with a credit note', params: P.id, query: z.object({ version: z.coerce.number().int().positive().optional().meta({ description: 'Refuse (409 stale) if the draft changed since this version' }) }), response: Ok, errors: ['accounting_forbidden', 'not_found', 'stale', 'invoice_locked'] }),
+  issueInvoice: op({ approval: 'accounting', approvalIf: (b: { preview?: boolean }) => !b?.preview, method: 'post', path: '/invoices/{id}/issue', tag: 'Accounting', auth: 'any', idempotencyKey: true, summary: 'Issue a draft invoice or credit note: it takes the next number of its series (consecutive, no gaps), the issue date (today if empty; never before the series\' last issued document), and a frozen copy of the company\'s and the client\'s fiscal data; from then on it never changes. Issuing a credit note that leaves nothing of its invoice cancels that invoice. `preview: true` returns the draft with the number and data it would get and writes nothing (agents preview freely; issuing is proposed for a person with the accounting flag to approve)', params: P.id, body: IssueInput, response: R.Invoice, errors: ['accounting_forbidden', 'not_found', 'stale', 'not_draft', 'fiscal_data_missing', 'no_lines', 'tax_required', 'date_before_last', 'series_missing', 'number_taken', 'not_creditable', 'credit_note_not_negative', 'credit_exceeds_invoice'] }),
+  createCreditNote: op({ method: 'post', path: '/invoices/{id}/credit-notes', tag: 'Accounting', auth: 'any', idempotencyKey: true, summary: 'Start correcting an issued invoice: a credit-note draft for the same client, company and currency, with the reason. `full: true` copies every line negated (issuing it cancels the invoice); otherwise it starts empty for the difference (negative quantities). It is issued with issueInvoice, from the credit-note series. `warnings` says when the invoice is more than 3 years old', params: P.id, body: CreditNoteInput, response: R.Invoice, errors: ['accounting_forbidden', 'not_found', 'not_creditable', 'credit_exceeds_invoice'] }),
   openapi: op({ method: 'get', path: '/openapi.json', tag: 'Settings', auth: 'public', summary: 'This OpenAPI document', response: z.looseObject({}) }),
 
   // ---- areas

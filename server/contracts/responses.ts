@@ -101,14 +101,27 @@ const DocumentDiscount = z.object({ kind: z.enum(['percent', 'amount']), value: 
 const InvoiceKind = z.enum(['invoice', 'credit_note'])
 const InvoiceStatus = z.enum(['draft', 'issued', 'cancelled'])
 const Named = z.object({ id, name: z.string() })
+const PartySnapshot = z.object({
+  name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()),
+  isBusiness: z.boolean().optional().meta({ description: 'Client only' }), registryText: n(z.string()).optional().meta({ description: 'Issuer only' }),
+}).meta({ id: 'PartySnapshot', description: 'Fiscal data frozen when the document was issued' })
+const InvoiceRef = z.object({ id, number: n(z.string()), status: InvoiceStatus.optional(), issueDate: n(date), total: n(money) })
 export const Invoice = z.object({
-  id, kind: InvoiceKind, status: InvoiceStatus, legalEntity: Named,
+  id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()).meta({ description: 'From its series when issued; null on a draft' }), legalEntity: Named,
   client: z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()) }).meta({ description: 'Projection of the client: name and fiscal identity' }),
   currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
-  secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals, createdBy: uid, version: z.number().int(), ...stamps,
+  secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals,
+  issuedAt: n(dt), issuedBy: n(uid), issuer: n(PartySnapshot).meta({ description: 'The issuing company as it was when issued (null on a draft)' }),
+  customer: n(PartySnapshot).meta({ description: 'The client as it was when issued (null on a draft)' }),
+  rectifies: n(InvoiceRef).meta({ description: 'Credit note: the invoice it corrects' }), rectifyReason: n(z.string()),
+  creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
+  creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
+  remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
+  warnings: z.array(z.enum(['original_older_than_3_years'])).meta({ description: 'Credit note: the invoice it corrects was issued more than 3 years before' }),
+  createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Invoice' })
 export const InvoiceListItem = z.object({
-  id, kind: InvoiceKind, status: InvoiceStatus, legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
+  id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()), rectifiesInvoiceId: n(id), legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
   netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), version: z.number().int(), ...stamps,
 }).meta({ id: 'InvoiceListItem' })
 export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
@@ -450,7 +463,7 @@ export const ClientDocument = z.object({
 
 // ---- proposals (v0.7.0, agents-actius 01)
 const ProposalStatus = z.enum(PROPOSAL_STATUSES)
-const Permission = z.enum(['publish', 'finance', 'automation'])
+const Permission = z.enum(['publish', 'finance', 'automation', 'accounting'])
 export const ProposalListItem = z.object({
   id, title: z.string(), status: ProposalStatus, required: z.array(Permission), projectId: n(id), projectName: n(z.string()),
   proposedBy: uid, proposedByName: z.string(), steps: z.number().int(), operations: z.array(z.string()).meta({ description: 'operationIds, in order' }),

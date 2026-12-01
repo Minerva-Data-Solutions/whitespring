@@ -367,6 +367,44 @@ Per ordre de risc:
   l'anul·la; un agent ho ha de proposar.
 - **Checklist:** `tests/invoice-issue.test.ts` (concurrència, dades que falten, data, immutabilitat, rectificativa
   parcial i total); `proposals.test`; `assistant.test`.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0049_accounting_issue`: `number`, `issued_at`, `issued_by`, `issuer_snapshot`, `client_snapshot`,
+    `rectifies_invoice_id`, `rectify_reason`. Restriccions (totes expressables amb Drizzle): únic
+    `(legal_entity_id, kind, number)` amb número; número ⇔ no esborrany; emesa ⇒ data, autor, fotografies i total;
+    rectificativa ⇔ factura rectificada + motiu; només una factura (no una rectificativa) pot quedar `cancelled`.
+  - `server/services/accounting/issue.ts`. Emetre bloqueja, per aquest ordre, la factura, l'original (si és
+    rectificativa) i la sèrie (`FOR UPDATE`); mou `next_number`, `issued_count` i `last_year`; reescriu les línies i els
+    totals calculats; desa número, data, venciment i fotografies. Si res falla, tot es desfà i el número no es gasta.
+    `afterIssue` és el punt on l'OR-5 afegirà el PDF dins la mateixa transacció.
+  - El cos porta `version` obligatòria (el que s'ha revisat o proposat és el que s'emet: `409 stale`). `preview: true`
+    fa totes les comprovacions sense bloquejar ni escriure i torna l'esborrany amb el número, les dates i les
+    fotografies que tindria (estat encara `draft`); l'agent el fa sense proposta (`approvalIf: !preview`), com el
+    tancament del mes. L'any del número és el de la data d'emissió.
+  - Dades fiscals obligatòries (`data.missing`, noms `legalEntity.<camp>` / `client.<camp>`): societat → raó social,
+    NRT, adreça, codi postal, població i país; client → adreça, codi postal, població i país, i, si és empresa, raó
+    social i NRT (un particular surt amb el seu nom). Sense línies, `409 no_lines`; línies sense impost,
+    `409 tax_required` amb `data.positions`.
+  - Venciment en emetre: si l'esborrany no tenia data d'emissió i el venciment era buit o el calculat des de l'operació,
+    es recalcula des de la data d'emissió. Les rectificatives no tenen venciment.
+  - Rectificativa: `POST /invoices/{id}/credit-notes` `{ reason, full? }` (directe per a agents, `Idempotency-Key`).
+    `full: true` copia les línies en negatiu amb el mateix descompte (totals exactament oposats); si no, esborrany buit
+    per a la diferència. Mateix client, societat, moneda, compte i segona llengua; `PATCH` no pot canviar client ni
+    moneda (`400 credit_note_fixed`). En emetre-la: total negatiu (`409 credit_note_not_negative`: per sumar, una
+    factura nova) i no més del que queda (`409 credit_exceeds_invoice` amb `data.remainingTotal`). Quan les
+    rectificatives emeses sumen tot el total, l'original passa a `cancelled` (també amb diverses parcials), auditat
+    `invoice.cancel`. Només es rectifica una factura emesa (`409 not_creditable`).
+  - La factura emesa torna `creditNotes` (esborranys inclosos), `creditedTotal` i `remainingTotal` (total menys
+    rectificatives; els cobraments arriben amb l'OR-6). La rectificativa torna `rectifies` i
+    `warnings: ['original_older_than_3_years']` (avís, no bloqueig). Llista: `number`, `rectifiesInvoiceId`; `q` busca
+    també el número. Codis nous: `no_lines`, `series_missing`, `number_taken`, `not_creditable`,
+    `credit_note_not_negative`, `credit_exceeds_invoice`, `credit_note_fixed`.
+  - Aprovació `accounting` a `routes.ts`, `proposals.ts` (aprova i veu la proposta qui té `canManageAccounting`; amb
+    només `canViewFinance`, 404) i `responses.ts`; l'assistent la reté com qualsevol altra proposta (`hold.ts` només
+    canvia el text). Els avisos de proposta nova segueixen anant als admins que poden aprovar-la (un comptable no
+    admin la veu a `/proposals`).
+  - UI: «Emet» (desactivat amb canvis sense desar) demana la vista prèvia i confirma amb el número; si falten dades,
+    un avís amb la llista. Emesa: bloc «Emissió» amb emissor, destinatari, rectificat i rectificatives; «Rectifica»
+    obre un diàleg amb el motiu i l'abast. La llista mostra número i «Rectificativa».
 
 ### OR-5 — PDF
 

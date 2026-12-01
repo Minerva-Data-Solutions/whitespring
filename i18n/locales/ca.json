@@ -1571,6 +1571,16 @@
     "price_required": "Cada línia necessita un preu: l'article no en té.",
     "discount_too_large": "El descompte no pot superar la suma de les línies.",
     "invoice_locked": "Aquesta factura ja està emesa: no es pot canviar ni esborrar.",
+    "fiscal_data_missing": "Falten dades fiscals de la societat o del client per emetre.",
+    "no_lines": "No es pot emetre un document sense línies.",
+    "tax_required": "Cada línia necessita un impost o un motiu de «sense impost» per emetre.",
+    "date_before_last": "La data d'emissió no pot ser anterior a l'última factura emesa d'aquesta sèrie.",
+    "series_missing": "Aquesta societat no té sèrie de numeració per a aquest document.",
+    "number_taken": "Aquest número ja existeix: revisa el patró de la sèrie.",
+    "not_creditable": "Només es pot rectificar una factura emesa que no estigui anul·lada.",
+    "credit_note_not_negative": "Una rectificativa ha de restar: posa quantitats negatives. Per sumar, fes una factura nova.",
+    "credit_exceeds_invoice": "La rectificativa treu més del que queda de la factura.",
+    "credit_note_fixed": "Una rectificativa va al mateix client i en la mateixa moneda que la factura.",
     "invalid_cursor": "La paginació no és vàlida: torna a carregar la llista.",
     "accounting_forbidden": "No tens accés a la comptabilitat.",
     "series_locked": "Aquesta sèrie ja ha emès documents: el proper número només pot pujar.",
@@ -2100,7 +2110,55 @@
       "deleteText": "Encara no té número, així que no es gasta cap número de la sèrie. No es pot desfer.",
       "delete": "Esborra l'esborrany",
       "deleted": "Esborrany esborrat.",
-      "lockedHelp": "Aquesta factura ja no és un esborrany: no es pot editar."
+      "lockedHelp": "Ja no és un esborrany: no es pot editar ni esborrar. Es corregeix amb una rectificativa.",
+      "creditNote": "Rectificativa"
+    },
+    "issue": {
+      "issue": "Emet",
+      "invoiceNumber": "Factura {number}",
+      "creditNoteNumber": "Rectificativa {number}",
+      "creditNoteDraft": "Esborrany de rectificativa",
+      "saveFirst": "Desa els canvis abans d'emetre: s'emet el que hi ha desat.",
+      "confirmTitle": "Vols emetre-la amb el número {number}?",
+      "confirmText": "Data d'emissió: {date}. Destinatari: {client}. Un cop emesa, no es pot editar ni esborrar.",
+      "confirmCredit": "Rectifica la factura {number}; si no en deixa res, l'anul·la.",
+      "olderThan3Years": "La factura que rectifica té més de 3 anys: comprova que encara es pot rectificar.",
+      "issued": "Emesa amb el número {number}.",
+      "missingTitle": "Falten dades fiscals per emetre-la:",
+      "missingHelp": "Les de la societat es completen a Comptabilitat → Configuració; les del client, a la seva fitxa.",
+      "fields": {
+        "legalEntity": "Societat",
+        "client": "Client"
+      },
+      "field": {
+        "legalName": "raó social",
+        "taxId": "identificador fiscal",
+        "addressLine1": "adreça",
+        "postalCode": "codi postal",
+        "city": "població",
+        "country": "país"
+      },
+      "issuedTitle": "Emissió",
+      "issuedLine": "Número {number}, data d'emissió {date}. Emesa el {at}.",
+      "issuer": "Emissor",
+      "customer": "Destinatari",
+      "taxId": "Identificador fiscal",
+      "credited": "Rectificat",
+      "remaining": "Total menys rectificatives",
+      "creditNotes": "Rectificatives"
+    },
+    "rectify": {
+      "action": "Rectifica",
+      "title": "Rectificar la factura {number}",
+      "intro": "Una factura emesa no es canvia: es corregeix amb una rectificativa, de la seva pròpia sèrie. Primer en surt un esborrany que pots revisar.",
+      "reason": "Motiu",
+      "scope": "Abast",
+      "full": "Pel total: totes les línies en negatiu. En emetre-la, la factura queda anul·lada.",
+      "partial": "Parcial: un esborrany buit on afegeixes la diferència amb quantitats negatives.",
+      "create": "Crea l'esborrany",
+      "created": "Esborrany de rectificativa creat.",
+      "rectifies": "Rectifica",
+      "draftHelp": "Les quantitats negatives resten. No pot treure més del que queda de la factura."
     },
     "document": {
       "header": "Dades del document",
@@ -2785,7 +2843,8 @@
     "required": {
       "publish": "Publicació",
       "finance": "Imports",
-      "automation": "Regles d'automatització"
+      "automation": "Regles d'automatització",
+      "accounting": "Comptabilitat"
     },
     "requiredLabel": "Permís necessari",
     "approved": "Proposta aprovada i executada.",

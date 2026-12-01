@@ -28,9 +28,10 @@ const NOT_PROPOSABLE_TAGS = new Set(['Proposals'])
 
 export type ProposalInput = z.infer<typeof ProposalInput>
 
-type Permission = 'publish' | 'finance' | 'automation'
+type Permission = 'publish' | 'finance' | 'automation' | 'accounting'
 // `automation` depends on the rule (admin, or owner of its project): checked per operation in `approvable`.
-const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : true)
+// `accounting` (v0.24.0): the accounting flag, never `canViewFinance`.
+const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : p === 'accounting' ? a.canManageAccounting : true)
 const shapeOf = (s: z.ZodType | undefined) => (s && 'shape' in s ? (s as z.ZodObject).shape as Record<string, z.ZodType> : undefined)
 
 function contractOf(name: string): Contract | undefined {
@@ -130,7 +131,7 @@ function canSeeRow(actor: Actor): SQL {
   const own = or(eq(proposals.proposedBy, actor.userId),
     sql`exists (select 1 from ${user} where ${user.id} = ${proposals.proposedBy} and ${user.agentOwnerId} = ${actor.userId})`)!
   if (actor.kind !== 'person' || actor.role === 'client') return own
-  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null, 'automation'].filter(Boolean) as string[]
+  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null, 'automation', actor.canManageAccounting ? 'accounting' : null].filter(Boolean) as string[]
   const permsOk = sql`${proposals.required} <@ ${sql.raw(`ARRAY[${perms.map(p => `'${p}'`).join(',')}]::text[]`)}`
   const projectOk = or(sql`${proposals.projectId} is null`, sql`${proposals.projectId} in (${visibleProjectIds(actor)})`)
   // Rules: admins, or the owner of the rule's project.

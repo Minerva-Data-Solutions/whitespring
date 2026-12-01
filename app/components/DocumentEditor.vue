@@ -13,7 +13,7 @@ const props = defineProps<{
   calcExtra?: Record<string, string>
   saving?: boolean
 }>()
-const emit = defineEmits<{ save: [body: Record<string, unknown>] }>()
+const emit = defineEmits<{ save: [body: Record<string, unknown>], dirty: [dirty: boolean] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 
@@ -78,6 +78,8 @@ const sendable = computed(() => lines.value.every(l => l.description.trim() && Q
   && (!form.discountKind || !form.discountValue.trim() || (form.discountKind === 'percent' ? PCT : AMOUNT).test(toApiAmount(form.discountValue)))
   && /^[A-Za-z]{3}$/.test(form.currency.trim()))
 const dirty = computed(() => JSON.stringify(body()) !== pristine.value)
+// The page holds actions on the saved document (issuing): it must know when there are unsaved edits.
+watch(dirty, d => emit('dirty', d), { immediate: true })
 
 // ---- the server's calculation while editing
 let seq = 0

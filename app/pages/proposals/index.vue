@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Agent proposals (agents-actius 01): what agents want to do outward, for the people who can approve it.
-interface Row { id: string, title: string, status: string, required: ('publish' | 'finance' | 'automation')[], projectId: string | null, projectName: string | null, proposedByName: string, steps: number, expiresAt: string, createdAt: string }
+interface Row { id: string, title: string, status: string, required: ('publish' | 'finance' | 'automation' | 'accounting')[], projectId: string | null, projectName: string | null, proposedByName: string, steps: number, expiresAt: string, createdAt: string }
 const { t } = useI18n()
 useHead({ title: t('proposals.title') })
 const filter = usePersistedRef('proposals.filter', 'to_approve')

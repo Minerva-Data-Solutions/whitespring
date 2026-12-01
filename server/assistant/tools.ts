@@ -95,7 +95,7 @@ export interface ModelTool { type: 'function', function: { name: string, descrip
 function describe(t: Tool) {
   const c: Contract = t.contract
   return [c.summary,
-    c.approval ? 'Outward action (amounts or what the client sees): the person confirms it in the thread before it runs.' : '',
+    c.approval ? 'Outward action (amounts, accounting documents or what the client sees): the person confirms it in the thread before it runs.' : '',
     c.confirm ? 'Destructive: the person confirms it in the thread before it runs.' : '',
     c.errors?.length ? `Error codes: ${c.errors.join(', ')}.` : ''].filter(Boolean).join(' ')
 }

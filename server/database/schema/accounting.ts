@@ -1,7 +1,7 @@
 // Accounting (v0.24.0, accounting-invoicing): a management record of quotes and invoices per issuing company.
 import { sql } from 'drizzle-orm'
-import { boolean, char, check, date, index, integer, numeric, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { stamps } from './columns'
+import { boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { stamps, ts } from './columns'
 import { user } from './auth'
 import { legalEntities } from './core'
 import { clientAccounts } from './work'
@@ -122,9 +122,28 @@ export const INVOICE_STATUSES = ['draft', 'issued', 'cancelled'] as const
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const
 export const SECOND_LOCALES = ['es', 'en'] as const
 
+/** Who an issued document was from or to, frozen when it was issued (OR-4): later edits of the company or client never change it. */
+export interface PartySnapshot {
+  name: string
+  legalName: string | null
+  taxId: string | null
+  addressLine1: string | null
+  addressLine2: string | null
+  postalCode: string | null
+  city: string | null
+  region: string | null
+  country: string | null
+  /** Client only. */
+  isBusiness?: boolean
+  /** Issuer only: registry line printed on the document. */
+  registryText?: string | null
+}
+
 /**
- * Invoices (OR-3, accounting 09). A draft has no number and can be edited and deleted; issuing (OR-4) numbers it and
- * freezes it. `kind = 'credit_note'` and the issue columns arrive with OR-4. Totals are computed by the server
+ * Invoices (OR-3, accounting 09). A draft has no number and can be edited and deleted; issuing (OR-4) numbers it from
+ * its series and freezes it, with a copy of issuer and client. A credit note (`kind = 'credit_note'`) rectifies an
+ * issued invoice, with a reason and signed amounts; once the credit notes add up to the invoice's total it is
+ * `cancelled`. Totals are computed by the server
  * (`services/accounting/totals.ts`) on every save and stored here for lists; `tax_total` and `total` are null while a
  * line has neither a tax rate nor a «no tax» reason (unknown, never 0). The global discount is a percentage
  * (`discount_value` 0–100, 3 decimals) or an amount (2 decimals), applied before taxes.
@@ -149,11 +168,22 @@ export const invoices = pgTable('invoices', {
   netTotal: numeric('net_total', { precision: 16, scale: 2 }).notNull().default('0'),
   taxTotal: numeric('tax_total', { precision: 16, scale: 2 }).default('0'),
   total: numeric('total', { precision: 16, scale: 2 }).default('0'),
+  // Issuing (OR-4): the number of its series, who and when, and the frozen parties.
+  number: text('number'),
+  issuedAt: ts('issued_at'),
+  issuedBy: text('issued_by').references(() => user.id),
+  issuerSnapshot: jsonb('issuer_snapshot').$type<PartySnapshot>(),
+  clientSnapshot: jsonb('client_snapshot').$type<PartySnapshot>(),
+  // Credit notes (OR-4): the invoice it rectifies and why.
+  rectifiesInvoiceId: uuid('rectifies_invoice_id').references((): AnyPgColumn => invoices.id),
+  rectifyReason: text('rectify_reason'),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [
   index('invoices_entity').on(t.legalEntityId),
+  uniqueIndex('invoices_number').on(t.legalEntityId, t.kind, t.number).where(sql`number is not null`),
+  index('invoices_rectifies').on(t.rectifiesInvoiceId),
   index('invoices_client').on(t.clientId),
   index('invoices_created').on(t.createdAt, t.id),
   check('invoices_kind', sql`${t.kind} in ('invoice', 'credit_note')`),
@@ -162,6 +192,10 @@ export const invoices = pgTable('invoices', {
   check('invoices_discount_value', sql`${t.discountValue} is null or (${t.discountValue} >= 0 and (${t.discountKind} <> 'percent' or ${t.discountValue} <= 100))`),
   check('invoices_second_locale', sql`${t.secondLocale} is null or ${t.secondLocale} in ('es', 'en')`),
   check('invoices_total_complete', sql`(${t.taxTotal} is null) = (${t.total} is null)`),
+  check('invoices_number_issued', sql`(${t.number} is null) = (${t.status} = 'draft')`),
+  check('invoices_issued_frozen', sql`${t.status} = 'draft' or (${t.issueDate} is not null and ${t.issuedAt} is not null and ${t.issuedBy} is not null and ${t.issuerSnapshot} is not null and ${t.clientSnapshot} is not null and ${t.total} is not null)`),
+  check('invoices_credit_note', sql`(${t.kind} = 'credit_note') = (${t.rectifiesInvoiceId} is not null) and (${t.kind} <> 'credit_note' or ${t.rectifyReason} is not null)`),
+  check('invoices_cancelled_invoice', sql`${t.status} <> 'cancelled' or ${t.kind} = 'invoice'`),
 ])
 
 /**

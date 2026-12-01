@@ -1,24 +1,36 @@
 <script setup lang="ts">
-// An invoice draft (accounting-invoicing OR-3): edit the header and the lines, see the server's totals, delete it.
-// Only with the accounting flag; anyone else gets a 404, like /accounting.
-import type { InvoiceDocument } from '~/utils/documents'
+// An invoice or a credit note (accounting-invoicing OR-3, OR-4). A draft: edit the header and the lines, see the
+// server's totals, delete it, or issue it («Emet»: the dialog shows the number the server says it will get). Issued:
+// read only, with its number and the fiscal data frozen when it was issued; an invoice is corrected with «Rectifica»
+// (a credit-note draft). Only with the accounting flag; anyone else gets a 404, like /accounting.
+import type { InvoiceDocument, PartySnapshot } from '~/utils/documents'
 
 const { t } = useI18n()
 const route = useRoute()
 const me = useMe()
 const toasts = useToasts()
+const { money, day, when } = useFormat()
 const { confirm } = useConfirm()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
-const id = String(route.params.id)
-const { data: invoice, error, refresh } = await useFetch<InvoiceDocument>(`/api/v1/invoices/${id}` as string)
-useHead({ title: () => invoice.value ? t('accounting.invoices.draftOf', { client: invoice.value.client.name }) : t('accounting.tabs.invoices') })
+const id = computed(() => String(route.params.id))
+const { data: invoice, error, refresh } = await useFetch<InvoiceDocument>(() => `/api/v1/invoices/${id.value}` as string)
+
+const isCredit = computed(() => invoice.value?.kind === 'credit_note')
+const title = computed(() => {
+  const inv = invoice.value
+  if (!inv) return t('accounting.tabs.invoices')
+  if (inv.number) return t(isCredit.value ? 'accounting.issue.creditNoteNumber' : 'accounting.issue.invoiceNumber', { number: inv.number })
+  return t(isCredit.value ? 'accounting.issue.creditNoteDraft' : 'accounting.invoices.draftTitle')
+})
+useHead({ title: () => invoice.value?.number ?? (invoice.value ? t('accounting.invoices.draftOf', { client: invoice.value.client.name }) : t('accounting.tabs.invoices')) })
 
 const saving = ref(false)
+const editing = ref(false)
 async function save(body: Record<string, unknown>) {
   if (!invoice.value) return
   saving.value = true
   try {
-    invoice.value = await $fetch<InvoiceDocument>(`/api/v1/invoices/${id}` as string, { method: 'PATCH', body: { ...body, version: invoice.value.version } })
+    invoice.value = await $fetch<InvoiceDocument>(`/api/v1/invoices/${id.value}` as string, { method: 'PATCH', body: { ...body, version: invoice.value.version } })
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -29,26 +41,167 @@ async function remove() {
   if (!invoice.value) return
   if (!await confirm({ title: t('accounting.invoices.deleteTitle'), text: t('accounting.invoices.deleteText'), confirmLabel: t('accounting.invoices.delete'), danger: true })) return
   try {
-    await $fetch(`/api/v1/invoices/${id}` as string, { method: 'DELETE', query: { version: invoice.value.version } })
+    await $fetch(`/api/v1/invoices/${id.value}` as string, { method: 'DELETE', query: { version: invoice.value.version } })
     toasts.success(t('accounting.invoices.deleted'))
     await navigateTo('/accounting')
   }
   catch (e) { toasts.error(e) }
 }
+
+// ---- issuing: the server previews the number and checks everything first; nothing is computed here
+const missing = ref<string[]>([])
+const issuing = ref(false)
+async function issue() {
+  const inv = invoice.value
+  if (!inv) return
+  missing.value = []
+  issuing.value = true
+  try {
+    let preview: InvoiceDocument
+    try {
+      preview = await $fetch<InvoiceDocument>(`/api/v1/invoices/${inv.id}/issue` as string, { method: 'POST', body: { version: inv.version, preview: true } })
+    }
+    catch (e) {
+      const data = (e as { data?: { data?: { code?: string, missing?: string[] } } }).data?.data
+      if (data?.code === 'fiscal_data_missing') missing.value = data.missing ?? []
+      else toasts.error(e)
+      return
+    }
+    const text = [
+      t('accounting.issue.confirmText', { date: day(preview.issueDate), client: preview.customer?.legalName ?? preview.customer?.name ?? '' }),
+      isCredit.value ? t('accounting.issue.confirmCredit', { number: inv.rectifies?.number ?? '' }) : '',
+      inv.warnings.includes('original_older_than_3_years') ? t('accounting.issue.olderThan3Years') : '',
+    ].filter(Boolean).join(' ')
+    if (!await confirm({ title: t('accounting.issue.confirmTitle', { number: preview.number }), text, confirmLabel: t('accounting.issue.issue') })) return
+    invoice.value = await $fetch<InvoiceDocument>(`/api/v1/invoices/${inv.id}/issue` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { version: inv.version } })
+    toasts.success(t('accounting.issue.issued', { number: invoice.value.number }))
+  }
+  catch (e) { toasts.error(e) }
+  finally { issuing.value = false }
+}
+
+// ---- «Rectifica»: a credit-note draft, for the total (cancels the invoice when issued) or for a difference
+const rectifyDialog = ref<HTMLDialogElement>()
+const rectify = reactive({ open: false, reason: '', full: 'full' as 'full' | 'partial', busy: false })
+function openRectify() {
+  Object.assign(rectify, { open: true, reason: '', full: 'full', busy: false })
+  void nextTick(() => rectifyDialog.value?.showModal())
+}
+async function createCreditNote() {
+  if (!invoice.value) return
+  rectify.busy = true
+  try {
+    const cn = await $fetch<InvoiceDocument>(`/api/v1/invoices/${invoice.value.id}/credit-notes` as string, {
+      method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { reason: rectify.reason.trim(), full: rectify.full === 'full' },
+    })
+    rectifyDialog.value?.close()
+    toasts.success(t('accounting.rectify.created'))
+    await navigateTo(`/accounting/invoices/${cn.id}`)
+  }
+  catch (e) { toasts.error(e) }
+  finally { rectify.busy = false }
+}
+
+const address = (p: PartySnapshot) => [p.addressLine1, p.addressLine2, [p.postalCode, p.city].filter(Boolean).join(' '), p.region, p.country].filter(Boolean).join(', ')
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 </script>
 
 <template>
   <PageError v-if="error" :error="error" :back="{ to: '/accounting', label: t('accounting.title') }" @retry="refresh()" />
   <div v-else-if="invoice" class="flex flex-col gap-4 sm:gap-6">
-    <PageHeader :title="t('accounting.invoices.draftTitle')" :back="{ to: '/accounting', label: t('accounting.title') }">
+    <PageHeader :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
       {{ invoice.client.name }} · {{ invoice.legalEntity.name }}
       <template #actions>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
-        <button v-if="invoice.status === 'draft'" type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
+        <template v-if="invoice.status === 'draft'">
+          <button type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing" :aria-describedby="editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
+        </template>
+        <button v-else-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="openRectify">{{ t('accounting.rectify.action') }}</button>
       </template>
     </PageHeader>
-    <p v-if="invoice.status !== 'draft'" class="text-sm">{{ t('accounting.invoices.lockedHelp') }}</p>
-    <DocumentEditor kind="invoice" :doc="invoice" :readonly="invoice.status !== 'draft'" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" @save="save" />
+    <p v-if="invoice.status === 'draft' && editing" id="issue-unsaved" class="text-sm muted">{{ t('accounting.issue.saveFirst') }}</p>
+
+    <div v-if="missing.length" role="alert" class="alert alert-warning flex-col items-start gap-1">
+      <p class="font-semibold">{{ t('accounting.issue.missingTitle') }}</p>
+      <ul class="list-disc pl-5 text-sm">
+        <li v-for="m in missing" :key="m">{{ t(`accounting.issue.fields.${m.split('.')[0]}`) }}: {{ t(`accounting.issue.field.${m.split('.')[1]}`) }}</li>
+      </ul>
+      <p class="text-sm">{{ t('accounting.issue.missingHelp') }}</p>
+    </div>
+
+    <section v-if="isCredit" class="card bg-base-100" aria-labelledby="h-rectifies">
+      <div class="card-body gap-2">
+        <h2 id="h-rectifies" class="section-title">{{ t('accounting.rectify.rectifies') }}</h2>
+        <p v-if="invoice.rectifies" class="text-sm">
+          <NuxtLink :to="`/accounting/invoices/${invoice.rectifies.id}`" class="link">{{ invoice.rectifies.number }}</NuxtLink>
+          · {{ day(invoice.rectifies.issueDate) }} · <span class="num">{{ money(invoice.rectifies.total, invoice.currency) }}</span>
+        </p>
+        <p class="text-sm"><span class="font-semibold">{{ t('accounting.rectify.reason') }}:</span> {{ invoice.rectifyReason }}</p>
+        <p v-if="invoice.warnings.includes('original_older_than_3_years')" role="note" class="alert alert-warning text-sm">{{ t('accounting.issue.olderThan3Years') }}</p>
+        <p v-if="invoice.status === 'draft'" class="text-meta muted">{{ t('accounting.rectify.draftHelp') }}</p>
+      </div>
+    </section>
+
+    <section v-if="invoice.status !== 'draft'" class="card bg-base-100" aria-labelledby="h-issued">
+      <div class="card-body gap-3">
+        <h2 id="h-issued" class="section-title">{{ t('accounting.issue.issuedTitle') }}</h2>
+        <p class="text-sm">{{ t('accounting.issue.issuedLine', { number: invoice.number, date: day(invoice.issueDate), at: when(invoice.issuedAt) }) }}</p>
+        <p class="text-sm muted">{{ t('accounting.invoices.lockedHelp') }}</p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div v-for="[label, p] in ([[t('accounting.issue.issuer'), invoice.issuer], [t('accounting.issue.customer'), invoice.customer]] as const)" :key="label" class="text-sm">
+            <h3 class="font-semibold">{{ label }}</h3>
+            <template v-if="p">
+              <p>{{ p.legalName ?? p.name }}</p>
+              <p v-if="p.taxId">{{ t('accounting.issue.taxId') }}: {{ p.taxId }}</p>
+              <p>{{ address(p) }}</p>
+              <p v-if="p.registryText" class="muted">{{ p.registryText }}</p>
+            </template>
+          </div>
+        </div>
+        <template v-if="invoice.kind === 'invoice'">
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm max-w-sm">
+            <dt>{{ t('accounting.issue.credited') }}</dt><dd class="num text-right">{{ money(invoice.creditedTotal, invoice.currency) }}</dd>
+            <dt class="font-semibold">{{ t('accounting.issue.remaining') }}</dt><dd class="num text-right font-semibold">{{ money(invoice.remainingTotal, invoice.currency) }}</dd>
+          </dl>
+          <div v-if="invoice.creditNotes.length">
+            <h3 class="font-semibold text-sm">{{ t('accounting.issue.creditNotes') }}</h3>
+            <ul class="text-sm">
+              <li v-for="c in invoice.creditNotes" :key="c.id">
+                <NuxtLink :to="`/accounting/invoices/${c.id}`" class="link">{{ c.number ?? t('accounting.issue.creditNoteDraft') }}</NuxtLink>
+                · <span class="num">{{ money(c.total, invoice.currency) }}</span>
+                <span v-if="c.status" class="badge badge-sm status-pill ml-1" :class="statusClass[c.status]">{{ t(`accounting.invoices.status.${c.status}`) }}</span>
+              </li>
+            </ul>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <DocumentEditor kind="invoice" :doc="invoice" :readonly="invoice.status !== 'draft'" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" @save="save" @dirty="editing = $event" />
+
+    <Teleport to="body">
+      <dialog ref="rectifyDialog" class="modal" aria-labelledby="rectify-title" @close="rectify.open = false">
+        <form v-if="rectify.open" class="modal-box max-w-md flex flex-col gap-4" v-submit="createCreditNote">
+          <div>
+            <h2 id="rectify-title" class="section-title">{{ t('accounting.rectify.title', { number: invoice.number }) }}</h2>
+            <p class="text-sm muted mt-1">{{ t('accounting.rectify.intro') }}</p>
+          </div>
+          <label class="form-control"><span class="label">{{ t('accounting.rectify.reason') }}</span>
+            <textarea v-model="rectify.reason" required maxlength="1000" rows="2" class="textarea textarea-sm w-full" />
+          </label>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="label">{{ t('accounting.rectify.scope') }}</legend>
+            <label class="flex items-start gap-2 text-sm"><input v-model="rectify.full" type="radio" value="full" class="radio radio-sm mt-0.5"><span>{{ t('accounting.rectify.full') }}</span></label>
+            <label class="flex items-start gap-2 text-sm"><input v-model="rectify.full" type="radio" value="partial" class="radio radio-sm mt-0.5"><span>{{ t('accounting.rectify.partial') }}</span></label>
+          </fieldset>
+          <div class="modal-action mt-1">
+            <button type="button" class="btn btn-sm" @click="rectifyDialog?.close()">{{ t('common.cancel') }}</button>
+            <button class="btn btn-primary btn-sm" :disabled="rectify.busy">{{ t('accounting.rectify.create') }}</button>
+          </div>
+        </form>
+        <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
+      </dialog>
+    </Teleport>
   </div>
 </template>

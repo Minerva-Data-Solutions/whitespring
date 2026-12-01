@@ -1,6 +1,6 @@
 // Invoice drafts (accounting-invoicing OR-3, accounting 09). Anyone with the accounting flag, agents included, creates,
-// edits and deletes drafts directly: a draft has no number and nobody outside sees it. Issuing (OR-4) numbers and
-// freezes it; until then every save recomputes the totals on the server. Responses carry the client and the issuing
+// edits and deletes drafts directly: a draft has no number and nobody outside sees it. Issuing (`issue.ts`, OR-4)
+// numbers and freezes it; until then every save recomputes the totals on the server. Responses carry the client and the issuing
 // company as projections (name and fiscal identity), never project content.
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
@@ -11,7 +11,7 @@ import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
 import { getSettings } from '../settings'
-import { fromCents } from '../../../shared/utils/money'
+import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import {
@@ -46,7 +46,7 @@ export const InvoiceListQuery = z.object({
   clientId: id.optional(), legalEntityId: id.optional(), status: csvList(INVOICE_STATUSES),
   from: dateOnly.optional().meta({ description: 'Document date (issue, else operation, else creation) on or after' }),
   to: dateOnly.optional().meta({ description: 'Document date on or before' }),
-  q: z.string().max(100).optional().meta({ description: 'Searches the client\'s name, notes and line text' }),
+  q: z.string().max(100).optional().meta({ description: 'Searches the number, the client\'s name, notes and line text' }),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.string().max(200).optional().meta({ description: '`nextCursor` of the previous page' }),
 })
@@ -54,10 +54,10 @@ export const InvoiceListQuery = z.object({
 type Invoice = typeof invoices.$inferSelect
 type Line = typeof invoiceLines.$inferSelect
 
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 /** Due date = issue date (else operation date) + the client's days to pay, else the company's. Null without a date. */
-function dueFrom(base: string | null | undefined, client: { dueDays: number | null }, entity: { defaultDueDays: number }) {
+export function dueFrom(base: string | null | undefined, client: { dueDays: number | null }, entity: { defaultDueDays: number }) {
   return base ? addDays(base, client.dueDays ?? entity.defaultDueDays) : null
 }
 
@@ -73,17 +73,17 @@ async function defaultBankAccount(db: DbOrTx, legalEntityId: string) {
   return b?.id ?? null
 }
 
-const resolvedOf = (l: Line): ResolvedLine => ({
+export const resolvedOf = (l: Line): ResolvedLine => ({
   id: l.id, catalogItemId: l.catalogItemId, description: l.description, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice,
   discountPercent: l.discountPercent, taxRateId: l.taxRateId, taxPercent: l.taxPercent, taxExemptionId: l.taxExemptionId,
 })
 
-async function linesOf(db: DbOrTx, invoiceId: string) {
+export async function linesOf(db: DbOrTx, invoiceId: string) {
   return db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)).orderBy(asc(invoiceLines.position))
 }
 
 /** Replace the stored lines with `lines` (positions 0…n−1; saved lines keep their id) and their computed amounts. */
-async function writeLines(tx: DbOrTx, invoiceId: string, lines: ResolvedLine[], t: ReturnType<typeof totalsOf>) {
+export async function writeLines(tx: DbOrTx, invoiceId: string, lines: ResolvedLine[], t: ReturnType<typeof totalsOf>) {
   await tx.delete(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))
   if (!lines.length) return
   await tx.insert(invoiceLines).values(lines.map((l, i) => {
@@ -97,26 +97,59 @@ const projections = {
   clientName: clientAccounts.name, clientLegalName: clientAccounts.legalName, clientTaxId: clientAccounts.taxId, clientCountry: clientAccounts.country,
 }
 
-async function load(db: DbOrTx, invoiceId: string, lock = false) {
+export async function load(db: DbOrTx, invoiceId: string, lock = false) {
   const q = db.select().from(invoices).where(eq(invoices.id, invoiceId))
   const [row] = lock ? await q.for('update') : await q
   return row ?? notFound()
 }
 
-/** The full invoice: header, client and company projections, lines with amounts, tax groups and totals. */
-async function view(db: DbOrTx, inv: Invoice) {
+/** What issued credit notes have taken off an invoice, as a positive amount in cents (their totals are negative). */
+export async function creditedCents(db: DbOrTx, invoiceId: string) {
+  const [r] = await db.select({ sum: sql<string | null>`sum(${invoices.total})` }).from(invoices)
+    .where(and(eq(invoices.rectifiesInvoiceId, invoiceId), eq(invoices.kind, 'credit_note'), inArray(invoices.status, ['issued'])))
+  return r?.sum ? -toCents(r.sum) : 0n
+}
+
+/** Credit notes may correct an invoice for 3 years after it was issued (accounting 01): later, a warning, not a block. */
+const olderThan3Years = (issueDate: string, on: string) => `${Number(issueDate.slice(0, 4)) + 3}${issueDate.slice(4)}` < on
+
+/**
+ * The full invoice: header, client and company projections, lines with amounts, tax groups and totals; once issued,
+ * its number and frozen parties; for an invoice, its credit notes and what they took off; for a credit note, the
+ * invoice it rectifies (with a warning past the 3-year term).
+ */
+export async function view(db: DbOrTx, inv: Invoice) {
   const [p] = await db.select(projections).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
     .where(eq(invoices.id, inv.id))
   const lines = (await linesOf(db, inv.id)).map(resolvedOf)
   const discount = discountOf(inv.discountKind, inv.discountValue)
+  const doc = await documentView(db, lines, totalsOf(lines, discount))
+  let rectifies = null
+  const warnings: 'original_older_than_3_years'[] = []
+  if (inv.rectifiesInvoiceId) {
+    const [o] = await db.select({ id: invoices.id, number: invoices.number, issueDate: invoices.issueDate, total: invoices.total }).from(invoices).where(eq(invoices.id, inv.rectifiesInvoiceId))
+    rectifies = o!
+    if (o?.issueDate && olderThan3Years(o.issueDate, inv.issueDate ?? await today(db))) warnings.push('original_older_than_3_years')
+  }
+  let credit = null
+  if (inv.kind === 'invoice' && inv.status !== 'draft') {
+    const notes = await db.select({ id: invoices.id, number: invoices.number, status: invoices.status, issueDate: invoices.issueDate, total: invoices.total })
+      .from(invoices).where(eq(invoices.rectifiesInvoiceId, inv.id)).orderBy(asc(invoices.createdAt), asc(invoices.id))
+    const credited = await creditedCents(db, inv.id)
+    credit = { creditNotes: notes, creditedTotal: fromCents(credited), remainingTotal: fromCents(toCents(inv.total!) - credited) }
+  }
   return {
-    id: inv.id, kind: inv.kind, status: inv.status,
+    id: inv.id, kind: inv.kind, status: inv.status, number: inv.number,
     legalEntity: { id: inv.legalEntityId, name: p!.entityName },
     client: { id: inv.clientId, name: p!.clientName, legalName: p!.clientLegalName, taxId: p!.clientTaxId, country: p!.clientCountry },
     currency: inv.currency, issueDate: inv.issueDate, operationDate: inv.operationDate, dueDate: inv.dueDate, discount,
     notes: inv.notes, secondLocale: inv.secondLocale, bankAccountId: inv.bankAccountId,
-    ...await documentView(db, lines, totalsOf(lines, discount)),
+    ...doc,
+    issuedAt: inv.issuedAt, issuedBy: inv.issuedBy, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot,
+    rectifies, rectifyReason: inv.rectifyReason,
+    creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
+    warnings,
     createdBy: inv.createdBy, version: inv.version, createdAt: inv.createdAt, updatedAt: inv.updatedAt,
   }
 }
@@ -165,6 +198,8 @@ export async function updateInvoice(actor: Actor, invoiceId: string, patch: z.ou
     const cur = await load(tx, invoiceId, true)
     if (cur.status !== 'draft') fail(409, 'invoice_locked')
     if (cur.version !== version) fail(409, 'stale')
+    // A credit note goes to the client of the invoice it rectifies, in its currency.
+    if (cur.kind === 'credit_note' && ((set.clientId && set.clientId !== cur.clientId) || (set.currency && set.currency !== cur.currency))) fail(400, 'credit_note_fixed')
     const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
     const client = await loadClient(tx, set.clientId ?? cur.clientId)
     const issueDate = set.issueDate === undefined ? cur.issueDate : set.issueDate
@@ -245,7 +280,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
     f.from ? sql`${docDate} >= ${f.from}::date` : undefined,
     f.to ? sql`${docDate} <= ${f.to}::date` : undefined,
     q ? or(
-      ilike(clientAccounts.name, `%${q}%`), ilike(clientAccounts.legalName, `%${q}%`), ilike(invoices.notes, `%${q}%`),
+      ilike(invoices.number, `%${q}%`), ilike(clientAccounts.name, `%${q}%`), ilike(clientAccounts.legalName, `%${q}%`), ilike(invoices.notes, `%${q}%`),
       sql`exists (select 1 from ${invoiceLines} where ${invoiceLines.invoiceId} = ${invoices.id} and ${invoiceLines.description} ilike ${`%${q}%`})`,
     ) : undefined,
   ]
@@ -254,7 +289,8 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
     where.push(sql`(${invoices.createdAt}, ${invoices.id}) < (${at}::timestamptz, ${rowId}::uuid)`)
   }
   const rows = await db.select({
-    id: invoices.id, kind: invoices.kind, status: invoices.status, legalEntityId: invoices.legalEntityId, clientId: invoices.clientId, ...projections,
+    id: invoices.id, kind: invoices.kind, status: invoices.status, number: invoices.number, rectifiesInvoiceId: invoices.rectifiesInvoiceId,
+    legalEntityId: invoices.legalEntityId, clientId: invoices.clientId, ...projections,
     currency: invoices.currency, issueDate: invoices.issueDate, operationDate: invoices.operationDate, dueDate: invoices.dueDate,
     netTotal: invoices.netTotal, taxTotal: invoices.taxTotal, total: invoices.total, version: invoices.version,
     createdAt: invoices.createdAt, updatedAt: invoices.updatedAt, at: sql<string>`${invoices.createdAt}::text`,
@@ -265,7 +301,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
   const last = rows.length > limit ? page[page.length - 1] : undefined
   return {
     items: page.map(r => ({
-      id: r.id, kind: r.kind, status: r.status, legalEntity: { id: r.legalEntityId, name: r.entityName }, client: { id: r.clientId, name: r.clientName },
+      id: r.id, kind: r.kind, status: r.status, number: r.number, rectifiesInvoiceId: r.rectifiesInvoiceId, legalEntity: { id: r.legalEntityId, name: r.entityName }, client: { id: r.clientId, name: r.clientName },
       currency: r.currency, issueDate: r.issueDate, operationDate: r.operationDate, dueDate: r.dueDate,
       netTotal: r.netTotal, taxTotal: r.taxTotal, total: r.total, complete: r.total !== null,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
