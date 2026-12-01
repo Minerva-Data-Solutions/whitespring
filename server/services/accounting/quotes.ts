@@ -38,7 +38,7 @@ const fields = {
   currency: Currency.meta({ description: 'Default the issuing company\'s currency' }),
   issueDate: dateOnly.nullable().meta({ description: 'Date printed on it; sending sets today if empty' }),
   validUntil: dateOnly.nullable().meta({ description: 'Valid until (inclusive); a sent quote past it is `expired`' }),
-  discount: DiscountInput.nullable(),
+  discount: DiscountInput.nullable().meta({ description: 'Global discount before taxes: {kind: percent, value: "10"} or {kind: amount, value: "150.00"}; null = none' }),
   notes: optText(5000).meta({ description: 'Printed on the document; default the company\'s default notes' }),
   secondLocale: z.enum(SECOND_LOCALES).nullable().meta({ description: 'Second language printed next to Catalan; null = none' }),
   bankAccountId: id.nullable().meta({ description: 'Bank account printed on it (of the issuing company); default the company\'s default account' }),
@@ -49,18 +49,18 @@ export const QuoteInput = z.object({
   plannedProjectId: fields.plannedProjectId.optional(), projectId: fields.projectId.optional(), currency: fields.currency.optional(),
   issueDate: fields.issueDate.optional(), validUntil: fields.validUntil.optional(), discount: fields.discount.optional(), notes: fields.notes,
   secondLocale: fields.secondLocale.optional(), bankAccountId: fields.bankAccountId.optional(),
-  lines: z.array(DocumentLineInput).max(500).default([]),
+  lines: z.array(DocumentLineInput).max(500).default([]).meta({ description: 'Lines in order. Each is a catalogue item (`catalogItemId`: text, unit and price fill what you omit) or free text with `description`, `quantity` and `unitPrice` (decimal strings). Without `unitPrice` and no catalogue price: 400 price_required. Omit the tax fields to get the proposed tax' }),
 })
 export const QuotePatch = z.object(fields).partial().extend({
-  lines: z.array(DocumentLineInput).max(500).optional().meta({ description: 'The full list of lines, in order: it replaces the saved ones. Send a saved line\'s `id` to keep it (and its tax)' }),
+  lines: z.array(DocumentLineInput).max(500).optional().meta({ description: 'The full list of lines, in order: it replaces the saved ones. Send a saved line\'s `id` to keep it (and its tax). Each line is sent whole (its text, quantity, price…): the `id` only keeps its saved tax' }),
   revise: z.boolean().optional().meta({ description: 'Required to edit a sent quote: the current revision is kept (read only, GET …/revisions) and the quote goes back to draft as the next revision, with the same number' }),
-  version: z.number().int().positive(),
+  version: z.number().int().positive().meta({ description: 'The current `version` (from the last read); 409 stale if it changed since' }),
 })
 export const QuoteListQuery = z.object({
-  clientId: id.optional(), plannedProjectId: id.optional(), legalEntityId: id.optional(),
+  clientId: id.optional().meta({ description: 'Only this client\'s' }), plannedProjectId: id.optional().meta({ description: 'Only the quotes of this planned project' }), legalEntityId: id.optional().meta({ description: 'Only this issuing company\'s' }),
   status: csvList(QUOTE_FILTERS).meta({ description: 'Any of: draft, sent, accepted, rejected, expired (sent and past its validity, installation time zone)' }),
   q: z.string().max(100).optional().meta({ description: 'Searches the number, the client\'s name, notes and line text' }),
-  limit: z.coerce.number().int().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional().meta({ description: 'Page size, 1–200 (default 50)' }),
   cursor: z.string().max(200).optional().meta({ description: '`nextCursor` of the previous page' }),
 })
 

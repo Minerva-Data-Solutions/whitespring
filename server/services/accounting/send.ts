@@ -20,7 +20,7 @@ type Invoice = typeof invoices.$inferSelect
 const Email = z.email().max(254)
 export const SendInput = z.object({
   to: z.array(Email).max(10).optional().meta({ description: 'Recipients; default the client\'s billing email, else its email (GET …/mail-draft shows them)' }),
-  cc: z.array(Email).max(10).optional(),
+  cc: z.array(Email).max(10).optional().meta({ description: 'Copies (no default)' }),
   subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/, { message: 'one line' }).optional().meta({ description: 'Default from the template, with the number and the company' }),
   message: z.string().trim().min(1).max(5000).optional().meta({ description: 'Mail text; default from the template. The installation\'s brand line is added at the end' }),
   sentManually: z.boolean().optional().meta({ description: 'true: record that it was sent outside Whitespring (no mail, no SMTP needed); `to` is optional then' }),

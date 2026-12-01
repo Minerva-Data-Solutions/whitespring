@@ -8,18 +8,25 @@ import type { RouteRunner } from '../server/services/assistant/loop'
 import { getClient, saveClient, listClients } from '../server/services/clients'
 import { createActivity } from '../server/services/pipeline/activities'
 import { moveStage } from '../server/services/pipeline/board'
-import { createPlanned } from '../server/services/pipeline/planned-projects'
+import { createPlanned, listPlanned } from '../server/services/pipeline/planned-projects'
 import { createStep } from '../server/services/pipeline/next-steps'
 import { createItem } from '../server/services/quick-list/items'
 import { archiveGoal, listGoals } from '../server/services/goals/goals'
 import { createProject, getProject, listProjects, updateProject } from '../server/services/projects'
-import { createProposal } from '../server/services/proposals'
+import { createProposal, getProposal } from '../server/services/proposals'
 import { addDirectCost } from '../server/services/rates'
 import { search } from '../server/services/search'
 import { createTask, listTasks, updateTask } from '../server/services/tasks'
 import { deleteBlock } from '../server/services/planning'
 import type { Executor } from '../server/services/proposals'
 import { splitArgs } from '../server/mcp/tools'
+import { listAccountingClients } from '../server/services/accounting/clients'
+import { listCatalogItems } from '../server/services/accounting/catalog'
+import { createQuote, getQuote, updateQuote } from '../server/services/accounting/quotes'
+import { sendQuote } from '../server/services/accounting/quote-actions'
+import { createShareLink } from '../server/services/accounting/share-links'
+import { suggestQuoteLines } from '../server/services/accounting/suggest'
+import { createUploadLink } from '../server/services/accounting/upload-links'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -44,6 +51,18 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   createProposal: (a, _p, _q, b, k) => createProposal(a, b, k),
   listGoals: (a, _p, q) => listGoals(a, q),
   archiveGoal: (a, p, _q, b) => archiveGoal(a, p.id, b),
+  getProposal: (a, p) => getProposal(a, p.id),
+  listPlannedProjects: (a, p, q) => listPlanned(a, p.id, q),
+  // Accounting (v0.24.0 OR-10): the quote flow of an agent.
+  listAccountingClients: (a, _p, q) => listAccountingClients(a, q),
+  listCatalogItems: (a, _p, q) => listCatalogItems(a, q),
+  createQuote: (a, _p, _q, b, k) => createQuote(a, b, k),
+  getQuote: (a, p) => getQuote(a, p.id),
+  updateQuote: (a, p, _q, b) => updateQuote(a, p.id, b),
+  sendQuote: (a, p, _q, b, k) => sendQuote(a, p.id, b, k),
+  createQuoteShareLink: (a, p, _q, b) => createShareLink(a, 'quote', p.id, b),
+  suggestQuoteLines: (a, p) => suggestQuoteLines(a, p.id),
+  createUploadLink: (a, p) => createUploadLink(a, p.id),
 }
 
 export const calls: string[] = []

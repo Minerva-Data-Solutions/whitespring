@@ -626,6 +626,42 @@ Per ordre de risc:
 - **Done means:** un agent amb la marca crea un pressupost des d'un text, proposa enviar-lo i rep l'enllaç quan
   s'aprova; la persona puja el document original des del telèfon amb l'enllaç d'un sol ús.
 - **Checklist:** `tests/accounting-mcp.test.ts`; `assistant-coverage.test`; `tests/upload-links.test.ts`.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0055_accounting_upload_links`: `upload_links` (sense `revoked_at` ni `token_id`: 30 minuts i un sol ús ho fan
+    innecessari) i `files.owner_type = 'planned_project'`.
+  - MCP: les instruccions del servidor diuen quins jocs d'eines té la connexió i quins es poden demanar amb `?toolsets=`
+    (comptabilitat continua fora dels per defecte) i resumeixen el flux del pressupost. `toolsFor` (MCP i assistent)
+    amaga les eines `Accounting` a qui no té la marca, com ja feia amb les d'administrador. Revisats `summary` i
+    descripcions de les entrades que un model llegeix (`lines`, `discount`, `version`, filtres, `limit`, cos de l'enllaç);
+    un `PATCH` amb `lines` diu que cada línia s'envia sencera (l'`id` només conserva l'impost). Els enllaços signats
+    diuen on és la URL quan es proposen (`getProposal` → `operations[].result.response.url`); `sendQuote` i
+    `createQuoteShareLink` poden anar en una sola proposta.
+  - Assistent: nucli de 36 (`listInvoices`, `createInvoice`, `createQuote`, `listCatalogItems`); «factura» → `invoice`
+    (ja no el tancament), «pressupost» → `budget` i `quote`, i sinònims de cobrament, emetre, enviar, rectificar, enllaç,
+    catàleg, línies i pujada.
+  - «Proposa línies» (`server/services/accounting/suggest.ts`): model = proveïdor de la instal·lació (assistent activat)
+    o, si no, el ChatGPT propi de la persona (Codex connectat); si no, `409 ai_unavailable`. No demana l'avís de dades de
+    cada persona (no és el xat), però sí els límits (`429 assistant_limit`) i compta l'ús a `assistant_usage` com un
+    torn. El catàleg (fins a 300 actius) arriba al model per referència (`c1`…) i sense preus; una referència inventada
+    deixa la línia com a text lliure; la unitat i el preu de l'article manen (preu només en la moneda del pressupost);
+    quantitats no vàlides o zero es descarten. Sense plantejat amb descripció, `source: 'none'` sense cridar el model.
+    Funciona en qualsevol estat (no desa res); la UI només l'ofereix a l'esborrany, si `GET /integrations` diu
+    `configured_assistant` i el pressupost té plantejat.
+  - Enllaç de pujada (`upload-links.ts`): crear-lo, marca de comptabilitat i directe per a agents, sense
+    `Idempotency-Key` (la resposta amb la URL es desaria, com als enllaços signats). Pàgina `/u/<token>` en HTML propi
+    (català des de `ca.json`, sense cap script, CSP `default-src 'none'` amb l'estil per hash, `form-action 'self'`,
+    `no-store`, `noindex`, `no-referrer`), sense cap dada del plantejat. Obrir-la no gasta l'enllaç; pujar el reclama
+    amb un `UPDATE` atòmic i, si falla (tipus, mida, antivirus, disc), l'allibera per tornar-ho a provar. Política de
+    tipus `client` (sense ZIP genèric ni macros; text només `.txt`, `.md`, `.csv`), 50 MB, antivirus fail-closed. 20
+    peticions/minut per IP (GET i POST). Auditoria `upload_link.create` i `upload_link.use` (actor = qui va crear
+    l'enllaç, `via: 'upload_link'`, sense nom de fitxer).
+  - `GET /planned-projects/{id}/files` va a l'etiqueta `Pipeline` (no `Accounting`): el llegeix tot l'equip intern, com
+    els plantejats. La baixada reutilitza `GET /files/{id}` amb una branca nova per a `planned_project`.
+  - Avís de proposta nova: si demana `accounting`, va a tothom qui té la marca i la pot aprovar (admins inclosos), no
+    només als admins.
+  - UI: `SuggestLines` dins `DocumentEditor` (prop `suggestFor`): caselles i «Afegeix les triades» (s'afegeixen com a
+    línies noves amb l'impost proposat; sense preu, buit per escriure). `PlannedDocument` a cada plantejat: fitxers,
+    «Genera un enllaç de pujada» (amb la marca) que mostra la URL un cop amb l'hora de caducitat i «Copia».
 
 ### OR-11 — Accessibilitat i teclat
 

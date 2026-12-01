@@ -15,7 +15,7 @@ import { requireAccounting } from './access'
 
 export const Unit = z.enum(DOCUMENT_UNITS).meta({ description: 'hour · day · month · unit' })
 export const CatalogItemInput = z.object({
-  name: text(200),
+  name: text(200).meta({ description: 'Item name, e.g. «Pàgina web» or «Hora de consultoria»' }),
   description: optText(2000).meta({ description: 'Text proposed for the line' }),
   unit: Unit,
   unitPrice: money.nullish().meta({ description: 'Net price per unit (decimal string); null = no known price' }),
@@ -23,7 +23,7 @@ export const CatalogItemInput = z.object({
 })
 export const CatalogItemPatch = CatalogItemInput.partial().extend({
   active: z.boolean().optional().meta({ description: 'false archives it (it stops being offered; documents keep their lines)' }),
-  version: z.number().int().positive(),
+  version: z.number().int().positive().meta({ description: 'The current `version` (from the last read); 409 stale if it changed since' }),
 })
 
 const columns = {

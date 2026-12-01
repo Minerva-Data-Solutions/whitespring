@@ -19,6 +19,8 @@ const { data: quote, error, refresh } = await useFetch<QuoteDocument>(() => `/ap
 const { data: revisions, refresh: refreshRevisions } = await useFetch<QuoteRevision[]>(() => `/api/v1/quotes/${id.value}/revisions` as string, { default: () => [] })
 const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
 const pdfReady = computed(() => integrations.value.some(i => i.key === 'pdf' && i.status === 'configured_pdf'))
+// «Proposa línies» (OR-10) only when this installation has a model on and the quote prices a planned project.
+const aiReady = computed(() => integrations.value.some(i => i.key === 'assistant' && i.status === 'configured_assistant'))
 
 const numberLabel = computed(() => (quote.value?.number ? `${quote.value.number}${quote.value.revision > 1 ? ` · v${quote.value.revision}` : ''}` : null))
 const title = computed(() => (numberLabel.value ? t('accounting.quotes.numberTitle', { number: numberLabel.value }) : t('accounting.quotes.draftTitle')))
@@ -178,7 +180,7 @@ async function submitDecide() {
     <ShareLinks v-if="quote.status !== 'draft'" :key="`${quote.id}-${quote.revision}`" :base="`/api/v1/quotes/${quote.id}`" />
     <SendDialog v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" @sent="sent" />
 
-    <DocumentEditor kind="quote" :doc="quote" :readonly="quote.status !== 'draft'" :calc-extra="{ quoteId: quote.id }" :saving="saving" @save="save" @dirty="editing = $event" />
+    <DocumentEditor kind="quote" :doc="quote" :readonly="quote.status !== 'draft'" :calc-extra="{ quoteId: quote.id }" :saving="saving" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined" @save="save" @dirty="editing = $event" />
     <QuoteBillingPlan v-if="quote.status === 'draft'" :quote="quote" @changed="replaced" />
 
     <section v-if="revisions.length" class="card bg-base-100" aria-labelledby="h-revisions">

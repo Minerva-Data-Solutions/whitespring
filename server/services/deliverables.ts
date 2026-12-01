@@ -2,7 +2,7 @@
 // publishing and withdrawing a version needs the publish permission, is audited and never touches other versions.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientDocuments, comments, deliverableVersions, deliverables, files, user, versionDecisions } from '../database/schema'
+import { clientDocuments, comments, deliverableVersions, deliverables, files, plannedProjects, user, versionDecisions } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { notifyClientsOnPublish } from './notifications'
@@ -146,7 +146,7 @@ export async function listDecisions(actor: Actor, deliverableId: string) {
     .where(eq(deliverableVersions.deliverableId, deliverableId)).orderBy(desc(versionDecisions.decidedAt), desc(versionDecisions.id))
 }
 
-/** Internal download: the file of a version whose project the actor can see (404 otherwise). */
+/** Internal download: the file of a version or client document whose project the actor can see, or of a planned project (404 otherwise). */
 export async function internalFile(actor: Actor, fileId: string) {
   requireInternal(actor)
   const db = getDb()
@@ -157,6 +157,11 @@ export async function internalFile(actor: Actor, fileId: string) {
     const [d] = await db.select({ projectId: clientDocuments.projectId }).from(clientDocuments).where(eq(clientDocuments.id, f!.ownerId))
     if (!d) notFound()
     await requireVisibleProject(actor, d!.projectId).catch(() => notFound())
+  }
+  else if (f!.ownerType === 'planned_project') {
+    // A proposal document (accounting-invoicing OR-10): whoever sees planned projects (the whole internal team).
+    const [p] = await db.select({ id: plannedProjects.id }).from(plannedProjects).where(eq(plannedProjects.id, f!.ownerId))
+    if (!p) notFound()
   }
   else {
     const [v] = await db.select({ deliverableId: deliverableVersions.deliverableId }).from(deliverableVersions).where(eq(deliverableVersions.id, f!.ownerId))

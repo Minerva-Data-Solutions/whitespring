@@ -461,3 +461,25 @@ export const shareLinks = pgTable('share_links', {
   check('share_links_revoked', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),
   check('share_links_uses', sql`${t.uses} >= 0`),
 ])
+
+export const UPLOAD_OWNER_TYPES = ['planned_project'] as const
+export type UploadOwnerType = typeof UPLOAD_OWNER_TYPES[number]
+/**
+ * One-time upload links (OR-10, accounting 10): `APP_URL/u/<token>` lets whoever opens it add one file to its owner (the
+ * proposal document of a planned project) without a session, for 30 minutes. Only the SHA-256 of the token is stored.
+ * `used_at` is set by the upload itself (claimed before writing, released if the upload fails). Never deleted.
+ */
+export const uploadLinks = pgTable('upload_links', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerType: text('owner_type', { enum: UPLOAD_OWNER_TYPES }).notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: ts('expires_at').notNull(),
+  usedAt: ts('used_at'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  index('upload_links_owner').on(t.ownerType, t.ownerId, t.createdAt),
+  check('upload_links_owner_type', sql`${t.ownerType} in ('planned_project')`),
+  check('upload_links_expiry', sql`${t.expiresAt} > ${t.createdAt}`),
+])

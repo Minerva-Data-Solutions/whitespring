@@ -31,7 +31,7 @@ export const AcceptInput = z.object({
   ownerId: z.string().min(1).nullish().meta({ description: 'With `winPlanned`: the project owner; default the client\'s sales owner' }),
 }).refine(b => !b.winPlanned || b.areaId, { message: 'required with winPlanned', path: ['areaId'] })
 export const RejectInput = z.object({
-  version: z.number().int().positive(),
+  version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
   reason: z.string().trim().min(1).max(1000).optional().meta({ description: 'What the client said, for the team' }),
 })
 

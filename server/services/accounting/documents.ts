@@ -49,10 +49,10 @@ export const CalculateInput = z.object({
   legalEntityId: id.optional().meta({ description: 'Issuing company; default the saved document\'s, else the only active one' }),
   clientId: id.nullish().meta({ description: 'The client decides the proposed tax (same country as the company or not)' }),
   currency: Currency.optional(),
-  issueDate: dateOnly.nullish(),
-  operationDate: dateOnly.nullish(),
-  discount: DiscountInput.nullish(),
-  lines: z.array(DocumentLineInput).max(500),
+  issueDate: dateOnly.nullish().meta({ description: 'Document date: decides which tax rates are in force' }),
+  operationDate: dateOnly.nullish().meta({ description: 'When the service was provided (used when there is no issue date)' }),
+  discount: DiscountInput.nullish().meta({ description: 'Global discount before taxes: {kind: percent, value: "10"} or {kind: amount, value: "150.00"}' }),
+  lines: z.array(DocumentLineInput).max(500).meta({ description: 'The lines to compute, in order (same shape as on a quote or invoice)' }),
 })
 
 // ---- resolved lines

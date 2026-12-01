@@ -85,7 +85,7 @@ export const files = pgTable('files', {
   mimeType: text('mime_type').notNull(),
   sizeBytes: integer('size_bytes').notNull(),
   sha256: char('sha256', { length: 64 }).notNull(),
-  ownerType: text('owner_type', { enum: ['deliverable_version', 'client_document', 'legal_entity_logo', 'invoice_pdf', 'quote_pdf'] }).notNull(),
+  ownerType: text('owner_type', { enum: ['deliverable_version', 'client_document', 'legal_entity_logo', 'invoice_pdf', 'quote_pdf', 'planned_project'] }).notNull(),
   /** Antivirus verdict at upload (portal-client 03): `clean` when clamd was configured, else `not_scanned`. Infected files are never stored. */
   /** Set for files uploaded by a client user: counts towards that client account's quota. */
   clientAccountId: uuid('client_account_id').references(() => clientAccounts.id),

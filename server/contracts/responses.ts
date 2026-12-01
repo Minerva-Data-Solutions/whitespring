@@ -201,6 +201,22 @@ export const QuoteRevision = z.object({
   sentAt: n(dt), sentTo: n(z.array(z.string())), sentVia: n(z.enum(['email', 'manual'])), pdfSha256: n(z.string()),
   lines: z.array(z.object({ description: z.string(), quantity: z.string(), unit: z.enum(['hour', 'day', 'month', 'unit']), unitPrice: money, discountPercent: n(percent), taxPercent: n(percent), taxExemptionId: n(id), base: money, tax: n(money) })),
 }).meta({ id: 'QuoteRevision', description: 'An earlier revision, as it was sent (read only)' })
+/** Accounting OR-10: lines a model proposes for a quote, the one-time upload link and the planned project's files. */
+export const SuggestedLines = z.object({
+  lines: z.array(z.object({
+    catalogItemId: n(id).meta({ description: 'An active catalogue item it matches (checked against the catalogue); null = free text' }),
+    description: z.string(), quantity: z.string().meta({ description: 'Decimal string, up to 3 decimals' }), unit: z.enum(['hour', 'day', 'month', 'unit']),
+    unitPrice: n(money).meta({ description: 'The catalogue item\'s price in the quote\'s currency; null when unknown (never invented)' }),
+  })),
+  source: z.enum(['planned_project', 'none']).meta({ description: '`none`: the quote has no planned project with a description, so nothing was asked to the model' }),
+}).meta({ id: 'SuggestedLines', description: 'Proposed lines: nothing is saved' })
+export const UploadLinkCreated = z.object({
+  id, url: z.string().meta({ description: 'APP_URL/u/<token>: shown only in this response, never stored. It takes one file' }), expiresAt: dt,
+}).meta({ id: 'UploadLinkCreated' })
+export const PlannedProjectFile = z.object({
+  id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
+  scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),
+}).meta({ id: 'PlannedProjectFile' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })

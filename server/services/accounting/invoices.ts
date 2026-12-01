@@ -27,7 +27,7 @@ const fields = {
   issueDate: dateOnly.nullable().meta({ description: 'Optional on a draft (issuing sets today if empty)' }),
   operationDate: dateOnly.nullable().meta({ description: 'When the service was provided, if different' }),
   dueDate: dateOnly.nullable().meta({ description: 'Default the issue (else operation) date + the client\'s days to pay, else the company\'s' }),
-  discount: DiscountInput.nullable(),
+  discount: DiscountInput.nullable().meta({ description: 'Global discount before taxes: {kind: percent, value: "10"} or {kind: amount, value: "150.00"}; null = none' }),
   notes: optText(5000).meta({ description: 'Printed on the document; default the company\'s default notes' }),
   secondLocale: z.enum(SECOND_LOCALES).nullable().meta({ description: 'Second language printed next to Catalan; null = none' }),
   bankAccountId: id.nullable().meta({ description: 'Bank account printed on it (of the issuing company); default the company\'s default account' }),
@@ -38,19 +38,19 @@ export const InvoiceInput = z.object({
   currency: fields.currency.optional(), issueDate: fields.issueDate.optional(), operationDate: fields.operationDate.optional(),
   dueDate: fields.dueDate.optional(), discount: fields.discount.optional(), secondLocale: fields.secondLocale.optional(),
   bankAccountId: fields.bankAccountId.optional(),
-  lines: z.array(DocumentLineInput).max(500).default([]),
+  lines: z.array(DocumentLineInput).max(500).default([]).meta({ description: 'Lines in order. Each is a catalogue item (`catalogItemId`: text, unit and price fill what you omit) or free text with `description`, `quantity` and `unitPrice` (decimal strings). Without `unitPrice` and no catalogue price: 400 price_required. Omit the tax fields to get the proposed tax' }),
 })
 export const InvoicePatch = z.object(fields).partial().extend({
-  lines: z.array(DocumentLineInput).max(500).optional().meta({ description: 'The full list of lines, in order: it replaces the saved ones. Send a saved line\'s `id` to keep it (and its tax); a line left out is removed' }),
-  version: z.number().int().positive(),
+  lines: z.array(DocumentLineInput).max(500).optional().meta({ description: 'The full list of lines, in order: it replaces the saved ones. Send a saved line\'s `id` to keep it (and its tax); a line left out is removed. Each line is sent whole (its text, quantity, price…): the `id` only keeps its saved tax' }),
+  version: z.number().int().positive().meta({ description: 'The current `version` (from the last read); 409 stale if it changed since' }),
 })
 export const InvoiceListQuery = z.object({
-  clientId: id.optional(), legalEntityId: id.optional(), status: csvList(INVOICE_STATUSES),
+  clientId: id.optional().meta({ description: 'Only this client\'s' }), legalEntityId: id.optional().meta({ description: 'Only this issuing company\'s' }), status: csvList(INVOICE_STATUSES),
   paymentStatus: csvList(PAYMENT_FILTERS).meta({ description: 'Issued invoices whose payment state is any of: unpaid, partial, paid, overdue (something pending past its due date, installation time zone)' }),
   from: dateOnly.optional().meta({ description: 'Document date (issue, else operation, else creation) on or after' }),
   to: dateOnly.optional().meta({ description: 'Document date on or before' }),
   q: z.string().max(100).optional().meta({ description: 'Searches the number, the client\'s name, notes and line text' }),
-  limit: z.coerce.number().int().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional().meta({ description: 'Page size, 1–200 (default 50)' }),
   cursor: z.string().max(200).optional().meta({ description: '`nextCursor` of the previous page' }),
 })
 

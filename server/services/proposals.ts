@@ -361,7 +361,10 @@ export async function approveProposal(actor: Actor, id: string, input: { version
   return getProposal(actor, id)
 }
 
-/** Who is told about a new proposal: the project owner if they could approve it, otherwise the admins who can. */
+/**
+ * Who is told about a new proposal: the project owner if they could approve it, otherwise the admins who can (for an
+ * accounting proposal, everyone with the accounting flag who can).
+ */
 export async function proposalApprovers(id: string): Promise<string[]> {
   const db = getDb()
   const [p] = await db.select().from(proposals).where(eq(proposals.id, id))
@@ -376,10 +379,14 @@ export async function proposalApprovers(id: string): Promise<string[]> {
     const [proj] = await db.select({ ownerId: projects.ownerId }).from(projects).where(eq(projects.id, p.projectId))
     if (proj?.ownerId && await can(proj.ownerId)) return [proj.ownerId]
   }
-  const admins = await db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
-    .where(and(eq(user.role, 'admin'), eq(user.kind, 'person'), or(eq(user.banned, false), sql`${user.banned} is null`)))
+  // Accounting proposals (v0.24.0 OR-10) go to whoever holds the accounting flag, admin or not; the rest to the admins.
+  const who = (p.required as Permission[]).includes('accounting')
+    ? or(eq(user.role, 'admin'), eq(internalMemberships.canManageAccounting, true))
+    : eq(user.role, 'admin')
+  const candidates = await db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
+    .where(and(who, eq(user.kind, 'person'), or(eq(user.banned, false), sql`${user.banned} is null`)))
   const out: string[] = []
-  for (const a of admins) if (await can(a.id)) out.push(a.id)
+  for (const a of candidates) if (await can(a.id)) out.push(a.id)
   return out
 }
 

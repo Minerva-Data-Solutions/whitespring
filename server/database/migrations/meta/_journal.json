@@ -386,6 +386,13 @@
       "when": 1796155660955,
       "tag": "0054_accounting_month_close",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796156371902,
+      "tag": "0055_accounting_upload_links",
+      "breakpoints": true
     }
   ]
 }

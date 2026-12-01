@@ -96,6 +96,10 @@ import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../serve
 import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
+import { createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { suggestQuoteLines } from '../server/services/accounting/suggest'
+import { storeFile } from '../server/services/files'
+import { files as filesTable } from '../server/database/schema'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -213,6 +217,11 @@ beforeAll(async () => {
   const qOther = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, lines: [{ description: 'Altra', quantity: '1', unitPrice: '10', taxRateId: taxRate.id }] }))
   const qOtherSent = await sendQuote(admin, qOther.id, routes.sendQuote.body.parse({ sentManually: true }))
   r('rejectQuote', await rejectQuote(admin, qOther.id, routes.rejectQuote.body.parse({ version: qOtherSent.version, reason: 'No' })))
+  // Accounting OR-10: the proposal document through a one-time link, and the planned project's files.
+  r('createUploadLink', await createUploadLink(admin, qPlanned.id))
+  const proposalDoc = await storeFile(Buffer.from('%PDF-1.4\n%%EOF\n'), 'proposta.pdf')
+  await getDb().insert(filesTable).values({ ...proposalDoc, ownerType: 'planned_project', ownerId: qPlanned.id, createdBy: admin.userId })
+  r('listPlannedProjectFiles', await listPlannedFiles(admin, qPlanned.id))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
   r('getSettings', await getSettings())
   r('me', await getMe(admin))
@@ -613,6 +622,13 @@ beforeAll(async () => {
   process.env.AI_BASE_URL = fm2.url
   const cset = r('sendAssistantTranscript', await submitAssistantTranscript(admin, athread.id, { text: 'Notes: Cal trucar al client dijous sense falta.' })) as { id: string, version: number, items: { id: string, version: number }[] }
   await fm2.close()
+  // Accounting OR-10: «Proposa línies» with the same model.
+  const fm3 = await fakeModel([{ json: { lines: [{ catalogRef: null, description: 'Disseny', quantity: '2', unit: 'day' }] } }])
+  process.env.AI_BASE_URL = fm3.url
+  const sPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web 2', description: 'Disseny de dues pantalles', currency: 'EUR' })
+  const sQuote = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: sPlanned.id }))
+  r('suggestQuoteLines', await suggestQuoteLines(admin, sQuote.id))
+  await fm3.close()
   const cset2 = r('updateAssistantChangeItem', await updateAssistantChangeItem(admin, cset.items[0]!.id, { version: cset.items[0]!.version, fields: { title: 'Trucar al client dijous' } })) as { version: number, items: { id: string }[] }
   r('getAssistantChangeSet', await getAssistantChangeSet(admin, cset.id))
   r('applyAssistantChangeSet', await applyAssistantChangeSet(admin, cset.id, { itemIds: cset2.items.map(i => i.id), version: cset2.version }, serviceExecutor))

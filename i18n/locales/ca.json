@@ -715,7 +715,21 @@
     "notNow": "Ara no",
     "openCount": "Cap proposta oberta | 1 proposta oberta | {n} propostes obertes",
     "withoutAmount": "cap sense import | 1 sense import | {n} sense import",
-    "value": "Valor obert"
+    "value": "Valor obert",
+    "document": {
+      "title": "Document de la proposta",
+      "help": "El document original que es va enviar al client.",
+      "empty": "Encara no hi ha cap document.",
+      "download": "Baixa {name}",
+      "uploadedBy": "pujat per {name} el {when}",
+      "notScanned": "sense analitzar",
+      "createLink": "Genera un enllaç de pujada",
+      "linkHelp": "Obre aquest enllaç al telèfon o a l'ordinador on tinguis el document. Serveix per a un sol fitxer i caduca a les {time}. No es tornarà a mostrar.",
+      "linkLabel": "Enllaç de pujada",
+      "copy": "Copia l'enllaç",
+      "copied": "Enllaç copiat.",
+      "refresh": "Actualitza la llista"
+    }
   },
   "quickList": {
     "title": "Llista ràpida",
@@ -1615,6 +1629,7 @@
     "mail_unavailable": "Aquesta instal·lació no té correu (SMTP) configurat: no s'ha enviat res. Pots baixar el PDF, enviar-lo pel teu compte i marcar-la com a enviada.",
     "recipients_required": "Cal com a mínim un destinatari: el client no té cap correu desat.",
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
+    "ai_unavailable": "No hi ha cap model d'IA configurat en aquesta instal·lació.",
     "unauthenticated": "La sessió ha caducat. Torna a entrar.",
     "forbidden": "No tens permís per fer això.",
     "not_found": "No s'ha trobat o no hi tens accés.",
@@ -2027,7 +2042,7 @@
     "title": "Comptabilitat",
     "subtitle": "Pressupostos i factures de cada societat.",
     "tabs": { "invoices": "Factures", "quotes": "Pressupostos", "catalog": "Catàleg", "config": "Configuració" },
-    "quotes": {"new": "Nou pressupost", "newHelp": "Des d'un projecte plantejat, el botó «Crea un pressupost» del client ja l'hi vincula.", "help": "Pressupostos de totes les societats. El número s'assigna en enviar-lo per primer cop.", "none": "Encara no hi ha cap pressupost.", "noMatch": "Cap pressupost coincideix amb els filtres.", "status": {"draft": "Esborrany", "sent": "Enviat", "accepted": "Acceptat", "rejected": "Rebutjat", "expired": "Caducat"}, "incomplete": "Incomplet", "validUntil": "Vàlid fins al", "validUntilOn": "vàlid fins al {date}", "issueDateHelp": "Opcional a l'esborrany: en enviar-lo, avui si és buida.", "numberTitle": "Pressupost {number}", "draftTitle": "Esborrany de pressupost", "draftOf": "Pressupost per a {client}", "deleteTitle": "Vols esborrar aquest esborrany?", "deleteText": "No s'ha enviat mai i no té número. No es pot desfer.", "delete": "Esborra l'esborrany", "deleted": "Esborrany esborrat.", "revise": "Revisa", "reviseTitle": "Vols començar la revisió {n}?", "reviseText": "La versió enviada es conserva, només de lectura, i el pressupost torna a ser un esborrany amb el mateix número. Quan l'envieu, el client rebrà la versió nova.", "revised": "Revisió nova en esborrany.", "sendAgain": "Torna a enviar", "markAccepted": "Marca com a acceptat", "markRejected": "Marca com a rebutjat", "saveFirst": "Desa els canvis abans d'enviar-lo.", "pdfUnavailable": "El servidor no té Typst, el programa que fa els PDF. Mentre no hi sigui, no es poden enviar pressupostos ni baixar-ne el PDF. L'administració ho pot resoldre (vegeu Configuració → Integracions).", "stateTitle": "Estat", "revisionLine": "Número {number}, revisió {n}.", "notSent": "Encara no s'ha enviat.", "sentEmail": "Enviat el {when} a {to}.", "sentManual": "Marcat com a enviat el {when}.", "sentManualTo": "Marcat com a enviat el {when} a {to}.", "expiredHelp": "La validesa va acabar el {date}. Encara es pot marcar com a acceptat, o revisar-lo amb una data nova.", "acceptedOn": "Acceptat el {when}.", "rejectedOn": "Rebutjat el {when}.", "plannedProject": "Projecte plantejat", "lockedHelp": "Un pressupost enviat no s'edita: «Revisa» en fa una revisió nova i conserva l'anterior.", "revisions": "Revisions anteriors", "revisionsHelp": "El que el client va rebre en cada revisió. Només de lectura.", "revisionN": "Revisió {n}", "sentOn": "enviada el {when}", "acceptTitle": "Accepta {number}", "rejectTitle": "Rebutja {number}", "acceptHelp": "El client ha dit que sí. Després podràs fer-ne les factures.", "winPlanned": "I guanya el projecte plantejat «{name}»", "winHelp": "Es crearà el projecte en esborrany amb {net} (base sense impostos) com a import acordat, i el client passarà a «Client actiu». Tot alhora: si alguna cosa falla, no canvia res.", "winNoFinance": "Guanyar-lo posa un import al projecte: cal el permís d'imports.", "rejectReason": "Què ha dit el client", "accepted": "Pressupost acceptat.", "acceptedWon": "Pressupost acceptat i projecte creat.", "rejected": "Pressupost marcat com a rebutjat.", "fromQuote": "del pressupost {number}"},
+    "quotes": {"new": "Nou pressupost", "newHelp": "Des d'un projecte plantejat, el botó «Crea un pressupost» del client ja l'hi vincula.", "help": "Pressupostos de totes les societats. El número s'assigna en enviar-lo per primer cop.", "none": "Encara no hi ha cap pressupost.", "noMatch": "Cap pressupost coincideix amb els filtres.", "status": {"draft": "Esborrany", "sent": "Enviat", "accepted": "Acceptat", "rejected": "Rebutjat", "expired": "Caducat"}, "incomplete": "Incomplet", "validUntil": "Vàlid fins al", "validUntilOn": "vàlid fins al {date}", "issueDateHelp": "Opcional a l'esborrany: en enviar-lo, avui si és buida.", "numberTitle": "Pressupost {number}", "draftTitle": "Esborrany de pressupost", "draftOf": "Pressupost per a {client}", "deleteTitle": "Vols esborrar aquest esborrany?", "deleteText": "No s'ha enviat mai i no té número. No es pot desfer.", "delete": "Esborra l'esborrany", "deleted": "Esborrany esborrat.", "revise": "Revisa", "reviseTitle": "Vols començar la revisió {n}?", "reviseText": "La versió enviada es conserva, només de lectura, i el pressupost torna a ser un esborrany amb el mateix número. Quan l'envieu, el client rebrà la versió nova.", "revised": "Revisió nova en esborrany.", "sendAgain": "Torna a enviar", "markAccepted": "Marca com a acceptat", "markRejected": "Marca com a rebutjat", "saveFirst": "Desa els canvis abans d'enviar-lo.", "pdfUnavailable": "El servidor no té Typst, el programa que fa els PDF. Mentre no hi sigui, no es poden enviar pressupostos ni baixar-ne el PDF. L'administració ho pot resoldre (vegeu Configuració → Integracions).", "stateTitle": "Estat", "revisionLine": "Número {number}, revisió {n}.", "notSent": "Encara no s'ha enviat.", "sentEmail": "Enviat el {when} a {to}.", "sentManual": "Marcat com a enviat el {when}.", "sentManualTo": "Marcat com a enviat el {when} a {to}.", "expiredHelp": "La validesa va acabar el {date}. Encara es pot marcar com a acceptat, o revisar-lo amb una data nova.", "acceptedOn": "Acceptat el {when}.", "rejectedOn": "Rebutjat el {when}.", "plannedProject": "Projecte plantejat", "lockedHelp": "Un pressupost enviat no s'edita: «Revisa» en fa una revisió nova i conserva l'anterior.", "revisions": "Revisions anteriors", "revisionsHelp": "El que el client va rebre en cada revisió. Només de lectura.", "revisionN": "Revisió {n}", "sentOn": "enviada el {when}", "acceptTitle": "Accepta {number}", "rejectTitle": "Rebutja {number}", "acceptHelp": "El client ha dit que sí. Després podràs fer-ne les factures.", "winPlanned": "I guanya el projecte plantejat «{name}»", "winHelp": "Es crearà el projecte en esborrany amb {net} (base sense impostos) com a import acordat, i el client passarà a «Client actiu». Tot alhora: si alguna cosa falla, no canvia res.", "winNoFinance": "Guanyar-lo posa un import al projecte: cal el permís d'imports.", "rejectReason": "Què ha dit el client", "accepted": "Pressupost acceptat.", "acceptedWon": "Pressupost acceptat i projecte creat.", "rejected": "Pressupost marcat com a rebutjat.", "fromQuote": "del pressupost {number}", "suggest": "Proposa línies", "suggesting": "Proposant…", "suggestHelp": "Línies proposades a partir de la descripció del projecte plantejat i del catàleg. Revisa-les: no s'afegeix res fins que ho triïs.", "suggestTitle": "Línies proposades", "suggestNone": "El pressupost no té cap projecte plantejat amb descripció: no hi ha res d'on proposar línies.", "suggestEmpty": "No s'ha proposat cap línia.", "suggestAdd": "Afegeix les triades", "suggestAdded": "Línies afegides a l'esborrany. Desa'l per conservar-les.", "suggestCatalog": "del catàleg", "suggestNoPrice": "sense preu"},
     "plan": {"title": "Facturació", "help": "Pla de fites: cada fita factura una part del pressupost (en percentatge o en import). Sense pla, es factura sencer.", "create": "Crea un pla de fites", "edit": "Edita el pla", "none": "Sense pla de fites.", "invoiced": "Facturat", "pending": "Pendent de facturar", "netHelp": "Imports sense impostos: factures emeses menys rectificatives.", "mode": "Les fites són", "modes": {"percent": "Percentatges", "amount": "Imports ({currency})"}, "percentHelp": "Han de sumar 100 %. L'última fita agafa els cèntims de l'arrodoniment.", "amountHelp": "Han de sumar la base del pressupost: {net}.", "label": "Fita {n}", "percent": "%", "amount": "Import", "expectedOn": "Data prevista", "expectedOnDay": "prevista el {date}", "moveUp": "Puja la fita {n}", "moveDown": "Baixa la fita {n}", "remove": "Treu la fita {n}", "add": "Afegeix una fita", "locked": "Ja té factura: es pot canviar el nom i la data, no la part.", "removePlan": "Treu el pla", "removed": "Pla de fites tret.", "mismatch": "Les fites ja no sumen la base del pressupost ({net}). Corregeix el pla per poder-les facturar.", "invoice": "Factura", "invoiceMilestone": "Fes la factura de la fita «{label}»", "invoiceAll": "Factura el pressupost sencer", "invoiceRest": "Factura el que queda", "invoiceCreated": "Esborrany de factura creat.", "acceptFirst": "Les factures es fan quan el pressupost és acceptat.", "invoices": "Factures del pressupost"},
     "clientCard": {"title": "Pressupostos i factures", "noQuotes": "Encara no hi ha cap pressupost.", "noInvoices": "Encara no hi ha cap factura.", "all": "Tot a Comptabilitat"},
     "entity": "Societat",
@@ -3192,5 +3207,26 @@
     "notes": "Notes",
     "pageOf": "Pàgina {page} de {pages}",
     "logoAlt": "Logotip de {name}"
+  },
+  "uploadLink": {
+    "title": "Puja el document de la proposta",
+    "intro": "Tria el fitxer de la proposta (per exemple, el PDF o una foto). Aquest enllaç serveix per a un sol fitxer i caduca {minutes} minuts després de crear-se.",
+    "label": "Fitxer",
+    "help": "PDF, imatge, document d'ofimàtica (Word, Excel, PowerPoint o OpenDocument) o text, fins a {mb} MB.",
+    "submit": "Puja el fitxer",
+    "doneTitle": "Fitxer rebut",
+    "done": "Ja el tenim. Pots tancar aquesta pàgina.",
+    "notFoundTitle": "Enllaç no vàlid",
+    "notFound": "Aquest enllaç no existeix, ha caducat o ja s'ha fet servir. Demana'n un de nou.",
+    "errors": {
+      "file_too_large": "El fitxer és massa gran. Tria'n un de més petit.",
+      "file_type_not_allowed": "Aquest tipus de fitxer no s'accepta. Prova amb un PDF, una imatge o un document d'ofimàtica.",
+      "file_infected": "L'antivirus ha trobat programari maliciós en aquest fitxer i no s'ha desat.",
+      "scan_unavailable": "Ara no es pot analitzar el fitxer. Torna-ho a provar d'aquí a una estona.",
+      "disk_full": "Ara no es poden desar fitxers. Avisa qui t'ha enviat l'enllaç.",
+      "file_required": "Tria un fitxer abans de pujar-lo.",
+      "unsupported_media_type": "No s'ha rebut cap fitxer. Torna-ho a provar.",
+      "generic": "No s'ha pogut pujar el fitxer. Torna-ho a provar."
+    }
   }
 }

@@ -249,9 +249,13 @@ describe('OR-2 the tool loop (via 1)', () => {
     const t = await createThread(mia, {})
     const a = await actorFromBearer(`Bearer ${(await issueTurnToken(mia.userId, t.id, 'api')).token}`)
     const names = assistantTools(a, []).map(x => x.name)
-    for (const n of CORE_TOOLS) expect(names, n).toContain(n)
+    // Invoices, quotes and the catalogue only with the accounting flag (v0.24.0 OR-10).
+    const accounting = ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems']
+    for (const n of CORE_TOOLS) expect(names.includes(n), n).toBe(!accounting.includes(n))
     expect(names).not.toContain('approveProposal')
     expect(names.some(n => /Assistant/.test(n))).toBe(false)
+    const withFlag = assistantTools({ ...a, canManageAccounting: true }, []).map(x => x.name)
+    for (const n of CORE_TOOLS) expect(withFlag, n).toContain(n)
   })
 
   it('a message creates a project through its route, streamed, with the usage counted and the link in the thread', async () => {

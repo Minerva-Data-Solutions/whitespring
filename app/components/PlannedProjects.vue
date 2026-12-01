@@ -5,6 +5,7 @@ import type { QuoteStatus } from '~/utils/documents'
 // offer to move it to «Proposal sent»), won (creates the real project) or lost (with a reason). The amount fields exist
 // only for people with the finance permission: the API neither returns nor accepts them otherwise. With the accounting
 // flag (accounting-invoicing OR-8), each one lists its quotes (from the accounting routes) and offers «Crea un pressupost».
+// Each one shows its «Document de la proposta» (OR-10); generating an upload link needs the accounting flag.
 interface Planned { id: string, name: string, descriptionHtml: string | null, description: string | null, status: 'idea' | 'sent' | 'won' | 'lost', estimatedAmount?: string | null, currency: string, estimatedMinutes: number | null, expectedOn: string | null, sentOn: string | null, lostReason: string | null, lostNote: string | null, projectId: string | null, version: number }
 const props = defineProps<{ client: { id: string, stage: string, version: number, salesOwnerId: string | null } }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -134,6 +135,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
               <span class="num">{{ q.complete ? formatMoney(q.total, q.currency, locale) : t('accounting.quotes.incomplete') }}</span>
             </li>
           </ul>
+          <PlannedDocument :planned-id="p.id" :name="p.name" :can-link="accounting" />
           <form v-if="editing === p.id" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveEdit(p)">
             <PlannedFields v-model="edit" :finance="finance" />
             <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing = null">{{ t('common.cancel') }}</button></div>

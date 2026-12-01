@@ -23,9 +23,9 @@ export const PAYMENT_FILTERS = [...PAYMENT_STATUSES, 'overdue'] as const
 export const PaymentInput = z.object({
   paidOn: dateOnly.optional().meta({ description: 'Day the money arrived; default today (installation time zone). Never in the future' }),
   amount: money.refine(v => /[1-9]/.test(v), { message: 'must be greater than 0' }).meta({ description: 'In the invoice\'s currency, greater than 0 and at most what is pending (409 overpaid)' }),
-  method: z.enum(PAYMENT_METHODS),
+  method: z.enum(PAYMENT_METHODS).meta({ description: 'How it was paid' }),
   bankAccountId: id.nullable().optional().meta({ description: 'Account it arrived to: an active account of the invoice\'s issuing company, in its currency' }),
-  note: optText(1000),
+  note: optText(1000).meta({ description: 'For the team (not printed)' }),
 })
 
 const paid = sql`coalesce((select sum(p.amount) from invoice_payments p where p.invoice_id = ${invoices.id}), 0)`

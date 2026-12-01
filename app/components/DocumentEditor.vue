@@ -3,6 +3,7 @@
 // The editor keeps the person's edits locally and asks the server for the totals while they type
 // (POST /accounting/calculate, debounced); it never adds anything up itself. New lines ask the server for the proposed
 // tax and adopt it, so what is saved is explicit. Saving emits the full body (lines replace the saved ones).
+import type { SuggestedLine } from '~/components/SuggestLines.vue'
 import { PERCENT_PATTERN, plainDecimal, taxFields, taxValue, type DocumentTotals, type EditableDocument, type EditLine } from '~/utils/documents'
 
 const props = defineProps<{
@@ -12,6 +13,8 @@ const props = defineProps<{
   /** Sent with every calculation so the server knows which saved document is being edited (e.g. `{ invoiceId }`). */
   calcExtra?: Record<string, string>
   saving?: boolean
+  /** A quote whose lines a model can propose (OR-10): shows «Proposa línies» when the installation has a model. */
+  suggestFor?: string
 }>()
 const emit = defineEmits<{ save: [body: Record<string, unknown>], dirty: [dirty: boolean] }>()
 const { t } = useI18n()
@@ -124,6 +127,15 @@ watch(() => props.doc, load, { immediate: true })
 watch([form, lines], schedule, { deep: true })
 onBeforeUnmount(() => clearTimeout(timer))
 
+// «Proposa línies»: the picked proposals join the draft as new lines (the server proposes their tax); prices only
+// from the catalogue, an unknown one stays empty to type.
+function addSuggested(found: SuggestedLine[]) {
+  lines.value.push(...found.map(l => ({
+    key: newKey(), id: null, catalogItemId: l.catalogItemId, description: l.description, quantity: plainDecimal(l.quantity), unit: l.unit,
+    unitPrice: l.unitPrice ?? '', discountPercent: '', tax: undefined,
+  })))
+}
+
 const clientOptions = computed(() => clients.value.filter(c => c.status === 'active' || c.id === form.clientId))
 const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === form.bankAccountId))
 </script>
@@ -189,6 +201,7 @@ const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === 
       </section>
 
       <LineTable v-model="lines" :currency="form.currency.toUpperCase()" :rates="rates" :exemptions="exemptions" :catalog="catalog" :amounts="calcState === 'idle' ? totals?.lines ?? null : null" :readonly="readonly" />
+      <SuggestLines v-if="suggestFor && !readonly" :quote-id="suggestFor" :currency="form.currency.toUpperCase()" @add="addSuggested" />
     </div>
 
     <div class="flex flex-col gap-3 lg:sticky lg:top-4">
