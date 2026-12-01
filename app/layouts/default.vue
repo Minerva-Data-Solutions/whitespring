@@ -180,6 +180,11 @@ async function signOut() {
                 <span class="sr-only"> · {{ t('nav.account') }}</span>
               </span>
             </NuxtLink>
+            <!-- «Instal·la l'app» sits in the account row so the menu gets no taller (a phone has no room to spare).
+                 Only in a browser tab (`browser-only`): the installed app does not offer to install itself. -->
+            <InstallApp v-slot="{ open }">
+              <button type="button" class="btn btn-sm btn-circle btn-ghost shrink-0 browser-only" :aria-label="t('install.title')" :title="rail ? undefined : t('install.title')" aria-haspopup="dialog" @mouseenter="showTip($event, t('install.title'))" @mouseleave="hideTip" @focus="showTip($event, t('install.title'))" @blur="hideTip" @click="open"><AppIcon name="download" :size="16" /></button>
+            </InstallApp>
             <button type="button" class="btn btn-sm btn-circle btn-ghost shrink-0" :aria-label="t('nav.signOut')" :title="rail ? undefined : t('nav.signOut')" @mouseenter="showTip($event, t('nav.signOut'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.signOut'))" @blur="hideTip" @click="signOut"><AppIcon name="logout" :size="16" /></button>
           </div>
         </div>

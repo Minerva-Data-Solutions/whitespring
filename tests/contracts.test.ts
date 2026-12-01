@@ -33,7 +33,8 @@ import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule
 import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
-import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
+import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, settingsView, updateSettings } from '../server/services/settings'
+import { removeAppIcon } from '../server/services/app-identity'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
 import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday } from '../server/services/today'
@@ -138,8 +139,10 @@ beforeAll(async () => {
   const ent = r('createLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SL', currency: 'EUR', active: true })) as { id: string }
   r('updateLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true }, ent.id))
   r('listLegalEntities', await listLegalEntities(admin))
-  r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
-  r('getSettings', await getSettings())
+  r('updateSettings', settingsView(await updateSettings(admin, { brandName: 'Studio', appShortName: 'Studio' })))
+  r('getSettings', settingsView(await getSettings()))
+  // Same shape as setting one (tests/app-identity.test.ts uploads real PNG files).
+  r('setAppIcon', r('removeAppIcon', await removeAppIcon(admin)))
   r('me', await getMe(admin))
   r('updateMyPreferences', await updateMyPreferences(admin, { workdayStart: '08:00' }))
   r('publicSettings', await getPublicSettings())

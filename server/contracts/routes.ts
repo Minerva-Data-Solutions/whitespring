@@ -19,6 +19,8 @@ import {
 } from '../utils/schemas'
 
 const DescriptionResource = z.object({ type: z.enum(DESCRIPTION_RESOURCE_TYPES), id }).meta({ description: 'A task or a project' })
+/** One file of the app icon. The service checks it is a PNG of that side (`invalid_icon`) and the total weight (`icon_too_large`, 1 MB). */
+const iconPng = (side: number) => z.string().min(1).max(1_400_000).meta({ description: `PNG of ${side}×${side} px as base64` })
 
 export type Auth = 'public' | 'any' | 'session'
 export interface Contract {
@@ -464,7 +466,13 @@ export const routes = {
     workdayStart: clockTime.meta({ description: 'Where added time starts on an empty day (HH:MM); only proposes times' }),
     clientFileQuotaBytes: z.number().int().min(0).max(1e13).meta({ description: 'Default quota for files uploaded by each client account (bytes)' }),
     legalText: z.string().max(20000).nullable().meta({ description: 'Terms of use and privacy (Markdown, raw HTML escaped); null or empty hides /legal links' }),
+    appShortName: z.string().trim().max(12).nullable().meta({ description: 'Name under the installed app\'s icon (up to 12 characters); null or empty = the brand name' }),
   }).partial(), response: R.Settings}),
+  setAppIcon: op({ method: 'put', path: '/settings/app-icon', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Replace the icon of the installed app (also the favicon): four PNG files made from one square image. Apps already installed keep their icon until reinstalled or until the person accepts the change', body: z.object({
+    png512: iconPng(512), png192: iconPng(192), png180: iconPng(180).meta({ description: 'PNG of 180×180 px as base64, for the iOS home screen (no transparency: iOS fills it with black)' }),
+    maskable512: iconPng(512).meta({ description: 'PNG of 512×512 px as base64 with the image inside the central 80 % on an opaque background (Android crops it to a shape)' }),
+  }), response: R.AppIcon, errors: ['invalid_icon', 'icon_too_large'] }),
+  removeAppIcon: op({ method: 'delete', path: '/settings/app-icon', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Remove the installation\'s app icon: back to the neutral Whitespring mark', response: R.AppIcon }),
   publicSettings: op({ method: 'get', path: '/settings/public', tag: 'Settings', auth: 'public', summary: 'Brand name, logo and colour for the login page', response: R.PublicSettings}),
   legal: op({ method: 'get', path: '/legal', tag: 'Settings', auth: 'public', summary: 'Terms of use and privacy text of the installation (rendered, safe HTML)', response: R.Legal }),
   githubStars: op({ method: 'get', path: '/public/github', tag: 'Settings', auth: 'public', summary: 'Source repository link and star count (cached)', response: z.object({ url: z.string().nullable(), stars: z.number().nullable() }) }),

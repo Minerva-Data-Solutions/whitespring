@@ -359,3 +359,8 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
 .plan-cursor { z-index: 15; border-radius: 8px; opacity: 0; }
 .plan-cursor:focus-visible { opacity: 1; outline: 3px solid var(--focus); outline-offset: 0; background: color-mix(in oklab, var(--focus) 18%, transparent); }
 .plan-cursor-label { position: absolute; top: 2px; left: 6px; font-size: 0.75rem; font-weight: 800; }
+
+/* Only in a browser tab: the installed app has nothing left to install (installable-app OR-1). */
+@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+  .browser-only { display: none !important; }
+}
