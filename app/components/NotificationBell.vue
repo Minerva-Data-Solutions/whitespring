@@ -11,6 +11,9 @@ const unread = computed(() => list.value.filter(n => !n.readAt).length)
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => refresh(), 60_000) })
 onBeforeUnmount(() => clearInterval(timer))
+// The installed app's icon carries the same number (installable-app OR-3); signing out takes it away.
+watch(unread, n => setAppBadge(n), { immediate: import.meta.client })
+onBeforeUnmount(() => setAppBadge(0))
 
 async function go(n: Notice) {
   open.value = false

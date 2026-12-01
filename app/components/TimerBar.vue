@@ -23,6 +23,8 @@ onBeforeUnmount(() => {
 function onVisible() {
   if (document.visibilityState === 'visible') timer.refresh()
 }
+// Offline nothing changes here (the server owns the session); when the connection is back its state is read again.
+onReconnect(timer.refresh)
 </script>
 
 <template>

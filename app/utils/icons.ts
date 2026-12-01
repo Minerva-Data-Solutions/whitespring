@@ -21,6 +21,8 @@ export const ICONS = {
   warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
   bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  offline: '<path d="M3 4l17 17M5 12.5a10 10 0 0 1 3-2M11.5 9a10 10 0 0 1 7.5 3.5M8.5 16a5 5 0 0 1 4-1.4"/><circle cx="12" cy="19" r=".75"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/>',
   logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   left: '<path d="m14 6-6 6 6 6"/>',

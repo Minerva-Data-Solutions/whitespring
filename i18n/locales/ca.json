@@ -2314,6 +2314,17 @@
     "internalHelp": "Només l'equip intern. Mai arriba al portal.",
     "clientHelp": "Conversa amb el client: el que s'hi escriu es veu al portal."
   },
+  "connection": {
+    "offline": "Sense connexió",
+    "offlineText": "No arribem al servidor. El que has escrit es conserva i ho tornem a provar sols.",
+    "retry": "Torna-ho a provar",
+    "back": "Torna a haver-hi connexió",
+    "backText": "No hem actualitzat aquesta pàgina perquè hi tens una finestra oberta o canvis sense desar.",
+    "reload": "Actualitza les dades",
+    "newVersion": "Hi ha una versió nova",
+    "newVersionText": "Recarrega la pàgina per fer-la servir.",
+    "newVersionReload": "Recarrega"
+  },
   "errorPage": {
     "notFound": "No s'ha trobat o no hi tens accés.",
     "generic": "Alguna cosa no ha anat bé. Torna-ho a provar en una estona.",
