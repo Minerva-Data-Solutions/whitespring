@@ -17,7 +17,9 @@ const b64u = (s: string) => (/^[\w-]+$/.test(s) ? Buffer.from(s, 'base64url') : 
 export function generateVapidKeys() {
   const ecdh = createECDH('prime256v1')
   ecdh.generateKeys()
-  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: ecdh.getPrivateKey().toString('base64url') }
+  // Node drops the scalar's leading zero octets (one pair in 256): a JWK `d` is always 32.
+  const d = ecdh.getPrivateKey()
+  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: Buffer.concat([Buffer.alloc(32 - d.length), d]).toString('base64url') }
 }
 
 function matches(publicKey: string, privateKey: string) {

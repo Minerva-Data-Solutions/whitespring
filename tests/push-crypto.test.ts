@@ -107,6 +107,13 @@ describe('OR-5 VAPID (RFC 8292)', () => {
     expect(parse(vapidAuthorization('https://updates.push.services.mozilla.com/wpush/v2/x', cfg, t0)).claims.aud).toBe('https://updates.push.services.mozilla.com')
   })
 
+  it('every generated pair is usable, also the one in 256 whose scalar starts with a zero octet', () => {
+    for (let i = 0; i < 2000; i++) {
+      const k = generateVapidKeys()
+      if (k.privateKey.length !== 43 || !vapidConfig({ VAPID_PUBLIC_KEY: k.publicKey, VAPID_PRIVATE_KEY: k.privateKey })) throw new Error(`unusable pair at ${i}`)
+    }
+  })
+
   it('is off without both keys, and says when the pair is not a valid one', () => {
     const keys = generateVapidKeys()
     expect(vapidConfig({})).toBeNull()
