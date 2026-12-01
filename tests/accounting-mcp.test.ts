@@ -141,8 +141,8 @@ describe('accounting over MCP (OR-10)', () => {
     expect(edited).toMatchObject({ netTotal: '2720.00', version: created.version + 1 })
 
     // Sending is outward: the tool says so and hands back what to propose.
-    const refused = await mcp.call('sendQuote', { id: created.id, sentManually: true })
-    expect(refused.error).toMatchObject({ status: 403, code: 'approval_required', proposeWith: { operation: 'sendQuote', params: { id: created.id }, body: { sentManually: true } } })
+    const refused = await mcp.call('sendQuote', { id: created.id, version: edited.version, sentManually: true })
+    expect(refused.error).toMatchObject({ status: 403, code: 'approval_required', proposeWith: { operation: 'sendQuote', params: { id: created.id }, body: { sentManually: true, version: edited.version } } })
     const dry = await mcp.call('createQuoteShareLink', { id: created.id, dryRun: true })
     expect(dry.error).toMatchObject({ code: 'approval_required', proposeWith: { operation: 'createQuoteShareLink', params: { id: created.id } } })
 

@@ -202,11 +202,10 @@ beforeAll(async () => {
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }
   const qPlan = r('setQuoteBillingPlan', await setBillingPlan(admin, quote.id, routes.setQuoteBillingPlan.body.parse({ version: quote.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60', expectedOn: '2026-08-01' }] }))) as { version: number }
   r('getQuoteMailDraft', await getQuoteMailDraft(admin, quote.id))
-  const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true }))
-  void qPlan
+  const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, version: qPlan.version }))
   const qRev = await updateQuote(admin, quote.id, routes.updateQuote.body.parse({ revise: true, version: qSent.version, notes: 'Revisat', issueDate: '2026-06-10', validUntil: '2026-07-10' }))
   r('updateQuote', qRev)
-  const qSent2 = r('sendQuote', await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, to: ['p@fiscal.test'] }))) as { version: number }
+  const qSent2 = r('sendQuote', await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, to: ['p@fiscal.test'], version: (qRev as { version: number }).version }))) as { version: number }
   r('listQuoteRevisions', await listQuoteRevisions(admin, quote.id))
   r('createQuoteShareLink', await createShareLink(admin, 'quote', quote.id, routes.createQuoteShareLink.body.parse({})))
   r('listQuoteShareLinks', await listShareLinks(admin, 'quote', quote.id))
@@ -215,7 +214,7 @@ beforeAll(async () => {
   r('getQuote', await getQuote(admin, quote.id))
   r('listQuotes', await listQuotes(admin, { limit: 5 }))
   const qOther = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, lines: [{ description: 'Altra', quantity: '1', unitPrice: '10', taxRateId: taxRate.id }] }))
-  const qOtherSent = await sendQuote(admin, qOther.id, routes.sendQuote.body.parse({ sentManually: true }))
+  const qOtherSent = await sendQuote(admin, qOther.id, routes.sendQuote.body.parse({ sentManually: true, version: qOther.version }))
   r('rejectQuote', await rejectQuote(admin, qOther.id, routes.rejectQuote.body.parse({ version: qOtherSent.version, reason: 'No' })))
   // Accounting OR-10: the proposal document through a one-time link, and the planned project's files.
   r('createUploadLink', await createUploadLink(admin, qPlanned.id))

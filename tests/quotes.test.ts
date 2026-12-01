@@ -59,7 +59,9 @@ const draft = (w: World, extra: Record<string, unknown> = {}, actor: Actor = w.a
   clientId: w.client.id, plannedProjectId: w.planned.id, issueDate: '2026-11-20',
   lines: [{ description: 'Disseny', quantity: '10', unitPrice: '65' }], ...extra,
 }))
-const send = (actor: Actor, id: string, b: Record<string, unknown> = { sentManually: true }, key?: string) => sendQuote(actor, id, routes.sendQuote.body.parse(b), key)
+/** Sends with the quote's current `version` unless the body brings one (as the UI and an approved proposal do). */
+const send = async (actor: Actor, id: string, b: Record<string, unknown> = { sentManually: true }, key?: string) =>
+  sendQuote(actor, id, routes.sendQuote.body.parse({ version: (await getQuote(actor, id)).version, ...b }), key)
 const patch = (actor: Actor, id: string, b: Record<string, unknown>) => updateQuote(actor, id, routes.updateQuote.body.parse(b))
 const plan = (actor: Actor, id: string, b: Record<string, unknown>) => setBillingPlan(actor, id, routes.setQuoteBillingPlan.body.parse(b))
 const invoiceFrom = (actor: Actor, id: string, b: Record<string, unknown> = {}) => createQuoteInvoice(actor, id, routes.createQuoteInvoice.body.parse(b))
@@ -110,6 +112,17 @@ describe('revisions and number (behaviour 11)', () => {
     const pdf = await quotePdf(w.accountant, q.id)
     expect(pdf.stored && pdf.name).toBe('P-2026-0001-v2.pdf')
     expect(pdf.stored && createHash('sha256').update(readFileSync(pdf.path)).digest('hex')).toBe(sent2.pdfSha256)
+  })
+
+  it('sending checks the version: what was reviewed is what goes out (409 stale, nothing sent, no number used)', async () => {
+    const w = await world()
+    const q = await draft(w)
+    const reviewed = q.version
+    // Someone edits the draft after the send was reviewed (e.g. an agent after proposing it).
+    await patch(w.accountant, q.id, { version: q.version, lines: [{ description: 'Disseny', quantity: '20', unitPrice: '65' }] })
+    await expectFail(send(w.accountant, q.id, { sentManually: true, version: reviewed }), 409, 'stale')
+    expect(await getQuote(w.accountant, q.id)).toMatchObject({ status: 'draft', number: null, netTotal: '1300.00' })
+    expect(await audits('quote.send')).toHaveLength(0)
   })
 
   it('sending checks the lines: no tax or no lines → 409 and no number is used', async () => {
@@ -309,6 +322,18 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     expect((await invoiceFrom(w.accountant, q.id, { remaining: true })).netTotal).toBe('733.33')
   })
 
+  it('a milestone never takes more than what is left: after invoicing the rest, the other milestone is refused', async () => {
+    const w = await world()
+    const d = await draft(w)
+    const p = await plan(w.accountant, d.id, { version: d.version, milestones: [{ label: 'Meitat', percent: '50' }, { label: 'Final', percent: '50' }] })
+    const s = await send(w.accountant, p.id)
+    const q = await accept(w.accountant, s.id, { version: s.version })
+    const [m1, m2] = q.billingPlan.milestones
+    expect((await invoiceFrom(w.accountant, q.id, { milestoneId: m1!.id })).netTotal).toBe('325.00')
+    expect((await invoiceFrom(w.accountant, q.id, { remaining: true })).netTotal).toBe('325.00')
+    await expectFail(invoiceFrom(w.accountant, q.id, { milestoneId: m2!.id }), 409, 'exceeds_pending')
+  })
+
   it('without a plan, «Factura» copies every line once; with a plan a milestone is needed', async () => {
     const w = await world()
     const q = await accepted(w, mixed(w))
@@ -342,11 +367,11 @@ describe('agents, permissions, mail and links', () => {
     for (const [r, b] of [[routes.createQuote, {}], [routes.updateQuote, {}], [routes.setQuoteBillingPlan, {}], [routes.createQuoteInvoice, {}], [routes.deleteQuote, undefined]] as const) {
       expect(needsApproval(r, bot, b)).toBe(false)
     }
-    for (const [r, b] of [[routes.sendQuote, { sentManually: true }], [routes.acceptQuote, {}], [routes.rejectQuote, {}], [routes.createQuoteShareLink, {}]] as const) {
+    for (const [r, b] of [[routes.sendQuote, { sentManually: true, version: 1 }], [routes.acceptQuote, {}], [routes.rejectQuote, {}], [routes.createQuoteShareLink, {}]] as const) {
       expect(needsApproval(r, bot, b)).toBe(true)
     }
     expect(routes.deleteQuote.confirm).toBe('destructive')
-    const p = await createProposal(bot, { title: 'Envia el pressupost', reason: 'Llest', operations: [{ operation: 'sendQuote', params: { id: q.id }, body: { sentManually: true } }] })
+    const p = await createProposal(bot, { title: 'Envia el pressupost', reason: 'Llest', operations: [{ operation: 'sendQuote', params: { id: q.id }, body: { sentManually: true, version: q.version } }] })
     expect(p).toMatchObject({ status: 'pending', required: ['accounting'] })
     await expectFail(approveProposal(w.financeOnly, p.id, { version: p.version }, executor), 404)
     const done = await approveProposal(w.accountant, p.id, { version: p.version }, executor)

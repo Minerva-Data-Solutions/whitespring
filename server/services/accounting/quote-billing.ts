@@ -137,7 +137,8 @@ async function usedByGroup(db: DbOrTx, quoteId: string) {
 /**
  * POST /quotes/{id}/invoices: an invoice draft made from an accepted quote, to the same client, company and currency,
  * linked to it (and to the milestone). `milestoneId`: that milestone's share, one line per tax group (409
- * already_invoiced while it has an invoice that is not cancelled). `remaining`: what is left per tax group. Neither:
+ * already_invoiced while it has an invoice that is not cancelled; 409 exceeds_pending when its share is more than what is left
+ * per tax group, e.g. after a `remaining` invoice). `remaining`: what is left per tax group. Neither:
  * every line of the quote, only when it has no plan and no invoice yet.
  */
 export async function createQuoteInvoice(actor: Actor, quoteId: string, input: z.output<typeof QuoteInvoiceInput>, key?: string) {
@@ -160,7 +161,12 @@ export async function createQuoteInvoice(actor: Actor, quoteId: string, input: z
       const taken = live.find(i => i.milestoneId === m.id)
       if (taken) fail(409, 'already_invoiced', { invoiceId: taken.id })
       if (!planMatches(milestones, totals.net)) fail(409, 'plan_mismatch', { netTotal: fromCents(totals.net) })
-      newLines = groupLines(groups, milestoneGroupShares(totals, milestones, index, groups), fill(words.milestone, { label: m.label, number: q.number ?? '' }))
+      const shares = milestoneGroupShares(totals, milestones, index, groups)
+      // Never more than what is left per tax group: a `remaining` invoice (no milestone) may already have taken it.
+      const used = await usedByGroup(tx, quoteId)
+      const left = groups.map(g => g.base - (used.get(keyOf(g)) ?? 0n))
+      if (shares.some((a, gi) => a > 0n && a > left[gi]!)) fail(409, 'exceeds_pending', { pending: fromCents(left.reduce((a, b) => a + (b > 0n ? b : 0n), 0n)) })
+      newLines = groupLines(groups, shares, fill(words.milestone, { label: m.label, number: q.number ?? '' }))
       milestoneId = m.id
     }
     else if (input.remaining) {

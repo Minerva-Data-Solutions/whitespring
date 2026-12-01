@@ -126,7 +126,7 @@ async function submitDecide() {
     <!-- Once sent, invoicing is what matters; while drafting, the lines come first. -->
     <QuoteBillingPlan v-if="quote.status !== 'draft'" :quote="quote" @changed="replaced" />
     <ShareLinks v-if="quote.status !== 'draft'" :key="`${quote.id}-${quote.revision}`" :base="`/api/v1/quotes/${quote.id}`" />
-    <SendDialog v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" @sent="sent" />
+    <SendDialog v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :version="quote.version" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" @sent="sent" />
 
     <DocumentEditor kind="quote" :doc="quote" :readonly="quote.status !== 'draft'" :calc-extra="{ quoteId: quote.id }" :saving="saving" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined" @save="save" @dirty="editing = $event" />
     <QuoteBillingPlan v-if="quote.status === 'draft'" :quote="quote" @changed="replaced" />

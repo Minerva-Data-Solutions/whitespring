@@ -697,6 +697,13 @@ Per ordre de risc:
     5 omeses, 0 fallades, 26,5 min. (La passada anterior, abans de la correcció del calaix, en tenia 2: el calaix i
     `planning-create-mobile`, que depèn de l'hora del dia i va passar en repetir-la.)
 
+### Revisió del nasty judge (ronda 1, 2026-12-02)
+
+- **Enviar un pressupost porta la `version` revisada** (`QuoteSendInput`): si l'esborrany ha canviat des que es va
+  revisar o proposar, `409 stale` i no s'envia res ni es gasta número. La UI la passa des de `SendDialog`.
+- **Una fita no pot superar el que queda per facturar** per grup d'impost (`409 exceeds_pending`): abans, després d'una
+  factura del romanent es podia facturar encara l'altra fita i passar del total del pressupost.
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

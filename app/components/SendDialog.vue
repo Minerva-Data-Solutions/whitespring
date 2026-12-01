@@ -4,7 +4,7 @@
 // a enviada» (nothing is mailed); with SMTP that option stays available for documents sent another way. `base` is the
 // document's API path (`/api/v1/invoices/<id>` or `/api/v1/quotes/<id>`); `kind="quote"` uses the quote wording (OR-8).
 interface MailDraft { to: string[], cc: string[], subject: string, message: string, attachmentName: string, mailAvailable: boolean }
-const props = defineProps<{ base: string, number: string | null, kind?: 'invoice' | 'quote' }>()
+const props = defineProps<{ base: string, number: string | null, kind?: 'invoice' | 'quote', version?: number }>()
 const emit = defineEmits<{ sent: [doc: unknown] }>()
 
 const { t } = useI18n()
@@ -33,9 +33,10 @@ const split = (s: string) => s.split(/[,;\s]+/).map(x => x.trim()).filter(Boolea
 async function submit() {
   form.busy = true
   try {
+    const reviewed = props.version === undefined ? {} : { version: props.version }
     const body = form.manual
-      ? { sentManually: true, to: split(form.to) }
-      : { to: split(form.to), cc: split(form.cc), subject: form.subject.trim(), message: form.message.trim() }
+      ? { sentManually: true, to: split(form.to), ...reviewed }
+      : { to: split(form.to), cc: split(form.cc), subject: form.subject.trim(), message: form.message.trim(), ...reviewed }
     const doc = await $fetch<unknown>(`${props.base}/send` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body })
     dialog.value?.close()
     toasts.success(t(form.manual ? tk('marked') : 'accounting.send.queued'))

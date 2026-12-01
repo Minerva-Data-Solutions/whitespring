@@ -330,8 +330,8 @@ const toIssue = await createInvoice(adm, routes.createInvoice.body.parse({ clien
 const issuedInvoice = await issueInvoice(adm, toIssue.id, { version: toIssue.version })
 await createInvoicePayment(adm, issuedInvoice.id, routes.createInvoicePayment.body.parse({ amount: '200.00', method: 'transfer', note: 'Primer termini' }))
 const quoteDraft = await createQuote(adm, routes.createQuote.body.parse({ clientId: fiscalClient.id, validUntil: addDays(today, 30), lines: [{ description: 'Web corporativa', quantity: '1', unitPrice: '3000.00', taxRateId: igi.id }] }))
-await setBillingPlan(adm, quoteDraft.id, routes.setQuoteBillingPlan.body.parse({ version: quoteDraft.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Lliurament', percent: '60', expectedOn: addDays(today, 45) }] }))
-const quote = await sendQuote(adm, quoteDraft.id, routes.sendQuote.body.parse({ sentManually: true }))
+const planned = await setBillingPlan(adm, quoteDraft.id, routes.setQuoteBillingPlan.body.parse({ version: quoteDraft.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Lliurament', percent: '60', expectedOn: addDays(today, 45) }] }))
+const quote = await sendQuote(adm, quoteDraft.id, routes.sendQuote.body.parse({ sentManually: true, version: planned.version }))
 // A full credit-note draft of the issued invoice; a quote draft pricing Acme's planned «Botiga en línia» («Proposa
 // línies»: the e2e server has a model); and last month closed for this client and company, ready to invoice (OR-9).
 const { createCreditNote } = await import('../server/services/accounting/issue')

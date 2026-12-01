@@ -1590,6 +1590,7 @@
     "already_invoiced": "Ja hi ha una factura per a això. Anul·la-la (amb una rectificativa) per tornar-la a fer.",
     "milestone_required": "Aquest pressupost té pla de fites: tria quina fita factures.",
     "nothing_pending": "No queda res per facturar d'aquest pressupost.",
+    "exceeds_pending": "Aquesta fita és més del que queda per facturar del pressupost (potser ja s'ha facturat el romanent).",
     "no_planned_project": "Aquest pressupost no està vinculat a cap projecte plantejat.",
     "invalid_planned_project": "El projecte plantejat ha de ser del mateix client.",
     "legal_entity_required": "Hi ha més d'una societat activa: tria quina emet el document.",

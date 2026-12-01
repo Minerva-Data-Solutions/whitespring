@@ -18,9 +18,14 @@ import { id } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { storedTotals, today } from './documents'
 import { documentPdfs, renderDocument } from './pdf'
-import { deliver, mailDraft, requireMailer, type SendInput } from './send'
+import { deliver, mailDraft, requireMailer, SendInput } from './send'
 import { numberOn, numberTaken, seriesOf, takeNumber } from './series'
 import { findQuote, loadQuote, quoteTotals, quoteView, writeQuoteLines, type Quote } from './quotes'
+
+/** Sending a quote freezes what goes to the client: it carries the version that was reviewed (409 stale if it changed since). */
+export const QuoteSendInput = SendInput.extend({
+  version: z.number().int().positive().meta({ description: 'The quote version you reviewed (GET /quotes/{id}); if it changed since, 409 stale and nothing is sent' }),
+})
 
 export const AcceptInput = z.object({
   version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
@@ -106,7 +111,7 @@ async function freezeDraft(tx: Tx, actor: Actor, q: Quote, written: string[]) {
  * is sent again with the same PDF. By email: queued with the PDF attached (no SMTP: 409 mail_unavailable and nothing
  * changes). `sentManually`: only recorded. Audited with how many addresses, never the addresses.
  */
-export async function sendQuote(actor: Actor, quoteId: string, input: z.output<typeof SendInput>, key?: string) {
+export async function sendQuote(actor: Actor, quoteId: string, input: z.output<typeof QuoteSendInput>, key?: string) {
   requireAccounting(actor)
   requireMailer(input)
   const written: string[] = []
@@ -114,6 +119,7 @@ export async function sendQuote(actor: Actor, quoteId: string, input: z.output<t
     return await onceByKey(actor.userId, key, 'quotes.send', async (tx) => {
       let q = await loadQuote(tx, quoteId, true)
       requireOpenQuote(q)
+      if (q.version !== input.version) fail(409, 'stale')
       const first = q.status === 'draft'
       if (first) q = await freezeDraft(tx, actor, q, written)
       else if (!q.pdfFileId) {
