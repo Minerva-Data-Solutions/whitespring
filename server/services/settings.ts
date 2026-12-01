@@ -3,6 +3,7 @@ import { asc, eq } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { instanceSettings, legalEntities } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
+import { appIdentity } from './app-identity'
 import { audit } from './audit'
 import { notFound } from './errors'
 import { renderMarkdown } from './markdown'
@@ -16,7 +17,8 @@ export async function getSettings(db: DbOrTx = getDb()) {
 /** Branding needed before sign-in (login page). Nothing sensitive. */
 export async function getPublicSettings() {
   const s = await getSettings()
-  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim() }
+  const app = appIdentity(s)
+  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim(), appShortName: app.shortName, appIcons: app.icons }
 }
 
 /** Terms of use and privacy, public (before sign-in and in the portal). Markdown rendered safely on the server. */

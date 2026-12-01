@@ -2382,6 +2382,23 @@
     "mismatch": "Les contrasenyes no coincideixen.",
     "link": "Enllaç de restabliment"
   },
+  "install": {
+    "title": "Instal·la l'app",
+    "intro": "Tindràs {brand} amb icona i finestra pròpies, com una app més del dispositiu. És la mateixa app: no cal baixar res de cap botiga.",
+    "action": "Instal·la",
+    "promptHelp": "El navegador et demanarà que ho confirmis.",
+    "iosTitle": "A l'iPhone o a l'iPad",
+    "iosShare": "Toca «Comparteix» a la barra del navegador (el quadrat amb una fletxa cap amunt).",
+    "iosAdd": "Tria «Afegeix a la pantalla d'inici».",
+    "iosConfirm": "Toca «Afegeix».",
+    "iosSession": "El primer cop que l'obris, l'app et demanarà que iniciïs la sessió.",
+    "safariTitle": "Al Safari del Mac",
+    "safariMenu": "Obre el menú «Fitxer» i tria «Afegeix al Dock».",
+    "safariConfirm": "Confirma-ho amb «Afegeix».",
+    "browserHelp": "Aquest navegador no ens deixa instal·lar-la des d'aquí. Si ho permet, trobaràs «Instal·la» o «Afegeix a la pantalla d'inici» al seu menú o a la barra d'adreces. Chrome i Edge ho permeten a l'ordinador i a Android.",
+    "done": "App instal·lada",
+    "portalHelp": "Obre el portal des de la pantalla d'inici o des del Dock, amb icona i finestra pròpies."
+  },
   "notify": {
     "title": "Avisos",
     "empty": "No tens cap avís.",

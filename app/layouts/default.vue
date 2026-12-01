@@ -170,6 +170,12 @@ async function signOut() {
           <button type="button" class="nav-item max-lg:hidden lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-pressed="collapsed" @mouseenter="showTip($event, t('nav.expand'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.expand'))" @blur="hideTip" @click="collapsed = !collapsed">
             <AppIcon name="panel" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
           </button>
+          <!-- Only in a browser tab (`browser-only`): the installed app does not offer to install itself. -->
+          <InstallApp v-slot="{ open }">
+            <button type="button" class="nav-item browser-only lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" aria-haspopup="dialog" @mouseenter="showTip($event, t('install.title'))" @mouseleave="hideTip" @focus="showTip($event, t('install.title'))" @blur="hideTip" @click="open">
+              <AppIcon name="download" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ t('install.title') }}</span>
+            </button>
+          </InstallApp>
           <!-- The account: the name leads to the person's own settings; signing out sits next to it. -->
           <div class="flex items-center gap-1 rounded-box border border-base-300 bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
             <NuxtLink :to="{ path: '/settings', query: { tab: 'notifications' } }" class="flex items-center gap-3 min-w-0 flex-1 rounded-field p-1 hover:bg-[var(--hover)]" :title="rail ? undefined : t('nav.account')" @mouseenter="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @mouseleave="hideTip" @focus="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @blur="hideTip">
