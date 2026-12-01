@@ -344,7 +344,19 @@ export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
 }).meta({ id: 'Notification' })
-export const NotificationPreferences = z.array(z.object({ kind: NotificationKind, inApp: z.literal(true), email: z.boolean() })).meta({ id: 'NotificationPreferences' })
+export const NotificationPreferences = z.array(z.object({
+  kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),
+  push: z.boolean().optional().meta({ description: 'Team only (absent for client users): pushed to my devices. Until I choose, on for the kinds that ask for action and off for the rest' }),
+})).meta({ id: 'NotificationPreferences' })
+export const PushDevice = z.object({
+  id, label: n(z.string()).meta({ description: 'e.g. «Safari · iPhone»' }), createdAt: dt,
+  lastSuccessAt: n(dt).meta({ description: 'Last time a push service accepted a message for it' }),
+  current: z.boolean().meta({ description: 'It is the device of the browser session making this request (always false with a token)' }),
+}).meta({ id: 'PushDevice', description: 'A browser or installed app with push on. Never its endpoint or keys' })
+export const PushTestResult = z.object({
+  status: z.enum(['sent', 'gone', 'failed']).meta({ description: '`sent`: the push service accepted it (not proof it was shown). `gone`: the device no longer exists and was removed' }),
+  code: n(z.string()).meta({ description: 'Short reason when not sent, e.g. `http_403`, `timeout`' }),
+}).meta({ id: 'PushTestResult' })
 export const PushConfig = z.object({ enabled: z.boolean().meta({ description: 'False without VAPID keys: nothing is queued or sent' }), publicKey: n(z.string()).meta({ description: 'VAPID public key (base64url) for `pushManager.subscribe`; null when off' }) }).meta({ id: 'PushConfig' })
 export const SearchResults = z.object({
   clients: z.array(z.object({ id, name: z.string() })),

@@ -41,7 +41,11 @@ import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } 
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
-import { publicPushConfig } from '../server/services/push/vapid'
+import { createECDH, randomBytes, randomUUID } from 'node:crypto'
+import { session } from '../server/database/schema'
+import { setPushTransport } from '../server/services/push/send'
+import { listDevices, registerDevice, testDevice } from '../server/services/push/subscriptions'
+import { generateVapidKeys, publicPushConfig } from '../server/services/push/vapid'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
@@ -394,6 +398,24 @@ beforeAll(async () => {
   r('pushConfig', publicPushConfig())
   r('getNotificationPreferences', await getNotificationPreferences(admin))
   r('setNotificationPreference', await setNotificationPreference(admin, 'due_soon', { email: false }))
+  // Push devices (installable-app 06): a browser session registers one; the push service is a stub here.
+  {
+    const vapid = generateVapidKeys()
+    Object.assign(process.env, { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey })
+    setPushTransport(async () => ({ status: 201, retryAfter: null }))
+    const sessionId = randomUUID()
+    await getDb().insert(session).values({ id: sessionId, token: randomUUID(), userId: admin.userId, expiresAt: new Date(Date.now() + 3600_000) })
+    const browser = createECDH('prime256v1')
+    browser.generateKeys()
+    const device = r('createPushSubscription', await registerDevice({ ...admin, sessionId }, {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/contract-test', keys: { p256dh: browser.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    }, 'Mozilla/5.0 (Macintosh) Chrome/142.0 Safari/537.36')) as { id: string }
+    r('listPushSubscriptions', await listDevices({ ...admin, sessionId }))
+    r('testPushSubscription', await testDevice(admin, device.id))
+    setPushTransport(null)
+    delete process.env.VAPID_PUBLIC_KEY
+    delete process.env.VAPID_PRIVATE_KEY
+  }
 
   // Proposals (agents-actius 01): an agent proposes, the admin edits, approves or rejects.
   const bot = { ...(await loadActor(agent.agent.id)), scope: 'write' as const }

@@ -437,11 +437,22 @@ export const routes = {
   // ---- notifications (own inbox)
   listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications, newest first', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
   markNotificationsRead: op({ method: 'post', path: '/me/notifications/read', tag: 'Notifications', auth: 'any', summary: 'Mark some (ids) or all of my notifications as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),
-  getNotificationPreferences: op({ method: 'get', path: '/me/notification-preferences', tag: 'Notifications', auth: 'any', summary: 'Which notifications I also receive by email', response: R.NotificationPreferences }),
-  setNotificationPreference: op({ method: 'put', path: '/me/notification-preferences/{kind}', tag: 'Notifications', auth: 'any', summary: 'Turn email on or off for one kind of notification (in-app always on)', params: z.object({ kind: z.enum(TEAM_NOTIFICATION_KINDS) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
+  getNotificationPreferences: op({ method: 'get', path: '/me/notification-preferences', tag: 'Notifications', auth: 'any', summary: 'Which notifications I also receive by email and by push', response: R.NotificationPreferences }),
+  setNotificationPreference: op({ method: 'put', path: '/me/notification-preferences/{kind}', tag: 'Notifications', auth: 'any', summary: 'Turn email and/or push on or off for one kind of notification (in-app always on); what is not sent stays as it was', params: z.object({ kind: z.enum(TEAM_NOTIFICATION_KINDS) }), body: z.object({
+    email: z.boolean().optional(),
+    push: z.boolean().nullable().optional().meta({ description: 'null = back to the default of the kind' }),
+  }).refine(b => b.email !== undefined || b.push !== undefined, { message: 'email or push' }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
 
   // ---- push notifications (installable-app 06): optional, team only; off without VAPID keys
   pushConfig: op({ method: 'get', path: '/push/config', tag: 'Notifications', auth: 'any', summary: 'Whether this installation sends push notifications, and the public key a browser subscribes with (not a secret)', response: R.PushConfig }),
+  listPushSubscriptions: op({ method: 'get', path: '/me/push-subscriptions', tag: 'Notifications', auth: 'any', summary: 'My devices with push notifications on, oldest first (never their endpoint or keys)', response: z.array(R.PushDevice) }),
+  createPushSubscription: op({ method: 'post', path: '/me/push-subscriptions', tag: 'Notifications', auth: 'session', personOnly: true, summary: 'Turn push on for the browser of this session: register its push subscription, or refresh it (idempotent by endpoint). The device goes when the session ends', body: z.object({
+    endpoint: z.string().min(1).max(2048).meta({ description: 'The subscription endpoint the browser gave; only the known push services are accepted' }),
+    keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }).meta({ description: '`PushSubscription.toJSON().keys` (base64url)' }),
+    label: optText(80).meta({ description: 'Name in my list of devices; default from the browser («Safari · iPhone»)' }),
+  }), response: R.PushDevice, errors: ['push_not_configured', 'push_endpoint_not_allowed', 'invalid_subscription_keys', 'too_many_push_devices'] }),
+  deletePushSubscription: op({ confirm: 'destructive', method: 'delete', path: '/me/push-subscriptions/{id}', tag: 'Notifications', auth: 'any', summary: 'Turn push off for one of my devices (it stops receiving at once)', params: P.id, response: Ok }),
+  testPushSubscription: op({ method: 'post', path: '/me/push-subscriptions/{id}/test', tag: 'Notifications', auth: 'any', summary: 'Send a test notification to one of my devices now and report what the push service answered', params: P.id, response: R.PushTestResult, errors: ['push_not_configured'] }),
 
   // ---- installation
   getSettings: op({ method: 'get', path: '/settings', tag: 'Settings', auth: 'any', summary: 'Installation settings', response: R.Settings}),

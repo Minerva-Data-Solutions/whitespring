@@ -8,7 +8,7 @@ import { notifications, pushOutbox, pushSubscriptions, session } from '../server
 import { resolver } from '../server/services/net'
 import { notify } from '../server/services/notifications'
 import { allowedPushEndpoint } from '../server/services/push/hosts'
-import { enqueuePush, MAX_ATTEMPTS, processPushOutbox } from '../server/services/push/outbox'
+import { MAX_ATTEMPTS, processPushOutbox } from '../server/services/push/outbox'
 import { sendPush, setPushTransport, type PushResponse } from '../server/services/push/send'
 import { generateVapidKeys, publicPushConfig } from '../server/services/push/vapid'
 import { makeUser, resetDb } from './helpers'
@@ -72,13 +72,13 @@ async function device(userId: string, o: { endpoint?: string, sessionExpiresAt?:
   return { ...b, sub: sub!, sessionId }
 }
 
-/** A bell notice for this person and its pushes, queued the way `notify()` does. */
-async function queue(userId: string, o: { kind?: 'task_assigned' | 'long_session', title?: string, resourceId?: string, at?: Date } = {}) {
-  const resourceId = o.resourceId ?? randomUUID()
+/** A bell notice for this person; `notify()` queues its pushes. `at` is the instant they were queued for. */
+async function queue(userId: string, o: { kind?: 'task_assigned' | 'long_session', title?: string } = {}) {
+  const resourceId = randomUUID()
   await notify(getDb(), { userId, kind: o.kind ?? 'task_assigned', title: o.title ?? 'Logo', resourceType: 'task', resourceId, path: `/tasks?task=${resourceId}` })
   const [n] = await getDb().select().from(notifications).where(eq(notifications.resourceId, resourceId))
-  await enqueuePush(getDb(), { notificationId: n!.id, userId, kind: n!.kind }, o.at)
-  return n!
+  const [row] = await getDb().select().from(pushOutbox).where(eq(pushOutbox.notificationId, n!.id))
+  return { ...n!, at: row?.nextAttemptAt ?? new Date() }
 }
 const outbox = () => getDb().select().from(pushOutbox)
 const subscriptions = () => getDb().select().from(pushSubscriptions)
@@ -138,8 +138,8 @@ describe('OR-5 sending', () => {
     const phone = await device(ana.userId)
     const laptop = await device(ana.userId, { endpoint: 'https://web.push.apple.com/QSECRET' })
     await makeUser('member', 'Other').then(o => device(o.userId)) // someone else's device gets nothing
-    const now = new Date()
-    const n = await queue(ana.userId, { title: 'Logo', at: now })
+    const n = await queue(ana.userId, { title: 'Logo' })
+    const now = n.at
     expect(await processPushOutbox(now)).toMatchObject({ sent: 2, failed: 0 })
     expect(sent.map(s => s.endpoint).sort()).toEqual([phone.sub.endpoint, laptop.sub.endpoint].sort())
     const req = sent.find(s => s.endpoint === phone.sub.endpoint)!
@@ -171,7 +171,6 @@ describe('OR-5 sending', () => {
     const resourceId = randomUUID()
     await notify(getDb(), { userId: ana.userId, kind: 'client_comment', title: 'Logo', resourceType: 'deliverable', resourceId, path: '/x', dedupeKey: 'a' })
     await notify(getDb(), { userId: ana.userId, kind: 'client_comment', title: 'Logo', resourceType: 'deliverable', resourceId, path: '/x', dedupeKey: 'b' })
-    for (const n of await getDb().select().from(notifications)) await enqueuePush(getDb(), { notificationId: n.id, userId: ana.userId, kind: n.kind })
     await processPushOutbox()
     expect(sent).toHaveLength(2)
     expect(sent[0]!.headers.Topic).toBe(sent[1]!.headers.Topic)
@@ -199,8 +198,7 @@ describe('OR-5 sending', () => {
     withKeys()
     const ana = await makeUser('member', 'Ana')
     const d = await device(ana.userId)
-    const t0 = new Date()
-    await queue(ana.userId, { at: t0 })
+    const t0 = (await queue(ana.userId)).at
     answer = () => ({ status: 429, retryAfter: '120' })
     expect(await processPushOutbox(t0)).toMatchObject({ retried: 1, sent: 0 })
     let [row] = await outbox()
@@ -227,8 +225,7 @@ describe('OR-5 sending', () => {
     withKeys()
     const ana = await makeUser('member', 'Ana')
     await device(ana.userId)
-    const t0 = new Date()
-    await queue(ana.userId, { at: t0 })
+    const t0 = (await queue(ana.userId)).at
     setPushTransport(async () => { throw Object.assign(new Error('boom'), { name: 'TimeoutError' }) })
     expect(await processPushOutbox(t0)).toMatchObject({ retried: 1 })
     let [row] = await outbox()
@@ -245,16 +242,15 @@ describe('OR-5 sending', () => {
     withKeys()
     const ana = await makeUser('member', 'Ana')
     await device(ana.userId)
-    const t0 = new Date()
-    const read = await queue(ana.userId, { at: t0 })
+    const read = await queue(ana.userId)
     await getDb().update(notifications).set({ readAt: new Date() }).where(eq(notifications.id, read.id))
-    const old = await queue(ana.userId, { at: t0 })
-    const session_ = await queue(ana.userId, { kind: 'long_session', at: t0 })
+    const session_ = await queue(ana.userId, { kind: 'long_session' })
+    const old = await queue(ana.userId)
     const rows = await outbox()
-    const expiry = (id: string) => rows.find(r => r.notificationId === id)!.expiresAt.getTime() - t0.getTime()
-    expect([expiry(old.id), expiry(session_.id)]).toEqual([24 * HOUR, HOUR])
+    const expiry = (n: { id: string, at: Date }) => rows.find(r => r.notificationId === n.id)!.expiresAt.getTime() - n.at.getTime()
+    expect([expiry(old), expiry(session_)]).toEqual([24 * HOUR, HOUR])
     // Two hours later the long-session notice is too old; the day-long one still goes, with what is left of its day.
-    expect(await processPushOutbox(new Date(t0.getTime() + 2 * HOUR))).toMatchObject({ sent: 1, skipped: 2 })
+    expect(await processPushOutbox(new Date(old.at.getTime() + 2 * HOUR))).toMatchObject({ sent: 1, skipped: 2 })
     expect(sent).toHaveLength(1)
     expect(sent[0]!.headers.TTL).toBe(String(22 * 3600))
     const after = await outbox()
@@ -267,8 +263,7 @@ describe('OR-5 sending', () => {
     withKeys()
     const ana = await makeUser('member', 'Ana')
     await device(ana.userId)
-    const t0 = new Date()
-    await queue(ana.userId, { kind: 'long_session', at: t0 })
+    const t0 = (await queue(ana.userId, { kind: 'long_session' })).at
     answer = () => ({ status: 503, retryAfter: '7200' }) // «come back in two hours»: later than the hour it lives
     expect(await processPushOutbox(new Date(t0.getTime() + 30 * 60_000))).toMatchObject({ failed: 1, retried: 0 })
     expect((await outbox())[0]).toMatchObject({ status: 'failed', lastError: 'http_503' })

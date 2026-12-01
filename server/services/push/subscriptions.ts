@@ -1,0 +1,111 @@
+// A person's devices with push on (installable-app 06). A device is one browser or installed app: it is registered
+// from a browser session and lives as long as that session does (the row goes with the session: sign-out, revocation,
+// deactivation). The endpoint is a credential: it is stored to send, and never returned, logged or audited.
+import { and, asc, count, eq, gt, ne } from 'drizzle-orm'
+import ca from '../../../i18n/locales/ca.json'
+import { getDb, type DbOrTx } from '../../database'
+import { pushSubscriptions, session } from '../../database/schema'
+import { requireInternal, requirePerson, type Actor } from '../access/actor'
+import { audit } from '../audit'
+import { fail, notFound } from '../errors'
+import { getSettings } from '../settings'
+import { validSubscriptionKeys } from './encrypt'
+import { allowedPushEndpoint } from './hosts'
+import { pushPayload, pushTopic, recordOutcome, unreadCount } from './outbox'
+import { sendPush } from './send'
+import { vapidConfig } from './vapid'
+
+/** Enough for every browser and phone of one person; keeps one account from making the server fan out without bound. */
+export const MAX_DEVICES = 10
+
+export interface DeviceInput { endpoint: string, keys: { p256dh: string, auth: string }, label?: string | null }
+type Row = typeof pushSubscriptions.$inferSelect
+
+/** What the API shows of a device. `current`: it is the device of the browser session making the request. */
+const view = (r: Row, actor: Actor) => ({ id: r.id, label: r.label, createdAt: r.createdAt, lastSuccessAt: r.lastSuccessAt, current: !!actor.sessionId && r.sessionId === actor.sessionId })
+
+/** «Safari · iPhone»: enough to tell devices apart in the list, from the browser's own description of itself. */
+export function deviceLabel(userAgent: string | undefined) {
+  if (!userAgent) return null
+  const browser = /Edg(e|A|iOS)?\//.test(userAgent) ? 'Edge' : /Firefox\/|FxiOS\//.test(userAgent) ? 'Firefox' : /Chrome\/|CriOS\//.test(userAgent) ? 'Chrome' : /Safari\//.test(userAgent) ? 'Safari' : null
+  const device = /iPhone/.test(userAgent) ? 'iPhone' : /iPad/.test(userAgent) ? 'iPad' : /Android/.test(userAgent) ? 'Android' : /Macintosh/.test(userAgent) ? 'Mac' : /Windows/.test(userAgent) ? 'Windows' : /Linux/.test(userAgent) ? 'Linux' : null
+  return [browser, device].filter(Boolean).join(' · ') || null
+}
+
+export async function listDevices(actor: Actor) {
+  requireInternal(actor)
+  const rows = await getDb().select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, actor.userId)).orderBy(asc(pushSubscriptions.createdAt))
+  return rows.map(r => view(r, actor))
+}
+
+/**
+ * Turn push on for the browser of this session, or refresh its subscription (idempotent by endpoint). People only and
+ * with a browser session: a token or an agent has no device. One session has one device: a new endpoint from the same
+ * session replaces the old one (browsers renew subscriptions). An endpoint that belonged to someone else (a shared
+ * computer) starts again as this person's, without what was queued for the other.
+ */
+export async function registerDevice(actor: Actor, input: DeviceInput, userAgent?: string) {
+  requireInternal(actor)
+  requirePerson(actor)
+  if (!actor.sessionId) fail(403, 'token_not_allowed')
+  if (!vapidConfig()) fail(409, 'push_not_configured')
+  if (!allowedPushEndpoint(input.endpoint)) fail(400, 'push_endpoint_not_allowed')
+  if (!validSubscriptionKeys(input.keys)) fail(400, 'invalid_subscription_keys')
+  const sessionId = actor.sessionId!
+  const label = input.label?.trim() || deviceLabel(userAgent)
+  return getDb().transaction(async (tx) => {
+    // The session must be alive in this same transaction: a device never outlives the session it belongs to.
+    const [s] = await tx.select({ id: session.id }).from(session).where(and(eq(session.id, sessionId), eq(session.userId, actor.userId), gt(session.expiresAt, new Date()))).for('update')
+    if (!s) fail(401, 'unauthenticated')
+    const [existing] = await tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, input.endpoint)).for('update')
+    const values = { sessionId, p256dh: input.keys.p256dh, auth: input.keys.auth, label, lastError: null, updatedAt: new Date() }
+    if (existing?.userId === actor.userId) {
+      await tx.delete(pushSubscriptions).where(and(eq(pushSubscriptions.sessionId, sessionId), ne(pushSubscriptions.id, existing.id)))
+      // A refresh (the app re-sends its subscription every time it opens) keeps the name the person gave.
+      const [row] = await tx.update(pushSubscriptions).set({ ...values, label: input.label?.trim() || existing.label || label }).where(eq(pushSubscriptions.id, existing.id)).returning()
+      return view(row!, actor)
+    }
+    if (existing) await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.id, existing.id))
+    await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.sessionId, sessionId))
+    const [{ n }] = await tx.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, actor.userId)) as [{ n: number }]
+    if (n >= MAX_DEVICES) fail(409, 'too_many_push_devices')
+    const [row] = await tx.insert(pushSubscriptions).values({ userId: actor.userId, endpoint: input.endpoint, ...values }).returning()
+    await audit(tx, actor, 'push_device.register', 'push_subscription', row!.id, { label })
+    return view(row!, actor)
+  })
+}
+
+async function own(db: DbOrTx, actor: Actor, id: string) {
+  requireInternal(actor)
+  const [row] = await db.select().from(pushSubscriptions).where(and(eq(pushSubscriptions.id, id), eq(pushSubscriptions.userId, actor.userId)))
+  return row ?? notFound()
+}
+
+/** Turn push off for one of my devices (from any of them: a lost phone is removed from the computer). */
+export async function removeDevice(actor: Actor, id: string) {
+  const db = getDb()
+  const row = await own(db, actor, id)
+  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, row.id))
+  await audit(db, actor, 'push_device.remove', 'push_subscription', row.id, { label: row.label })
+  return { ok: true as const }
+}
+
+/**
+ * Send a test notification to one of my devices now, outside the queue, and say what the push service answered.
+ * `sent` means accepted by the service, not shown on the device. `gone`: the device no longer exists and was removed.
+ */
+export async function testDevice(actor: Actor, id: string) {
+  const db = getDb()
+  const row = await own(db, actor, id)
+  if (!vapidConfig()) fail(409, 'push_not_configured')
+  const { locale } = await getSettings(db)
+  const o = await sendPush(row, {
+    payload: pushPayload({ title: ca.notify.pushTest, path: '/settings?tab=notifications', tag: 'push_test' }, locale, await unreadCount(db, actor.userId)),
+    ttlSeconds: 60, // a test is for now: not worth delivering to a device that comes back tomorrow
+    topic: pushTopic('push_test'),
+  })
+  await recordOutcome(db, row.id, o)
+  const result = { status: o.result === 'retry' ? 'failed' as const : o.result, code: o.result === 'sent' ? null : o.code }
+  await audit(db, actor, 'push_device.test', 'push_subscription', row.id, result)
+  return result
+}

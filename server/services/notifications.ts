@@ -4,7 +4,7 @@
 import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
+  CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
 import { type Actor, activePeople, loadActor } from './access/actor'
@@ -13,6 +13,7 @@ import { portalRecipients } from './client-mail'
 import { enqueueMail } from './mail'
 import { notificationHeadline } from './notify-text'
 import { requireVisibleProject } from './projects'
+import { enqueuePush } from './push/outbox'
 import { getSettings } from './settings'
 import { listTasks, requireVisibleTask } from './tasks'
 
@@ -43,7 +44,7 @@ export async function notify(db: DbOrTx, n: NotifyInput) {
     userId: n.userId, kind: n.kind, title: n.title, resourceType: n.resourceType, resourceId: n.resourceId, path: n.path, dedupeKey: n.dedupeKey ?? null,
   }).onConflictDoNothing().returning({ id: notifications.id })
   if (!row) return false
-  const [pref] = await db.select({ email: notificationPreferences.email }).from(notificationPreferences)
+  const [pref] = await db.select({ email: notificationPreferences.email, push: notificationPreferences.push }).from(notificationPreferences)
     .where(and(eq(notificationPreferences.userId, n.userId), eq(notificationPreferences.kind, n.kind)))
   const [u] = await db.select({ email: user.email, kind: user.kind }).from(user).where(eq(user.id, n.userId))
   if ((pref?.email ?? true) && n.clientMail) {
@@ -51,6 +52,10 @@ export async function notify(db: DbOrTx, n: NotifyInput) {
   }
   else if ((pref?.email ?? true) && u?.kind === 'person' && !isClientKind(n.kind)) {
     await enqueueMail(db, 'notification', u.email, { headline: notificationHeadline(n.kind, n.title), link: `${appUrl()}${n.path}` })
+  }
+  // Push (installable-app 06): the team's people only, for the kinds each person keeps on, to each of their devices.
+  if (u?.kind === 'person' && !isClientKind(n.kind) && (pref?.push ?? pushDefault(n.kind))) {
+    await enqueuePush(db, { notificationId: row.id, userId: n.userId, kind: n.kind })
   }
   return true
 }
@@ -231,15 +236,26 @@ export async function markRead(actor: Actor, input: { ids?: string[], all?: bool
   return { updated: rows.length }
 }
 
-/** The kinds of this actor's audience only: the team never sees client kinds and vice versa. */
+/** Push is on by default only for the kinds that ask for action (installable-app 06); a person can change each one. */
+const pushDefault = (kind: string) => (PUSH_DEFAULT_KINDS as readonly string[]).includes(kind)
+
+/**
+ * The kinds of this actor's audience only: the team never sees client kinds and vice versa. `push` is the team's
+ * (client users have no push): what the person chose, else the kind's default.
+ */
 export async function getNotificationPreferences(actor: Actor) {
   const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
-  return kindsFor(actor).map(kind => ({ kind, inApp: true as const, email: rows.find(r => r.kind === kind)?.email ?? true }))
+  return kindsFor(actor).map((kind) => {
+    const row = rows.find(r => r.kind === kind)
+    return { kind, inApp: true as const, email: row?.email ?? true, ...(actor.role === 'client' ? {} : { push: row?.push ?? pushDefault(kind) }) }
+  })
 }
 
-export async function setNotificationPreference(actor: Actor, kind: NotificationKind, input: { email: boolean }) {
+/** Change email, push or both for one kind; what is not sent stays as it was. `push: null` goes back to the kind's default. */
+export async function setNotificationPreference(actor: Actor, kind: NotificationKind, input: { email?: boolean, push?: boolean | null }) {
   if (!kindsFor(actor).includes(kind)) fail(400, 'invalid_kind')
-  await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: input.email })
-    .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.kind], set: { email: input.email, updatedAt: new Date() } })
+  const set = { ...(input.email === undefined ? {} : { email: input.email }), ...(input.push === undefined || actor.role === 'client' ? {} : { push: input.push }) }
+  await getDb().insert(notificationPreferences).values({ userId: actor.userId, kind, email: true, ...set })
+    .onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.kind], set: { ...set, updatedAt: new Date() } })
   return getNotificationPreferences(actor)
 }
