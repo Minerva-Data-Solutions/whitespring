@@ -88,6 +88,7 @@ import { listNumberSeries, updateNumberSeries } from '../server/services/account
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
+import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -175,6 +176,8 @@ beforeAll(async () => {
   const toIssue = await createInvoice(admin, routes.createInvoice.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, issueDate: '2026-06-02', lines: [{ description: 'Feina', quantity: '1', unitPrice: '100', taxRateId: taxRate.id }] }))
   expect(routes.issueInvoice.response.strict().safeParse(JSON.parse(JSON.stringify(await issueInvoice(admin, toIssue.id, { version: toIssue.version, preview: true })))).error).toBeUndefined()
   const issued = await issueInvoice(admin, toIssue.id, { version: toIssue.version })
+  r('createInvoicePayment', await createInvoicePayment(admin, issued.id, routes.createInvoicePayment.body.parse({ amount: '10', method: 'transfer', note: 'Avançament' })))
+  r('listInvoicePayments', await listInvoicePayments(admin, issued.id))
   const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
   r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
   r('getInvoice', await getInvoice(admin, issued.id))

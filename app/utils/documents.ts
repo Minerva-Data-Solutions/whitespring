@@ -22,6 +22,13 @@ export interface InvoiceDocument extends DocumentTotals {
   number: string | null, issuedAt: string | null, issuedBy: string | null, issuer: PartySnapshot | null, customer: PartySnapshot | null,
   rectifies: InvoiceRef | null, rectifyReason: string | null, creditNotes: InvoiceRef[], creditedTotal: string | null, remainingTotal: string | null,
   warnings: 'original_older_than_3_years'[]
+  // Payments (OR-6), derived by the server when reading
+  paidTotal: string | null, pendingTotal: string | null, paymentStatus: PaymentStatus | null, overdue: boolean
+}
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
+export interface InvoicePayment {
+  id: string, invoiceId: string, paidOn: string, amount: string, method: 'transfer' | 'card' | 'cash' | 'direct_debit' | 'other',
+  bankAccount: { id: string, name: string } | null, note: string | null, createdBy: string, createdAt: string
 }
 /** Fiscal data frozen when the document was issued. */
 export interface PartySnapshot {

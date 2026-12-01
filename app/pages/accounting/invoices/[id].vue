@@ -2,8 +2,9 @@
 // An invoice or a credit note (accounting-invoicing OR-3, OR-4). A draft: edit the header and the lines, see the
 // server's totals, delete it, or issue it («Emet»: the dialog shows the number the server says it will get). Issued:
 // read only, with its number and the fiscal data frozen when it was issued; an invoice is corrected with «Rectifica»
-// (a credit-note draft). Only with the accounting flag; anyone else gets a 404, like /accounting.
-import type { InvoiceDocument, PartySnapshot } from '~/utils/documents'
+// (a credit-note draft). An issued invoice lists its payments («Cobraments», OR-6): register one, delete a wrong one;
+// the payment state and what is pending come from the server. Only with the accounting flag; anyone else gets a 404, like /accounting.
+import type { InvoiceDocument, InvoicePayment, PartySnapshot } from '~/utils/documents'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -102,6 +103,24 @@ async function createCreditNote() {
   finally { rectify.busy = false }
 }
 
+// ---- payments: the list and the state come from the server; the dialog posts, then both are read again
+const paymentDialog = ref<{ open: () => Promise<void> }>()
+const hasPayments = computed(() => invoice.value?.kind === 'invoice' && invoice.value.status !== 'draft')
+const { data: payments, refresh: refreshPayments } = await useFetch<{ items: InvoicePayment[] }>(() => `/api/v1/invoices/${id.value}/payments` as string, { default: () => ({ items: [] }) })
+async function paymentsChanged() {
+  await Promise.all([refresh(), refreshPayments()])
+}
+async function removePayment(p: InvoicePayment) {
+  const amount = money(p.amount, invoice.value!.currency)
+  if (!await confirm({ title: t('accounting.payments.deleteTitle'), text: t('accounting.payments.deleteText', { amount, date: day(p.paidOn) }), confirmLabel: t('accounting.payments.delete'), danger: true })) return
+  try {
+    await $fetch(`/api/v1/invoice-payments/${p.id}` as string, { method: 'DELETE' })
+    toasts.success(t('accounting.payments.deleted'))
+    await paymentsChanged()
+  }
+  catch (e) { toasts.error(e) }
+}
+
 const address = (p: PartySnapshot) => [p.addressLine1, p.addressLine2, [p.postalCode, p.city].filter(Boolean).join(' '), p.region, p.country].filter(Boolean).join(', ')
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 </script>
@@ -113,6 +132,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       {{ invoice.client.name }} · {{ invoice.legalEntity.name }}
       <template #actions>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
+        <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />
         <template v-if="invoice.status === 'draft'">
           <button type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
           <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing" :aria-describedby="editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
@@ -177,6 +197,35 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         </template>
       </div>
     </section>
+
+    <section v-if="hasPayments" class="card bg-base-100" aria-labelledby="h-payments">
+      <div class="card-body gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="h-payments" class="section-title">{{ t('accounting.payments.title') }}</h2>
+            <p class="text-sm muted mt-1">{{ t('accounting.payments.help') }}</p>
+          </div>
+          <button v-if="invoice.paymentStatus && invoice.paymentStatus !== 'paid'" type="button" class="btn btn-primary btn-sm" @click="paymentDialog?.open()"><AppIcon name="plus" :size="16" />{{ t('accounting.payments.register') }}</button>
+        </div>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm max-w-sm">
+          <dt>{{ t('accounting.payments.paid') }}</dt><dd class="num text-right">{{ money(invoice.paidTotal, invoice.currency) }}</dd>
+          <dt class="font-semibold">{{ t('accounting.payments.pending') }}</dt><dd class="num text-right font-semibold">{{ money(invoice.pendingTotal, invoice.currency) }}</dd>
+          <dt>{{ t('accounting.document.dueDate') }}</dt><dd class="text-right">{{ invoice.dueDate ? day(invoice.dueDate) : t('accounting.payments.noDue') }}</dd>
+        </dl>
+        <p v-if="!payments.items.length" class="text-sm muted">{{ t('accounting.payments.none') }}</p>
+        <ul v-else class="rows">
+          <li v-for="p in payments.items" :key="p.id" class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div class="flex-1 min-w-48 text-sm">
+              <span class="font-semibold">{{ day(p.paidOn) }}</span> · {{ t(`accounting.payments.methods.${p.method}`) }}<template v-if="p.bankAccount"> · {{ p.bankAccount.name }}</template>
+              <div v-if="p.note" class="text-meta muted">{{ p.note }}</div>
+            </div>
+            <span class="num font-semibold">{{ money(p.amount, invoice.currency) }}</span>
+            <button type="button" class="btn btn-ghost btn-sm btn-square text-error" :aria-label="t('accounting.payments.deleteLabel', { amount: money(p.amount, invoice.currency), date: day(p.paidOn) })" @click="removePayment(p)"><AppIcon name="trash" :size="16" /></button>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <PaymentDialog v-if="hasPayments" ref="paymentDialog" :invoice="invoice" @saved="paymentsChanged" />
 
     <DocumentEditor kind="invoice" :doc="invoice" :readonly="invoice.status !== 'draft'" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" @save="save" @dirty="editing = $event" />
 

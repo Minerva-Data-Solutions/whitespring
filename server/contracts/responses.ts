@@ -105,6 +105,13 @@ const PartySnapshot = z.object({
   name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()),
   isBusiness: z.boolean().optional().meta({ description: 'Client only' }), registryText: n(z.string()).optional().meta({ description: 'Issuer only' }),
 }).meta({ id: 'PartySnapshot', description: 'Fiscal data frozen when the document was issued' })
+/** Accounting OR-6: derived when reading, never stored. */
+const paymentState = {
+  paidTotal: n(money).meta({ description: 'Issued or cancelled invoice: sum of its payments; null on drafts and credit notes' }),
+  pendingTotal: n(money).meta({ description: 'Issued invoice: total − issued credit notes − payments, never below 0; 0 once cancelled; null on drafts and credit notes' }),
+  paymentStatus: n(z.enum(['unpaid', 'partial', 'paid'])).meta({ description: 'Issued invoice only: nothing paid, part paid, nothing pending. null on drafts, cancelled invoices and credit notes' }),
+  overdue: z.boolean().meta({ description: 'Issued invoice with something pending and its due date before today (installation time zone)' }),
+}
 const InvoiceRef = z.object({ id, number: n(z.string()), status: InvoiceStatus.optional(), issueDate: n(date), total: n(money) })
 export const Invoice = z.object({
   id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()).meta({ description: 'From its series when issued; null on a draft' }), legalEntity: Named,
@@ -118,12 +125,18 @@ export const Invoice = z.object({
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
   warnings: z.array(z.enum(['original_older_than_3_years'])).meta({ description: 'Credit note: the invoice it corrects was issued more than 3 years before' }),
+  ...paymentState,
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Invoice' })
 export const InvoiceListItem = z.object({
   id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()), rectifiesInvoiceId: n(id), legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
-  netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), version: z.number().int(), ...stamps,
+  netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...paymentState, version: z.number().int(), ...stamps,
 }).meta({ id: 'InvoiceListItem' })
+export const InvoicePayment = z.object({
+  id, invoiceId: id, paidOn: date, amount: money.meta({ description: 'In the invoice\'s currency' }), method: z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other']),
+  bankAccount: n(Named).meta({ description: 'Account it arrived to' }), note: n(z.string()), createdBy: uid, createdAt: dt,
+}).meta({ id: 'InvoicePayment' })
+export const InvoicePaymentList = z.object({ invoiceId: id, currency: z.string(), items: z.array(InvoicePayment), ...paymentState }).meta({ id: 'InvoicePaymentList' })
 export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
 export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })

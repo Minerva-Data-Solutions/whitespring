@@ -424,6 +424,29 @@ Per ordre de risc:
 - **Deps:** OR-4.
 - **Done means:** dos cobraments parcials deixen la factura cobrada; passar-se es rebutja; la vençuda avisa un cop.
 - **Checklist:** `tests/invoice-payments.test.ts`.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0050_accounting_payments`: `invoice_payments` (import > 0, mètode, compte opcional, nota). Un cobrament no
+    s'edita: s'esborra i se'n registra un altre (sense `version` ni `updated_at`).
+  - Estat derivat en SQL amb una sola definició (`paymentState` a `server/services/accounting/payments.ts`) per a la
+    factura, la llista i el filtre: `paidTotal`, `pendingTotal`, `paymentStatus` (`unpaid` | `partial` | `paid`) i
+    `overdue` (booleà a part). Pendent = total − rectificatives emeses − cobraments, mai per sota de 0 (si es rectifica
+    una factura ja cobrada, el que caldria tornar no surt: sense crèdit de client). Anul·lada: pendent 0 i sense estat,
+    però amb `paidTotal`. Esborranys i rectificatives: tot nul. «Avui» és el del fus de la instal·lació.
+  - Llista: filtre `paymentStatus=unpaid,partial,paid,overdue` (qualsevol dels valors) dins la consulta, així la
+    paginació amb cursor es manté.
+  - Cobrar: només una factura emesa (`409 not_payable`); `paidOn` per defecte avui, mai futur (`400 paid_on_future`);
+    compte actiu de la societat (`400 invalid_bank_account`) i en la moneda de la factura (`400 currency_mismatch`);
+    `409 overpaid` amb `data.pendingTotal`. Bloqueja la fila de la factura (la mateixa que bloqueja emetre una
+    rectificativa), amb `Idempotency-Key`. `POST` torna el cobrament; l'estat es llegeix a la factura o a
+    `GET …/payments`. Emetre una rectificativa no mira els cobraments (OR-4 sense canvis).
+  - Esborrar un cobrament també es pot en una factura anul·lada; auditat amb import, data i mètode. Crear i esborrar
+    porten `approval: 'accounting'`; esborrar, també `confirm: 'destructive'`.
+  - Avís `invoice_overdue`: el planificador, des de les 08:00 locals del dia després del venciment, a cada persona
+    activa amb la marca (admins inclosos), un cop per factura i persona; títol = número; obre la factura. Qui rep la
+    marca més tard rep l'avís de les vençudes que encara ho són.
+  - UI: a la factura emesa, bloc «Cobraments» (cobrat, pendent, venciment, llista amb «Treu» i confirmació) i
+    `PaymentDialog` (proposa l'import pendent que diu el servidor i el compte de la factura); `PaymentBadge` amb text,
+    i «Vençuda» amb icona, a la capçalera i a la llista; filtre «Cobrament» i pendent a la llista.
 
 ### OR-7 — Enviar i enllaços
 

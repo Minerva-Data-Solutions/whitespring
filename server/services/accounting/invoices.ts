@@ -10,10 +10,12 @@ import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
+import { civilDate } from '../projects'
 import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
+import { PAYMENT_FILTERS, paymentFilter, paymentState, paymentStateOf } from './payments'
 import {
   calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, loadClient, pickEntity,
   resolveLines, storedTotals, today, totalsOf, type DocumentContext, type ResolvedLine,
@@ -44,6 +46,7 @@ export const InvoicePatch = z.object(fields).partial().extend({
 })
 export const InvoiceListQuery = z.object({
   clientId: id.optional(), legalEntityId: id.optional(), status: csvList(INVOICE_STATUSES),
+  paymentStatus: csvList(PAYMENT_FILTERS).meta({ description: 'Issued invoices whose payment state is any of: unpaid, partial, paid, overdue (something pending past its due date, installation time zone)' }),
   from: dateOnly.optional().meta({ description: 'Document date (issue, else operation, else creation) on or after' }),
   to: dateOnly.optional().meta({ description: 'Document date on or before' }),
   q: z.string().max(100).optional().meta({ description: 'Searches the number, the client\'s name, notes and line text' }),
@@ -139,6 +142,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     const credited = await creditedCents(db, inv.id)
     credit = { creditNotes: notes, creditedTotal: fromCents(credited), remainingTotal: fromCents(toCents(inv.total!) - credited) }
   }
+  const payment = await paymentStateOf(db, inv.id)
   return {
     id: inv.id, kind: inv.kind, status: inv.status, number: inv.number,
     legalEntity: { id: inv.legalEntityId, name: p!.entityName },
@@ -149,6 +153,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     issuedAt: inv.issuedAt, issuedBy: inv.issuedBy, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot,
     rectifies, rectifyReason: inv.rectifyReason,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
+    ...payment,
     warnings,
     createdBy: inv.createdBy, version: inv.version, createdAt: inv.createdAt, updatedAt: inv.updatedAt,
   }
@@ -271,12 +276,14 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
   const db = getDb()
   const limit = f.limit ?? 50
   const { timezone } = await getSettings(db)
+  const day = civilDate(timezone)
   const docDate = sql`coalesce(${invoices.issueDate}, ${invoices.operationDate}, (${invoices.createdAt} at time zone ${timezone})::date)`
   const q = f.q?.trim().replace(/[\\%_]/g, m => `\\${m}`)
   const where: (SQL | undefined)[] = [
     f.clientId ? eq(invoices.clientId, f.clientId) : undefined,
     f.legalEntityId ? eq(invoices.legalEntityId, f.legalEntityId) : undefined,
     f.status?.length ? inArray(invoices.status, f.status) : undefined,
+    f.paymentStatus?.length ? paymentFilter(day, f.paymentStatus) : undefined,
     f.from ? sql`${docDate} >= ${f.from}::date` : undefined,
     f.to ? sql`${docDate} <= ${f.to}::date` : undefined,
     q ? or(
@@ -292,7 +299,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
     id: invoices.id, kind: invoices.kind, status: invoices.status, number: invoices.number, rectifiesInvoiceId: invoices.rectifiesInvoiceId,
     legalEntityId: invoices.legalEntityId, clientId: invoices.clientId, ...projections,
     currency: invoices.currency, issueDate: invoices.issueDate, operationDate: invoices.operationDate, dueDate: invoices.dueDate,
-    netTotal: invoices.netTotal, taxTotal: invoices.taxTotal, total: invoices.total, version: invoices.version,
+    netTotal: invoices.netTotal, taxTotal: invoices.taxTotal, total: invoices.total, ...paymentState(day), version: invoices.version,
     createdAt: invoices.createdAt, updatedAt: invoices.updatedAt, at: sql<string>`${invoices.createdAt}::text`,
   }).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
@@ -304,6 +311,7 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
       id: r.id, kind: r.kind, status: r.status, number: r.number, rectifiesInvoiceId: r.rectifiesInvoiceId, legalEntity: { id: r.legalEntityId, name: r.entityName }, client: { id: r.clientId, name: r.clientName },
       currency: r.currency, issueDate: r.issueDate, operationDate: r.operationDate, dueDate: r.dueDate,
       netTotal: r.netTotal, taxTotal: r.taxTotal, total: r.total, complete: r.total !== null,
+      paidTotal: r.paidTotal, pendingTotal: r.pendingTotal, paymentStatus: r.paymentStatus, overdue: r.overdue,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
     nextCursor: last ? encodeCursor(last.at, last.id) : null,

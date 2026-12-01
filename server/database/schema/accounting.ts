@@ -198,6 +198,31 @@ export const invoices = pgTable('invoices', {
   check('invoices_cancelled_invoice', sql`${t.status} <> 'cancelled' or ${t.kind} = 'invoice'`),
 ])
 
+export const PAYMENT_METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const
+export type PaymentMethod = typeof PAYMENT_METHODS[number]
+
+/**
+ * Payments received for an issued invoice (OR-6, accounting 09): several per invoice (split payments), in the invoice's
+ * currency, never more than what is pending (total − issued credit notes − payments). The payment state (unpaid,
+ * partial, paid, overdue) is derived from these rows when reading, never stored. A wrong payment is deleted (audited),
+ * not edited. From phase 3 they become movements of `bank_accounts` without migrating data.
+ */
+export const invoicePayments = pgTable('invoice_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invoiceId: uuid('invoice_id').notNull().references(() => invoices.id),
+  paidOn: date('paid_on', { mode: 'string' }).notNull(),
+  amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+  method: text('method', { enum: PAYMENT_METHODS }).notNull(),
+  bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id),
+  note: text('note'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  index('invoice_payments_invoice').on(t.invoiceId, t.paidOn),
+  check('invoice_payments_amount', sql`${t.amount} > 0`),
+  check('invoice_payments_method', sql`${t.method} in ('transfer', 'card', 'cash', 'direct_debit', 'other')`),
+])
+
 /**
  * Invoice lines (OR-3): a catalogue item or free text, a signed quantity (3 decimals, negative for credit notes), a
  * unit, a net unit price, an optional line discount and at most one tax: a rate (with a copy of its percentage, so
