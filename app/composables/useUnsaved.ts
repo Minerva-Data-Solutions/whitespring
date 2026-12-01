@@ -6,11 +6,21 @@ import type { InjectionKey } from 'vue'
 type Registry = Map<string, () => boolean>
 const KEY: InjectionKey<Registry> = Symbol('unsaved-forms')
 
+// The pages on screen that keep a registry (browser only, filled on mount): what the app shell asks before it reloads
+// data or the whole page by itself (connection back, new version).
+const pages = new Set<() => boolean>()
+/** Whether any form registered on the page in view has unsaved edits right now. */
+export const hasUnsavedEdits = () => [...pages].some(dirty => dirty())
+
 /** On the page: the registry, and whether any registered form has unsaved edits right now (reactive). */
 export function provideUnsaved() {
   const forms: Registry = reactive(new Map())
   provide(KEY, forms)
-  return { dirty: computed(() => [...forms.values()].some(f => f())) }
+  const dirty = computed(() => [...forms.values()].some(f => f()))
+  const get = () => dirty.value
+  onMounted(() => pages.add(get))
+  onBeforeUnmount(() => pages.delete(get))
+  return { dirty }
 }
 
 /** In a form: register while mounted. `dirty` should read reactive state, so the page's indicator follows it. */

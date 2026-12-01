@@ -79,6 +79,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 watch(() => route.path, () => void refreshAttention())
+onReconnect(refreshAttention)
 
 interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?: number }
 // Grouped: daily work, then the people and work around it, then the company. `keys` are the «g» shortcuts
@@ -133,6 +134,8 @@ async function signOut() {
         <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">⌘J</kbd></button>
         <NotificationBell />
       </header>
+      <!-- Under the bar and always in view: no connection, or a new version (installable-app OR-3). -->
+      <div class="sticky top-16 z-10"><ConnectionBanner /><NewVersionBanner /></div>
       <main id="main" class="flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">
         <slot />
       </main>

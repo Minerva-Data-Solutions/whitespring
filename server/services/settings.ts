@@ -7,6 +7,7 @@ import { appIdentity } from './app-identity'
 import { audit } from './audit'
 import { notFound } from './errors'
 import { renderMarkdown } from './markdown'
+import { pwaWorkerMode } from '../../shared/utils/pwa-worker'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
 export async function getSettings(db: DbOrTx = getDb()) {
@@ -23,7 +24,7 @@ export function settingsView<T extends { appIconHash: string | null }>({ appIcon
 export async function getPublicSettings() {
   const s = await getSettings()
   const app = appIdentity(s)
-  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim(), appShortName: app.shortName, appIcons: app.icons }
+  return { brandName: s.brandName, logoUrl: s.logoUrl, primaryColor: s.primaryColor, locale: s.locale, emailEnabled: smtpConfig() !== null, hasLegal: !!s.legalText?.trim(), appShortName: app.shortName, appIcons: app.icons, pwaWorker: pwaWorkerMode(process.env.PWA_WORKER) }
 }
 
 /** Terms of use and privacy, public (before sign-in and in the portal). Markdown rendered safely on the server. */

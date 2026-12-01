@@ -61,6 +61,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MCP_OAUTH: ${MCP_OAUTH:-}
+      # Optional: where browsers register the service worker (all | push | off; default push).
+      PWA_WORKER: ${PWA_WORKER:-}
       # Optional assistant chat (v0.21.0): an OpenAI-compatible provider, and/or each person's own ChatGPT via Codex.
       AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-}

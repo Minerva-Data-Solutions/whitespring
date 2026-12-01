@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const settings = useSettings()
 const { data: pub } = await usePublicSettings()
+// Where the service worker is registered (`PWA_WORKER`): read once here, used by plugins/sw.client.ts after load.
+usePwaWorker().mode.value = pub.value?.pwaWorker ?? 'off'
 const brand = computed(() => settings.value?.brandName ?? pub.value?.brandName ?? 'Whitespring')
 const color = computed(() => settings.value?.primaryColor ?? pub.value?.primaryColor ?? '#4d5575')
 useHead({
