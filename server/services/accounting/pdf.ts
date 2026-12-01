@@ -1,0 +1,419 @@
+// PDF of invoices and credit notes (accounting-invoicing OR-5, accounting 09; quotes reuse it in OR-8). The server
+// builds a JSON with everything already decided — translated labels (`pdf.*`, Catalan plus the optional second
+// language), amounts and dates formatted in Catalan style — and runs the Typst CLI (`TYPST_BIN`, default `typst`) on
+// the repository template in a throwaway directory: `--root` there, only the repository fonts, a fixed creation date,
+// a time limit. No user text ever becomes Typst source: the template reads it from `data.json` as strings.
+//
+// A draft's PDF is generated on demand with a «draft» watermark and never stored. An issued document's PDF is generated
+// once, inside the issuing transaction (`issue.ts`), and stored in `files` with its SHA-256: it is the legal copy, so
+// downloading it again always returns the same bytes. Without the binary, 503 `pdf_unavailable` (issuing fails too and
+// the number is not used).
+import { spawn } from 'node:child_process'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { and, eq, inArray } from 'drizzle-orm'
+import { getDb, type DbOrTx } from '../../database'
+import { bankAccounts, clientAccounts, files, invoices, legalEntities, taxExemptions, type PartySnapshot } from '../../database/schema'
+import ca from '../../../i18n/locales/ca.json'
+import es from '../../pdf/i18n/es.json'
+import en from '../../pdf/i18n/en.json'
+import type { Actor } from '../access/actor'
+import { fail, notFound } from '../errors'
+import { discard, filePath, storeFile } from '../files'
+import { requireAccounting } from './access'
+import { discountOf, documentView, totalsOf, type ResolvedLine } from './documents'
+import { linesOf, load, resolvedOf } from './invoices'
+
+// ---- the binary
+
+export const typstBin = () => process.env.TYPST_BIN || 'typst'
+/** Template and fonts: the repository's `server/pdf` (copied to the image; `PDF_ASSETS_DIR` points elsewhere). */
+export const pdfAssetsDir = () => process.env.PDF_ASSETS_DIR || join(process.cwd(), 'server', 'pdf')
+const timeoutMs = () => Number(process.env.PDF_TIMEOUT_MS) || 20_000
+/** PDF/A-3a (archival, accessible; allows attaching an e-invoice XML later) and PDF/UA-1, enforced by Typst. */
+const PDF_STANDARD = 'a-3a,ua-1'
+const MAX_PARALLEL = 2
+
+// Typst sees only what we pass: no inherited TYPST_* variables (root, font paths, package paths).
+const childEnv = () => ({ PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin' })
+
+const unavailable = (): never => fail(503, 'pdf_unavailable')
+const missingBinary = (err: unknown) => ['ENOENT', 'EACCES', 'ENOTDIR'].includes((err as { code?: string }).code ?? '')
+
+/** The Typst version on this installation (`0.15.1`), or null when the binary is not there. For GET /integrations. */
+export async function typstVersion(): Promise<string | null> {
+  return new Promise((resolve) => {
+    let out = ''
+    const child = spawn(typstBin(), ['--version'], { env: childEnv(), stdio: ['ignore', 'pipe', 'ignore'] })
+    const timer = setTimeout(() => child.kill('SIGKILL'), 5_000)
+    child.stdout.on('data', (c: Buffer) => { out += c.toString() })
+    child.on('error', () => { clearTimeout(timer); resolve(null) })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve(code === 0 ? /typst\s+(\S+)/.exec(out)?.[1] ?? null : null)
+    })
+  })
+}
+
+// At most MAX_PARALLEL compilations at once; a finishing one hands its slot straight to the next in line.
+let running = 0
+const waiting: (() => void)[] = []
+async function slot<T>(fn: () => Promise<T>): Promise<T> {
+  if (running >= MAX_PARALLEL) await new Promise<void>(r => waiting.push(r))
+  else running++
+  try { return await fn() }
+  finally {
+    const next = waiting.shift()
+    if (next) next()
+    else running--
+  }
+}
+
+interface Exit { code: number | null, signal: string | null, timedOut: boolean }
+
+function run(root: string, createdAt: Date, standard: string | null, deadline: number): Promise<Exit> {
+  const args = [
+    'compile', '--root', root, '--font-path', join(pdfAssetsDir(), 'fonts'), '--ignore-system-fonts', '--ignore-embedded-fonts',
+    '--creation-timestamp', String(Math.floor(createdAt.getTime() / 1000)), ...(standard ? ['--pdf-standard', standard] : []),
+    '--diagnostic-format', 'short', join(root, 'invoice.typ'), join(root, 'out.pdf'),
+  ]
+  return new Promise<Exit>((resolve, reject) => {
+    const child = spawn(typstBin(), args, { cwd: root, env: childEnv(), stdio: ['ignore', 'ignore', 'pipe'] })
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, Math.max(0, deadline - Date.now()))
+    child.stderr.resume()
+    child.on('error', (err) => { clearTimeout(timer); reject(err) })
+    child.on('close', (code, signal) => { clearTimeout(timer); resolve({ code, signal, timedOut }) })
+  }).catch((err: unknown) => (missingBinary(err) ? unavailable() : Promise.reject(err)))
+}
+
+/**
+ * `typst compile` on `root/invoice.typ` → `root/out.pdf`, killed when the time limit (for both attempts) runs out.
+ * First with PDF/A-3a + PDF/UA-1; Typst refuses those when a character is not in the font (an emoji, CJK…), and then
+ * the document is compiled again as plain tagged PDF rather than not issued. Diagnostics quote document text, so only
+ * the exit status is logged.
+ */
+async function compile(root: string, createdAt: Date): Promise<Buffer> {
+  const deadline = Date.now() + timeoutMs()
+  let exit = await run(root, createdAt, PDF_STANDARD, deadline)
+  if (exit.code !== 0 && !exit.timedOut) exit = await run(root, createdAt, null, deadline)
+  if (exit.code !== 0) {
+    console.error(`[pdf] typst failed: ${exit.timedOut ? 'timeout' : `exit ${exit.code ?? exit.signal}`}`)
+    fail(500, 'pdf_failed')
+  }
+  const pdf = await readFile(join(root, 'out.pdf')).catch(() => fail(500, 'pdf_failed'))
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') fail(500, 'pdf_failed')
+  return pdf
+}
+
+/** Render the template with `data` (and the logo, if any) in a fresh directory that is always removed. */
+export async function renderPdf(data: PdfData, logo: { path: string, ext: 'png' | 'jpg' } | null, createdAt: Date): Promise<Buffer> {
+  return slot(async () => {
+    const root = await mkdtemp(join(tmpdir(), 'whitespring-pdf-'))
+    try {
+      await copyFile(join(pdfAssetsDir(), 'invoice.typ'), join(root, 'invoice.typ'))
+      const logoName = logo ? `logo.${logo.ext}` : null
+      if (logo) await copyFile(logo.path, join(root, logoName!))
+      await writeFile(join(root, 'data.json'), JSON.stringify({ ...data, logo: logoName }))
+      return await compile(root, createdAt)
+    }
+    finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+}
+
+// ---- labels and formatting (Catalan, with the optional second language beside)
+
+type Locale = 'ca' | 'es' | 'en'
+type Dict = typeof ca.pdf
+const dicts: Record<Locale, Dict> = { ca: ca.pdf, es: es.pdf, en: en.pdf }
+type Key = Exclude<keyof Dict, 'units'>
+export interface Label { t: string, alt: string | null }
+
+const NBSP = ' '
+const SYMBOLS: Record<string, string> = { EUR: '€', USD: '$', GBP: '£' }
+
+function group(int: string) {
+  return int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+/** `'-1234.5'` → `'-1.234,50 €'`: from the decimal string, never through a float. */
+export function formatMoney(amount: string, currency: string) {
+  const m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(amount)
+  if (!m) return amount
+  return `${m[1] ? '−' : ''}${group(m[2]!)},${(m[3] ?? '').padEnd(2, '0').slice(0, 2)}${NBSP}${SYMBOLS[currency] ?? currency}`
+}
+
+/** `'1.500'` → `'1,5'`; `'10.000'` → `'10'`. */
+export function formatDecimal(value: string) {
+  const m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(value)
+  if (!m) return value
+  const frac = (m[3] ?? '').replace(/0+$/, '')
+  return `${m[1] ? '−' : ''}${group(m[2]!)}${frac ? `,${frac}` : ''}`
+}
+
+const formatPercent = (value: string) => `${formatDecimal(value)}${NBSP}%`
+/** `2026-11-20` → `20/11/2026`. */
+export const formatDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`
+const formatIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, `$1${NBSP}`)
+const countryName = (code: string | null) => {
+  if (!code) return null
+  try { return new Intl.DisplayNames(['ca'], { type: 'region' }).of(code) ?? code }
+  catch { return code }
+}
+
+// ---- the data the template reads
+
+export interface PdfRow { label: Label, value: string }
+export interface PdfData {
+  kind: DocumentKind
+  lang: 'ca'
+  documentTitle: string
+  title: Label
+  number: string
+  watermark: string | null
+  accent: string
+  logo?: string | null
+  logoAlt: string
+  issuer: { name: string, lines: string[] }
+  client: { name: string, lines: string[] }
+  meta: PdfRow[]
+  rectifies: { label: Label, value: string, reasonLabel: Label, reason: string } | null
+  labels: Record<'client' | 'description' | 'quantity' | 'unit' | 'price' | 'discount' | 'tax' | 'amount' | 'taxSummary' | 'taxName' | 'base' | 'taxAmount' | 'bank' | 'notes', Label>
+  showDiscount: boolean
+  lines: { description: string, quantity: string, unit: string, price: string, discount: string, tax: string, taxRef: number | null, amount: string }[]
+  taxGroups: { name: string, ref: number | null, base: string, amount: string }[]
+  exemptions: { ref: number, label: string, legalText: string }[]
+  totals: (PdfRow & { strong: boolean })[]
+  bank: PdfRow[] | null
+  notes: string | null
+  footer: string | null
+  registry: string | null
+  pageOf: Label
+}
+
+export type DocumentKind = 'invoice' | 'credit_note' | 'quote'
+type View = Awaited<ReturnType<typeof documentView>>
+
+/** Everything a document's PDF shows, already resolved by the caller (invoice here; quotes in OR-8). */
+export interface PdfSource {
+  kind: DocumentKind
+  draft: boolean
+  number: string | null
+  secondLocale: 'es' | 'en' | null
+  currency: string
+  issuer: PartySnapshot
+  customer: PartySnapshot
+  entity: { accentColor: string | null, footerText: string | null }
+  dates: { issueDate: string | null, operationDate: string | null, dueDate: string | null, validUntil?: string | null }
+  rectifies: { number: string | null, issueDate: string | null, reason: string } | null
+  discount: { kind: 'percent' | 'amount', value: string } | null
+  view: View
+  exemptions: Map<string, { label: string, legalText: string }>
+  bank: { holder: string | null, bankName: string | null, iban: string, bic: string | null } | null
+  notes: string | null
+}
+
+const DEFAULT_ACCENT = '#342f2b'
+
+export function buildPdfData(src: PdfSource): PdfData {
+  const second = src.secondLocale
+  const word = (key: Key, l: Locale = 'ca') => dicts[l][key]
+  const label = (key: Key): Label => ({ t: word(key), alt: second && dicts[second][key] !== word(key) ? dicts[second][key] : null })
+  const both = (key: Key) => (second && dicts[second][key] !== word(key) ? `${word(key)} / ${dicts[second][key]}` : word(key))
+  const unit = (u: ResolvedLine['unit']) => (second && dicts[second].units[u] !== dicts.ca.units[u] ? `${dicts.ca.units[u]} / ${dicts[second].units[u]}` : dicts.ca.units[u])
+  const money = (v: string | null) => (v === null ? '—' : formatMoney(v, src.currency))
+
+  const partyOf = (p: PartySnapshot) => ({
+    name: p.legalName ?? p.name,
+    lines: [
+      p.taxId ? `${word('taxId')} ${p.taxId}` : null,
+      p.addressLine1, p.addressLine2,
+      [p.postalCode, p.city].filter(Boolean).join(' ') || null,
+      p.region, countryName(p.country),
+    ].filter((v): v is string => !!v),
+  })
+
+  // «No tax» groups get a reference number, printed next to the line's tax and before the legal text.
+  const refs = new Map<string, number>()
+  for (const g of src.view.taxGroups) if (g.kind === 'exempt') refs.set(g.taxExemptionId!, refs.size + 1)
+
+  const meta: PdfRow[] = []
+  if (src.dates.issueDate) meta.push({ label: label('issueDate'), value: formatDate(src.dates.issueDate) })
+  if (src.dates.operationDate && src.dates.operationDate !== src.dates.issueDate) meta.push({ label: label('operationDate'), value: formatDate(src.dates.operationDate) })
+  if (src.dates.dueDate) meta.push({ label: label('dueDate'), value: formatDate(src.dates.dueDate) })
+  if (src.dates.validUntil) meta.push({ label: label('validUntil'), value: formatDate(src.dates.validUntil) })
+
+  const v = src.view
+  const rateName = (g: View['taxGroups'][number]) => [g.name, g.percent !== null ? formatPercent(g.percent) : null].filter(Boolean).join(' ')
+  const totals: PdfData['totals'] = []
+  if (v.discountAmount !== '0.00') {
+    totals.push({ label: label('subtotal'), value: money(v.subtotal), strong: false })
+    const pct = src.discount?.kind === 'percent' ? ` (${formatPercent(src.discount.value)})` : ''
+    const disc = label('globalDiscount')
+    totals.push({ label: { t: disc.t + pct, alt: disc.alt && disc.alt + pct }, value: money(negate(v.discountAmount)), strong: false })
+  }
+  totals.push({ label: label('net'), value: money(v.netTotal), strong: false })
+  for (const g of v.taxGroups) if (g.kind === 'rate') totals.push({ label: { t: rateName(g), alt: null }, value: money(g.tax), strong: false })
+  totals.push({ label: label('total'), value: money(v.total), strong: true })
+
+  const title = label(src.kind)
+  const number = src.number ?? both('draft')
+  const issuer = partyOf(src.issuer)
+  return {
+    kind: src.kind,
+    lang: 'ca',
+    documentTitle: `${title.t} ${number}`,
+    title,
+    number,
+    watermark: src.draft ? word('watermark') : null,
+    accent: src.entity.accentColor && /^#[0-9a-fA-F]{6}$/.test(src.entity.accentColor) ? src.entity.accentColor : DEFAULT_ACCENT,
+    logoAlt: word('logoAlt').replace('{name}', issuer.name),
+    issuer,
+    client: partyOf(src.customer),
+    meta,
+    rectifies: src.rectifies && {
+      label: label('rectifies'),
+      value: [src.rectifies.number, src.rectifies.issueDate ? formatDate(src.rectifies.issueDate) : null].filter(Boolean).join(' · '),
+      reasonLabel: label('reason'),
+      reason: src.rectifies.reason,
+    },
+    labels: {
+      client: label('client'), description: label('description'), quantity: label('quantity'), unit: label('unit'), price: label('price'),
+      discount: label('discount'), tax: label('tax'), amount: label('amount'), taxSummary: label('taxSummary'), taxName: label('taxName'),
+      base: label('base'), taxAmount: label('taxAmount'), bank: label('bank'), notes: label('notes'),
+    },
+    showDiscount: v.lines.some(l => l.discountPercent !== null),
+    lines: v.lines.map(l => ({
+      description: l.description,
+      quantity: formatDecimal(l.quantity),
+      unit: unit(l.unit),
+      price: money(l.unitPrice),
+      discount: l.discountPercent ? formatPercent(l.discountPercent) : '',
+      tax: l.taxRateId ? formatPercent(l.taxPercent!) : l.taxExemptionId ? word('noTax') : '—',
+      taxRef: l.taxExemptionId ? refs.get(l.taxExemptionId) ?? null : null,
+      amount: money(l.net),
+    })),
+    taxGroups: v.taxGroups.map(g => ({
+      name: g.kind === 'rate' ? rateName(g) : g.kind === 'exempt' ? word('noTax') : word('missingTax'),
+      ref: g.kind === 'exempt' ? refs.get(g.taxExemptionId!) ?? null : null,
+      base: money(g.base),
+      amount: g.kind === 'rate' ? money(g.tax) : '—',
+    })),
+    exemptions: [...refs].map(([exemptionId, ref]) => ({ ref, label: src.exemptions.get(exemptionId)?.label ?? '', legalText: src.exemptions.get(exemptionId)?.legalText ?? '' })),
+    totals,
+    bank: src.bank && [
+      ...(src.bank.holder ? [{ label: label('holder'), value: src.bank.holder }] : []),
+      ...(src.bank.bankName ? [{ label: label('bankName'), value: src.bank.bankName }] : []),
+      { label: label('iban'), value: formatIban(src.bank.iban) },
+      ...(src.bank.bic ? [{ label: label('bic'), value: src.bank.bic }] : []),
+    ],
+    notes: src.notes?.trim() || null,
+    footer: src.entity.footerText?.trim() || null,
+    registry: src.issuer.registryText?.trim() || null,
+    pageOf: label('pageOf'),
+  }
+}
+
+const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`)
+
+// ---- invoices
+
+type Invoice = typeof invoices.$inferSelect
+
+const partyFrom = (r: typeof legalEntities.$inferSelect | typeof clientAccounts.$inferSelect): PartySnapshot => ({
+  name: r.name, legalName: r.legalName, taxId: r.taxId, addressLine1: r.addressLine1, addressLine2: r.addressLine2,
+  postalCode: r.postalCode, city: r.city, region: r.region, country: r.country,
+})
+
+/** Render an invoice or credit note as it is now: an issued one from its frozen parties, a draft from the live ones. */
+async function renderInvoice(db: DbOrTx, inv: Invoice) {
+  const [entity] = await db.select().from(legalEntities).where(eq(legalEntities.id, inv.legalEntityId))
+  const [client] = await db.select().from(clientAccounts).where(eq(clientAccounts.id, inv.clientId))
+  const lines = (await linesOf(db, inv.id)).map(resolvedOf)
+  const discount = discountOf(inv.discountKind, inv.discountValue)
+  const view = await documentView(db, lines, totalsOf(lines, discount))
+  const exemptionIds = [...new Set(lines.map(l => l.taxExemptionId).filter((x): x is string => !!x))]
+  const exemptions = exemptionIds.length ? await db.select().from(taxExemptions).where(inArray(taxExemptions.id, exemptionIds)) : []
+  const [bank] = inv.bankAccountId ? await db.select().from(bankAccounts).where(eq(bankAccounts.id, inv.bankAccountId)) : []
+  let rectifies: PdfSource['rectifies'] = null
+  if (inv.rectifiesInvoiceId) {
+    const [o] = await db.select({ number: invoices.number, issueDate: invoices.issueDate }).from(invoices).where(eq(invoices.id, inv.rectifiesInvoiceId))
+    rectifies = { number: o?.number ?? null, issueDate: o?.issueDate ?? null, reason: inv.rectifyReason ?? '' }
+  }
+  const draft = inv.status === 'draft'
+  const data = buildPdfData({
+    kind: inv.kind, draft, number: inv.number, secondLocale: inv.secondLocale, currency: inv.currency,
+    issuer: inv.issuerSnapshot ?? { ...partyFrom(entity!), registryText: entity!.registryText },
+    customer: inv.clientSnapshot ?? { ...partyFrom(client!), legalName: client!.legalName ?? (client!.isBusiness ? null : client!.name) },
+    entity: { accentColor: entity!.accentColor, footerText: entity!.footerText },
+    dates: { issueDate: inv.issueDate, operationDate: inv.operationDate, dueDate: inv.kind === 'invoice' ? inv.dueDate : null },
+    rectifies, discount, view,
+    exemptions: new Map(exemptions.map(e => [e.id, { label: e.label, legalText: e.legalText }])),
+    bank: bank ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null,
+    notes: inv.notes,
+  })
+  let logo: { path: string, ext: 'png' | 'jpg' } | null = null
+  if (entity!.logoFileId) {
+    const [f] = await db.select().from(files).where(and(eq(files.id, entity!.logoFileId), eq(files.ownerType, 'legal_entity_logo')))
+    if (f && (f.mimeType === 'image/png' || f.mimeType === 'image/jpeg')) logo = { path: filePath(f.storageKey), ext: f.mimeType === 'image/png' ? 'png' : 'jpg' }
+  }
+  // Issued: the issue date (UTC midnight) as creation date, so the file says when the document is from.
+  const createdAt = !draft && inv.issueDate ? new Date(`${inv.issueDate}T00:00:00Z`) : new Date()
+  return renderPdf(data, logo, createdAt)
+}
+
+const fileName = (inv: Invoice) => (inv.number ? `${inv.number.replace(/[^\w.-]+/g, '_')}.pdf` : `esborrany-${inv.id.slice(0, 8)}.pdf`)
+
+/**
+ * The legal copy of an issued invoice: render it and store it (`files.owner_type = 'invoice_pdf'`, with its SHA-256),
+ * pointed to by `invoices.pdf_file_id`. Runs inside the caller's transaction (issuing, or the first download of an
+ * invoice issued before PDFs existed); returns the storage key so the caller can remove the bytes if it rolls back.
+ */
+export async function storeInvoicePdf(tx: DbOrTx, actor: Actor, invoiceId: string): Promise<string> {
+  const inv = await load(tx, invoiceId)
+  const bytes = await renderInvoice(tx, inv)
+  // Our own output: no antivirus round trip (issuing must not depend on clamd).
+  const stored = await storeFile(bytes, fileName(inv), { scan: false })
+  try {
+    const [f] = await tx.insert(files).values({ ...stored, ownerType: 'invoice_pdf', ownerId: inv.id, createdBy: actor.userId }).returning({ id: files.id })
+    await tx.update(invoices).set({ pdfFileId: f!.id }).where(eq(invoices.id, inv.id))
+  }
+  catch (err) {
+    await discard(stored.storageKey)
+    throw err
+  }
+  return stored.storageKey
+}
+
+export type InvoicePdf = { stored: true, path: string, name: string, type: string, size: number } | { stored: false, bytes: Buffer, name: string }
+
+/**
+ * GET /invoices/{id}/pdf. Issued or cancelled: the stored file, always the same bytes (an invoice issued before PDFs
+ * existed gets it generated and stored on its first download). Draft: generated now, with the watermark, not stored.
+ */
+export async function invoicePdf(actor: Actor, invoiceId: string): Promise<InvoicePdf> {
+  requireAccounting(actor)
+  const db = getDb()
+  let inv = await load(db, invoiceId)
+  if (inv.status === 'draft') return { stored: false, bytes: await renderInvoice(db, inv), name: fileName(inv) }
+  if (!inv.pdfFileId) {
+    const created: string[] = []
+    try {
+      await db.transaction(async (tx) => {
+        const cur = await load(tx, invoiceId, true)
+        if (!cur.pdfFileId) created.push(await storeInvoicePdf(tx, actor, invoiceId))
+      })
+    }
+    catch (err) {
+      await Promise.all(created.map(discard))
+      throw err
+    }
+    inv = await load(db, invoiceId)
+  }
+  const [f] = await db.select().from(files).where(and(eq(files.id, inv.pdfFileId!), eq(files.ownerType, 'invoice_pdf')))
+  if (!f) notFound()
+  return { stored: true, path: filePath(f!.storageKey), name: fileName(inv), type: f!.mimeType, size: f!.sizeBytes }
+}

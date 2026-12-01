@@ -3,7 +3,9 @@
 // server's totals, delete it, or issue it («Emet»: the dialog shows the number the server says it will get). Issued:
 // read only, with its number and the fiscal data frozen when it was issued; an invoice is corrected with «Rectifica»
 // (a credit-note draft). An issued invoice lists its payments («Cobraments», OR-6): register one, delete a wrong one;
-// the payment state and what is pending come from the server. Only with the accounting flag; anyone else gets a 404, like /accounting.
+// the payment state and what is pending come from the server. «Vista prèvia» / «Baixa el PDF» (OR-5) fetch the PDF the
+// server makes (a draft's with a watermark; an issued one's is the copy stored when it was issued); without Typst on the
+// server, the page says so and issuing is off. Only with the accounting flag; anyone else gets a 404, like /accounting.
 import type { InvoiceDocument, InvoicePayment, PartySnapshot } from '~/utils/documents'
 
 const { t } = useI18n()
@@ -15,6 +17,9 @@ const { confirm } = useConfirm()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
 const { data: invoice, error, refresh } = await useFetch<InvoiceDocument>(() => `/api/v1/invoices/${id.value}` as string)
+
+const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
+const pdfReady = computed(() => integrations.value.some(i => i.key === 'pdf' && i.status === 'configured_pdf'))
 
 const isCredit = computed(() => invoice.value?.kind === 'credit_note')
 const title = computed(() => {
@@ -81,6 +86,40 @@ async function issue() {
   finally { issuing.value = false }
 }
 
+// ---- PDF: fetched with the session, then shown or saved from a blob (the response itself is a sandboxed attachment)
+const pdfBusy = ref<'preview' | 'download' | null>(null)
+async function fetchPdf() {
+  const res = await fetch(`/api/v1/invoices/${id.value}/pdf`, { credentials: 'same-origin' })
+  if (!res.ok) throw { statusCode: res.status, data: await res.json().catch(() => ({})) }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'document.pdf'
+  return { url: URL.createObjectURL(new Blob([await res.blob()], { type: 'application/pdf' })), name }
+}
+function saveAs(url: string, name: string) {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+}
+async function pdf(mode: 'preview' | 'download') {
+  // Opened before the request so the browser still counts it as the person's click (no pop-up blocker).
+  const win = mode === 'preview' ? window.open('', '_blank') : null
+  pdfBusy.value = mode
+  try {
+    const { url, name } = await fetchPdf()
+    if (win) win.location.href = url
+    else {
+      if (mode === 'preview') toasts.warning(t('accounting.pdf.popupBlocked'))
+      saveAs(url, name)
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+  catch (e) {
+    win?.close()
+    toasts.error(e)
+  }
+  finally { pdfBusy.value = null }
+}
+
 // ---- «Rectifica»: a credit-note draft, for the total (cancels the invoice when issued) or for a difference
 const rectifyDialog = ref<HTMLDialogElement>()
 const rectify = reactive({ open: false, reason: '', full: 'full' as 'full' | 'partial', busy: false })
@@ -133,14 +172,20 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       <template #actions>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
         <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />
+        <button v-if="invoice.status === 'draft'" type="button" class="btn btn-sm" :disabled="!pdfReady || !!pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="pdf('preview')"><AppIcon name="invoice" :size="16" />{{ t('accounting.pdf.preview') }}</button>
+        <button v-else type="button" class="btn btn-sm" :disabled="!pdfReady || !!pdfBusy" :aria-describedby="!pdfReady ? 'pdf-unavailable' : undefined" @click="pdf('download')"><AppIcon name="download" :size="16" />{{ t('accounting.pdf.download') }}</button>
         <template v-if="invoice.status === 'draft'">
           <button type="button" class="btn btn-ghost btn-sm text-error" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing" :aria-describedby="editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="issuing || editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
         </template>
         <button v-else-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="openRectify">{{ t('accounting.rectify.action') }}</button>
       </template>
     </PageHeader>
     <p v-if="invoice.status === 'draft' && editing" id="issue-unsaved" class="text-sm muted">{{ t('accounting.issue.saveFirst') }}</p>
+    <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning flex-col items-start gap-1">
+      <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
+      <p class="text-sm">{{ t('accounting.pdf.unavailable') }}</p>
+    </div>
 
     <div v-if="missing.length" role="alert" class="alert alert-warning flex-col items-start gap-1">
       <p class="font-semibold">{{ t('accounting.issue.missingTitle') }}</p>
@@ -167,7 +212,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       <div class="card-body gap-3">
         <h2 id="h-issued" class="section-title">{{ t('accounting.issue.issuedTitle') }}</h2>
         <p class="text-sm">{{ t('accounting.issue.issuedLine', { number: invoice.number, date: day(invoice.issueDate), at: when(invoice.issuedAt) }) }}</p>
-        <p class="text-sm muted">{{ t('accounting.invoices.lockedHelp') }}</p>
+        <p class="text-sm muted">{{ t('accounting.invoices.lockedHelp') }} {{ t('accounting.pdf.issuedHelp') }}</p>
         <div class="grid sm:grid-cols-2 gap-4">
           <div v-for="[label, p] in ([[t('accounting.issue.issuer'), invoice.issuer], [t('accounting.issue.customer'), invoice.customer]] as const)" :key="label" class="text-sm">
             <h3 class="font-semibold">{{ label }}</h3>

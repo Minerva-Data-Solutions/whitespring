@@ -459,7 +459,7 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
         <li v-for="i in integrations" :key="i.key" class="flex flex-wrap items-start gap-x-4 gap-y-1">
           <div class="flex-1 min-w-56">
             <div class="font-semibold">{{ t(`settings.integration.${i.key}`) }}</div>
-            <div class="text-sm muted mt-0.5">{{ t(`settings.integration.${i.status}`) }}</div>
+            <div class="text-sm muted mt-0.5">{{ t(`settings.integration.${i.status}`, { version: i.version ?? '' }) }}</div>
           </div>
           <span class="badge badge-sm status-pill whitespace-nowrap" :class="integrationState(i.status) === 'on' ? 'pstatus-active' : integrationState(i.status) === 'partial' ? 'pstatus-on_hold' : 'pstatus-draft'">{{ t(`settings.integrationState.${integrationState(i.status)}`) }}</span>
         </li>

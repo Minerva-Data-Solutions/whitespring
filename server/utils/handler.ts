@@ -69,8 +69,7 @@ export function sendFile(event: H3Event, body: string, type: string, filename: s
   return body
 }
 
-/** Stream a stored file as an attachment: never inline, never cached, sandboxed even if a browser tried to render it. */
-export function sendStoredFile(event: H3Event, f: { path: string, name: string, type: string, size: number }) {
+function attachmentHeaders(event: H3Event, f: { name: string, type: string, size: number }) {
   const ascii = f.name.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
   setHeaders(event, {
     'Content-Type': f.type,
@@ -79,5 +78,16 @@ export function sendStoredFile(event: H3Event, f: { path: string, name: string, 
     'Cache-Control': 'private, no-store',
     'Content-Security-Policy': "default-src 'none'; sandbox",
   })
+}
+
+/** Stream a stored file as an attachment: never inline, never cached, sandboxed even if a browser tried to render it. */
+export function sendStoredFile(event: H3Event, f: { path: string, name: string, type: string, size: number }) {
+  attachmentHeaders(event, f)
   return sendStream(event, createReadStream(f.path))
+}
+
+/** Bytes generated for this request (a draft PDF), with the same headers as a stored file. */
+export function sendBytes(event: H3Event, bytes: Buffer, name: string, type: string) {
+  attachmentHeaders(event, { name, type, size: bytes.length })
+  return bytes
 }

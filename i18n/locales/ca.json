@@ -518,7 +518,10 @@
       "not_configured_assistant": "No configurat (opcional: variables AI_API_KEY, o CODEX_ENABLED amb ENCRYPTION_KEY). L'app funciona igual sense.",
       "not_configured_webhooks": "Apagats (opcional): cal una clau de xifrat, ENCRYPTION_KEY (o CALENDAR_ENCRYPTION_KEY). La resta de les automatitzacions funciona igual.",
       "calendar_google_caldav": "Calendari real: cada persona pot connectar Google Calendar o iCloud/CalDAV a Configuració → Calendari. També hi ha l'exportació i la subscripció ICS.",
-      "calendar_caldav": "Calendari real: cada persona pot connectar iCloud/CalDAV a Configuració → Calendari (Google no està configurat: variables GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET). També hi ha l'exportació i la subscripció ICS."
+      "calendar_caldav": "Calendari real: cada persona pot connectar iCloud/CalDAV a Configuració → Calendari (Google no està configurat: variables GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET). També hi ha l'exportació i la subscripció ICS.",
+      "pdf": "PDF de factures (Typst)",
+      "configured_pdf": "Disponible (Typst {version}): les factures i els pressupostos es generen en PDF al servidor, sense cap servei extern.",
+      "not_configured_pdf": "No disponible: no s'ha trobat el binari de Typst (variable TYPST_BIN o «typst» al PATH; la imatge Docker ja el porta). Sense ell no es poden emetre factures ni baixar-ne el PDF."
     },
     "csv": "Exportacions CSV",
     "api": "API",
@@ -1592,6 +1595,8 @@
     "code_taken": "Aquesta societat ja té un motiu amb aquest codi.",
     "invalid_tax_rate": "Aquest impost no és de la societat o està arxivat.",
     "invalid_exemption": "Aquest motiu no és de la societat o està arxivat.",
+    "pdf_unavailable": "El servidor no pot generar PDF (falta Typst): no s'ha emès res. L'administració ho pot resoldre.",
+    "pdf_failed": "No s'ha pogut generar el PDF. Torna-ho a provar; si continua, avisa l'administració.",
     "generic": "No s'ha pogut completar. Torna-ho a provar.",
     "unauthenticated": "La sessió ha caducat. Torna a entrar.",
     "forbidden": "No tens permís per fer això.",
@@ -2116,6 +2121,14 @@
       "deleted": "Esborrany esborrat.",
       "lockedHelp": "Ja no és un esborrany: no es pot editar ni esborrar. Es corregeix amb una rectificativa.",
       "creditNote": "Rectificativa"
+    },
+    "pdf": {
+      "preview": "Vista prèvia",
+      "download": "Baixa el PDF",
+      "issuedHelp": "El PDF es va generar en emetre-la i és sempre el mateix fitxer.",
+      "unavailableTitle": "No es poden generar PDF en aquesta instal·lació",
+      "unavailable": "El servidor no té Typst, el programa que fa els PDF. Mentre no hi sigui, no es poden emetre factures ni baixar-ne el PDF. L'administració ho pot resoldre (vegeu Configuració → Integracions).",
+      "popupBlocked": "El navegador ha bloquejat la finestra nova: s'ha baixat el PDF."
     },
     "issue": {
       "issue": "Emet",
@@ -3040,5 +3053,51 @@
     "tomorrow": "Demà",
     "yesterday": "Ahir",
     "overdue": "Vençuda"
+  },
+  "pdf": {
+    "invoice": "Factura",
+    "credit_note": "Factura rectificativa",
+    "quote": "Pressupost",
+    "draft": "Esborrany",
+    "watermark": "ESBORRANY",
+    "client": "Client",
+    "taxId": "Id. fiscal",
+    "issueDate": "Data d'emissió",
+    "operationDate": "Data de l'operació",
+    "dueDate": "Venciment",
+    "validUntil": "Vàlid fins al",
+    "rectifies": "Rectifica la factura",
+    "reason": "Motiu",
+    "description": "Concepte",
+    "quantity": "Quantitat",
+    "unit": "Unitat",
+    "price": "Preu",
+    "discount": "Dte.",
+    "tax": "Impost",
+    "amount": "Import",
+    "units": {
+      "hour": "hora",
+      "day": "dia",
+      "month": "mes",
+      "unit": "unitat"
+    },
+    "taxSummary": "Resum d'impostos",
+    "taxName": "Impost",
+    "base": "Base",
+    "taxAmount": "Quota",
+    "noTax": "Sense impost",
+    "missingTax": "Sense impost triat",
+    "subtotal": "Subtotal",
+    "globalDiscount": "Descompte",
+    "net": "Base imposable",
+    "total": "Total",
+    "bank": "Dades bancàries",
+    "holder": "Titular",
+    "bankName": "Banc",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "notes": "Notes",
+    "pageOf": "Pàgina {page} de {pages}",
+    "logoAlt": "Logotip de {name}"
   }
 }

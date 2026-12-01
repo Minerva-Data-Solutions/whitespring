@@ -10,3 +10,5 @@ process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123'
 process.env.APP_URL ??= 'http://localhost:3000'
 // Uploaded files go to a throwaway directory per test run.
 process.env.FILES_DIR ??= `${(await import('node:os')).tmpdir()}/whitespring-test-files-${process.pid}`
+// Invoice PDFs (accounting OR-5): a stand-in for the Typst CLI unless a real one is configured.
+process.env.TYPST_BIN ??= (await import('node:url')).fileURLToPath(new URL('./fixtures/fake-typst.mjs', import.meta.url))

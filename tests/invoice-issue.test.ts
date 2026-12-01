@@ -32,7 +32,7 @@ async function flagged(role: 'member' | 'admin', name: string, flags: { canManag
   return loadActor(u.userId)
 }
 
-const fiscal = { legalName: 'Minerva Data Solutions SL', taxId: 'L-123456-A', addressLine1: 'Av. Meritxell 1', postalCode: 'AD500', city: 'Andorra la Vella', registryText: 'Registre de Societats 1234' }
+const fiscal = { legalName: 'Exemple Serveis SL', taxId: 'L-123456-A', addressLine1: 'Av. Meritxell 1', postalCode: 'AD500', city: 'Andorra la Vella', registryText: 'Registre de Societats 1234' }
 
 async function world() {
   const admin = await makeUser('admin', 'Admin')

@@ -10,11 +10,13 @@ import { clientAccounts, invoices, legalEntities, numberSeries, type PartySnapsh
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail } from '../errors'
+import { discard } from '../files'
 import { onceByKey } from '../idempotency'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { requireAccounting } from './access'
 import { discountOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
 import { creditedCents, dueFrom, linesOf, load, resolvedOf, view, writeLines } from './invoices'
+import { storeInvoicePdf } from './pdf'
 import { upcomingNumber } from './series'
 
 export const IssueInput = z.object({
@@ -27,8 +29,8 @@ export const CreditNoteInput = z.object({
 })
 
 /**
- * Steps run inside the issuing transaction once the number is taken and the invoice is stored (OR-5 adds the PDF here).
- * A step that throws rolls everything back: the invoice stays a draft and the number is not used.
+ * Steps run inside the issuing transaction once the number is taken and the invoice and its PDF are stored. A step
+ * that throws rolls everything back: the invoice stays a draft, the number is not used and the PDF's bytes are removed.
  */
 export const afterIssue: ((tx: Tx, invoiceId: string) => Promise<void>)[] = []
 
@@ -132,26 +134,40 @@ export async function issueInvoice(actor: Actor, invoiceId: string, input: z.out
     const shown = await view(db, { ...inv, issueDate: plan.issueDate, dueDate: plan.dueDate })
     return { ...shown, number: plan.number, issuer: plan.issuer, customer: plan.customer }
   }
-  return onceByKey(actor.userId, key, 'invoices.issue', async (tx) => {
-    const inv = await load(tx, invoiceId, true)
-    const plan = await planIssue(tx, inv, input.version, true)
-    const now = new Date()
-    await tx.update(numberSeries).set({ nextNumber: plan.counter + 1, issuedCount: sqlInc(), lastYear: plan.year, updatedAt: now }).where(eq(numberSeries.id, plan.seriesId))
-    // Lines are written again with the computed amounts, so what is stored is exactly what was checked.
-    await writeLines(tx, inv.id, plan.lines, plan.totals)
-    const [row] = await tx.update(invoices).set({
-      status: 'issued', number: plan.number, issueDate: plan.issueDate, dueDate: plan.dueDate, issuedAt: now, issuedBy: actor.userId,
-      issuerSnapshot: plan.issuer, clientSnapshot: plan.customer, ...storedTotals(plan.totals), version: inv.version + 1, updatedAt: now,
-    }).where(eq(invoices.id, inv.id)).returning()
-      .catch((err: unknown) => (isUniqueViolation(err) ? fail(409, 'number_taken', { number: plan.number }) : Promise.reject(err)))
-    await audit(tx, actor, 'invoice.issue', 'invoice', inv.id, { kind: inv.kind, number: plan.number, legalEntityId: inv.legalEntityId, ...(plan.original ? { rectifiesInvoiceId: plan.original.id } : {}) })
-    if (plan.original?.cancels) {
-      await tx.update(invoices).set({ status: 'cancelled', version: sqlVersionInc(), updatedAt: now }).where(eq(invoices.id, plan.original.id))
-      await audit(tx, actor, 'invoice.cancel', 'invoice', plan.original.id, { creditNoteId: inv.id, creditNoteNumber: plan.number })
-    }
-    for (const step of afterIssue) await step(tx, inv.id)
-    return view(tx, row!)
-  })
+  // Bytes written for the PDF, removed again if the transaction does not commit.
+  const written: string[] = []
+  try {
+    return await onceByKey(actor.userId, key, 'invoices.issue', async tx => issueIn(tx, actor, invoiceId, input.version, written))
+  }
+  catch (err) {
+    await Promise.all(written.map(discard))
+    throw err
+  }
+}
+
+/** The issue itself, inside `onceByKey`'s transaction; `written` collects the PDF bytes stored on disk. */
+async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number, written: string[]) {
+  const inv = await load(tx, invoiceId, true)
+  const plan = await planIssue(tx, inv, version, true)
+  const now = new Date()
+  await tx.update(numberSeries).set({ nextNumber: plan.counter + 1, issuedCount: sqlInc(), lastYear: plan.year, updatedAt: now }).where(eq(numberSeries.id, plan.seriesId))
+  // Lines are written again with the computed amounts, so what is stored is exactly what was checked.
+  await writeLines(tx, inv.id, plan.lines, plan.totals)
+  await tx.update(invoices).set({
+    status: 'issued', number: plan.number, issueDate: plan.issueDate, dueDate: plan.dueDate, issuedAt: now, issuedBy: actor.userId,
+    issuerSnapshot: plan.issuer, clientSnapshot: plan.customer, ...storedTotals(plan.totals), version: inv.version + 1, updatedAt: now,
+  }).where(eq(invoices.id, inv.id))
+    .catch((err: unknown) => (isUniqueViolation(err) ? fail(409, 'number_taken', { number: plan.number }) : Promise.reject(err)))
+  await audit(tx, actor, 'invoice.issue', 'invoice', inv.id, { kind: inv.kind, number: plan.number, legalEntityId: inv.legalEntityId, ...(plan.original ? { rectifiesInvoiceId: plan.original.id } : {}) })
+  if (plan.original?.cancels) {
+    await tx.update(invoices).set({ status: 'cancelled', version: sqlVersionInc(), updatedAt: now }).where(eq(invoices.id, plan.original.id))
+    await audit(tx, actor, 'invoice.cancel', 'invoice', plan.original.id, { creditNoteId: inv.id, creditNoteNumber: plan.number })
+  }
+  // The legal copy (OR-5), generated and stored inside the transaction. Without Typst (503 pdf_unavailable) or if it
+  // fails, nothing is issued and the number is not used.
+  written.push(await storeInvoicePdf(tx, actor, inv.id))
+  for (const step of afterIssue) await step(tx, inv.id)
+  return view(tx, await load(tx, inv.id))
 }
 
 /**

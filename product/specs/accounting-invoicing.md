@@ -416,6 +416,39 @@ Per ordre de risc:
   tipus, motiu de no tributació i dades bancàries, i és el mateix fitxer cada vegada; sense binari, `503`.
 - **Checklist:** `tests/invoice-pdf.test.ts` (crida amb un binari fals i, si hi ha Typst, generació real; cap text
   d'usuari al codi Typst); comprovar el binari a la imatge.
+- **Fet (2026-12-01).** Decisions de construcció, INICIALS:
+  - Migració `0051_accounting_pdf`: `invoices.pdf_file_id` (FK a `files`, mai en un esborrany) i
+    `files.owner_type = 'invoice_pdf'`. La resposta de la factura porta `pdfSha256`.
+  - El PDF es genera i es desa **dins** la transacció d'emetre, abans dels passos d'`afterIssue`: sense Typst
+    (`503 pdf_unavailable`) o si falla (`500 pdf_failed`), no s'emet res i el número no es gasta; si la transacció es
+    desfà després d'escriure'l, els bytes s'esborren del disc. Sense antivirus per a aquest fitxer (és sortida pròpia:
+    emetre no depèn de clamd). Una factura emesa sense PDF (d'abans de l'OR-5) el genera i el desa en la primera baixada.
+  - Plantilla i tipus de lletra es llegeixen en execució de `server/pdf` (`PDF_ASSETS_DIR`; la imatge en copia el
+    directori a `/app/pdf`), com les migracions: Nitro no els empaqueta i les proves no passen per Nitro.
+  - Crida: `--root` al directori temporal (plantilla copiada sense canvis, `data.json`, logotip), `--font-path` als
+    tipus del repositori, `--ignore-system-fonts`, `--ignore-embedded-fonts`, `--creation-timestamp` (data d'emissió a
+    les 00:00 UTC; esborrany, ara), entorn net (només `PATH`), 20 s en total (`PDF_TIMEOUT_MS`), com a molt 2 alhora.
+    Primer amb `--pdf-standard a-3a,ua-1`; Typst el refusa si un caràcter no és a DM Sans (emoji, CJK…) i llavors es
+    torna a compilar com a PDF etiquetat normal, abans que deixar d'emetre. Els diagnòstics de Typst citen el text del
+    document: al log només hi va el codi de sortida.
+  - Etiquetes: `pdf.*` a `ca.json` i, per a la segona llengua, `server/pdf/i18n/{es,en}.json`; la segona surt a sota
+    (o al costat, «/») només quan és diferent. Imports, quantitats, percentatges i dates els formata el servidor en
+    català (`1.234,56 €`, `20/11/2026`); el país, amb el nom en català.
+  - Contingut: logotip (PNG o JPEG), emissor i client (fotografia si és emesa; dades vives en un esborrany), títol per
+    tipus, número o «Esborrany», dates, rectificada i motiu, línies amb capçalera repetida (columna de descompte només
+    si n'hi ha), resum d'impostos (tipus, «0 %» i «sense impost» separats; els motius numerats amb la seva etiqueta i
+    el text legal), descompte global, totals, compte bancari triat, notes, peu i línia registral, «Pàgina X de Y».
+    Color d'accent de la societat (per defecte, tinta `#342f2b`).
+  - `GET /invoices/{id}/pdf` (`produces: application/pdf`, adjunt, `no-store`): emesa o anul·lada → el fitxer desat;
+    esborrany → generat i no desat. Nom `F-2026-0400.pdf` o `esborrany-<id>.pdf`. `GET /integrations` afegeix `pdf`
+    amb la versió de Typst; Configuració → Integracions ho explica.
+  - UI: «Vista prèvia» (esborrany, pestanya nova des d'un blob) i «Baixa el PDF» (emesa). Sense Typst, un avís a la
+    factura i «Emet» i el PDF desactivats.
+  - `Dockerfile`: etapa a part que baixa Typst 0.15.1 musl (amd64/arm64 per `TARGETARCH`), en comprova el SHA-256 i
+    només copia el binari a `/usr/local/bin/typst` (`TYPST_BIN`). Imatge no construïda en aquest tiquet (UNVERIFIED).
+  - Proves: `tests/fixtures/fake-typst.mjs` és el binari per defecte de la suite (`tests/env.ts`); amb
+    `TYPST_REAL_BIN`, `invoice-pdf.test.ts` també genera amb el Typst real. El `beforeAll` de `contracts.test` passa a
+    60 s (emet dues factures).
 
 ### OR-6 — Cobraments i venciment
 

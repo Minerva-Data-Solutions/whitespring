@@ -33,6 +33,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `AI_ALLOW_PRIVATE_ADDRESS` | no | `on` lets the assistant reach a model on a private address or over plain `http` (a model inside your network). |
 | `AI_PRICE_INPUT`, `AI_PRICE_OUTPUT`, `AI_PRICE_CURRENCY` | no | Price per million input / output tokens (decimal) and its currency (default `USD`), to estimate cost and apply money limits. Without them cost is unknown and limits count tokens. |
 | `CODEX_ENABLED` | no | `on` lets each person connect their own ChatGPT for the assistant (the image ships the Codex CLI, pinned). Needs `ENCRYPTION_KEY` (credentials are stored encrypted). Read OpenAI's terms first: app-server authentication is not permitted for commercial or hosted services. |
+| `TYPST_BIN` | no | Typst CLI used for invoice PDFs. The image ships Typst 0.15.1 (pinned, checksum verified) at `/usr/local/bin/typst` and sets this; outside the image, default `typst` on the `PATH`. Without it the app runs, but issuing invoices and downloading PDFs answer `503 pdf_unavailable`, and Settings → Integrations says so. `PDF_ASSETS_DIR` (image: `/app/pdf`) holds the template and fonts. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.

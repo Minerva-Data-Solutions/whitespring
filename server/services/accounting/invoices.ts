@@ -5,7 +5,7 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { bankAccounts, clientAccounts, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, SECOND_LOCALES } from '../../database/schema'
+import { bankAccounts, clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, SECOND_LOCALES } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -143,6 +143,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     credit = { creditNotes: notes, creditedTotal: fromCents(credited), remainingTotal: fromCents(toCents(inv.total!) - credited) }
   }
   const payment = await paymentStateOf(db, inv.id)
+  const [pdf] = inv.pdfFileId ? await db.select({ sha256: files.sha256 }).from(files).where(eq(files.id, inv.pdfFileId)) : []
   return {
     id: inv.id, kind: inv.kind, status: inv.status, number: inv.number,
     legalEntity: { id: inv.legalEntityId, name: p!.entityName },
@@ -151,7 +152,7 @@ export async function view(db: DbOrTx, inv: Invoice) {
     notes: inv.notes, secondLocale: inv.secondLocale, bankAccountId: inv.bankAccountId,
     ...doc,
     issuedAt: inv.issuedAt, issuedBy: inv.issuedBy, issuer: inv.issuerSnapshot, customer: inv.clientSnapshot,
-    rectifies, rectifyReason: inv.rectifyReason,
+    rectifies, rectifyReason: inv.rectifyReason, pdfSha256: pdf?.sha256 ?? null,
     creditNotes: credit?.creditNotes ?? [], creditedTotal: credit?.creditedTotal ?? null, remainingTotal: credit?.remainingTotal ?? null,
     ...payment,
     warnings,

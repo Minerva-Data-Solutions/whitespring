@@ -121,6 +121,7 @@ export const Invoice = z.object({
   issuedAt: n(dt), issuedBy: n(uid), issuer: n(PartySnapshot).meta({ description: 'The issuing company as it was when issued (null on a draft)' }),
   customer: n(PartySnapshot).meta({ description: 'The client as it was when issued (null on a draft)' }),
   rectifies: n(InvoiceRef).meta({ description: 'Credit note: the invoice it corrects' }), rectifyReason: n(z.string()),
+  pdfSha256: n(z.string()).meta({ description: 'SHA-256 of the PDF stored when it was issued (GET /invoices/{id}/pdf returns exactly those bytes); null on a draft' }),
   creditNotes: z.array(InvoiceRef).meta({ description: 'Issued invoice: its credit notes, drafts included' }),
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),

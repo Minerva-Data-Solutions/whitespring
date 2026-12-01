@@ -594,7 +594,8 @@ beforeAll(async () => {
   r('confirmAssistantAction', await confirmAssistantAction(admin, aAct1!.id, serviceExecutor))
   delete process.env.AI_API_KEY; delete process.env.AI_PRICE_INPUT; delete process.env.AI_PRICE_OUTPUT
   delete process.env.CALENDAR_ENCRYPTION_KEY; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET
-})
+  // One call per route (issuing renders a PDF with a stand-in binary): longer than vitest's default 10 s hook limit.
+}, 60_000)
 
 // Self-describing documents: kept open on purpose.
 const OPEN = new Set<Op>(['openapi', 'exportData', 'exportQuickList'])

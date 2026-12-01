@@ -4,6 +4,7 @@ import { boolean, char, check, date, index, integer, jsonb, numeric, pgTable, te
 import { stamps, ts } from './columns'
 import { user } from './auth'
 import { legalEntities } from './core'
+import { files } from './portal'
 import { clientAccounts } from './work'
 
 /**
@@ -177,6 +178,8 @@ export const invoices = pgTable('invoices', {
   // Credit notes (OR-4): the invoice it rectifies and why.
   rectifiesInvoiceId: uuid('rectifies_invoice_id').references((): AnyPgColumn => invoices.id),
   rectifyReason: text('rectify_reason'),
+  /** The PDF generated when it was issued (OR-5, `files.owner_type = 'invoice_pdf'`): the legal copy, downloaded as is. */
+  pdfFileId: uuid('pdf_file_id').references((): AnyPgColumn => files.id),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
@@ -196,6 +199,7 @@ export const invoices = pgTable('invoices', {
   check('invoices_issued_frozen', sql`${t.status} = 'draft' or (${t.issueDate} is not null and ${t.issuedAt} is not null and ${t.issuedBy} is not null and ${t.issuerSnapshot} is not null and ${t.clientSnapshot} is not null and ${t.total} is not null)`),
   check('invoices_credit_note', sql`(${t.kind} = 'credit_note') = (${t.rectifiesInvoiceId} is not null) and (${t.kind} <> 'credit_note' or ${t.rectifyReason} is not null)`),
   check('invoices_cancelled_invoice', sql`${t.status} <> 'cancelled' or ${t.kind} = 'invoice'`),
+  check('invoices_pdf_issued', sql`${t.pdfFileId} is null or ${t.status} <> 'draft'`),
 ])
 
 export const PAYMENT_METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const
