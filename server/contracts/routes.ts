@@ -440,6 +440,9 @@ export const routes = {
   getNotificationPreferences: op({ method: 'get', path: '/me/notification-preferences', tag: 'Notifications', auth: 'any', summary: 'Which notifications I also receive by email', response: R.NotificationPreferences }),
   setNotificationPreference: op({ method: 'put', path: '/me/notification-preferences/{kind}', tag: 'Notifications', auth: 'any', summary: 'Turn email on or off for one kind of notification (in-app always on)', params: z.object({ kind: z.enum(TEAM_NOTIFICATION_KINDS) }), body: z.object({ email: z.boolean() }), response: R.NotificationPreferences, errors: ['invalid_kind'] }),
 
+  // ---- push notifications (installable-app 06): optional, team only; off without VAPID keys
+  pushConfig: op({ method: 'get', path: '/push/config', tag: 'Notifications', auth: 'any', summary: 'Whether this installation sends push notifications, and the public key a browser subscribes with (not a secret)', response: R.PushConfig }),
+
   // ---- installation
   getSettings: op({ method: 'get', path: '/settings', tag: 'Settings', auth: 'any', summary: 'Installation settings', response: R.Settings}),
   updateSettings: op({ method: 'patch', path: '/settings', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Change installation settings', body: z.object({

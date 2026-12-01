@@ -345,6 +345,7 @@ export const Notification = z.object({
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
 }).meta({ id: 'Notification' })
 export const NotificationPreferences = z.array(z.object({ kind: NotificationKind, inApp: z.literal(true), email: z.boolean() })).meta({ id: 'NotificationPreferences' })
+export const PushConfig = z.object({ enabled: z.boolean().meta({ description: 'False without VAPID keys: nothing is queued or sent' }), publicKey: n(z.string()).meta({ description: 'VAPID public key (base64url) for `pushManager.subscribe`; null when off' }) }).meta({ id: 'PushConfig' })
 export const SearchResults = z.object({
   clients: z.array(z.object({ id, name: z.string() })),
   projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()) })),

@@ -2,7 +2,6 @@
 // Always in the in-app inbox; by email too when SMTP is configured and the person keeps it on. A notification is only
 // created for someone who can see the resource, and it stores the resource's name, never content (e.g. comment text).
 import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
-import ca from '../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../database'
 import {
   CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
@@ -12,6 +11,7 @@ import { type Actor, activePeople, loadActor } from './access/actor'
 import { fail } from './errors'
 import { portalRecipients } from './client-mail'
 import { enqueueMail } from './mail'
+import { notificationHeadline } from './notify-text'
 import { requireVisibleProject } from './projects'
 import { getSettings } from './settings'
 import { listTasks, requireVisibleTask } from './tasks'
@@ -50,8 +50,7 @@ export async function notify(db: DbOrTx, n: NotifyInput) {
     await enqueueMail(db, n.clientMail.template, u!.email, n.clientMail.vars)
   }
   else if ((pref?.email ?? true) && u?.kind === 'person' && !isClientKind(n.kind)) {
-    const headline = (ca.notify as unknown as Record<string, string>)[n.kind]!.replace('{title}', n.title)
-    await enqueueMail(db, 'notification', u.email, { headline, link: `${appUrl()}${n.path}` })
+    await enqueueMail(db, 'notification', u.email, { headline: notificationHeadline(n.kind, n.title), link: `${appUrl()}${n.path}` })
   }
   return true
 }

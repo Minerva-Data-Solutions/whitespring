@@ -41,6 +41,7 @@ import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } 
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
+import { publicPushConfig } from '../server/services/push/vapid'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
@@ -390,6 +391,7 @@ beforeAll(async () => {
   r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
   r('listNotifications', await listNotifications(admin, {}))
   r('markNotificationsRead', await markRead(admin, { all: true }))
+  r('pushConfig', publicPushConfig())
   r('getNotificationPreferences', await getNotificationPreferences(admin))
   r('setNotificationPreference', await setNotificationPreference(admin, 'due_soon', { email: false }))
 
