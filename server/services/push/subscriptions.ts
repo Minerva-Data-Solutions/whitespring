@@ -50,7 +50,8 @@ export async function listDevices(actor: Actor) {
  * `refresh` is what the app sends by itself when it opens (and the worker when the browser renews the subscription).
  * The stored device is the person's consent, so a refresh never creates one: it updates the device that has this
  * endpoint, or the device of this session (a renewed endpoint), and otherwise answers `push_device_unknown` — a device
- * removed from another browser, or one that went with its session, only comes back when the person turns push on.
+ * removed from another browser, or one whose session has ended (signed out, revoked or expired), only comes back when
+ * the person turns push on.
  */
 export async function registerDevice(actor: Actor, input: DeviceInput, userAgent?: string) {
   requireInternal(actor)
@@ -61,18 +62,29 @@ export async function registerDevice(actor: Actor, input: DeviceInput, userAgent
   if (!validSubscriptionKeys(input.keys)) fail(400, 'invalid_subscription_keys')
   const sessionId = actor.sessionId!
   const label = input.label?.trim() || deviceLabel(userAgent)
-  return getDb().transaction(async (tx) => {
+  const device = await getDb().transaction(async (tx) => {
+    const now = new Date()
     // The session must be alive in this same transaction: a device never outlives the session it belongs to.
-    const [s] = await tx.select({ id: session.id }).from(session).where(and(eq(session.id, sessionId), eq(session.userId, actor.userId), gt(session.expiresAt, new Date()))).for('update')
+    const [s] = await tx.select({ id: session.id }).from(session).where(and(eq(session.id, sessionId), eq(session.userId, actor.userId), gt(session.expiresAt, now))).for('update')
     if (!s) fail(401, 'unauthenticated')
     const [existing] = await tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, input.endpoint)).for('update')
-    const values = { sessionId, p256dh: input.keys.p256dh, auth: input.keys.auth, label, lastError: null, updatedAt: new Date() }
+    const values = { sessionId, p256dh: input.keys.p256dh, auth: input.keys.auth, label, lastError: null, updatedAt: now }
     if (input.refresh && existing?.userId !== actor.userId) {
       // Someone else's endpoint is never taken by a refresh; a new endpoint is only accepted for this session's device.
       const [mine] = existing ? [] : await tx.select().from(pushSubscriptions).where(and(eq(pushSubscriptions.sessionId, sessionId), eq(pushSubscriptions.userId, actor.userId))).for('update')
-      if (!mine) fail(409, 'push_device_unknown')
-      const [row] = await tx.update(pushSubscriptions).set({ ...values, endpoint: input.endpoint, label: input.label?.trim() || mine!.label || label }).where(eq(pushSubscriptions.id, mine!.id)).returning()
+      if (!mine) return null
+      const [row] = await tx.update(pushSubscriptions).set({ ...values, endpoint: input.endpoint, label: input.label?.trim() || mine.label || label }).where(eq(pushSubscriptions.id, mine.id)).returning()
       return view(row!, actor)
+    }
+    if (input.refresh && existing && existing.sessionId !== sessionId) {
+      // The device belongs to another session of this person. While that session lives the consent stands and the
+      // device follows the person here (same browser, signed in again); once it has ended the device ended with it,
+      // even if nothing has removed its row yet: it goes now, and only the person's click brings push back.
+      const [alive] = await tx.select({ id: session.id }).from(session).where(and(eq(session.id, existing.sessionId), gt(session.expiresAt, now)))
+      if (!alive) {
+        await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.id, existing.id))
+        return null
+      }
     }
     if (existing?.userId === actor.userId) {
       await tx.delete(pushSubscriptions).where(and(eq(pushSubscriptions.sessionId, sessionId), ne(pushSubscriptions.id, existing.id)))
@@ -88,6 +100,8 @@ export async function registerDevice(actor: Actor, input: DeviceInput, userAgent
     await audit(tx, actor, 'push_device.register', 'push_subscription', row!.id, { label })
     return view(row!, actor)
   })
+  // Outside the transaction, so removing a stale device above is kept.
+  return device ?? fail(409, 'push_device_unknown')
 }
 
 async function own(db: DbOrTx, actor: Actor, id: string) {

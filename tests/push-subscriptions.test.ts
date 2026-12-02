@@ -142,6 +142,21 @@ describe('OR-6 registering a device', () => {
     expect(await registerDevice(later, sub, IPHONE)).toMatchObject({ current: true })
   })
 
+  it('a refresh does not revive a device whose session has ended, even while its row is still there', async () => {
+    const user = await makeUser('member', 'Ana')
+    const old = await signedIn(user)
+    const sub = subscription()
+    await registerDevice(old, sub, IPHONE)
+    // The session expired; nothing has cleaned its row or the device's yet.
+    await getDb().update(session).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(session.id, old.sessionId!))
+    const again = await signedIn(user)
+    await expectFail(registerDevice(again, { ...subscription(sub.endpoint), refresh: true }, IPHONE), 409, 'push_device_unknown')
+    expect(await rows()).toEqual([]) // the stale device is gone, not moved to the new session
+    expect(await listDevices(again)).toEqual([])
+    // Turning push on is the person's click, as after any ended session.
+    expect(await registerDevice(again, sub, IPHONE)).toMatchObject({ current: true })
+  })
+
   it('a refresh never takes over another person\'s device', async () => {
     const ana = await signedIn(await makeUser('member', 'Ana'))
     const bru = await signedIn(await makeUser('member', 'Bru'))

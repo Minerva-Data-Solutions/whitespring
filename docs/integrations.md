@@ -66,8 +66,8 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
   demana a la finestra oberta que navegui dins l'app, o n'obre una; només adreces de la mateixa instal·lació.
 - **Subscripció al dia:** cada cop que l'app s'obre amb una persona de l'equip, el dispositiu torna a enviar la seva
   subscripció com a refresc (`refresh: true`, idempotent): el servidor només actualitza un dispositiu que encara
-  coneix i no en crea cap; si no el coneix (`409 push_device_unknown`), el navegador treu la subscripció i ho diu un
-  cop. El service worker fa el mateix quan el navegador renova la subscripció (`pushsubscriptionchange`). La d'una
+  coneix i no en crea cap; si no el coneix, o el dispositiu era d'una sessió que ja ha acabat (`409
+  push_device_unknown`), el navegador treu la subscripció i ho diu un cop. El service worker fa el mateix quan el navegador renova la subscripció (`pushsubscriptionchange`). La d'una
   altra persona en un navegador compartit, o la que troba un usuari de client, es treu.
 - **Claus:** `whitespring-vapid` (o `bun run vapid`) imprimeix un parell. Canviar-lo després invalida totes les
   subscripcions: cada dispositiu es torna a subscriure sol amb la clau nova el pròxim cop que la persona hi obre

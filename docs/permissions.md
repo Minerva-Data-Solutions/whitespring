@@ -232,7 +232,8 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
   l'app envia sola en obrir-se (`refresh: true`) només actualitza un dispositiu que el servidor encara coneix —el
   d'aquest `endpoint`, o el d'aquesta sessió si el navegador ha renovat la subscripció— i mai pren el d'una altra
   persona; altrament respon `409 push_device_unknown` i no crea res. Un dispositiu tret des d'un altre navegador no
-  torna sol.
+  torna sol. Un refresc només mou un dispositiu a la sessió nova mentre la sessió on es va activar encara és viva; si
+  ja ha acabat, el dispositiu s'esborra en aquell moment, encara que ningú n'hagués netejat la fila.
 - **Cicle de vida:** el dispositiu viu mentre viu la sessió que el va registrar. Tancar-la, revocar-la, restablir la
   contrasenya o desactivar el compte l'esborren (cascada), i l'enviament ignora les sessions caducades.
 - **Navegador compartit:** una subscripció és del navegador, no de la persona. Si hi entra algú altre, l'app treu
