@@ -786,3 +786,32 @@ Per ordre de risc:
 - **Errors al seu lloc:** impostos, comptes i catàleg de l'editor, i la llista de cobraments, distingeixen càrrega,
   buit i error amb «Torna-ho a provar», sense perdre el que ja se sabia. Els errors de desar (client, compte,
   descompte) i de cobrar (import, data, compte) surten al costat del camp, amb el focus a sobre.
+
+### Revisió de UI/UX (ronda 1, llistes, selector de client, configuració i textos)
+
+- **Llistes primer** (Factures, Pressupostos): «Nova factura» / «Nou pressupost» a la capçalera de la llista despleguen
+  el formulari de creació (`NewDocumentForm`: el focus va al client; Esc o «Cancel·la» el tanquen i el tornen al botó).
+  La cerca sempre és visible; la resta de filtres van a «Filtres» (`DocumentListFilters`, divulgació amb el nombre
+  d'actius i «Neteja els filtres»), amb les dates agrupades a «Data del document» (des de – fins a). Sense resultats,
+  «Neteja els filtres» ho treu tot. Es manté el cursor de «Carrega'n més».
+- **Files amb graella estable** (`.doc-row`, consulta de contenidor): a partir de 52rem de llista, quatre columnes amb
+  capçalera (document, estats, dates, import a la dreta); més estreta, document, estats i dates a l'esquerra i l'import
+  sempre a dalt a la dreta.
+- **Selector de client únic** (`ClientPicker`): un combobox ARIA 1.2 (com `QuickBlock` i la paleta), 36 px, cercat al
+  servidor amb espera de 200 ms; escriure destaca la primera coincidència, fletxes, Retorn tria, Esc tanca i torna al
+  client triat, sortir del camp no tria res i, mentre arriba la resposta, només queda el que encara coincideix. Estats
+  de càrrega, «Cap client trobat» i error amb «Torna-ho a provar»; anunci per a lectors de pantalla; al filtre, «Tots
+  els clients» i botó per treure'l. El mateix component a la creació, al filtre i a l'editor (error associat al camp).
+- **Context del client:** la targeta del client enllaça a «Tots els pressupostos del client» i «Totes les factures del
+  client»: `/accounting?tab=…&clientId=…` obre la pestanya amb la llista filtrada (la resta de filtres nets) i després
+  treu els paràmetres de l'adreça.
+- **Configuració:** índex de seccions a dalt (enllaços dins la pàgina) i els formularis d'alta (compte bancari, impost,
+  motiu de no tributació) darrere d'«Afegeix…» (editar també l'obre; Esc o «Cancel·la» el tanquen i tornen el focus). Al
+  catàleg, «Nou article» igual, i la moneda mostra la de la instal·lació (p. ex. «EUR») amb l'ajuda, sense placeholder
+  tallat.
+- **Estats al seu lloc:** les llistes, el catàleg i el selector distingeixen càrrega, buit i error; el document de la
+  proposta (`PlannedDocument`) també, i si copiar l'enllaç falla ho diu i el deixa seleccionat per copiar-lo a mà.
+- **Textos:** sense «ho calcula el servidor»: «Impost proposat segons el país del client», «Pendent de cobrar: total
+  ajustat (descomptades les rectificatives) menys cobraments», «Registra l'acceptació comunicada pel client», «Crea
+  l'esborrany de factura» (tancament del mes), «Crea una revisió» (abans «Revisa»), i retocs de to a la resta de
+  claus `accounting.*`.

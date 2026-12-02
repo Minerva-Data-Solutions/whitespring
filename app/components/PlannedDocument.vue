@@ -11,10 +11,12 @@ const { day } = useFormat()
 const tz = useTz()
 /** Instant → local clock time «14:35» in the installation's time zone. */
 const clock = (iso: string) => hhmm(toZoned(iso, tz.value).minutes)
-const { data: docs, refresh } = await useFetch<PlannedFile[]>(() => `/api/v1/planned-projects/${props.plannedId}/files`, { default: () => [] })
+const { data: docs, refresh, error, status } = await useFetch<PlannedFile[]>(() => `/api/v1/planned-projects/${props.plannedId}/files`, { default: () => [] })
 const kb = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 const link = ref<{ url: string, expiresAt: string } | null>(null)
+const linkInput = ref<HTMLInputElement>()
+const copyFailed = ref(false)
 const busy = ref(false)
 async function createLink() {
   busy.value = true
@@ -22,9 +24,15 @@ async function createLink() {
   catch (e) { toasts.error(e) }
   finally { busy.value = false }
 }
+/** Copy the link; if the browser refuses, say so and select it so it can be copied by hand. */
 async function copy(text: string) {
+  copyFailed.value = false
   try { await navigator.clipboard.writeText(text); toasts.success(t('planned.document.copied')) }
-  catch (e) { console.error('[planned-document] clipboard failed', e) }
+  catch {
+    copyFailed.value = true
+    linkInput.value?.focus()
+    linkInput.value?.select()
+  }
 }
 const headingId = computed(() => `h-pdoc-${props.plannedId}`)
 </script>
@@ -36,7 +44,9 @@ const headingId = computed(() => `h-pdoc-${props.plannedId}`)
       <button v-if="link" type="button" class="btn btn-ghost btn-xs" @click="refresh()">{{ t('planned.document.refresh') }}</button>
       <button v-if="canLink" type="button" class="btn btn-xs gap-1" :disabled="busy" :aria-label="`${t('planned.document.createLink')}: ${name}`" @click="createLink"><AppIcon name="upload" :size="14" />{{ t('planned.document.createLink') }}</button>
     </div>
-    <p v-if="!docs.length" class="text-meta muted">{{ t('planned.document.empty') }}</p>
+    <LoadError v-if="error" compact :text="t('planned.document.loadFailed')" @retry="refresh()" />
+    <p v-else-if="!docs.length && status === 'pending'" class="text-meta muted" role="status">{{ t('planned.document.loading') }}</p>
+    <p v-else-if="!docs.length" class="text-meta muted">{{ t('planned.document.empty') }}</p>
     <ul v-else class="flex flex-col gap-1 text-sm">
       <li v-for="d in docs" :key="d.id" class="flex flex-wrap items-baseline gap-x-2">
         <a :href="`/api/v1/files/${d.id}`" class="link font-medium" :aria-label="t('planned.document.download', { name: d.name })">{{ d.name }}</a>
@@ -46,9 +56,10 @@ const headingId = computed(() => `h-pdoc-${props.plannedId}`)
     <div v-if="link" class="flex flex-col gap-2" role="status">
       <p class="text-meta">{{ t('planned.document.linkHelp', { time: clock(link.expiresAt) }) }}</p>
       <div class="flex flex-wrap gap-2">
-        <input :value="link.url" readonly class="input input-sm flex-1 min-w-0 font-mono text-base-content" :aria-label="t('planned.document.linkLabel')" @focus="($event.target as HTMLInputElement).select()">
+        <input ref="linkInput" :value="link.url" readonly class="input input-sm flex-1 min-w-0 font-mono text-base-content" :aria-label="t('planned.document.linkLabel')" :aria-describedby="copyFailed ? `${headingId}-copy` : undefined" @focus="($event.target as HTMLInputElement).select()">
         <button type="button" class="btn btn-sm" @click="copy(link.url)">{{ t('planned.document.copy') }}</button>
       </div>
+      <p v-if="copyFailed" :id="`${headingId}-copy`" class="text-meta font-semibold" role="alert">{{ t('planned.document.copyFailed') }}</p>
     </div>
   </section>
 </template>

@@ -229,6 +229,22 @@ const VIEWS: View[] = [
   // payment and its dialogs (payment, «Rectifica», «Envia»), a sent quote with a billing plan (editing it, accepting it)
   // and the client's «Pressupostos i factures».
   ...['Factures', 'Pressupostos', 'Catàleg', 'Configuració'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
+  // The lists' «Nova factura» form with the client combobox open, «Filtres» open with its client combobox, and the
+  // forms that open on demand in the catalogue and the settings.
+  { name: 'accounting-new-invoice', role: 'admin', path: '/accounting', tab: 'Factures', open: 'Nova factura', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Client' }).pressSequentially('Client')
+    await page.getByRole('option', { name: 'Client Exemple' }).waitFor()
+  } },
+  { name: 'accounting-quote-filters', role: 'admin', path: '/accounting', tab: 'Pressupostos', act: async (page) => {
+    await page.getByRole('button', { name: /^Filtres/ }).click()
+    await page.getByRole('combobox', { name: 'Client' }).click()
+    await page.getByRole('option', { name: 'Tots els clients' }).waitFor()
+  } },
+  { name: 'accounting-catalog-form', role: 'admin', path: '/accounting', tab: 'Catàleg', open: 'Nou article' },
+  { name: 'accounting-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+    for (const name of ['Afegeix un compte', 'Afegeix un impost', 'Afegeix un motiu']) await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('textbox', { name: 'Text legal' }).waitFor()
+  } },
   { name: 'invoice-draft', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}` },
   { name: 'invoice-issue-confirm', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'Emet', act: async (page) => { await page.getByRole('dialog', { name: /^Vols emetre-la amb el número / }).waitFor() } },
   { name: 'invoice-issued', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}` },
@@ -244,7 +260,7 @@ const VIEWS: View[] = [
   { name: 'quote-draft', role: 'admin', path: `/accounting/quotes/${state.plannedQuoteId}`, act: async (page) => { await page.getByRole('region', { name: 'Línies proposades' }).waitFor() } },
   { name: 'month-close-invoice', role: 'admin', path: '/finance?tab=close', act: async (page) => {
     await page.getByRole('button', { name: 'Revisa: Client Exemple · Exemple Serveis · EUR' }).click()
-    await page.getByRole('button', { name: 'Crea la factura' }).waitFor()
+    await page.getByRole('button', { name: 'Crea l\'esborrany de factura' }).waitFor()
   } },
   { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
 ]

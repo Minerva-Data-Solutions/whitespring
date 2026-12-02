@@ -172,7 +172,7 @@ dels projectes). El permís d'imports no hi dona accés.
   factura externa si es vol; es pot desfer i reobrir (amb motiu). S'exporta en CSV (per concepte i per sessió), sense
   impostos ni número de factura. Avisos el primer dia laborable del mes. Spec:
   [month-close](../product/specs/month-close.md).
-  - **Des de la v0.24.0**, qui té la marca de comptabilitat hi veu «Crea la factura»: un esborrany de factura amb una
+  - **Des de la v0.24.0**, qui té la marca de comptabilitat hi veu «Crea l'esborrany de factura»: un esborrany de factura amb una
     línia per línia congelada (vegeu Comptabilitat). Emetre-la marca el tancament «enviat» amb el número; mentre la
     factura emesa és viva, el tancament no es pot reobrir ni desfer «enviat».
 - **Bosses d'hores (v0.18.0):** un tipus de contracte del projecte amb hores incloses cada mes per una quota, amb
@@ -189,17 +189,23 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
   «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Catàleg i
-  Configuració. Al client, la targeta «Pressupostos i factures»; a cada projecte plantejat, «Crea un pressupost». Res
-  surt al portal.
+  Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
+  i pressupostos posen els documents primer: «Nova factura» / «Nou pressupost» despleguen el formulari de creació; la
+  cerca sempre és visible i la resta de filtres (client, societat, estat, cobrament, «Data del document» des de – fins
+  a) són a «Filtres», que diu quants n'hi ha d'actius; cada fila té el document, els estats, les dates i l'import sempre
+  al mateix lloc. El client es tria amb un sol camp cercable (el servidor cerca per nom, raó social i NRT). Al client,
+  la targeta «Pressupostos i factures», amb «Tots els pressupostos del client» i «Totes les factures del client»; a cada
+  projecte plantejat, «Crea un pressupost». Res surt al portal.
 - **Configuració** (admin amb la marca; el comptable la veu en lectura), tot per societat emissora i sense cap valor
   sembrat: dades fiscals (raó social, NRT, domicili, línia registral), plantilla del PDF (logotip PNG o JPEG, color
   d'accent, peu, notes per defecte, dies de venciment), comptes bancaris (IBAN comprovat, un per defecte), impostos
   (percentatge exacte amb vigència; 0 % és un tipus real), motius de «sense impost» amb el text legal, i les sèries de
   numeració (factura, rectificativa, pressupost) amb patró (`F-{YYYY}-{N:4}`), proper número i reinici anual opcional.
-  Un cop una sèrie ha emès, el proper número només puja, amb motiu i auditat. Al client: domicili, país, NRT, empresa o
+  Un cop una sèrie ha emès, el proper número només puja, amb motiu i auditat. Un índex a dalt porta a cada secció i els
+  formularis d'alta (compte, impost, motiu) s'obren amb «Afegeix…». Al client: domicili, país, NRT, empresa o
   particular, correu de facturació i dies de venciment propis.
 - **Catàleg:** articles comuns a la instal·lació (nom, descripció, unitat —hora, dia, mes, unitat— i preu opcional:
-  sense preu no és 0). S'arxiven.
+  sense preu no és 0) i moneda (per defecte, la de la instal·lació, que el formulari ja mostra). S'arxiven.
 - **Línies i totals:** article del catàleg o text lliure, quantitat (3 decimals), unitat, preu, descompte de línia i un
   impost (o «sense impost» amb motiu), més un descompte global (percentatge o import) repartit entre les línies. Tot ho
   calcula el servidor en cèntims exactes, també mentre s'escriu; l'impost es calcula per tipus sobre la suma de bases.
@@ -229,7 +235,7 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   es revoca. Es mostra un sol cop; la llista en diu l'estat, els usos i el darrer ús.
 - **Pressupostos:** des del client o del plantejat, amb les mateixes línies, descomptes i impostos. Esborrany →
   enviat (número de la sèrie en el primer enviament i PDF desat) → acceptat o rebutjat; «caducat» si passa la data de
-  validesa. Editar-ne un d'enviat és «Revisa»: la versió enviada es conserva de només lectura i el pressupost torna a
+  validesa. Editar-ne un d'enviat és «Crea una revisió»: la versió enviada es conserva de només lectura i el pressupost torna a
   esborrany amb el mateix número (`P-2026-0001 · v2`). «Marca com a acceptat» pot guanyar alhora el projecte plantejat,
   amb el net com a import acordat (tot o res; cal el permís d'imports).
 - **Pla de facturació:** fites amb nom, percentatge o import (han de sumar el total) i data prevista. Un pressupost

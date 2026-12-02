@@ -9,6 +9,21 @@ if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusM
 const tabs = ['invoices', 'quotes', 'catalog', 'config'] as const
 const tab = usePersistedRef<typeof tabs[number]>('accounting.tab', 'invoices')
 if (!tabs.includes(tab.value)) tab.value = 'invoices'
+// `?tab=` opens that tab and `?clientId=` filters its list (the client page's links). Both apply now (server render)
+// and again once the stored choices come back; then they leave the address, so a reload keeps what the person chose.
+const route = useRoute()
+const askedTab = tabs.find(k => k === route.query.tab)
+const applyTab = () => { if (askedTab) tab.value = askedTab }
+applyTab()
+onMounted(() => {
+  applyTab()
+  if (route.query.tab !== undefined || route.query.clientId !== undefined) {
+    const query = { ...route.query }
+    delete query.tab
+    delete query.clientId
+    void navigateTo({ query }, { replace: true })
+  }
+})
 </script>
 
 <template>

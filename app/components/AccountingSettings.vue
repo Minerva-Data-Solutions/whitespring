@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Accounting → Configuració (accounting-invoicing OR-1, OR-2): the issuing company's fiscal data and document template,
-// its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting flag reads it; only an admin changes it (the API decides).
+// its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting
+// flag reads it; only an admin changes it (the API decides). An index at the top links to each section; the forms that
+// add something (an account, a tax, a reason) open on demand.
 interface Entity {
   id: string, name: string, taxId: string | null, country: string | null, currency: string, active: boolean,
   legalName: string | null, addressLine1: string | null, addressLine2: string | null, postalCode: string | null, city: string | null,
@@ -77,6 +79,19 @@ async function uploadLogo() {
 // ---- bank accounts
 const { data: accounts, refresh: refreshAccounts, error: accountsError } = await useFetch<BankAccount[]>(() => `/api/v1/legal-entities/${picked.value}/bank-accounts`, { default: () => [], immediate: !!picked.value, watch: [picked] })
 const account = reactive({ name: '', holder: '', bankName: '', iban: '', bic: '', isDefault: false })
+const accountOpen = ref(false)
+const accountButton = ref<HTMLButtonElement>()
+const accountForm = ref<HTMLFormElement>()
+function toggleAccount() {
+  if (accountOpen.value) return closeAccount()
+  accountOpen.value = true
+  void nextTick(() => accountForm.value?.querySelector('input')?.focus())
+}
+function closeAccount() {
+  Object.assign(account, { name: '', holder: '', bankName: '', iban: '', bic: '', isDefault: false })
+  accountOpen.value = false
+  void nextTick(() => accountButton.value?.focus())
+}
 async function addAccount() {
   if (!entity.value) return
   try {
@@ -85,8 +100,8 @@ async function addAccount() {
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: { name: account.name, holder: nul(account.holder), bankName: nul(account.bankName), iban: account.iban, bic: nul(account.bic), isDefault: account.isDefault || !accounts.value.some(a => a.active) },
     })
-    Object.assign(account, { name: '', holder: '', bankName: '', iban: '', bic: '', isDefault: false })
     toasts.success(t('common.saved'))
+    closeAccount()
     await refreshAccounts()
   }
   catch (e) { toasts.error(e) }
@@ -98,6 +113,11 @@ async function patchAccount(a: BankAccount, patch: { isDefault?: boolean, active
   }
   catch (e) { toasts.error(e); await refreshAccounts() }
 }
+watch(picked, () => { accountOpen.value = false })
+const sections = [
+  { id: 'cfg-fiscal', label: 'accounting.fiscalTitle' }, { id: 'cfg-logo', label: 'accounting.logoTitle' }, { id: 'cfg-banks', label: 'accounting.banksTitle' },
+  { id: 'cfg-taxes', label: 'accounting.taxRatesTitle' }, { id: 'cfg-exemptions', label: 'accounting.exemptionsTitle' }, { id: 'cfg-series', label: 'accounting.seriesTitle' },
+] as const
 /** IBAN in groups of four, as people read it. */
 const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
 </script>
@@ -117,8 +137,13 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
         </select>
       </label>
       <p v-if="!canEdit" class="text-sm muted">{{ t('accounting.readOnly') }}</p>
+      <nav :aria-label="t('accounting.sections')" class="card bg-base-100 px-4 py-3 sm:px-6">
+        <ul class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <li v-for="sct in sections" :key="sct.id"><a :href="`#${sct.id}`" class="link link-hover font-medium inline-flex items-center min-h-8">{{ t(sct.label) }}</a></li>
+        </ul>
+      </nav>
 
-      <form class="card bg-base-100" aria-labelledby="h-fiscal" v-submit="saveFiscal">
+      <form id="cfg-fiscal" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-fiscal" v-submit="saveFiscal">
         <fieldset class="card-body gap-4" :disabled="!canEdit">
           <div><h2 id="h-fiscal" class="section-title">{{ t('accounting.fiscalTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.fiscalHelp') }}</p></div>
           <div class="grid sm:grid-cols-2 gap-3">
@@ -149,7 +174,7 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
         </fieldset>
       </form>
 
-      <section class="card bg-base-100" aria-labelledby="h-logo">
+      <section id="cfg-logo" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-logo">
         <div class="card-body gap-3">
           <div><h2 id="h-logo" class="section-title">{{ t('accounting.logoTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.logoHelp') }}</p></div>
           <img v-if="entity.logoFileId" :src="`/api/v1/legal-entities/${entity.id}/logo?v=${entity.logoFileId}`" :alt="t('accounting.logoAlt', { name: entity.name })" class="max-h-20 max-w-60 object-contain self-start rounded-field border border-base-300 bg-white p-2">
@@ -163,9 +188,12 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
         </div>
       </section>
 
-      <section class="card bg-base-100" aria-labelledby="h-banks">
+      <section id="cfg-banks" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-banks">
         <div class="card-body gap-3">
-          <div><h2 id="h-banks" class="section-title">{{ t('accounting.banksTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.banksHelp') }}</p></div>
+          <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
+            <div class="flex-1 min-w-48"><h2 id="h-banks" class="section-title">{{ t('accounting.banksTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.banksHelp') }}</p></div>
+            <button v-if="canEdit" ref="accountButton" type="button" class="btn btn-sm gap-2" :aria-expanded="accountOpen" aria-controls="new-bank" @click="toggleAccount"><AppIcon name="plus" :size="16" />{{ t('accounting.addBank') }}</button>
+          </div>
           <LoadError v-if="accountsError" compact @retry="refreshAccounts()" />
           <p v-else-if="!accounts.length" class="text-sm muted">{{ t('accounting.noBanks') }}</p>
           <ul v-else class="rows">
@@ -184,7 +212,7 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
               </div>
             </li>
           </ul>
-          <form v-if="canEdit" class="grid sm:grid-cols-2 gap-3 mt-2 pt-4 border-t border-[var(--line)]" aria-labelledby="h-new-bank" v-submit="addAccount">
+          <form v-if="canEdit && accountOpen" id="new-bank" ref="accountForm" class="grid sm:grid-cols-2 gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-new-bank" v-submit="addAccount" @keydown.esc="closeAccount">
             <h3 id="h-new-bank" class="font-semibold sm:col-span-2">{{ t('accounting.newBank') }}</h3>
             <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="account.name" required maxlength="100" class="input input-sm w-full"></label>
             <label class="form-control"><span class="label">{{ t('accounting.iban') }}</span><input v-model="account.iban" required class="input input-sm w-full font-mono uppercase" autocomplete="off"></label>
@@ -192,7 +220,10 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
             <label class="form-control"><span class="label">{{ t('accounting.holder') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.holder" class="input input-sm w-full"></label>
             <label class="form-control"><span class="label">{{ t('accounting.bankName') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.bankName" class="input input-sm w-full"></label>
             <label class="flex items-center gap-2 cursor-pointer text-sm self-end min-h-8"><input v-model="account.isDefault" type="checkbox" class="checkbox checkbox-sm">{{ t('accounting.makeDefault') }}</label>
-            <div class="sm:col-span-2"><button class="btn btn-sm">{{ t('common.add') }}</button></div>
+            <div class="sm:col-span-2 flex gap-2">
+              <button class="btn btn-primary btn-sm">{{ t('common.add') }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="closeAccount">{{ t('common.cancel') }}</button>
+            </div>
           </form>
         </div>
       </section>

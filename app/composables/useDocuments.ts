@@ -6,9 +6,25 @@ type DocumentKind = 'invoices' | 'quotes'
 /**
  * A document list and its pickers: the first page follows `filters`; «Carrega'n més» appends the next one (`?cursor=`,
  * `nextCursor`). `create` makes a draft for `draft.clientId` (and the company, when there are several) and opens it.
+ * `?clientId=` (the client page's links) shows that client's documents with the other filters cleared; the page
+ * (`/accounting`) then takes it out of the address. `activeFilters` counts what is on besides the search (the two
+ * dates count as one); `clearFilters(true)` clears the search too.
  */
 export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record<string, string>>) {
   const toasts = useToasts()
+  const { t } = useI18n()
+  const route = useRoute()
+  const asked = typeof route.query.clientId === 'string' ? route.query.clientId : ''
+  const cleared = (keepSearch: boolean) => Object.fromEntries(Object.keys(filters.value).map(k => [k, keepSearch && k === 'q' ? filters.value.q ?? '' : '']))
+  const applyAsked = () => { if (asked) filters.value = { ...cleared(false), clientId: asked } }
+  applyAsked()
+  // After the stored filters come back (usePersistedRef restores them once mounted, and registered its hook first).
+  onMounted(applyAsked)
+  const activeFilters = computed(() => {
+    const f = filters.value
+    return Object.keys(f).filter(k => !['q', 'from', 'to'].includes(k) && f[k]).length + (f.from || f.to ? 1 : 0)
+  })
+  function clearFilters(all = false) { filters.value = cleared(!all) }
   const url = `/api/v1/${kind}`
   // Nothing is awaited until the end: the watcher below must belong to the calling component.
   const entitiesReq = useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] })
@@ -36,8 +52,14 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   }
 
   const draft = reactive({ clientId: '', legalEntityId: '' })
+  const clientError = ref('')
+  watch(() => draft.clientId, () => { clientError.value = '' })
   const creating = ref(false)
   async function create() {
+    if (!draft.clientId) {
+      clientError.value = t('accounting.clientPicker.required')
+      return
+    }
     creating.value = true
     try {
       const doc = await $fetch<{ id: string }>(url as string, {
@@ -51,7 +73,7 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   }
 
   await Promise.all([entitiesReq, pageReq])
-  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create }
+  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters }
 }
 
 /**

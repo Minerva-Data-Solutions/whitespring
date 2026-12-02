@@ -215,7 +215,7 @@ watch(() => props.saveError, (e) => {
   const f = e && FIELD_OF[e.code]
   if (!f) return
   if (f !== 'client') otherOpen.value = true
-  void nextTick(() => document.querySelector<HTMLElement>(f === 'client' ? '#doc-client select' : `#doc-${f}`)?.focus())
+  void nextTick(() => document.querySelector<HTMLElement>(f === 'client' ? '#doc-client [role="combobox"]' : `#doc-${f}`)?.focus())
 })
 /** The browser checks the fields before saving: one inside the closed «Altres dades» is shown first. */
 function reveal(e: Event) {
@@ -267,8 +267,7 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
               <p class="text-sm font-semibold min-h-9 flex items-center">{{ doc.client.name }}</p>
             </div>
             <div v-else class="sm:col-span-3">
-              <ClientPicker id="doc-client" v-model="form.clientId" required :label="t('common.client')" :current="doc.client" select-class="w-full" />
-              <p v-if="errorField === 'client'" role="alert" class="text-meta text-error font-semibold mt-1">{{ saveError!.message }}</p>
+              <ClientPicker id="doc-client" v-model="form.clientId" required :label="t('common.client')" :current="doc.client" field-class="w-full" :error="errorField === 'client' ? saveError!.message : undefined" />
             </div>
             <div v-if="fixedCurrency" class="form-control">
               <p class="label">{{ t('accounting.document.currency') }}</p>

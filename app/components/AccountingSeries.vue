@@ -54,7 +54,7 @@ async function save(s: Series) {
 </script>
 
 <template>
-  <section class="card bg-base-100" aria-labelledby="h-series">
+  <section id="cfg-series" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-series">
     <div class="card-body gap-3">
       <div><h2 id="h-series" class="section-title">{{ t('accounting.seriesTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.seriesHelp') }}</p></div>
       <LoadError v-if="error" compact @retry="refresh()" />
