@@ -30,9 +30,8 @@ function close() {
   formOpen.value = false
   void nextTick(() => addButton.value?.focus())
 }
-const plain = (v: string) => (v.includes('.') ? v.replace(/\.?0+$/, '') : v)
 function edit(w: Withholding) {
-  Object.assign(form, { editing: w, name: w.name, kind: w.kind, percent: plain(w.percent) })
+  Object.assign(form, { editing: w, name: w.name, kind: w.kind, percent: plainDecimal(w.percent) })
   openForm()
 }
 async function save() {

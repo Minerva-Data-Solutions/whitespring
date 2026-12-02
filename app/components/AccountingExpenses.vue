@@ -10,7 +10,7 @@
 // quarter those dates end in (or today's); with several companies and none filtered it asks to pick one. «Per
 // categoria» (ExpenseCategorySummary) shows the server's summary for the same company and dates.
 // Each row names its project (OR-10; «(d'una àrea privada)» when the person cannot see it) and «Projecte» filters by one
-// (ProjectPicker, the same search as the form).
+// (SearchPicker over projects, the same search as the form).
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
 
 interface Named { id: string, name: string }
@@ -123,14 +123,14 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
       </div>
 
       <DocumentListFilters id="expense-filters" v-model:q="filters.q" v-model:open="filtersOpen" :count="activeFilters" :placeholder="t('accounting.expenses.searchPlaceholder')" @clear="clearFilters()">
-        <SupplierPicker v-model="filters.supplierId" :label="t('accounting.expenses.supplier')" :any-label="t('accounting.expenses.anySupplier')" :current="filteredSupplier" field-class="w-full sm:w-60" />
+        <SearchPicker source="suppliers" v-model="filters.supplierId" :label="t('accounting.expenses.supplier')" :any-label="t('accounting.expenses.anySupplier')" :current="filteredSupplier" field-class="w-full sm:w-60" />
         <label class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.expenses.category') }}</span>
           <select v-model="filters.categoryId" class="select select-sm w-full">
             <option value="">{{ t('accounting.expenses.anyCategory') }}</option>
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </label>
-        <ProjectPicker v-model="projectFilter" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.anyProject')" :current="filteredProject" field-class="w-full sm:w-60" />
+        <SearchPicker source="projects" v-model="projectFilter" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.anyProject')" :current="filteredProject" field-class="w-full sm:w-60" />
         <label class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.expenses.payment.filter') }}</span>
           <select v-model="filters.payment" class="select select-sm w-full">
             <option value="">{{ t('accounting.expenses.payment.any') }}</option>

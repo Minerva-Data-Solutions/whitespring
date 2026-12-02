@@ -29,7 +29,7 @@ export const ExpenseFilesQuery = z.object({
 export const defaultOrigin = (mimeType: string): FileOrigin => (mimeType.startsWith('image/') ? 'photo' : 'electronic_original')
 
 /** The expense row (`lock`: held `FOR UPDATE`): 404 if missing, 409 expense_archived if archived. */
-async function openExpense(db: DbOrTx, expenseId: string, lock = false) {
+export async function openExpense(db: DbOrTx, expenseId: string, lock = false) {
   const q = db.select({ id: expenses.id, archivedAt: expenses.archivedAt }).from(expenses).where(eq(expenses.id, expenseId))
   const [e] = lock ? await q.for('update') : await q
   if (!e) notFound()

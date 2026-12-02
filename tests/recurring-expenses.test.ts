@@ -10,7 +10,7 @@ import { getDb } from '../server/database'
 import { auditEvents, directCosts, expenses, internalMemberships, notifications, PUSH_DEFAULT_KINDS, recurringExpenses, TEAM_NOTIFICATION_KINDS } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createExpenseCategory, updateExpenseCategory } from '../server/services/accounting/expense-categories'
-import { runExpenseOverdueNotices } from '../server/services/accounting/expense-notices'
+import { runExpenseOverdueNotices } from '../server/services/accounting/overdue-notices'
 import { confirmExpense, createExpense, getExpense, listExpenses } from '../server/services/accounting/expenses'
 import {
   advanceDate, createRecurringExpense, getRecurringExpense, listRecurringExpenses, runRecurringExpenses, updateRecurringExpense,

@@ -27,9 +27,9 @@ import { audit } from '../audit'
 import { fail, notFound, pgCode } from '../errors'
 import { onceByKey } from '../idempotency'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { csvList, dateOnly, id, money, optText } from '../../utils/schemas'
+import { csvList, dateOnly, flag, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { afterCursor, Currency, pageOf, Percent, pickEntity, today } from './documents'
+import { afterCursor, Currency, dec2, dec3, inForce, pageOf, Percent, pickEntity, today } from './documents'
 import { checkExpenseProject, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
@@ -113,7 +113,6 @@ export const UnpayExpenseQuery = z.object({ version: z.coerce.number().int().pos
 /** Derived payment state; the list filter takes the same values (`pending` = everything unpaid, overdue included). */
 export const EXPENSE_PAYMENT_STATES = ['pending', 'paid', 'overdue'] as const
 export type ExpensePaymentState = typeof EXPENSE_PAYMENT_STATES[number]
-const flag = z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true'))
 export const ExpenseListQuery = z.object({
   legalEntityId: id.optional(), supplierId: id.optional(), categoryId: id.optional(), status: csvList(EXPENSE_STATUSES),
   payment: csvList(EXPENSE_PAYMENT_STATES).meta({ description: 'Comma-separated: pending (not paid, overdue ones included) · paid · overdue (not paid and its due date before today)' }),
@@ -163,10 +162,6 @@ interface Resolved {
   lines: (ExpenseLineIn & { taxRateId: string | null })[]
   totals: ExpenseTotals
 }
-
-const dec3 = (v: string) => unscaled(scaled(v, 3), 3)
-const dec2 = (v: string) => unscaled(scaled(v, 2), 2)
-const inForce = (r: typeof taxRates.$inferSelect, day: string) => r.active && (!r.validFrom || r.validFrom <= day) && (!r.validTo || r.validTo >= day)
 
 /**
  * Resolve the draft against the company's configuration and compute it. `saved` (when editing) lets the expense keep
@@ -237,7 +232,7 @@ async function resolve(db: DbOrTx, entity: Entity, d: Draft, saved: Saved | null
   const exchangeRate = foreign && d.exchangeRate ? unscaled(scaled(d.exchangeRate, 8), 8) : null
   const sumOfBases = resolvedLines.reduce((a, l) => a + l.base, 0n)
   const withholding = withholdingTypeId
-    ? { typeId: withholdingTypeId, percent: dec3(withholdingPercent!), base: d.withholdingBase ? fromCents(toCents(d.withholdingBase)) : fromCents(sumOfBases) }
+    ? { typeId: withholdingTypeId, percent: dec3(withholdingPercent!), base: d.withholdingBase ? dec2(d.withholdingBase) : fromCents(sumOfBases) }
     : null
   let totals: ExpenseTotals
   try {
@@ -254,14 +249,16 @@ async function resolve(db: DbOrTx, entity: Entity, d: Draft, saved: Saved | null
 }
 
 const s = (c: bigint | null) => (c === null ? null : fromCents(c))
+/** The totals in the company's currency, as stored and answered (null while incomplete). */
+const companyAmounts = (t: ExpenseTotals) => ({
+  baseTotal: s(t.baseTotal), taxTotal: s(t.taxTotal), selfAssessedTax: s(t.selfAssessedTax), deductibleTax: s(t.deductibleTax),
+  nonDeductibleTax: s(t.nonDeductibleTax), withholdingAmount: s(t.withholdingAmount), total: s(t.total), payable: s(t.payable), cost: s(t.cost),
+})
 
-/** The stored columns of the computed totals (company currency; null while incomplete). */
+/** The stored columns of the computed totals. */
 function storedTotals(r: Resolved) {
-  const t = r.totals
   return {
-    exchangeRate: r.exchangeRate, documentTotal: fromCents(t.documentTotal),
-    baseTotal: s(t.baseTotal), taxTotal: s(t.taxTotal), selfAssessedTax: s(t.selfAssessedTax), deductibleTax: s(t.deductibleTax),
-    nonDeductibleTax: s(t.nonDeductibleTax), withholdingAmount: s(t.withholdingAmount), total: s(t.total), payable: s(t.payable), cost: s(t.cost),
+    exchangeRate: r.exchangeRate, documentTotal: fromCents(r.totals.documentTotal), ...companyAmounts(r.totals),
     withholdingTypeId: r.withholding?.typeId ?? null, withholdingPercent: r.withholding?.percent ?? null, withholdingBase: r.withholding?.base ?? null,
   }
 }
@@ -311,9 +308,7 @@ function totalsView(r: Pick<Resolved, 'lines' | 'withholding' | 'totals'>) {
       }
     }),
     withholding: r.withholding ? { ...r.withholding, amount: fromCents(t.withholdingDocument) } : null,
-    documentTotal: fromCents(t.documentTotal), complete: t.complete,
-    baseTotal: s(t.baseTotal), taxTotal: s(t.taxTotal), selfAssessedTax: s(t.selfAssessedTax), deductibleTax: s(t.deductibleTax),
-    nonDeductibleTax: s(t.nonDeductibleTax), withholdingAmount: s(t.withholdingAmount), total: s(t.total), payable: s(t.payable), cost: s(t.cost),
+    documentTotal: fromCents(t.documentTotal), complete: t.complete, ...companyAmounts(t),
   }
 }
 
@@ -682,7 +677,7 @@ export async function payExpense(actor: Actor, expenseId: string, input: z.outpu
       if (!b || b.legalEntityId !== cur.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
     }
     const [row] = await tx.update(expenses).set({
-      paidOn, paymentMethod: input.method, bankAccountId: input.bankAccountId ?? null, chargedAmount: input.chargedAmount ? fromCents(toCents(input.chargedAmount)) : null,
+      paidOn, paymentMethod: input.method, bankAccountId: input.bankAccountId ?? null, chargedAmount: input.chargedAmount ? dec2(input.chargedAmount) : null,
       version: cur.version + 1, updatedAt: new Date(),
     }).where(eq(expenses.id, expenseId)).returning()
     // Never amounts: the day, the method and the account.

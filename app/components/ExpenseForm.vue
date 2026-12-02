@@ -11,7 +11,7 @@
 // changed is kept, and what both changed is asked («Mantén el meu» / «Agafa el nou»); then the current version becomes
 // the base (`rebase`) and «Desa» saves with its `version`.
 //
-// «Altres dades» also holds the project (OR-5, ProjectPicker over GET /accounting/projects) and «Repercutible al client»,
+// «Altres dades» also holds the project (OR-5, SearchPicker over GET /accounting/projects) and «Repercutible al client»,
 // enabled only with a project: the server keeps the project's direct cost in step. A refusal about it (closed month,
 // another currency, not a company project) is said under the field, and «Altres dades» opens to show it.
 //
@@ -345,7 +345,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
               </select>
             </label>
             <fieldset :disabled="fiscalLocked" class="min-w-0">
-              <SupplierPicker v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :current="expense?.supplier ?? null" :placeholder="t('accounting.expenses.supplierPlaceholder')" field-class="w-full" />
+              <SearchPicker source="suppliers" v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :current="expense?.supplier ?? null" :placeholder="t('accounting.expenses.supplierPlaceholder')" field-class="w-full" />
             </fieldset>
             <label class="form-control"><span class="label">{{ t('accounting.expenses.issueDate') }}</span>
               <input v-model="form.issueDate" type="date" required :disabled="fiscalLocked" class="input input-sm w-full">
@@ -429,7 +429,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
             <input v-model="form.withholdingBase" inputmode="decimal" :pattern="AMOUNT_PATTERN" :placeholder="preview?.withholding?.base ?? ''" class="input input-sm w-full num" aria-describedby="expense-wbase-help">
             <span id="expense-wbase-help" class="text-meta muted">{{ t('accounting.expenses.withholdingBaseHelp') }}</span>
           </label>
-          <ProjectPicker
+          <SearchPicker source="projects"
             v-model="form.projectId" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.projectNone')" :current="currentProject"
             :help="t('accounting.expenses.projectHelp')" :error="projectError" field-class="w-full" @picked="projectName = $event.name"
           />

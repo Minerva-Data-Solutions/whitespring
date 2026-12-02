@@ -20,16 +20,13 @@ import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
-import { notify } from '../notifications'
-import { fromCents, toCents } from '../../../shared/utils/money'
-import { dateOnly, id, money, optText } from '../../utils/schemas'
+import { dateOnly, flag, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { Currency, Percent, today } from './documents'
+import { Currency, dec2, dec3, Percent, today } from './documents'
 import { checkExpenseProject, projectNameFor } from './expense-direct-costs'
 import { ExpenseInput, insertExpense, resolveExpenseTemplate } from './expenses'
 import { closedUntilOf } from './expenses-period'
-import { accountingPeople, morningOf } from './overdue-notices'
-import { scaled, unscaled } from './totals'
+import { morningOf, notifyAccounting, type AccountingNotice } from './overdue-notices'
 
 // ---- inputs
 
@@ -71,7 +68,7 @@ export const RecurringExpensePatch = z.object({ ...template, ...schedule }).part
   version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
 })
 export const RecurringExpenseListQuery = z.object({
-  active: z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true')).meta({ description: 'true: only active; false: only archived; omitted: both' }),
+  active: flag.meta({ description: 'true: only active; false: only archived; omitted: both' }),
   legalEntityId: id.optional(),
 })
 
@@ -138,7 +135,7 @@ export async function getRecurringExpense(actor: Actor, recurringId: string) {
 // ---- writing
 
 const linesOf = (lines: z.output<typeof RecurringLineInput>[]): RecurringLineTemplate[] => lines.map(l => ({
-  base: fromCents(toCents(l.base)), regime: l.regime, taxRateId: l.taxRateId ?? null, percent: l.percent ? unscaled(scaled(l.percent, 3), 3) : null,
+  base: dec2(l.base), regime: l.regime, taxRateId: l.taxRateId ?? null, percent: l.percent ? dec3(l.percent) : null,
 }))
 
 export async function createRecurringExpense(actor: Actor, input: z.output<typeof RecurringExpenseInput>, key?: string) {
@@ -241,10 +238,10 @@ async function titleOf(db: DbOrTx, r: Pick<Row, 'supplierId' | 'description' | '
 
 /** Tell the accounting people that the renewal of `nextOn` was not made, once per renewal. */
 async function notifyFailed(db: DbOrTx, r: Row, nextOn: string) {
-  const title = await titleOf(db, r)
-  for (const p of await accountingPeople(db)) {
-    await notify(db, { userId: p.id, kind: 'expense_recurring_failed', title, resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring', dedupeKey: `expense-recurring-failed:${r.id}:${nextOn}` })
-  }
+  await notifyAccounting(db, [{
+    kind: 'expense_recurring_failed', title: await titleOf(db, r), resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring',
+    dedupeKey: `expense-recurring-failed:${r.id}:${nextOn}`,
+  }])
 }
 
 /**
@@ -276,10 +273,10 @@ async function renewOnce(recurringId: string, day: string): Promise<{ expenseId:
         lines: r.lines.map(l => ({ base: l.base, regime: l.regime, taxRateId: l.taxRateId, percent: l.percent })),
       }), { status: 'to_confirm', recurringExpenseId: r.id })
       expenseId = e.id
-      const title = e.supplier?.name ?? e.description ?? e.category.name
-      for (const p of await accountingPeople(tx)) {
-        await notify(tx, { userId: p.id, kind: 'expense_to_confirm', title, resourceType: 'expense', resourceId: e.id, path: `/accounting/expenses/${e.id}`, dedupeKey: `expense-to-confirm:${e.id}` })
-      }
+      await notifyAccounting(tx, [{
+        kind: 'expense_to_confirm', title: e.supplier?.name ?? e.description ?? e.category.name, resourceType: 'expense', resourceId: e.id,
+        path: `/accounting/expenses/${e.id}`, dedupeKey: `expense-to-confirm:${e.id}`,
+      }])
     }
     await tx.update(recurringExpenses).set({ nextOn, version: r.version + 1, updatedAt: new Date() }).where(eq(recurringExpenses.id, r.id))
     await audit(tx, null, 'recurring_expense.renew', 'recurring_expense', r.id, { issueDate: r.nextOn, nextOn, expenseId })
@@ -335,21 +332,15 @@ export async function runRecurringExpenses(now = new Date()) {
     }
   }
 
-  let notices = 0
   const soon = await db.select({ id: recurringExpenses.id, nextOn: recurringExpenses.nextOn, supplier: suppliers.name, description: recurringExpenses.description, category: expenseCategories.name })
     .from(recurringExpenses).innerJoin(expenseCategories, eq(expenseCategories.id, recurringExpenses.categoryId)).leftJoin(suppliers, eq(suppliers.id, recurringExpenses.supplierId))
     .where(and(
       eq(recurringExpenses.active, true), sql`${recurringExpenses.noticeDays} > 0`, sql`${recurringExpenses.nextOn} > ${day}::date`,
       sql`${recurringExpenses.nextOn} - ${recurringExpenses.noticeDays} <= ${day}::date`,
     )).orderBy(asc(recurringExpenses.nextOn), asc(recurringExpenses.id))
-  if (soon.length) {
-    const people = await accountingPeople(db)
-    for (const r of soon) {
-      const title = r.supplier ?? r.description ?? r.category
-      for (const p of people) {
-        if (await notify(db, { userId: p.id, kind: 'expense_recurring_due', title, resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring', dedupeKey: `expense-recurring-due:${r.id}:${r.nextOn}` })) notices++
-      }
-    }
-  }
+  const notices = await notifyAccounting(db, soon.map((r): AccountingNotice => ({
+    kind: 'expense_recurring_due', title: r.supplier ?? r.description ?? r.category, resourceType: 'recurring_expense', resourceId: r.id,
+    path: '/accounting?tab=recurring', dedupeKey: `expense-recurring-due:${r.id}:${r.nextOn}`,
+  })))
   return { created, notices }
 }

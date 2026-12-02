@@ -1,12 +1,15 @@
-// Overdue invoice notices (accounting-invoicing OR-6, accounting 09). From 08:00 local time on the day after an issued
-// invoice's due date, while something is still pending: every active person with the accounting flag hears it, once
-// per invoice. Only the invoice number in the title, never amounts or the client.
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+// Accounting notices (accounting-invoicing OR-6, accounting 09; accounting-expenses OR-3 and OR-6, accounting 11): every
+// active person with the accounting flag hears each one once (its dedupe key), by push too unless they turned it off.
+// The overdue runners start at 08:00 local time on the day after the due date, while something is still pending:
+//   invoices  issued and not fully paid; the title is the invoice number only, never amounts or the client.
+//   expenses  recorded, active and unpaid; the title is the supplier's name or the concept, never amounts.
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { internalMemberships, user } from '../../database/schema'
+import { expenseCategories, expenses, internalMemberships, suppliers, user } from '../../database/schema'
 import { toZoned } from '../../../shared/utils/tz'
-import { notify } from '../notifications'
+import { notify, type NotifyInput } from '../notifications'
 import { getSettings } from '../settings'
+import { overdueOn } from './expenses'
 import { overdueInvoices } from './payments'
 
 const MORNING = 8 * 60
@@ -19,9 +22,24 @@ export async function morningOf(db: DbOrTx, now: Date) {
 }
 
 /** Who hears accounting notices: active people (not agents) with the accounting flag. */
-export function accountingPeople(db: DbOrTx) {
+function accountingPeople(db: DbOrTx) {
   return db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
     .where(and(eq(user.kind, 'person'), inArray(user.role, ['admin', 'member']), eq(internalMemberships.canManageAccounting, true), or(isNull(user.banned), eq(user.banned, false))))
+}
+
+export type AccountingNotice = Omit<NotifyInput, 'userId'>
+
+/** Tell every accounting person each notice, in order. Returns how many notices were created (repeats are not). */
+export async function notifyAccounting(db: DbOrTx, notices: AccountingNotice[]) {
+  if (!notices.length) return 0
+  const people = await accountingPeople(db)
+  let created = 0
+  for (const n of notices) {
+    for (const p of people) {
+      if (await notify(db, { ...n, userId: p.id })) created++
+    }
+  }
+  return created
 }
 
 /** Run by the scheduler. Returns how many notices were created. */
@@ -30,13 +48,21 @@ export async function runInvoiceOverdueNotices(now = new Date()) {
   const day = await morningOf(db, now)
   if (!day) return 0
   const due = await overdueInvoices(db, day)
-  if (!due.length) return 0
-  const people = await accountingPeople(db)
-  let created = 0
-  for (const inv of due) {
-    for (const p of people) {
-      if (await notify(db, { userId: p.id, kind: 'invoice_overdue', title: inv.number!, resourceType: 'invoice', resourceId: inv.id, path: `/accounting/invoices/${inv.id}`, dedupeKey: `invoice-overdue:${inv.id}` })) created++
-    }
-  }
-  return created
+  return notifyAccounting(db, due.map((inv): AccountingNotice => ({
+    kind: 'invoice_overdue', title: inv.number!, resourceType: 'invoice', resourceId: inv.id, path: `/accounting/invoices/${inv.id}`, dedupeKey: `invoice-overdue:${inv.id}`,
+  })))
+}
+
+/** Run by the scheduler. Returns how many notices were created. */
+export async function runExpenseOverdueNotices(now = new Date()) {
+  const db = getDb()
+  const day = await morningOf(db, now)
+  if (!day) return 0
+  const due = await db.select({ id: expenses.id, supplier: suppliers.name, description: expenses.description, category: expenseCategories.name })
+    .from(expenses).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId)).leftJoin(suppliers, eq(suppliers.id, expenses.supplierId))
+    .where(and(eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), overdueOn(day))).orderBy(asc(expenses.dueDate), asc(expenses.id))
+  return notifyAccounting(db, due.map((e): AccountingNotice => ({
+    kind: 'expense_payable_overdue', title: e.supplier ?? e.description ?? e.category, resourceType: 'expense', resourceId: e.id,
+    path: `/accounting/expenses/${e.id}`, dedupeKey: `expense-overdue:${e.id}`,
+  })))
 }

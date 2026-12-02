@@ -32,10 +32,8 @@ function close() {
   formOpen.value = false
   void nextTick(() => addButton.value?.focus())
 }
-/** "50.00" → "50" in the edit field; sent back as typed (comma or point). */
-const plain = (v: string) => (v.includes('.') ? v.replace(/\.?0+$/, '') : v)
 function edit(c: Category) {
-  Object.assign(form, { editing: c, name: c.name, taxDeductiblePercent: plain(c.taxDeductiblePercent), kind: c.kind })
+  Object.assign(form, { editing: c, name: c.name, taxDeductiblePercent: plainDecimal(c.taxDeductiblePercent), kind: c.kind })
   openForm()
 }
 async function save() {

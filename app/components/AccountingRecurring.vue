@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Accounting → Recurrents (accounting-expenses OR-6): subscriptions, rents and fees. Each row says what it is, how often,
 // the next date and the estimate of each expense (the server's, document currency). The form opens on demand («Nova
-// recurrent» or «Edita») with the focus on the supplier: company, supplier (SupplierPicker), category (default the
+// recurrent» or «Edita») with the focus on the supplier: company, supplier (SearchPicker), category (default the
 // supplier's), concept, document kind, estimated tax lines (base, regime, a company rate or a percentage), withholding,
-// period and «cada N», next date (today or later), days of notice and the project (ProjectPicker) with «repercutible».
+// period and «cada N», next date (today or later), days of notice and the project (SearchPicker) with «repercutible».
 // On the next date the scheduler makes the expense «per confirmar»; it is confirmed from the expense page. Archived
 // ones stay (with «Mostra els arxivats») and archiving asks first. Nothing is computed here.
 import { PERCENT_PATTERN } from '~/utils/documents'
@@ -150,7 +150,7 @@ const periodText = (r: Pick<Recurring, 'periodUnit' | 'every'>) => t(`accounting
               <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.name }}</option>
             </select>
           </label>
-          <SupplierPicker v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :placeholder="t('accounting.expenses.supplierPlaceholder')" :current="form.editing?.supplier ?? null" field-class="w-full" />
+          <SearchPicker source="suppliers" v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :placeholder="t('accounting.expenses.supplierPlaceholder')" :current="form.editing?.supplier ?? null" field-class="w-full" />
           <label class="form-control"><span class="label">{{ t('accounting.expenses.category') }}</span>
             <select v-model="form.categoryId" class="select select-sm w-full">
               <option value="">{{ t('accounting.expenses.pickCategory') }}</option>
@@ -226,7 +226,7 @@ const periodText = (r: Pick<Recurring, 'periodUnit' | 'every'>) => t(`accounting
             <input v-model="form.noticeDays" type="number" min="0" max="30" step="1" required class="input input-sm w-full num" aria-describedby="recurring-notice-help">
             <span id="recurring-notice-help" class="text-meta muted">{{ t('accounting.recurring.noticeDaysHelp') }}</span>
           </label>
-          <ProjectPicker
+          <SearchPicker source="projects"
             v-model="form.projectId" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.projectNone')"
             :current="form.editing?.project ? { id: form.editing.project.id, name: form.editing.project.name ?? t('accounting.expenses.projectHidden') } : null" field-class="w-full"
           />

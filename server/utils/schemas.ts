@@ -9,6 +9,8 @@ export const minutes = z.number().int().min(0).max(10_000_000)
 export const text = (max = 200) => z.string().trim().min(1).max(max)
 export const optText = (max = 5000) => z.string().trim().max(max).nullish()
 export const version = z.object({ version: z.number().int().positive() })
+/** A yes/no query filter (`?active=true`): omitted = no filter (undefined). */
+export const flag = z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true'))
 /** Comma-separated enum filter (`?status=a,b`). The regex both validates and documents the allowed values. */
 export const csvList = <T extends string>(values: readonly [T, ...T[]]) => {
   const one = values.join('|')

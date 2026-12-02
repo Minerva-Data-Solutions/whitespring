@@ -37,7 +37,7 @@ import { SaveAsTemplateBody } from '../services/templates/snapshot'
 import { hasAmounts, TemplateBody } from '../services/templates/templates'
 import {
   BlockBody, ClientBody, ContactBody, ExternalRefBody, LegalEntityBody, MilestoneBody, ProjectBody, TaskBody,
-  csvList, dateOnly, id, instant, minutes, money, optText, text, version,
+  csvList, dateOnly, flag, id, instant, minutes, money, optText, text, version,
 } from '../utils/schemas'
 
 const DescriptionResource = z.object({ type: z.enum(DESCRIPTION_RESOURCE_TYPES), id }).meta({ description: 'A task or a project' })
@@ -177,7 +177,7 @@ const P = {
   userToken: z.object({ id: z.string().min(1), tokenId: id }),
 }
 export const Ok = z.object({ ok: z.literal(true) }).meta({ id: 'Ok' })
-const activeFilter = z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true')).meta({ description: 'true: only active; false: only archived; omitted: both' })
+const activeFilter = flag.meta({ description: 'true: only active; false: only archived; omitted: both' })
 
 const Scope = z.enum(['read', 'write'])
 const ApiToken = z.object({

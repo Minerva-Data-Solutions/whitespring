@@ -12,17 +12,17 @@ import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { eventHandler, getRequestHeaders, getRouterParam, setHeaders, setResponseStatus, type H3Event } from 'h3'
 import ca from '../../../i18n/locales/ca.json'
 import { getDb } from '../../database'
-import { expenses, files, plannedProjects, uploadLinks, user, type UploadOwnerType } from '../../database/schema'
+import { files, plannedProjects, uploadLinks, user, type UploadOwnerType } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
 import { audit } from '../audit'
-import { fail, notFound } from '../errors'
+import { notFound } from '../errors'
 import { assertDiskSpace, discard, MAX_FILE_BYTES, storeStream, type StoredFile } from '../files'
 import { readFilePart } from '../multipart'
 import { getSettings } from '../settings'
 import { hashToken, newToken } from '../tokens'
 import { rateLimit } from '../../utils/rate-limit'
 import { requireAccounting } from './access'
-import { insertExpenseFile } from './expense-files'
+import { insertExpenseFile, openExpense } from './expense-files'
 
 export const UPLOAD_LINK_MINUTES = 30
 /** Requests per minute and IP to the public page (`/u/<token>`), GET and POST together, whatever the token. */
@@ -51,9 +51,7 @@ export async function createUploadLink(actor: Actor, plannedProjectId: string) {
  */
 export async function createExpenseUploadLink(actor: Actor, expenseId: string) {
   requireAccounting(actor)
-  const [e] = await getDb().select({ archivedAt: expenses.archivedAt }).from(expenses).where(eq(expenses.id, expenseId))
-  if (!e) notFound()
-  if (e!.archivedAt) fail(409, 'expense_archived')
+  await openExpense(getDb(), expenseId)
   return newLink(actor, 'expense', expenseId)
 }
 
