@@ -54,7 +54,7 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 - Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 - Provar a mà l'arrossegament de targetes del tauler amb un ratolí real (v0.13.0).
 - App instal·lable (v0.25.0): les proves en un iPhone i un Mac reals i la mesura dels 100 ms del service worker
-  ([verification.md](verification.md)); generar les claus VAPID i decidir si s'activa el push a producció; decidir
+  ([verification.md](verification.md)); comprovar el push en un dispositiu (és actiu a producció des del 2026-12-02); decidir
   si el push ha de sobreviure a una sessió caducada (avui s'atura als 7 dies sense obrir l'app); decidir si s'activa
   la compressió al proxy.
 
