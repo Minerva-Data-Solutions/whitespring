@@ -11,7 +11,8 @@ interface Preview {
   removedGoalLinks: number
   blockers: { code: 'timer_running' | 'portal_open' | 'others_time', name?: string, taskTitle?: string | null }[]
 }
-const props = defineProps<{ projectId: string, version: number, area: { id: string, name: string, kind: 'business' | 'personal' } }>()
+// `bare`: a row of a shared surface (project → Configuració) instead of a card of its own.
+const props = defineProps<{ projectId: string, version: number, area: { id: string, name: string, kind: 'business' | 'personal' }, bare?: boolean }>()
 const emit = defineEmits<{ moved: [], changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
@@ -91,10 +92,12 @@ async function move() {
 </script>
 
 <template>
-  <section class="card bg-base-100">
-    <div class="card-body">
-      <h2 class="card-title">{{ t('moveProject.area') }}</h2>
-      <p class="text-sm">{{ areaName(area) }}</p>
+  <section :class="bare ? 'py-4 first:pt-0 last:pb-0 border-t border-[var(--line)] first:border-t-0' : 'card bg-base-100'" aria-labelledby="move-heading">
+    <div :class="bare ? 'flex flex-wrap items-start gap-x-4 gap-y-2' : 'card-body'">
+      <div class="flex-1 basis-56 min-w-0 flex flex-col gap-1">
+        <component :is="bare ? 'h3' : 'h2'" id="move-heading" :class="bare ? 'font-semibold' : 'card-title'">{{ t('moveProject.area') }}</component>
+        <p class="text-sm">{{ areaName(area) }}</p>
+      </div>
       <div><button ref="opener" type="button" class="btn btn-sm" @click="open">{{ t('moveProject.open') }}</button></div>
     </div>
   </section>

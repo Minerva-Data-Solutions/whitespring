@@ -39,7 +39,7 @@ Respostes del propietari (xat, 2026-12-01), preguntes 1–3.
   és la **400**. L'històric el mirarà el propietari més endavant i el carregarà un agent per API: no és feina de la
   fase 1 (queda a «Not yet specified» del mapa).
 - **Fases** (CONFIRMAT l'ordre; números de versió INICIALS):
-  1. `accounting-invoicing` (v0.24.0): permís, dades fiscals, impostos, sèries, catàleg, pressupostos, factures, PDF,
+  1. `accounting-invoicing` (v0.26.0): permís, dades fiscals, impostos, sèries, catàleg, pressupostos, factures, PDF,
      cobraments, enviament.
   2. `accounting-expenses`: proveïdors, despeses, categories, subscripcions, avisos i push.
   3. `accounting-treasury`: comptes, moviments, panell amb gràfics, exportacions.

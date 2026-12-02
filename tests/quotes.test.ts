@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-8: quotes and billing milestones (behaviours 11 and 12). A quote is revised, never
+// v0.26.0 accounting-invoicing OR-8: quotes and billing milestones (behaviours 11 and 12). A quote is revised, never
 // rewritten once sent: the earlier revision stays read only and the number (taken from the quote series on the first
 // sending) is kept. Accepting can win the linked planned project with the quote's net, all or nothing. A billing plan
 // adds up to 100 % or the net; invoicing every milestone gives exactly the quote's bases (the last one takes the

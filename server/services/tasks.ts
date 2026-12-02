@@ -1,6 +1,6 @@
 import { notifyTaskAssigned } from './notifications'
 import { queuePublishForTask } from './calendar-sync/publish'
-import { and, asc, eq, gt, gte, ilike, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, ilike, inArray, isNotNull, lte, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { plannedBlocks, projects, tasks, timeEntries, user, workAreas } from '../database/schema'
 import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
@@ -33,7 +33,7 @@ export async function assertTaskForPerson(db: DbOrTx, taskId: string, userId: st
   if (row?.kind === 'personal' && row.owner !== userId) fail(400, 'personal_area_private')
 }
 
-export interface TaskFilter { projectId?: string, assigneeId?: string, status?: Status[], q?: string, dueFrom?: string, dueBefore?: string, limit?: number | 'all' }
+export interface TaskFilter { projectId?: string, assigneeId?: string, involved?: 'me', status?: Status[], q?: string, dueFrom?: string, dueBefore?: string, limit?: number | 'all' }
 
 export async function listTasks(actor: Actor, f: TaskFilter = {}) {
   return getDb().select({
@@ -47,6 +47,8 @@ export async function listTasks(actor: Actor, f: TaskFilter = {}) {
       sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
       f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
       f.assigneeId ? eq(tasks.assigneeId, f.assigneeId) : undefined,
+      // Mine or on a project I own (Today's blocked tasks): the same set Today counts.
+      f.involved === 'me' ? or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)) : undefined,
       f.status?.length ? inArray(tasks.status, f.status) : undefined,
       f.q ? ilike(tasks.title, `%${f.q}%`) : undefined,
       f.dueFrom ? gte(tasks.dueDate, f.dueFrom) : undefined,

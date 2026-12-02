@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-10: «Proposa línies». A model reads the planned project's description and the active
+// v0.26.0 accounting-invoicing OR-10: «Proposa línies». A model reads the planned project's description and the active
 // catalogue and proposes quote lines; nothing is saved. Prices only come from the catalogue (unknown stays null), catalogue
 // references the model invents are dropped, the text travels as data, and the call is counted like an assistant turn.
 // The model is a local double answering the closed schema (tests/fake-model.ts).

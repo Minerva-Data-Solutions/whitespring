@@ -1,4 +1,4 @@
-// Accounting (v0.24.0, accounting-invoicing): a management record of quotes and invoices per issuing company.
+// Accounting (v0.26.0, accounting-invoicing): a management record of quotes and invoices per issuing company.
 import { sql } from 'drizzle-orm'
 import { boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import { stamps, ts } from './columns'

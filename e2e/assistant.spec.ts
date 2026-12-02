@@ -23,7 +23,8 @@ async function openOnAcme(page: Page) {
 }
 
 async function acceptNoticeIfShown(page: Page) {
-  const panel = page.getByRole('dialog', { name: 'Assistent' })
+  // The header button opens the large modal («Assistent»); Ctrl/⌘ + J the quick bar («Pregunta ràpida»): same dialog.
+  const panel = page.getByRole('dialog', { name: /^(Assistent|Pregunta ràpida)$/ })
   const accept = panel.getByRole('button', { name: 'Entesos, comencem' })
   await expect(panel.getByRole('textbox', { name: 'Què vols que faci l\'assistent?' }).or(accept)).toBeVisible()
   if (await accept.isVisible()) await accept.click()
@@ -54,7 +55,7 @@ test('from a client page: the project is created live and the budget waits on a 
   await expect(page.getByRole('button', { name: new RegExp(`^crea'm el projecte ${name}`) })).toBeVisible()
 })
 
-test('keyboard only: open, write, confirm and close; the focus goes back to the page', async ({ page }) => {
+test('keyboard only: the quick bar asks, confirms, opens into the large modal and closes; the focus goes back', async ({ page }) => {
   const name = `Teclat ${test.info().project.name}`
   await openOnAcme(page)
   await page.keyboard.press('Control+j')
@@ -71,7 +72,22 @@ test('keyboard only: open, write, confirm and close; the focus goes back to the 
   await expect(confirm).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(panel.getByText('Confirmada', { exact: true })).toBeVisible()
+  // «Open the conversation»: the same thread in the large modal, listed on the side (desktop).
+  const widen = panel.getByRole('button', { name: 'Obre la conversa' })
+  for (let i = 0; i < 20 && !(await widen.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+  await expect(widen).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Assistent', exact: true })).toBeVisible()
+  await expect(box).toBeFocused()
+  await expect(panel.getByText('Confirmada', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  // Ctrl/⌘ + J again: a new, empty conversation, with the last one a click away.
+  await page.keyboard.press('Control+j')
+  await expect(box).toBeFocused()
+  await expect(panel.getByText('Confirmada', { exact: true })).toBeHidden()
+  await expect(panel.getByRole('button', { name: /^Continua «/ })).toBeVisible()
+  await page.keyboard.press('Control+j')
   await expect(panel).toBeHidden()
 })
 

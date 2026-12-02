@@ -300,7 +300,7 @@ const webTemplate = await createTemplate(adm, {
 })
 await setTemplateShared(adm, webTemplate.id, true)
 
-// v0.24.0 accounting-invoicing: a fictitious issuing company with fiscal data, an IGI rate, a «no tax» reason, a bank
+// v0.26.0 accounting-invoicing: a fictitious issuing company with fiscal data, an IGI rate, a «no tax» reason, a bank
 // account and catalogue items; a client with fiscal data; an invoice draft, an issued invoice with a partial payment and
 // a sent quote with a billing plan. Issuing and sending store a PDF: the stand-in Typst unless E2E_TYPST_BIN names a
 // real one (the e2e server uses the same, playwright.config.ts). The admin has the accounting flag (bootstrap admin).

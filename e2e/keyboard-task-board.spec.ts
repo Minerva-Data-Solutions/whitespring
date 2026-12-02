@@ -9,10 +9,11 @@ async function open(page: Page, path: string) {
   await hydrated(page)
 }
 const column = (page: Page, name: string) => page.locator('.board section', { has: page.locator(`h2:has-text("${name}")`) })
-/** On a phone the board shows one status at a time (task-board 04): pick its tab first. */
+const STATUS: Record<string, string> = { 'Pendent': 'pending', 'Preparada': 'ready', 'En curs': 'in_progress', 'Bloquejada': 'blocked', 'En revisió': 'in_review', 'Feta': 'done', 'Cancel·lada': 'cancelled' }
+/** On a phone the board shows one status at a time (task-board 04): pick it in the status select first. */
 async function show(page: Page, name: string) {
-  const tab = page.getByRole('tab', { name: new RegExp(`^${name} \\d+$`) })
-  if (await tab.count()) await tab.click()
+  const pick = page.getByRole('combobox', { name: 'Estat que es mostra' })
+  if (await pick.isVisible()) await pick.selectOption(STATUS[name]!)
   return column(page, name)
 }
 
@@ -72,36 +73,32 @@ test('board: drag a card to another column with the mouse (desktop)', async ({ p
   await expect(page.locator('[role="status"]').filter({ hasText: `${title}: de En revisió a Preparada.` })).toBeAttached()
 })
 
-// task-board 04: the minimap on a wide board (desktop) and the status tabs on a phone.
-test('minimap: a column button scrolls the board there and focuses it; dragging the rectangle scrolls; phone tabs', async ({ page }) => {
+// task-board 04 (revised): readable column buttons on a wide board that does not fit, and on a phone one status at a
+// time with a select (status and count) and «previous»/«next».
+test('columns: a column button scrolls the board there and focuses it; phone: the status select and previous/next', async ({ page }) => {
   await open(page, `/tasks?view=board`)
   await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
   if (test.info().project.name.endsWith('-mobile')) {
-    await expect(page.getByRole('navigation', { name: 'Minimapa del tauler' })).toHaveCount(0)
-    const tab = page.getByRole('tab', { name: /^Pendent \d+$/ })
-    await tab.focus()
-    await page.keyboard.press('ArrowRight')
-    await expect(page.getByRole('tab', { name: /^Preparada \d+$/ })).toBeFocused()
-    await expect(page.getByRole('tab', { name: /^Preparada \d+$/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('navigation', { name: 'Columnes del tauler' })).toHaveCount(0)
+    const pick = page.getByRole('combobox', { name: 'Estat que es mostra' })
+    await pick.selectOption('pending')
+    await page.getByRole('button', { name: 'Estat següent' }).click()
+    await expect(pick).toHaveValue('ready')
     await expect(page.locator('.board section')).toHaveCount(1)
     await expect(page.locator('.board section h2')).toContainText('Preparada')
+    await page.getByRole('button', { name: 'Estat anterior' }).click()
+    await expect(pick).toHaveValue('pending')
     return
   }
-  const nav = page.getByRole('navigation', { name: 'Minimapa del tauler' })
+  const nav = page.getByRole('navigation', { name: 'Columnes del tauler' })
   await expect(nav).toBeVisible()
   const board = page.locator('.board')
   await nav.getByRole('button', { name: /^Ves a En revisió \d+:/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#board-col-in_review')).toBeFocused()
   await expect.poll(() => board.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
-  // Back to the start with the rectangle: pointer drag to the left.
-  const rect = nav.locator('div[aria-hidden="true"]')
-  const r = (await rect.boundingBox())!
-  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(r.x - 600, r.y + r.height / 2, { steps: 8 })
-  await page.mouse.up()
-  await expect.poll(() => board.evaluate(el => el.scrollLeft)).toBe(0)
+  // Every column name is at least 12 px.
+  expect(await nav.evaluate(el => Math.min(...[...el.querySelectorAll('button')].map(b => Number.parseFloat(getComputedStyle(b).fontSize))))).toBeGreaterThanOrEqual(12)
 })
 
 async function expectVisibleFocus(page: Page) {
@@ -120,8 +117,8 @@ async function tabTo(page: Page, match: (el: { text: string, id: string }) => bo
   throw new Error('focus target not reached with Tab')
 }
 
-// task-board OR-5: the whole walk with the keyboard only — move with «Mou…», reach the column (minimap on a wide
-// screen, the card's new tab on a phone), open the task sheet and close it, with visible focus.
+// task-board OR-5: the whole walk with the keyboard only — move with «Mou…», reach the column (its button on a wide
+// screen, the status select on a phone), open the task sheet and close it, with visible focus.
 test('board, keyboard only: move a card, reach its column, open and close the task', async ({ page }) => {
   const title = `Moure ${test.info().project.name}`
   const mobile = test.info().project.name.endsWith('-mobile')
@@ -130,9 +127,9 @@ test('board, keyboard only: move a card, reach its column, open and close the ta
   await page.getByRole('searchbox').fill(title)
   await page.getByRole('searchbox').focus()
   if (mobile) {
-    // A phone shows one status: walk the tabs with the arrows until the card's column is in view.
-    await tabTo(page, f => f.id.startsWith('board-tab-'))
-    for (let i = 0; i < 7 && !(await page.getByRole('link', { name: title, exact: true }).count()); i++) await page.keyboard.press('ArrowRight')
+    // A phone shows one status: «Estat següent» walks the statuses until the card's column is in view.
+    await tabTo(page, f => f.text === 'Estat següent')
+    for (let i = 0; i < 7 && !(await page.getByRole('link', { name: title, exact: true }).count()); i++) await page.keyboard.press('Enter')
   }
   await tabTo(page, f => f.text === `Mou… ${title}`)
   await expectVisibleFocus(page)
@@ -145,8 +142,8 @@ test('board, keyboard only: move a card, reach its column, open and close the ta
   await expect(card).toBeFocused()
 
   if (!mobile) {
-    // The minimap's «Ves a…» button for the column, then into the column.
-    await tabTo(page, f => /^Ves a Bloquejada \d+:/.test(f.text))
+    // The column button «Ves a…» (above the board: back with Shift+Tab), then into the column.
+    for (let i = 0; i < 80 && !/^Ves a Bloquejada \d+:/.test(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')); i++) await page.keyboard.press('Shift+Tab')
     await expectVisibleFocus(page)
     await page.keyboard.press('Enter')
     await expect(page.locator('#board-col-blocked')).toBeFocused()

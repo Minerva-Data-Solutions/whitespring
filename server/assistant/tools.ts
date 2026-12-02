@@ -8,7 +8,7 @@ import type { Actor } from '../services/access/actor'
 import { inputSchemaFor, toolsFor, TOOLSETS, type Tool } from '../mcp/tools'
 
 /**
- * The core: what people ask for every day (v0.22.0: 32; v0.24.0: 36 with invoices, quotes and the catalogue, offered only
+ * The core: what people ask for every day (v0.22.0: 32; v0.26.0: 36 with invoices, quotes and the catalogue, offered only
  * with the accounting flag). A test fails if a name stops existing or being eligible.
  */
 export const CORE_TOOLS = [
@@ -59,7 +59,7 @@ const SYNONYMS: Record<string, string[]> = {
   absencia: ['absence'], vacances: ['absence'], festiu: ['holiday'], jornada: ['schedule'], lliurable: ['deliverable'],
   versio: ['version'], sollicitud: ['request'], peticio: ['request'], conversa: ['thread'], portal: ['portal'],
   publica: ['publish'], actualitzacio: ['update'], tancament: ['close', 'month'], mes: ['month'],
-  // Accounting (v0.24.0): «factura» is an invoice (no longer the month close).
+  // Accounting (v0.26.0): «factura» is an invoice (no longer the month close).
   factura: ['invoice'], factures: ['invoice'], cobrament: ['payment'], cobraments: ['payment'], cobrada: ['payment', 'paid'], cobrat: ['payment', 'paid'],
   cobra: ['payment'], registra: ['create', 'add'], emet: ['issue'], emetre: ['issue'], envia: ['send'], enviar: ['send'], rectifica: ['credit', 'note'],
   rectificativa: ['credit', 'note'], enllac: ['link', 'share'], cataleg: ['catalog'], article: ['catalog', 'item'], articles: ['catalog', 'item'],
@@ -68,6 +68,7 @@ const SYNONYMS: Record<string, string[]> = {
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
   economia: ['finance'], marge: ['finance'], banc: ['hour', 'bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+  notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
 /** camelCase name → words: createClientActivity → create client activity. */
 const words = (name: string) => fold(name.replace(/([a-z])([A-Z])/g, '$1 $2'))

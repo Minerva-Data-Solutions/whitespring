@@ -51,7 +51,7 @@ const CASES: [string, string, string][] = [
   ['Què tinc pendent?', 'myAttention', ''],
   ["Escriu a l'agent X", 'postThreadMessage', 'conversation message'],
   ['Quina capacitat té l\'equip?', 'getCapacity', 'capacity forecast'],
-  // Accounting (v0.24.0 OR-10): with the accounting flag.
+  // Accounting (v0.26.0 OR-10): with the accounting flag.
   ['Fes una factura a Acme', 'createInvoice', ''],
   ['Quines factures tenim pendents?', 'listInvoices', ''],
   ['Pressupost per a Acme', 'createQuote', ''],
@@ -69,6 +69,10 @@ const CASES: [string, string, string][] = [
   ['Proposa línies per al pressupost', 'suggestQuoteLines', 'suggest quote lines'],
   ['Vull pujar el document de la proposta', 'createUploadLink', 'upload link planned project'],
   ['Factura el tancament del mes', 'invoiceMonthClose', 'invoice month close'],
+  ['Quins dispositius tinc amb notificacions?', 'listPushSubscriptions', 'push devices'],
+  ['Treu les notificacions del mòbil que he perdut', 'deletePushSubscription', 'push device off'],
+  ['No vull push de tasques assignades', 'setNotificationPreference', 'notification push preference'],
+  ['Quants avisos tinc sense llegir?', 'unreadNotifications', 'unread notifications count'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
@@ -87,6 +91,7 @@ describe('OR-1 the chat reaches everything', () => {
   it('Catalan words work too, and the page brings its own few tools', () => {
     expect(found('fita del projecte')).toContain('createMilestone')
     expect(found('vacances')).toContain('createAbsence')
+    expect(found('els meus dispositius')).toContain('listPushSubscriptions')
     expect(assistantTools(admin, [], 'client').map(t => t.name)).toEqual(expect.arrayContaining(['updateClient', 'listClientNextSteps']))
     expect(assistantTools(admin, [], 'goal').map(t => t.name)).toContain('countGoal')
   })

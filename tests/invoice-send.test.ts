@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-7: sending an invoice and signed links to its PDF (behaviours 7, 8 and 15). With SMTP,
+// v0.26.0 accounting-invoicing OR-7: sending an invoice and signed links to its PDF (behaviours 7, 8 and 15). With SMTP,
 // the mail is queued with the PDF stored at issue attached; without it, 409 mail_unavailable and nothing changes
 // («mark as sent» still works). A signed link opens the stored PDF without a session until it expires or is revoked; its
 // token is shown once and only its hash is kept; unknown, expired and revoked tokens get the same 404; limited per IP.

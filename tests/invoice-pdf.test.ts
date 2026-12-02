@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-5: the PDF of an invoice (behaviours 3 and 14). The server runs the Typst CLI on the
+// v0.26.0 accounting-invoicing OR-5: the PDF of an invoice (behaviours 3 and 14). The server runs the Typst CLI on the
 // repository template with every text in a JSON file (never in Typst source), inside a throwaway root, with only the
 // repository fonts and a time limit. A draft's PDF is made on demand and never stored; an issued invoice's PDF is made
 // once while issuing, stored with its hash and downloaded as is. Without Typst, 503 and nothing is issued.

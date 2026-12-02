@@ -6,6 +6,8 @@ const me = useMe()
 const q = usePersistedRef('clients.q', '')
 // Light CRM (v0.10.0): every client by stage, as a board or a list; mine or everyone's; inactive ones on request.
 const view = usePersistedRef<'board' | 'list' | 'steps'>('clients.view', 'board')
+const askedView = useRoute().query.view
+useLinkFilters(() => { if (askedView === 'steps') view.value = 'steps' })
 const mine = usePersistedRef('clients.mine', false)
 const inactive = usePersistedRef('clients.inactive', false)
 const { data, refresh, error } = await useFetch('/api/v1/pipeline', { query: computed(() => ({ ownerId: mine.value ? me.value?.id : undefined, includeInactive: inactive.value ? 'true' : undefined })) })

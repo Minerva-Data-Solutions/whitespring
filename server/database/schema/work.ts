@@ -32,7 +32,7 @@ export const clientAccounts = pgTable('client_accounts', {
   salesOwnerId: text('sales_owner_id').references(() => user.id),
   source: text('source', { enum: CLIENT_SOURCES }),
   website: text('website'),
-  // Fiscal data (v0.24.0, accounting-invoicing OR-1): who an invoice is addressed to. Internal only, never in the portal.
+  // Fiscal data (v0.26.0, accounting-invoicing OR-1): who an invoice is addressed to. Internal only, never in the portal.
   addressLine1: text('address_line1'),
   addressLine2: text('address_line2'),
   postalCode: text('postal_code'),

@@ -2,7 +2,7 @@
 // Client portal shell: brand, the client account and sign-out. No internal navigation.
 const { t } = useI18n()
 const me = useMe()
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 async function signOut() {
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
@@ -14,6 +14,8 @@ async function signOut() {
 <template>
   <div class="min-h-screen bg-base-200 flex flex-col">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
+    <!-- Always in view: no connection, or a new version (installable-app OR-3). -->
+    <div class="sticky top-0 z-20"><ConnectionBanner /><NewVersionBanner /></div>
     <header class="navbar bg-base-100 border-b border-base-300 gap-3 px-4 sm:px-8 min-h-16">
       <!-- The brand name gives way first on a phone (it truncates); the actions keep their size. -->
       <NuxtLink to="/portal" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight mr-auto min-w-0">

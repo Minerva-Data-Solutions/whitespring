@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-3: invoice drafts. The server resolves every line (catalogue, proposed tax, checks)
+// v0.26.0 accounting-invoicing OR-3: invoice drafts. The server resolves every line (catalogue, proposed tax, checks)
 // and computes the totals; the same unsaved document through POST /accounting/calculate gives the same numbers.
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'

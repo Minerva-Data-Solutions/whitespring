@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-10, flow 7 and behaviour 7, over MCP: an external agent with a token and the
+// v0.26.0 accounting-invoicing OR-10, flow 7 and behaviour 7, over MCP: an external agent with a token and the
 // accounting flag asks for the Accounting tools, reads the client and the catalogue, creates a quote draft with lines
 // from a proposal text, is told to propose sending it, proposes «send + signed link» in one bundle, a person with the
 // accounting flag (notified) approves, and the agent reads the link's URL in the proposal. Each tool call goes through

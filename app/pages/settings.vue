@@ -55,11 +55,11 @@ const { data: invitations, refresh: refreshInvites, error: invitationsError } = 
 const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1 })
-watchEffect(() => settings.value && Object.assign(general, { ...settings.value, logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9 }))
+const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1 })
+watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9 }))
 async function saveGeneral() {
   try {
-    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, ...g }) => ({ ...g, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9) }))(general) })
+    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, ...g }) => ({ ...g, appShortName: g.appShortName.trim() || null, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9) }))(general) })
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -158,6 +158,9 @@ const integrationState = (status: string) => (status.startsWith('configured') ||
 // E-mail is how notifications leave the app: the preferences say so when the installation has none. Not known
 // (the list did not load) is not «none»: then nothing is said.
 const emailOn = computed(() => (integrations.value ? integrations.value.find(i => i.key === 'email')?.status === 'configured' : null))
+// Push per kind is only offered where the installation sends push (PushDevices reads it; installable-app 06).
+const pushConfig = usePush().config
+const pushOn = computed(() => pushConfig.value?.enabled === true)
 </script>
 
 <template>
@@ -190,7 +193,8 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
           <p class="muted mt-1">{{ current.hint }}</p>
         </header>
 
-    <form v-if="tab === 'general' && isAdmin" class="card bg-base-100" v-submit="saveGeneral">
+    <div v-if="tab === 'general' && isAdmin" class="flex flex-col gap-4">
+    <form class="card bg-base-100" v-submit="saveGeneral">
       <div class="card-body gap-8">
         <!-- A <legend> is laid out on the fieldset's border, outside its grid: floated and full width it becomes the first row. -->
         <fieldset class="grid @lg:grid-cols-2 gap-4">
@@ -199,6 +203,7 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
           <label class="form-control"><span class="label">{{ t('settings.brandName') }}</span><input v-model="general.brandName" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('settings.logoUrl') }}</span><input v-model="general.logoUrl" type="url" class="input input-sm w-full" placeholder="https://"></label>
           <label class="form-control"><span class="label">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
+          <label class="form-control"><span class="label">{{ t('settings.appShortName') }}</span><input v-model="general.appShortName" maxlength="12" class="input input-sm w-48" :placeholder="general.brandName" aria-describedby="app-short-name-help"><span id="app-short-name-help" class="text-meta muted">{{ t('settings.appShortNameHelp') }}</span></label>
         </fieldset>
         <fieldset class="grid @lg:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
           <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionRegion') }}</legend>
@@ -221,6 +226,8 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
         <div><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button></div>
       </div>
     </form>
+    <AppIconField />
+    </div>
 
     <section v-else-if="tab === 'areas'" class="flex flex-col gap-4">
       <p v-if="isAdmin" class="text-sm muted">{{ t('settings.adminNote') }}</p>
@@ -347,7 +354,10 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
 
     <AutomationRules v-else-if="tab === 'automations' && isAdmin" :project-id="null" can-manage />
     <WebhookDestinations v-else-if="tab === 'webhooks' && isAdmin" />
-    <NotificationPrefs v-else-if="tab === 'notifications'" :email-configured="emailOn" />
+    <div v-else-if="tab === 'notifications'" class="flex flex-col gap-4">
+      <PushDevices />
+      <NotificationPrefs :email-configured="emailOn" :push="pushOn" />
+    </div>
     <CsvImport v-else-if="tab === 'import'" />
 
     <section v-else-if="tab === 'time'" class="flex flex-col gap-4">

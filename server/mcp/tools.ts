@@ -36,7 +36,7 @@ export function toolsFor(actor: Actor, toolsets: Set<string>): Tool[] {
     .filter(([name, c]) => eligible(name, c) && toolsets.has(c.tag))
     .filter(([, c]) => actor.scope === 'write' || c.method === 'get')
     .filter(([, c]) => !c.adminOnly || actor.role === 'admin')
-    // The accounting module answers 403 to anyone without the flag (v0.24.0): its tools are not offered to them.
+    // The accounting module answers 403 to anyone without the flag (v0.26.0): its tools are not offered to them.
     .filter(([, c]) => c.tag !== 'Accounting' || !!actor.canManageAccounting)
     .filter(([, c]) => !c.personOnly || (actor.kind === 'person' && !actsAsAssistant(actor)))
     .map(([name, contract]) => ({ name, contract, readOnly: contract.method === 'get' }))

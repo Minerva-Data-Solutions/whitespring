@@ -9,11 +9,31 @@ const toasts = useToasts()
 const { ask } = useConfirm()
 const timer = useTimer()
 const { weekStart, range } = useWeekRange('time')
-const who = usePersistedRef('time.who', '')
+// Reached from a project's sessions (Projecte → Hores): `?projectId=` narrows to that project, `?issue=unvalued|unpriced`
+// to that problem, and `?userId=` / `?week=` open that person and week. The address wins while it says so, without
+// overwriting the remembered person; without a query, the remembered choices work as always.
+const route = useRoute()
+const router = useRouter()
+const qProject = computed(() => (typeof route.query.projectId === 'string' ? route.query.projectId : ''))
+const qIssue = computed(() => (route.query.issue === 'unvalued' || route.query.issue === 'unpriced' ? route.query.issue : ''))
+const rememberedWho = usePersistedRef('time.who', '')
+const who = computed({
+  get: () => (typeof route.query.userId === 'string' ? route.query.userId : rememberedWho.value),
+  set: (v: string) => {
+    rememberedWho.value = v
+    if (typeof route.query.userId === 'string') void router.replace({ query: { ...route.query, userId: undefined } })
+  },
+})
+watch(() => route.query.week, (w) => { if (typeof w === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(w)) weekStart.value = mondayOf(w) }, { immediate: true })
+const { data: filterProject } = useLazyFetch<{ name: string }>(() => `/api/v1/projects/${qProject.value}`, { immediate: !!qProject.value, watch: [qProject] })
+const clearProjectFilter = () => router.replace({ query: { ...route.query, projectId: undefined, issue: undefined } })
 const onlyReview = usePersistedRef('time.review', false)
 const { data: users } = await useFetch('/api/v1/users')
 const { data: entries, refresh, error } = await useFetch<Entry[]>('/api/v1/time-entries', {
-  query: computed(() => ({ ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined })),
+  query: computed(() => ({
+    ...range.value, userId: who.value || undefined, needsReview: onlyReview.value ? 'true' : undefined, projectId: qProject.value || undefined,
+    unvalued: qIssue.value === 'unvalued' ? 'true' : undefined, unpriced: qIssue.value === 'unpriced' ? 'true' : undefined,
+  })),
 })
 watch(() => timer.state.value?.current?.id, () => { refresh(); refreshTotals() })
 const forOther = computed(() => !!who.value && who.value !== me.value?.id)
@@ -150,6 +170,12 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
       </div>
     </section>
 
+    <!-- A project filter from the address, always visible and removable (the week's total above is of every project). -->
+    <div v-if="qProject" class="flex flex-wrap items-center gap-2 text-sm" role="status">
+      <span class="badge gap-1 h-auto py-0.5">{{ t('time.filterProject', { name: filterProject?.name ?? '…' }) }}<template v-if="qIssue"> · {{ t(`projectView.sessionsFilter.${qIssue}`) }}</template></span>
+      <button type="button" class="btn btn-ghost btn-sm" @click="clearProjectFilter">{{ t('time.filterClear') }}</button>
+      <NuxtLink :to="{ path: `/projects/${qProject}`, query: { tab: 'summary', sessions: qIssue || 'open' } }" class="link link-hover">{{ t('time.backToProject') }}</NuxtLink>
+    </div>
     <label class="label cursor-pointer gap-2 text-sm text-base-content w-fit"><input v-model="onlyReview" type="checkbox" class="checkbox checkbox-sm">{{ t('time.onlyReview') }}</label>
 
     <div v-if="error" class="card bg-base-100"><LoadError @retry="refresh(); refreshTotals()" /></div>

@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-6: payments and due dates (behaviours 7 and 10). Payments are registered on an
+// v0.26.0 accounting-invoicing OR-6: payments and due dates (behaviours 7 and 10). Payments are registered on an
 // issued invoice, never more than what is pending (total − issued credit notes − payments); the payment state is
 // derived when reading; an overdue invoice is notified once to whoever has the accounting flag.
 import { eq } from 'drizzle-orm'

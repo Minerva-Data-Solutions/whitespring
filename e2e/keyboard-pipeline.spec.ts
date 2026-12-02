@@ -77,10 +77,11 @@ test('pipeline, keyboard only: move a client, log a meeting with a next step, ma
 
   // Done, with a note that goes to the timeline.
   await page.locator('body').focus()
-  await tabTo(page, el => el.text === `Fet: ${title} · Fusteria Prova`)
+  await tabTo(page, el => el.text === `Completa…: ${title} · Fusteria Prova`)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
-  await tabTo(page, el => el.tag === 'TEXTAREA' && el.label.startsWith('Com ha anat'), 10)
+  // The form takes the focus on its first field.
+  await expect.poll(async () => { const f = await focused(page); return f.tag === 'TEXTAREA' && f.label.startsWith('Com ha anat') }).toBe(true)
   await page.keyboard.type('Enviat per correu.')
   await tabTo(page, el => el.text === 'Marca\'l com a fet', 20)
   await page.keyboard.press('Enter')

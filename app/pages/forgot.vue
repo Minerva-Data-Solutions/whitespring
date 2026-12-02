@@ -3,7 +3,7 @@
 definePageMeta({ layout: 'auth' })
 const { t } = useI18n()
 useHead({ title: t('reset.forgotTitle') })
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 const email = ref('')
 const sent = ref(false)
 const busy = ref(false)

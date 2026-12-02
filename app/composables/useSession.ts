@@ -1,5 +1,5 @@
 export interface Me { id: string, name: string, email: string, role: 'admin' | 'member' | 'client', kind?: 'person' | 'agent', canViewFinance: boolean, canPublish: boolean, canEditOthersTime: boolean, canManageAccounting: boolean, workdayStart?: string | null }
-export interface Settings { companyName: string, brandName: string, logoUrl: string | null, primaryColor: string, currency: string, timezone: string, longSessionMinutes: number, workdayStart?: string, legalText?: string | null, clientFileQuotaBytes?: number }
+export interface Settings { companyName: string, brandName: string, logoUrl: string | null, primaryColor: string, currency: string, timezone: string, longSessionMinutes: number, workdayStart?: string, legalText?: string | null, clientFileQuotaBytes?: number, appShortName?: string | null, appIconUpdatedAt?: string | null }
 
 export function useMe() {
   return useState<Me | null>('me', () => null)

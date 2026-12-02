@@ -1,3 +1,0 @@
-ALTER TABLE "invoices" ADD COLUMN "pdf_file_id" uuid;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_pdf_file_id_files_id_fk" FOREIGN KEY ("pdf_file_id") REFERENCES "public"."files"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoices" ADD CONSTRAINT "invoices_pdf_issued" CHECK ("invoices"."pdf_file_id" is null or "invoices"."status" <> 'draft');

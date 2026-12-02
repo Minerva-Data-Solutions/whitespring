@@ -49,10 +49,21 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 11. **Salut dels projectes:** una vista de cartera amb els projectes en risc i el motiu (pressupost cremat per davant
     de l'avanç, fites vençudes, cap activitat en dues setmanes, sol·licituds del client sense resposta), també per API
     per als agents.
+    → En marxa: [mapa `project-health`](plans/project-health/map.md) (2026-12-01).
 
 ## 2026-12-01
 
-12. **Comptabilitat (prioritat 1):** pressupostos i factures des del client i la seva proposta, amb línies, impostos,
+12. **Notificacions push per als clients del portal:** els tres avisos del portal (actualització publicada, versió
+    nova d'un lliurable, resposta a una sol·licitud) també per push, activat pel client al seu dispositiu. El
+    propietari ho deixa per després de la v0.25.0, on el push és només per a l'equip
+    ([decisió](plans/installable-app/decisions/08-el-portal-de-client-tambe-s-instal-la.md)).
+13. **Widget del temporitzador i app companya (iPhone i Mac):** tornar-ho a mirar unes quatre setmanes després de
+    publicar la v0.25.0, amb el que l'equip hagi trobat a faltar fent servir la PWA. Si es fa: una app petita en Swift
+    (inici de sessió, temporitzador i widget) contra `/api/v1/timer`, primer a iOS
+    ([decisió](plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md),
+    [recerca](plans/installable-app/assets/04-widgets-i-apps-natives.md)).
+
+14. **Comptabilitat (prioritat 1):** pressupostos i factures des del client i la seva proposta, amb línies, impostos,
     numeració, PDF, enviament i cobraments; despeses amb proveïdors, categories, subscripcions, actius i nòmines; i un
     panell de tresoreria. Tot per API, MCP i assistent, només per a l'administrador i el comptable.
-    → En marxa: [mapa `accounting`](plans/accounting/map.md) (2026-12-01), en quatre versions des de la v0.24.0.
+    → En marxa: [mapa `accounting`](plans/accounting/map.md) (2026-12-01), en quatre versions des de la v0.26.0.

@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-4: issuing and rectifying invoices (behaviours 2, 3, 6, 7 and 9). Issuing takes the
+// v0.26.0 accounting-invoicing OR-4: issuing and rectifying invoices (behaviours 2, 3, 6, 7 and 9). Issuing takes the
 // next number of the series in one transaction; an issued invoice never changes; credit notes correct it and, when
 // they leave nothing of it, cancel it. Agents and the in-app assistant propose issuing; whoever has the accounting flag
 // approves it.

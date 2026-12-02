@@ -41,6 +41,14 @@ export async function listRequests(actor: Actor, f: { status?: RequestStatus[], 
     .limit(Math.min(f.limit ?? 100, 500))
 }
 
+/** How many new client requests I can see, whatever a list shows (Today's summary). */
+export async function countNewRequests(actor: Actor) {
+  if (actor.role === 'client') return 0
+  const [r] = await getDb().select({ n: sql<number>`count(*)::int` }).from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId))
+    .where(and(projectVisible(actor), eq(clientRequests.status, 'new')))
+  return r?.n ?? 0
+}
+
 async function requireRequest(actor: Actor, id: string) {
   requireInternal(actor)
   const [r] = await getDb().select().from(clientRequests).innerJoin(projects, eq(projects.id, clientRequests.projectId))

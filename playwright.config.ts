@@ -3,10 +3,38 @@
 // Run: `bun run test:e2e` (needs `bun run test:db:up` and, once, `bunx playwright install chromium`).
 import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+import { generateVapidKeys } from './server/services/push/vapid'
 
 // E2E_PORT / E2E_DB_NAME: run a second checkout's suite alongside (same names in e2e/seed.ts).
 const PORT = Number(process.env.E2E_PORT ?? 38400)
 const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
+// E2E_FAKE_MODEL_PORT: the local model of a second checkout's run.
+const FAKE = Number(process.env.E2E_FAKE_MODEL_PORT ?? 38499)
+// A second copy of the same build with PWA_WORKER=all (installable-app OR-4): only the `offline` projects use it, so
+// no other project ever has a service worker between it and the network. E2E_WORKER_PORT (default: E2E_PORT + 1).
+const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? PORT + 1)
+// A third copy with push notifications configured and the default PWA_WORKER (`push`), for the `push` projects only
+// (installable-app OR-7): every other project keeps an installation without push. E2E_PUSH_PORT (default: E2E_PORT + 2).
+// The VAPID pair is made for this run and never used again; nothing is ever sent to a push service: the queue is
+// still (WHITESPRING_SCHEDULER=off) and the spec answers «Envia una prova» itself.
+const PUSH_PORT = Number(process.env.E2E_PUSH_PORT ?? PORT + 2)
+const VAPID = generateVapidKeys()
+
+/** One copy of the production build on its own port; every copy shares the database, the files and a still scheduler. */
+const appServer = (port: number, env: Record<string, string>, ready = '/health') => ({
+  command: 'node .output/server/index.mjs',
+  url: `http://127.0.0.1:${port}${ready}`,
+  reuseExistingServer: false,
+  timeout: 60_000,
+  env: {
+    DATABASE_URL: DB, PORT: String(port), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${port}`, WHITESPRING_SCHEDULER: 'off',
+    BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+    // Invoice and quote PDFs (accounting OR-5): the stand-in Typst by default (same bytes for the same data, no install
+    // needed); E2E_TYPST_BIN runs the suite with a real binary. e2e/seed.ts issues with the same one.
+    TYPST_BIN: process.env.E2E_TYPST_BIN || resolve('tests/fixtures/fake-typst.mjs'),
+    ...env,
+  },
+})
 const matrix = [
   { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
   { name: 'desktop-dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' as const } },
@@ -69,32 +97,45 @@ export default defineConfig({
     // Accounting (accounting-invoicing OR-11): an invoice from draft to payment and a quote's billing plan, keyboard only.
     { name: 'accounting', testMatch: /accounting\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.37' } } },
     { name: 'accounting-mobile', testMatch: /accounting\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.38' } } },
+    // Project drafts (ui-review projectes ronda 4): cancelling «discard changes» keeps the work; failures keep a retry.
+    { name: 'project-drafts', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.40' } } },
+    { name: 'project-drafts-mobile', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.41' } } },
+    // The installable app (installable-app OR-1, OR-2): manifest, icons, «Instal·la l'app» and the app icon in Settings.
+    { name: 'installable', testMatch: /installable\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.50' } } },
+    { name: 'installable-mobile', testMatch: /installable\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.51' } } },
+    // The connection strip, the new-version notice and the app badge (installable-app OR-3).
+    { name: 'connection', testMatch: /connection\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.60' } } },
+    { name: 'connection-mobile', testMatch: /connection\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.61' } } },
+    // The service worker and the «Sense connexió» page (installable-app OR-4), against the server that registers it everywhere.
+    { name: 'offline', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.62' } } },
+    { name: 'offline-mobile', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.63' } } },
+    // Push notifications on this device (installable-app OR-7): the settings card, the per-kind switches and the worker's handlers.
+    // `channel: 'chromium'` is the full browser in its new headless mode: the headless shell always says notifications are
+    // denied, whatever is granted, so nothing could be shown.
+    { name: 'push', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.64' } } },
+    { name: 'push-mobile', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.65' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
-  webServer: [{
-    // A rule-based OpenAI-compatible model on 127.0.0.1 for the assistant (agent-chat): no outbound request.
-    command: 'bun e2e/fake-model.ts',
-    url: 'http://127.0.0.1:38499/health',
-    reuseExistingServer: false,
-    timeout: 30_000,
-    env: { FAKE_MODEL_PORT: '38499' },
-  }, {
-    command: 'node .output/server/index.mjs',
-    url: `http://127.0.0.1:${PORT}/api/v1/settings/public`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-    env: {
-      DATABASE_URL: DB, PORT: String(PORT), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${PORT}`, WHITESPRING_SCHEDULER: 'off',
-      BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+  webServer: [
+    {
+      // A rule-based OpenAI-compatible model on 127.0.0.1 for the assistant (agent-chat): no outbound request.
+      command: 'bun e2e/fake-model.ts',
+      url: `http://127.0.0.1:${FAKE}/health`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      env: { FAKE_MODEL_PORT: String(FAKE) },
+    },
+    appServer(PORT, {
       // OAuth on for the consent page; the suite never asks for a real client document (no outbound request).
       MCP_OAUTH: 'on',
       // Calendar integration on (CalDAV only, no Google client); the fixture's credentials use this throwaway key.
       CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
       // The assistant talks to the local fake model (the admin still has to turn it on).
-      AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: 'http://127.0.0.1:38499/v1', AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
-      // Invoice and quote PDFs (accounting OR-5): the stand-in Typst by default (same bytes for the same data, no install
-      // needed); E2E_TYPST_BIN runs the suite with a real binary. e2e/seed.ts issues with the same one.
-      TYPST_BIN: process.env.E2E_TYPST_BIN || resolve('tests/fixtures/fake-typst.mjs'),
-    },
-  }],
+      AI_API_KEY: 'e2e-fake-key', AI_BASE_URL: `http://127.0.0.1:${FAKE}/v1`, AI_MODEL: 'fake-model', AI_ALLOW_PRIVATE_ADDRESS: 'on',
+    }, '/api/v1/settings/public'),
+    // With the service worker registered everywhere (the default, `push`, registers none).
+    appServer(WORKER_PORT, { PWA_WORKER: 'all' }),
+    // With push notifications configured (and the default PWA_WORKER).
+    appServer(PUSH_PORT, { VAPID_PUBLIC_KEY: VAPID.publicKey, VAPID_PRIVATE_KEY: VAPID.privateKey }),
+  ],
 })

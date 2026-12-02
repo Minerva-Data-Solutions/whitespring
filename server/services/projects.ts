@@ -1,7 +1,7 @@
-import { and, asc, eq, ilike, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, user, workAreas,
+  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, tasks, timeEntries, user, workAreas,
 } from '../database/schema'
 import type { CONTRACT_TYPES, PROJECT_STATUSES } from '../database/schema/work'
 import { queuePublishForProject } from './calendar-sync/publish'
@@ -51,9 +51,10 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
   const rows = await db.select({
     id: projects.id, name: projects.name, status: projects.status, dueDate: projects.dueDate, currency: projects.currency,
     areaId: projects.areaId, areaName: workAreas.name, areaKind: workAreas.kind, clientId: projects.clientId, clientName: clientAccounts.name,
-    ownerId: projects.ownerId,
+    ownerId: projects.ownerId, ownerName: user.name,
   }).from(projects)
     .innerJoin(workAreas, eq(workAreas.id, projects.areaId))
+    .innerJoin(user, eq(user.id, projects.ownerId))
     .leftJoin(clientAccounts, eq(clientAccounts.id, projects.clientId))
     .where(and(
       projectVisible(actor),
@@ -63,8 +64,38 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
       f.q ? ilike(projects.name, `%${f.q}%`) : undefined,
     ))
     .orderBy(asc(projects.name))
-  const b = await budgets(db, rows.map(r => r.id))
-  return rows.map(r => ({ ...r, budget: budgetView(actor, b.get(r.id)?.current) }))
+  const ids = rows.map(r => r.id)
+  const [b, track] = await Promise.all([budgets(db, ids), tracking(db, ids)])
+  return rows.map((r) => {
+    const current = b.get(r.id)?.current
+    const t = track.get(r.id) ?? { closedSeconds: 0, openTasks: 0, blockedTasks: 0 }
+    const budgetMinutes = current?.budgetMinutes ?? null
+    return {
+      ...r, budget: budgetView(actor, current),
+      // Same numbers as GET /projects/{id}/summary, for the whole list at once: unknown budget → no consumption, never 0.
+      tracking: { ...t, consumption: budgetMinutes && budgetMinutes > 0 ? t.closedSeconds / (budgetMinutes * 60) : null },
+    }
+  })
+}
+
+/** Closed hours and open/blocked tasks per project, in two grouped queries (the list never asks one project at a time). */
+async function tracking(db: DbOrTx, projectIds: string[]) {
+  const map = new Map<string, { closedSeconds: number, openTasks: number, blockedTasks: number }>()
+  if (!projectIds.length) return map
+  const [hours, work] = await Promise.all([
+    db.select({ projectId: tasks.projectId, s: sql<number>`coalesce(sum(${timeEntries.durationSeconds}), 0)::int` }).from(timeEntries)
+      .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+      .where(and(inArray(tasks.projectId, projectIds), isNotNull(timeEntries.endedAt))).groupBy(tasks.projectId),
+    db.select({
+      projectId: tasks.projectId,
+      open: sql<number>`count(*) filter (where ${tasks.status} not in ('done', 'cancelled'))::int`,
+      blocked: sql<number>`count(*) filter (where ${tasks.status} = 'blocked')::int`,
+    }).from(tasks).where(inArray(tasks.projectId, projectIds)).groupBy(tasks.projectId),
+  ])
+  for (const id of projectIds) map.set(id, { closedSeconds: 0, openTasks: 0, blockedTasks: 0 })
+  for (const h of hours) map.get(h.projectId)!.closedSeconds = h.s
+  for (const w of work) Object.assign(map.get(w.projectId)!, { openTasks: w.open, blockedTasks: w.blocked })
+  return map
 }
 
 export async function getProject(actor: Actor, id: string) {

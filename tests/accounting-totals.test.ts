@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-3: document totals in integer cents (BigInt). Pure functions: no database.
+// v0.26.0 accounting-invoicing OR-3: document totals in integer cents (BigInt). Pure functions: no database.
 // Rounding is half away from zero at every step, so a document with every amount negated gives every result negated
 // (credit notes, OR-4).
 import { describe, expect, it } from 'vitest'

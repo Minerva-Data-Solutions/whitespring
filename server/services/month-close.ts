@@ -1,7 +1,7 @@
 // Month close (v0.17.0, month-close 02–05): per client × issuing company × currency and month, what should be invoiced —
 // billable sessions of hourly projects rounded and valued at the price of their day, the month's amount of fixed-price
 // projects (set by a person), and rebillable direct costs. A draft is computed on read; a closed month is a frozen
-// snapshot (see OR-2). Finance permission only; never in the portal. Since v0.24.0 (accounting-invoicing OR-9) a closed
+// snapshot (see OR-2). Finance permission only; never in the portal. Since v0.26.0 (accounting-invoicing OR-9) a closed
 // month can become an invoice draft (`accounting/month-close-invoice.ts`); issuing it marks the close «sent».
 import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'

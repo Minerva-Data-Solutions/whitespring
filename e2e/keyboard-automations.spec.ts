@@ -3,6 +3,7 @@
 // each with its own names (both runs share the admin's data).
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { keyboardToSection } from './project-sections'
 
 const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { projectId: string }
 interface Focused { tag: string, text: string, label: string, value: string, card: string }
@@ -38,14 +39,8 @@ test('keyboard only: a rule from a template, dry run and enable; a webhook desti
   // Project → Automatitzacions tab → «Nova regla».
   await page.goto(`/projects/${state.projectId}`)
   await ready(page)
-  await tabTo(page, el => el.text === 'Llista')
-  for (let i = 0; i < 12; i++) {
-    const t = await page.evaluate(() => document.activeElement?.textContent?.trim())
-    if (t === 'Automatitzacions') break
-    await page.keyboard.press('ArrowRight')
-  }
+  await keyboardToSection(page, 'automations', 'Automatitzacions')
   await expectVisibleFocus(page)
-  await page.keyboard.press('Enter')
   await tabTo(page, el => el.text === 'Nova regla')
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
@@ -64,14 +59,18 @@ test('keyboard only: a rule from a template, dry run and enable; a webhook desti
   const card = page.locator('article', { has: page.getByRole('heading', { name }) })
   await expect(card.getByText('Desactivada')).toBeVisible()
 
-  // Dry run, then enable — both from the rule's own card.
-  await tabTo(page, el => el.text === 'Prova' && el.card === name)
+  // Enable, then a dry run from «Més accions» — both from the rule's own card.
+  await tabTo(page, el => el.text === 'Activa' && el.card === name, 40)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await expect(card.getByText('Activa', { exact: true })).toBeVisible()
+  await tabTo(page, el => el.text.startsWith('Més accions') && el.card === name, 200)
+  await expectVisibleFocus(page)
+  await page.keyboard.press('Enter')
+  await tabTo(page, el => el.text === 'Prova' && el.card === name, 10)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
   await expect(card.getByText(/Es compleix|No es compleix/)).toBeVisible()
-  await tabTo(page, el => el.text === 'Activa' && el.card === name, 40)
-  await page.keyboard.press('Enter')
-  await expect(card.getByText('Activa', { exact: true })).toBeVisible()
   await noHorizontalScroll(page)
 
   // Settings → Webhooks: add a destination, the secret is shown once and dismissed.

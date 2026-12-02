@@ -95,7 +95,7 @@ export const monthCloses = pgTable('month_closes', {
   externalRef: text('external_ref'),
   externalDate: date('external_date', { mode: 'string' }),
   /**
-   * The invoice made from it (v0.24.0, accounting-invoicing OR-9): the latest one, draft, issued or cancelled. Deleting
+   * The invoice made from it (v0.26.0, accounting-invoicing OR-9): the latest one, draft, issued or cancelled. Deleting
    * the draft clears it; issuing it marks the close «sent» with its number.
    */
   invoiceId: uuid('invoice_id').references((): AnyPgColumn => invoices.id, { onDelete: 'set null' }),

@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-10: the original proposal document reaches a planned project through a one-time upload
+// v0.26.0 accounting-invoicing OR-10: the original proposal document reaches a planned project through a one-time upload
 // link (MCP cannot carry files). The link lives 30 minutes and takes one file; unknown, expired and used tokens get the
 // same 404; a failed upload gives the link back; the page is self-contained (no script, strict CSP) and says nothing
 // about the planned project. The files are listed on the planned project and downloaded by the internal team.

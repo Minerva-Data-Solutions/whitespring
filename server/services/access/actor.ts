@@ -19,8 +19,10 @@ export interface Actor {
   canViewFinance: boolean
   canPublish: boolean
   canEditOthersTime: boolean
-  /** Accounting module (v0.24.0, accounting 14). Independent of `canViewFinance`. */
+  /** Accounting module (v0.26.0, accounting 14). Independent of `canViewFinance`. */
   canManageAccounting: boolean
+  /** The browser session of this request (never set with an API token): what a push device belongs to (installable-app 06). */
+  sessionId?: string
   /** Set when the request was authenticated with an API token instead of a browser session. */
   tokenId?: string
   scope?: TokenScope
@@ -120,7 +122,7 @@ export async function requireActor(event: H3Event): Promise<Actor> {
   else {
     const session = await getAuth().api.getSession({ headers: event.headers })
     if (!session) fail(401, 'unauthenticated')
-    actor = await loadActor(session!.user.id)
+    actor = { ...(await loadActor(session!.user.id)), sessionId: session!.session.id }
     // Agents never hold browser sessions.
     if (actor.kind !== 'person') fail(401, 'unauthenticated')
   }

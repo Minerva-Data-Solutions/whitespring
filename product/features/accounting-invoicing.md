@@ -2,7 +2,7 @@
 
 ## Version
 
-**v0.24.0** (número INICIAL; ordre de fases CONFIRMAT pel propietari, 2026-12-01): primera de les quatre versions del
+**v0.26.0** (número INICIAL; ordre de fases CONFIRMAT pel propietari, 2026-12-01): primera de les quatre versions del
 mòdul de comptabilitat, prioritat 1. Va primer perquè és el que substitueix Akaunting per facturar i el que demana el
 flux «proposta → pressupost → factura → cobrament».
 

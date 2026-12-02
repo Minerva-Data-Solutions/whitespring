@@ -48,8 +48,8 @@ test('quick list and goals, keyboard only: add, reorder, move to tomorrow, done;
   await live(page, new RegExp(`«${title}» ara és el \\d+ de \\d+\\.`))
   await expect.poll(() => focused(page).then(f => f.text)).toBe(`Marca com a fet: ${title}`)
 
-  // «Mou…» → Demà: announced, the day unfolds and the focus stays on the item.
-  await tabTo(page, el => el.text === `Mou… ${title}`, 10)
+  // «Accions» → Demà: announced, the day unfolds and the focus stays on the item.
+  await tabTo(page, el => el.text === `Accions: ${title}`, 10)
   await page.keyboard.press('Enter')
   await tabTo(page, el => el.text === 'Demà', 6)
   await expectVisibleFocus(page)

@@ -2,7 +2,7 @@
 
 ## Version & scope
 
-**v0.24.0** · brief [features/accounting-invoicing.md](../features/accounting-invoicing.md) · mapa [accounting](../plans/accounting/map.md).
+**v0.26.0** · brief [features/accounting-invoicing.md](../features/accounting-invoicing.md) · mapa [accounting](../plans/accounting/map.md).
 
 **Dins:** R1–R15 del brief.
 
@@ -769,7 +769,7 @@ en lloc de Safari d'iPhone, i l'«agent» dels conflictes simulat amb peticions 
     producte»), `data-model.md` (secció `accounting.ts`, columnes noves, restriccions; migracions 0046–0055),
     `permissions.md` (secció «Comptabilitat», matriu, classe `accounting`, rutes públiques i els seus límits),
     `integrations.md` (Typst, correu amb adjunt, «Proposa línies», Akaunting, MCP i codis d'error), `deployment.md`
-    (`TYPST_BIN`, `PDF_ASSETS_DIR`, `PDF_TIMEOUT_MS`, rutes públiques darrere el proxy, «Upgrading to v0.24.0»),
+    (`TYPST_BIN`, `PDF_ASSETS_DIR`, `PDF_TIMEOUT_MS`, rutes públiques darrere el proxy, «Upgrading to v0.26.0»),
     `verification.md` (els 16 comportaments amb les seves proves i A04, A07, A17, A19, A20), `roadmap.md` (construïda,
     sense publicar), `decisions.md`, AGENTS.md (Typst a l'stack i la classe `accounting`), `NOTICE` i changelog.
   - Les dades de 0046 (marca als admins) i 0047 (sèries de les societats existents) surten a «Restriccions fora de

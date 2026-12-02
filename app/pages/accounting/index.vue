@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Accounting (v0.24.0, accounting-invoicing): only with the accounting flag; anyone else gets a 404, like /finance.
+// Accounting (v0.26.0, accounting-invoicing): only with the accounting flag; anyone else gets a 404, like /finance.
 // Tabs: «Factures» (OR-3), «Pressupostos» (OR-8), «Catàleg» (OR-2) and «Configuració» (OR-1, OR-2).
 const { t } = useI18n()
 const me = useMe()

@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-2: tax rates, exemption reasons, numbering series and the catalogue. Nothing fiscal is
+// v0.26.0 accounting-invoicing OR-2: tax rates, exemption reasons, numbering series and the catalogue. Nothing fiscal is
 // seeded (accounting 07): every rate, reason and pattern is the installation's own configuration.
 import { describe, expect, it } from 'vitest'
 import { formatNumber, upcomingNumber, validPattern } from '../server/services/accounting/series'

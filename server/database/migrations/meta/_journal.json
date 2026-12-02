@@ -327,71 +327,15 @@
     {
       "idx": 46,
       "version": "7",
-      "when": 1796146158003,
-      "tag": "0046_accounting_invoicing",
+      "when": 1796164301912,
+      "tag": "0046_installable_app",
       "breakpoints": true
     },
     {
       "idx": 47,
       "version": "7",
-      "when": 1796147042923,
-      "tag": "0047_accounting_config",
-      "breakpoints": true
-    },
-    {
-      "idx": 48,
-      "version": "7",
-      "when": 1796148086675,
-      "tag": "0048_accounting_invoices",
-      "breakpoints": true
-    },
-    {
-      "idx": 49,
-      "version": "7",
-      "when": 1796149480324,
-      "tag": "0049_accounting_issue",
-      "breakpoints": true
-    },
-    {
-      "idx": 50,
-      "version": "7",
-      "when": 1796150382468,
-      "tag": "0050_accounting_payments",
-      "breakpoints": true
-    },
-    {
-      "idx": 51,
-      "version": "7",
-      "when": 1796151672303,
-      "tag": "0051_accounting_pdf",
-      "breakpoints": true
-    },
-    {
-      "idx": 52,
-      "version": "7",
-      "when": 1796152989432,
-      "tag": "0052_accounting_send",
-      "breakpoints": true
-    },
-    {
-      "idx": 53,
-      "version": "7",
-      "when": 1796153867835,
-      "tag": "0053_accounting_quotes",
-      "breakpoints": true
-    },
-    {
-      "idx": 54,
-      "version": "7",
-      "when": 1796155660955,
-      "tag": "0054_accounting_month_close",
-      "breakpoints": true
-    },
-    {
-      "idx": 55,
-      "version": "7",
-      "when": 1796156371902,
-      "tag": "0055_accounting_upload_links",
+      "when": 1796212937715,
+      "tag": "0047_accounting",
       "breakpoints": true
     }
   ]

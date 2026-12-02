@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
+import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
@@ -44,7 +45,7 @@ export const LegalEntity = z.object({
   foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
-/** Accounting (v0.24.0, accounting-invoicing OR-1). */
+/** Accounting (v0.26.0, accounting-invoicing OR-1). */
 export const BankAccount = z.object({
   id, legalEntityId: id, name: z.string(), holder: n(z.string()), bankName: n(z.string()), iban: z.string(), bic: n(z.string()),
   currency: z.string(), isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
@@ -250,8 +251,10 @@ export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),
 }).meta({ id: 'PlannedProjectFile' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), ...stamps }).meta({ id: 'Settings' })
-export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }) }).meta({ id: 'PublicSettings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), ...stamps }).meta({ id: 'Settings' })
+const AppIcons = z.object({ png512: z.string(), png192: z.string(), png180: z.string(), maskable512: z.string() }).meta({ description: 'Addresses of the app icon files (also the favicon); they change when the icon changes' })
+export const AppIcon = z.object({ custom: z.boolean().meta({ description: 'false = the neutral Whitespring mark' }), icons: AppIcons, updatedAt: n(dt) }).meta({ id: 'AppIcon' })
+export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), appShortName: z.string().meta({ description: 'Name under the installed app\'s icon (the brand name unless a short one is set)' }), appIcons: AppIcons, pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
 /** block-editor 02: read only; what is written through the API is always `markdown`. */
@@ -279,7 +282,11 @@ export const ProjectDetail = Project.extend({
 }).meta({ id: 'ProjectDetail' })
 export const ProjectListItem = z.object({
   id, name: z.string(), status: z.enum(PROJECT_STATUSES), dueDate: n(date), currency: z.string(), areaId: id, areaName: z.string(), areaKind: z.enum(['business', 'personal']),
-  clientId: n(id), clientName: n(z.string()), ownerId: uid, budget: BudgetView,
+  clientId: n(id), clientName: n(z.string()), ownerId: uid, ownerName: z.string(), budget: BudgetView,
+  tracking: z.object({
+    closedSeconds: z.number().int(), openTasks: z.number().int(), blockedTasks: z.number().int(),
+    consumption: n(z.number()).meta({ description: 'Fraction of the current hour budget consumed by closed sessions (0.5 = 50 %); null without a budget' }),
+  }).meta({ description: 'What the project needs at a glance: closed hours, open and blocked tasks (same numbers as GET /projects/{id}/summary)' }),
 }).meta({ id: 'ProjectListItem' })
 export const BudgetRevision = z.object({ id, revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), agreedAmount: n(money).optional(), reason: n(z.string()).optional() }).meta({ id: 'BudgetRevision' })
 export const HoursSummary = z.object({
@@ -314,6 +321,14 @@ export const TimeEntry = z.object({
   durationSeconds: n(z.number().int()), source: z.enum(['timer', 'manual']), billable: z.boolean(), note: n(z.string()), needsReview: z.boolean(),
   locked: z.boolean().meta({ description: 'In a closed month (month close): it cannot be changed until the month is reopened' }),
 }).meta({ id: 'TimeEntry' })
+export const ProjectTimeEntry = TimeEntry.extend({
+  userName: z.string(),
+  cost: n(z.object({
+    known: z.boolean(),
+    reason: n(z.enum(['no_rate', 'currency_mismatch', 'personal', 'open'])).meta({ description: 'Why the labour cost is unknown (same reasons as the finance summary); null when known' }),
+  })).optional().meta({ description: 'Only with the finance permission: whether this closed session\'s labour cost is known (no amounts). Null for a running session' }),
+  price: n(z.object({ known: z.boolean() })).optional().meta({ description: 'Only with the finance permission, on an hourly project: whether this billable, closed session has an hourly price on its day (unpriced sessions make the accrued amount partial). Null when it does not apply (not hourly, not billable, running)' }),
+}).meta({ id: 'ProjectTimeEntry' })
 export const WorkedTimeRow = z.object({
   index: z.number().int().meta({ description: 'Position of the row in the request' }), date: z.string(), minutes: z.number().int(),
   startedAt: n(dt).meta({ description: 'Where the session goes; null when the row does not fit' }), endedAt: n(dt),
@@ -430,6 +445,20 @@ export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
+  summary: z.object({
+    overdue: z.number().int().meta({ description: 'My open tasks due before today' }),
+    dueToday: z.number().int(), upcoming: z.number().int().meta({ description: 'Due in the next 7 days, after today' }),
+    stepsOverdue: z.number().int().meta({ description: 'My next steps with clients past their date' }),
+    plannedMinutes: z.number().int().meta({ description: 'Sum of my blocks today (overlaps counted twice)' }),
+    coveredMinutes: z.number().int().meta({ description: 'Clock time my blocks cover today (overlaps once)' }),
+    overlaps: z.array(z.object({ firstId: id, secondId: id, minutes: z.number().int() })).meta({ description: 'Pairs of my blocks today that overlap, and by how many minutes' }),
+    dueTotal: z.number().int().meta({ description: 'All my open tasks due up to 7 days ahead; `due` lists the first 20 of each horizon (overdue, today, the coming days)' }),
+    stepsTotal: z.number().int().meta({ description: 'All my open next steps up to 7 days ahead; `nextSteps` lists the first 50' }),
+    blockedTotal: z.number().int().meta({ description: 'All blocked tasks I am assigned or own the project of; `blocked` lists the first 50' }),
+    proposalsToApprove: z.number().int().meta({ description: 'Proposals waiting for my decision (all of them, not a page)' }),
+    newRequests: z.number().int().meta({ description: 'New client requests on projects I can see (all of them)' }),
+    horizon: z.object({ yesterday: date, today: date, tomorrow: date, week: date }).meta({ description: 'Civil dates of each horizon: overdue = up to yesterday, today, the coming days = tomorrow to week' }),
+  }),
 }).meta({ id: 'Today' })
 
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
@@ -508,7 +537,7 @@ export const MonthFixedAmount = FixedLine.extend({ month: z.string(), overPendin
 
 const ContentStatus = z.enum(['draft', 'published', 'withdrawn'])
 export const ProjectUpdate = z.object({ id, projectId: id, title: n(z.string()), body: z.string(), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), version: z.number().int(), ...stamps }).meta({ id: 'ProjectUpdate' })
-export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
+export const ProjectUpdateListItem = z.object({ id, title: n(z.string()), body: z.string(), bodyHtml: z.string().meta({ description: 'The body as the portal shows it (Markdown rendered and sanitised on the server)' }), status: ContentStatus, version: z.number().int(), authorName: z.string(), createdAt: dt, publishedAt: n(dt), publishedByName: n(z.string()), withdrawnAt: n(dt) }).meta({ id: 'ProjectUpdateListItem' })
 export const Deliverable = z.object({ id, projectId: id, title: z.string(), description: n(z.string()), archivedAt: n(dt), createdBy: uid, ...stamps }).meta({ id: 'Deliverable' })
 export const DeliverableVersion = z.object({ id, deliverableId: id, number: z.number().int(), note: n(z.string()), status: ContentStatus, authorId: uid, publishedAt: n(dt), publishedBy: n(uid), withdrawnAt: n(dt), withdrawnBy: n(uid), ...stamps }).meta({ id: 'DeliverableVersion' })
 export const VersionDecisionState = z.object({ state: z.enum(['pending', 'approved', 'changes_requested']), decidedAt: n(dt), decidedByName: n(z.string()) }).meta({ id: 'VersionDecisionState', description: 'Latest client decision (pending = none yet). Not a legal signature.' })
@@ -538,7 +567,21 @@ export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
 }).meta({ id: 'Notification' })
-export const NotificationPreferences = z.array(z.object({ kind: NotificationKind, inApp: z.literal(true), email: z.boolean() })).meta({ id: 'NotificationPreferences' })
+export const UnreadCount = z.object({ unread: z.number().int().min(0) }).meta({ id: 'UnreadCount' })
+export const NotificationPreferences = z.array(z.object({
+  kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),
+  push: z.boolean().optional().meta({ description: 'Team only (absent for client users): pushed to my devices. Until I choose, on for the kinds that ask for action and off for the rest' }),
+})).meta({ id: 'NotificationPreferences' })
+export const PushDevice = z.object({
+  id, label: n(z.string()).meta({ description: 'e.g. «Safari · iPhone»' }), createdAt: dt,
+  lastSuccessAt: n(dt).meta({ description: 'Last time a push service accepted a message for it' }),
+  current: z.boolean().meta({ description: 'It is the device of the browser session making this request (always false with a token)' }),
+}).meta({ id: 'PushDevice', description: 'A browser or installed app with push on. Never its endpoint or keys' })
+export const PushTestResult = z.object({
+  status: z.enum(['sent', 'gone', 'failed']).meta({ description: '`sent`: the push service accepted it (not proof it was shown). `gone`: the device no longer exists and was removed' }),
+  code: n(z.string()).meta({ description: 'Short reason when not sent, e.g. `http_403`, `timeout`' }),
+}).meta({ id: 'PushTestResult' })
+export const PushConfig = z.object({ enabled: z.boolean().meta({ description: 'False without VAPID keys: nothing is queued or sent' }), publicKey: n(z.string()).meta({ description: 'VAPID public key (base64url) for `pushManager.subscribe`; null when off' }) }).meta({ id: 'PushConfig' })
 export const SearchResults = z.object({
   clients: z.array(z.object({ id, name: z.string() })),
   projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()) })),

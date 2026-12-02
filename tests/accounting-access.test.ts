@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-1: the accounting flag (accounting 14) and the fiscal data an invoice needs — issuing
+// v0.26.0 accounting-invoicing OR-1: the accounting flag (accounting 14) and the fiscal data an invoice needs — issuing
 // company, logo, bank accounts and clients — plus the accountant's own client picker.
 import { readFile } from 'node:fs/promises'
 import { Readable } from 'node:stream'

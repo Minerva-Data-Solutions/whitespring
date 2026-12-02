@@ -14,7 +14,8 @@ import { fail } from './errors'
 
 export const MAX_FILE_BYTES = 50 * 1024 * 1024
 
-const filesDir = () => process.env.FILES_DIR || join(process.cwd(), '.data', 'files')
+/** The private files volume. Other stores keep to a directory of their own under it (e.g. `app-icon/`). */
+export const filesDir = () => process.env.FILES_DIR || join(process.cwd(), '.data', 'files')
 
 /** Absolute path of a stored key. Keys are 32 hex chars we generate, so no user input reaches the path. */
 export function filePath(storageKey: string) {

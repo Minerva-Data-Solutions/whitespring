@@ -28,6 +28,9 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.25.1 | 2026-12-02 | Projectes i Avui: els enllaços d'Avui obren el conjunt exacte, esborranys protegits en conflictes, focus mai tapat per les barres (nasty judge: UI 9/10) |
+| v0.25.0 | 2026-12-02 | App instal·lable: s'instal·la des del navegador a l'escriptori i al mòbil amb la icona i el nom de cada instal·lació, diu «Sense connexió» i envia notificacions push opcionals a l'equip |
+| v0.24.0 | 2026-12-02 | Assistent en modal i barra ràpida (⌘J); Avui i Projectes revisats |
 | v0.23.2 | 2026-12-01 | Rendiment: els fitxers estàtics surten comprimits (brotli o gzip) |
 | v0.23.1 | 2026-12-01 | Correcció: l'assistent amb Codex (el ChatGPT de cada persona) funciona a la imatge de producció |
 | v0.23.0 | 2026-11-30 | Plantilles de projecte: desar un projecte com a plantilla, compartir-la i començar-ne de nous (també en guanyar un plantejat) amb data d'inici, persona per rol i vista prèvia |
@@ -38,10 +41,14 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
+Cap altra versió en curs. Publicades el 2026-12-02: la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)) i la v0.25.0
+([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
+([verification](verification.md)).
+
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
 en quatre versions:
 
-1. **v0.24.0 `accounting-invoicing`** (construïda, sense publicar): marca de comptabilitat, dades fiscals i plantilla de
+1. **v0.26.0 `accounting-invoicing`** (construïda, sense publicar): marca de comptabilitat, dades fiscals i plantilla de
    la societat, impostos, motius de «sense impost», sèries de numeració, catàleg; pressupostos amb revisions, acceptar i
    guanyar el plantejat i pla de fites; factures amb número consecutiu, PDF amb Typst, rectificatives, cobraments i
    venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
@@ -51,7 +58,7 @@ en quatre versions:
 3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
 
-Després, sense pathfinder encara: salut dels projectes ([product/backlog.md](../product/backlog.md)).
+Després: salut dels projectes (v0.27.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 
@@ -62,9 +69,16 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 - Text legal, SMTP i obertura del portal al client pilot.
 - Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 - Provar a mà l'arrossegament de targetes del tauler amb un ratolí real (v0.13.0).
+- App instal·lable (v0.25.0): les proves en un iPhone i un Mac reals i la mesura dels 100 ms del service worker
+  ([verification.md](verification.md)); comprovar el push en un dispositiu (és actiu a producció des del 2026-12-02); decidir
+  si el push ha de sobreviure a una sessió caducada (avui s'atura als 7 dies sense obrir l'app); decidir si s'activa
+  la compressió al proxy.
 
 ## Més endavant (FUTUR)
 
+- **Apps natives i widgets** (una app companya en Swift, primer a iOS): es decideix amb ús real unes quatre setmanes
+  després de la v0.25.0 ([decisió 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md)).
+- **Push per als clients del portal** ([backlog](../product/backlog.md), punt 12).
 - **Desplegador** sobre l'API de Dokploy, amb especificació pròpia ([ADR-2](decisions.md#adr-2--límit-del-futur-desplegador-futur)).
 - **OAuth per a aplicacions de tercers** en general (avui només per a l'MCP).
 - **Importador CSV genèric**, quan una altra empresa adopti Whitespring.
@@ -73,4 +87,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.24.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).

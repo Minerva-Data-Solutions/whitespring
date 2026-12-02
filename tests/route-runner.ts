@@ -53,7 +53,7 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   archiveGoal: (a, p, _q, b) => archiveGoal(a, p.id, b),
   getProposal: (a, p) => getProposal(a, p.id),
   listPlannedProjects: (a, p, q) => listPlanned(a, p.id, q),
-  // Accounting (v0.24.0 OR-10): the quote flow of an agent.
+  // Accounting (v0.26.0 OR-10): the quote flow of an agent.
   listAccountingClients: (a, _p, q) => listAccountingClients(a, q),
   listCatalogItems: (a, _p, q) => listCatalogItems(a, q),
   createQuote: (a, _p, _q, b, k) => createQuote(a, b, k),

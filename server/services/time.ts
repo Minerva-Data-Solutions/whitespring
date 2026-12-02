@@ -2,9 +2,9 @@
 // user (EXCLUDE gist on tstzrange), end > start (CHECK). This module maps their violations to user-facing errors.
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx, type Tx } from '../database'
-import { projects, tasks, timeEntries, user } from '../database/schema'
+import { projectHourlyRates, projects, tasks, timeEntries, user } from '../database/schema'
 import { addDays, fromZoned, secondsByLocalDay } from '../../shared/utils/tz'
-import { requireInternalUser, requirePerson, type Actor } from './access/actor'
+import { requireInternal, requireInternalUser, requirePerson, type Actor } from './access/actor'
 import { taskLabels, visibleTaskIds } from './access/scope'
 import { audit } from './audit'
 import { fail, notFound, pgCode } from './errors'
@@ -13,6 +13,9 @@ import { getSettings } from './settings'
 import { assertSessionsOpen, sessionLocked } from './month-lock'
 import { timerBank } from './hour-bank'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
+import { requireVisibleProject } from './projects'
+import { requireFinance, resolveSessionCosts } from './rates'
+import { accrueSession, billableSessions } from './hourly'
 import { placeRows, type Busy, type PlacementRow } from './time-placement'
 
 /**
@@ -142,10 +145,22 @@ export async function dailyTotals(actor: Actor, f: { fromDate: string, toDate: s
   return { timezone, days, totalSeconds: days.reduce((a, d) => a + d.seconds, 0) }
 }
 
-export interface EntryFilter { userId?: string, from?: Date, to?: Date, projectId?: string, needsReview?: boolean, limit?: number | 'all' }
+export interface EntryFilter { userId?: string, from?: Date, to?: Date, projectId?: string, needsReview?: boolean, limit?: number | 'all', unvalued?: boolean, unpriced?: boolean }
 
 /** Own entries always (names redacted if no longer visible); other people's only on tasks the actor can see. */
 export async function listEntries(actor: Actor, f: EntryFilter = {}) {
+  // Finance filters (Temps reached from a project's economics): the same rows, only those with that problem.
+  if (f.unvalued || f.unpriced) {
+    requireFinance(actor)
+    const rows = await entriesOf(actor, { ...f, limit: 'all' })
+    const issues = await sessionIssues(rows)
+    const keep = matches(f)
+    return rows.filter(r => keep(issues(r))).slice(0, f.limit === 'all' ? undefined : Math.min(f.limit ?? 500, 2000))
+  }
+  return entriesOf(actor, f)
+}
+
+function entriesOf(actor: Actor, f: EntryFilter) {
   const targetUser = f.userId ?? actor.userId
   return withTask(getDb(), actor).where(and(
     eq(timeEntries.userId, targetUser),
@@ -155,6 +170,71 @@ export async function listEntries(actor: Actor, f: EntryFilter = {}) {
     f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
     f.needsReview ? eq(timeEntries.needsReview, true) : undefined,
   )).orderBy(desc(timeEntries.startedAt), desc(timeEntries.id)).limit(f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? 500, 2000))
+}
+
+/**
+ * For finance readers: per closed session, whether its labour cost is known (`cost`, with the reason when not) and, on an
+ * hourly project, whether a billable one has a price on its day (`price`; null where prices do not apply). No amounts.
+ */
+async function sessionIssues(rows: { id: string, projectId: string | null, endedAt: Date | null }[]) {
+  const db = getDb()
+  const closed = rows.filter(r => r.endedAt)
+  const values = await resolveSessionCosts(closed.map(r => r.id))
+  const projectIds = [...new Set(closed.map(r => r.projectId).filter((x): x is string => !!x))]
+  const hourly = projectIds.length
+    ? await db.select({ id: projects.id, increment: projects.billingIncrementMinutes }).from(projects).where(and(inArray(projects.id, projectIds), eq(projects.contractType, 'hourly')))
+    : []
+  const priced = new Map<string, boolean>()
+  if (hourly.length) {
+    const { timezone } = await getSettings(db)
+    const ids = hourly.map(h => h.id)
+    const [prices, billable] = await Promise.all([
+      db.select().from(projectHourlyRates).where(inArray(projectHourlyRates.projectId, ids)),
+      billableSessions(db, ids, timezone),
+    ])
+    for (const b of billable) {
+      const increment = hourly.find(h => h.id === b.projectId)!.increment
+      priced.set(b.id, accrueSession(b, prices.filter(x => x.projectId === b.projectId), { contractType: 'hourly', incrementMinutes: increment }).cents != null)
+    }
+  }
+  return (r: { id: string, endedAt: Date | null }) => {
+    const v = values.get(r.id)
+    return {
+      cost: !v || !r.endedAt ? null : v.cents == null ? { known: false as const, reason: v.reason } : { known: true as const, reason: null },
+      price: priced.has(r.id) ? { known: priced.get(r.id)! } : null,
+    }
+  }
+}
+type IssueFilter = { unvalued?: boolean, unpriced?: boolean }
+const matches = (f: IssueFilter) => (r: { cost: { known: boolean } | null, price: { known: boolean } | null }) =>
+  (!f.unvalued || (!!r.cost && !r.cost.known)) && (!f.unpriced || (!!r.price && !r.price.known))
+
+/**
+ * Everyone's sessions on one project, newest first (Hores tab): the same rows `listEntries` returns per person on tasks
+ * the actor can see, gathered for the project and with the person's name. Sessions on tasks hidden from the actor stay
+ * out. With the finance permission each closed session also says whether its labour cost is known (`cost`) and, on an
+ * hourly project, whether a billable one has a price (`price`). Two separate problems, two filters: `unvalued` keeps the
+ * sessions with an unknown cost (behind «Cost incomplet»), `unpriced` the billable ones without a price (behind the
+ * partial accrued amount). No amounts either way.
+ */
+export async function listProjectEntries(actor: Actor, projectId: string, f: { limit?: number } & IssueFilter = {}) {
+  requireInternal(actor)
+  await requireVisibleProject(actor, projectId)
+  const filtered = !!(f.unvalued || f.unpriced)
+  if (filtered) requireFinance(actor)
+  const limit = Math.min(f.limit ?? 100, 500)
+  const rows = await getDb().select({ ...entryView(actor), userName: user.name }).from(timeEntries)
+    .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(user, eq(user.id, timeEntries.userId))
+    .where(and(eq(tasks.projectId, projectId), sql`${timeEntries.taskId} in (${visibleTaskIds(actor)})`, filtered ? isNotNull(timeEntries.endedAt) : undefined))
+    .orderBy(desc(timeEntries.startedAt), desc(timeEntries.id))
+    // Filtered: checked in code, so every closed session is read before keeping the first `limit` matching ones.
+    .limit(filtered ? Number.MAX_SAFE_INTEGER : limit)
+  if (!actor.canViewFinance) return rows
+  const issues = await sessionIssues(rows.map(r => ({ id: r.id, projectId, endedAt: r.endedAt })))
+  const out = rows.map(r => ({ ...r, ...issues(r) }))
+  return filtered ? out.filter(matches(f)).slice(0, limit) : out
 }
 
 /** Locks the row (FOR UPDATE): a concurrent stop or edit waits, so validation runs on the state that gets written. */

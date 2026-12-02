@@ -13,7 +13,7 @@ tiquet des d'una foto).
 
 - Demanat pel propietari (xat, 2026-12-01), **prioritat 1**. Slug del mapa `accounting`. Quatre fases, una feature i
   una versió cadascuna (ordre CONFIRMAT, 2026-12-01; números INICIALS):
-  1. `accounting-invoicing`, **v0.24.0**: permís, dades fiscals, impostos, sèries, catàleg, pressupostos, factures,
+  1. `accounting-invoicing`, **v0.26.0**: permís, dades fiscals, impostos, sèries, catàleg, pressupostos, factures,
      PDF, cobraments i enviament.
   2. `accounting-expenses`: proveïdors, despeses, categories, subscripcions, avisos i push.
   3. `accounting-treasury`: comptes, moviments, panell amb gràfics i exportacions.
@@ -22,7 +22,7 @@ tiquet des d'una foto).
   impostos, registra cobraments i despeses). Continuen fora la partida doble, els llibres oficials, la presentació
   d'impostos i el càlcul de nòmines. Reflectit a AGENTS.md, `docs/decisions.md` i `docs/roadmap.md`.
 - Contracte de la fase 1 (fase B, 2026-12-01): [brief](../../features/accounting-invoicing.md) ·
-  [spec](../../specs/accounting-invoicing.md) · [v0.24.0](../../v0.24.0/overview.md). Les fases 2–4 tenen brief
+  [spec](../../specs/accounting-invoicing.md) · [v0.26.0](../../v0.26.0/overview.md). Les fases 2–4 tenen brief
   ([despeses](../../features/accounting-expenses.md), [tresoreria](../../features/accounting-treasury.md),
   [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença.
 - Base (v0.23.1):

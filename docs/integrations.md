@@ -5,14 +5,15 @@ Configuració → Integracions diu honestament quines hi ha. Detalls d'instal·l
 
 | Integració | Estat | Com s'activa |
 |---|---|---|
-| Correu (SMTP) | Real, opcional; amb el PDF adjunt per a factures i pressupostos (v0.24.0) | `SMTP_*` |
-| PDF de factures i pressupostos (Typst CLI) | Real, binari local a la imatge (v0.24.0); sense, no es pot emetre ni generar cap PDF nou (els desats es baixen) | `TYPST_BIN` (la imatge ja el porta) |
+| Correu (SMTP) | Real, opcional; amb el PDF adjunt per a factures i pressupostos (v0.26.0) | `SMTP_*` |
+| PDF de factures i pressupostos (Typst CLI) | Real, binari local a la imatge (v0.26.0); sense, no es pot emetre ni generar cap PDF nou (els desats es baixen) | `TYPST_BIN` (la imatge ja el porta) |
 | Antivirus (ClamAV) | Real, opcional, contenidor separat | perfil `antivirus` + `CLAMD_HOST` |
 | Calendari real (Google Calendar, iCloud/CalDAV) | Real, opcional, per persona (v0.8.0): ocupació, publicació de blocs i canvis en tots dos sentits | `CALENDAR_ENCRYPTION_KEY` (+ `GOOGLE_CLIENT_ID`/`SECRET` per a Google) |
 | Calendari (exportació) | Exportació i subscripció ICS, sense sincronització | — |
 | API `/api/v1` i MCP `/mcp` | Real | tokens `ws_…` (Configuració → API) |
 | OAuth per a MCP | Real, opcional (v0.7.0) | `MCP_OAUTH=on` |
-| Akaunting, Minervaly | No n'hi ha connector. Des de la v0.24.0 les factures es fan a Whitespring; Akaunting deixa de ser l'eina de facturació | — |
+| Notificacions push (Web Push) | Real, opcional, només l'equip (v0.25.0): sense cap compte amb tercers | `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` |
+| Akaunting, Minervaly | No n'hi ha connector. Des de la v0.26.0 les factures es fan a Whitespring; Akaunting deixa de ser l'eina de facturació | — |
 
 ## Calendari real (v0.8.0)
 
@@ -30,6 +31,52 @@ Decisions: [calendari-real](../product/plans/calendari-real/map.md). Guia d'inst
 - **Sense calendari connectat**, o sense la clau, tot funciona igual i continua l'exportació ICS.
 - **Agents:** veuen l'ocupació (mai el detall) i les eines d'assistència la respecten. No poden connectar calendaris.
 
+## Notificacions push (v0.25.0, opcional)
+
+Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
+[03](../product/plans/installable-app/decisions/03-web-push-sense-serveis-externs.md) i
+[06](../product/plans/installable-app/decisions/06-notificacions-push.md). Guia d'instal·lació:
+[deployment.md](deployment.md) → *Optional push notifications*.
+
+- **Què és:** Web Push estàndard (RFC 8030, 8291 i 8292). La instal·lació s'identifica amb un parell de claus propi
+  (VAPID); no cal cap compte amb Apple, Google, Mozilla ni Microsoft. Codi propi amb `node:crypto`, sense dependències.
+- **Apagat sense claus:** sense `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` no s'encua ni s'envia res, les rutes de
+  dispositius responen `409 push_not_configured` i la resta de l'app funciona igual. Un parell a mitges o que no
+  casa compta com a apagat i Integracions ho diu (`invalid_push_keys`).
+- **Per on passa:** cada avís va del servidor al servei de push del fabricant del navegador (Apple per a Safari i les
+  apps d'iOS, Google per a Chrome, Mozilla per a Firefox, Microsoft per a Edge), que el lliura al dispositiu. El
+  propietari ha acceptat aquest pas (decisió 06).
+- **Què veu el tercer:** el cos va xifrat d'extrem a extrem (`aes128gcm`) i no el pot llegir. Sí que veu metadades:
+  l'adreça de la instal·lació que envia (`VAPID_SUBJECT`, per defecte `APP_URL`), a quin dispositiu, quan, la mida,
+  el `TTL` i un `Topic` opac (un resum hexadecimal, sense noms ni ids).
+- **Què s'envia:** el titular de la campaneta (el nom del recurs, mai el contingut), l'adreça que s'obre en tocar-lo
+  i el nombre d'avisos sense llegir per a la insígnia. Només a persones de l'equip, per als tipus que cadascuna té
+  activats i als dispositius d'una sessió viva. Ni clients ni agents.
+- **Llista tancada d'amfitrions:** `fcm.googleapis.com`, `jmt17.google.com`, `updates.push.services.mozilla.com`,
+  `*.push.apple.com` i `*.notify.windows.com`, només per HTTPS i pel port per defecte. Un `endpoint` de fora es
+  rebutja en registrar-lo (`400 push_endpoint_not_allowed`) i un altre cop abans d'enviar. Les crides surten per
+  `server/services/net.ts`, sense redireccions.
+- **L'`endpoint` és una credencial:** qui el coneix pot enviar al dispositiu. Es desa per enviar i no surt mai a les
+  respostes, als logs, a l'auditoria ni a les exportacions.
+- **Lliurament de millor esforç:** una cua a PostgreSQL (`push_outbox`) que reintenta fins a cinc cops amb espera i
+  respecta `Retry-After`. Un avís ja llegit, massa antic (24 h; 1 h per a la sessió massa llarga) o d'un tipus que la persona ha
+  desactivat després d'encuar-lo no s'envia, tampoc en un reintent. Un
+  `404` o `410` del servei esborra el dispositiu. Un `201` vol dir acceptat, no lliurat.
+- **«Envia una prova»** surt a l'instant, fora de la cua, i diu què ha respost el servei.
+- **Al navegador:** el service worker mostra sempre una notificació per cada push (un push que no mostra res fa
+  que el navegador revoqui la subscripció); Safari mostra el missatge declaratiu sense executar el worker. Tocar-la
+  demana a la finestra oberta que navegui dins l'app, o n'obre una; només adreces de la mateixa instal·lació.
+- **Subscripció al dia:** cada cop que l'app s'obre amb una persona de l'equip, el dispositiu torna a enviar la seva
+  subscripció com a refresc (`refresh: true`, idempotent): el servidor només actualitza un dispositiu que encara
+  coneix i no en crea cap; si no el coneix, o el dispositiu era d'una sessió que ja ha acabat (`409
+  push_device_unknown`), el navegador treu la subscripció i ho diu un cop. El service worker fa el mateix quan el navegador renova la subscripció (`pushsubscriptionchange`). La d'una
+  altra persona en un navegador compartit, o la que troba un usuari de client, es treu.
+- **Claus:** `whitespring-vapid` (o `bun run vapid`) imprimeix un parell. Canviar-lo després invalida totes les
+  subscripcions: cada dispositiu es torna a subscriure sol amb la clau nova el pròxim cop que la persona hi obre
+  l'app (sense tornar a demanar permís) i, fins llavors, no rep res.
+- **Sense provar encara en dispositius reals:** el xifrat reprodueix el vector de l'RFC 8291, però el lliurament a
+  cada navegador és una prova manual pendent ([verification.md](verification.md)).
+
 ## Xat amb l'assistent (v0.21.0, opcional)
 
 Des de la v0.21.0 **Whitespring pot cridar un model**, només per al xat amb l'assistent i només si l'operador ho
@@ -46,7 +93,7 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   ni apps, i amb un sol servidor MCP: el `/mcp` de la mateixa instal·lació amb el token de torn. La credencial només
   existeix en clar dins d'un `CODEX_HOME` privat que s'esborra en acabar. Avís: OpenAI diu que l'autenticació de
   l'app-server no s'ha permès mai per a serveis comercials o allotjats; cada persona fa servir només el seu compte.
-- **Eines (v0.22.0; 36 al nucli des de la v0.24.0, amb factures, pressupostos i catàleg):** un nucli de 32 operacions de cada dia (cercar, avui, persones, àrees, clients i tot el CRM,
+- **Eines (v0.22.0; 36 al nucli des de la v0.26.0, amb factures, pressupostos i catàleg):** un nucli de 32 operacions de cada dia (cercar, avui, persones, àrees, clients i tot el CRM,
   projectes, pressupost, despeses, tasques, temporitzador, temps, blocs, llista ràpida, propostes), les poques de la
   pàgina oberta i `searchTools`: una cerca local (sense model) que afegeix al fil fins a 8 eines concretes per cerca
   (màxim 10 al fil). Codex les cerca abans de cada torn amb el missatge. Mai rutes de sessió, de portal, de fitxers,
@@ -73,7 +120,7 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   `/assistant/settings` i `/assistant/usage` (admin, només sessió), `/exports/assistant-usage.csv`,
   `/me/assistant/codex` (només sessió). Cap no és eina MCP.
 
-## Comptabilitat (v0.24.0)
+## Comptabilitat (v0.26.0)
 
 Pressupostos i factures es fan a Whitespring; cap servei extern no és obligatori. Spec:
 [accounting-invoicing](../product/specs/accounting-invoicing.md).
@@ -201,7 +248,7 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     `no_client`, `invalid_month`.
   - Sessions: `locked` (cert si són d'un mes tancat). Costos directes: `rebillable`
     (`PATCH /projects/{id}/direct-costs/{costId}`).
-  - Akaunting: Whitespring no hi escriu. El CSV continua existint (per al gestor o una altra eina); des de la v0.24.0
+  - Akaunting: Whitespring no hi escriu. El CSV continua existint (per al gestor o una altra eina); des de la v0.26.0
     la factura es fa a Whitespring amb `invoiceMonthClose` (vegeu «Comptabilitat»). La plantilla XLSX d'importació de
     factures d'Akaunting no s'ofereix.
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots

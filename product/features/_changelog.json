@@ -1,10 +1,35 @@
 {
-  "v0.24.0": {
+  "v0.26.0": {
     "status": "unreleased",
     "date": null,
     "theme": "Comptabilitat 1: pressupostos i factures",
     "features": [
       "accounting-invoicing"
+    ]
+  },
+  "v0.25.1": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "Projectes i Avui: darrers punts del nasty judge (UI 9/10)",
+    "features": [
+      "ui-review-projects-today"
+    ]
+  },
+  "v0.25.0": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "App instal·lable a l'escriptori i al mòbil",
+    "features": [
+      "installable-app"
+    ]
+  },
+  "v0.24.0": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "Assistent en modal i barra ràpida; Projectes i Avui revisats",
+    "features": [
+      "assistant-modal",
+      "ui-review-projects-today"
     ]
   },
   "v0.23.2": {

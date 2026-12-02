@@ -80,7 +80,7 @@ describe('pauses, limits and retention (automatitzacions OR-4)', () => {
     expect(await getRule(ana, r.id)).toMatchObject({ status: 'paused', pausedReason: 'rate_limited' })
     expect(await kinds(ana.userId, 'automation')).toHaveLength(100)
     expect(await kinds(ana.userId, 'automation_paused')).toHaveLength(1)
-  })
+  }, 60_000) // 103 tasks and 101 runs: under a second alone, but over the default 20 s on a very loaded machine
 
   it('daily clean-up: runs after 90 days, processed events after 7, old schedule and due marks; threshold marks stay', async () => {
     const { ana, web } = await setup()

@@ -19,7 +19,7 @@ Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs
 
 L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
 
-Comptabilitat (v0.24.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
+Comptabilitat (v0.26.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
 membre de l'equip amb aquesta marca (veu factures, pressupostos i clients amb les seves dades fiscals, no el contingut
 dels projectes). El permís d'imports no hi dona accés.
 
@@ -36,7 +36,14 @@ dels projectes). El permís d'imports no hi dona accés.
 - Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
 - Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals), **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min) o **bossa d'hores** (v0.18.0: hores incloses cada mes per una quota fixa; vegeu Economia).
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
-- **Moure un projecte d'àrea (v0.16.0):** a «Edita», la targeta «Àrea» té «Mou a una altra àrea…».
+- **Fitxa de projecte en seccions (v0.24.0):** Tasques (Llista i Tauler, amb cerca i filtre de persona compartits; la
+  Llista té també filtre d'estat), Fites, Client (Actualitzacions, Lliurables, Sol·licituds, Documents del client,
+  Portal), Seguiment (Hores, Economia, Pressupost i contracte), Automatitzacions i Configuració. Al mòbil, un selector
+  «Secció». La vista va a l'adreça (`?tab=`) i enrere la restaura. Un formulari amb canvis sense desar avisa abans de
+  canviar de vista o de sortir. La llista de Projectes mostra el responsable i el seguiment (hores sobre pressupost,
+  tasques obertes i bloquejades), calculats pel servidor. A Economia, amb cost incomplet, els titulars diuen «Cost
+  incomplet» i «Marge no determinat», i «Revisa les sessions» obre les sessions sense valorar a Hores.
+- **Moure un projecte d'àrea (v0.16.0):** a «Configuració», la targeta «Àrea» té «Mou a una altra àrea…».
   - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
     si no es pot moure, per què.
   - En moure'l: les tasques obertes de qui perd l'accés es desassignen, els seus blocs futurs s'esborren, les seves
@@ -73,7 +80,7 @@ dels projectes). El permís d'imports no hi dona accés.
 - Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
 
 ### Llista ràpida i objectius (v0.11.0)
-- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Cal decidir» (planificar, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia amb «Mou…». Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
+- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Arrossegats per revisar» («Reprograma»: un dia, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia, s'edita o s'esborra des del menú «Accions» de cada fila. Avui ensenya els 5 primers oberts («Mostra'n N més») i plega els fets del dia. Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
 - **Repeticions:** cada dia, dies laborables, cada setmana (dies triats), cada mes, trimestre o any, «cada N». Una sola oberta alhora: la següent substitueix la no feta, que queda com a «no feta». Editar pot aplicar-se a les següents; es poden aturar.
 - **Convertir en tasca:** un element passa a ser una tasca d'un projecte que la persona veu i queda fet.
 - **Objectius** (menú «Objectius»): setmanals (de dilluns a diumenge) o mensuals, d'empresa (tot l'equip els veu, amb un responsable) o personals (privats). Es mesuren amb un comptador amb meta, amb els elements i les tasques vinculats, o com a fet / no fet; sense res per mesurar no mostren 0 %. Vincular un element a un objectiu d'empresa en comparteix el títol i l'estat; un objectiu d'empresa només pren tasques d'àrees que veu tot l'equip. En acabar el període queden «per tancar» i es tanquen a mà (assolit, parcial, no assolit, descartat) o es porten al període següent; es poden repetir.
@@ -111,7 +118,7 @@ dels projectes). El permís d'imports no hi dona accés.
 - Spec: [task-board](../product/specs/task-board.md).
 
 ### Avui, planificació i temps
-- **Avui:** què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida), el resum de la setmana o del mes passat (el dilluns i el dia 1), els meus objectius actius i la meva llista ràpida (v0.11.0), blocs del dia, què ve després, què necessita una decisió, venciments, els meus propers passos amb clients (v0.10.0) i tasques bloquejades.
+- **Avui** (ordenat per al matí des de la v0.24.0): les hores en blocs i les ocupades, i què necessita atenció (tasques endarrerides, que vencen avui, passos amb clients endarrerits, decisions, solapaments a l'agenda i bloquejades), comptat pel servidor i enllaçat al seu grup; què fas ara (temporitzador en marxa, bloc planificat o tasca suggerida, amb el motiu i si la seva planificació se solapa); el resum de la setmana o del mes passat (el dilluns i el dia 1); la feina amb venciment per horitzó (endarrerides, avui, pròxims 7 dies) i altres tasques suggerides; l'agenda del dia amb els solapaments dits amb les hores; els meus propers passos amb clients (v0.10.0); propostes per aprovar i sol·licituds noves, cadascuna amb el seu total; les tasques bloquejades; i al final els meus objectius en files i la meva llista ràpida (v0.11.0). Cada «N més» obre exactament aquell conjunt a Tasques (interval de venciment, o les bloquejades meves o dels meus projectes), Propostes, Clients → Propers passos o Planificació (el dia del solapament, amb els dos blocs marcats) (v0.25.1).
 - **Planificació:** setmana per persona amb blocs (crear, moure, redimensionar, duplicar, repetir), alternativa amb formulari i teclat, avís de solapament i d'ocupació del calendari, càrrega per persona; un venciment no és un bloc i un bloc no és una sessió.
   - **Calendari (v0.15.0):**
     - vista de setmana o de dia, a l'adreça (`?view=day&date=…`) i recordada; al mòbil, un dia alhora;
@@ -156,7 +163,7 @@ dels projectes). El permís d'imports no hi dona accés.
 ### Economia operativa (amb permís financer)
 - Pressupost inicial i revisions conservades; tarifes de cost per persona i general per períodes (un canvi no recalcula l'històric; la correcció retroactiva és explícita, amb motiu i auditada); costos directes.
 - Resum per projecte: hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
-- Resum econòmic global. No és comptabilitat: les factures són a Comptabilitat (v0.24.0, més avall).
+- Resum econòmic global. No és comptabilitat: les factures són a Comptabilitat (v0.26.0, més avall).
 - Spec: [economia-i-portal](../product/specs/economia-i-portal.md).
 - **Tancament del mes (v0.17.0):** Economia → «Tancament». Per a cada mes (per defecte, l'anterior), una fila per
   client × societat emissora × moneda amb el que s'hauria de facturar:
@@ -172,7 +179,7 @@ dels projectes). El permís d'imports no hi dona accés.
   factura externa si es vol; es pot desfer i reobrir (amb motiu). S'exporta en CSV (per concepte i per sessió), sense
   impostos ni número de factura. Avisos el primer dia laborable del mes. Spec:
   [month-close](../product/specs/month-close.md).
-  - **Des de la v0.24.0**, qui té la marca de comptabilitat hi veu «Crea l'esborrany de factura»: un esborrany de factura amb una
+  - **Des de la v0.26.0**, qui té la marca de comptabilitat hi veu «Crea l'esborrany de factura»: un esborrany de factura amb una
     línia per línia congelada (vegeu Comptabilitat). Emetre-la marca el tancament «enviat» amb el número; mentre la
     factura emesa és viva, el tancament no es pot reobrir ni desfer «enviat».
 - **Bosses d'hores (v0.18.0):** un tipus de contracte del projecte amb hores incloses cada mes per una quota, amb
@@ -184,7 +191,7 @@ dels projectes). El permís d'imports no hi dona accés.
   d'hores) i les hores de més; els mesos d'un client amb bossa es tanquen i es reobren en ordre. El client no en veu
   res. Spec: [hour-bank](../product/specs/hour-bank.md).
 
-### Comptabilitat: pressupostos i factures (v0.24.0, sense publicar)
+### Comptabilitat: pressupostos i factures (v0.26.0, sense publicar)
 Un registre de gestió: Whitespring emet pressupostos i factures amb número i impostos i en registra els cobraments. No
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
@@ -269,19 +276,82 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 
 ### Avisos i correu
 - Avisos dins l'app (campana) i, si hi ha SMTP, per correu, amb preferències per tipus. Correu per bústia de sortida a PostgreSQL: un error de correu mai fa fallar l'acció.
+- Per a l'equip, també com a notificació push si la instal·lació té claus VAPID (vegeu «App instal·lable»).
 - Spec: [us-diari](../product/specs/us-diari.md).
+
+### App instal·lable (v0.25.0)
+- **És la mateixa app web** (PWA): s'instal·la des del navegador a Mac, Windows, iPhone, iPad i Android, sense cap
+  botiga. Una sola app per a tothom: s'obre a «Avui», i un usuari de client va al portal com sempre.
+- **Instal·lar-la:** el botó «Instal·la l'app» de la fila del compte (i una targeta a la pàgina d'avisos del portal)
+  obre un diàleg. A Chrome i Edge hi ha el botó «Instal·la»; a l'iPhone, l'iPad i el Safari del Mac, els passos
+  escrits («Comparteix» → «Afegeix a la pantalla d'inici»; «Fitxer» → «Afegeix al Dock»). No es mostra quan l'app ja
+  corre instal·lada. A iOS l'app instal·lada demana iniciar sessió un cop.
+- **Dreceres de la icona:** Avui, Tasques, Planificació i Temps (Android en mostra tres; iOS, cap).
+- **Identitat** (Configuració → General, només administració): «Nom curt de l'app» (fins a 12 caràcters; buit = el
+  nom visible) i «Icona de l'app», una imatge quadrada de 512 px o més amb vista prèvia quadrada i rodona. Sense
+  icona pròpia, la marca neutra de Whitespring. La mateixa icona fa de favicon. La finestra pren el to de la
+  superfície de l'app (clar o fosc), no el color de marca. Les apps ja instal·lades conserven la icona antiga fins
+  que es tornen a instal·lar o el sistema l'actualitza.
+- **Sense connexió, amb l'app oberta:** una franja «Sense connexió» a dalt; el que s'ha escrit es conserva i res es
+  desa en local. Quan el servidor torna a respondre, la franja marxa i les dades es rellegeixen soles; si hi ha un
+  diàleg obert o canvis sense desar, no es toca res i la franja ofereix «Actualitza les dades». El temporitzador
+  rellegeix el servidor.
+- **Sense connexió, en obrir l'app:** on hi ha service worker, una pàgina pròpia «Sense connexió» amb «Torna-ho a
+  provar», que es recupera sola. El worker només respon càrregues de pàgina i només desa aquesta pàgina: mai HTML
+  d'una persona, respostes de l'API ni fitxers. On es registra ho tria la instal·lació (`PWA_WORKER`): `all` (a tot
+  arreu), `push` (només als dispositius amb el push activat; valor per defecte fins que es mesuri en un mòbil real)
+  o `off`.
+- **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola, i «Recarrega» pregunta
+  sempre abans: on l'app sap que hi ha canvis sense desar ho diu («Vols descartar els canvis?»); a la resta de
+  pàgines, que no en porten registre, pregunta igualment («Vols recarregar la pàgina ara?»).
+- **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta:
+  el total que compta el servidor (`GET /me/notifications/unread-count`), no només els de la llista que es veu, i el
+  mateix que porta un push.
+  Amb l'app oberta la posa la campaneta; amb l'app tancada, el número arriba amb cada push (pendent de comprovar en
+  un dispositiu real).
+- **Notificacions push (opcional, només l'equip):** apagades sense claus VAPID, i Integracions ho diu. Cada persona
+  les activa per dispositiu a Configuració → Avisos, a la targeta «Notificacions en aquest dispositiu»: «Activa les
+  notificacions en aquest dispositiu» demana el permís del navegador en aquell clic i el dispositiu surt a «Els meus
+  dispositius», on se'n pot treure qualsevol (també des d'un altre) i «Envia una prova» diu què ha respost el servei
+  de notificacions. Quan no es poden activar, la targeta diu per què amb paraules: la instal·lació no té claus,
+  `PWA_WORKER=off`, el navegador no les admet, l'iPhone o l'iPad les obre en una pestanya (cal instal·lar l'app a la
+  pantalla d'inici primer, i el botó n'explica els passos) o el permís està blocat (i com tornar-lo a donar).
+- **Què porta un push:** el titular de la campaneta (el nom del recurs, mai el contingut), sense icona pròpia (el
+  sistema hi posa la de l'app instal·lada o la del navegador). Tocar-lo porta la finestra oberta de l'app a la pàgina
+  del recurs sense recarregar-la (les preguntes de «canvis sense desar» continuen valent) o, si no n'hi ha cap,
+  n'obre una.
+- **Què rep cadascú:** quan la instal·lació envia push, cada tipus d'avís té un interruptor «Push» al costat del de
+  «Correu»; d'entrada, només els nou que demanen acció (tasca assignada, comentari, sol·licitud i resposta del
+  client, versió aprovada o amb canvis demanats, proposta rebuda, missatge d'un agent i sessió massa llarga).
+  Lliurament de millor esforç: la campaneta continua sent la referència.
+- **Cicle de vida al dispositiu:** «Desactiva-les en aquest dispositiu» treu la subscripció del navegador, el
+  dispositiu del servidor i, amb `PWA_WORKER=push`, el service worker, tot de seguida; tancar la sessió fa el mateix.
+  Cada cop que l'app s'obre, el dispositiu refresca la seva subscripció, i només això: el dispositiu que hi ha a la
+  llista és el consentiment de la persona. Si el servidor ja no el coneix (l'han tret des d'un altre dispositiu, o la
+  sessió va acabar: caducada, contrasenya restablerta, compte desactivat), el navegador deixa de ser un dispositiu,
+  ho diu un cop («Les notificacions d'aquest dispositiu s'han aturat…») i la persona les torna a activar amb un clic
+  (el permís ja hi és). En un navegador compartit, la subscripció que hi va deixar una altra persona es treu en lloc
+  de passar a qui entra. Si la instal·lació canvia les claus, un dispositiu que el servidor coneix es torna a
+  subscriure sol en obrir l'app.
+- **Límits coneguts:** un dispositiu va lligat a la sessió que el va activar. Tancar-la el treu, i passats 7 dies
+  sense obrir l'app la sessió caduca i el push s'atura fins que la persona torna a entrar i les torna a activar en
+  aquell dispositiu (un clic). Els clients del portal no
+  tenen push. No hi ha widgets ni apps natives.
+- Spec: [installable-app](../product/specs/installable-app.md).
 
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
-- **Propostes:** el que un agent no pot fer sol (publicar al client, imports, i des de la v0.24.0 emetre, enviar i cobrar factures) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
+- **Propostes:** el que un agent no pot fer sol (publicar al client, imports, i des de la v0.26.0 emetre, enviar i cobrar factures) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
 - **Converses** entre persones i agents, amb safata per als agents (ells hi passen a llegir; Whitespring no els crida).
-- Fora del xat amb l'assistent (més avall) i de «Proposa línies» dels pressupostos (v0.24.0, amb el mateix model), Whitespring no crida cap model d'IA.
+- Fora del xat amb l'assistent (més avall) i de «Proposa línies» dels pressupostos (v0.26.0, amb el mateix model), Whitespring no crida cap model d'IA.
 - Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
 
 ### Xat amb l'assistent (v0.21.0, opcional)
-- Un botó «Assistent» a la capçalera (o ⌘J) obre un panell des de qualsevol pàgina (a mòbil, a pantalla sencera) que
-  sap on ets (projecte, client, objectiu o la tasca oberta).
+- ⌘J (Ctrl+J) obre una barra ràpida des de qualsevol pàgina: una conversa nova cada cop, amb la resposta a sota;
+  «Obre la conversa» la continua al modal gran i «Continua «…»» recupera l'última (v0.24.0). El botó «Assistent» de
+  la capçalera obre el modal gran, amb les converses a l'esquerra i «Nova conversa» (al mòbil, a pantalla sencera).
+  Totes dues saben on ets (projecte, client, objectiu o la tasca oberta).
 - Demanes coses en una frase («crea'm el projecte Web Acme amb un pressupost de 4.500 €», «hem gastat 300 € en
   llicències al projecte X», «com va el client Y») i l'assistent les fa a Whitespring com tu, amb els teus permisos; la
   resposta arriba en directe i cada pas surt com una línia enllaçada al que ha creat o tocat.
@@ -322,8 +392,9 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
-- Les integracions absents (SMTP, calendari, antivirus, Typst per als PDF de factures, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+- Les integracions absents (SMTP, calendari, antivirus, push, Typst per als PDF de factures, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+- Instal·lable com a app (v0.25.0): manifest propi de cada instal·lació, franges de «Sense connexió» i de versió nova als dos layouts.
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.24.0), factura electrònica, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0), factura electrònica, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

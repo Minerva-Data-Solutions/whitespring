@@ -1,17 +1,19 @@
 <script setup lang="ts">
-// Which notifications also arrive by email (in-app is always on), grouped by what they are about.
-interface Pref { kind: string, inApp: true, email: boolean }
+// Which notifications also arrive by email and, for the team, as a push notification on their devices (in-app is
+// always on), grouped by what they are about.
+interface Pref { kind: string, inApp: true, email: boolean, push?: boolean }
 // `base`: /api/v1/me for the team, /api/v1/portal for client users (portal-client 05).
 // `emailConfigured`: when the caller knows the installation has no e-mail, the card says so (the choice is still saved).
-const props = withDefaults(defineProps<{ base?: string, emailConfigured?: boolean | null }>(), { base: '/api/v1/me', emailConfigured: null })
+// `push`: the installation sends push notifications, so each kind gets a second switch (installable-app 06).
+const props = withDefaults(defineProps<{ base?: string, emailConfigured?: boolean | null, push?: boolean }>(), { base: '/api/v1/me', emailConfigured: null, push: false })
 const { t } = useI18n()
 const toasts = useToasts()
 const { data: prefs, refresh, error } = await useFetch<Pref[]>(`${props.base}/notification-preferences`, { default: () => [] })
 // One change at a time per switch: it shows what was asked while the request is on its way, then what the server says.
 const { ask, shown, busy, saved, anyBusy } = useAsked()
-async function send(p: Pref, email: boolean) {
+async function send(p: Pref, change: { email: boolean } | { push: boolean }) {
   let ok = true
-  try { await $fetch<unknown>(`${props.base}/notification-preferences/${p.kind}` as string, { method: 'PUT', body: { email } }) }
+  try { await $fetch<unknown>(`${props.base}/notification-preferences/${p.kind}` as string, { method: 'PUT', body: change }) }
   catch (e) { ok = false; toasts.error(e) }
   await refresh()
   return ok
@@ -37,8 +39,8 @@ const groups = computed(() => {
     <div class="@container card-body gap-5">
       <p class="sr-only" role="status">{{ anyBusy ? t('common.saving') : saved ? t('common.saved') : '' }}</p>
       <div>
-        <h2 class="section-title">{{ t('notify.prefs') }}</h2>
-        <p class="text-sm muted mt-1">{{ t('notify.prefsHelp') }}</p>
+        <h2 class="section-title">{{ t(push ? 'notify.prefsPush' : 'notify.prefs') }}</h2>
+        <p class="text-sm muted mt-1">{{ t(push ? 'notify.prefsPushHelp' : 'notify.prefsHelp') }}</p>
       </div>
       <p v-if="emailConfigured === false" class="flex items-start gap-2 text-sm rounded-field border border-base-300 bg-[var(--tone-sand)] px-3 py-2">
         <AppIcon name="warn" :size="16" class="mt-0.5" /><span>{{ t('notify.noEmail') }}</span>
@@ -47,10 +49,22 @@ const groups = computed(() => {
       <div v-else class="grid gap-x-10 gap-y-6 @2xl:grid-cols-2">
         <fieldset v-for="g in groups" :key="g.topic">
           <legend class="font-semibold text-sm mb-2">{{ t(`notify.topic.${g.topic}`) }}</legend>
-          <ul class="flex flex-col gap-2.5">
+          <!-- Two switches per kind: the column names are for the eye, each switch carries its own full name. -->
+          <template v-if="push">
+            <p class="flex justify-end gap-2 text-meta muted mb-1.5" aria-hidden="true"><span class="w-12 text-center">{{ t('notify.columnEmail') }}</span><span class="w-12 text-center">{{ t('notify.columnPush') }}</span></p>
+            <ul class="flex flex-col gap-2.5">
+              <li v-for="p in g.items" :key="p.kind" class="flex items-start gap-2 text-sm">
+                <span class="flex-1">{{ t(`notify.kind.${p.kind}`) }}</span>
+                <AskedState class="shrink-0" :busy="busy(p.kind) || busy(`${p.kind}:push`)" :saved="saved === p.kind || saved === `${p.kind}:push`" />
+                <span class="w-12 flex justify-center shrink-0"><input type="checkbox" class="toggle toggle-sm mt-0.5" :class="{ 'opacity-60': busy(p.kind) }" :checked="shown(p.kind, p.email)" :aria-label="t('notify.byEmail', { kind: t(`notify.kind.${p.kind}`) })" :aria-busy="busy(p.kind)" @change="ask($event, p.kind, (email: boolean) => send(p, { email }))"></span>
+                <span class="w-12 flex justify-center shrink-0"><input type="checkbox" class="toggle toggle-sm mt-0.5" :class="{ 'opacity-60': busy(`${p.kind}:push`) }" :checked="shown(`${p.kind}:push`, p.push ?? false)" :aria-label="t('notify.byPush', { kind: t(`notify.kind.${p.kind}`) })" :aria-busy="busy(`${p.kind}:push`)" @change="ask($event, `${p.kind}:push`, (on: boolean) => send(p, { push: on }))"></span>
+              </li>
+            </ul>
+          </template>
+          <ul v-else class="flex flex-col gap-2.5">
             <li v-for="p in g.items" :key="p.kind">
               <label class="flex items-start gap-3 text-sm cursor-pointer" :class="{ 'pointer-events-none': busy(p.kind) }">
-                <input type="checkbox" class="toggle toggle-sm mt-0.5 shrink-0" :class="{ 'opacity-60': busy(p.kind) }" :checked="shown(p.kind, p.email)" :aria-busy="busy(p.kind)" @change="ask($event, p.kind, (email: boolean) => send(p, email))">
+                <input type="checkbox" class="toggle toggle-sm mt-0.5 shrink-0" :class="{ 'opacity-60': busy(p.kind) }" :checked="shown(p.kind, p.email)" :aria-busy="busy(p.kind)" @change="ask($event, p.kind, (email: boolean) => send(p, { email }))">
                 <span class="flex-1">{{ t(`notify.kind.${p.kind}`) }}</span>
                 <AskedState class="shrink-0" :busy="busy(p.kind)" :saved="saved === p.kind" />
               </label>

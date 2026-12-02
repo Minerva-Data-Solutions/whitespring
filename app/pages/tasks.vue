@@ -10,6 +10,14 @@ const status = usePersistedRef('tasks.status', 'pending,ready,in_progress,blocke
 const q = usePersistedRef('tasks.q', '')
 const projectId = usePersistedRef('tasks.project', '')
 const personId = usePersistedRef('tasks.person', '')
+// A link that says what it opens (Today: «my open tasks») wins over what was left here last time.
+useLinkFilters(() => {
+  if (useRoute().query.mine !== '1') return
+  mine.value = true
+  status.value = 'pending,ready,in_progress,blocked,in_review'
+  q.value = ''
+  projectId.value = ''
+})
 const statuses = TASK_STATUSES
 // List or board (task-board 02): `?view=board` in the address, remembered for next time.
 const route = useRoute()
@@ -23,8 +31,37 @@ function setView(v: 'list' | 'board') {
 const { data: projects } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/projects', { default: () => [] })
 const { data: people } = useLazyFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 const assignee = computed(() => (mine.value ? me.value?.id : personId.value || undefined))
+// A set opened from Today (due dates in a window, or «mine or on my projects»): in the address, never remembered, and
+// shown as filters that can be taken away.
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const dueFrom = computed(() => (isDate(route.query.dueFrom) ? route.query.dueFrom : undefined))
+const dueBefore = computed(() => (isDate(route.query.dueBefore) ? route.query.dueBefore : undefined))
+const involved = computed(() => route.query.involved === 'me')
+// Opening «mine or on my projects» (Today's blocked tasks) clears what was left here, so the set is exactly that.
+useLinkFilters(() => {
+  if (!involved.value) return
+  q.value = ''
+  projectId.value = ''
+  if (typeof route.query.status === 'string') status.value = route.query.status
+})
+function dropQuery(...keys: string[]) {
+  const next = { ...route.query }
+  for (const k of keys) delete next[k]
+  void router.replace({ query: next })
+}
+const { locale } = useI18n()
+const windowLabel = computed(() => {
+  if (dueFrom.value && dueBefore.value) return dueFrom.value === dueBefore.value ? t('tasks.dueOn', { day: formatDay(dueFrom.value, locale.value) }) : t('tasks.dueBetween', { from: formatDay(dueFrom.value, locale.value), to: formatDay(dueBefore.value, locale.value) })
+  if (dueBefore.value) return t('tasks.dueUntil', { day: formatDay(dueBefore.value, locale.value) })
+  if (dueFrom.value) return t('tasks.dueFrom', { day: formatDay(dueFrom.value, locale.value) })
+  return null
+})
 const { data, refresh, error } = await useFetch('/api/v1/tasks', {
-  query: computed(() => ({ assigneeId: assignee.value, projectId: projectId.value || undefined, status: status.value || undefined, q: q.value || undefined })),
+  query: computed(() => ({
+    assigneeId: involved.value ? undefined : assignee.value, involved: involved.value ? 'me' as const : undefined,
+    projectId: projectId.value || undefined, status: status.value || undefined, q: q.value || undefined,
+    dueFrom: dueFrom.value, dueBefore: dueBefore.value,
+  })),
 })
 
 async function setStatus(task: { id: string, version: number }, value: string) {
@@ -62,9 +99,13 @@ async function setStatus(task: { id: string, version: number }, value: string) {
         <option value="">{{ t('common.all') }}</option>
         <option v-for="s in statuses" :key="s" :value="s">{{ t(`tasks.status.${s}`) }}</option>
       </select>
-      <label class="label cursor-pointer gap-2 text-sm text-base-content"><input v-model="mine" type="checkbox" class="toggle toggle-sm">{{ t('tasks.mine') }}</label>
+      <label v-if="!involved" class="label cursor-pointer gap-2 text-sm text-base-content"><input v-model="mine" type="checkbox" class="toggle toggle-sm">{{ t('tasks.mine') }}</label>
       <span v-if="view === 'list'" class="muted text-sm sm:ml-auto num" aria-live="polite">{{ t('tasks.count', { n: data?.length ?? 0 }, data?.length ?? 0) }}</span>
     </div>
+    <ul v-if="windowLabel || involved" class="flex flex-wrap gap-2 -mt-2" :aria-label="t('tasks.activeFilters')">
+      <li v-if="windowLabel"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: windowLabel })" @click="dropQuery('dueFrom', 'dueBefore')">{{ windowLabel }}<AppIcon name="close" :size="14" /></button></li>
+      <li v-if="involved"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: t('tasks.involvedMe') })" @click="dropQuery('involved', 'status')">{{ t('tasks.involvedMe') }}<AppIcon name="close" :size="14" /></button></li>
+    </ul>
     <TaskBoard v-if="view === 'board'" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :q="q" show-project />
     <div v-else class="card bg-base-100 overflow-x-auto">
       <LoadError v-if="error" @retry="refresh()" />

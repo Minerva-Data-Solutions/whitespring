@@ -39,10 +39,10 @@ L'administració **no és especial** pel que fa al contingut.
 | Registrar hores pròpies | Sí | Sí |
 | Crear, editar o eliminar hores d'una altra persona | Amb permís «Edita hores alienes»: motiu obligatori, auditat, i només en projectes que veu | Igual |
 | Planificar blocs per a una altra persona | En tasques que veu | Igual |
-| Comptabilitat: factures, pressupostos, cobraments, catàleg (v0.24.0) | Amb la marca «Comptabilitat» (per defecte) | Amb la marca (comptable) |
-| Configuració de comptabilitat: dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius, sèries (v0.24.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
+| Comptabilitat: factures, pressupostos, cobraments, catàleg (v0.26.0) | Amb la marca «Comptabilitat» (per defecte) | Amb la marca (comptable) |
+| Configuració de comptabilitat: dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius, sèries (v0.26.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 
-Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.24.0). Els membres no en tenen cap.
+Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
 ## Accés perdut i conflictes
 
@@ -63,7 +63,7 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 - Restabliment de contrasenya (v0.5.0): amb SMTP, des de «He oblidat la contrasenya» (mateixa resposta per a qualsevol adreça); sempre, l'administració pot generar un enllaç d'un sol ús d'1 h per a qualsevol persona amb contrasenya, i qui té «Publicació», per als usuaris de client. Restablir tanca totes les sessions; tot queda auditat. Els agents no en tenen.
 - No s'utilitza el plugin `admin` de Better Auth perquè exposa la suplantació d'usuaris (`impersonate-user`), que trencaria la privacitat de l'àrea personal.
 - CSRF: les mutacions de `/api/v1` rebutgen `Origin` aliè i `Sec-Fetch-Site: cross-site`. Better Auth protegeix `/api/auth`.
-- Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions, feed ICS i, des de la v0.24.0, els enllaços públics `/d/<token>` (30 per minut i IP) i `/u/<token>` (20) (en memòria, vàlid per a una sola rèplica).
+- Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions, feed ICS i, des de la v0.26.0, els enllaços públics `/d/<token>` (30 per minut i IP) i `/u/<token>` (20) (en memòria, vàlid per a una sola rèplica).
 
 ## Tokens d'API
 
@@ -101,7 +101,7 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 | Responsable de tasques | Sí |
 | Responsable de projecte, propietari de blocs, temporitzador i hores pròpies | No (`invalid_user` / `agent_not_allowed`) |
 | Planificar blocs o editar hores d'una persona | Amb les mateixes regles i permisos que una persona |
-| Imports, publicació, edita hores alienes, comptabilitat (v0.24.0) | Desactivats per defecte; l'administració els activa un per un (auditat) |
+| Imports, publicació, edita hores alienes, comptabilitat (v0.26.0) | Desactivats per defecte; l'administració els activa un per un (auditat) |
 | Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
 
 ## Propostes d'agents (v0.7.0)
@@ -111,7 +111,7 @@ Decisió: [propostes amb aprovació](../product/plans/agents-actius/decisions/01
 - **Accions que surten fora** (marca `approval` al contracte; l'OpenAPI ho diu a cada ruta):
   - **Publicació:** moure un projecte a una altra àrea (v0.16.0), publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
   - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes (i marcar-los repercutibles), crear un projecte amb import, i el tancament del mes (l'import del mes de preu tancat, tancar, marcar i desfer «enviat»; v0.17.0).
-  - **Comptabilitat** (v0.24.0, classe `accounting`): emetre factures i rectificatives, enviar factures i pressupostos, acceptar i rebutjar pressupostos, registrar i esborrar cobraments, crear enllaços signats i facturar un tancament del mes. L'aprova qui té la marca de comptabilitat, no qui només té «Imports».
+  - **Comptabilitat** (v0.26.0, classe `accounting`): emetre factures i rectificatives, enviar factures i pressupostos, acceptar i rebutjar pressupostos, registrar i esborrar cobraments, crear enllaços signats i facturar un tancament del mes. L'aprova qui té la marca de comptabilitat, no qui només té «Imports».
 - Un **agent** que en crida una rep `403 approval_required`, amb `data.proposeWith` a punt per a `POST /proposals`. També a MCP, fins i tot amb `dryRun`. Les persones (sessió o token personal) les fan directament, com abans.
 - **Qui veu una proposta:** qui l'ha feta, la persona responsable de l'agent (`agent_owner_id`), i qualsevol persona que té tots els permisos que demana i veu el projecte afectat. Per a la resta, 404.
 - **Qui l'aprova, l'edita o la rebutja:** una persona (mai un agent ni qui l'ha proposada) que en aquell moment té tots els permisos necessaris i veu tots els projectes que toca. Es torna a comprovar en aprovar, i cada pas el torna a comprovar la seva ruta.
@@ -207,6 +207,48 @@ Decisions: [gestió i permisos](../product/plans/project-templates/decisions/04-
 - **Agents i assistents:** desar un projecte amb el pressupost, crear des d'una plantilla amb imports, i guanyar un
   plantejat amb una plantilla que en té són propostes (`approval: 'finance'`). La vista prèvia no ho és mai.
   Arxivar i deixar de compartir són destructives per a l'assistent (`confirm`).
+
+## App instal·lable i push (v0.25.0)
+
+Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
+[06](../product/plans/installable-app/decisions/06-notificacions-push.md),
+[07](../product/plans/installable-app/decisions/07-identitat-de-l-app-instal-lada.md) i
+[08](../product/plans/installable-app/decisions/08-el-portal-de-client-tambe-s-instal-la.md).
+
+- **Manifest, icones i pàgina «Sense connexió»** (`/manifest.webmanifest`, `/app-icon/…`, `/icons/…`, `/offline`):
+  públics i iguals per a tothom. No llegeixen la sessió i només porten el nom de marca, el nom curt i la icona. Les
+  dreceres són les quatre del menú; cap nom intern.
+- **Icona i nom curt de l'app:** només una administració amb sessió de navegador (`PUT|DELETE /settings/app-icon`,
+  `appShortName` a `PATCH /settings`; `auth: 'session'`, `adminOnly`). Cap token, agent ni assistent. Auditat
+  (`settings.app_icon.set`, `settings.app_icon.remove`, `settings.update`). `GET /settings` diu quan es va pujar la
+  icona, mai el seu hash.
+- **Els dispositius són personals:** cadascú veu, prova i treu només els seus (`/me/push-subscriptions`); el d'una
+  altra persona és 404. L'administració no veu els dispositius de ningú més.
+- **Registrar un dispositiu** demana una persona de l'equip amb sessió de navegador: un token rep
+  `403 token_not_allowed`, un agent `agent_not_allowed`, un assistent `assistant_not_allowed` i un usuari de client
+  `403`. Per això no és una eina MCP. Llistar, provar i treure sí que es poden fer amb el token de la mateixa
+  persona; treure és destructiva per a l'assistent (`confirm`).
+- **Fins a 10 dispositius per persona** (`409 too_many_push_devices`, també amb registres simultanis: es fan d'un en
+  un per persona) i un per sessió: un `endpoint` nou des de la
+  mateixa sessió substitueix l'anterior. Un `endpoint` que era d'una altra persona (ordinador compartit) torna a
+  començar com a seu, sense el que hi havia a la cua.
+- **El dispositiu de la llista és el consentiment:** només el clic de la persona («Activa…») en crea un. El que
+  l'app envia sola en obrir-se (`refresh: true`) només actualitza un dispositiu que el servidor encara coneix —el
+  d'aquest `endpoint`, o el d'aquesta sessió si el navegador ha renovat la subscripció— i mai pren el d'una altra
+  persona; altrament respon `409 push_device_unknown` i no crea res. Un dispositiu tret des d'un altre navegador no
+  torna sol. Un refresc només mou un dispositiu a la sessió nova mentre la sessió on es va activar encara és viva; si
+  ja ha acabat, el dispositiu s'esborra en aquell moment, encara que ningú n'hagués netejat la fila.
+- **Cicle de vida:** el dispositiu viu mentre viu la sessió que el va registrar. Tancar-la, revocar-la, restablir la
+  contrasenya o desactivar el compte l'esborren (cascada), i l'enviament ignora les sessions caducades.
+- **Navegador compartit:** una subscripció és del navegador, no de la persona. Si hi entra algú altre, l'app treu
+  la subscripció que hi havia en lloc de registrar-la per a qui entra, i un usuari de client que hi entra també la
+  treu. Tancar la sessió la treu sempre.
+- **Qui rep push:** només persones de l'equip, per als tipus que tenen activats, i només d'avisos que ja reben a la
+  campaneta (que només es creen per a qui veu el recurs). Els usuaris de client i els agents no en reben; les
+  preferències del portal no tenen `push`.
+- **`GET /push/config`** (si està activat i la clau pública, que no és cap secret): només l'equip intern.
+- **Auditoria:** `push_device.register`, `push_device.remove` i `push_device.test`, amb l'etiqueta del dispositiu i
+  mai l'`endpoint` ni les claus.
 
 ## Clients i pipeline (v0.10.0)
 
@@ -324,11 +366,11 @@ Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i
 - **Portal:** el client no en veu res.
 - **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
   `direct_cost.rebillable`.
-- **Factura des del tancament (v0.24.0):** només la marca de comptabilitat (no cal «Imports»: els imports ja els va
+- **Factura des del tancament (v0.26.0):** només la marca de comptabilitat (no cal «Imports»: els imports ja els va
   congelar qui va tancar). Amb una factura emesa viva, reobrir, desfer «enviat» i marcar-lo a mà responen
   `409 has_invoice`.
 
-## Comptabilitat (v0.24.0)
+## Comptabilitat (v0.26.0)
 
 Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-permisos-de-comptabilitat.md), [agents i IA](../product/plans/accounting/decisions/10-agents-i-ia.md).
 

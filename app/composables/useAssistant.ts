@@ -1,10 +1,13 @@
-// The assistant panel (agent-chat 06): open from any page (header button, Ctrl/⌘ + J), with the page it was opened on
-// as context. The context comes from the route — a project, client, goal, or the task sheet open over the page.
+// The assistant (assistant-modal): a quick bar (Ctrl/⌘ + J — a new conversation each time, kept in the history) and a
+// large modal (the header button) with the conversations on the side. Both are the same dialog, so «Open the
+// conversation» widens the quick bar without closing anything. The page it was opened on goes as context: a project,
+// client, goal, or the task sheet open over the page.
 export type AssistantContextType = 'project' | 'client' | 'task' | 'goal'
 export interface AssistantContext { type: AssistantContextType, id: string }
+export type AssistantMode = 'closed' | 'quick' | 'full'
 
 export function useAssistant() {
-  const open = useState('assistant-open', () => false)
+  const mode = useState<AssistantMode>('assistant-mode', () => 'closed')
   const threadId = useState<string | null>('assistant-thread', () => null)
   const route = useRoute()
   const pageContext = computed<AssistantContext | null>(() => {
@@ -13,11 +16,17 @@ export function useAssistant() {
     if (!m) return null
     return { type: m[1] === 'projects' ? 'project' : m[1] === 'clients' ? 'client' : 'goal', id: m[2]! }
   })
+  const open = computed(() => mode.value !== 'closed')
+  /** The quick bar always starts a new conversation: the thread is created with the first message. */
+  const quick = () => { threadId.value = null; mode.value = 'quick' }
+  const full = () => { mode.value = 'full' }
+  const close = () => { mode.value = 'closed' }
   return {
-    open, threadId, pageContext,
-    show: () => { open.value = true },
-    close: () => { open.value = false },
-    toggle: () => { open.value = !open.value },
+    mode, open, threadId, pageContext, quick, full, close,
+    /** Ctrl/⌘ + J: the quick bar, or close whatever is open. */
+    toggleQuick: () => { if (open.value) close(); else quick() },
+    /** The header button: the large modal with the conversation there was, or close it. */
+    toggleFull: () => { if (mode.value === 'full') close(); else full() },
   }
 }
 

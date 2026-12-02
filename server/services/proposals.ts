@@ -30,7 +30,7 @@ export type ProposalInput = z.infer<typeof ProposalInput>
 
 type Permission = 'publish' | 'finance' | 'automation' | 'accounting'
 // `automation` depends on the rule (admin, or owner of its project): checked per operation in `approvable`.
-// `accounting` (v0.24.0): the accounting flag, never `canViewFinance`.
+// `accounting` (v0.26.0): the accounting flag, never `canViewFinance`.
 const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : p === 'accounting' ? a.canManageAccounting : true)
 const shapeOf = (s: z.ZodType | undefined) => (s && 'shape' in s ? (s as z.ZodObject).shape as Record<string, z.ZodType> : undefined)
 
@@ -178,14 +178,27 @@ export async function expireProposals(now = new Date()) {
 
 export interface ProposalFilter { status?: ProposalStatus[], mine?: 'proposed' | 'to_approve', limit?: number }
 
-export async function listProposals(actor: Actor, f: ProposalFilter = {}) {
-  requireInternal(actor)
-  await expireProposals()
-  const db = getDb()
+function filterConds(actor: Actor, f: ProposalFilter) {
   const conds: SQL[] = [canSeeRow(actor)]
   if (f.status?.length) conds.push(inArray(proposals.status, f.status))
   if (f.mine === 'proposed') conds.push(eq(proposals.proposedBy, actor.userId))
   if (f.mine === 'to_approve') conds.push(or(sql`${proposals.proposedBy} <> ${actor.userId}`, sql`${proposals.viaGrantId} is not null`, sql`${proposals.viaAssistantThreadId} is not null`)!, eq(proposals.status, 'pending'))
+  return conds
+}
+
+/** How many proposals wait for me to decide, whatever a list shows (Today's summary). */
+export async function countProposalsToApprove(actor: Actor) {
+  if (actor.role === 'client') return 0
+  await expireProposals()
+  const [r] = await getDb().select({ n: sql<number>`count(*)::int` }).from(proposals).where(and(...filterConds(actor, { mine: 'to_approve' })))
+  return r?.n ?? 0
+}
+
+export async function listProposals(actor: Actor, f: ProposalFilter = {}) {
+  requireInternal(actor)
+  await expireProposals()
+  const db = getDb()
+  const conds = filterConds(actor, f)
   const proposer = sql<string>`(select ${user.name} from ${user} where ${user.id} = ${proposals.proposedBy})`
   const rows = await db.select({
     id: proposals.id, title: proposals.title, status: proposals.status, required: proposals.required, projectId: proposals.projectId,
@@ -379,7 +392,7 @@ export async function proposalApprovers(id: string): Promise<string[]> {
     const [proj] = await db.select({ ownerId: projects.ownerId }).from(projects).where(eq(projects.id, p.projectId))
     if (proj?.ownerId && await can(proj.ownerId)) return [proj.ownerId]
   }
-  // Accounting proposals (v0.24.0 OR-10) go to whoever holds the accounting flag, admin or not; the rest to the admins.
+  // Accounting proposals (v0.26.0 OR-10) go to whoever holds the accounting flag, admin or not; the rest to the admins.
   const who = (p.required as Permission[]).includes('accounting')
     ? or(eq(user.role, 'admin'), eq(internalMemberships.canManageAccounting, true))
     : eq(user.role, 'admin')

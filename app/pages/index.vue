@@ -2,7 +2,7 @@
 definePageMeta({ layout: false })
 const { t } = useI18n()
 useHead({ title: t('landing.title') })
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 const { data: gh } = await useFetch('/api/v1/public/github', { server: false, default: () => ({ url: null as string | null, stars: null as number | null }) })
 // Signed-in visitors get a shortcut to the app instead of the login button. Failure just means "not signed in".
 const { data: me } = await useFetch('/api/v1/me', { server: false, default: () => null })

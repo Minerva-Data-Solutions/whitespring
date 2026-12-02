@@ -249,7 +249,7 @@ describe('OR-2 the tool loop (via 1)', () => {
     const t = await createThread(mia, {})
     const a = await actorFromBearer(`Bearer ${(await issueTurnToken(mia.userId, t.id, 'api')).token}`)
     const names = assistantTools(a, []).map(x => x.name)
-    // Invoices, quotes and the catalogue only with the accounting flag (v0.24.0 OR-10).
+    // Invoices, quotes and the catalogue only with the accounting flag (v0.26.0 OR-10).
     const accounting = ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems']
     for (const n of CORE_TOOLS) expect(names.includes(n), n).toBe(!accounting.includes(n))
     expect(names).not.toContain('approveProposal')
@@ -387,7 +387,7 @@ import { createTask } from '../server/services/tasks'
 describe('OR-3 confirmations', () => {
   it('the routes the assistant must have confirmed form a closed list', () => {
     const marked = Object.entries(routes).filter(([, c]) => (c as { confirm?: string }).confirm === 'destructive').map(([n]) => n).sort()
-    expect(marked).toEqual(['addAreaMember', 'addProjectMember', 'archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'archiveProjectTemplate', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteInvoice', 'deleteInvoicePayment', 'deleteMilestone', 'deleteQuickItem', 'deleteQuote', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'revokeShareLink', 'stopGoalRepeat', 'stopQuickSeries', 'unlinkDocumentTask', 'unlinkRequestTask', 'unshareProjectTemplate', 'updateArea', 'updateCatalogItem', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
+    expect(marked).toEqual(['addAreaMember', 'addProjectMember', 'archiveClientActivity', 'archiveClientDocument', 'archiveGoal', 'archivePlannedProject', 'archiveProjectTemplate', 'cancelNextStep', 'deleteAbsence', 'deleteBlock', 'deleteContact', 'deleteEntry', 'deleteHoliday', 'deleteInvoice', 'deleteInvoicePayment', 'deleteMilestone', 'deletePushSubscription', 'deleteQuickItem', 'deleteQuote', 'deleteWorkSchedule', 'removeAreaMember', 'removeExternalRef', 'removeProjectMember', 'revokeShareLink', 'stopGoalRepeat', 'stopQuickSeries', 'unlinkDocumentTask', 'unlinkRequestTask', 'unshareProjectTemplate', 'updateArea', 'updateCatalogItem', 'updateClient', 'updateDeliverable', 'updateProject', 'updateTask'])
     expect(routes.updateTask.confirmIf!({ status: 'cancelled' })).toBe(true)
     expect(routes.updateTask.confirmIf!({ title: 'x' })).toBe(false)
   })

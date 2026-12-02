@@ -1,4 +1,4 @@
-// v0.24.0 accounting-invoicing OR-9 (behaviour 13): a closed month becomes an invoice draft with one line per frozen
+// v0.26.0 accounting-invoicing OR-9 (behaviour 13): a closed month becomes an invoice draft with one line per frozen
 // line, its total exactly the close's; issuing that invoice marks the close «sent» with the number; a close with an
 // issued invoice cannot be reopened, and reopening one with a draft removes the draft. Agents propose it.
 import { eq } from 'drizzle-orm'

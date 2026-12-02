@@ -1,6 +1,6 @@
-import { and, asc, eq, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { projects, tasks } from '../database/schema'
+import { clientNextSteps, projects, tasks } from '../database/schema'
 import type { Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
 import { listBlocks } from './planning'
@@ -8,28 +8,98 @@ import { getSettings } from './settings'
 import { listTasks, OPEN_STATUSES } from './tasks'
 import { getTimer } from './time'
 import { listSteps } from './pipeline/next-steps'
+import { countNewRequests } from './client-requests'
+import { countProposalsToApprove } from './proposals'
 
-/** Today in the installation time zone: own blocks, own due tasks for the next 7 days, relevant blocked tasks, timer. */
+/** Each due group lists at most this many; its total comes apart, counted in the database. */
+const GROUP_SHOWN = 20
+const LIST_SHOWN = 50
+
+/**
+ * Today in the installation time zone: own blocks, own due tasks for the next 7 days (a sample of each horizon:
+ * overdue, today, the coming days), my next steps with clients, relevant blocked tasks and the timer. The summary's
+ * totals are counts over everything I may see, never the length of a list (ui-review v0.24.0).
+ */
 export async function getToday(actor: Actor) {
   const db = getDb()
   const { timezone } = await getSettings()
-  const [bounds] = (await db.execute<{ start: Date, end: Date, today: string, week: string }>(sql`
+  const [bounds] = (await db.execute<{ start: Date, end: Date, today: string, yesterday: string, tomorrow: string, week: string }>(sql`
     select (date_trunc('day', now() at time zone ${timezone}) at time zone ${timezone}) as start,
            ((date_trunc('day', now() at time zone ${timezone}) + interval '1 day') at time zone ${timezone}) as end,
            (now() at time zone ${timezone})::date::text as today,
+           ((now() at time zone ${timezone})::date - 1)::text as yesterday,
+           ((now() at time zone ${timezone})::date + 1)::text as tomorrow,
            ((now() at time zone ${timezone})::date + 7)::text as week`)).rows
-  const { start, end, today, week } = bounds!
-  const [blocks, due, blocked, timer, nextSteps] = await Promise.all([
+  const { start, end, today, yesterday, tomorrow, week } = bounds!
+  const mine = { assigneeId: actor.userId, status: OPEN_STATUSES, limit: GROUP_SHOWN }
+  const blockedWhere = and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
+    or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)))
+  const internal = actor.role !== 'client'
+  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests] = await Promise.all([
     listBlocks(actor, { from: new Date(start), to: new Date(end) }),
-    listTasks(actor, { assigneeId: actor.userId, status: OPEN_STATUSES, dueBefore: week, limit: 50 }),
+    listTasks(actor, { ...mine, dueBefore: yesterday }),
+    listTasks(actor, { ...mine, dueFrom: today, dueBefore: today }),
+    listTasks(actor, { ...mine, dueFrom: tomorrow, dueBefore: week }),
+    db.select({
+      overdue: sql<number>`count(*) filter (where ${tasks.dueDate} < ${today})::int`,
+      dueToday: sql<number>`count(*) filter (where ${tasks.dueDate} = ${today})::int`,
+      upcoming: sql<number>`count(*) filter (where ${tasks.dueDate} > ${today})::int`,
+    }).from(tasks).where(and(sql`${tasks.projectId} in (${visibleProjectIds(actor)})`, eq(tasks.assigneeId, actor.userId),
+      inArray(tasks.status, OPEN_STATUSES), lte(tasks.dueDate, week))),
     db.select({ id: tasks.id, title: tasks.title, projectId: tasks.projectId, projectName: projects.name, assigneeId: tasks.assigneeId })
-      .from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId))
-      .where(and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
-        or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId))))
-      .orderBy(asc(tasks.title)).limit(50),
+      .from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(blockedWhere).orderBy(asc(tasks.title)).limit(LIST_SHOWN),
+    db.select({ n: sql<number>`count(*)::int` }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(blockedWhere),
     getTimer(actor),
-    actor.role === 'client' ? [] : listSteps(actor, { assigneeId: actor.userId, to: week, limit: 50 }),
+    internal ? listSteps(actor, { assigneeId: actor.userId, to: week, limit: LIST_SHOWN }) : [],
+    internal
+      ? db.select({ total: sql<number>`count(*)::int`, overdue: sql<number>`count(*) filter (where ${clientNextSteps.dueDate} < ${today})::int` })
+        .from(clientNextSteps).where(and(eq(clientNextSteps.status, 'open'), eq(clientNextSteps.assigneeId, actor.userId), lte(clientNextSteps.dueDate, week)))
+      : [{ total: 0, overdue: 0 }],
+    countProposalsToApprove(actor),
+    countNewRequests(actor),
   ])
-  return { today, timezone, blocks, due: due.filter(t => t.dueDate), blocked, timer, nextSteps }
+  const due = [...overdue, ...dueToday, ...upcoming].filter(t => t.dueDate)
+  const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
+  const timing = summarize(today, [], blocks, [])
+  return {
+    today, timezone, blocks, due, blocked, timer, nextSteps,
+    summary: {
+      ...timing, overdue: c.overdue, dueToday: c.dueToday, upcoming: c.upcoming, dueTotal: c.overdue + c.dueToday + c.upcoming,
+      stepsOverdue: stepCounts[0]?.overdue ?? 0, stepsTotal: stepCounts[0]?.total ?? 0, blockedTotal: blockedTotal[0]?.n ?? 0,
+      proposalsToApprove, newRequests,
+      // The dates each horizon covers, so a link can open exactly that set (/tasks?dueFrom=…&dueBefore=…).
+      horizon: { yesterday, today, tomorrow, week },
+    },
+  }
+}
+
+type Span = { id: string, startsAt: Date | string, endsAt: Date | string }
+
+/**
+ * What the day holds, counted here so every client reads the same numbers (ui-review v0.24.0): due tasks by horizon,
+ * planned time as the sum of blocks and as clock time covered, and each pair of my blocks that overlap.
+ */
+export function summarize(today: string, due: { dueDate: string | null }[], blocks: Span[], steps: { state: string | null }[]) {
+  const ms = (d: Date | string) => new Date(d).getTime()
+  const sorted = [...blocks].sort((a, b) => ms(a.startsAt) - ms(b.startsAt))
+  let plannedMinutes = 0, coveredMinutes = 0, reach = -Infinity
+  const overlaps: { firstId: string, secondId: string, minutes: number }[] = []
+  for (const [i, b] of sorted.entries()) {
+    const s = ms(b.startsAt), e = ms(b.endsAt)
+    plannedMinutes += (e - s) / 60_000
+    coveredMinutes += Math.max(0, e - Math.max(s, reach)) / 60_000
+    reach = Math.max(reach, e)
+    for (const a of sorted.slice(0, i)) {
+      const minutes = (Math.min(ms(a.endsAt), e) - Math.max(ms(a.startsAt), s)) / 60_000
+      if (minutes > 0) overlaps.push({ firstId: a.id, secondId: b.id, minutes: Math.round(minutes) })
+    }
+  }
+  return {
+    overdue: due.filter(t => t.dueDate! < today).length,
+    dueToday: due.filter(t => t.dueDate === today).length,
+    upcoming: due.filter(t => t.dueDate! > today).length,
+    stepsOverdue: steps.filter(x => x.state === 'overdue').length,
+    plannedMinutes: Math.round(plannedMinutes), coveredMinutes: Math.round(coveredMinutes), overlaps,
+  }
 }
 
