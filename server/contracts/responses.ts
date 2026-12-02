@@ -43,6 +43,7 @@ export const LegalEntity = z.object({
   footerText: n(z.string()), defaultNotes: n(z.string()), defaultDueDays: z.number().int().meta({ description: 'Days to pay when the client has none' }),
   defaultTaxRateId: n(id).meta({ description: 'Tax rate proposed for clients of the company\'s country; null = none proposed' }),
   foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
+  expensesClosedUntil: n(date).meta({ description: 'Expenses dated on or before this day have their fiscal fields locked; null = open' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
 /** Accounting (v0.26.0, accounting-invoicing OR-1). */
@@ -61,7 +62,7 @@ export const TaxExemption = z.object({
   isForeignDefault: z.boolean().meta({ description: 'The reason proposed for clients of other countries' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'TaxExemption', description: 'A reason for «no tax» on a line' })
 export const NumberSeries = z.object({
-  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote']), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
+  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote', 'expense']).meta({ description: 'expense: the register number of recorded expenses' }), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
   lastYear: n(z.number().int()).meta({ description: 'Year of the last number issued' }), issuedCount: z.number().int().meta({ description: 'Documents issued with this series' }),
   locked: z.boolean().meta({ description: 'It has issued something: the next number only goes up, with a reason' }),
   nextPreview: z.string().meta({ description: 'The number the next document issued today would get' }), version: z.number().int(), ...stamps,
@@ -71,6 +72,26 @@ export const CatalogItem = z.object({
   unitPrice: n(money).meta({ description: 'Net price per unit; null = no known price (never 0 by default)' }), currency: z.string(), active: z.boolean(),
   version: z.number().int(), ...stamps,
 }).meta({ id: 'CatalogItem' })
+/** Accounting expenses (v0.27.0, accounting-expenses OR-1): categories, suppliers and withholding types. */
+export const ExpenseCategory = z.object({
+  id, name: z.string(), taxDeductiblePercent: z.string().regex(/^\d{1,3}\.\d{2}$/).meta({ description: 'Share of the tax paid that is deductible by default for this category, 2 decimals (e.g. "100.00")' }),
+  kind: z.enum(['general', 'entertainment']).meta({ description: 'entertainment: client attentions (yearly total apart)' }), position: z.number().int(),
+  active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'ExpenseCategory' })
+export const Supplier = z.object({
+  id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()).meta({ description: 'ISO 3166-1 alpha-2' }), ...address,
+  email: n(z.string()), phone: n(z.string()), defaultCategoryId: n(id).meta({ description: 'Category proposed for its new expenses' }),
+  defaultWithholdingTypeId: n(id).meta({ description: 'Withholding proposed for its new expenses' }), notes: n(z.string()),
+  active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'Supplier' })
+export const SupplierWarning = z.object({ code: z.literal('supplier_tax_id_exists'), supplierId: id.meta({ description: 'An active supplier with the same tax id' }) }).meta({ id: 'SupplierWarning' })
+export const SupplierSaved = Supplier.extend({
+  warnings: z.array(SupplierWarning).meta({ description: 'Saved anyway; e.g. another active supplier already has this tax id' }),
+}).meta({ id: 'SupplierSaved' })
+export const WithholdingType = z.object({
+  id, legalEntityId: id, name: z.string(), kind: z.enum(['professional', 'rent', 'non_resident', 'other']), percent,
+  active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'WithholdingType' })
 export const AccountingClient = z.object({
   id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()), isBusiness: z.boolean(),
   billingEmail: n(z.string()), dueDays: n(z.number().int()), status: z.enum(['active', 'inactive']),

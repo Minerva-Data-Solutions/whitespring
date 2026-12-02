@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Accounting → Configuració (accounting-invoicing OR-1, OR-2): the issuing company's fiscal data and document template,
 // its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting
-// flag reads it; only an admin changes it (the API decides). An index at the top links to each section; the forms that
+// flag reads it; only an admin changes it (the API decides). Expense withholdings and categories (accounting-expenses
+// OR-1) follow: categories are shared by every company and anyone with the flag edits them. An index at the top links to each section; the forms that
 // add something (an account, a tax, a reason) open on demand.
 interface Entity {
   id: string, name: string, taxId: string | null, country: string | null, currency: string, active: boolean,
@@ -117,6 +118,7 @@ watch(picked, () => { accountOpen.value = false })
 const sections = [
   { id: 'cfg-fiscal', label: 'accounting.fiscalTitle' }, { id: 'cfg-logo', label: 'accounting.logoTitle' }, { id: 'cfg-banks', label: 'accounting.banksTitle' },
   { id: 'cfg-taxes', label: 'accounting.taxRatesTitle' }, { id: 'cfg-exemptions', label: 'accounting.exemptionsTitle' }, { id: 'cfg-series', label: 'accounting.seriesTitle' },
+  { id: 'cfg-withholdings', label: 'accounting.withholdings.title' }, { id: 'cfg-categories', label: 'accounting.categories.title' },
 ] as const
 /** IBAN in groups of four, as people read it. */
 const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
@@ -230,6 +232,9 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
 
       <AccountingTaxes :entity-id="entity.id" :can-edit="canEdit" @changed="refreshEntities()" />
       <AccountingSeries :entity-id="entity.id" :can-edit="canEdit" />
+      <AccountingWithholdings :entity-id="entity.id" :can-edit="canEdit" />
     </template>
+    <!-- Shared by every company and editable by anyone with the flag (accounting-expenses OR-1). -->
+    <AccountingExpenseCategories v-if="!entitiesError" />
   </div>
 </template>

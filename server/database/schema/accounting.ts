@@ -72,7 +72,8 @@ export const taxExemptions = pgTable('tax_exemptions', {
   uniqueIndex('tax_exemptions_code').on(t.legalEntityId, t.code),
 ])
 
-export const SERIES_KINDS = ['invoice', 'credit_note', 'quote'] as const
+/** `expense` (v0.27.0, accounting-expenses): the register number of recorded expenses (book of received invoices). */
+export const SERIES_KINDS = ['invoice', 'credit_note', 'quote', 'expense'] as const
 export type SeriesKind = typeof SERIES_KINDS[number]
 
 /**
@@ -95,7 +96,7 @@ export const numberSeries = pgTable('number_series', {
 }, t => [
   uniqueIndex('number_series_entity_kind').on(t.legalEntityId, t.kind),
   check('number_series_next_number', sql`${t.nextNumber} >= 1`),
-  check('number_series_kind', sql`${t.kind} in ('invoice', 'credit_note', 'quote')`),
+  check('number_series_kind', sql`${t.kind} in ('invoice', 'credit_note', 'quote', 'expense')`),
 ])
 
 export const DOCUMENT_UNITS = ['hour', 'day', 'month', 'unit'] as const
@@ -482,4 +483,80 @@ export const uploadLinks = pgTable('upload_links', {
   index('upload_links_owner').on(t.ownerType, t.ownerId, t.createdAt),
   check('upload_links_owner_type', sql`${t.ownerType} in ('planned_project')`),
   check('upload_links_expiry', sql`${t.expiresAt} > ${t.createdAt}`),
+])
+
+// ---- expenses (v0.27.0, accounting-expenses)
+
+export const EXPENSE_CATEGORY_KINDS = ['general', 'entertainment'] as const
+export type ExpenseCategoryKind = typeof EXPENSE_CATEGORY_KINDS[number]
+
+/**
+ * Expense categories (OR-1): shared by the installation. The migration creates a generic initial set as editable data
+ * (nothing of a country). `tax_deductible_percent` is the share of the tax paid that is deductible by default for
+ * expenses of this category (a line can change it); `entertainment` marks client attentions (yearly total apart).
+ * Archived with `active = false`, never deleted: expenses keep their category.
+ */
+export const expenseCategories = pgTable('expense_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  taxDeductiblePercent: numeric('tax_deductible_percent', { precision: 5, scale: 2 }).notNull().default('100'),
+  kind: text('kind', { enum: EXPENSE_CATEGORY_KINDS }).notNull().default('general'),
+  position: integer('position').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  check('expense_categories_percent', sql`${t.taxDeductiblePercent} >= 0 and ${t.taxDeductiblePercent} <= 100`),
+  check('expense_categories_kind', sql`${t.kind} in ('general', 'entertainment')`),
+])
+
+export const WITHHOLDING_KINDS = ['professional', 'rent', 'non_resident', 'other'] as const
+export type WithholdingKind = typeof WITHHOLDING_KINDS[number]
+
+/**
+ * Withholding types of an issuing company (OR-1): nothing seeded, each installation configures its own. `percent` is
+ * exact (numeric(6,3)). Archived with `active = false`; an expense keeps a copy of the percent.
+ */
+export const withholdingTypes = pgTable('withholding_types', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: WITHHOLDING_KINDS }).notNull(),
+  percent: numeric('percent', { precision: 6, scale: 3 }).notNull(),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('withholding_types_entity').on(t.legalEntityId),
+  check('withholding_types_percent', sql`${t.percent} >= 0 and ${t.percent} <= 100`),
+  check('withholding_types_kind', sql`${t.kind} in ('professional', 'rent', 'non_resident', 'other')`),
+])
+
+/**
+ * Suppliers (OR-1): shared by the installation, with fiscal data and defaults for new expenses. A tax id another active
+ * supplier already has is saved anyway (the service warns). Archived with `active = false`, never deleted.
+ */
+export const suppliers = pgTable('suppliers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  legalName: text('legal_name'),
+  taxId: text('tax_id'),
+  country: char('country', { length: 2 }),
+  addressLine1: text('address_line1'),
+  addressLine2: text('address_line2'),
+  postalCode: text('postal_code'),
+  city: text('city'),
+  region: text('region'),
+  email: text('email'),
+  phone: text('phone'),
+  defaultCategoryId: uuid('default_category_id').references(() => expenseCategories.id),
+  defaultWithholdingTypeId: uuid('default_withholding_type_id').references(() => withholdingTypes.id),
+  notes: text('notes'),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('suppliers_name').on(t.name),
+  /** The repeated-tax-id warning compares tax ids without spaces, dots or dashes and in upper case. */
+  index('suppliers_tax_id').on(sql`upper(regexp_replace(${t.taxId}, '[^A-Za-z0-9]', '', 'g'))`),
 ])

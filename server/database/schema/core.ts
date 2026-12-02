@@ -1,6 +1,6 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { session, user } from './auth'
 import { clientAccounts } from './work'
@@ -65,6 +65,8 @@ export const legalEntities = pgTable('legal_entities', {
   // «no tax» with this exemption reason. Both belong to this company (checked by the service). Null = nothing proposed.
   defaultTaxRateId: uuid('default_tax_rate_id').references((): AnyPgColumn => taxRates.id),
   foreignExemptionId: uuid('foreign_exemption_id').references((): AnyPgColumn => taxExemptions.id),
+  /** Expenses closed until this day (v0.27.0, accounting-expenses): fiscal fields of earlier expenses are locked. Null = open. */
+  expensesClosedUntil: date('expenses_closed_until', { mode: 'string' }),
   ...stamps(),
 }, t => [
   check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),

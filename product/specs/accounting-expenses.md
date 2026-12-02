@@ -260,6 +260,33 @@ Per ordre de risc:
   admin crea un tipus de retenció; sense la marca, `403`.
 - **Checklist:** `tests/accounting-suppliers.test.ts` (NIF repetit avisa, arxivar, permisos, agent); `contracts.test`;
   tipus; i18n.
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_expenses` (taules `expense_categories`, `suppliers`, `withholding_types`,
+    `legal_entities.expenses_closed_until`, `CHECK` de `number_series.kind`) amb dues sentències de dades afegides a mà:
+    les 16 categories (`position` 1–16) i la sèrie `expense` (`D-{YYYY}-{N:4}`, `reset_yearly`) de cada societat. Les
+    OR següents hi afegeixen les seves taules. Com que les proves buiden les taules, la prova executa les sentències de
+    dades tal com surten del fitxer.
+  - `createDefaultSeries` crea també la sèrie `expense` (amb `reset_yearly`) en crear una societat; surt a Configuració ›
+    Sèries com a «Despeses (llibre de rebudes)». `expensesClosedUntil` ja és a la resposta de `LegalEntity` (només
+    lectura fins a l'OR-7).
+  - Categories: `tax_deductible_percent` és `numeric(5,2)` (resposta `"100.00"`); una nova va després de les altres
+    (`max(position) + 1`) i la llista s'ordena per `position` i nom. Cap nom únic.
+  - NIF repetit: es compara sense espais, punts ni guions i en majúscules (índex d'expressió); un avís per cada altre
+    proveïdor actiu (fins a 10). També avisa en editar-lo si el NIF canvia o en restaurar-lo. El NIF es desa tal com
+    s'escriu.
+  - La retenció per defecte d'un proveïdor pot ser de qualsevol societat (el selector les agrupa per societat); l'OR-2
+    decideix què passa si la despesa és d'una altra. La categoria i la retenció per defecte han d'existir i estar actives
+    (`400 invalid_category` / `invalid_withholding_type`, codi nou), però només es comproven si canvien: una arxivada que
+    ja hi era no impedeix editar el telèfon.
+  - Arxivar retencions no porta `confirm: 'destructive'` (com els impostos: són `personOnly`, cap agent ni assistent les
+    toca). Categories i proveïdors sí, només quan el cos porta `active: false`.
+  - Auditoria: `.create`, `.update`, `.archive` i `.restore`; dels proveïdors només els noms dels camps (mai dades
+    fiscals); de categories i retencions, el percentatge abans i després.
+  - UI: la pestanya «Proveïdors» va entre Pressupostos i Catàleg (Despeses i Recurrents arriben amb l'OR-2 i l'OR-6). A
+    Configuració, «Retencions» de la societat triada després de les sèries i «Categories» al final, visibles encara que
+    no hi hagi societat i editables per tothom amb la marca. `SupplierPicker` (còpia de `ClientPicker`) cerca per nom,
+    raó social i NIF, mostra el NIF i només ofereix arxivats en mode filtre (`anyLabel`); encara no el fa servir cap
+    pantalla (l'OR-2).
 
 ### OR-2 — Despesa i càlcul
 

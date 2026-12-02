@@ -14,7 +14,9 @@ import { getSettings } from '../settings'
 import { requireAccounting, requireAccountingAdmin } from './access'
 
 /** Default patterns: with the next number at 400, the first invoice of 2026 is F-2026-0400. */
-export const DEFAULT_PATTERNS: Record<SeriesKind, string> = { invoice: 'F-{YYYY}-{N:4}', credit_note: 'R-{YYYY}-{N:4}', quote: 'P-{YYYY}-{N:4}' }
+export const DEFAULT_PATTERNS: Record<SeriesKind, string> = { invoice: 'F-{YYYY}-{N:4}', credit_note: 'R-{YYYY}-{N:4}', quote: 'P-{YYYY}-{N:4}', expense: 'D-{YYYY}-{N:4}' }
+/** The expense register (accounting-expenses) restarts every year; the others keep counting until the admin says otherwise. */
+const RESETS_YEARLY: ReadonlySet<SeriesKind> = new Set(['expense'])
 
 const TOKEN = /\{(YYYY|YY|N(?::([1-9]))?)\}/g
 /** What may surround the tokens: letters, digits, spaces and . / _ - (a number ends up in file names and on paper). */
@@ -101,9 +103,9 @@ function view(r: Row, year: number) {
   }
 }
 
-/** The three series of a new company, with the default patterns and the counter at 1 (inside its creation). */
+/** The series of a new company, with the default patterns and the counter at 1 (inside its creation). */
 export async function createDefaultSeries(tx: DbOrTx, legalEntityId: string) {
-  await tx.insert(numberSeries).values(SERIES_KINDS.map(kind => ({ legalEntityId, kind, pattern: DEFAULT_PATTERNS[kind] }))).onConflictDoNothing()
+  await tx.insert(numberSeries).values(SERIES_KINDS.map(kind => ({ legalEntityId, kind, pattern: DEFAULT_PATTERNS[kind], resetYearly: RESETS_YEARLY.has(kind) }))).onConflictDoNothing()
 }
 
 export async function listNumberSeries(actor: Actor, legalEntityId: string) {

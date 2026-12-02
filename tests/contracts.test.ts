@@ -92,6 +92,9 @@ import { listAccountingClients } from '../server/services/accounting/clients'
 import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, updateTaxExemption, updateTaxRate } from '../server/services/accounting/taxes'
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
+import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } from '../server/services/accounting/expense-categories'
+import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
+import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -176,6 +179,18 @@ beforeAll(async () => {
   const item = r('createCatalogItem', await createCatalogItem(admin, routes.createCatalogItem.body.parse({ name: 'Hora', unit: 'hour', unitPrice: '65' }))) as { id: string, version: number }
   r('updateCatalogItem', await updateCatalogItem(admin, item.id, { description: 'Consultoria', version: item.version }))
   r('listCatalogItems', await listCatalogItems(admin, {}))
+  // Accounting expenses OR-1: categories, withholding types and suppliers (a repeated tax id comes with a warning).
+  const expCat = r('createExpenseCategory', await createExpenseCategory(admin, routes.createExpenseCategory.body.parse({ name: 'Lloguer' }))) as { id: string, version: number }
+  r('updateExpenseCategory', await updateExpenseCategory(admin, expCat.id, { taxDeductiblePercent: '50', version: expCat.version }))
+  r('listExpenseCategories', await listExpenseCategories(admin, {}))
+  const wht = r('createWithholdingType', await createWithholdingType(admin, ent.id, routes.createWithholdingType.body.parse({ name: 'IRPF', kind: 'professional', percent: '15' }))) as { id: string, version: number }
+  r('updateWithholdingType', await updateWithholdingType(admin, wht.id, { name: 'IRPF professionals', version: wht.version }))
+  r('listWithholdingTypes', await listWithholdingTypes(admin, ent.id))
+  const sup = await createSupplier(admin, routes.createSupplier.body.parse({ name: 'Gestoria Pi', taxId: 'B12345678', country: 'ES', defaultCategoryId: expCat.id, defaultWithholdingTypeId: wht.id }))
+  r('createSupplier', await createSupplier(admin, { name: 'Pi (repetit)', taxId: 'B12345678' }))
+  r('updateSupplier', await updateSupplier(admin, sup.id, { phone: '+34 900 000 000', version: sup.version }))
+  r('getSupplier', await getSupplier(admin, sup.id))
+  r('listSuppliers', await listSuppliers(admin, {}))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },
