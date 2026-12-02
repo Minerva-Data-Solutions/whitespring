@@ -19,9 +19,9 @@ const hiddenWhenInstalled = (target: Locator) => target.evaluate((el) => {
     && [...r.cssRules].some(x => x instanceof CSSStyleRule && el.matches(x.selectorText) && x.style.display === 'none'))
 })
 /** Tab until the focused element matches (keyboard only: no pointer, no script focus). */
-async function tabTo(page: Page, match: (el: { tag: string, type: string | null, text: string }) => boolean, max = 150) {
+async function tabTo(page: Page, match: (el: { tag: string, type: string | null, text: string }) => boolean, max = 150, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   for (let i = 0; i < max; i++) {
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(key)
     const el = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null
       return { tag: a?.tagName ?? '', type: a?.getAttribute('type') ?? null, text: (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim() }
@@ -202,11 +202,14 @@ test.describe('keyboard only', () => {
   test('«Instal·la l\'app» is reached with Tab, opened with Enter and closed with Escape', async ({ page }) => {
     await page.goto('/today')
     await ready(page)
+    // The menu comes after the page's content, and «Avui» grows with the fixture: walk backwards from the end
+    // (Shift+Tab), as someone at a keyboard would, instead of through every control of the page.
     if (phone(page)) {
-      await tabTo(page, el => /^Més/.test(el.text))
+      await tabTo(page, el => /^Més/.test(el.text), 150, 'Shift+Tab')
       await page.keyboard.press('Enter')
+      await tabTo(page, el => el.text === 'Instal·la l\'app')
     }
-    await tabTo(page, el => el.text === 'Instal·la l\'app')
+    else await tabTo(page, el => el.text === 'Instal·la l\'app', 150, 'Shift+Tab')
     await expectVisibleFocus(page)
     await page.keyboard.press('Enter')
     await expect(dialog(page)).toBeVisible()
