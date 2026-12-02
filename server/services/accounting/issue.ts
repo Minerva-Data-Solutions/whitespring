@@ -14,8 +14,9 @@ import { discard } from '../files'
 import { onceByKey } from '../idempotency'
 import { markSentByInvoice } from '../month-close'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { id, money } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { customerOf, discountOf, issuerOf, resolvedOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
+import { customerOf, discountOf, documentView, issuerOf, resolvedOf, storedTotals, today, totalsOf, type ResolvedLine } from './documents'
 import { creditedCents, dueFrom, linesOf, load, view, writeLines } from './invoices'
 import { storeInvoicePdf } from './pdf'
 import { numberOn, numberTaken, seriesOf, takeNumber } from './series'
@@ -24,9 +25,20 @@ export const IssueInput = z.object({
   version: z.number().int().positive().meta({ description: 'The draft\'s current version: what was reviewed (or proposed) is what gets issued (409 stale otherwise)' }),
   preview: z.boolean().optional().meta({ description: 'Return the invoice as it would be issued (number, date, frozen parties) and write nothing' }),
 })
+/** One line of the invoice to correct and how much to take off its taxable base (guided partial credit note). */
+export const CreditLineInput = z.object({
+  invoiceLineId: id.meta({ description: 'A line of the invoice being corrected (`lines[].id` of getInvoice)' }),
+  reduceBy: money.refine(v => toCents(v) > 0n, { message: 'more than 0' })
+    .meta({ description: 'How much to take off that line\'s taxable base, as a positive amount before taxes (decimal string), at most the line\'s base. The tax of the original line applies to it' }),
+})
 export const CreditNoteInput = z.object({
   reason: z.string().trim().min(1).max(1000).meta({ description: 'Why the invoice is corrected: printed on the credit note' }),
-  full: z.boolean().optional().meta({ description: 'true: every line of the invoice negated (issuing it cancels the invoice). false (default): an empty draft for the difference, with negative quantities' }),
+  full: z.boolean().optional().meta({ description: 'true: every line of the invoice negated (issuing it cancels the invoice)' }),
+  lines: z.array(CreditLineInput).min(1).max(500).optional()
+    .meta({ description: 'Correct some lines: for each one, a credit-note line with the original text and tax that takes `reduceBy` off its base (POST …/credit-notes/preview shows the effect first). Without `full` or `lines`, the draft starts empty' }),
+}).refine(b => !(b.full && b.lines), { message: '`full` or `lines`, not both', path: ['lines'] })
+export const CreditNotePreviewInput = z.object({
+  lines: z.array(CreditLineInput).min(1).max(500).meta({ description: 'The lines to correct and how much to take off each one\'s base, as for createCreditNote' }),
 })
 
 /**
@@ -162,16 +174,63 @@ async function issueIn(tx: Tx, actor: Actor, invoiceId: string, version: number,
 }
 
 /**
+ * The credit-note lines for a guided partial correction: for each chosen line of the invoice, one line with its text and
+ * tax, quantity −1 and the reduction as the price (so its base is exactly −reduceBy, with no discount). Each reduction
+ * is at most the line's base (409 credit_exceeds_line); together, with their tax, at most what is left of the invoice
+ * (409 credit_exceeds_invoice). Returns the lines, their totals and what was left of the invoice before them.
+ */
+async function guidedCredit(db: DbOrTx, o: Invoice, chosen: z.output<typeof CreditLineInput>[]) {
+  const byId = new Map((await linesOf(db, o.id)).map(l => [l.id, l]))
+  const seen = new Set<string>()
+  const lines: ResolvedLine[] = chosen.map(({ invoiceLineId, reduceBy }) => {
+    const l = byId.get(invoiceLineId)
+    if (!l || seen.has(invoiceLineId)) fail(400, 'invalid_line', { lineId: invoiceLineId })
+    seen.add(invoiceLineId)
+    if (toCents(reduceBy) > toCents(l!.base)) fail(409, 'credit_exceeds_line', { invoiceLineId, lineBase: l!.base })
+    return {
+      ...resolvedOf(l!), id: null, quantity: '-1.000', unit: 'unit', unitPrice: fromCents(toCents(reduceBy)), discountPercent: null,
+    }
+  })
+  const totals = totalsOf(lines, null)
+  const remaining = toCents(o.total!) - await creditedCents(db, o.id)
+  if (-totals.total! > remaining) fail(409, 'credit_exceeds_invoice', { remainingTotal: fromCents(remaining) })
+  return { lines, totals, remaining }
+}
+
+/** An invoice that can be corrected: issued (a draft, a cancelled invoice or a credit note cannot). */
+async function creditable(db: DbOrTx, invoiceId: string) {
+  const o = await load(db, invoiceId)
+  if (o.kind !== 'invoice' || o.status !== 'issued') fail(409, 'not_creditable')
+  return o
+}
+
+/**
+ * POST /invoices/{id}/credit-notes/preview: what a guided partial credit note would be — its lines, taxes and total —
+ * and what it would leave of the invoice. Writes nothing; the same checks as creating it.
+ */
+export async function previewCreditNote(actor: Actor, invoiceId: string, input: z.output<typeof CreditNotePreviewInput>) {
+  requireAccounting(actor)
+  const db = getDb()
+  const o = await creditable(db, invoiceId)
+  const { lines, totals, remaining } = await guidedCredit(db, o, input.lines)
+  const after = remaining + totals.total!
+  return {
+    invoiceId: o.id, currency: o.currency, ...await documentView(db, lines, totals),
+    reduction: fromCents(-totals.total!), remainingBefore: fromCents(remaining), remainingAfter: fromCents(after), cancels: after === 0n,
+  }
+}
+
+/**
  * POST /invoices/{id}/credit-notes: a credit-note draft for an issued invoice, to the same client, company and
  * currency. `full` copies every line negated (with the same discount, so the totals are exactly the invoice's,
- * negated); otherwise it starts empty. Issuing it (same route as an invoice) checks it does not take off more than
+ * negated); `lines` takes the given amounts off the chosen lines' bases (guided partial correction); otherwise it
+ * starts empty. The draft stays editable. Issuing it (same route as an invoice) checks it does not take off more than
  * what is left of the invoice.
  */
 export async function createCreditNote(actor: Actor, invoiceId: string, input: z.output<typeof CreditNoteInput>, key?: string) {
   requireAccounting(actor)
   return onceByKey(actor.userId, key, 'invoices.credit_note', async (tx) => {
-    const o = await load(tx, invoiceId)
-    if (o.kind !== 'invoice' || o.status !== 'issued') fail(409, 'not_creditable')
+    const o = await creditable(tx, invoiceId)
     let lines: ResolvedLine[] = []
     let discount = null
     if (input.full) {
@@ -181,6 +240,7 @@ export async function createCreditNote(actor: Actor, invoiceId: string, input: z
       lines = (await linesOf(tx, o.id)).map(l => ({ ...resolvedOf(l), id: null, quantity: negate(l.quantity) }))
       discount = discountOf(o.discountKind, o.discountValue)
     }
+    else if (input.lines) lines = (await guidedCredit(tx, o, input.lines)).lines
     const t = totalsOf(lines, discount)
     const [row] = await tx.insert(invoices).values({
       legalEntityId: o.legalEntityId, clientId: o.clientId, kind: 'credit_note', currency: o.currency,
@@ -189,7 +249,7 @@ export async function createCreditNote(actor: Actor, invoiceId: string, input: z
       ...storedTotals(t), createdBy: actor.userId,
     }).returning()
     await writeLines(tx, row!.id, lines, t)
-    await audit(tx, actor, 'invoice.credit_note', 'invoice', row!.id, { rectifiesInvoiceId: o.id, full: !!input.full })
+    await audit(tx, actor, 'invoice.credit_note', 'invoice', row!.id, { rectifiesInvoiceId: o.id, full: !!input.full, ...(input.lines ? { lines: input.lines.length } : {}) })
     return view(tx, row!)
   })
 }

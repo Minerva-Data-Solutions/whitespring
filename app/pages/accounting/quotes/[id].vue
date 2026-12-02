@@ -142,7 +142,7 @@ async function submitDecide() {
       </template>
     </PageHeader>
     <p v-if="quote.status === 'draft' && editing" id="quote-unsaved" class="text-sm muted -mt-1">{{ t('accounting.quotes.saveFirst') }}</p>
-    <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning flex-col items-start gap-1">
+    <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning block">
       <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
       <p class="text-sm">{{ t('accounting.quotes.pdfUnavailable') }}</p>
     </div>

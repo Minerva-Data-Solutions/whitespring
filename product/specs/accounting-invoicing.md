@@ -815,3 +815,34 @@ Per ordre de risc:
   ajustat (descomptades les rectificatives) menys cobraments», «Registra l'acceptació comunicada pel client», «Crea
   l'esborrany de factura» (tancament del mes), «Crea una revisió» (abans «Revisa»), i retocs de to a la resta de
   claus `accounting.*`.
+
+### Revisió de UI/UX (ronda 1, rectificació, enviament, pla de fites i PDF)
+
+- **Rectificació parcial guiada** (`RectifyDialog`): «Tota la factura» (un clic, com abans; desactivada amb explicació
+  si ja té rectificatives emeses) o «Només algunes línies», que parteix de les línies de la factura. Es marquen les que
+  es corregeixen i, per a cada una, «Redueix la base en (EUR)»: import positiu, sense impostos, fins a la base de la
+  línia. El servidor fa la vista prèvia mentre s'escriu («Es redueix en…» amb base i impostos, «Ara en queda», «Total
+  resultant», i si l'anul·la) i després crea l'esborrany, que es pot seguir editant. Els errors d'una línia surten sota
+  el seu import (amb el focus); els altres, al resum.
+- **API:** `createCreditNote` admet `lines: [{ invoiceLineId, reduceBy }]` (cada línia de la rectificativa porta el text
+  i l'impost de l'original, quantitat −1 i la reducció com a preu); `POST /invoices/{id}/credit-notes/preview`
+  (`previewCreditNote`) torna línies, impostos, total, `reduction`, `remainingBefore`, `remainingAfter` i `cancels` sense
+  desar res. Límits: la base de la línia (`409 credit_exceeds_line`, nou, amb `invoiceLineId` i `lineBase`) i el que
+  queda de la factura (`credit_exceeds_invoice`); línies d'una altra factura o repetides, `400 invalid_line`. Contracte,
+  esquema de resposta i proves (`invoice-issue`, `contracts`).
+- **Enviament sense SMTP:** l'avís, en un sol bloc vertical; passos numerats dins el diàleg: «Baixa el PDF» (el desat),
+  envia'l pel teu compte, «Marca com a enviada». En un pressupost, primer es marca (li dona el número i desa el PDF) i el
+  diàleg queda obert a «Baixa el PDF». Amb SMTP, igual que abans.
+- **Enllaç per compartir:** dos passos separats, «Crea un enllaç» (caducitat) i «Comparteix-lo» («Copia l'enllaç»,
+  «Obre l'enllaç»); si copiar falla, ho diu i deixa l'URL seleccionada per copiar-la a mà; el focus va a l'enllaç nou.
+- **Pla de fites:** mentre s'edita, el servidor comprova el repartiment (`POST /quotes/{id}/billing-plan/preview`,
+  `previewQuoteBillingPlan`: assignat, el que falta o sobra, en punts i en import, i el net de cada fita): «Assignat
+  90 % (585,00 €) · Falta 10 % (65,00 €)» en una regió que s'anuncia, i «Factura 585,00 €» sota cada percentatge. Un
+  desament refusat queda sota la llista, lligat al grup, fins que el pla canvia. «Treu el pla» (o desar-lo sense fites)
+  demana confirmació. En treure l'última fita el focus va a «Afegeix una fita»; en treure l'última línia d'un document,
+  a la línia anterior o a «Afegeix una línia» (es comptava la llista abans del canvi).
+- **PDF:** cos de 10 pt, etiquetes de 9 pt, segona llengua i peu de 8 pt (gris llegible, no el més clar); la unitat va
+  sota el preu («/ hora», només en català) i la columna «Unitat» desapareix, de manera que el concepte guanya amplada;
+  la columna d'impost fa salt de línia; el número de pàgina, un sol cop; als totals, una sola fila «Impostos» (el
+  detall per tipus ja és al resum). Més pàgines abans que lletra petita. Es manté PDF/A-3a + UA-1 i la regla que cap
+  text d'usuari entra al codi Typst.

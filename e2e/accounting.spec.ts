@@ -1,7 +1,8 @@
 // accounting-invoicing OR-11 (A19): invoicing with the keyboard only and a visible focus — create an invoice draft, add a
 // catalogue line and a free line, change the unit, the discount and the tax, reorder the lines with their buttons, see
-// the server's totals, issue it through the confirmation, register a payment, open «Rectifica» and cancel it; and on a
-// quote, build its billing plan. Dialogs keep the focus inside and give it back to the button that opened them; states
+// the server's totals, issue it through the confirmation, register a payment, open «Rectifica» and cancel it; correct
+// some lines of an invoice with the server's preview; and on a quote, build its billing plan (with the server's check
+// of what is assigned). Dialogs keep the focus inside and give it back to the button that opened them; states
 // are text, not only colour. Desktop and 375 px; each run makes its own documents (the same admin runs both).
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -212,6 +213,56 @@ test('keyboard only: an invoice from draft to issued, paid in part, «Rectifica�
   await noSideScroll(page)
 })
 
+test('keyboard only: «Rectifica» some lines — the server previews the reduction, the draft has the lines', async ({ page }) => {
+  const run = test.info().project.name
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: [{ description: `Disseny ${run}`, quantity: '10', unitPrice: '50' }, { description: 'Allotjament', quantity: '1', unitPrice: '100' }] } })
+  expect(made.status()).toBe(200)
+  const draft = await made.json() as { id: string, version: number }
+  const issuedRes = await page.request.post(`/api/v1/invoices/${draft.id}/issue`, { data: { version: draft.version } })
+  expect(issuedRes.status()).toBe(200)
+  const issued = await issuedRes.json() as { lines: { id: string }[] }
+  await page.goto(`/accounting/invoices/${draft.id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+
+  await tabTo(page, async () => (await focusText(page)) === 'Rectifica')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const rectify = page.getByRole('dialog', { name: /^Rectificar la factura F-/ })
+  await expect(rectify.getByRole('textbox', { name: 'Motiu' })).toBeFocused()
+  await page.keyboard.type('Hores de menys')
+  // «Només algunes línies»: the arrows move within the radio group.
+  await tabTo(page, async () => (await inside(rectify)) && (await page.evaluate(() => (document.activeElement as HTMLInputElement).type)) === 'radio', { max: 3 })
+  await page.keyboard.press('ArrowDown')
+  await expect(rectify.getByRole('radio', { name: /Només algunes línies/ })).toBeChecked()
+  const effect = rectify.getByRole('region', { name: 'Efecte sobre la factura' }).getByRole('status')
+  await expect(effect).toContainText('Tria almenys una línia')
+  // Ticking a line moves to its amount; the server's preview says what it takes off and what is left.
+  await tabTo(page, async () => (await page.evaluate(() => (document.activeElement as HTMLInputElement).type)) === 'checkbox', { max: 3 })
+  await focusShown(page)
+  await page.keyboard.press('Space')
+  const amount = rectify.getByRole('textbox', { name: 'Redueix la base en (EUR)' })
+  await expect(amount).toBeFocused()
+  await page.keyboard.type('600')
+  await expect(rectify.getByRole('alert').filter({ hasText: 'més que la seva base' })).toBeVisible()
+  await expect(amount).toHaveAttribute('aria-invalid', 'true')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('50')
+  await expect(effect).toContainText(/Es redueix en\s*−52,25\s€/)
+  await expect(effect).toContainText(/Total resultant\s*574,75\s€/)
+  await trapped(page, rectify)
+  await tabTo(page, async () => (await inside(rectify)) && (await focusText(page)) === 'Crea l\'esborrany', { max: 20 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/accounting\/invoices\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Esborrany de rectificativa' })).toBeVisible()
+  const cnId = page.url().split('/').pop()!
+  const cn = await (await page.request.get(`/api/v1/invoices/${cnId}`)).json() as { total: string, rectifyReason: string, lines: { description: string, base: string }[] }
+  expect([cn.total, cn.rectifyReason, cn.lines.map(l => [l.description, l.base])]).toEqual(['-52.25', 'Hores de menys', [[`Disseny ${run}`, '-50.00']]])
+  expect(issued.lines.length).toBe(2)
+  await noSideScroll(page)
+})
+
 test('keyboard only: a quote\'s billing plan, reordered and saved', async ({ page }) => {
   const run = test.info().project.name
   const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: `Projecte ${run}`, quantity: '1', unitPrice: '1000.00' }] } })
@@ -231,11 +282,15 @@ test('keyboard only: a quote\'s billing plan, reordered and saved', async ({ pag
   await page.keyboard.type('Inici')
   await page.keyboard.press('Tab')
   await page.keyboard.type('30')
+  // The server checks the split as it is typed: what is assigned, what is missing, and what each milestone invoices.
+  await expect(plan.locator('#plan-summary')).toContainText(/Assignat 30\s%\s\(300,00\s€\)\s*·\s*Falta 70\s%\s\(700,00\s€\)/)
   await tabTo(page, async () => (await focusLabel(page)) === 'Fita 2', { max: 10 })
   await focusShown(page)
   await page.keyboard.type('Lliurament')
   await page.keyboard.press('Tab')
   await page.keyboard.type('70')
+  await expect(plan.locator('#plan-summary')).toContainText('Quadra amb la base')
+  await expect(plan.getByText(/^Factura 700,00\s€$/)).toBeVisible()
 
   // Move «Lliurament» up: the focus stays on it.
   await tabTo(page, async () => (await focusAria(page)) === 'Puja la fita 2', { max: 8 })

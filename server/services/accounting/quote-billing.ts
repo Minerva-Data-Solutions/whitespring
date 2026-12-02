@@ -21,7 +21,7 @@ import { requireAccounting } from './access'
 import { discountOf, Percent, storedTotals, totalsOf, type ResolvedLine } from './documents'
 import { view as invoiceView, writeLines } from './invoices'
 import { loadQuote, milestoneNets, milestonesOf, planMatches, quoteInvoices, quoteTotals, quoteView, type Quote } from './quotes'
-import { scaled, spread, type TaxGroup, type Totals } from './totals'
+import { divRound, scaled, spread, unscaled, type TaxGroup, type Totals } from './totals'
 
 export const MilestoneInput = z.object({
   id: id.optional().meta({ description: 'A milestone already in the plan (keeps its invoice link)' }),
@@ -34,6 +34,10 @@ export const BillingPlanInput = z.object({
   version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
   milestones: z.array(MilestoneInput).max(50).meta({ description: 'The whole plan, in order; an empty list removes it' }),
 })
+export const BillingPlanPreviewInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('percent'), shares: z.array(Percent.nullable()).max(50).meta({ description: 'Each milestone\'s percentage, in plan order; null for one not filled in yet' }) }),
+  z.object({ kind: z.literal('amount'), shares: z.array(money.nullable()).max(50).meta({ description: 'Each milestone\'s net amount, in plan order; null for one not filled in yet' }) }),
+]).meta({ description: 'A plan being edited: how its milestones are split (all percentages or all amounts)' })
 export const QuoteInvoiceInput = z.object({
   milestoneId: id.optional().meta({ description: 'Invoice this milestone of the billing plan' }),
   remaining: z.boolean().optional().meta({ description: 'Invoice what is left of the quote, one line per tax group' }),
@@ -89,6 +93,33 @@ export async function setBillingPlan(actor: Actor, quoteId: string, input: z.out
     await audit(tx, actor, 'quote.billing_plan', 'quote', quoteId, { milestones: ms.length, kind: ms.length ? (ms[0]!.percent !== undefined ? 'percent' : 'amount') : null })
     return quoteView(tx, row!)
   })
+}
+
+/**
+ * POST /quotes/{id}/billing-plan/preview: how a plan being edited splits the quote's saved net — what is assigned and
+ * what is missing (negative when over), in the plan's unit and as an amount, and the net each milestone would invoice
+ * (once it adds up, the last one takes the rounding, as when invoicing). Writes nothing.
+ */
+export async function previewBillingPlan(actor: Actor, quoteId: string, input: z.output<typeof BillingPlanPreviewInput>) {
+  requireAccounting(actor)
+  const q = await loadQuote(getDb(), quoteId)
+  const net = toCents(q.netTotal)
+  const percent = input.kind === 'percent'
+  const filled = input.shares.filter((v): v is string => v !== null)
+  const units = (v: string) => (percent ? scaled(v, 3) : toCents(v))
+  const show = (n: bigint) => (percent ? unscaled(n, 3) : fromCents(n))
+  const assigned = filled.reduce((a, v) => a + units(v), 0n)
+  const target = percent ? 100_000n : net
+  const shares = input.shares.map(v => ({ percent: percent ? v : null, amount: percent ? null : v }))
+  const matches = filled.length > 0 && filled.length === input.shares.length && planMatches(shares, net)
+  const full = matches ? milestoneNets(shares, net) : null
+  const nets = input.shares.map((v, i) => (v === null ? null : full ? full[i]! : percent ? divRound(net * scaled(v, 3), 100_000n) : toCents(v)))
+  const assignedNet = nets.reduce<bigint>((a, n) => a + (n ?? 0n), 0n)
+  return {
+    quoteId: q.id, kind: input.kind, currency: q.currency, netTotal: fromCents(net),
+    assigned: show(assigned), remaining: show(target - assigned), assignedNet: fromCents(assignedNet), remainingNet: fromCents(net - assignedNet),
+    matches, nets: nets.map(n => (n === null ? null : fromCents(n))),
+  }
 }
 
 const sameShare = (s: Milestone, m: z.output<typeof MilestoneInput>) =>

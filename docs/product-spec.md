@@ -218,7 +218,10 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   el venciment, congela una còpia de l'emissor i del client i genera i desa el PDF. Abans, el diàleg resumeix el que es
   consolida, calculat pel servidor: destinatari, número que tindrà, data, venciment, base, impostos i total (en una
   rectificativa, també la factura original, el que en queda ara i el que en quedarà, i si l'anul·la). Una emesa es corregeix amb **Rectifica** (motiu, pel total o parcial): una rectificativa de la seva
-  sèrie, amb imports negatius; quan les rectificatives sumen tot el total, l'original queda anul·lada.
+  sèrie, amb imports negatius; quan les rectificatives sumen tot el total, l'original queda anul·lada. La parcial parteix
+  de les línies de la factura: es trien les que es corregeixen i, per a cada una, quant se'n redueix la base (import
+  positiu, sense impostos, fins a la base de la línia); el servidor fa les línies de la rectificativa (mateix text i
+  impost) i en mostra abans l'efecte («Es redueix en…», «Total resultant…»). L'esborrany que en surt es pot ajustar.
 - **Cobraments:** «Registra un cobrament» (data, import, mètode, compte); n'hi pot haver diversos, mai més del pendent.
   L'estat de cobrament es calcula en llegir: pendent, parcial, cobrada i, amb pendent passat el venciment, vençuda (avís
   a qui té la marca, un cop per factura, sense import). Un cobrament equivocat s'esborra (auditat). La llista filtra per
@@ -229,16 +232,20 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   el d'una emesa es genera un cop i sempre es baixa el mateix fitxer (amb el seu hash). Sense Typst al servidor no es
   pot emetre ni baixar cap PDF (`503 pdf_unavailable`) i la factura i Integracions ho expliquen.
 - **Enviar:** «Envia» proposa destinataris (el correu de facturació del client), assumpte i text editables, i el correu
-  surt amb el PDF adjunt per la bústia de sortida. Sense SMTP només es pot «Marcar com a enviada». La factura diu quan
-  i a qui s'ha enviat.
+  surt amb el PDF adjunt per la bústia de sortida. Sense SMTP el diàleg ho diu i guia l'enviament a mà: «Baixa el PDF», envia'l pel teu
+  compte i «Marca com a enviada» (un pressupost, al revés: primer es marca, que li dona el número, i després es baixa el
+  PDF). La factura diu quan i a qui s'ha enviat.
 - **Enllaços signats:** una URL `/d/<token>` que obre el PDF sense sessió fins que caduca (1–30 dies, 7 per defecte) o
-  es revoca. Es mostra un sol cop; la llista en diu l'estat, els usos i el darrer ús.
+  es revoca. Dos passos: crear-lo i compartir-lo («Copia l'enllaç», «Obre l'enllaç»; si el navegador no deixa copiar,
+  queda seleccionat per copiar-lo a mà). Es mostra un sol cop; la llista en diu l'estat, els usos i el darrer ús.
 - **Pressupostos:** des del client o del plantejat, amb les mateixes línies, descomptes i impostos. Esborrany →
   enviat (número de la sèrie en el primer enviament i PDF desat) → acceptat o rebutjat; «caducat» si passa la data de
   validesa. Editar-ne un d'enviat és «Crea una revisió»: la versió enviada es conserva de només lectura i el pressupost torna a
   esborrany amb el mateix número (`P-2026-0001 · v2`). «Marca com a acceptat» pot guanyar alhora el projecte plantejat,
   amb el net com a import acordat (tot o res; cal el permís d'imports).
-- **Pla de facturació:** fites amb nom, percentatge o import (han de sumar el total) i data prevista. Un pressupost
+- **Pla de facturació:** fites amb nom, percentatge o import (han de sumar el total) i data prevista. Mentre s'edita, el
+  servidor diu el que hi ha assignat i el que falta («Assignat 90 % · Falta 10 %») i el que facturarà cada fita; treure el
+  pla demana confirmació. Un pressupost
   acceptat es factura sencer, per fites o «el que queda»; les factures de totes les fites sumen exactament el pressupost,
   que mostra el facturat i el pendent.
 - **Des del tancament del mes:** vegeu Economia.

@@ -226,7 +226,7 @@ const VIEWS: View[] = [
     await templatePreview(page)
   } },
   // v0.24.0 accounting-invoicing: the four tabs, an invoice draft and its «Emet» confirmation, an issued invoice with a
-  // payment and its dialogs (payment, «Rectifica», «Envia»), a sent quote with a billing plan (editing it, accepting it)
+  // payment and its dialogs (payment, «Rectifica» for the whole invoice and for some lines, «Envia»), a sent quote with a billing plan (editing it, accepting it)
   // and the client's «Pressupostos i factures».
   ...['Factures', 'Pressupostos', 'Catàleg', 'Configuració'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
   // The lists' «Nova factura» form with the client combobox open, «Filtres» open with its client combobox, and the
@@ -250,9 +250,16 @@ const VIEWS: View[] = [
   { name: 'invoice-issued', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}` },
   { name: 'invoice-payment', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Registra un cobrament', act: async (page) => { await page.getByRole('dialog', { name: /^Registra un cobrament de / }).waitFor() } },
   { name: 'invoice-rectify', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Rectifica', act: async (page) => { await page.getByRole('dialog', { name: /^Rectificar la factura / }).waitFor() } },
+  { name: 'invoice-rectify-lines', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Rectifica', act: async (page) => {
+    const d = page.getByRole('dialog', { name: /^Rectificar la factura / })
+    await d.getByRole('radio', { name: /Només algunes línies/ }).check()
+    await d.getByRole('checkbox').first().check()
+    await d.getByRole('textbox', { name: /^Redueix la base en/ }).fill('10')
+    await d.getByText('Es redueix en').waitFor()
+  } },
   { name: 'invoice-send', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Envia', act: async (page) => { await page.getByRole('dialog', { name: /^Envia / }).getByRole('button', { name: 'Marca com a enviada' }).waitFor() } },
   { name: 'quote-sent', role: 'admin', path: `/accounting/quotes/${state.quoteId}` },
-  { name: 'quote-plan-edit', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Edita el pla' },
+  { name: 'quote-plan-edit', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Edita el pla', act: async (page) => { await page.getByText(/^Assignat /).waitFor() } },
   { name: 'quote-accept', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Marca com a acceptat', act: async (page) => { await page.getByRole('dialog', { name: /^Accepta / }).waitFor() } },
   { name: 'quote-more-actions', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => { await page.getByRole('button', { name: 'Marca com a rebutjat' }).waitFor() } },
   { name: 'invoice-draft-other', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'summary:Altres dades', act: async (page) => { await page.getByRole('combobox', { name: 'Compte bancari del document' }).waitFor() } },

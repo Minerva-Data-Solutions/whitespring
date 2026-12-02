@@ -4,7 +4,7 @@
 // server says it will get, date, due date, base, taxes and total; a credit note also what it leaves of its invoice).
 // «Desa i revisa l'emissió» saves and then opens that same confirmation. Issued: a document to read (DocumentReadView)
 // with a summary first (total, pending, due date, sending); an invoice is corrected with «Rectifica» (a credit-note
-// draft). An issued invoice lists its payments («Cobraments», OR-6): register one, delete a wrong one; the payment
+// draft for the whole invoice or, guided, for some of its lines). An issued invoice lists its payments («Cobraments», OR-6): register one, delete a wrong one; the payment
 // state and what is pending come from the server. «Vista prèvia» / «Baixa el PDF» (OR-5) fetch the PDF the server makes
 // (a draft's with a watermark; an issued one's is the copy stored when it was issued); without Typst on the server, the
 // page says so and issuing is off. «Envia» (OR-7) mails the stored PDF (or marks it as sent when there is no SMTP) and
@@ -102,27 +102,8 @@ async function issue() {
 
 const { pdfBusy, pdf } = useDocumentPdf(() => `/api/v1/invoices/${id.value}/pdf`)
 
-// ---- «Rectifica»: a credit-note draft, for the total (cancels the invoice when issued) or for a difference
-const rectifyDialog = ref<HTMLDialogElement>()
-const rectify = reactive({ open: false, reason: '', full: 'full' as 'full' | 'partial', busy: false })
-function openRectify() {
-  Object.assign(rectify, { open: true, reason: '', full: 'full', busy: false })
-  void nextTick(() => rectifyDialog.value?.showModal())
-}
-async function createCreditNote() {
-  if (!invoice.value) return
-  rectify.busy = true
-  try {
-    const cn = await $fetch<InvoiceDocument>(`/api/v1/invoices/${invoice.value.id}/credit-notes` as string, {
-      method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { reason: rectify.reason.trim(), full: rectify.full === 'full' },
-    })
-    rectifyDialog.value?.close()
-    toasts.success(t('accounting.rectify.created'))
-    await navigateTo(`/accounting/invoices/${cn.id}`)
-  }
-  catch (e) { toasts.error(e) }
-  finally { rectify.busy = false }
-}
+// ---- «Rectifica»: a credit-note draft for the whole invoice or for some of its lines (RectifyDialog)
+const rectifyDialog = ref<{ open: () => void }>()
 
 // ---- payments: the list and the state come from the server; the dialog posts, then both are read again. A failed
 // read of the list says so (never «no payments» while the summary shows money paid) and offers to try again.
@@ -185,12 +166,12 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         <template v-else>
           <button v-if="invoice.status === 'issued'" type="button" class="btn btn-primary btn-sm" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
           <button type="button" class="btn btn-sm" :disabled="(!pdfReady && !invoice.pdfSha256) || !!pdfBusy" :aria-describedby="!pdfReady && !invoice.pdfSha256 ? 'pdf-unavailable' : undefined" @click="pdf('download')"><AppIcon name="download" :size="16" />{{ t('accounting.pdf.download') }}</button>
-          <button v-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="openRectify">{{ t('accounting.rectify.action') }}</button>
+          <button v-if="invoice.kind === 'invoice' && invoice.status === 'issued'" type="button" class="btn btn-sm" @click="rectifyDialog?.open()">{{ t('accounting.rectify.action') }}</button>
         </template>
       </template>
     </PageHeader>
     <p v-if="invoice.status === 'draft' && editing" id="issue-unsaved" class="text-sm muted -mt-1">{{ t('accounting.issue.saveFirst') }}</p>
-    <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning flex-col items-start gap-1">
+    <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning block">
       <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
       <p class="text-sm">{{ t('accounting.pdf.unavailable') }}</p>
     </div>
@@ -274,28 +255,6 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
     <ShareLinks v-if="invoice.status !== 'draft'" :base="`/api/v1/invoices/${invoice.id}`" />
     <SendDialog v-if="invoice.status === 'issued'" ref="sendDialog" :base="`/api/v1/invoices/${invoice.id}`" :number="invoice.number" @sent="sent" />
 
-    <Teleport to="body">
-      <dialog ref="rectifyDialog" class="modal" aria-labelledby="rectify-title" @close="rectify.open = false">
-        <form v-if="rectify.open" class="modal-box max-w-md flex flex-col gap-4" v-submit="createCreditNote">
-          <div>
-            <h2 id="rectify-title" class="section-title">{{ t('accounting.rectify.title', { number: invoice.number }) }}</h2>
-            <p class="text-sm muted mt-1">{{ t('accounting.rectify.intro') }}</p>
-          </div>
-          <label class="form-control"><span class="label">{{ t('accounting.rectify.reason') }}</span>
-            <textarea v-model="rectify.reason" required maxlength="1000" rows="2" class="textarea textarea-sm w-full" />
-          </label>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="label">{{ t('accounting.rectify.scope') }}</legend>
-            <label class="flex items-start gap-2 text-sm"><input v-model="rectify.full" type="radio" value="full" class="radio radio-sm mt-0.5"><span>{{ t('accounting.rectify.full') }}</span></label>
-            <label class="flex items-start gap-2 text-sm"><input v-model="rectify.full" type="radio" value="partial" class="radio radio-sm mt-0.5"><span>{{ t('accounting.rectify.partial') }}</span></label>
-          </fieldset>
-          <div class="modal-action mt-1">
-            <button type="button" class="btn btn-sm" @click="rectifyDialog?.close()">{{ t('common.cancel') }}</button>
-            <button class="btn btn-primary btn-sm" :disabled="rectify.busy">{{ t('accounting.rectify.create') }}</button>
-          </div>
-        </form>
-        <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
-      </dialog>
-    </Teleport>
+    <RectifyDialog v-if="invoice.kind === 'invoice' && invoice.status === 'issued'" ref="rectifyDialog" :invoice="invoice" />
   </div>
 </template>

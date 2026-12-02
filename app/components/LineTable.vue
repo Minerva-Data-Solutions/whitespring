@@ -64,10 +64,14 @@ function move(i: number, by: -1 | 1) {
   const atEnd = by < 0 ? j === 0 : j === next.length - 1
   void nextTick(() => list.value?.querySelector<HTMLElement>(`[data-move="${j}-${atEnd ? -by : by}"]`)?.focus())
 }
-/** Removes a line; the focus goes to the line now in its place, or to «Afegeix una línia» when none is left. */
+/**
+ * Removes a line; the focus goes to the line now in its place (the previous one when it was the last), or to «Afegeix
+ * una línia» when none is left. The count comes from the new list: the model only updates once the parent has it.
+ */
 function remove(i: number) {
-  lines.value = lines.value.filter((_, k) => k !== i)
-  if (lines.value.length) focusLine(Math.min(i, lines.value.length - 1))
+  const next = lines.value.filter((_, k) => k !== i)
+  lines.value = next
+  if (next.length) focusLine(Math.min(i, next.length - 1))
   else void nextTick(() => addButton.value?.focus())
 }
 

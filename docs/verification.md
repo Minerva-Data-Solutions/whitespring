@@ -32,10 +32,10 @@ Comportaments de l'[spec](../product/specs/accounting-invoicing.md#behaviors):
 | 6 | Sense dades fiscals, la llista del que falta | `invoice-issue › without the fiscal data of the company or the client…` |
 | 7 | Agent: esborranys directes; emetre, enviar, cobrar i enllaços, proposta aprovada per qui té la marca | `invoice-issue › approval`, `invoice-payments › approval and permissions`, `invoice-send › approval and permissions`, `quotes › an agent drafts, plans and invoices directly…`, `month-close-invoice › agents`, `accounting-mcp › flow 7…`, `proposals.test` (llista tancada) |
 | 8 | Enllaç caducat o revocat → 404; el token no es torna a llegir | `invoice-send › signed links` |
-| 9 | Rectificar pel total anul·la; parcial redueix el pendent | `invoice-issue › credit notes`; `invoice-payments › a partial credit note reduces what is pending` |
+| 9 | Rectificar pel total anul·la; parcial redueix el pendent | `invoice-issue › credit notes` (també la parcial guiada per línies: vista prèvia del servidor, límits per línia i per factura); `invoice-payments › a partial credit note reduces what is pending`; e2e `accounting › «Rectifica» some lines` |
 | 10 | Cobrament de més rebutjat; pendent, parcial, cobrada i vençuda | `invoice-payments › payments` i `› due dates and overdue` |
 | 11 | Revisió conserva l'anterior; acceptar amb `winPlanned`, tot o res | `quotes › revisions and number` i `› accepting and winning the planned project, all or nothing` |
-| 12 | El pla suma el total; totes les fites = el pressupost | `quotes › billing plan and milestone invoices` |
+| 12 | El pla suma el total; totes les fites = el pressupost | `quotes › billing plan and milestone invoices` (i la comprovació mentre s'edita: assignat, el que falta i el net de cada fita) |
 | 13 | Tancament → esborrany; emetre'l el marca enviat | `month-close-invoice › invoice from a month close` |
 | 14 | PDF amb logotip, dades congelades i compte; sense Typst, `503` i la UI ho explica | `invoice-pdf › prints the frozen parties…`, `› without the binary…`, `› GET /integrations reports whether Typst is there…`, `› renders a multi-page issued invoice with the logo…` (amb `TYPST_REAL_BIN`). L'avís de la UI sense Typst no té prova automàtica: l'e2e sempre té un binari |
 | 15 | Sense SMTP no canvia res; amb SMTP, el PDF adjunt | `invoice-send › sending by email` |

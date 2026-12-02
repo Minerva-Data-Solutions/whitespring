@@ -102,12 +102,15 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
   del servidor ho diuen, i a qui no té la marca no li surt. Flux típic: `listAccountingClients` → `createQuote` (directe)
   → `createProposal` amb `sendQuote` i `createQuoteShareLink` → una persona amb la marca l'aprova → la URL és a
   `getProposal` (`operations[].result.response.url`). Per al document original, `createUploadLink` dona una URL `/u/…`
-  per mostrar a la persona (l'MCP no porta fitxers). Llistes amb `clientId`, `legalEntityId`, `status`,
+  per mostrar a la persona (l'MCP no porta fitxers). Per rectificar unes línies, `previewCreditNote` (què treu i què en
+  queda) i després `createCreditNote` amb `lines` (`invoiceLineId` + `reduceBy`, la base que es treu); un pla de fites
+  es comprova abans de desar-lo amb `previewQuoteBillingPlan`. Llistes amb `clientId`, `legalEntityId`, `status`,
   `paymentStatus`, `from`, `to`, `q`, `limit` i cursor; edicions amb `version`; ordres amb `Idempotency-Key` (no la
   creació d'enllaços, que tornen la URL un sol cop).
   - Errors nous: `accounting_forbidden`, `fiscal_data_missing` (amb `data.missing`), `tax_required` (amb
     `data.positions`), `no_lines`, `series_locked`, `series_missing`, `number_taken`, `date_before_last`,
     `invoice_locked`, `not_draft`, `not_issued`, `not_creditable`, `credit_note_not_negative`, `credit_exceeds_invoice`,
+    `credit_exceeds_line` (amb `data.invoiceLineId` i `data.lineBase`),
     `credit_note_fixed`, `not_payable`, `overpaid`, `paid_on_future`, `not_sent`, `not_accepted`, `quote_locked`,
     `revise_required`, `plan_mixed`, `plan_mismatch`, `milestone_invoiced`, `milestone_required`, `already_invoiced`,
     `nothing_pending`, `close_without_legal_entity`, `has_invoice`, `pdf_unavailable`, `pdf_failed`,

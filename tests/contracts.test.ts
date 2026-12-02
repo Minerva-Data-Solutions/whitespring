@@ -87,13 +87,13 @@ import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, upd
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
-import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
+import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
 import { getInvoiceMailDraft, sendInvoice } from '../server/services/accounting/send'
 import { createShareLink, listShareLinks } from '../server/services/accounting/share-links'
 import { createQuote, getQuote, listQuoteRevisions, listQuotes, updateQuote } from '../server/services/accounting/quotes'
 import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
-import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
+import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
 import { createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
@@ -194,6 +194,7 @@ beforeAll(async () => {
   r('sendInvoice', await sendInvoice(admin, issued.id, routes.sendInvoice.body.parse({ sentManually: true, to: ['factures@fiscal.test'] })))
   r('createInvoiceShareLink', await createShareLink(admin, 'invoice', issued.id, routes.createInvoiceShareLink.body.parse({ expiresInDays: 3 })))
   r('listInvoiceShareLinks', await listShareLinks(admin, 'invoice', issued.id))
+  r('previewCreditNote', await previewCreditNote(admin, issued.id, routes.previewCreditNote.body.parse({ lines: [{ invoiceLineId: issued.lines[0]!.id, reduceBy: '10' }] })))
   const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
   r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
   r('getInvoice', await getInvoice(admin, issued.id))
@@ -201,6 +202,7 @@ beforeAll(async () => {
   const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }
   const qPlan = r('setQuoteBillingPlan', await setBillingPlan(admin, quote.id, routes.setQuoteBillingPlan.body.parse({ version: quote.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60', expectedOn: '2026-08-01' }] }))) as { version: number }
+  r('previewQuoteBillingPlan', await previewBillingPlan(admin, quote.id, routes.previewQuoteBillingPlan.body.parse({ kind: 'percent', shares: ['40', null] })))
   r('getQuoteMailDraft', await getQuoteMailDraft(admin, quote.id))
   const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, version: qPlan.version }))
   const qRev = await updateQuote(admin, quote.id, routes.updateQuote.body.parse({ revise: true, version: qSent.version, notes: 'Revisat', issueDate: '2026-06-10', validUntil: '2026-07-10' }))

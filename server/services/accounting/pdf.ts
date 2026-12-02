@@ -183,7 +183,8 @@ export interface PdfData {
   rectifies: { label: Label, value: string, reasonLabel: Label, reason: string } | null
   labels: Record<'client' | 'description' | 'quantity' | 'unit' | 'price' | 'discount' | 'tax' | 'amount' | 'taxSummary' | 'taxName' | 'base' | 'taxAmount' | 'bank' | 'notes', Label>
   showDiscount: boolean
-  lines: { description: string, quantity: string, unit: string, price: string, discount: string, tax: string, taxRef: number | null, amount: string }[]
+  /** `unit`: what the price is for («hora»), printed under it; null for a plain unit. */
+  lines: { description: string, quantity: string, unit: string | null, price: string, discount: string, tax: string, taxRef: number | null, amount: string }[]
   taxGroups: { name: string, ref: number | null, base: string, amount: string }[]
   exemptions: { ref: number, label: string, legalText: string }[]
   totals: (PdfRow & { strong: boolean })[]
@@ -223,7 +224,8 @@ export function buildPdfData(src: PdfSource): PdfData {
   const word = (key: Key, l: Locale = 'ca') => dicts[l][key]
   const label = (key: Key): Label => ({ t: word(key), alt: second && dicts[second][key] !== word(key) ? dicts[second][key] : null })
   const both = (key: Key) => (second && dicts[second][key] !== word(key) ? `${word(key)} / ${dicts[second][key]}` : word(key))
-  const unit = (u: ResolvedLine['unit']) => (second && dicts[second].units[u] !== dicts.ca.units[u] ? `${dicts.ca.units[u]} / ${dicts[second].units[u]}` : dicts.ca.units[u])
+  // Under the price, in the main language only: the column's label already carries the second one.
+  const unit = (u: ResolvedLine['unit']) => (u === 'unit' ? null : dicts.ca.units[u])
   const money = (v: string | null) => (v === null ? '—' : formatMoney(v, src.currency))
 
   const partyOf = (p: PartySnapshot) => ({
@@ -256,7 +258,8 @@ export function buildPdfData(src: PdfSource): PdfData {
     totals.push({ label: { t: disc.t + pct, alt: disc.alt && disc.alt + pct }, value: money(negate(v.discountAmount)), strong: false })
   }
   totals.push({ label: label('net'), value: money(v.netTotal), strong: false })
-  for (const g of v.taxGroups) if (g.kind === 'rate') totals.push({ label: { t: rateName(g), alt: null }, value: money(g.tax), strong: false })
+  // One row for the taxes: the summary beside the totals already gives each rate's base and amount.
+  if (v.taxGroups.some(g => g.kind === 'rate')) totals.push({ label: label('taxes'), value: money(v.taxTotal), strong: false })
   totals.push({ label: label('total'), value: money(v.total), strong: true })
 
   const title = label(src.kind)

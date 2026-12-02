@@ -140,6 +140,13 @@ export const Invoice = z.object({
   ...paymentState,
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Invoice' })
+export const CreditNotePreview = z.object({
+  invoiceId: id.meta({ description: 'The invoice it would correct' }), currency: z.string(), ...documentTotals,
+  reduction: money.meta({ description: 'What it takes off the invoice, taxes included (positive): minus its total' }),
+  remainingBefore: money.meta({ description: 'What is left of the invoice now (total minus issued credit notes)' }),
+  remainingAfter: money.meta({ description: 'What will be left of it once this credit note is issued' }),
+  cancels: z.boolean().meta({ description: 'It leaves nothing of the invoice: issuing it cancels the invoice' }),
+}).meta({ id: 'CreditNotePreview', description: 'A partial credit note as it would be created: nothing is saved' })
 export const InvoiceListItem = z.object({
   id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()), rectifiesInvoiceId: n(id), legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
   netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...paymentState, version: z.number().int(), ...stamps,
@@ -173,6 +180,14 @@ export const QuoteMilestone = z.object({
   net: n(money).meta({ description: 'The net it invoices (the last milestone takes what rounding left); null while the plan does not add up' }),
   invoice: n(z.object({ id, number: n(z.string()), status: InvoiceStatus })).meta({ description: 'Its invoice, unless cancelled' }),
 }).meta({ id: 'QuoteMilestone' })
+export const BillingPlanPreview = z.object({
+  quoteId: id, kind: z.enum(['percent', 'amount']), currency: z.string(), netTotal: money.meta({ description: 'The quote\'s saved net (sum of the bases)' }),
+  assigned: z.string().meta({ description: 'Sum of the milestones filled in: percentage with 3 decimals, or amount with 2' }),
+  remaining: z.string().meta({ description: 'What is missing to reach 100 % or the net, in the same unit; negative when the plan goes over' }),
+  assignedNet: money.meta({ description: 'The net the filled-in milestones invoice' }), remainingNet: z.string().meta({ description: 'Net not yet assigned (decimal string); negative when over' }),
+  matches: z.boolean().meta({ description: 'Every milestone is filled in and they add up to 100 % or the net' }),
+  nets: z.array(n(money)).meta({ description: 'The net each milestone would invoice, in plan order (the last one takes the rounding once it adds up); null for one not filled in' }),
+}).meta({ id: 'BillingPlanPreview', description: 'A plan being edited, checked: nothing is saved' })
 export const Quote = z.object({
   id, status: QuoteStatus, expired: quoteExpired,
   number: n(z.string()).meta({ description: 'From the quote series on the first sending; kept by every revision' }),

@@ -16,7 +16,7 @@ import { loadActor, type Actor } from '../server/services/access/actor'
 import { calculate, deleteInvoice, getInvoice, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
 import { acceptQuote, getQuoteMailDraft, quotePdf, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
-import { createQuoteInvoice, setBillingPlan } from '../server/services/accounting/quote-billing'
+import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { createQuote, deleteQuote, getQuote, listQuoteRevisions, listQuotes, milestoneNets, updateQuote } from '../server/services/accounting/quotes'
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createShareLink, listShareLinks, serveShareLink } from '../server/services/accounting/share-links'
@@ -278,6 +278,27 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     const valid = (m: Record<string, string>) => routes.setQuoteBillingPlan.body.safeParse({ version: 1, milestones: [{ label: 'A', ...m }] }).success
     expect([valid({ percent: '0' }), valid({ percent: '0.000' }), valid({ amount: '0' }), valid({ amount: '0.00' })]).toEqual([false, false, false, false])
     expect([valid({ percent: '0.001' }), valid({ amount: '0.01' })]).toEqual([true, true])
+  })
+
+  it('the preview of a plan being edited says what is assigned, what is missing and what each milestone invoices', async () => {
+    const w = await world()
+    const q = await draft(w) // net 650.00
+    const preview = (b: Record<string, unknown>) => previewBillingPlan(w.accountant, q.id, routes.previewQuoteBillingPlan.body.parse(b))
+    // 90 % with one milestone still empty: 10 points (65.00) missing; the empty one invoices nothing yet.
+    expect(await preview({ kind: 'percent', shares: ['40', '50', null] })).toEqual({
+      quoteId: q.id, kind: 'percent', currency: 'EUR', netTotal: '650.00', assigned: '90.000', remaining: '10.000',
+      assignedNet: '585.00', remainingNet: '65.00', matches: false, nets: ['260.00', '325.00', null],
+    })
+    // Adding up: the last one takes the rounding cents, as when invoicing.
+    expect(await preview({ kind: 'percent', shares: ['33.333', '33.333', '33.334'] })).toMatchObject({ remaining: '0.000', remainingNet: '0.00', matches: true, nets: ['216.66', '216.66', '216.68'] })
+    // Over the net: a negative remainder.
+    expect(await preview({ kind: 'amount', shares: ['400', '300'] })).toMatchObject({ assigned: '700.00', remaining: '-50.00', remainingNet: '-50.00', matches: false, nets: ['400.00', '300.00'] })
+    expect(await preview({ kind: 'amount', shares: [] })).toMatchObject({ assigned: '0.00', remaining: '650.00', matches: false, nets: [] })
+    // Nothing is saved, and the shares are validated like the plan's.
+    expect((await getQuote(w.accountant, q.id)).billingPlan.milestones).toEqual([])
+    expect(routes.previewQuoteBillingPlan.body.safeParse({ kind: 'percent', shares: ['120'] }).success).toBe(false)
+    expect(routes.previewQuoteBillingPlan.body.safeParse({ kind: 'amount', shares: ['1.234'] }).success).toBe(false)
+    await expectFail(previewBillingPlan(w.financeOnly, q.id, { kind: 'percent', shares: [] }), 403, 'accounting_forbidden')
   })
 
   it('invoicing every milestone gives exactly the quote\'s bases; the last one takes the rounding cents', async () => {

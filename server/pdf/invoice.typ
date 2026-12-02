@@ -16,18 +16,20 @@
 #let accent = rgb(d.accent)
 
 #set document(title: d.documentTitle, author: d.issuer.name)
-#set text(font: "DM Sans 9pt", size: 8.6pt, fill: ink, lang: d.lang, number-width: "tabular")
-#set par(leading: 0.5em, spacing: 0.9em)
+// Sizes for reading at 100 %: body 10 pt, labels 9 pt, the second language and the footer never under 8 pt. A long
+// document takes more pages rather than smaller type.
+#set text(font: "DM Sans 9pt", size: 10pt, fill: ink, lang: d.lang, number-width: "tabular")
+#set par(leading: 0.55em, spacing: 0.9em)
 
 // A string with line breaks, as text (never as markup).
 #let lines-of(s) = s.split("\n").map(l => [#l]).join(linebreak())
 
-// A label in the main language with the second one (if any) under it, smaller.
-#let lbl(l, size: 7pt, fill: muted, weight: "regular") = {
+// A label in the main language with the second one (if any) under it: one point smaller (8 pt at least), in italics.
+#let lbl(l, size: 9pt, fill: muted, weight: "regular") = {
   text(size: size, fill: fill, weight: weight)[#l.t]
   if l.alt != none {
     linebreak()
-    text(size: size - 0.8pt, fill: faint, style: "italic")[#l.alt]
+    text(size: calc.max(size - 1pt, 8pt), fill: muted, style: "italic")[#l.alt]
   }
 }
 
@@ -35,9 +37,9 @@
   let here-n = counter(page).get().first()
   let total = counter(page).final().first()
   let fill-in(s) = s.replace("{page}", str(here-n)).replace("{pages}", str(total))
-  set text(size: 6.8pt, fill: faint)
+  set text(size: 8pt, fill: muted)
   line(length: 100%, stroke: 0.4pt + rule)
-  v(-2pt)
+  v(-1pt)
   grid(
     columns: (1fr, auto),
     column-gutter: 12pt,
@@ -46,16 +48,14 @@
       if d.footer != none and d.registry != none { linebreak() }
       if d.registry != none { d.registry }
     }),
-    align(right, {
-      fill-in(d.pageOf.t)
-      if d.pageOf.alt != none { [ · ] + fill-in(d.pageOf.alt) }
-    }),
+    // The page number once, in the main language: the second one adds nothing here.
+    align(right, fill-in(d.pageOf.t)),
   )
 }
 
 #set page(
   paper: "a4",
-  margin: (top: 18mm, bottom: 22mm, left: 18mm, right: 18mm),
+  margin: (top: 18mm, bottom: 24mm, left: 18mm, right: 18mm),
   footer: page-footer,
   footer-descent: 30%,
   background: if d.watermark != none {
@@ -66,7 +66,7 @@
 // ---- header: logo and issuer, document title and number
 
 #let party(p) = {
-  text(weight: "bold", size: 9.4pt)[#p.name]
+  text(weight: "bold", size: 11pt)[#p.name]
   for l in p.lines {
     linebreak()
     text(fill: muted)[#l]
@@ -84,13 +84,13 @@
     party(d.issuer)
   }),
   align(right + top, {
-    text(size: 20pt, weight: "bold", fill: accent)[#d.title.t]
+    text(size: 22pt, weight: "bold", fill: accent)[#d.title.t]
     if d.title.alt != none {
       linebreak()
-      text(size: 10pt, fill: faint, style: "italic")[#d.title.alt]
+      text(size: 11pt, fill: muted, style: "italic")[#d.title.alt]
     }
     v(2mm)
-    text(size: 12pt, weight: "bold")[#d.number]
+    text(size: 13pt, weight: "bold")[#d.number]
   }),
 )
 
@@ -111,7 +111,7 @@
   align(left + top, grid(
     columns: (auto, auto),
     column-gutter: 14pt,
-    row-gutter: 6pt,
+    row-gutter: 7pt,
     ..d.meta.map(m => (lbl(m.label), align(right + horizon, text(weight: "medium")[#m.value]))).flatten(),
   )),
 )
@@ -131,14 +131,15 @@
 
 #v(7mm)
 
-// ---- lines: the header repeats on every page
+// ---- lines: the header repeats on every page. The unit goes under the price («/ hora»: what the price is for), so the
+// concept keeps most of the width; the tax column wraps a «no tax» word instead of widening.
 
 #let head(l, end: false) = align(if end { right + bottom } else { left + bottom }, lbl(l, fill: muted, weight: "medium"))
-#let cols = if d.showDiscount { (1fr, auto, auto, auto, auto, auto, auto) } else { (1fr, auto, auto, auto, auto, auto) }
+#let tax-col = 4.6em
+#let cols = if d.showDiscount { (1fr, auto, auto, auto, tax-col, auto) } else { (1fr, auto, auto, tax-col, auto) }
 #let header-cells = (
   head(d.labels.description),
   head(d.labels.quantity, end: true),
-  head(d.labels.unit),
   head(d.labels.price, end: true),
   ..if d.showDiscount { (head(d.labels.discount, end: true),) } else { () },
   head(d.labels.tax, end: true),
@@ -149,14 +150,13 @@
 #table(
   columns: cols,
   stroke: (x, y) => if y == 0 { (bottom: 0.8pt + ink) } else { (bottom: 0.4pt + rule) },
-  inset: (x: 5pt, y: 5.5pt),
-  align: (x, y) => if x == 0 or x == 2 { left + top } else { right + top },
+  inset: (x: 5pt, y: 6pt),
+  align: (x, y) => if x == 0 { left + top } else { right + top },
   table.header(repeat: true, ..header-cells),
   ..d.lines.map(l => (
     lines-of(l.description),
     [#l.quantity],
-    text(fill: muted)[#l.unit],
-    [#l.price],
+    if l.unit != none { [#l.price] + linebreak() + text(size: 8.5pt, fill: muted, "/ " + l.unit) } else { [#l.price] },
     ..if d.showDiscount { ([#l.discount],) } else { () },
     tax-cell(l),
     text(weight: "medium")[#l.amount],
@@ -168,7 +168,7 @@
 // ---- tax summary and totals: kept together
 
 #block(breakable: false, grid(
-  columns: (1fr, 6.6cm),
+  columns: (1fr, 7.4cm),
   column-gutter: 22pt,
   align(left + top, if d.taxGroups.len() > 0 {
     lbl(d.labels.taxSummary, weight: "medium")
@@ -176,7 +176,7 @@
     table(
       columns: (1fr, auto, auto),
       stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
-      inset: (x: 4pt, y: 5pt),
+      inset: (x: 6pt, y: 5pt),
       align: (x, y) => if x == 0 { left + top } else { right + top },
       table.header(repeat: false, head(d.labels.taxName), head(d.labels.base, end: true), head(d.labels.taxAmount, end: true)),
       ..d.taxGroups.map(g => (
@@ -194,11 +194,11 @@
       align: (x, y) => if x == 0 { left + horizon } else { right + horizon },
       ..d.totals.map(r => if r.strong {
         (
-          table.cell(fill: wash, lbl(r.label, size: 9pt, fill: ink, weight: "bold")),
-          table.cell(fill: wash, text(size: 11.5pt, weight: "bold", fill: accent)[#r.value]),
+          table.cell(fill: wash, lbl(r.label, size: 10pt, fill: ink, weight: "bold")),
+          table.cell(fill: wash, text(size: 13pt, weight: "bold", fill: accent)[#r.value]),
         )
       } else {
-        (lbl(r.label, size: 7.6pt), [#r.value])
+        (lbl(r.label), [#r.value])
       }).flatten(),
     )
   }),
@@ -209,7 +209,7 @@
 #if d.exemptions.len() > 0 {
   v(4mm)
   for e in d.exemptions {
-    block(spacing: 5pt, text(size: 7.4pt, fill: muted, {
+    block(spacing: 6pt, text(size: 9pt, fill: muted, {
       super[#e.ref]
       [ ]
       text(weight: "medium", fill: ink)[#e.label]

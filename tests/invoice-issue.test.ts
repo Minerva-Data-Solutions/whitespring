@@ -12,7 +12,7 @@ import { actorFromBearer, loadActor, type Actor } from '../server/services/acces
 import { issueTurnToken } from '../server/services/access/tokens'
 import { today } from '../server/services/accounting/documents'
 import { createInvoice, deleteInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
-import { afterIssue, createCreditNote, issueInvoice } from '../server/services/accounting/issue'
+import { afterIssue, createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createTaxExemption, createTaxRate } from '../server/services/accounting/taxes'
 import { createAgent, updateAgent } from '../server/services/agents'
@@ -228,6 +228,49 @@ describe('credit notes (behaviour 9)', () => {
     expect((await issueInvoice(w.accountant, big.id, { version: rest.version, preview: true })).rectifiesAfter).toEqual({ remainingBefore: '522.50', remainingAfter: '0.00', cancels: true })
     await issueInvoice(w.accountant, big.id, { version: rest.version })
     expect(await getInvoice(w.accountant, inv.id)).toMatchObject({ status: 'cancelled', remainingTotal: '0.00' })
+  })
+
+  it('a guided partial credit note takes amounts off chosen lines, with their text and tax; the server previews it first', async () => {
+    const w = await world()
+    // 10 × 50 at IGI 4.5 % and 1 × 100 «no tax»: 500 + 22.50 + 100 = 622.50.
+    const ex = (await createTaxExemption(w.admin, w.minerva.id, { code: 'intra', label: 'Exempt', legalText: 'Exempt.' }))
+    const inv = await issue(w.accountant, await draft(w, { lines: [{ description: 'Disseny web', quantity: '10', unitPrice: '50', discountPercent: '10' }, { description: 'Allotjament', quantity: '1', unitPrice: '100', taxExemptionId: ex.id }] }))
+    expect(inv.total).toBe('570.25') // 450 + 20.25 + 100
+    const [design, hosting] = inv.lines
+    const body = { lines: [{ invoiceLineId: design!.id!, reduceBy: '50' }, { invoiceLineId: hosting!.id!, reduceBy: '20.5' }] }
+    const preview = await previewCreditNote(w.accountant, inv.id, routes.previewCreditNote.body.parse(body))
+    expect([preview.netTotal, preview.taxTotal, preview.total, preview.reduction, preview.remainingBefore, preview.remainingAfter, preview.cancels])
+      .toEqual(['-70.50', '-2.25', '-72.75', '72.75', '570.25', '497.50', false])
+    expect(preview.lines.map(l => [l.id, l.description, l.quantity, l.unit, l.unitPrice, l.discountPercent, l.taxRateId, l.taxExemptionId, l.base]))
+      .toEqual([[null, 'Disseny web', '-1.000', 'unit', '50.00', null, w.igi.id, null, '-50.00'], [null, 'Allotjament', '-1.000', 'unit', '20.50', null, null, ex.id, '-20.50']])
+    expect((await getInvoice(w.accountant, inv.id)).creditNotes).toEqual([]) // the preview writes nothing
+
+    // Creating it gives exactly the preview, as an editable draft; issuing it reduces what is left.
+    const cn = await createCreditNote(w.accountant, inv.id, routes.createCreditNote.body.parse({ reason: 'Hores de menys', ...body }))
+    expect([cn.status, cn.total, cn.lines.map(l => l.base)]).toEqual(['draft', '-72.75', ['-50.00', '-20.50']])
+    expect((await getDb().select().from(auditEvents).where(eq(auditEvents.action, 'invoice.credit_note')))[0]).toMatchObject({ changes: { full: false, lines: 2 } })
+    const edited = await updateInvoice(w.accountant, cn.id, routes.updateInvoice.body.parse({ version: cn.version, lines: cn.lines.slice(0, 1).map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice })) }))
+    expect(edited.total).toBe('-52.25')
+    await issueInvoice(w.accountant, cn.id, { version: edited.version })
+    expect(await getInvoice(w.accountant, inv.id)).toMatchObject({ status: 'issued', remainingTotal: '518.00' })
+
+    // Limits: a line's base (450 left of the design line), what is left of the invoice, lines of this invoice only, once each.
+    const tooMuch = await previewCreditNote(w.accountant, inv.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '450.01' }] }).catch((e: { data: Record<string, unknown> }) => e.data)
+    expect(tooMuch).toMatchObject({ code: 'credit_exceeds_line', invoiceLineId: design!.id, lineBase: '450.00' })
+    await expectFail(createCreditNote(w.accountant, inv.id, { reason: 'x', lines: [{ invoiceLineId: design!.id!, reduceBy: '451' }] }), 409, 'credit_exceeds_line')
+    const left = await previewCreditNote(w.accountant, inv.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '450' }, { invoiceLineId: hosting!.id!, reduceBy: '100' }] }).catch((e: { data: Record<string, unknown> }) => e.data)
+    expect(left).toMatchObject({ code: 'credit_exceeds_invoice', remainingTotal: '518.00' })
+    const other = await issue(w.accountant, await draft(w))
+    await expectFail(previewCreditNote(w.accountant, inv.id, { lines: [{ invoiceLineId: other.lines[0]!.id!, reduceBy: '1' }] }), 400, 'invalid_line')
+    await expectFail(previewCreditNote(w.accountant, inv.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '1' }, { invoiceLineId: design!.id!, reduceBy: '1' }] }), 400, 'invalid_line')
+    expect(routes.createCreditNote.body.safeParse({ reason: 'x', full: true, lines: body.lines }).success).toBe(false)
+    expect(routes.previewCreditNote.body.safeParse({ lines: [{ invoiceLineId: design!.id!, reduceBy: '0' }] }).success).toBe(false)
+    expect(routes.previewCreditNote.body.safeParse({ lines: [] }).success).toBe(false)
+    // Everything that is left, line by line: it cancels the invoice when issued.
+    const rest = await previewCreditNote(w.accountant, inv.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '400' }, { invoiceLineId: hosting!.id!, reduceBy: '100' }] })
+    expect([rest.reduction, rest.remainingAfter, rest.cancels]).toEqual(['518.00', '0.00', true])
+    await expectFail(previewCreditNote(w.accountant, cn.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '1' }] }), 409, 'not_creditable')
+    await expectFail(previewCreditNote(w.financeOnly, inv.id, { lines: [{ invoiceLineId: design!.id!, reduceBy: '1' }] }), 403, 'accounting_forbidden')
   })
 
   it('only an issued invoice can be corrected; past 3 years it warns, without blocking', async () => {
