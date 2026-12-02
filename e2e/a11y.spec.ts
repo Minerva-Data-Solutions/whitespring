@@ -238,6 +238,8 @@ const VIEWS: View[] = [
   { name: 'quote-sent', role: 'admin', path: `/accounting/quotes/${state.quoteId}` },
   { name: 'quote-plan-edit', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Edita el pla' },
   { name: 'quote-accept', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Marca com a acceptat', act: async (page) => { await page.getByRole('dialog', { name: /^Accepta / }).waitFor() } },
+  { name: 'quote-more-actions', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => { await page.getByRole('button', { name: 'Marca com a rebutjat' }).waitFor() } },
+  { name: 'invoice-draft-other', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'summary:Altres dades', act: async (page) => { await page.getByRole('combobox', { name: 'Compte bancari del document' }).waitFor() } },
   { name: 'credit-note-draft', role: 'admin', path: `/accounting/invoices/${state.creditNoteId}` },
   { name: 'quote-draft', role: 'admin', path: `/accounting/quotes/${state.plannedQuoteId}`, act: async (page) => { await page.getByRole('region', { name: 'Línies proposades' }).waitFor() } },
   { name: 'month-close-invoice', role: 'admin', path: '/finance?tab=close', act: async (page) => {

@@ -60,8 +60,8 @@ interface Plan {
   lines: ResolvedLine[]
   totals: ReturnType<typeof totalsOf>
   series: Awaited<ReturnType<typeof seriesOf>>
-  /** Credit note: the invoice it rectifies, and whether this one leaves nothing of it (it becomes cancelled). */
-  original: { id: string, cancels: boolean } | null
+  /** Credit note: the invoice it rectifies, what was left of it before this one, and whether this one leaves nothing of it (it becomes cancelled). */
+  original: { id: string, number: string, remaining: bigint, cancels: boolean } | null
 }
 
 /**
@@ -90,7 +90,7 @@ async function planIssue(tx: DbOrTx, inv: Invoice, version: number, lock: boolea
     if (totals.total! >= 0n) fail(409, 'credit_note_not_negative')
     const remaining = toCents(o.total!) - await creditedCents(tx, o.id)
     if (-totals.total! > remaining) fail(409, 'credit_exceeds_invoice', { remainingTotal: fromCents(remaining) })
-    original = { id: o.id, cancels: -totals.total! === remaining }
+    original = { id: o.id, number: o.number!, remaining, cancels: -totals.total! === remaining }
   }
 
   const series = await seriesOf(tx, inv.legalEntityId, inv.kind, lock)
@@ -118,7 +118,10 @@ export async function issueInvoice(actor: Actor, invoiceId: string, input: z.out
     const inv = await load(db, invoiceId)
     const plan = await planIssue(db, inv, input.version, false)
     const shown = await view(db, { ...inv, issueDate: plan.issueDate, dueDate: plan.dueDate })
-    return { ...shown, number: plan.number, issuer: plan.issuer, customer: plan.customer }
+    // A credit note's preview also says what it leaves of its invoice (the issue confirmation shows it).
+    const o = plan.original
+    const rectifiesAfter = o ? { remainingBefore: fromCents(o.remaining), remainingAfter: fromCents(o.remaining + plan.totals.total!), cancels: o.cancels } : null
+    return { ...shown, number: plan.number, issuer: plan.issuer, customer: plan.customer, rectifiesAfter }
   }
   // Bytes written for the PDF, removed again if the transaction does not commit.
   const written: string[] = []

@@ -54,20 +54,32 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create }
 }
 
-/** A draft's «Desa» (PATCH with the version it was read at) and «Esborra» (after confirming; then back to the list). */
+/**
+ * A draft's «Desa» (PATCH with the version it was read at) and «Esborra» (after confirming; then back to the list).
+ * `save` resolves true when saved; a refusal stays in `saveError` (code and message) for the editor to show next to
+ * the field it is about, not only as a toast. `gone` is set once the draft is deleted (leaving no longer asks).
+ */
 export function useDraftActions<D extends { id: string, version: number }>(kind: DocumentKind, doc: Ref<D | undefined>) {
   const { t } = useI18n()
   const toasts = useToasts()
+  const message = useErrorMessage()
   const { confirm } = useConfirm()
   const saving = ref(false)
+  const saveError = ref<{ code: string, message: string } | null>(null)
+  const gone = ref(false)
   async function save(body: Record<string, unknown>) {
-    if (!doc.value) return
+    if (!doc.value) return false
     saving.value = true
+    saveError.value = null
     try {
       doc.value = await $fetch<unknown>(`/api/v1/${kind}/${doc.value.id}` as string, { method: 'PATCH', body: { ...body, version: doc.value.version } }) as D
       toasts.success(t('common.saved'))
+      return true
     }
-    catch (e) { toasts.error(e) }
+    catch (e) {
+      saveError.value = { code: errorCode(e), message: message(e) }
+      return false
+    }
     finally { saving.value = false }
   }
   async function remove() {
@@ -75,12 +87,13 @@ export function useDraftActions<D extends { id: string, version: number }>(kind:
     if (!await confirm({ title: t(`accounting.${kind}.deleteTitle`), text: t(`accounting.${kind}.deleteText`), confirmLabel: t(`accounting.${kind}.delete`), danger: true })) return
     try {
       await $fetch(`/api/v1/${kind}/${doc.value.id}` as string, { method: 'DELETE', query: { version: doc.value.version } })
+      gone.value = true
       toasts.success(t(`accounting.${kind}.deleted`))
       await navigateTo('/accounting')
     }
     catch (e) { toasts.error(e) }
   }
-  return { saving, save, remove }
+  return { saving, saveError, gone, save, remove }
 }
 
 /**

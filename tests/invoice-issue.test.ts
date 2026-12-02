@@ -60,7 +60,7 @@ describe('issuing', () => {
     const w = await world()
     const inv = await draft(w)
     const preview = await issueInvoice(w.accountant, inv.id, { version: inv.version, preview: true })
-    expect([preview.status, preview.number, preview.issueDate]).toEqual(['draft', 'F-2026-0400', '2026-11-20'])
+    expect([preview.status, preview.number, preview.issueDate, preview.dueDate, preview.total, preview.rectifiesAfter]).toEqual(['draft', 'F-2026-0400', '2026-11-20', '2026-12-05', '627.00', null])
     expect(await getInvoice(w.accountant, inv.id)).toMatchObject({ status: 'draft', number: null, issuer: null })
 
     const done = await issue(w.accountant, inv)
@@ -205,6 +205,9 @@ describe('credit notes (behaviour 9)', () => {
     expect([cn.lines, cn.total]).toEqual([[], '0.00'])
     const edited = await updateInvoice(w.accountant, cn.id, routes.updateInvoice.body.parse({ version: cn.version, lines: [{ description: 'Descompte', quantity: '-1', unitPrice: '100' }] }))
     expect([edited.total, edited.lines[0]!.taxRateId]).toEqual(['-104.50', w.igi.id])
+    // The preview says what the credit note leaves of the invoice (the issue confirmation shows it); an invoice's has none.
+    const preview = await issueInvoice(w.accountant, cn.id, { version: edited.version, preview: true })
+    expect([preview.number, preview.total, preview.rectifiesAfter]).toEqual(['R-2026-0001', '-104.50', { remainingBefore: '627.00', remainingAfter: '522.50', cancels: false }])
     await issueInvoice(w.accountant, cn.id, { version: edited.version })
     const original = await getInvoice(w.accountant, inv.id)
     expect([original.status, original.creditedTotal, original.remainingTotal]).toEqual(['issued', '104.50', '522.50'])
@@ -222,6 +225,7 @@ describe('credit notes (behaviour 9)', () => {
     // The rest exactly: the invoice is cancelled.
     const rest = await updateInvoice(w.accountant, big.id, routes.updateInvoice.body.parse({ version: plus.version, lines: [{ description: 'Resta', quantity: '-5', unitPrice: '100' }] }))
     expect(rest.total).toBe('-522.50')
+    expect((await issueInvoice(w.accountant, big.id, { version: rest.version, preview: true })).rectifiesAfter).toEqual({ remainingBefore: '522.50', remainingAfter: '0.00', cancels: true })
     await issueInvoice(w.accountant, big.id, { version: rest.version })
     expect(await getInvoice(w.accountant, inv.id)).toMatchObject({ status: 'cancelled', remainingTotal: '0.00' })
   })

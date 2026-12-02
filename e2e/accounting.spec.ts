@@ -111,25 +111,40 @@ test('keyboard only: an invoice from draft to issued, paid in part, «Rectifica�
   await page.keyboard.press('Enter')
   await expect(line(1).getByRole('textbox', { name: 'Concepte' })).toHaveValue('Revisió de textos')
 
+  // Unsaved edits: leaving asks first, and «Cancel·la» keeps the page and the edits.
+  const back = page.locator('main').getByRole('link', { name: 'Comptabilitat' })
+  await back.focus()
+  await page.keyboard.press('Enter')
+  const leave = page.getByRole('dialog', { name: 'Vols sortir sense desar?' })
+  await expect(leave).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(leave).toBeHidden()
+  await expect(page).toHaveURL(/\/accounting\/invoices\/[0-9a-f-]{36}$/)
+  await expect(page.getByText('Hi ha canvis sense desar.')).toBeVisible()
+  await expect(line(1).getByRole('textbox', { name: 'Concepte' })).toHaveValue('Revisió de textos')
+
   // Save; «Emet» needs the edits saved first.
   await tabTo(page, async () => (await focusText(page)) === 'Desa')
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(page.getByText('Hi ha canvis sense desar.')).toBeHidden()
 
-  // «Emet»: the confirmation shows the number the server will give; Esc says no and the focus goes back.
+  // «Emet»: the confirmation shows what gets frozen — the number the server will give, the recipient and the amounts;
+  // Esc says no and the focus goes back.
   await tabTo(page, async () => (await focusText(page)) === 'Emet', { back: true })
   await focusShown(page)
   await page.keyboard.press('Enter')
   const confirm = page.getByRole('dialog', { name: /^Vols emetre-la amb el número F-\d{4}-\d{4}\?$/ })
   await expect(confirm).toBeVisible()
   await expect(confirm).toContainText('Client Exemple SA')
+  await expect(confirm).toContainText(/Base imposable\s*195,00\s€/)
+  await expect(confirm).toContainText(/Total\s*197,70\s€/)
   await page.keyboard.press('Escape')
   await expect(confirm).toBeHidden()
   expect(await focusText(page)).toBe('Emet')
   await page.keyboard.press('Enter')
   await expect(confirm).toBeVisible()
-  await tabTo(page, async () => (await inside(confirm)) && (await focusText(page)) === 'Emet', { max: 5 })
+  await tabTo(page, async () => (await inside(confirm)) && (await focusText(page)) === 'Emet la factura', { max: 5 })
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: /^Factura F-\d{4}-\d{4}$/ })).toBeVisible()

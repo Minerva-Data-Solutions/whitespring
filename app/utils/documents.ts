@@ -28,6 +28,8 @@ export interface InvoiceDocument extends DocumentTotals {
   number: string | null, issuedAt: string | null, issuedBy: string | null, issuer: PartySnapshot | null, customer: PartySnapshot | null,
   rectifies: InvoiceRef | null, rectifyReason: string | null, creditNotes: InvoiceRef[], creditedTotal: string | null, remainingTotal: string | null,
   warnings: 'original_older_than_3_years'[]
+  /** Only in a credit note's issue preview: what it leaves of the invoice it corrects (computed by the server). */
+  rectifiesAfter?: { remainingBefore: string, remainingAfter: string, cancels: boolean } | null
   // Payments (OR-6), derived by the server when reading
   paidTotal: string | null, pendingTotal: string | null, paymentStatus: PaymentStatus | null, overdue: boolean
   // Sending (OR-7): the last time it was mailed or marked as sent
@@ -94,3 +96,8 @@ export function taxFields(tax: string | undefined) {
 
 export const QUANTITY_PATTERN = String.raw`-?\d{1,9}([.,]\d{1,3})?`
 export const PERCENT_PATTERN = String.raw`\d{1,3}([.,]\d{1,3})?`
+
+/** A bank account in a select: its name and the last digits of the IBAN («Compte principal · …0100»), which tell accounts apart. */
+export const bankOption = (b: { name: string, iban: string }) => `${b.name} · …${b.iban.replace(/\s/g, '').slice(-4)}`
+/** An IBAN in groups of four, as it is printed and read aloud. Text only. */
+export const groupedIban = (iban: string) => iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')

@@ -755,3 +755,34 @@ Per ordre de risc:
   - Les dades de 0046 (marca als admins) i 0047 (sèries de les societats existents) surten a «Restriccions fora de
     Drizzle» marcades com a dades: no hi ha cap restricció a mà, totes són a l'esquema.
   - L'avís de la UI sense Typst no té prova automàtica (l'e2e sempre té un binari); ho diu `verification.md`.
+
+### Revisió de UI/UX (ronda 1, editor i vistes de document)
+
+- **Cap edició es perd:** l'editor recorda el que ha enviat; quan el document canvia (el seu desament o un altre bloc,
+  com el pla de fites) només recarrega si no s'ha escrit res després. Si n'hi ha, conserva les edicions, pren el desat
+  nou com a referència (continua «sense desar») i dona a les línies noves l'id del servidor. Mentre les línies tenen
+  canvis sense desar, el pla de fites espera amb una explicació visible.
+- **Sortir amb canvis demana confirmació** (navegació dins l'app i tancar o recarregar la pestanya). «Desa», l'estat i
+  el total queden en una barra fixa sobre la barra de pestanyes del mòbil. «Desa i revisa l'emissió» (factura) i
+  «Desa i envia» (pressupost) desen i obren la mateixa confirmació o el mateix diàleg; mai se la salten.
+- **Vista de lectura** (`DocumentReadView`) per a factures i rectificatives emeses i pressupostos enviats, acceptats o
+  rebutjats: text seleccionable, parts congelades, taula compacta de línies (blocs al mòbil), totals del servidor i
+  només els camps opcionals que tenen valor. A dalt, un resum (`DocumentSummary`): total, pendent de cobrar, venciment,
+  enviament (i rectificat, resposta del client o pendent de facturar). El formulari queda només per als esborranys.
+- **Capçalera de document:** títol, client i estat en una fila pròpia; a sota, l'acció principal i el PDF; al
+  pressupost enviat, «Revisa», «Torna a enviar» i «Marca com a rebutjat» van a «Més accions» (`ActionMenu`, menú de
+  divulgació amb fletxes, Esc i retorn del focus). `PageHeader` admet `stack`.
+- **Confirmació d'emissió amb imports:** destinatari, número previst, data, venciment, base, impostos i total; en una
+  rectificativa, la factura original, el que en queda ara i el que en quedarà, i si l'anul·la. El servidor ho calcula:
+  la vista prèvia d'`issueInvoice` d'una rectificativa porta `rectifiesAfter` (contracte, esquema i prova). Botó «Emet
+  la factura» / «Emet la rectificativa». `useConfirm` admet `rows` i `notes`.
+- **Editor compacte:** client i dates principals primer, línies tot seguit, i la data de l'operació, el compte, la
+  segona llengua, el descompte global i les notes a «Altres dades» (plegable, amb el que hi ha omplert al resum; s'obre
+  sol si un camp de dins no és vàlid o el servidor el rebutja). Concepte d'una o dues files que creix amb el text. Els
+  camps de la línia es distribueixen per l'amplada de la línia (container query) i passen a dues files abans de no
+  cabre; «Dte. (%)» amb nom accessible complet. Totals amb imports alineats, total dominant, detall fiscal secundari i
+  l'estat del càlcul al costat del títol, sense franja buida.
+- **Comptes bancaris:** opció curta «Nom · …0100» i IBAN complet sota el selector (editor i cobrament).
+- **Errors al seu lloc:** impostos, comptes i catàleg de l'editor, i la llista de cobraments, distingeixen càrrega,
+  buit i error amb «Torna-ho a provar», sense perdre el que ja se sabia. Els errors de desar (client, compte,
+  descompte) i de cobrar (import, data, compte) surten al costat del camp, amb el focus a sobre.

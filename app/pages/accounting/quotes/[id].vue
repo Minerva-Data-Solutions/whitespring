@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // A quote (accounting-invoicing OR-8). A draft: edit the header and lines (the same editor as an invoice; the server
 // computes everything), preview the PDF, delete it while it was never sent, or «Envia» (the first sending takes the
-// number). Sent: read only; «Revisa» starts the next revision (the current one is kept, read only, under «Revisions»),
-// «Marca com a acceptat» (optionally winning the planned project: the real project gets the quote's net as agreed
-// amount) or «Marca com a rebutjat». Accepted: «Facturació» makes the invoices, by milestone or whole. Only with the
-// accounting flag; anyone else gets a 404, like /accounting.
+// number; «Desa i envia» saves first). Sent: a document to read with a summary first (total, validity, sending);
+// «Marca com a acceptat» is the main action (optionally winning the planned project: the real project gets the quote's
+// net as agreed amount) and «Més accions» holds «Revisa» (the next revision; the current one is kept, read only, under
+// «Revisions»), «Torna a enviar» and «Marca com a rebutjat». Accepted: «Facturació» makes the invoices, by milestone or
+// whole. Only with the accounting flag; anyone else gets a 404, like /accounting.
 import type { QuoteDocument, QuoteRevision } from '~/utils/documents'
+import type { SummaryItem } from '~/components/DocumentSummary.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -33,7 +35,16 @@ function replaced(q: QuoteDocument) {
 }
 
 const editing = ref(false)
-const { saving, save, remove } = useDraftActions('quotes', quote)
+const { saving, saveError, gone, save, remove } = useDraftActions('quotes', quote)
+/** «Desa» and «Desa i envia»: the latter opens the sending dialog once the edits are saved. */
+async function saveDraft(body: Record<string, unknown>, next: boolean) {
+  if (!await save(body) || !next) return
+  await nextTick()
+  if (editing.value) return
+  // The button that was pressed is gone with the edits: the focus goes to «Envia», where the dialog gives it back.
+  document.getElementById('send-button')?.focus()
+  void sendDialog.value?.open()
+}
 
 // ---- «Revisa»: the sent revision is kept and the quote comes back as a draft (same number)
 async function revise() {
@@ -56,6 +67,31 @@ async function sent(doc: unknown) {
   replaced(doc as QuoteDocument)
 }
 const sentLine = useSentLine(() => quote.value, 'accounting.quotes')
+
+// ---- «Més accions» of a sent quote
+const moreActions = computed(() => [
+  { key: 'revise', label: t('accounting.quotes.revise') },
+  { key: 'send', label: t('accounting.quotes.sendAgain') },
+  { key: 'reject', label: t('accounting.quotes.markRejected'), danger: true },
+])
+function onMore(key: string) {
+  if (key === 'revise') void revise()
+  else if (key === 'send') void sendDialog.value?.open()
+  else openDecide('reject')
+}
+
+// ---- the summary of a sent quote: what to know before acting on it
+const summary = computed<SummaryItem[]>(() => {
+  const q = quote.value
+  if (!q || q.status === 'draft') return []
+  const items: SummaryItem[] = [
+    { label: t('accounting.quotes.validUntil'), value: q.validUntil ? day(q.validUntil) : t('accounting.quotes.noValidity'), note: q.expired ? t('accounting.quotes.status.expired') : undefined, attention: q.expired },
+    { label: t('accounting.document.sending'), value: q.sentAt ? t(q.sentVia === 'email' ? 'accounting.document.sentByEmail' : 'accounting.document.sentByHand') : t('accounting.quotes.notSentShort'), note: q.sentAt ? sentLine.value : undefined },
+  ]
+  if (q.decidedAt) items.push({ label: t('accounting.quotes.decision'), value: t(`accounting.quotes.status.${q.status}`), note: [when(q.decidedAt), q.rejectReason].filter(Boolean).join(' · ') })
+  if (q.status === 'accepted') items.push({ label: t('accounting.plan.pending'), value: money(q.pending, q.currency) })
+  return items
+})
 
 // ---- the client's answer
 const finance = computed(() => !!me.value?.canViewFinance)
@@ -86,53 +122,48 @@ async function submitDecide() {
 
 <template>
   <PageError v-if="error" :error="error" :back="{ to: '/accounting', label: t('accounting.title') }" @retry="refresh()" />
-  <div v-else-if="quote" class="flex flex-col gap-4 sm:gap-6">
-    <PageHeader :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
-      {{ quote.client.name }} · {{ quote.legalEntity.name }}
-      <template #actions>
+  <div v-else-if="quote" class="flex flex-col gap-4 sm:gap-5">
+    <PageHeader stack :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
+      <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span>{{ quote.client.name }} · {{ quote.legalEntity.name }}<template v-if="quote.plannedProject"> · {{ t('accounting.quotes.plannedProject') }}: <NuxtLink :to="`/clients/${quote.client.id}`" class="link">{{ quote.plannedProject.name }}</NuxtLink></template><template v-if="quote.project"> · {{ t('common.project') }}: <NuxtLink :to="`/projects/${quote.project.id}`" class="link">{{ quote.project.name }}</NuxtLink></template></span>
         <QuoteStatusBadge :status="quote.status" :expired="quote.expired" />
-        <button type="button" class="btn btn-sm" :disabled="(!pdfReady && !storedPdf) || pdfBusy || editing" :aria-describedby="!pdfReady && !storedPdf ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf(quote.status === 'draft' ? 'preview' : 'download')">
-          <AppIcon :name="quote.status === 'draft' ? 'invoice' : 'download'" :size="16" />{{ quote.status === 'draft' ? t('accounting.pdf.preview') : t('accounting.pdf.download') }}
-        </button>
+      </span>
+      <template #actions>
         <template v-if="quote.status === 'draft'">
+          <button id="send-button" type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
+          <button type="button" class="btn btn-sm" :disabled="!pdfReady || pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf('preview')"><AppIcon name="invoice" :size="16" />{{ t('accounting.pdf.preview') }}</button>
           <button v-if="!quote.number" type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.quotes.delete') }}</button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
         </template>
-        <template v-else-if="quote.status === 'sent'">
-          <button type="button" class="btn btn-sm" @click="revise">{{ t('accounting.quotes.revise') }}</button>
-          <button type="button" class="btn btn-sm" @click="openDecide('reject')">{{ t('accounting.quotes.markRejected') }}</button>
-          <button type="button" class="btn btn-sm" @click="sendDialog?.open()">{{ t('accounting.quotes.sendAgain') }}</button>
-          <button type="button" class="btn btn-primary btn-sm" @click="openDecide('accept')">{{ t('accounting.quotes.markAccepted') }}</button>
+        <template v-else>
+          <button v-if="quote.status === 'sent'" type="button" class="btn btn-primary btn-sm" @click="openDecide('accept')">{{ t('accounting.quotes.markAccepted') }}</button>
+          <button type="button" class="btn btn-sm" :disabled="(!pdfReady && !storedPdf) || pdfBusy" :aria-describedby="!pdfReady && !storedPdf ? 'pdf-unavailable' : undefined" @click="pdf('download')"><AppIcon name="download" :size="16" />{{ t('accounting.pdf.download') }}</button>
+          <ActionMenu v-if="quote.status === 'sent'" id="quote-more" :items="moreActions" @pick="onMore" />
         </template>
       </template>
     </PageHeader>
-    <p v-if="quote.status === 'draft' && editing" id="quote-unsaved" class="text-sm muted">{{ t('accounting.quotes.saveFirst') }}</p>
+    <p v-if="quote.status === 'draft' && editing" id="quote-unsaved" class="text-sm muted -mt-1">{{ t('accounting.quotes.saveFirst') }}</p>
     <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning flex-col items-start gap-1">
       <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
       <p class="text-sm">{{ t('accounting.quotes.pdfUnavailable') }}</p>
     </div>
 
-    <section class="card bg-base-100" aria-labelledby="h-quote-state">
-      <div class="card-body gap-2 text-sm">
-        <h2 id="h-quote-state" class="section-title">{{ t('accounting.quotes.stateTitle') }}</h2>
-        <p v-if="quote.number">{{ t('accounting.quotes.revisionLine', { number: quote.number, n: quote.revision }) }}</p>
-        <p>{{ sentLine }}</p>
-        <p v-if="quote.expired" role="note" class="alert alert-warning text-sm">{{ t('accounting.quotes.expiredHelp', { date: day(quote.validUntil) }) }}</p>
-        <p v-if="quote.decidedAt">{{ t(quote.status === 'accepted' ? 'accounting.quotes.acceptedOn' : 'accounting.quotes.rejectedOn', { when: when(quote.decidedAt) }) }}<template v-if="quote.rejectReason"> · {{ quote.rejectReason }}</template></p>
-        <p v-if="quote.plannedProject">{{ t('accounting.quotes.plannedProject') }}: <NuxtLink :to="`/clients/${quote.client.id}`" class="link">{{ quote.plannedProject.name }}</NuxtLink></p>
-        <p v-if="quote.project">{{ t('common.project') }}: <NuxtLink :to="`/projects/${quote.project.id}`" class="link">{{ quote.project.name }}</NuxtLink></p>
-        <p v-if="quote.status !== 'draft'" class="muted">{{ t('accounting.quotes.lockedHelp') }}</p>
-      </div>
-    </section>
-
-    <!-- Once sent, invoicing is what matters; while drafting, the lines come first. -->
-    <QuoteBillingPlan v-if="quote.status !== 'draft'" :quote="quote" @changed="replaced" />
+    <template v-if="quote.status !== 'draft'">
+      <DocumentSummary :total="money(quote.total, quote.currency)" :items="summary" :footnote="quote.number ? t('accounting.quotes.revisionLine', { number: quote.number, n: quote.revision }) : undefined" />
+      <p v-if="quote.expired" role="note" class="alert alert-warning text-sm">{{ t('accounting.quotes.expiredHelp', { date: day(quote.validUntil) }) }}</p>
+      <!-- Once sent, invoicing is what matters; then the document itself. -->
+      <QuoteBillingPlan :quote="quote" @changed="replaced" />
+      <DocumentReadView kind="quote" :doc="quote" />
+    </template>
+    <template v-else>
+      <DocumentEditor
+        kind="quote" :doc="quote" :calc-extra="{ quoteId: quote.id }" :saving="saving" :save-error="saveError" :guard="!gone" :fixed-client="!!quote.number"
+        :next-label="pdfReady ? t('accounting.quotes.saveAndSend') : undefined" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined"
+        @save="saveDraft" @dirty="editing = $event"
+      />
+      <QuoteBillingPlan :quote="quote" :blocked="editing" @changed="replaced" />
+    </template>
     <ShareLinks v-if="quote.status !== 'draft'" :key="`${quote.id}-${quote.revision}`" :base="`/api/v1/quotes/${quote.id}`" />
     <SendDialog v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :version="quote.version" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" @sent="sent" />
-
-    <DocumentEditor kind="quote" :doc="quote" :readonly="quote.status !== 'draft'" :calc-extra="{ quoteId: quote.id }" :saving="saving" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined" @save="save" @dirty="editing = $event" />
-    <QuoteBillingPlan v-if="quote.status === 'draft'" :quote="quote" @changed="replaced" />
-
     <section v-if="revisions.length" class="card bg-base-100" aria-labelledby="h-revisions">
       <div class="card-body gap-3">
         <div>

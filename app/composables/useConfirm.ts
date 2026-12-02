@@ -7,6 +7,10 @@ export interface ConfirmRequest {
   confirmLabel?: string
   /** Destructive action: the button is styled as such. */
   danger?: boolean
+  /** A short summary of what is being confirmed (label → value), e.g. the amounts an invoice is issued with. */
+  rows?: { label: string, value: string, strong?: boolean }[]
+  /** Warnings shown after the summary. */
+  notes?: string[]
   /** Ask for a written reason in the same step (e.g. correcting someone else's hours). */
   reason?: { label: string, help?: string, required?: boolean }
 }

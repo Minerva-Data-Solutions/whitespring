@@ -165,7 +165,8 @@ describe('upload links (OR-10)', () => {
   it('a body cut short after a complete file leaves no file on disk and gives the link back', async () => {
     const w = await world()
     const link = await createUploadLink(w.accountant, w.planned.id)
-    const onDisk = () => { try { return readdirSync(process.env.FILES_DIR!, { recursive: true }).length } catch { return 0 } }
+    // Files only: discarding a file can leave its (random) prefix directory behind, which is not an orphan.
+    const onDisk = () => { try { return readdirSync(process.env.FILES_DIR!, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).length } catch { return 0 } }
     const before = onDisk()
     const b = 'XyZboundary'
     const body = Buffer.concat([

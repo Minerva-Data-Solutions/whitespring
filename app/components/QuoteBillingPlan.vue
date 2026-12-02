@@ -6,7 +6,9 @@
 // a plan) and «Factura el que queda» the rest. What is invoiced and pending comes from the server (net amounts).
 import { PERCENT_PATTERN, plainDecimal, type QuoteDocument } from '~/utils/documents'
 
-const props = defineProps<{ quote: QuoteDocument }>()
+// `blocked`: the draft's lines have unsaved edits. The plan is checked against the saved net, so it waits until they are
+// saved (the editor keeps them either way when the plan answers with the whole quote).
+const props = defineProps<{ quote: QuoteDocument, blocked?: boolean }>()
 const emit = defineEmits<{ changed: [quote: QuoteDocument] }>()
 const { t } = useI18n()
 const { money, day } = useFormat()
@@ -63,6 +65,7 @@ function removeRow(i: number) {
 }
 const anyLocked = computed(() => rows.value.some(r => r.locked))
 async function save() {
+  if (props.blocked) return
   saving.value = true
   try {
     const milestones = rows.value.map(r => ({
@@ -110,9 +113,10 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
           <h2 id="h-billing" class="section-title">{{ t('accounting.plan.title') }}</h2>
           <p class="text-sm muted mt-1">{{ t('accounting.plan.help') }}</p>
         </div>
-        <button v-if="editable && !editing" ref="editButton" type="button" class="btn btn-sm" @click="startEdit">{{ plan.milestones.length ? t('accounting.plan.edit') : t('accounting.plan.create') }}</button>
+        <button v-if="editable && !editing" ref="editButton" type="button" class="btn btn-sm" :disabled="blocked" :aria-describedby="blocked ? 'plan-blocked' : undefined" @click="startEdit">{{ plan.milestones.length ? t('accounting.plan.edit') : t('accounting.plan.create') }}</button>
       </div>
 
+      <p v-if="blocked" id="plan-blocked" role="note" class="alert alert-info text-sm">{{ t('accounting.plan.blocked') }}</p>
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm max-w-sm">
         <dt>{{ t('accounting.plan.invoiced') }}</dt><dd class="num text-right">{{ money(q.invoiced, q.currency) }}</dd>
         <dt class="font-semibold">{{ t('accounting.plan.pending') }}</dt><dd class="num text-right font-semibold">{{ money(q.pending, q.currency) }}</dd>
@@ -147,7 +151,7 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
         </ol>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn btn-sm" @click="addRow"><AppIcon name="plus" :size="16" />{{ t('accounting.plan.add') }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="saving">{{ t('common.save') }}</button>
+          <button class="btn btn-primary btn-sm" :disabled="saving || blocked" :aria-describedby="blocked ? 'plan-blocked' : undefined">{{ t('common.save') }}</button>
           <button v-if="plan.milestones.length && !anyLocked" type="button" class="btn btn-ghost btn-sm text-error" :disabled="saving" @click="removePlan">{{ t('accounting.plan.removePlan') }}</button>
           <button type="button" class="btn btn-ghost btn-sm" @click="stopEdit">{{ t('common.cancel') }}</button>
         </div>

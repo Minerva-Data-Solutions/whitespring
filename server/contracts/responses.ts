@@ -132,6 +132,11 @@ export const Invoice = z.object({
   creditedTotal: n(money).meta({ description: 'Issued invoice: what its issued credit notes took off (positive); null otherwise' }),
   remainingTotal: n(money).meta({ description: 'Issued invoice: total minus credited (payments are not deducted here); null otherwise' }),
   warnings: z.array(z.enum(['original_older_than_3_years'])).meta({ description: 'Credit note: the invoice it corrects was issued more than 3 years before' }),
+  rectifiesAfter: n(z.object({
+    remainingBefore: money.meta({ description: 'What was left of the invoice (total minus issued credit notes) before this one' }),
+    remainingAfter: money.meta({ description: 'What will be left of it once this credit note is issued' }),
+    cancels: z.boolean().meta({ description: 'This credit note leaves nothing of the invoice: issuing it cancels the invoice' }),
+  })).optional().meta({ description: 'Only in an issue preview (`preview: true`) of a credit note: its effect on the invoice it corrects; null for an invoice' }),
   ...paymentState,
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Invoice' })

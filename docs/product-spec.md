@@ -209,8 +209,9 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 - **Factures:** esborrany (s'edita i s'esborra) → **Emet** → emesa (immutable) → anul·lada. Emetre demana les dades
   fiscals de la societat i del client (si en falta alguna, ho diu amb la llista), assigna el número consecutiu de la
   sèrie (sense forats, també amb dues emissions alhora), la data (avui si és buida, mai abans de l'última de la sèrie),
-  el venciment, congela una còpia de l'emissor i del client i genera i desa el PDF. Abans, el diàleg mostra el número
-  que tindrà. Una emesa es corregeix amb **Rectifica** (motiu, pel total o parcial): una rectificativa de la seva
+  el venciment, congela una còpia de l'emissor i del client i genera i desa el PDF. Abans, el diàleg resumeix el que es
+  consolida, calculat pel servidor: destinatari, número que tindrà, data, venciment, base, impostos i total (en una
+  rectificativa, també la factura original, el que en queda ara i el que en quedarà, i si l'anul·la). Una emesa es corregeix amb **Rectifica** (motiu, pel total o parcial): una rectificativa de la seva
   sèrie, amb imports negatius; quan les rectificatives sumen tot el total, l'original queda anul·lada.
 - **Cobraments:** «Registra un cobrament» (data, import, mètode, compte); n'hi pot haver diversos, mai més del pendent.
   L'estat de cobrament es calcula en llegir: pendent, parcial, cobrada i, amb pendent passat el venciment, vençuda (avís
