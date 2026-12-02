@@ -42,8 +42,7 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-En curs: la **v0.27.1** (el llibre de rebudes i les retencions com a eines MCP), construïda i sense publicar
-([changelog](../product/v0.27.1/changelog.md)). Publicades el 2026-12-02: la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 

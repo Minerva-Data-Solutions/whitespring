@@ -1,8 +1,8 @@
 # Changelog — v0.27.1
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, sense publicar** (2026-12-02).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-02).
 
-## [0.27.1] — sense publicar
+## [0.27.1] — 2026-12-02
 
 Ordre del propietari (xat, 2026-12-02): que un agent pugui llegir el llibre de rebudes i les retencions per MCP.
 
