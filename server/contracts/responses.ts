@@ -235,7 +235,7 @@ const ExpenseStatus = z.enum(['to_confirm', 'recorded']).meta({ description: 're
 const ExpenseDocumentKind = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 const ExpensePaymentStatus = z.enum(['pending', 'paid', 'overdue']).meta({ description: 'Derived: paid (it has `paidOn`) · overdue (not paid and its due date before today, installation time zone) · pending' })
 const expenseProject = {
-  project: n(Named).meta({ description: 'Project it is charged to (id and name only)' }),
+  project: n(z.object({ id, name: n(z.string()).meta({ description: 'null when the project is in a members-only area you are not a member of' }) })).meta({ description: 'Project it is charged to (id and name only)' }),
   rebillable: z.boolean().meta({ description: 'Its direct cost is passed on to the client in the month close' }),
 }
 const expensePaymentListed = { dueDate: n(date), paidOn: n(date).meta({ description: 'Day it was paid; null while unpaid' }), paymentStatus: ExpensePaymentStatus }
@@ -278,6 +278,20 @@ export const ExpenseList = z.object({
     incompleteCount: z.number().int().meta({ description: 'Recorded, active expenses matching the filters left out of the totals for lack of an exchange rate' }),
   }),
 }).meta({ id: 'ExpenseList' })
+/** Accounting expenses OR-6: a recurring expense, its template and schedule. */
+export const RecurringExpense = z.object({
+  id, legalEntity: Named, supplier: n(Named), category: Named, description: n(z.string()), documentKind: ExpenseDocumentKind,
+  currency: z.string().meta({ description: 'Currency of the documents' }),
+  lines: z.array(z.object({
+    base: money.meta({ description: 'Estimated base, document currency' }), regime: z.enum(['normal', 'reverse_charge', 'exempt', 'not_subject']),
+    taxRateId: n(id), percent: n(percent),
+  })).meta({ description: 'The estimated tax lines each expense starts with' }),
+  withholdingTypeId: n(id), estimatedTotal: money.meta({ description: 'The template computed when it was saved: bases + tax paid, document currency' }),
+  periodUnit: z.enum(['month', 'quarter', 'year']), every: z.number().int().meta({ description: 'Every N periods' }),
+  nextOn: date.meta({ description: 'Date of the next expense; the scheduler makes it that day (from 08:00, installation time zone)' }),
+  noticeDays: z.number().int().meta({ description: 'Days before `nextOn` the accounting people are told (0 = only when it is made)' }),
+  ...expenseProject, active: z.boolean(), createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'RecurringExpense' })
 /** Accounting OR-8: quotes, their revisions and billing plan. */
 const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
 const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })

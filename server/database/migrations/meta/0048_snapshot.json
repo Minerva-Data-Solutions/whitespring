@@ -13651,6 +13651,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "expenses_recurring_expense_id_recurring_expenses_id_fk": {
+          "name": "expenses_recurring_expense_id_recurring_expenses_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "recurring_expenses",
+          "columnsFrom": [
+            "recurring_expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "expenses_created_by_user_id_fk": {
           "name": "expenses_created_by_user_id_fk",
           "tableFrom": "expenses",
@@ -15597,6 +15610,280 @@
         "quotes_decided": {
           "name": "quotes_decided",
           "value": "(\"quotes\".\"decided_at\" is not null) = (\"quotes\".\"status\" in ('accepted', 'rejected')) and (\"quotes\".\"reject_reason\" is null or \"quotes\".\"status\" = 'rejected')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recurring_expenses": {
+      "name": "recurring_expenses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "legal_entity_id": {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_kind": {
+          "name": "document_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "withholding_type_id": {
+          "name": "withholding_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "estimated_total": {
+          "name": "estimated_total",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_unit": {
+          "name": "period_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "every": {
+          "name": "every",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "anchor_day": {
+          "name": "anchor_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_on": {
+          "name": "next_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notice_days": {
+          "name": "notice_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rebillable": {
+          "name": "rebillable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recurring_expenses_next": {
+          "name": "recurring_expenses_next",
+          "columns": [
+            {
+              "expression": "next_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "active",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recurring_expenses_legal_entity_id_legal_entities_id_fk": {
+          "name": "recurring_expenses_legal_entity_id_legal_entities_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "legal_entities",
+          "columnsFrom": [
+            "legal_entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recurring_expenses_supplier_id_suppliers_id_fk": {
+          "name": "recurring_expenses_supplier_id_suppliers_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recurring_expenses_category_id_expense_categories_id_fk": {
+          "name": "recurring_expenses_category_id_expense_categories_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "expense_categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recurring_expenses_withholding_type_id_withholding_types_id_fk": {
+          "name": "recurring_expenses_withholding_type_id_withholding_types_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "withholding_types",
+          "columnsFrom": [
+            "withholding_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recurring_expenses_project_id_projects_id_fk": {
+          "name": "recurring_expenses_project_id_projects_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "recurring_expenses_created_by_user_id_fk": {
+          "name": "recurring_expenses_created_by_user_id_fk",
+          "tableFrom": "recurring_expenses",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recurring_expenses_period_unit": {
+          "name": "recurring_expenses_period_unit",
+          "value": "\"recurring_expenses\".\"period_unit\" in ('month', 'quarter', 'year')"
+        },
+        "recurring_expenses_every": {
+          "name": "recurring_expenses_every",
+          "value": "\"recurring_expenses\".\"every\" between 1 and 24"
+        },
+        "recurring_expenses_anchor_day": {
+          "name": "recurring_expenses_anchor_day",
+          "value": "\"recurring_expenses\".\"anchor_day\" between 1 and 31"
+        },
+        "recurring_expenses_notice_days": {
+          "name": "recurring_expenses_notice_days",
+          "value": "\"recurring_expenses\".\"notice_days\" between 0 and 30"
+        },
+        "recurring_expenses_document_kind": {
+          "name": "recurring_expenses_document_kind",
+          "value": "\"recurring_expenses\".\"document_kind\" in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')"
+        },
+        "recurring_expenses_rebillable": {
+          "name": "recurring_expenses_rebillable",
+          "value": "not \"recurring_expenses\".\"rebillable\" or \"recurring_expenses\".\"project_id\" is not null"
         }
       },
       "isRLSEnabled": false

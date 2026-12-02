@@ -7,7 +7,9 @@
 // as text, the due date and how it was paid; «Marca com a pagada» opens PayExpenseDialog and «Desfés el pagament» asks
 // first. Paying changes the version but keeps the form's unsaved edits. «Justificants» (OR-4, ReceiptList) sits after
 // the payment: receipts need no version, so adding or withdrawing one leaves the form alone. The project it is charged to
-// (OR-5) is named under the title (text only: the accountant may not see the project). Only with the accounting flag.
+// (OR-5) is named under the title (text only: the accountant may not see the project). An expense «per confirmar» (OR-6,
+// made by a recurring expense) says so on top, and the form's main button is «Confirma»: it sends the form (changed or
+// not) to POST /expenses/{id}/confirm, which records it with its register number. Only with the accounting flag.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -39,10 +41,13 @@ async function save(body: Record<string, unknown>) {
   saving.value = true
   saveError.value = null
   try {
-    const saved = await $fetch<ExpenseSaved>(`/api/v1/expenses/${e.id}` as string, { method: 'PATCH', body: { ...body, version: e.version } })
+    const confirming = e.status === 'to_confirm'
+    const saved = confirming
+      ? await $fetch<ExpenseSaved>(`/api/v1/expenses/${e.id}/confirm` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { ...body, version: e.version } })
+      : await $fetch<ExpenseSaved>(`/api/v1/expenses/${e.id}` as string, { method: 'PATCH', body: { ...body, version: e.version } })
     duplicates.value = saved.warnings.map(w => w.expenseId)
     expense.value = saved
-    toasts.success(t('common.saved'))
+    toasts.success(confirming ? t('accounting.expenses.confirmed', { number: saved.registerNumber ?? '' }) : t('common.saved'))
   }
   catch (err) {
     const code = errorCode(err)
@@ -57,6 +62,13 @@ async function save(body: Record<string, unknown>) {
     else saveError.value = { code, message: message(err), data: (err as { data?: { data?: { position?: number, month?: string } } }).data?.data }
   }
   finally { saving.value = false }
+}
+
+/** «Ves a Confirma»: the form's main button, after the fields to check. */
+function goConfirm() {
+  const button = document.getElementById('expense-save')
+  button?.scrollIntoView({ block: 'center' })
+  button?.focus()
 }
 
 // ---- archive (with a reason) and restore
@@ -119,8 +131,9 @@ async function unpay() {
       <PageHeader stack :title="title" :back="{ to: '/accounting?tab=expenses', label: t('accounting.expenses.backList') }">
         <span class="flex flex-wrap items-center gap-2">
           <span>{{ expense.legalEntity.name }} · {{ day(expense.issueDate) }}</span>
-          <span v-if="expense.project">· {{ t('accounting.expenses.projectLine', { name: expense.project.name }) }}<template v-if="expense.rebillable">, {{ t('accounting.expenses.projectRebillable') }}</template></span>
+          <span v-if="expense.project">· {{ t('accounting.expenses.projectLine', { name: expense.project.name ?? t('accounting.expenses.projectHidden') }) }}<template v-if="expense.rebillable">, {{ t('accounting.expenses.projectRebillable') }}</template></span>
           <span v-if="expense.archivedAt" class="badge badge-sm status-pill pstatus-archived">{{ t('accounting.expenses.archivedBadge') }}</span>
+          <span v-if="expense.status === 'to_confirm'" class="badge badge-sm status-pill pstatus-draft">{{ t('accounting.expenses.toConfirm') }}</span>
           <span v-if="expense.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
           <span v-if="!expense.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
         </span>
@@ -133,6 +146,10 @@ async function unpay() {
       <div v-if="expense.archivedAt" role="status" class="alert">
         <AppIcon name="lock" :size="18" />
         <span>{{ t('accounting.expenses.archivedHelp', { when: when(expense.archivedAt), reason: expense.archiveReason ?? '' }) }}</span>
+      </div>
+      <div v-if="expense.status === 'to_confirm' && !expense.archivedAt" role="status" class="alert">
+        <AppIcon name="help" :size="18" />
+        <span>{{ t('accounting.expenses.toConfirmHelp') }} <button type="button" class="link" @click="goConfirm">{{ t('accounting.expenses.goConfirm') }}</button></span>
       </div>
       <div v-if="duplicates.length" role="status" class="alert alert-warning">
         <AppIcon name="warn" :size="18" />
@@ -168,6 +185,7 @@ async function unpay() {
 
       <ExpenseForm
         :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :readonly="!!expense.archivedAt" :on-save="save"
+        :submit-label="expense.status === 'to_confirm' ? t('accounting.expenses.confirm') : undefined"
         @dirty="dirty = $event" @rebase="expense = $event"
       />
 

@@ -97,7 +97,7 @@ import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } f
 import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
-import { archiveExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
+import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -110,6 +110,8 @@ import { invoiceMonthClose } from '../server/services/accounting/month-close-inv
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
 import { createExpenseUploadLink, createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
 import { listExpenseFiles, receiveExpenseFile } from '../server/services/accounting/expense-files'
+import { createRecurringExpense, getRecurringExpense, listRecurringExpenses, runRecurringExpenses, updateRecurringExpense } from '../server/services/accounting/recurring'
+import { today as accountingToday } from '../server/services/accounting/documents'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
@@ -217,6 +219,15 @@ beforeAll(async () => {
   r('uploadExpenseFile', await (await receiptApp(new Request(`http://localhost/e/${exp.id}`, { method: 'POST', body: receiptForm }))).json())
   r('listExpenseFiles', await listExpenseFiles(admin, exp.id, { includeDetached: true }))
   r('createExpenseUploadLink', await createExpenseUploadLink(admin, exp.id))
+  // Accounting expenses OR-6: a monthly recurring expense due today makes its expense to confirm, then confirmed.
+  const recDay = await accountingToday(getDb())
+  const rec = r('createRecurringExpense', await createRecurringExpense(admin, routes.createRecurringExpense.body.parse({ legalEntityId: ent.id, supplierId: sup.id, categoryId: expCat.id, documentKind: 'full', periodUnit: 'month', nextOn: recDay, projectId: expProject.id, lines: [{ base: '30', taxRateId: taxRate.id }] }))) as { id: string, version: number }
+  r('getRecurringExpense', await getRecurringExpense(admin, rec.id))
+  await runRecurringExpenses(new Date(`${recDay}T12:00:00Z`))
+  r('updateRecurringExpense', await updateRecurringExpense(admin, rec.id, { noticeDays: 5, version: rec.version + 1 }))
+  r('listRecurringExpenses', await listRecurringExpenses(admin, {}))
+  const recMade = (await listExpenses(admin, { status: ['to_confirm'] })).items[0]!
+  r('confirmExpense', await confirmExpense(admin, recMade.id, routes.confirmExpense.body.parse({ documentNumber: 'R-1', version: recMade.version })))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

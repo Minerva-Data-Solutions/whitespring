@@ -14,7 +14,7 @@ import { listAccountingProjects } from '../server/services/accounting/expense-di
 import { archiveExpense, createExpense, getExpense, insertExpense, listExpenses, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
 import { createSupplier } from '../server/services/accounting/suppliers'
 import { createTaxRate } from '../server/services/accounting/taxes'
-import { createArea } from '../server/services/areas'
+import { createArea, setAreaMember } from '../server/services/areas'
 import { saveClient } from '../server/services/clients'
 import { projectFinance } from '../server/services/finance'
 import { closeGroup, groupDetail, reopenClose } from '../server/services/month-close'
@@ -32,7 +32,7 @@ async function setFlags(userId: string, flags: Partial<typeof internalMembership
 
 /**
  * Minerva (EUR) receives the expenses; Acme's projects Web and App (EUR) and Global (USD) live in a members-only area
- * the accountant does not belong to. «Programari» deducts half of the tax.
+ * the accountant belongs to (as a member, not a participant of the projects). «Programari» deducts half of the tax.
  */
 async function world() {
   const admin = await makeUser('admin', 'Admin')
@@ -43,6 +43,7 @@ async function world() {
   const software = await createExpenseCategory(admin, { name: 'Programari', taxDeductiblePercent: '50' })
   const cloud = await createSupplier(admin, { name: 'Cloud Inc', country: 'US' })
   const area = await createArea(admin, { name: 'Estudi', visibility: 'members' })
+  await setAreaMember(admin, area.id, accountant.userId, true)
   const acme = await saveClient(admin, { name: 'Acme' })
   const web = await createProject(admin, { areaId: area.id, clientId: acme.id, legalEntityId: minerva.id, name: 'Web', status: 'active', currency: 'EUR' })
   const app = await createProject(admin, { areaId: area.id, clientId: acme.id, legalEntityId: minerva.id, name: 'App', status: 'active', currency: 'EUR' })
@@ -252,6 +253,37 @@ describe('from the project side and for the accountant', () => {
     await expectFail(listDirectCosts(w.accountant, w.web.id), 403, 'finance_forbidden')
     await expectFail(projectFinance(w.accountant, w.web.id), 403, 'finance_forbidden')
     await expectFail(listDirectCosts(w.finance, w.web.id), 404)
+  })
+
+  it('a members-only area\'s project is offered and accepted only to its members; the rest see the expense without its name', async () => {
+    const w = await world()
+    const outsider = await setFlags((await makeUser('member', 'Gestora')).userId, { canManageAccounting: true })
+    const open = await createArea(w.admin, { name: 'Obert', visibility: 'all_internal' })
+    const shared = await createProject(w.admin, { areaId: open.id, clientId: w.acme.id, name: 'Compartit', status: 'active', currency: 'EUR' })
+    // Not a member of «Estudi»: its projects are neither listed nor accepted (the same answer as one that does not exist).
+    expect((await listAccountingProjects(outsider, {})).map(p => p.name)).toEqual(['Compartit'])
+    const before = (await getDb().select().from(expenses)).length
+    await expectFail(expense(w, { projectId: w.web.id }, outsider), 400, 'invalid_project')
+    expect((await getDb().select().from(expenses)).length).toBe(before)
+    const mine = await expense(w, { projectId: shared.id }, outsider)
+    await expectFail(patch(w, mine, { projectId: w.web.id }, outsider), 400, 'invalid_project')
+
+    // A member charged it: the outsider reads and lists it with the project's id only, and may still edit other fields.
+    const e = await expense(w)
+    expect(e.project).toEqual({ id: w.web.id, name: 'Web' })
+    expect((await getExpense(outsider, e.id)).project).toEqual({ id: w.web.id, name: null })
+    expect((await listExpenses(outsider, { projectId: w.web.id })).items.map(i => i.project)).toEqual([{ id: w.web.id, name: null }])
+    const noted = await patch(w, e, { notes: 'Revisada', lines: [{ base: '200.00', taxRateId: w.vat21.id }] }, outsider)
+    expect([noted.project, noted.cost]).toEqual([{ id: w.web.id, name: null }, '221.00'])
+    expect(await liveOf(e.id)).toEqual([expect.objectContaining({ projectId: w.web.id, amount: '221.00' })])
+
+    // Joining the area opens it; an admin is not special.
+    await setAreaMember(w.admin, w.area.id, outsider.userId, true)
+    expect((await getExpense(outsider, e.id)).project).toEqual({ id: w.web.id, name: 'Web' })
+    expect((await listAccountingProjects(outsider, {})).map(p => p.name)).toEqual(['App', 'Compartit', 'Global', 'Web'])
+    const admin2 = await makeUser('admin', 'Admin 2')
+    expect((await getExpense(admin2, e.id)).project).toEqual({ id: w.web.id, name: null })
+    await expectFail(expense(w, { projectId: w.app.id }, admin2), 400, 'invalid_project')
   })
 
   it('two edits at once never leave two live costs', async () => {

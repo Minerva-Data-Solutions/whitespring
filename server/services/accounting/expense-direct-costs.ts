@@ -5,13 +5,16 @@
 // transaction as every write (create, edit, archive, restore; confirm in OR-6), with the expense row already held, so
 // two writers never leave two live rows (the partial unique index is the net). A row that changes takes the month
 // locks of its old and new (project, date) together, in the global order of `month-lock.ts` (409 period_locked).
-// The accounting flag authorises it: the project's finance permission and visibility do not apply (spec, «Projecte i
-// cost directe»); the project side cannot edit or withdraw such a cost (409 managed_by_expense, `rates.ts`).
+// The accounting flag authorises it: the project's finance permission does not apply (spec, «Projecte i cost directe»);
+// the project side cannot edit or withdraw such a cost (409 managed_by_expense, `rates.ts`). Areas still count
+// (AGENTS.md): a project of a members-only company area is offered and accepted only to whoever sees it (a member, or
+// a participant of the project), and its name is hidden from the rest; personal areas, never.
 import { and, asc, eq, ilike, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { clientAccounts, directCosts, expenseCategories, expenses, legalEntities, projects, suppliers, workAreas } from '../../database/schema'
 import type { Actor } from '../access/actor'
+import { projectVisible } from '../access/scope'
 import { audit } from '../audit'
 import { fail } from '../errors'
 import { assertProjectsOpen } from '../month-lock'
@@ -21,16 +24,22 @@ import { requireAccounting } from './access'
 type Expense = typeof expenses.$inferSelect
 
 /**
- * A project an expense may be charged to: one of a company area (never a personal one, 400 invalid_project, the same
- * answer as one that does not exist) in the company's currency (409 currency_mismatch: no conversion of direct costs).
- * Its status does not matter, as for a cost added from the project (`addDirectCost`).
+ * A project an expense may be charged to: one of a company area that `actor` sees (open to everyone, or of an area they
+ * are a member of, or a project they take part in; never a personal one: 400 invalid_project, the same answer as one
+ * that does not exist) in the company's currency (409 currency_mismatch: no conversion of direct costs). Its status
+ * does not matter, as for a cost added from the project (`addDirectCost`). `actor: null` skips who sees it: keeping a
+ * cost in step with a project the expense already had (confirm, restore, a rate that completes it) or copying a
+ * recurring expense's template, whose project was checked when someone set it.
  */
-export async function checkExpenseProject(db: DbOrTx, projectId: string, companyCurrency: string) {
-  const [p] = await db.select({ currency: projects.currency, kind: workAreas.kind }).from(projects)
-    .innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(projects.id, projectId))
-  if (!p || p.kind !== 'business') fail(400, 'invalid_project')
+export async function checkExpenseProject(db: DbOrTx, actor: Actor | null, projectId: string, companyCurrency: string) {
+  const [p] = await db.select({ currency: projects.currency, kind: workAreas.kind, visible: actor ? sql<boolean>`${projectVisible(actor)}` : sql<boolean>`true` })
+    .from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(projects.id, projectId))
+  if (!p || p.kind !== 'business' || !p.visible) fail(400, 'invalid_project')
   if (p!.currency !== companyCurrency) fail(409, 'currency_mismatch', { projectCurrency: p!.currency, companyCurrency })
 }
+
+/** The project's name for `actor`, or null when they do not see it (a members-only area they are not in). */
+export const projectNameFor = (actor: Actor) => sql<string | null>`case when ${projectVisible(actor)} then ${projects.name} end`
 
 const MAX_DESCRIPTION = 300
 
@@ -58,7 +67,7 @@ export async function syncExpenseDirectCost(tx: Tx, actor: Actor, e: Expense): P
   const same = live && wanted && live.projectId === wanted.projectId && live.amount === wanted.amount && live.currency === wanted.currency
     && live.incurredOn === wanted.incurredOn && live.rebillable === wanted.rebillable && live.description === wanted.description
   if ((live || wanted) && !same) {
-    if (wanted && live?.projectId !== wanted.projectId) await checkExpenseProject(tx, wanted.projectId, wanted.currency)
+    if (wanted && live?.projectId !== wanted.projectId) await checkExpenseProject(tx, null, wanted.projectId, wanted.currency)
     await assertProjectsOpen(tx, [
       ...(live ? [{ projectId: live.projectId, date: live.incurredOn }] : []),
       ...(wanted ? [{ projectId: wanted.projectId, date: wanted.incurredOn }] : []),
@@ -97,8 +106,8 @@ export const AccountingProjectsQuery = z.object({
 
 /**
  * GET /accounting/projects: the projects an expense can be charged to, as a projection (id, name, client, currency,
- * status) for whoever has the accounting flag, whatever areas they belong to. Never content, budget, hours or costs;
- * projects of personal areas never appear.
+ * status) for whoever has the accounting flag. Never content, budget, hours or costs; projects of personal areas never
+ * appear, and those of a members-only company area only to whoever sees them (`checkExpenseProject`).
  */
 export async function listAccountingProjects(actor: Actor, f: Partial<z.output<typeof AccountingProjectsQuery>> = {}) {
   requireAccounting(actor)
@@ -108,6 +117,7 @@ export async function listAccountingProjects(actor: Actor, f: Partial<z.output<t
   }).from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).leftJoin(clientAccounts, eq(clientAccounts.id, projects.clientId))
     .where(and(
       eq(workAreas.kind, 'business'),
+      projectVisible(actor),
       f.includeArchived ? undefined : ne(projects.status, 'archived'),
       f.clientId ? eq(projects.clientId, f.clientId) : undefined,
       q ? sql`(${ilike(projects.name, `%${q}%`)} or ${ilike(clientAccounts.name, `%${q}%`)})` : undefined,

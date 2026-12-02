@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The project an expense is charged to (accounting-expenses OR-5): ONE searchable field, an ARIA 1.2 combobox like
 // ClientPicker and SupplierPicker. The server searches (GET /accounting/projects?q= by project and client name): a
-// projection for whoever has the accounting flag (id, name, client, currency, status), whatever areas they belong to.
+// projection for whoever has the accounting flag (id, name, client, currency, status); a members-only area's projects
+// only to its members.
 // Typing opens the list and highlights the first match; the arrows move, Enter picks, Esc closes and puts back the
 // project already chosen, and leaving the field never picks anything. `noneLabel` is the first option (no project) and
 // the clear button. Archived projects are not offered; the expense's own project is shown even if it is.

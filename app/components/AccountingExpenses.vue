@@ -5,6 +5,7 @@
 // amount, with the payment state as text and the due date (OR-3; «Pagament» filters by it). The footer adds up everything that matches (all pages) in each company's currency, as the server summed it,
 // and says how many incomplete expenses (another currency without a rate) are left out — never counted as 0.
 // «Sense justificant» (OR-4) is said in text on rows without a receipt, and «Només sense justificant» filters them.
+// «Per confirmar» (OR-6, made by a recurring expense) is said on the row and «Només per confirmar» filters them.
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
 
 interface Named { id: string, name: string }
@@ -21,14 +22,14 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
 const filtersOpen = ref(false)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
 })
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -105,6 +106,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
           </div>
         </fieldset>
         <div class="flex flex-wrap gap-x-4 gap-y-2 w-full">
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.status" type="checkbox" true-value="to_confirm" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToConfirm') }}</label>
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.needsReview" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToReview') }}</label>
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.noReceipt" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.receipts.onlyWithout') }}</label>
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.incomplete" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyIncomplete') }}</label>

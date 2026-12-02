@@ -170,6 +170,45 @@ ALTER TABLE "files" ADD CONSTRAINT "files_origin" CHECK ("files"."origin" in ('p
 ALTER TABLE "files" ADD CONSTRAINT "files_detached" CHECK (("files"."detached_at" is null) = ("files"."detached_by" is null));--> statement-breakpoint
 ALTER TABLE "number_series" ADD CONSTRAINT "number_series_kind" CHECK ("number_series"."kind" in ('invoice', 'credit_note', 'quote', 'expense'));--> statement-breakpoint
 ALTER TABLE "upload_links" ADD CONSTRAINT "upload_links_owner_type" CHECK ("upload_links"."owner_type" in ('planned_project', 'expense'));--> statement-breakpoint
+CREATE TABLE "recurring_expenses" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"legal_entity_id" uuid NOT NULL,
+	"supplier_id" uuid,
+	"category_id" uuid NOT NULL,
+	"description" text,
+	"document_kind" text NOT NULL,
+	"currency" char(3) NOT NULL,
+	"lines" jsonb NOT NULL,
+	"withholding_type_id" uuid,
+	"estimated_total" numeric(16, 2) NOT NULL,
+	"period_unit" text NOT NULL,
+	"every" integer DEFAULT 1 NOT NULL,
+	"anchor_day" integer NOT NULL,
+	"next_on" date NOT NULL,
+	"notice_days" integer DEFAULT 3 NOT NULL,
+	"project_id" uuid,
+	"rebillable" boolean DEFAULT false NOT NULL,
+	"active" boolean DEFAULT true NOT NULL,
+	"created_by" text NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "recurring_expenses_period_unit" CHECK ("recurring_expenses"."period_unit" in ('month', 'quarter', 'year')),
+	CONSTRAINT "recurring_expenses_every" CHECK ("recurring_expenses"."every" between 1 and 24),
+	CONSTRAINT "recurring_expenses_anchor_day" CHECK ("recurring_expenses"."anchor_day" between 1 and 31),
+	CONSTRAINT "recurring_expenses_notice_days" CHECK ("recurring_expenses"."notice_days" between 0 and 30),
+	CONSTRAINT "recurring_expenses_document_kind" CHECK ("recurring_expenses"."document_kind" in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')),
+	CONSTRAINT "recurring_expenses_rebillable" CHECK (not "recurring_expenses"."rebillable" or "recurring_expenses"."project_id" is not null)
+);
+--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_legal_entity_id_legal_entities_id_fk" FOREIGN KEY ("legal_entity_id") REFERENCES "public"."legal_entities"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_category_id_expense_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."expense_categories"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_withholding_type_id_withholding_types_id_fk" FOREIGN KEY ("withholding_type_id") REFERENCES "public"."withholding_types"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recurring_expenses" ADD CONSTRAINT "recurring_expenses_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "recurring_expenses_next" ON "recurring_expenses" USING btree ("next_on") WHERE active;--> statement-breakpoint
+ALTER TABLE "expenses" ADD CONSTRAINT "expenses_recurring_expense_id_recurring_expenses_id_fk" FOREIGN KEY ("recurring_expense_id") REFERENCES "public"."recurring_expenses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 -- The initial expense categories (accounting 16, preg. 12): generic, editable data, nothing of a country. Client
 -- attentions are `entertainment` with 0 % of the tax deductible by default; the rest, 100 %.
 INSERT INTO "expense_categories" ("name", "kind", "tax_deductible_percent", "position") VALUES

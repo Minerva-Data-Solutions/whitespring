@@ -29,6 +29,8 @@ const props = defineProps<{
   /** The last save's refusal; `stale` brings the current version, `data` the refused line. */
   saveError?: { code: string, message: string, data?: { position?: number, month?: string }, current?: Expense } | null
   readonly?: boolean
+  /** The main button's text instead of «Desa» / «Registra», and it also sends an unchanged form (confirming, OR-6). */
+  submitLabel?: string
 }>()
 const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: Expense] }>()
 const { t, locale } = useI18n()
@@ -201,7 +203,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 // ---- saving: «Desa» is never disabled (a focused button that turns disabled drops the focus)
 async function submit() {
   if (conflict.value) { conflictPanel.value?.focus(); return }
-  if (props.readonly || props.saving || (props.expense && !dirty.value)) return
+  if (props.readonly || props.saving || (props.expense && !dirty.value && !props.submitLabel)) return
   const b = body()
   sent = JSON.stringify(b)
   const before = props.expense
@@ -229,8 +231,12 @@ const otherError = computed(() => {
 const otherOpen = ref(false)
 watch(projectError, (e) => { if (e) otherOpen.value = true })
 /** The chosen project's name, for the summary of «Altres dades». */
-const projectName = ref(props.expense?.project?.name ?? '')
-watch(() => props.expense?.project, (p) => { if (p && p.id === form.projectId) projectName.value = p.name })
+const currentProject = computed(() => {
+  const p = props.expense?.project
+  return p ? { id: p.id, name: p.name ?? t('accounting.expenses.projectHidden') } : null
+})
+const projectName = ref(currentProject.value?.name ?? '')
+watch(currentProject, (p) => { if (p && p.id === form.projectId) projectName.value = p.name })
 watch(() => form.projectId, (id) => { if (!id) form.rebillable = false })
 
 // ---- 409 stale: only what both sides changed is asked
@@ -410,7 +416,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
             <span id="expense-wbase-help" class="text-meta muted">{{ t('accounting.expenses.withholdingBaseHelp') }}</span>
           </label>
           <ProjectPicker
-            v-model="form.projectId" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.projectNone')" :current="expense?.project ?? null"
+            v-model="form.projectId" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.projectNone')" :current="currentProject"
             :help="t('accounting.expenses.projectHelp')" :error="projectError" field-class="w-full" @picked="projectName = $event.name"
           />
           <div class="form-control justify-end">
@@ -473,7 +479,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
           {{ conflict ? t('accounting.conflict.pending') : saveState }}
         </p>
         <button v-if="conflict" type="button" class="btn btn-primary btn-sm xl:order-1" @click="conflictPanel?.focus()">{{ t('accounting.conflict.review') }}</button>
-        <button v-else id="expense-save" class="btn btn-primary btn-sm xl:order-1" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : expense ? t('common.save') : t('accounting.expenses.record') }}</button>
+        <button v-else id="expense-save" class="btn btn-primary btn-sm xl:order-1" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : submitLabel ?? (expense ? t('common.save') : t('accounting.expenses.record')) }}</button>
         <p v-if="otherError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ otherError }}</p>
       </div>
     </div>

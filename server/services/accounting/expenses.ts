@@ -9,6 +9,8 @@
 // reading: paid ⇔ `paid_on`; overdue = unpaid and its due date before today (installation time zone).
 // Receipts (OR-4) live in `expense-files.ts`; `hasReceipt` is derived (a receipt that was not withdrawn).
 // A project (OR-5) makes the expense that project's direct cost, kept in step in every write (`expense-direct-costs.ts`).
+// A recurring expense (OR-6, `recurring.ts`) makes `to_confirm` expenses: no number, no direct cost, outside the totals,
+// until a person confirms them (POST /expenses/{id}/confirm) with the real amounts.
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -24,7 +26,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { afterCursor, Currency, pageOf, Percent, pickEntity, today } from './documents'
-import { checkExpenseProject, syncExpenseDirectCost } from './expense-direct-costs'
+import { checkExpenseProject, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
 import { seriesOf, takeNumber } from './series'
@@ -323,10 +325,10 @@ async function load(db: DbOrTx, expenseId: string, lock = false) {
 }
 
 /** The full expense: header, supplier and category projections, lines, withholding and totals. */
-async function view(db: DbOrTx, e: Expense) {
+async function view(db: DbOrTx, actor: Actor, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
-    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projects.name,
+    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projectNameFor(actor),
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId))
     .leftJoin(projects, eq(projects.id, expenses.projectId)).where(eq(expenses.id, e.id))
@@ -349,7 +351,7 @@ async function view(db: DbOrTx, e: Expense) {
     paymentStatus: paymentStatusOf(e, await today(db)), paidOn: e.paidOn, paymentMethod: e.paymentMethod,
     bankAccount: e.bankAccountId ? { id: e.bankAccountId, name: p!.bankAccountName! } : null, chargedAmount: e.chargedAmount,
     hasReceipt: p!.hasReceipt,
-    project: e.projectId ? { id: e.projectId, name: p!.projectName! } : null, rebillable: e.rebillable, directCostId: e.directCostId,
+    project: e.projectId ? { id: e.projectId, name: p!.projectName } : null, rebillable: e.rebillable, directCostId: e.directCostId,
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
     createdBy: e.createdBy, version: e.version, createdAt: e.createdAt, updatedAt: e.updatedAt,
@@ -359,7 +361,7 @@ async function view(db: DbOrTx, e: Expense) {
 export async function getExpense(actor: Actor, expenseId: string) {
   requireAccounting(actor)
   const db = getDb()
-  return view(db, await load(db, expenseId))
+  return view(db, actor, await load(db, expenseId))
 }
 
 // ---- duplicates
@@ -422,9 +424,10 @@ export async function createExpense(actor: Actor, input: z.output<typeof Expense
 /**
  * A new expense. `recorded` (default) takes the next register number of the company's expense series, holding the series
  * row until the transaction ends; the number's year is the day it is recorded. `to_confirm` (recurring expenses, OR-6)
- * has no number.
+ * has no number. `recurringExpenseId`: made by the scheduler from that recurring expense's template (`actor` is its
+ * creator, for `created_by`; the audit has no actor): its project was checked when the template was saved.
  */
-export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus } = {}) {
+export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus, recurringExpenseId?: string } = {}) {
   const entity = await pickEntity(tx, input.legalEntityId)
   const status = opts.status ?? 'recorded'
   const currency = input.currency ?? entity.currency
@@ -433,7 +436,7 @@ export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof
     currency, exchangeRate: input.exchangeRate ?? null, withholdingTypeId: input.withholdingTypeId, withholdingBase: input.withholdingBase, lines: input.lines,
   }, null, true)
   const projectId = input.projectId ?? null
-  if (projectId) await checkExpenseProject(tx, projectId, entity.currency)
+  if (projectId) await checkExpenseProject(tx, opts.recurringExpenseId ? null : actor, projectId, entity.currency)
   let registerNumber: string | null = null
   if (status === 'recorded') registerNumber = await takeNumber(tx, await seriesOf(tx, entity.id, 'expense', true), await today(tx))
   const documentNumber = input.documentNumber ?? null
@@ -442,17 +445,19 @@ export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof
       legalEntityId: entity.id, registerNumber, status, supplierId: r.supplierId, categoryId: r.category.id, description: input.description ?? null,
       documentKind: input.documentKind, documentNumber, issueDate: input.issueDate, operationDate: input.operationDate ?? null, dueDate: input.dueDate ?? null,
       notes: input.notes ?? null, currency, ...rateOf(r.exchangeRate, input), ...storedTotals(r),
-      projectId, rebillable: !!projectId && !!input.rebillable, needsReview: needsReviewFor(actor), createdBy: actor.userId,
+      projectId, rebillable: !!projectId && !!input.rebillable, needsReview: !opts.recurringExpenseId && needsReviewFor(actor), createdBy: actor.userId,
+      recurringExpenseId: opts.recurringExpenseId ?? null,
     }).returning()
     return row!
   })
   await writeLines(tx, created.id, r)
   const row = await syncExpenseDirectCost(tx, actor, created)
   const warnings = await duplicateWarnings(tx, row)
-  await audit(tx, actor, 'expense.create', 'expense', row.id, {
+  await audit(tx, opts.recurringExpenseId ? null : actor, 'expense.create', 'expense', row.id, {
     legalEntityId: entity.id, status, registerNumber, needsReview: row.needsReview, ...(warnings.length ? { warnings: warnings.map(w => w.code) } : {}),
+    ...(opts.recurringExpenseId ? { recurringExpenseId: opts.recurringExpenseId } : {}),
   })
-  return { ...await view(tx, row), warnings }
+  return { ...await view(tx, actor, row), warnings }
 }
 
 /** The rate's source and day are kept only with a rate (default source: manual). */
@@ -468,42 +473,88 @@ function rateOf(exchangeRate: string | null, input: { rateSource?: string | null
  */
 export async function updateExpense(actor: Actor, expenseId: string, patch: z.output<typeof ExpensePatch>) {
   requireAccounting(actor)
-  const { version, lines: lineInput, ...set } = patch
   return getDb().transaction(async (tx) => {
     const cur = await load(tx, expenseId, true)
     if (cur.archivedAt) fail(409, 'expense_archived')
-    if (cur.version !== version) fail(409, 'stale')
-    const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
-    const stored = await linesOf(tx, expenseId)
-    const pick = <K extends keyof typeof set & keyof Expense>(k: K) => (set[k] === undefined ? cur[k] : set[k]) as Expense[K]
-    const withholdingTypeId = set.withholdingTypeId === undefined ? cur.withholdingTypeId : set.withholdingTypeId
-    // An explicit base is kept until the type or the lines change; null (or a change) goes back to the sum of the bases.
-    const withholdingBase = set.withholdingBase !== undefined ? set.withholdingBase
-      : withholdingTypeId === cur.withholdingTypeId && !lineInput ? cur.withholdingBase : null
-    const r = await resolve(tx, entity!, {
-      supplierId: pick('supplierId'), categoryId: pick('categoryId'), documentKind: pick('documentKind'), issueDate: pick('issueDate'),
-      currency: pick('currency'), exchangeRate: pick('exchangeRate'), withholdingTypeId, withholdingBase, lines: lineInput ?? lineInputsOf(stored),
-    }, savedOf(cur, stored), false)
-    const documentNumber = pick('documentNumber')
-    const projectId = pick('projectId')
-    if (projectId && projectId !== cur.projectId) await checkExpenseProject(tx, projectId, entity!.currency)
-    const next = {
-      supplierId: r.supplierId, categoryId: r.category.id, description: pick('description'), documentKind: pick('documentKind'), documentNumber,
-      issueDate: pick('issueDate'), operationDate: pick('operationDate'), dueDate: pick('dueDate'), notes: pick('notes'), currency: pick('currency'),
-      ...rateOf(r.exchangeRate, set, cur), ...storedTotals(r), projectId, rebillable: !!projectId && pick('rebillable'),
-    }
-    const updated = await guarded(tx, { legalEntityId: cur.legalEntityId, supplierId: r.supplierId, documentNumber, id: expenseId }, async (sp) => {
-      const [row] = await sp.update(expenses).set({ ...next, version: version + 1, updatedAt: new Date() }).where(eq(expenses.id, expenseId)).returning()
-      return row!
-    })
-    await writeLines(tx, expenseId, r)
-    const row = await syncExpenseDirectCost(tx, actor, updated)
-    const watched = ['supplierId', 'documentNumber', 'issueDate', 'currency'] as const
-    const warnings = lineInput || watched.some(k => set[k] !== undefined) ? await duplicateWarnings(tx, row) : []
+    if (cur.version !== patch.version) fail(409, 'stale')
+    const { row, warnings, fields } = await rewrite(tx, actor, cur, patch, false)
     // Which fields changed, never amounts nor the supplier's data.
-    await audit(tx, actor, 'expense.update', 'expense', expenseId, { fields: [...Object.keys(set), ...(lineInput ? ['lines'] : [])] })
-    return { ...await view(tx, row), warnings }
+    await audit(tx, actor, 'expense.update', 'expense', expenseId, { fields })
+    return { ...await view(tx, actor, row), warnings }
   })
+}
+
+/**
+ * POST /expenses/{id}/confirm (OR-6): an expense made by a recurring expense becomes `recorded` with the real values
+ * (same fields as an edit, all optional): it takes its register number, the duplicate checks run and, with a project,
+ * its direct cost is born. Only `to_confirm` (409 not_to_confirm); optimistic `version`.
+ */
+export async function confirmExpense(actor: Actor, expenseId: string, patch: z.output<typeof ExpensePatch>, key?: string) {
+  requireAccounting(actor)
+  return onceByKey(actor.userId, key, 'expenses.confirm', async (tx) => {
+    const cur = await load(tx, expenseId, true)
+    if (cur.archivedAt) fail(409, 'expense_archived')
+    if (cur.status !== 'to_confirm') fail(409, 'not_to_confirm')
+    if (cur.version !== patch.version) fail(409, 'stale')
+    const { row, warnings, fields } = await rewrite(tx, actor, cur, patch, true)
+    await audit(tx, actor, 'expense.confirm', 'expense', expenseId, { registerNumber: row.registerNumber, fields, ...(warnings.length ? { warnings: warnings.map(w => w.code) } : {}) })
+    return { ...await view(tx, actor, row), warnings }
+  })
+}
+
+/** Write a patch over the held row `cur` (already checked: not archived, its version); `confirm` also records it. */
+async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeof ExpensePatch>, confirm: boolean) {
+  const { version, lines: lineInput, ...set } = patch
+  const expenseId = cur.id
+  const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
+  const stored = await linesOf(tx, expenseId)
+  const pick = <K extends keyof typeof set & keyof Expense>(k: K) => (set[k] === undefined ? cur[k] : set[k]) as Expense[K]
+  const withholdingTypeId = set.withholdingTypeId === undefined ? cur.withholdingTypeId : set.withholdingTypeId
+  // An explicit base is kept until the type or the lines change; null (or a change) goes back to the sum of the bases.
+  const withholdingBase = set.withholdingBase !== undefined ? set.withholdingBase
+    : withholdingTypeId === cur.withholdingTypeId && !lineInput ? cur.withholdingBase : null
+  const r = await resolve(tx, entity!, {
+    supplierId: pick('supplierId'), categoryId: pick('categoryId'), documentKind: pick('documentKind'), issueDate: pick('issueDate'),
+    currency: pick('currency'), exchangeRate: pick('exchangeRate'), withholdingTypeId, withholdingBase, lines: lineInput ?? lineInputsOf(stored),
+  }, savedOf(cur, stored), false)
+  const documentNumber = pick('documentNumber')
+  const projectId = pick('projectId')
+  if (projectId && projectId !== cur.projectId) await checkExpenseProject(tx, actor, projectId, entity!.currency)
+  // Confirming records it: the next number of the company's series, as when registering one. What an agent confirms
+  // (it read the real amounts) waits for a person's review, as what it registers.
+  const recorded = confirm
+    ? { status: 'recorded' as const, registerNumber: await takeNumber(tx, await seriesOf(tx, entity!.id, 'expense', true), await today(tx)), ...(needsReviewFor(actor) ? { needsReview: true } : {}) }
+    : {}
+  const next = {
+    supplierId: r.supplierId, categoryId: r.category.id, description: pick('description'), documentKind: pick('documentKind'), documentNumber,
+    issueDate: pick('issueDate'), operationDate: pick('operationDate'), dueDate: pick('dueDate'), notes: pick('notes'), currency: pick('currency'),
+    ...rateOf(r.exchangeRate, set, cur), ...storedTotals(r), projectId, rebillable: !!projectId && pick('rebillable'), ...recorded,
+  }
+  const updated = await guarded(tx, { legalEntityId: cur.legalEntityId, supplierId: r.supplierId, documentNumber, id: expenseId }, async (sp) => {
+    const [row] = await sp.update(expenses).set({ ...next, version: version + 1, updatedAt: new Date() }).where(eq(expenses.id, expenseId)).returning()
+    return row!
+  })
+  await writeLines(tx, expenseId, r)
+  const row = await syncExpenseDirectCost(tx, actor, updated)
+  const watched = ['supplierId', 'documentNumber', 'issueDate', 'currency'] as const
+  const warnings = confirm || lineInput || watched.some(k => set[k] !== undefined) ? await duplicateWarnings(tx, row) : []
+  return { row, warnings, fields: [...Object.keys(set), ...(lineInput ? ['lines'] : [])] }
+}
+
+/**
+ * A recurring expense's template (OR-6) resolved as a new expense on `issueDate` would be: the category (default the
+ * supplier's) and withholding (default the supplier's, of this company) it takes, and its total in the document
+ * currency (the estimate). The same 400s as registering one. `saved`: what the recurring expense already had may stay
+ * even if archived since (its category and supplier).
+ */
+export async function resolveExpenseTemplate(db: DbOrTx, legalEntityId: string | undefined, t: {
+  supplierId: string | null, categoryId: string | undefined, documentKind: Expense['documentKind'], issueDate: string, currency: string | undefined,
+  withholdingTypeId: string | null | undefined, lines: LineInput[]
+}, saved: { categoryId: string, supplierId: string | null } | null) {
+  const entity = await pickEntity(db, legalEntityId)
+  const r = await resolve(db, entity, { ...t, currency: t.currency ?? entity.currency, exchangeRate: null, withholdingBase: null },
+    saved ? { ...saved, withholdingTypeId: null, withholdingPercent: null, rates: new Map() } : null, !saved)
+  return { entity, categoryId: r.category.id, withholdingTypeId: r.withholding?.typeId ?? null, documentTotal: fromCents(r.totals.documentTotal) }
 }
 
 /** Archive (with a reason): it leaves the totals and lists; its register number is never given again. */
@@ -518,7 +569,7 @@ export async function archiveExpense(actor: Actor, expenseId: string, input: z.o
     // Its direct cost leaves the project with it (409 period_locked if that month is closed).
     const row = await syncExpenseDirectCost(tx, actor, archived!)
     await audit(tx, actor, 'expense.archive', 'expense', expenseId, { registerNumber: cur.registerNumber })
-    return view(tx, row)
+    return view(tx, actor, row)
   })
 }
 
@@ -536,7 +587,7 @@ export async function restoreExpense(actor: Actor, expenseId: string, input: { v
     })
     const row = await syncExpenseDirectCost(tx, actor, restored)
     await audit(tx, actor, 'expense.restore', 'expense', expenseId, { registerNumber: cur.registerNumber })
-    return view(tx, row)
+    return view(tx, actor, row)
   })
 }
 
@@ -567,7 +618,7 @@ export async function payExpense(actor: Actor, expenseId: string, input: z.outpu
     }).where(eq(expenses.id, expenseId)).returning()
     // Never amounts: the day, the method and the account.
     await audit(tx, actor, 'expense.pay', 'expense', expenseId, { registerNumber: cur.registerNumber, paidOn, method: input.method, bankAccountId: input.bankAccountId ?? null })
-    return view(tx, row!)
+    return view(tx, actor, row!)
   })
 }
 
@@ -582,7 +633,7 @@ export async function unpayExpense(actor: Actor, expenseId: string, input: z.out
     const [row] = await tx.update(expenses).set({ paidOn: null, paymentMethod: null, bankAccountId: null, chargedAmount: null, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(expenses.id, expenseId)).returning()
     await audit(tx, actor, 'expense.unpay', 'expense', expenseId, { registerNumber: cur.registerNumber, paidOn: cur.paidOn, method: cur.paymentMethod })
-    return view(tx, row!)
+    return view(tx, actor, row!)
   })
 }
 
@@ -645,7 +696,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     currency: expenses.currency, companyCurrency: legalEntities.currency, documentTotal: expenses.documentTotal, total: expenses.total, payable: expenses.payable,
     cost: expenses.cost, deductibleTax: expenses.deductibleTax, needsReview: expenses.needsReview, archivedAt: expenses.archivedAt,
     dueDate: expenses.dueDate, paidOn: expenses.paidOn, paymentStatus: paymentStatusSql(day), hasReceipt: hasReceiptSql,
-    projectId: expenses.projectId, projectName: projects.name, rebillable: expenses.rebillable,
+    projectId: expenses.projectId, projectName: projectNameFor(actor), rebillable: expenses.rebillable,
     version: expenses.version, createdAt: expenses.createdAt, updatedAt: expenses.updatedAt, at: sql<string>`${expenses.createdAt}::text`,
   }).from(expenses)
     .innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
@@ -672,7 +723,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
       description: r.description, documentKind: r.documentKind, documentNumber: r.documentNumber, issueDate: r.issueDate,
       currency: r.currency, companyCurrency: r.companyCurrency, documentTotal: r.documentTotal, total: r.total, payable: r.payable, cost: r.cost,
       deductibleTax: r.deductibleTax, complete: r.total !== null, dueDate: r.dueDate, paidOn: r.paidOn, paymentStatus: r.paymentStatus,
-      hasReceipt: r.hasReceipt, project: r.projectId ? { id: r.projectId, name: r.projectName! } : null, rebillable: r.rebillable,
+      hasReceipt: r.hasReceipt, project: r.projectId ? { id: r.projectId, name: r.projectName } : null, rebillable: r.rebillable,
       needsReview: r.needsReview, archivedAt: r.archivedAt,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),

@@ -36,7 +36,8 @@ export interface Expense extends ExpenseTotals {
   /** At least one receipt that was not withdrawn (OR-4). */
   hasReceipt: boolean
   /** The project it is charged to (OR-5) and the direct cost kept in step with it (null while it has none). */
-  project: { id: string, name: string } | null, rebillable: boolean, directCostId: string | null
+  /** `name` is null when the project is in a members-only area the viewer is not in (the server hides it). */
+  project: { id: string, name: string | null } | null, rebillable: boolean, directCostId: string | null
 }
 export interface ExpenseSaved extends Expense { warnings: { code: 'possible_duplicate', expenseId: string }[] }
 

@@ -624,11 +624,11 @@ export const expenses = pgTable('expenses', {
   paymentMethod: text('payment_method', { enum: PAYMENT_METHODS }),
   bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id),
   chargedAmount: numeric('charged_amount', { precision: 16, scale: 2 }),
-  // Links: project and its direct cost (OR-5), recurring expense that made it (OR-6, foreign key added with its table).
+  // Links: project and its direct cost (OR-5), recurring expense that made it (OR-6).
   projectId: uuid('project_id').references(() => projects.id),
   rebillable: boolean('rebillable').notNull().default(false),
   directCostId: uuid('direct_cost_id').references((): AnyPgColumn => directCosts.id),
-  recurringExpenseId: uuid('recurring_expense_id'),
+  recurringExpenseId: uuid('recurring_expense_id').references((): AnyPgColumn => recurringExpenses.id),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
@@ -678,4 +678,53 @@ export const expenseTaxLines = pgTable('expense_tax_lines', {
   check('expense_tax_lines_deductible_percent', sql`${t.deductiblePercent} between 0 and 100`),
   check('expense_tax_lines_rate', sql`${t.taxRateId} is null or ${t.percent} is not null`),
   check('expense_tax_lines_no_tax', sql`${t.regime} not in ('exempt', 'not_subject') or (${t.tax} = 0 and ${t.taxRateId} is null)`),
+])
+
+export const RECURRING_PERIOD_UNITS = ['month', 'quarter', 'year'] as const
+export type RecurringPeriodUnit = typeof RECURRING_PERIOD_UNITS[number]
+/** One tax line of a recurring expense's template (document currency): an estimate, the real one comes on confirming. */
+export interface RecurringLineTemplate {
+  base: string
+  regime: TaxRegime
+  taxRateId: string | null
+  percent: string | null
+}
+
+/**
+ * Recurring expenses (OR-6): subscriptions, rents, fees. Every `every` × `period_unit` from `next_on`, the scheduler
+ * makes a `to_confirm` expense from the template (`issue_date = next_on`, once: unique `(recurring_expense_id,
+ * issue_date)` on `expenses`) and moves `next_on` on, keeping `anchor_day` (the 31st falls on the last day of shorter
+ * months and comes back to the 31st); `notice_days` before, it tells the accounting people. `estimated_total` is the
+ * template computed when it was saved (document currency). Archived with `active = false`, never deleted.
+ */
+export const recurringExpenses = pgTable('recurring_expenses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  supplierId: uuid('supplier_id').references(() => suppliers.id),
+  categoryId: uuid('category_id').notNull().references(() => expenseCategories.id),
+  description: text('description'),
+  documentKind: text('document_kind', { enum: EXPENSE_DOCUMENT_KINDS }).notNull(),
+  currency: char('currency', { length: 3 }).notNull(),
+  lines: jsonb('lines').$type<RecurringLineTemplate[]>().notNull(),
+  withholdingTypeId: uuid('withholding_type_id').references(() => withholdingTypes.id),
+  estimatedTotal: numeric('estimated_total', { precision: 16, scale: 2 }).notNull(),
+  periodUnit: text('period_unit', { enum: RECURRING_PERIOD_UNITS }).notNull(),
+  every: integer('every').notNull().default(1),
+  anchorDay: integer('anchor_day').notNull(),
+  nextOn: date('next_on', { mode: 'string' }).notNull(),
+  noticeDays: integer('notice_days').notNull().default(3),
+  projectId: uuid('project_id').references(() => projects.id),
+  rebillable: boolean('rebillable').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('recurring_expenses_next').on(t.nextOn).where(sql`active`),
+  check('recurring_expenses_period_unit', sql`${t.periodUnit} in ('month', 'quarter', 'year')`),
+  check('recurring_expenses_every', sql`${t.every} between 1 and 24`),
+  check('recurring_expenses_anchor_day', sql`${t.anchorDay} between 1 and 31`),
+  check('recurring_expenses_notice_days', sql`${t.noticeDays} between 0 and 30`),
+  check('recurring_expenses_document_kind', sql`${t.documentKind} in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')`),
+  check('recurring_expenses_rebillable', sql`not ${t.rebillable} or ${t.projectId} is not null`),
 ])

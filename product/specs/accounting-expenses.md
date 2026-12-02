@@ -462,6 +462,14 @@ Per ordre de risc:
     i «Repercutible al client» (desactivat sense projecte) a «Altres dades»; el resum en diu el projecte. Els errors del
     cost van sota el camp i «Altres dades» s'obre; prop del botó, «mira el camp Projecte». La fitxa diu «Imputada al
     projecte X» (text: el comptable pot no veure el projecte). La llista de despeses encara no mostra el projecte.
+  - **Privadesa (corregit el 2026-12-02, abans de l'OR-6).** Un projecte d'una àrea d'empresa només per a membres
+    s'ofereix (`GET /accounting/projects`) i s'accepta (crear, editar, confirmar o una recurrent que el posa o el canvia)
+    només a qui el veu (`projectVisible` de `access/scope.ts`: membre de l'àrea o participant del projecte; l'admin no és
+    especial); si no, `400 invalid_project`, la mateixa resposta que un que no existeix. Mantenir el cost d'un projecte
+    que la despesa ja tenia (confirmar, restaurar, el canvi que la completa, la plantilla d'una recurrent) no ho torna a
+    mirar. A qui no el veu, la despesa (fitxa i llista) i la recurrent diuen `project: { id, name: null }`; la UI hi
+    escriu «(d'una àrea privada)». Proves a `tests/expense-direct-costs.test.ts`. El text d'error `currency_mismatch`
+    estava dues vegades a `errors` de `ca.json`: ara és un de neutre.
 
 ### OR-6 — Recurrents
 
@@ -472,6 +480,44 @@ Per ordre de risc:
 - **Done means:** una recurrent mensual avisa 3 dies abans, crea la despesa per confirmar el dia (una sola encara que el
   planificador corri dues vegades) i en confirmar-la rep el número.
 - **Checklist:** `tests/recurring-expenses.test.ts` (31 del mes, trimestral, cada N mesos, idempotència, arxivar).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_expenses` regenerada: `recurring_expenses` i la FK `expenses.recurring_expense_id` (l'índex
+    únic `(recurring_expense_id, issue_date)` ja hi era). Columnes de més: `anchor_day` (el dia de `next_on` quan una
+    persona el posa; l'avançament el conserva: 31 de gener → 28 o 29 de febrer → 31 de març) i `estimated_total` (la
+    plantilla calculada en desar-la, moneda del document; és l'«estimat» de la llista). La plantilla de línies (jsonb) és
+    base, règim i tipus o percentatge (sense quota ni % deduïble: els posa la categoria en crear la despesa). Una BD local
+    amb la 0048 anterior s'ha de recrear.
+  - Servei `server/services/accounting/recurring.ts`; rutes `GET`/`POST /recurring-expenses`, `GET`/`PATCH
+    /recurring-expenses/{id}` (arxivar amb `active: false`, `confirm: 'destructive'`) i `POST /expenses/{id}/confirm`
+    (`Idempotency-Key`). La plantilla es resol amb les mateixes regles que una despesa (`resolveExpenseTemplate`: categoria
+    i retenció per defecte del proveïdor, tipus de la societat), també en editar-la si canvia un camp de la plantilla;
+    arxivar no la torna a validar. La societat no es canvia després de crear-la.
+  - `nextOn` ha de ser avui o més endavant en crear-la i en canviar-lo (`400 next_on_past`, codi nou). Recuperada amb un
+    `nextOn` passat, salta a la primera renovació des d'avui (no fa les del temps arxivada).
+  - Planificador (`runRecurringExpenses`, després dels avisos de despeses vençudes): tot des de les 08:00. Primer crea:
+    cada renovació en una transacció pròpia amb la fila presa `FOR UPDATE SKIP LOCKED` (dues execucions alhora: una la
+    fa, l'altra se la salta) i l'índex únic com a xarxa; si ja hi ha la despesa d'aquella data només avança. Si el
+    planificador ha estat aturat, fa **totes** les renovacions perdudes (fins a 24 per recurrent i execució), cadascuna
+    amb la seva data. Després avisa les que tenen `next_on` d'aquí a `notice_days` dies o menys (`notice_days = 0`: cap
+    avís previ). Una plantilla que ja no es resol (categoria arxivada, tipus fora de vigència…) se salta, es registra
+    només el codi a `console.error` i es torna a provar a la propera execució.
+  - La despesa creada: `created_by` = qui va crear la recurrent; auditoria `expense.create` sense actor amb
+    `recurringExpenseId`; mai «per revisar» (la confirma una persona o un agent). El projecte de la plantilla no es torna
+    a comprovar contra qui la va crear (ja es va comprovar en posar-lo). Auditoria `recurring_expense.create|update|
+    archive|restore` (noms de camps) i `recurring_expense.renew` (sense actor: data, propera data i despesa).
+  - Avisos: `expense_recurring_due` (recurs `recurring_expense`, enllaç `/accounting?tab=recurring`, `dedupeKey` per
+    recurrent i data: un cop per renovació) i `expense_to_confirm` (recurs `expense`, un cop per despesa). Títol =
+    proveïdor, si no el concepte, si no la categoria. Tots dos a `PUSH_DEFAULT_KINDS` (12) i al grup «La teva feina».
+  - Confirmar: mateix cos que editar (tot opcional, amb `version`); ordre de comprovacions arxivada → `not_to_confirm` →
+    `stale`. Pren el número (any del dia que es confirma), duplicats (409 o avís, sempre es miren) i neix el cost directe
+    (amb el bloqueig del mes). Una despesa confirmada per un agent queda «per revisar», com la que registra. Auditoria
+    `expense.confirm` (número, camps, avisos).
+  - UI: pestanya «Recurrents» entre Proveïdors i Catàleg (`AccountingRecurring`: llista amb periodicitat, propera data,
+    estimat i projecte; formulari amb `SupplierPicker`, categoria, línies estimades, retenció, periodicitat i «cada N»,
+    propera data, dies d'avís i `ProjectPicker`). A Despeses, filtre «Només per confirmar» (la marca de la fila ja hi
+    era). A la fitxa, la marca i un avís amb «Ves a «Confirma»»; el botó principal del formulari és «Confirma» (envia el
+    formulari encara que no hagi canviat). Una despesa per confirmar no es pot desar sense confirmar-la des de la UI (per
+    API, `PATCH` sí).
 
 ### OR-7 — Període tancat
 
