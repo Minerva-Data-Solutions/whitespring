@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { APP_SURFACE } from '#shared/utils/installed-app'
+
 const settings = useSettings()
 const { data: pub } = await usePublicSettings()
 // Where the service worker is registered (`PWA_WORKER`): read once here, used by plugins/sw.client.ts after load.
@@ -10,7 +12,7 @@ useHead({
   // Button text on the brand colour is chosen for contrast: an orange or yellow brand gets dark text (A19).
   style: [{ key: 'brand', textContent: () => { const c = /^#[0-9a-fA-F]{6}$/.test(color.value) ? color.value : '#4d5575'; return `:root{--brand:${c};--brand-content:${readableOn(c)}}` } }],
   // The installed app (installable-app OR-1): one manifest for everyone; the same icon is the tab's favicon and the
-  // iOS home-screen icon; the window takes the surface tone of each theme (--color-base-100 in main.css).
+  // iOS home-screen icon; the window takes the surface tone of each theme.
   link: () => [
     { key: 'manifest', rel: 'manifest', href: '/manifest.webmanifest' },
     { key: 'icon', rel: 'icon', type: 'image/png', sizes: '192x192', href: pub.value?.appIcons.png192 ?? '/icons/icon-192.png' },
@@ -18,8 +20,8 @@ useHead({
   ],
   meta: () => [
     // No `key` here: the head manager tells the two apart by `media`, and a key would duplicate them on hydration.
-    { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#fbf8f2' },
-    { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#24211e' },
+    { name: 'theme-color', media: '(prefers-color-scheme: light)', content: APP_SURFACE.light },
+    { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: APP_SURFACE.dark },
     { name: 'apple-mobile-web-app-title', content: settings.value ? settings.value.appShortName || brand.value : pub.value?.appShortName ?? brand.value },
   ],
 })

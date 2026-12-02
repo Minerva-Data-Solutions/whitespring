@@ -2,6 +2,7 @@
 // It is the only thing the worker keeps on the device, so it stands alone — no build file, font, image or link — and
 // says nothing about anyone: only the installation's name. Light or dark follows the device.
 import ca from '../../i18n/locales/ca.json'
+import { APP_SURFACE } from '../../shared/utils/installed-app'
 import { getSettings } from './settings'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[c]!)
@@ -10,25 +11,26 @@ export async function offlinePage() {
   const { brandName } = await getSettings()
   const t = ca.connection.offlinePage
   const brand = esc(brandName)
+  const { light, dark } = APP_SURFACE
   return `<!doctype html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#24211e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)">
 <title>${esc(t.title)} · ${brand}</title>
 <style>
-:root { color-scheme: light dark; --bg: #fbf8f2; --fg: #24211e; --line: #24211e; }
-@media (prefers-color-scheme: dark) { :root { --bg: #24211e; --fg: #fbf8f2; --line: #fbf8f2; } }
+:root { color-scheme: light dark; --bg: ${light}; --fg: ${dark}; }
+@media (prefers-color-scheme: dark) { :root { --bg: ${dark}; --fg: ${light}; } }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: var(--bg); color: var(--fg); font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 26rem; text-align: center; }
 svg { width: 3rem; height: 3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 h1 { margin: 1rem 0 .5rem; font-size: 1.5rem; line-height: 1.2; }
 p { margin: 0 0 1.5rem; }
-button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.25rem; color: var(--fg); background: transparent; border: 2px solid var(--line); border-radius: .5rem; cursor: pointer; }
+button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.25rem; color: var(--fg); background: transparent; border: 2px solid var(--fg); border-radius: .5rem; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
 small { display: block; margin-top: 2rem; opacity: .8; }
 </style>

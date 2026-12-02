@@ -10,13 +10,8 @@ import { instanceSettings } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail } from './errors'
+import { APP_ICON_MAX_BYTES, APP_SURFACE } from '../../shared/utils/installed-app'
 import { filesDir } from './files'
-
-/**
- * The window and the status bar take the app's surface tone, not the brand colour (decision 07), so they blend with
- * the header. Keep in step with `--color-base-100` of both themes in app/assets/css/main.css.
- */
-export const SURFACE = { light: '#fbf8f2', dark: '#24211e' } as const
 
 /** Addresses of the four icon files: 512 and 192 (any purpose), 180 (iOS home screen) and the maskable 512. */
 export interface AppIcons { png512: string, png192: string, png180: string, maskable512: string }
@@ -44,7 +39,8 @@ export function buildManifest(app: ReturnType<typeof appIdentity>) {
     // One app for the team and for clients: a client user opening `/today` is sent to `/portal` by the app itself.
     id: '/', scope: '/', start_url: '/today', display: 'standalone', lang: 'ca',
     name: app.name, short_name: app.shortName,
-    theme_color: SURFACE.light, background_color: SURFACE.light,
+    // The surface tone, not the brand colour (decision 07). A manifest has one theme: the light one.
+    theme_color: APP_SURFACE.light, background_color: APP_SURFACE.light,
     icons: [icon(app.icons.png192, 192, 'any'), icon(app.icons.png512, 512, 'any'), icon(app.icons.maskable512, 512, 'maskable')],
     shortcuts: SHORTCUTS.map(([key, url]) => ({ name: ca.nav[key], url })),
     // Opening the app again reuses its window instead of adding another (ignored where unsupported).
@@ -71,8 +67,6 @@ export function pngSize(bytes: Buffer) {
 
 // ---- the installation's own icon (OR-2)
 
-/** The four files weigh at most this together: they are icons, and the request carries them as base64. */
-export const APP_ICON_MAX_BYTES = 1_000_000
 /** PNG files as base64, made by whoever uploads (the settings page draws them from one square image). */
 export type AppIconInput = Record<keyof AppIcons, string>
 const iconDir = () => join(filesDir(), 'app-icon')
