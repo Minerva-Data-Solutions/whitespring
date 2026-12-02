@@ -2041,6 +2041,11 @@
     "costStatus": "Cost"
   },
   "accounting": {
+    "clientPicker": {
+      "search": "Cerca a {label}",
+      "placeholder": "Cerca un client…",
+      "more": "Hi ha més clients: escriu-ne el nom per trobar-los."
+    },
     "title": "Comptabilitat",
     "subtitle": "Pressupostos i factures de cada societat.",
     "tabs": { "invoices": "Factures", "quotes": "Pressupostos", "catalog": "Catàleg", "config": "Configuració" },
@@ -3228,6 +3233,7 @@
       "disk_full": "Ara no es poden desar fitxers. Avisa qui t'ha enviat l'enllaç.",
       "file_required": "Tria un fitxer abans de pujar-lo.",
       "unsupported_media_type": "No s'ha rebut cap fitxer. Torna-ho a provar.",
+      "invalid_upload": "El fitxer no ha arribat sencer. Torna-ho a provar.",
       "generic": "No s'ha pogut pujar el fitxer. Torna-ho a provar."
     }
   }

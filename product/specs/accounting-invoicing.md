@@ -711,6 +711,15 @@ Per ordre de risc:
 - **Un comptador amb reinici anual no recula**: numerar un document d'un any anterior a l'últim numerat respon
   `409 date_before_last` (abans, als pressupostos, reiniciava el comptador i topava amb `number_taken`).
 
+### Revisió del nasty judge (ronda 3, 2026-12-02)
+
+- **Una pujada tallada no deixa fitxers orfes**: si el formulari multipart falla després d'una part de fitxer completa,
+  s'espera el desament en curs, s'esborra i la pàgina respon 400 `invalid_upload`; l'enllaç torna a quedar lliure.
+- **Fites de més de zero**: una fita del 0 % o de 0 € és un error de validació (400), no un error de base de dades.
+- **Selector de client amb cerca al servidor** (`ClientPicker.vue`): els formularis i els filtres de factures i
+  pressupostos demanen `GET /accounting/clients?q=` (50 resultats, només actius per triar) en lloc de carregar-ne els
+  200 primers; el client del document sempre surt a la llista.
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

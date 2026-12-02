@@ -11,12 +11,9 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   const toasts = useToasts()
   const url = `/api/v1/${kind}`
   // Nothing is awaited until the end: the watcher below must belong to the calling component.
-  const clientsReq = useFetch<{ id: string, name: string, status: string }[]>('/api/v1/accounting/clients', { default: () => [] })
   const entitiesReq = useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] })
-  const { data: clients } = clientsReq
   const { data: entities } = entitiesReq
   const activeEntities = computed(() => entities.value.filter(e => e.active))
-  const activeClients = computed(() => clients.value.filter(c => c.status === 'active'))
 
   const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
   const pageReq = useFetch<{ items: T[], nextCursor: string | null }>(url, { query, default: () => ({ items: [], nextCursor: null }) })
@@ -53,8 +50,8 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
     finally { creating.value = false }
   }
 
-  await Promise.all([clientsReq, entitiesReq, pageReq])
-  return { clients, entities, activeClients, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create }
+  await Promise.all([entitiesReq, pageReq])
+  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create }
 }
 
 /** A draft's «Desa» (PATCH with the version it was read at) and «Esborra» (after confirming; then back to the list). */

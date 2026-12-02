@@ -260,6 +260,10 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     const cleared = await plan(w.accountant, q.id, { version: more.version, milestones: [] })
     expect(cleared.billingPlan).toEqual({ kind: null, matches: true, milestones: [] })
     expect(milestoneNets([{ percent: '33.333', amount: null }, { percent: '33.333', amount: null }, { percent: '33.334', amount: null }], 10_000n)).toEqual([3333n, 3333n, 3334n])
+    // A milestone of nothing is a validation error (400), never a database error.
+    const valid = (m: Record<string, string>) => routes.setQuoteBillingPlan.body.safeParse({ version: 1, milestones: [{ label: 'A', ...m }] }).success
+    expect([valid({ percent: '0' }), valid({ percent: '0.000' }), valid({ amount: '0' }), valid({ amount: '0.00' })]).toEqual([false, false, false, false])
+    expect([valid({ percent: '0.001' }), valid({ amount: '0.01' })]).toEqual([true, true])
   })
 
   it('invoicing every milestone gives exactly the quote\'s bases; the last one takes the rounding cents', async () => {

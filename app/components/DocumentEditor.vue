@@ -22,8 +22,7 @@ const message = useErrorMessage()
 
 // ---- options (company data comes from the API; archived rates stay listed so saved lines keep their label)
 const entityId = computed(() => props.doc.legalEntity.id)
-const [{ data: clients }, { data: rates }, { data: exemptions }, { data: banks }, { data: catalog }] = await Promise.all([
-  useFetch<{ id: string, name: string, status: string }[]>('/api/v1/accounting/clients', { default: () => [] }),
+const [{ data: rates }, { data: exemptions }, { data: banks }, { data: catalog }] = await Promise.all([
   useFetch<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-rates`, { default: () => [] }),
   useFetch<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-exemptions`, { default: () => [] }),
   useFetch<{ id: string, name: string, iban: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/bank-accounts`, { default: () => [] }),
@@ -142,7 +141,6 @@ function submit() {
   if (dirty.value && !props.saving) emit('save', body())
 }
 
-const clientOptions = computed(() => clients.value.filter(c => c.status === 'active' || c.id === form.clientId))
 const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === form.bankAccountId))
 </script>
 
@@ -154,11 +152,7 @@ const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === 
           <legend class="sr-only">{{ t('accounting.document.header') }}</legend>
           <h2 id="h-doc-header" class="section-title">{{ t('accounting.document.header') }}</h2>
           <div class="grid sm:grid-cols-2 gap-3">
-            <label class="form-control sm:col-span-2"><span class="label">{{ t('common.client') }}</span>
-              <select v-model="form.clientId" required class="select select-sm w-full">
-                <option v-for="c in clientOptions" :key="c.id" :value="c.id">{{ c.name }}</option>
-              </select>
-            </label>
+            <ClientPicker v-model="form.clientId" required class="sm:col-span-2" :label="t('common.client')" :current="doc.client" select-class="w-full" />
             <label class="form-control"><span class="label">{{ t('accounting.document.issueDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
               <input v-model="form.issueDate" type="date" class="input input-sm w-full" aria-describedby="issue-help">
               <span id="issue-help" class="text-meta muted mt-1">{{ t(kind === 'quote' ? 'accounting.quotes.issueDateHelp' : 'accounting.document.issueDateHelp') }}</span>

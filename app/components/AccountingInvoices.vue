@@ -16,7 +16,7 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 
 const filters = usePersistedRef('accounting.invoices', { clientId: '', legalEntityId: '', status: '', paymentStatus: '', from: '', to: '', q: '' })
-const { clients, entities, activeClients, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create } = await useDocumentList<Item>('invoices', filters)
+const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, creating, create } = await useDocumentList<Item>('invoices', filters)
 </script>
 
 <template>
@@ -25,12 +25,7 @@ const { clients, entities, activeClients, activeEntities, query, error, status, 
       <div class="card-body gap-3">
         <h2 id="h-new-invoice" class="section-title">{{ t('accounting.invoices.new') }}</h2>
         <div class="flex flex-wrap items-end gap-3">
-          <label class="form-control"><span class="label">{{ t('common.client') }}</span>
-            <select v-model="draft.clientId" required class="select select-sm w-64">
-              <option value="" disabled>{{ t('accounting.invoices.pickClient') }}</option>
-              <option v-for="c in activeClients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </label>
+          <ClientPicker v-model="draft.clientId" required :label="t('common.client')" :placeholder="t('accounting.invoices.pickClient')" />
           <label v-if="activeEntities.length > 1" class="form-control"><span class="label">{{ t('accounting.entity') }}</span>
             <select v-model="draft.legalEntityId" required class="select select-sm w-56">
               <option value="" disabled>{{ t('accounting.invoices.pickEntity') }}</option>
@@ -47,12 +42,7 @@ const { clients, entities, activeClients, activeEntities, query, error, status, 
         <div><h2 id="h-invoices" class="section-title">{{ t('accounting.tabs.invoices') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.invoices.help') }}</p></div>
         <div class="flex flex-wrap items-end gap-3">
           <label class="form-control"><span class="label">{{ t('common.search') }}</span><input v-model="filters.q" type="search" maxlength="100" class="input input-sm w-52"></label>
-          <label class="form-control"><span class="label">{{ t('common.client') }}</span>
-            <select v-model="filters.clientId" class="select select-sm w-52">
-              <option value="">{{ t('accounting.invoices.anyClient') }}</option>
-              <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </label>
+          <ClientPicker v-model="filters.clientId" :label="t('common.client')" :any-label="t('accounting.invoices.anyClient')" select-class="w-52" />
           <label v-if="entities.length > 1" class="form-control"><span class="label">{{ t('accounting.entity') }}</span>
             <select v-model="filters.legalEntityId" class="select select-sm w-48">
               <option value="">{{ t('accounting.invoices.anyEntity') }}</option>

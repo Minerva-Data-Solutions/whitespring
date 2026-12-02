@@ -3,7 +3,7 @@
 // same 404; a failed upload gives the link back; the page is self-contained (no script, strict CSP) and says nothing
 // about the planned project. The files are listed on the planned project and downloaded by the internal team.
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { eq, sql } from 'drizzle-orm'
 import { createApp, createRouter, toWebHandler } from 'h3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -159,6 +159,25 @@ describe('upload links (OR-10)', () => {
     expect(await getDb().select().from(files)).toHaveLength(0)
     const [row] = await getDb().select().from(uploadLinks)
     expect(row!.usedAt).toBeNull()
+    expect((await upload(link.url)).status).toBe(200)
+  })
+
+  it('a body cut short after a complete file leaves no file on disk and gives the link back', async () => {
+    const w = await world()
+    const link = await createUploadLink(w.accountant, w.planned.id)
+    const onDisk = () => { try { return readdirSync(process.env.FILES_DIR!, { recursive: true }).length } catch { return 0 } }
+    const before = onDisk()
+    const b = 'XyZboundary'
+    const body = Buffer.concat([
+      Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="proposta.pdf"\r\nContent-Type: application/pdf\r\n\r\n`), PDF,
+      Buffer.from(`\r\n--${b}\r\nContent-Disposition: form-data; name="note"\r\n\r\ntallat`), // no closing boundary
+    ])
+    const res = await handle(new Request(path(link.url), { method: 'POST', body, headers: { 'content-type': `multipart/form-data; boundary=${b}`, 'x-forwarded-for': nextIp() } }))
+    expect(res.status).toBe(400)
+    await new Promise(r => setTimeout(r, 200)) // a store still running after the parser failed would land now
+    expect(onDisk()).toBe(before)
+    expect(await getDb().select().from(files)).toHaveLength(0)
+    expect((await getDb().select().from(uploadLinks))[0]!.usedAt).toBeNull()
     expect((await upload(link.url)).status).toBe(200)
   })
 

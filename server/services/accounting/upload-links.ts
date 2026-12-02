@@ -16,7 +16,7 @@ import { getDb } from '../../database'
 import { files, plannedProjects, uploadLinks, user } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
 import { audit } from '../audit'
-import { notFound } from '../errors'
+import { fail, notFound } from '../errors'
 import { assertDiskSpace, discard, MAX_FILE_BYTES, storeStream, type StoredFile } from '../files'
 import { getSettings } from '../settings'
 import { hashToken, newToken } from '../tokens'
@@ -155,21 +155,27 @@ async function readUpload(event: H3Event, actor: Actor): Promise<StoredFile | nu
   let failure: unknown
   let pending: Promise<void> = Promise.resolve()
   let started = false
-  await new Promise<void>((resolve, reject) => {
+  let broken: unknown
+  // A parser error does not stop a file part already being stored: wait for it either way, then drop what it wrote.
+  await new Promise<void>((resolve) => {
     const bb = Busboy({ headers: getRequestHeaders(event) as Record<string, string>, limits: { files: 1, fields: 2, parts: 3 } })
     bb.on('file', (name, stream, info) => {
       if (name !== 'file' || !info.filename || started) { stream.resume(); return }
       started = true
       pending = storeStream(stream, info.filename, MAX_FILE_BYTES, { policy: 'client', actor }).then((s) => { stored = s }, (e) => { failure = e; stream.resume() })
     })
-    bb.on('error', reject)
+    bb.on('error', (e) => { broken ??= e; resolve() })
     bb.on('close', () => resolve())
     // The Node request itself on the server (with backpressure); the Web body when mounted as a Web handler (tests).
     const web = event.web?.request?.body
     const source = web ? Readable.fromWeb(web as unknown as WebReadableStream) : event.node.req
-    source.on('error', reject).pipe(bb)
+    source.on('error', (e) => { broken ??= e; resolve() }).pipe(bb)
   })
   await pending
+  if (broken) {
+    if (stored) await discard((stored as StoredFile).storageKey).catch(() => undefined)
+    fail(400, 'invalid_upload')
+  }
   if (failure) throw failure
   return stored
 }

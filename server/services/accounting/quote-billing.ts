@@ -26,8 +26,8 @@ import { scaled, spread, type TaxGroup, type Totals } from './totals'
 export const MilestoneInput = z.object({
   id: id.optional().meta({ description: 'A milestone already in the plan (keeps its invoice link)' }),
   label: z.string().trim().min(1).max(200).meta({ description: 'What it bills, e.g. «Inici» or «Lliurament»: it goes on the invoice line' }),
-  percent: Percent.optional().meta({ description: 'Share of the quote\'s net (all milestones in percentages, adding up to 100)' }),
-  amount: money.optional().meta({ description: 'Net amount (all milestones in amounts, adding up to the quote\'s net)' }),
+  percent: Percent.refine(v => scaled(v, 3) > 0n, { message: 'more than 0' }).optional().meta({ description: 'Share of the quote\'s net, more than 0 (all milestones in percentages, adding up to 100)' }),
+  amount: money.refine(v => scaled(v, 2) > 0n, { message: 'more than 0' }).optional().meta({ description: 'Net amount, more than 0 (all milestones in amounts, adding up to the quote\'s net)' }),
   expectedOn: dateOnly.nullish().meta({ description: 'When it is expected to be invoiced' }),
 }).refine(m => (m.percent === undefined) !== (m.amount === undefined), { message: 'a percent or an amount', path: ['percent'] })
 export const BillingPlanInput = z.object({
