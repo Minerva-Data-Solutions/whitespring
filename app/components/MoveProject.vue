@@ -9,7 +9,7 @@ interface Preview {
   gaining: { everyone: boolean, people: { userId: string, name: string }[] }
   removedMembers: number
   removedGoalLinks: number
-  blockers: { code: 'timer_running' | 'portal_open' | 'others_time', name?: string, taskTitle?: string | null }[]
+  blockers: { code: 'timer_running' | 'portal_open' | 'others_time' | 'has_expenses', name?: string, taskTitle?: string | null }[]
 }
 // `bare`: a row of a shared surface (project → Configuració) instead of a card of its own.
 const props = defineProps<{ projectId: string, version: number, area: { id: string, name: string, kind: 'business' | 'personal' }, bare?: boolean }>()

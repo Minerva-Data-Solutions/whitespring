@@ -39,9 +39,14 @@ watch(entity, (e) => {
   })
 }, { immediate: true })
 const nul = (s: string) => (s.trim() ? s.trim() : null)
+// 409 currency_in_use: the company already has expenses, invoices or quotes; said next to the field.
+const currencyError = ref('')
+const currencyInput = ref<HTMLInputElement>()
+watch([entity, () => form.currency], () => { currencyError.value = '' })
 
 async function saveFiscal() {
   if (!entity.value) return
+  currencyError.value = ''
   try {
     await $fetch<unknown>(`/api/v1/legal-entities/${entity.value.id}` as string, {
       method: 'PUT',
@@ -55,7 +60,11 @@ async function saveFiscal() {
     toasts.success(t('common.saved'))
     await refreshEntities()
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    if (errorCode(e) !== 'currency_in_use') return toasts.error(e)
+    currencyError.value = t('errors.currency_in_use')
+    currencyInput.value?.focus()
+  }
 }
 
 // ---- logo
@@ -154,7 +163,8 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
             <label class="form-control"><span class="label">{{ t('clients.taxId') }}</span><input v-model="form.taxId" class="input input-sm w-full"></label>
             <div class="grid grid-cols-2 gap-3">
               <label class="form-control"><span class="label">{{ t('settings.country') }}</span><input v-model="form.country" pattern="[A-Za-z]{2}" maxlength="2" class="input input-sm w-full uppercase"></label>
-              <label class="form-control"><span class="label">{{ t('settings.currency') }}</span><input v-model="form.currency" required pattern="[A-Z]{3}" maxlength="3" class="input input-sm w-full uppercase"></label>
+              <label class="form-control"><span class="label">{{ t('settings.currency') }}</span><input ref="currencyInput" v-model="form.currency" required pattern="[A-Z]{3}" maxlength="3" class="input input-sm w-full uppercase" :aria-invalid="currencyError ? 'true' : undefined" :aria-describedby="currencyError ? 'entity-currency-error' : undefined"></label>
+              <p v-if="currencyError" id="entity-currency-error" class="col-span-2 text-sm text-error flex items-start gap-1.5" role="alert"><AppIcon name="warn" :size="16" class="shrink-0 mt-0.5" /><span>{{ currencyError }}</span></p>
             </div>
             <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.address1') }}</span><input v-model="form.addressLine1" class="input input-sm w-full" autocomplete="address-line1"></label>
             <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.address2') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="form.addressLine2" class="input input-sm w-full" autocomplete="address-line2"></label>

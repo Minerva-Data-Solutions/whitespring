@@ -341,8 +341,8 @@ Decisions: [qui pot](../product/plans/project-area/decisions/02-qui-pot-canviar-
     automatitzacions que va crear es pausen (`project_not_visible`).
   - Les seves hores i els blocs passats es queden, amb «(sense accés)».
   - Si tenia tasques, rep l'avís `project_moved`, que només diu el nom del projecte, mai on ha anat.
-- **Bloquegen:** un temporitzador en marxa de qui perd l'accés; cap a l'àrea personal, el portal obert o hores d'altres
-  persones.
+- **Bloquegen:** un temporitzador en marxa de qui perd l'accés; cap a l'àrea personal, el portal obert, hores d'altres
+  persones o despeses imputades (una despesa no arxivada o una recurrent activa: `has_expenses`, v0.27.0).
 - **Resum:** només parla de persones i àrees que qui mou pot veure.
 - **Auditoria:** `project.move` amb l'àrea d'origen i de destí i quantes coses s'han netejat, sense títols.
 
@@ -432,6 +432,8 @@ Comptabilitat (secció anterior).
 - **Configuració** (només admin persona amb la marca: `adminOnly` + `personOnly` + `requireAccountingAdmin`): crear i
   editar tipus de retenció (`/legal-entities/{id}/withholding-types`, `/withholding-types/{id}`) i tancar o obrir el
   període (`PUT /legal-entities/{id}/expenses-period`, amb motiu). Llegir-los, qualsevol amb la marca, agents inclosos.
+  La moneda d'una societat queda fixada quan té alguna despesa, recurrent, factura o pressupost, arxivats inclosos
+  (`PUT /legal-entities/{id}`: `409 currency_in_use`).
   Categories i proveïdors els gestiona qualsevol amb la marca.
 - **Agents i assistents OAuth** (amb la marca): tot directe, cap ruta de despeses porta `approval` (registrar o marcar
   pagada una despesa no mou diners; `payExpense` és a la llista `NOT_OUTWARD` de `tests/proposals.test.ts`). El que
@@ -446,7 +448,10 @@ Comptabilitat (secció anterior).
   directe) només demana la marca, no «Imports» ni ser-ne membre, **excepte** en les àrees d'empresa només per a
   membres: aquests projectes només s'ofereixen i s'accepten a qui els veu (membre de l'àrea o participant, `projectVisible`;
   l'admin no és especial); a la resta, `400 invalid_project` (com un d'inexistent) i, si la despesa ja el té,
-  `project: { id, name: null }`. Mantenir el cost d'un projecte que la despesa ja tenia no ho torna a mirar. Des del
+  `project: { id, name: null }`. Un projecte amb despeses no pot anar a una àrea personal (bloqueig `has_expenses` de
+  `moveProject`); si una despesa arxivada o una recurrent inactiva en té un que hi ha anat, la despesa respon
+  `project: null`, sense l'id, per a tothom (també el propietari), i restaurar-la respon `400 invalid_project`. Mantenir
+  el cost d'un projecte que la despesa ja tenia no ho torna a mirar. Des del
   projecte, el cost que ve d'una despesa no es pot editar ni retirar (`409 managed_by_expense`), ni amb «Imports».
 - **Justificants:** només es baixen per `GET /expense-files/{id}` (amb la marca); la ruta genèrica `/files/{id}` respon
   404. L'enllaç de pujada d'una despesa (`/u/<token>`) té les mateixes regles que el del plantejat (un fitxer, 30

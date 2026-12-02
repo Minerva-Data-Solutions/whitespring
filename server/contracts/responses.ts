@@ -507,7 +507,7 @@ export const ProjectMove = z.object({
   losing: z.array(z.object({ userId: uid, name: z.string(), openTasks: z.number().int(), futureBlocks: z.number().int(), rules: z.number().int(), timerRunning: z.boolean() })).meta({ description: 'Who will no longer see it, and what of theirs is cleaned up' }),
   gaining: z.object({ everyone: z.boolean(), people: z.array(z.object({ userId: uid, name: z.string() })) }),
   removedMembers: z.number().int(), removedGoalLinks: z.number().int(),
-  blockers: z.array(z.object({ code: z.enum(['timer_running', 'portal_open', 'others_time']), userId: uid.optional(), name: z.string().optional(), taskTitle: n(z.string()).optional() })).meta({ description: 'Why it cannot move now; empty when it can' }),
+  blockers: z.array(z.object({ code: z.enum(['timer_running', 'portal_open', 'others_time', 'has_expenses']), userId: uid.optional(), name: z.string().optional(), taskTitle: n(z.string()).optional() })).meta({ description: 'Why it cannot move now; empty when it can' }),
   project: Project.optional().meta({ description: 'Only when it moved (not with `preview`)' }),
 }).meta({ id: 'ProjectMove' })
 export const WorkedTimeBatch = z.object({

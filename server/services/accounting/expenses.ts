@@ -30,7 +30,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, flag, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { afterCursor, Currency, dec2, dec3, inForce, pageOf, Percent, pickEntity, today } from './documents'
-import { checkExpenseProject, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
+import { checkExpenseProject, expenseProjectView, projectInCompany, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
 import { assertPeriodOpen, closedUntilOf } from './expenses-period'
@@ -349,7 +349,7 @@ async function load(db: DbOrTx, expenseId: string, lock = false) {
 async function view(db: DbOrTx, actor: Actor, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
-    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projectNameFor(actor),
+    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projectNameFor(actor), projectInCompany,
     closedUntil: legalEntities.expensesClosedUntil,
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId))
@@ -373,7 +373,7 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
     paymentStatus: paymentStatusOf(e, await today(db)), paidOn: e.paidOn, paymentMethod: e.paymentMethod,
     bankAccount: e.bankAccountId ? { id: e.bankAccountId, name: p!.bankAccountName! } : null, chargedAmount: e.chargedAmount,
     hasReceipt: p!.hasReceipt,
-    project: e.projectId ? { id: e.projectId, name: p!.projectName } : null, rebillable: e.rebillable, directCostId: e.directCostId,
+    project: expenseProjectView(e.projectId, p!.projectName, p!.projectInCompany), rebillable: e.rebillable, directCostId: e.directCostId,
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
     periodClosedUntil: p!.closedUntil && e.issueDate <= p!.closedUntil ? p!.closedUntil : null,
@@ -451,8 +451,9 @@ export async function createExpense(actor: Actor, input: z.output<typeof Expense
  * creator, for `created_by`; the audit has no actor): its project was checked when the template was saved.
  */
 export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus, recurringExpenseId?: string } = {}) {
-  const entity = await pickEntity(tx, input.legalEntityId)
-  assertPeriodOpen(await closedUntilOf(tx, entity.id), input.issueDate)
+  // The company row `FOR SHARE` before its currency and closed period are read: neither moves until this write ends.
+  const entity = (await tx.select().from(legalEntities).where(eq(legalEntities.id, (await pickEntity(tx, input.legalEntityId)).id)).for('share'))[0]!
+  assertPeriodOpen(entity.expensesClosedUntil, input.issueDate)
   const status = opts.status ?? 'recorded'
   const currency = input.currency ?? entity.currency
   const r = await resolve(tx, entity, {
@@ -760,7 +761,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     currency: expenses.currency, companyCurrency: legalEntities.currency, documentTotal: expenses.documentTotal, total: expenses.total, payable: expenses.payable,
     cost: expenses.cost, deductibleTax: expenses.deductibleTax, needsReview: expenses.needsReview, archivedAt: expenses.archivedAt,
     dueDate: expenses.dueDate, paidOn: expenses.paidOn, paymentStatus: paymentStatusSql(day), hasReceipt: hasReceiptSql,
-    projectId: expenses.projectId, projectName: projectNameFor(actor), rebillable: expenses.rebillable,
+    projectId: expenses.projectId, projectName: projectNameFor(actor), projectInCompany, rebillable: expenses.rebillable,
     version: expenses.version, createdAt: expenses.createdAt, updatedAt: expenses.updatedAt, at: sql<string>`${expenses.createdAt}::text`,
   }).from(expenses)
     .innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
@@ -787,7 +788,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
       description: r.description, documentKind: r.documentKind, documentNumber: r.documentNumber, issueDate: r.issueDate,
       currency: r.currency, companyCurrency: r.companyCurrency, documentTotal: r.documentTotal, total: r.total, payable: r.payable, cost: r.cost,
       deductibleTax: r.deductibleTax, complete: r.total !== null, dueDate: r.dueDate, paidOn: r.paidOn, paymentStatus: r.paymentStatus,
-      hasReceipt: r.hasReceipt, project: r.projectId ? { id: r.projectId, name: r.projectName } : null, rebillable: r.rebillable,
+      hasReceipt: r.hasReceipt, project: expenseProjectView(r.projectId, r.projectName, r.projectInCompany), rebillable: r.rebillable,
       needsReview: r.needsReview, archivedAt: r.archivedAt,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),

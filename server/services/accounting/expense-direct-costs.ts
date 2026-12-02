@@ -32,14 +32,27 @@ type Expense = typeof expenses.$inferSelect
  * recurring expense's template, whose project was checked when someone set it.
  */
 export async function checkExpenseProject(db: DbOrTx, actor: Actor | null, projectId: string, companyCurrency: string) {
+  // The project row `FOR SHARE` until the write ends: a move into a personal area (which takes it `FOR UPDATE` and
+  // refuses a project with expenses, `project-move.ts`) waits for this write and sees it, or this one sees the move.
   const [p] = await db.select({ currency: projects.currency, kind: workAreas.kind, visible: actor ? sql<boolean>`${projectVisible(actor)}` : sql<boolean>`true` })
-    .from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(projects.id, projectId))
+    .from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(projects.id, projectId)).for('share', { of: projects })
   if (!p || p.kind !== 'business' || !p.visible) fail(400, 'invalid_project')
   if (p!.currency !== companyCurrency) fail(409, 'currency_mismatch', { projectCurrency: p!.currency, companyCurrency })
 }
 
 /** The project's name for `actor`, or null when they do not see it (a members-only area they are not in). */
 export const projectNameFor = (actor: Actor) => sql<string | null>`case when ${projectVisible(actor)} then ${projects.name} end`
+
+/** Whether the joined project is in a company area: one in a personal area is never named, not even by its id. */
+export const projectInCompany = sql<boolean>`coalesce((select ${workAreas.kind} = 'business' from ${workAreas} where ${workAreas.id} = ${projects.areaId}), false)`
+
+/**
+ * The project of an expense (or recurring expense) as `actor` reads it: `{ id, name }`; `name: null` for a members-only
+ * company area they are not in; null, without the id, for a project that has since gone to a personal area (its
+ * existence is the owner's alone, AGENTS.md; the move refuses a project with expenses, so only archived ones can).
+ */
+export const expenseProjectView = (projectId: string | null, name: string | null, inCompany: boolean | null) =>
+  projectId && inCompany ? { id: projectId, name } : null
 
 const MAX_DESCRIPTION = 300
 

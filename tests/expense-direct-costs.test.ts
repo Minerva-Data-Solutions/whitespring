@@ -7,17 +7,19 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { auditEvents, directCosts, expenses, internalMemberships, workAreas } from '../server/database/schema'
+import { auditEvents, directCosts, expenses, internalMemberships, projects, workAreas } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createExpenseCategory } from '../server/services/accounting/expense-categories'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { archiveExpense, createExpense, getExpense, insertExpense, listExpenses, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
+import { createRecurringExpense, getRecurringExpense, updateRecurringExpense } from '../server/services/accounting/recurring'
 import { createSupplier } from '../server/services/accounting/suppliers'
 import { createTaxRate } from '../server/services/accounting/taxes'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { saveClient } from '../server/services/clients'
 import { projectFinance } from '../server/services/finance'
 import { closeGroup, groupDetail, reopenClose } from '../server/services/month-close'
+import { moveProject } from '../server/services/project-move'
 import { createProject } from '../server/services/projects'
 import { addDirectCost, deleteDirectCost, listDirectCosts, updateDirectCost } from '../server/services/rates'
 import { saveLegalEntity } from '../server/services/settings'
@@ -284,6 +286,37 @@ describe('from the project side and for the accountant', () => {
     const admin2 = await makeUser('admin', 'Admin 2')
     expect((await getExpense(admin2, e.id)).project).toEqual({ id: w.web.id, name: null })
     await expectFail(expense(w, { projectId: w.app.id }, admin2), 400, 'invalid_project')
+  })
+
+  it('a project with expenses cannot go to a personal area (blocker has_expenses); an expense never names a personal project', async () => {
+    const w = await world()
+    const outsider = await setFlags((await makeUser('member', 'Gestora')).userId, { canManageAccounting: true })
+    const [personal] = await getDb().select().from(workAreas).where(and(eq(workAreas.kind, 'personal'), eq(workAreas.ownerUserId, w.accountant.userId)))
+    const e = await expense(w)
+    const v = async () => (await getDb().select({ v: projects.version }).from(projects).where(eq(projects.id, w.web.id)))[0]!.v
+    // The preview says why; the move is refused and changes nothing.
+    expect((await moveProject(w.accountant, w.web.id, { areaId: personal!.id, version: await v(), preview: true })).blockers).toEqual([{ code: 'has_expenses' }])
+    const err = await moveProject(w.accountant, w.web.id, { areaId: personal!.id, version: await v() }).catch(x => x)
+    expect([err.statusCode, err.data?.code, err.data?.blockers]).toEqual([409, 'move_blocked', [{ code: 'has_expenses' }]])
+    expect((await getDb().select({ areaId: projects.areaId }).from(projects).where(eq(projects.id, w.web.id)))[0]!.areaId).toBe(w.area.id)
+    // A recurring expense charged to it blocks it too; to another company area it moves.
+    const archived = await archiveExpense(w.accountant, e.id, { version: e.version, reason: 'Error' })
+    const r = await createRecurringExpense(w.accountant, routes.createRecurringExpense.body.parse({
+      legalEntityId: w.minerva.id, supplierId: w.cloud.id, categoryId: w.software.id, documentKind: 'full', periodUnit: 'month', nextOn: '2030-01-31',
+      projectId: w.web.id, lines: [{ base: '100', taxRateId: w.vat21.id }],
+    }))
+    expect((await moveProject(w.accountant, w.web.id, { areaId: personal!.id, version: await v(), preview: true })).blockers).toEqual([{ code: 'has_expenses' }])
+    await updateRecurringExpense(w.accountant, r.id, { active: false, version: r.version })
+
+    // Archived expenses and inactive templates do not block; once moved, nobody reads the project through them.
+    await moveProject(w.accountant, w.web.id, { areaId: personal!.id, version: await v() })
+    for (const actor of [w.accountant, outsider]) {
+      expect((await getExpense(actor, e.id)).project).toBeNull()
+      expect((await listExpenses(actor, { includeArchived: true })).items.find(i => i.id === e.id)!.project).toBeNull()
+      expect((await getRecurringExpense(actor, r.id)).project).toBeNull()
+    }
+    // Restoring it would put the cost back in a personal area: refused.
+    await expectFail(restoreExpense(w.accountant, e.id, { version: archived.version }), 400, 'invalid_project')
   })
 
   it('two edits at once never leave two live costs', async () => {

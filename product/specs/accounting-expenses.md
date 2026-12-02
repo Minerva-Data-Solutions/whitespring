@@ -683,3 +683,19 @@ Per ordre de risc:
     per al client, el plantejat i la transcripció.
   - Discrepància amb l'spec: un tipus de fitxer no admès (HEIC inclòs) respon `400 file_type_not_allowed`, no `415`
     (és el codi de `files.ts` per a tothom); els docs diuen 400.
+
+### Revisió del nasty judge (ronda 1, 2026-12-02)
+
+- **La moneda d'una societat amb documents no canvia** (`PUT /legal-entities/{id}`: `409 currency_in_use`): si té
+  alguna despesa, recurrent, factura o pressupost (arxivats inclosos). Abans, canviar-la deixava «incompleta» una
+  despesa de 100 EUR al detall mentre la llista i el resum en sumaven els 100 amb l'etiqueta nova, també en períodes
+  tancats. El desament agafa la fila de la societat `FOR UPDATE`; cada escriptura de despesa la llegeix `FOR SHARE`
+  abans de mirar-ne la moneda (també en crear-ne). La UI ho diu al costat del camp «Moneda» de Configuració.
+- **Un projecte amb despeses no va a una àrea personal** (bloqueig `has_expenses` de `moveProject`, `409 move_blocked`):
+  una despesa no arxivada o una recurrent activa imputades. Abans es movia i qualsevol amb la marca podia canviar o
+  retirar-ne el cost directe des de la despesa, i les respostes en donaven l'id. `checkExpenseProject` agafa el projecte
+  `FOR SHARE`, de manera que una imputació i un moviment simultanis no es creuen.
+- **Defensa en profunditat:** la despesa i la recurrent responen `project: null` (sense id) per a un projecte que és a
+  una àrea personal, per a tothom (també el propietari, com els pressupostos); en una àrea d'empresa només per a
+  membres, `{ id, name: null }` com fins ara. Restaurar una despesa arxivada d'un projecte que ja és personal respon
+  `400 invalid_project`.

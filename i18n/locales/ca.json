@@ -597,7 +597,8 @@
     "blocked": {
       "timer_running": "{name} té el temporitzador en marxa a «{task}»: espera que l'aturi.",
       "portal_open": "El portal del client és obert: tanca'l abans de passar el projecte a la teva àrea personal.",
-      "others_time": "Hi ha hores registrades per altres persones: el projecte no pot anar a la teva àrea personal."
+      "others_time": "Hi ha hores registrades per altres persones: el projecte no pot anar a la teva àrea personal.",
+      "has_expenses": "Hi ha despeses de comptabilitat imputades al projecte: no pot anar a la teva àrea personal."
     },
     "losing": "El deixaran de veure:",
     "nobodyLoses": "Ningú el deixarà de veure.",
@@ -1913,6 +1914,7 @@
     "overpaid": "El cobrament supera el que queda pendent de la factura.",
     "paid_on_future": "La data del cobrament o del pagament no pot ser posterior a avui.",
     "currency_mismatch": "Les monedes no coincideixen: cal la mateixa moneda que el document, el compte bancari o el projecte.",
+    "currency_in_use": "La societat ja té despeses, factures o pressupostos: la seva moneda no es pot canviar.",
     "series_locked": "Aquesta sèrie ja ha emès documents: el proper número només pot pujar.",
     "pattern_needs_year": "Per tornar a 1 cada any, el patró ha de portar l'any (YYYY o YY entre claus).",
     "code_taken": "Aquesta societat ja té un motiu amb aquest codi.",

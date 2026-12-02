@@ -23,7 +23,7 @@ import { onceByKey } from '../idempotency'
 import { dateOnly, flag, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { Currency, dec2, dec3, Percent, today } from './documents'
-import { checkExpenseProject, projectNameFor } from './expense-direct-costs'
+import { checkExpenseProject, expenseProjectView, projectInCompany, projectNameFor } from './expense-direct-costs'
 import { ExpenseInput, insertExpense, resolveExpenseTemplate } from './expenses'
 import { closedUntilOf } from './expenses-period'
 import { morningOf, notifyAccounting, type AccountingNotice } from './overdue-notices'
@@ -94,7 +94,7 @@ type Row = typeof recurringExpenses.$inferSelect
 
 function selectView(db: DbOrTx, actor: Actor, where: SQL | undefined) {
   return db.select({
-    r: recurringExpenses, entityName: legalEntities.name, supplierName: suppliers.name, categoryName: expenseCategories.name, projectName: projectNameFor(actor),
+    r: recurringExpenses, entityName: legalEntities.name, supplierName: suppliers.name, categoryName: expenseCategories.name, projectName: projectNameFor(actor), projectInCompany,
   }).from(recurringExpenses).innerJoin(legalEntities, eq(legalEntities.id, recurringExpenses.legalEntityId))
     .innerJoin(expenseCategories, eq(expenseCategories.id, recurringExpenses.categoryId)).leftJoin(suppliers, eq(suppliers.id, recurringExpenses.supplierId))
     .leftJoin(projects, eq(projects.id, recurringExpenses.projectId)).where(where)
@@ -107,7 +107,7 @@ function shape(v: Awaited<ReturnType<typeof selectView>>[number]) {
     category: { id: r.categoryId, name: v.categoryName }, description: r.description, documentKind: r.documentKind, currency: r.currency,
     lines: r.lines, withholdingTypeId: r.withholdingTypeId, estimatedTotal: r.estimatedTotal,
     periodUnit: r.periodUnit, every: r.every, nextOn: r.nextOn, noticeDays: r.noticeDays,
-    project: r.projectId ? { id: r.projectId, name: v.projectName } : null, rebillable: r.rebillable,
+    project: expenseProjectView(r.projectId, v.projectName, v.projectInCompany), rebillable: r.rebillable,
     active: r.active, createdBy: r.createdBy, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
   }
 }

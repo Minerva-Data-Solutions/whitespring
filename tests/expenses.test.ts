@@ -11,10 +11,13 @@ import { auditEvents, expenseCategories, expenses, internalMemberships } from '.
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createExpenseCategory } from '../server/services/accounting/expense-categories'
 import { archiveExpense, createExpense, getExpense, listExpenses, previewExpense, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
+import { createInvoice } from '../server/services/accounting/invoices'
+import { createQuote } from '../server/services/accounting/quotes'
 import { createSupplier } from '../server/services/accounting/suppliers'
 import { createTaxRate } from '../server/services/accounting/taxes'
 import { createWithholdingType } from '../server/services/accounting/withholdings'
 import { createAgent, updateAgent } from '../server/services/agents'
+import { saveClient } from '../server/services/clients'
 import { saveLegalEntity } from '../server/services/settings'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -194,6 +197,31 @@ describe('currency', () => {
     expect([done.complete, done.total, done.rateSource]).toEqual([true, '25.00', 'bank'])
     list = await listExpenses(w.accountant, {})
     expect([list.summary.incompleteCount, list.summary.totals[0]!.total]).toEqual([0, '146.00'])
+  })
+
+  it('a company with expenses, invoices or quotes keeps its currency (409 currency_in_use); without them it may change', async () => {
+    const w = await world()
+    const e = await createExpense(w.accountant, parse(full(w)))
+    const base = { name: 'Minerva', country: 'AD' }
+    await expectFail(saveLegalEntity(w.admin, { ...base, currency: 'USD' }, w.minerva.id), 409, 'currency_in_use')
+    // The expense keeps its totals in the company's currency, the detail and the list alike.
+    expect(await getExpense(w.accountant, e.id)).toMatchObject({ companyCurrency: 'EUR', complete: true, total: '121.00' })
+    expect((await listExpenses(w.accountant, {})).summary.totals).toEqual([expect.objectContaining({ currency: 'EUR', total: '121.00' })])
+    // The same currency (any other field) still saves; an archived expense still counts.
+    expect((await saveLegalEntity(w.admin, { ...base, name: 'Minerva SL', currency: 'EUR' }, w.minerva.id)).name).toBe('Minerva SL')
+    await archiveExpense(w.accountant, e.id, { version: e.version, reason: 'Duplicada' })
+    await expectFail(saveLegalEntity(w.admin, { ...base, currency: 'USD' }, w.minerva.id), 409, 'currency_in_use')
+
+    // A company without documents may change it; a draft invoice or quote is enough to keep it.
+    const empty = await saveLegalEntity(w.admin, { name: 'Buida', currency: 'EUR', country: 'AD' })
+    expect((await saveLegalEntity(w.admin, { name: 'Buida', currency: 'USD', country: 'AD' }, empty.id)).currency).toBe('USD')
+    const client = await saveClient(w.admin, { name: 'Acme' })
+    const invoicing = await saveLegalEntity(w.admin, { name: 'Factura', currency: 'EUR', country: 'AD' })
+    await createInvoice(w.accountant, routes.createInvoice.body.parse({ clientId: client.id, legalEntityId: invoicing.id }))
+    await expectFail(saveLegalEntity(w.admin, { name: 'Factura', currency: 'USD', country: 'AD' }, invoicing.id), 409, 'currency_in_use')
+    const quoting = await saveLegalEntity(w.admin, { name: 'Pressupost', currency: 'EUR', country: 'AD' })
+    await createQuote(w.accountant, routes.createQuote.body.parse({ clientId: client.id, legalEntityId: quoting.id }))
+    await expectFail(saveLegalEntity(w.admin, { name: 'Pressupost', currency: 'USD', country: 'AD' }, quoting.id), 409, 'currency_in_use')
   })
 })
 

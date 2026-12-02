@@ -205,7 +205,8 @@ Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de 
   - Errors nous: `invalid_supplier`, `invalid_category`, `category_required`, `invalid_withholding_type`,
     `tax_mismatch`, `tax_rate_required`, `duplicate_expense` (amb `data.expenseId`), `expense_archived`, `not_archived`,
     `not_to_confirm`, `not_needing_review`, `already_paid`, `not_paid`, `period_closed` (amb `data.closedUntil`),
-    `closed_until_future`, `managed_by_expense` (amb `data.expenseId`), `next_on_past`. Avisos (`warnings`, no errors):
+    `closed_until_future`, `managed_by_expense` (amb `data.expenseId`), `next_on_past`, `currency_in_use` (canviar la
+    moneda d'una societat amb despeses, factures o pressupostos). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
     `supplier_tax_id_exists`, `possible_duplicate`. Reutilitzats: `period_locked`, `currency_mismatch`,
     `invalid_project`, `invalid_tax_rate`, `invalid_bank_account`, `paid_on_future`.
 
@@ -250,7 +251,8 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
   - qui el deixarà de veure, amb el que se li netejarà;
   - qui el veurà de nou;
   - els participants i els vincles amb objectius que es trauran;
-  - el que ho impedeix (`blockers`: `timer_running`, `portal_open`, `others_time`).
+  - el que ho impedeix (`blockers`: `timer_running`, `portal_open`, `others_time` i, des de la v0.27.0,
+    `has_expenses`).
 
   Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
   `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes
