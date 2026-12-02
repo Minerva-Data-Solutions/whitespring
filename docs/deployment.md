@@ -34,11 +34,14 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `AI_PRICE_INPUT`, `AI_PRICE_OUTPUT`, `AI_PRICE_CURRENCY` | no | Price per million input / output tokens (decimal) and its currency (default `USD`), to estimate cost and apply money limits. Without them cost is unknown and limits count tokens. |
 | `CODEX_ENABLED` | no | `on` lets each person connect their own ChatGPT for the assistant (the image ships the Codex CLI, pinned). Needs `ENCRYPTION_KEY` (credentials are stored encrypted). Read OpenAI's terms first: app-server authentication is not permitted for commercial or hosted services. |
 | `MCP_OAUTH` | no | `on` enables the OAuth authorization server for MCP clients (Claude, Codex). Off by default: discovery answers 404 and only `ws_…` tokens work. See below. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | Key pair for push notifications to the team (`whitespring-vapid` prints one). Without both, push is off: nothing is queued or sent and Settings → Integrations says so. See *Optional push notifications*. |
+| `VAPID_SUBJECT` | no | Contact the push services see: `mailto:ops@example.com` or an `https://` address. Default `APP_URL`. |
+| `PWA_WORKER` | no | Where browsers register the service worker (the app's own «Sense connexió» page): `all` everywhere, `push` only on devices with push on (default), `off` nowhere (and no push). An unknown value counts as `push`. |
 
 Secrets live only in `.env` / Dokploy environment, never in the image, the browser bundle or logs.
 External telemetry is off (Nuxt and Better Auth). No outbound service is required; the only outbound requests are the
-ones you configure (CalDAV/Google calendars, OAuth client documents, webhook destinations), always HTTPS to public
-addresses, checked when connecting.
+ones you configure (CalDAV/Google calendars, OAuth client documents, webhook destinations, push services when VAPID
+keys are set), always HTTPS to public addresses, checked when connecting.
 
 ## First install
 
@@ -177,6 +180,72 @@ is the base64-decoded part of the secret after `whsec_`, encode it in base64 and
 
 **Key:** keep `ENCRYPTION_KEY` with your secrets. If it is lost or changed, existing destinations can no longer sign:
 rotate each secret (or recreate the destination). Nothing else is affected.
+
+## Optional push notifications
+
+The installed app can notify the team's people on their devices (Settings → Avisos, per device and per kind of
+notice). It is standard Web Push: no account with Apple, Google, Mozilla or Microsoft, no new dependency.
+
+1. Generate a key pair once: `docker compose exec app whitespring-vapid` (from a checkout: `bun run vapid`). It prints
+   `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…` and stores nothing.
+2. Put both in the environment (`.env` or Dokploy), optionally `VAPID_SUBJECT`, and redeploy. Settings → Integrations
+   shows push as on; a half-set or mismatched pair shows as invalid and sends nothing.
+3. Each person turns notifications on from the device they want them on (Settings → Avisos → «Activa les
+   notificacions en aquest dispositiu»). On an iPhone or iPad the app must be installed to the Home Screen first; the
+   screen says so and shows the steps.
+
+- **What leaves the server:** one HTTPS `POST` per notice and device to the browser maker's push service, only to
+  `fcm.googleapis.com`, `jmt17.google.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` and
+  `*.notify.windows.com`. Make sure outbound HTTPS to those hosts is allowed. The body is encrypted end to end; the
+  service sees which installation sends (`VAPID_SUBJECT`), to which device, when and how big.
+- **What a notice says:** the bell's headline (the resource's name, never its content) and the address to open.
+- **Keep the pair:** treat `VAPID_PRIVATE_KEY` as a secret and keep it with your other keys. Changing the pair
+  invalidates every subscription: each device subscribes again with the new key by itself the next time its person
+  opens the app there (no new permission question), and receives nothing until then.
+- **Sessions:** a device receives while the browser session that turned it on is alive. Signing out removes it (the
+  person turns notifications on again after signing in), and a session unused for 7 days expires: push stops until
+  the person opens the app and signs in again, and then comes back by itself.
+- **`WHITESPRING_SCHEDULER=off`** also stops the push queue.
+- **`PWA_WORKER`:** push needs the service worker, so `off` disables push too: the settings screen says so and offers
+  no way to turn it on (the server itself does not refuse a registration). The default `push` registers the worker
+  only on devices with notifications on; `all` registers it everywhere, which also gives every device the «Sense
+  connexió» page when the app is opened without network. Choose `all` after measuring the cost on a real phone
+  (procedure in [verification.md](verification.md)).
+
+## Optional compression at the reverse proxy
+
+Static files are already served compressed by the app (v0.23.2). Rendered pages and API responses are not: compress
+them at the proxy if you want smaller responses on slow networks. It is the operator's choice; the app works the same
+without it.
+
+- **Dokploy / Traefik:** add Traefik's `compress` middleware to the router of the `app` service. With labels on the
+  service (adapt the router name to the one Dokploy generated for your domain):
+
+  ```yaml
+  labels:
+    - traefik.http.middlewares.whitespring-compress.compress=true
+    - traefik.http.routers.<router-name>.middlewares=whitespring-compress
+  ```
+
+  Traefik then compresses responses over 1 kB by `Accept-Encoding` and leaves already-encoded ones (the static files)
+  alone.
+- **Caddy:** `encode zstd gzip` inside the site block of the `Caddyfile`.
+- **nginx:** `gzip on;` with `gzip_types application/json text/css application/javascript;` (HTML is on by default).
+
+## Upgrading to v0.25.0 (installable app and push)
+
+Nothing manual: `migrate` applies migration 0046 before `app` starts. It only adds: three nullable columns on
+`instance_settings` (short app name, app icon), a nullable `notification_preferences.push`, and the tables
+`push_subscriptions` and `push_outbox`. No existing data changes and no new dependency.
+
+- **Installable app:** works at once with the neutral Whitespring icon. An admin can upload the company's square icon
+  and a short name under Settings → General. The icon files live in the files volume (`FILES_DIR/app-icon/`), so they
+  are part of the files backup; after a restore without them the app falls back to the neutral icon.
+- **New optional variables:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (push; see *Optional push
+  notifications*) and `PWA_WORKER` (default `push`). Without any of them nothing changes: no service worker is
+  registered, no request leaves the server, and the app says «Sense connexió» with a strip when the network drops.
+- **HTTPS:** installing the app and push need the site served over HTTPS (any real deployment already is).
+- **Image:** a new `whitespring-vapid` command next to `whitespring-bootstrap`.
 
 ## Upgrading to v0.23.2
 
@@ -400,6 +469,10 @@ docker compose exec -T db pg_dump -Fc -U whitespring whitespring > whitespring-$
 **Encryption keys:** if real calendars or webhooks are on, keep `CALENDAR_ENCRYPTION_KEY` / `ENCRYPTION_KEY` with your
 secrets (not in the dump). A restore with the same keys keeps calendars connected and webhook secrets valid; with other
 keys people reconnect their calendars and admins rotate webhook secrets.
+
+**Push keys:** keep `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` with your secrets too. A restore with the same pair keeps
+push working for sessions that are still alive; with another pair each device subscribes again by itself the next
+time the app is opened on it.
 
 **Files:** Dokploy *Volume Backups* on `app_files` (named volume), or:
 

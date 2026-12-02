@@ -11,7 +11,7 @@ const { day, money } = useFormat()
 const toasts = useToasts()
 const tz = useTz()
 const base = `/api/v1/projects/${props.projectId}`
-const { data: prices, refresh } = await useFetch<Price[]>(`${base}/hourly-rates`, { default: () => [] })
+const { data: prices, refresh, error: pricesError } = await useFetch<Price[]>(`${base}/hourly-rates`, { default: () => [] })
 const totals = (m: Record<string, string>) => Object.entries(m).map(([c, v]) => `${v} ${c}`).join(' · ') || '—'
 
 // ---- contract type and rounding
@@ -46,7 +46,15 @@ function reset() {
   reason.value = ''
 }
 const saving = ref(false)
-function edit(p: Price) {
+// Unsaved: a contract or rounding not saved yet, or a price being typed (the page asks before discarding them).
+const priceDirty = computed(() => form.editing ? form.hourlyAmount !== form.editing.hourlyAmount || form.validFrom !== form.editing.validFrom || form.validTo !== (form.editing.validTo ?? '') : !!form.hourlyAmount || form.validFrom !== today || !!form.validTo)
+useUnsavedForm(() => billing.contractType !== props.contractType || billing.incrementMinutes !== props.incrementMinutes || priceDirty.value)
+const discard = useDiscard()
+const priceInput = useId()
+async function edit(p: Price) {
+  // The price already being edited: just go back to its form, never copy the saved values over what was typed.
+  if (form.editing?.id === p.id) { document.getElementById(priceInput)?.focus(); return }
+  if (!await discard(priceDirty.value)) return
   if (saving.value) return // a save is on its way for the price in the form: do not swap it for another one
   Object.assign(form, { editing: p, hourlyAmount: p.hourlyAmount, validFrom: p.validFrom, validTo: p.validTo ?? '' })
   impact.value = null
@@ -100,12 +108,14 @@ async function savePrice() {
           <label class="form-control mt-2"><span class="label">{{ t('budget.reason') }}</span><textarea v-model="billingReason" required maxlength="500" rows="2" class="textarea textarea-sm w-full text-base-content" /></label>
         </div>
       </form>
-      <p class="text-meta muted">{{ personal ? t('hourly.personal') : t('hourly.help') }}</p>
+      <!-- The explanation of the contract chosen in the form (fixed price, hours or hour bank), not of another one. -->
+      <p class="text-sm muted">{{ personal ? t('hourly.personal') : billing.contractType === 'hourly' ? t('hourly.help') : t(`projectView.contractHelp.${billing.contractType}`) }}</p>
 
       <!-- Hour banks have prices too: those of the hours over the bank. -->
       <template v-if="contractType !== 'fixed_price'">
         <h3 class="text-sm font-medium">{{ contractType === 'hour_bank' ? t('hourly.overPrices') : t('hourly.prices') }}</h3>
-        <p v-if="!prices.length" class="text-sm muted">{{ t('hourly.noPrice') }}</p>
+        <LoadError v-if="pricesError" compact @retry="refresh()" />
+        <p v-else-if="!prices.length" class="text-sm muted">{{ t('hourly.noPrice') }}</p>
         <ul>
           <li v-for="p in prices" :key="p.id" class="py-1 flex flex-wrap items-center gap-2 text-sm">
             <span class="num font-semibold">{{ t('finance.perHour', { amount: money(p.hourlyAmount, currency) }) }}</span>
@@ -116,7 +126,7 @@ async function savePrice() {
         <form class="flex flex-col gap-2 border-t border-base-300 pt-3" v-submit="savePrice">
           <p class="text-meta muted">{{ form.editing ? t('rates.correctHelp') : t('hourly.newHelp') }}</p>
           <div class="flex flex-wrap gap-2 items-end">
-            <label class="form-control"><span class="label">{{ t('hourly.price', { currency }) }}</span><input v-model="form.hourlyAmount" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28" @input="impact = null"></label>
+            <label class="form-control"><span class="label">{{ t('hourly.price', { currency }) }}</span><input :id="priceInput" v-model="form.hourlyAmount" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28" @input="impact = null"></label>
             <label class="form-control"><span class="label">{{ t('rates.from') }}</span><input v-model="form.validFrom" required type="date" class="input input-sm" @input="impact = null"></label>
             <label class="form-control"><span class="label">{{ t('rates.to') }} ({{ t('common.optional') }})</span><input v-model="form.validTo" type="date" class="input input-sm" @input="impact = null"></label>
           </div>

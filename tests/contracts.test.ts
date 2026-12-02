@@ -25,7 +25,7 @@ import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
@@ -33,14 +33,20 @@ import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule
 import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
-import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, updateSettings } from '../server/services/settings'
+import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, settingsView, updateSettings } from '../server/services/settings'
+import { removeAppIcon } from '../server/services/app-identity'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
-import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
+import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
-import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
+import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference, unreadNotifications } from '../server/services/notifications'
+import { createECDH, randomBytes, randomUUID } from 'node:crypto'
+import { session } from '../server/database/schema'
+import { setPushTransport } from '../server/services/push/send'
+import { listDevices, registerDevice, testDevice } from '../server/services/push/subscriptions'
+import { generateVapidKeys, publicPushConfig } from '../server/services/push/vapid'
 import { completePasswordReset, createResetLink, peekPasswordReset } from '../server/services/password-reset'
 import { approveProposal, createProposal, editProposal, getProposal, listProposals, rejectProposal } from '../server/services/proposals'
 import { attention } from '../server/services/attention'
@@ -133,8 +139,10 @@ beforeAll(async () => {
   const ent = r('createLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SL', currency: 'EUR', active: true })) as { id: string }
   r('updateLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true }, ent.id))
   r('listLegalEntities', await listLegalEntities(admin))
-  r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
-  r('getSettings', await getSettings())
+  r('updateSettings', settingsView(await updateSettings(admin, { brandName: 'Studio', appShortName: 'Studio' })))
+  r('getSettings', settingsView(await getSettings()))
+  // Same shape as setting one (tests/app-identity.test.ts uploads real PNG files).
+  r('setAppIcon', r('removeAppIcon', await removeAppIcon(admin)))
   r('me', await getMe(admin))
   r('updateMyPreferences', await updateMyPreferences(admin, { workdayStart: '08:00' }))
   r('publicSettings', await getPublicSettings())
@@ -251,6 +259,10 @@ beforeAll(async () => {
     r('reopenMonthClose', await reopenClose(admin, mc.id, { version: mc.version, reason: 'Prova' }))
   }
   r('listEntries', await listEntries(admin, {}))
+  r('listEntries', await listEntries(admin, { unvalued: true }))
+  r('listProjectEntries', await listProjectEntries(admin, project.id))
+  r('listProjectEntries', await listProjectEntries(admin, project.id, { unvalued: true }))
+  r('listProjectEntries', await listProjectEntries(admin, project.id, { unpriced: true }))
   r('dailyTotals', await dailyTotals(admin, { fromDate: '2026-11-01', toDate: '2026-11-08' }))
   r('startTimer', await startTimer(admin, task.id))
   r('getTimer', await getTimer(admin))
@@ -361,6 +373,7 @@ beforeAll(async () => {
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
   r('portalNotifications', await portalNotifications(clientUser, {}))
+  r('portalUnreadNotifications', await portalUnreadNotifications(clientUser))
   r('portalMarkNotificationsRead', await portalMarkRead(clientUser, { all: true }))
   r('portalNotificationPreferences', await portalNotificationPreferences(clientUser))
   r('portalSetNotificationPreference', await portalSetNotificationPreference(clientUser, 'request_reply', { email: false }))
@@ -385,9 +398,29 @@ beforeAll(async () => {
   r('copyBlock', await copyBlock(admin, block.id, [1, 7]))
   r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
   r('listNotifications', await listNotifications(admin, {}))
+  r('unreadNotifications', await unreadNotifications(admin))
   r('markNotificationsRead', await markRead(admin, { all: true }))
+  r('pushConfig', publicPushConfig())
   r('getNotificationPreferences', await getNotificationPreferences(admin))
   r('setNotificationPreference', await setNotificationPreference(admin, 'due_soon', { email: false }))
+  // Push devices (installable-app 06): a browser session registers one; the push service is a stub here.
+  {
+    const vapid = generateVapidKeys()
+    Object.assign(process.env, { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey })
+    setPushTransport(async () => ({ status: 201, retryAfter: null }))
+    const sessionId = randomUUID()
+    await getDb().insert(session).values({ id: sessionId, token: randomUUID(), userId: admin.userId, expiresAt: new Date(Date.now() + 3600_000) })
+    const browser = createECDH('prime256v1')
+    browser.generateKeys()
+    const device = r('createPushSubscription', await registerDevice({ ...admin, sessionId }, {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/contract-test', keys: { p256dh: browser.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    }, 'Mozilla/5.0 (Macintosh) Chrome/142.0 Safari/537.36')) as { id: string }
+    r('listPushSubscriptions', await listDevices({ ...admin, sessionId }))
+    r('testPushSubscription', await testDevice(admin, device.id))
+    setPushTransport(null)
+    delete process.env.VAPID_PUBLIC_KEY
+    delete process.env.VAPID_PRIVATE_KEY
+  }
 
   // Proposals (agents-actius 01): an agent proposes, the admin edits, approves or rejects.
   const bot = { ...(await loadActor(agent.agent.id)), scope: 'write' as const }

@@ -43,6 +43,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Optional push notifications (a pair from `whitespring-vapid`). Empty = off, nothing is sent to a push service.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # Optional antivirus (profile `antivirus`): set CLAMD_HOST=clamav to scan every upload. Empty = not scanned.
       CLAMD_HOST: ${CLAMD_HOST:-}
       CLAMD_PORT: ${CLAMD_PORT:-3310}
@@ -57,6 +61,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MCP_OAUTH: ${MCP_OAUTH:-}
+      # Optional: where browsers register the service worker (all | push | off; default push).
+      PWA_WORKER: ${PWA_WORKER:-}
       # Optional assistant chat (v0.21.0): an OpenAI-compatible provider, and/or each person's own ChatGPT via Codex.
       AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-}

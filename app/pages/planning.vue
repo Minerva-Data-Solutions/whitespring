@@ -65,6 +65,18 @@ const stepDay = (n: number) => showDay(addDays(days.value[focusDay.value]!, n))
 const goToday = () => showDay(todayInTz(tz.value))
 // A shared link to a day opens that day.
 if (typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)) showDay(route.query.date)
+// Today's «review the planning» on an overlap (ui-review v0.24.0): `?blocks=a,b` marks both blocks in words and with an
+// outline, and the first one takes the focus, in view.
+const marked = computed(() => new Set(typeof route.query.blocks === 'string' ? route.query.blocks.split(',').filter(Boolean) : []))
+onMounted(() => {
+  const first = [...marked.value][0]
+  if (!first) return
+  void nextTick(() => {
+    const el = document.querySelector<HTMLElement>(`[data-block="${first}"]`)
+    el?.scrollIntoView({ block: 'center' })
+    el?.focus({ preventScroll: true })
+  })
+})
 watch(focusDay, () => { if (calView.value === 'day') void router.replace({ query: { ...route.query, view: 'day', date: days.value[focusDay.value] } }) })
 
 // Where the day starts (planning-calendar 03): the hours before it are dimmed, and the grid opens there. Another
@@ -544,7 +556,7 @@ async function remove() {
                 <button
                   v-for="b in placed" :key="b.key" :data-block="b.main ? b.id : undefined" :data-block-rest="b.main ? undefined : b.id" type="button" :aria-keyshortcuts="b.main ? 'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown d Delete Enter' : undefined"
                   class="plan-block absolute flex flex-col items-stretch justify-start rounded-lg text-left text-xs leading-snug px-2 overflow-hidden touch-pan-y select-none"
-                  :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', blockLayout(pos(b).height) > 1 ? 'py-1' : 'py-0.5', { 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay, 'md:hidden': !shown(b.day) }]"
+                  :class="[toneOf(b.projectId), b.main ? 'cursor-grab' : 'cursor-pointer', blockLayout(pos(b).height) > 1 ? 'py-1' : 'py-0.5', { 'opacity-70 raised': drag?.id === b.id, 'max-md:hidden': b.day !== focusDay, 'md:hidden': !shown(b.day), 'outline outline-[3px] outline-offset-1 outline-error': marked.has(b.id) }]"
                   :style="{ top: `${pos(b).top}px`, height: `${pos(b).height - 2}px`, left: `calc((${pos(b).day} - var(--plan-first)) * 100% / var(--plan-cols) + 3px)`, width: 'calc(100% / var(--plan-cols) - 18px)' }"
                   @pointerdown="b.main && onDown($event, b, 'move')" @pointerup="b.main ? onUp(b) : openEdit(b)" @pointercancel="cancelHold(); drag = null" @contextmenu.prevent @click="$event.detail === 0 && openEdit(b)" @keydown="b.main && onBlockKey($event, b)"
                 >
@@ -554,6 +566,7 @@ async function remove() {
                     <div class="num whitespace-nowrap truncate" :class="{ 'shrink-0': blockLayout(pos(b).height) === 1 }">{{ hhmm(b.from) }}–{{ hhmm(b.to) }}<template v-if="blockLayout(pos(b).height) > 1"> · {{ durationLabel(Math.round((new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime()) / 60000)) }}</template><template v-if="!b.main"> · {{ t('planning.continues') }}</template></div>
                   </div>
                   <div v-if="blockLayout(pos(b).height) === 3" class="truncate opacity-80">{{ b.projectName }}</div>
+                  <span v-if="marked.has(b.id)" class="sr-only">{{ t('planning.markedOverlap') }}</span>
                   <span v-if="b.overlap" class="plan-overlap" :title="t('planning.overlapBadge')"><span aria-hidden="true">!</span><span class="sr-only">{{ t('planning.overlapBadge') }}</span></span>
                   <span v-if="b.main" class="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize" aria-hidden="true" @pointerdown.stop="onDown($event, b, 'resize')" @pointerup.stop="onUp(b)" />
                 </button>

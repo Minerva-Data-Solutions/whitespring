@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 </script>
 
 <template>

@@ -6,11 +6,19 @@ interface Notice { id: string, kind: string, title: string, path: string, readAt
 const props = withDefaults(defineProps<{ base?: string }>(), { base: '/api/v1/me' })
 const { t } = useI18n()
 const open = ref(false)
-const { data: list, refresh } = await useFetch<Notice[]>(`${props.base}/notifications`, { query: { limit: 30 }, default: () => [] })
-const unread = computed(() => list.value.filter(n => !n.readAt).length)
+const { data: list, refresh: relist } = await useFetch<Notice[]>(`${props.base}/notifications`, { query: { limit: 30 }, default: () => [] })
+// The number is the server's total, not what is unread in this page of 30: it is the same count a push puts on the
+// app icon. Kept when a refresh fails, so a lost connection does not clear the badge.
+const { data: counted, refresh: recount } = await useFetch<{ unread: number }>(`${props.base}/notifications/unread-count`)
+const unread = ref(counted.value?.unread ?? 0)
+watch(counted, (c) => { if (c) unread.value = c.unread })
+const refresh = () => Promise.all([relist(), recount()])
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => refresh(), 60_000) })
 onBeforeUnmount(() => clearInterval(timer))
+// The installed app's icon carries the same number (installable-app OR-3); signing out takes it away.
+watch(unread, n => setAppBadge(n), { immediate: import.meta.client })
+onBeforeUnmount(() => setAppBadge(0))
 
 async function go(n: Notice) {
   open.value = false

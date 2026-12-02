@@ -1,4 +1,4 @@
 import { routes } from '../../../contracts/routes'
-import { getSettings } from '../../../services/settings'
+import { getSettings, settingsView } from '../../../services/settings'
 
-export default defineApi(routes.getSettings, () => getSettings())
+export default defineApi(routes.getSettings, async () => settingsView(await getSettings()))

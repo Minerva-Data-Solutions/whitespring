@@ -92,27 +92,28 @@ test('editing a block: a failed save keeps the dialog; the block is unchanged', 
 test('the project form keeps what was typed when saving fails, and saves on retry', async ({ page }) => {
   await page.goto(`/projects/${state.projectId}`)
   await ready(page)
-  await page.getByRole('tab', { name: 'Edita', exact: true }).click()
+  await page.getByRole('tab', { name: 'Configuració', exact: true }).click()
   // The description is the block editor (block-editor OR-3): a contenteditable textbox.
   const description = page.locator('form', { has: page.getByLabel('Inici previst') }).getByRole('textbox', { name: 'Descripció' })
   await description.fill('Text escrit abans de la fallada')
   const restore = await failing(page, `**/api/v1/projects/${state.projectId}`, 'PATCH')
-  await page.getByRole('button', { name: 'Desa', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Desa les dades generals', exact: true }).click()
   await expect(page.getByRole('status').getByText(/No s'ha pogut completar/)).toBeVisible()
   await expect(description).toHaveText('Text escrit abans de la fallada')
+  await expect(page.getByRole('tab', { name: /^Configuració/ })).toContainText('hi ha canvis sense desar') // the tab says so too
   // Another card reloads the project meanwhile (here: a new milestone): the unsaved text is still there.
   await page.getByRole('tab', { name: 'Fites', exact: true }).click()
-  await page.getByLabel('Nova fita').fill('Fita de resiliència')
+  await page.getByLabel('Nom de la fita').fill('Fita de resiliència')
   await page.getByRole('button', { name: 'Afegeix', exact: true }).click()
   await expect(page.getByText('Fita de resiliència')).toBeVisible()
-  await page.getByRole('tab', { name: 'Edita', exact: true }).click()
+  await page.getByRole('tab', { name: /^Configuració/ }).click()
   await expect(description).toHaveText('Text escrit abans de la fallada')
   await restore()
-  await page.getByRole('button', { name: 'Desa', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Desa les dades generals', exact: true }).click()
   await expect(page.getByRole('status').getByText('Desat')).toBeVisible()
   await page.reload()
   await ready(page)
-  await page.getByRole('tab', { name: 'Edita', exact: true }).click()
+  await page.getByRole('tab', { name: 'Configuració', exact: true }).click()
   await expect(description).toHaveText('Text escrit abans de la fallada')
 })
 
@@ -192,9 +193,10 @@ test('quick add: two submits while the first is on its way create one task, and 
   await title.press('Enter')
   await title.press('Enter') // impatient second Enter
   await title.fill('La següent, escrita mentre desa')
-  await expect(page.getByRole('cell', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
+  const list = page.getByRole('list', { name: 'Tasques', exact: true })
+  await expect(list.getByRole('link', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('cell', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
+  await expect(list.getByRole('link', { name: 'Tasca d\'un sol cop', exact: true })).toHaveCount(1)
   await expect(title).toHaveValue('La següent, escrita mentre desa')
 })
 
@@ -237,9 +239,10 @@ test('a block that crosses midnight is drawn on both days', async ({ page }) => 
 })
 
 test('an amount typed with a comma, as amounts are shown, is accepted', async ({ page }) => {
-  await page.goto(`/projects/${state.projectId}?tab=details`)
+  await page.goto(`/projects/${state.projectId}?tab=budget`)
   await ready(page)
-  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true') // ?tab= opens the tab
+  await expect(page.getByRole('tab', { name: 'Seguiment', exact: true })).toHaveAttribute('aria-selected', 'true') // ?tab= opens the section…
+  await expect(page.getByRole('tab', { name: 'Pressupost i contracte', exact: true })).toHaveAttribute('aria-selected', 'true') // …and the view
   const costs = page.locator('section', { has: page.getByRole('heading', { name: 'Costos directes' }) })
   await costs.getByLabel('Descripció').fill('Llicència de tipografia')
   await costs.getByLabel(/^Import/).fill('12,50')
@@ -261,7 +264,7 @@ test('a search that fails says so and shows no leftover results', async ({ page 
 })
 
 test('any form is sent once: a double click on «Afegeix» adds one direct cost', async ({ page }) => {
-  await page.goto(`/projects/${state.projectId}?tab=details`)
+  await page.goto(`/projects/${state.projectId}?tab=budget`)
   await ready(page)
   const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
   await page.route('**/api/v1/projects/*/direct-costs', slow)

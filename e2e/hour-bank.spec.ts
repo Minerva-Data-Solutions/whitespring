@@ -1,6 +1,7 @@
-// hour-bank OR-4/OR-6: an hour bank from the project page — terms on «Edita», the balance on «Hores» — and the same
+// hour-bank OR-4/OR-6: an hour bank from the project page — terms on «Seguiment → Pressupost i contracte», the balance on «Hores» — and the same
 // with the keyboard only. Desktop and 375 px, each with its own project (the same admin runs both).
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { keyboardToSection, openSection } from './project-sections'
 
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
 
@@ -20,13 +21,13 @@ async function bankProject(api: APIRequestContext, name: string, hour: number) {
   return p.id
 }
 
-test('terms on «Edita», the balance on «Hores»', async ({ page }) => {
+test('terms on «Pressupost i contracte», the balance on «Hores»', async ({ page }) => {
   const run = test.info().project.name
   const id = await bankProject(page.request, `Bossa ${run}`, run.endsWith('-mobile') ? 3 : 1)
   await page.goto(`/projects/${id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  await page.getByRole('tab', { name: 'Edita', exact: true }).click()
+  await openSection(page, 'budget', 'Seguiment', 'Pressupost i contracte')
   const terms = page.locator('section', { has: page.getByRole('heading', { name: 'Condicions de la bossa' }) })
   await expect(terms).toContainText('Encara no hi ha condicions')
   await terms.getByLabel('Hores al mes').fill('10')
@@ -36,7 +37,7 @@ test('terms on «Edita», the balance on «Hores»', async ({ page }) => {
   await expect(terms).toContainText('10 h 00 min al mes')
   await expect(terms).toContainText('Contracte de manteniment')
 
-  await page.getByRole('tab', { name: 'Hores', exact: true }).click()
+  await openSection(page, 'summary', 'Seguiment', 'Hores')
   const card = page.locator('section', { has: page.getByRole('heading', { name: 'Bossa d\'hores' }) })
   await expect(card).toContainText(/Queden (8|10) h 00 min aquest mes\./)
   await expect(card).toContainText('Quota')
@@ -58,9 +59,7 @@ test('keyboard only: fill the terms and save them', async ({ page }) => {
   await page.goto(`/projects/${id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  for (let i = 0; i < 80 && !(await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab')); i++) await page.keyboard.press('Tab')
-  await page.keyboard.press('End')
-  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await keyboardToSection(page, 'budget', 'Seguiment', 'Pressupost i contracte')
   for (let i = 0; i < 150 && (await label()) !== 'Hores al mes'; i++) await page.keyboard.press('Tab')
   await focusShown()
   await page.keyboard.type('12')

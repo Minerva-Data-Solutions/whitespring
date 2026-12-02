@@ -2,6 +2,93 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.25.0 — app instal·lable (publicada 2026-12-02)
+
+Spec: [installable-app](../product/specs/installable-app.md). Cap prova d'aquesta secció s'ha fet en un dispositiu
+real: el que demana un iPhone o un Mac és a la taula de pendents de més avall.
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 manifest i instal·lació | `tests/app-identity.test.ts` (un sol manifest per a tothom: marca, tons de superfície, «Avui» i quatre dreceres; icones per defecte de la mida dita; la pàgina d'entrada rep les mateixes icones abans d'iniciar sessió); `e2e/installable.spec.ts` (enllaços al `<head>`, «Instal·la l'app» amb botó o passos per a l'iPhone i el Safari del Mac, també al portal) a escriptori i 375 px | en verd (10 proves; e2e 8/8 a cada mida). Que l'entrada s'amagui a l'app instal·lada només es comprova per la regla CSS: Chromium no emula `display-mode` |
+| OR-2 icona i nom curt | `tests/app-identity.test.ts` (només l'administració; es rebutja el que no és un PNG de la mida dita o pesa massa, sense desar res; adreça nova en canviar i l'antiga porta a la nova; noms que no són d'icona, 404; treure-la torna a la marca de Whitespring; nom curt), `tests/contracts.test.ts`, `tests/api-access.test.ts` (rutes només de sessió); e2e a `installable.spec.ts` (desar o treure la icona no toca el que s'està escrivint al formulari General del costat) | en verd |
+| OR-3 sense connexió, versió nova i insígnia | `tests/connectivity.test.ts` (l'esdeveniment `offline` compta de seguida; una petició fallida només si el servidor tampoc respon; `online` es comprova, no es creu; moltes fallades pregunten un sol cop); `e2e/connection.spec.ts` (la franja surt i el text escrit es conserva; en tornar, marxa i les llistes es recarreguen; amb un diàleg obert no es recarrega; versió nova amb avís si hi ha canvis sense desar; insígnia amb el total d'avisos sense llegir que dona el servidor, encara que la llista en mostri menys; el mateix per a un client); `tests/notifications.test.ts` (el recompte és el total: els avisos sense llegir més antics que la pàgina de la llista també compten) | en verd (6/6 a escriptori i a 375 px, tornades a passar després de la revisió de neteja) |
+| OR-4 service worker i pàgina «Sense connexió» | `tests/pwa-worker.test.ts` (modes `all`, `push` i `off`; valor desconegut = `push`; mai en desenvolupament; `settings/public` diu el mode; la pàgina `/offline` no demana cap altre fitxer i només porta el nom de marca); `e2e/offline.spec.ts` amb el build de producció i un segon servidor amb `PWA_WORKER=all` (el worker es registra després de la càrrega i la seva memòria cau només conté `/offline`; una càrrega sense xarxa mostra «Sense connexió» i es recupera sola; teclat i clar/fosc; amb el valor per defecte no es registra res) | en verd (4/4 a escriptori i a 375 px) |
+| OR-4 mesura dels 100 ms | Mòbil real, amb worker i sense | **pendent** (vegeu «Mesura del service worker»). Indicatiu i no vàlid per decidir: Chromium d'escriptori en una màquina carregada, uns 12 ms de mediana de l'arrencada del worker a la petició (n = 25) |
+| OR-5 push al servidor | `tests/push-crypto.test.ts` (el xifrat reprodueix byte a byte el missatge de l'RFC 8291 §5; sal i claus noves a cada missatge; el token ES256 de l'RFC 8292 es verifica amb la clau pública; cada parell generat és usable), `tests/push.test.ts` (només els cinc serveis coneguts per HTTPS; sense claus no s'encua ni surt res; una petició xifrada per dispositiu amb el titular de la campaneta; `404`/`410` esborra el dispositiu; reintents amb espera i cinc intents com a màxim; res un cop llegit, caducat o amb el tipus desactivat després d'encuar-lo, tampoc en un reintent; un amfitrió de la llista que resol a una adreça privada es rebutja; l'`endpoint`, les claus, el token i el text no arriben mai a un log ni a un error desat) | en verd (9 i 18 proves). L'RFC 8291 diu `Content-Length: 145` però el seu cos fa 144 octets: la prova afirma 144 |
+| OR-6 dispositius i preferències | `tests/push-subscriptions.test.ts` (registrar, etiqueta del navegador, idempotència, un dispositiu per sessió; el refresc en obrir l'app actualitza un dispositiu conegut i el segueix a la sessió nova, no torna a registrar un dispositiu tret, ni reviu el d'una sessió caducada encara que la fila hi sigui, ni pren el d'una altra persona; refusos sense claus, amb un `endpoint` de fora, claus trencades i l'onzè dispositiu, també quan tres navegadors s'activen alhora; només una persona amb sessió, mai un token, un assistent, un agent ni un client; cadascú veu, prova i treu només els seus; ordinador compartit; tancar la sessió o desactivar el compte els treu; l'exportació no en porta res; push activat d'entrada només per als nou tipus; correu i push independents; els clients no en tenen), `tests/assistant.test.ts` (treure un dispositiu és destructiva), `tests/assistant-coverage.test.ts`, `tests/api-access.test.ts`, `tests/contracts.test.ts` | en verd (22 proves) |
+| OR-7 push a la interfície | `tests/push-ui.test.ts` (què diu la targeta segons la instal·lació, el navegador i el permís; conversió de la clau pública); `e2e/push.spec.ts` contra un tercer servidor amb claus VAPID fetes per a l'execució i el push simulat al navegador (activar demana permís en el clic, registra el worker i el dispositiu; «Els meus dispositius», «Envia una prova» amb la resposta del servei, treure amb confirmació; interruptor «Push» per tipus; estats sense claus, blocat i iPhone en una pestanya; desactivar treu la subscripció, el dispositiu i el worker; un dispositiu tret al servidor no es torna a registrar en recarregar i l'app ho diu un cop; tancar la sessió; un push lliurat pel protocol de DevTools mostra la notificació amb el titular i demana la insígnia; tocar-la porta la finestra oberta a la pàgina; un usuari de client no té push enlloc) a escriptori i 375 px | en verd (11 proves a cada mida). No s'ha lliurat cap push real. Sense provar: `pushsubscriptionchange` (demana una subscripció de debò), obrir una finestra nova en tocar la notificació (el navegador només ho permet amb un toc real) i la insígnia que mostra el sistema (es comprova el que el worker demana) |
+| OR-8 accessibilitat | `e2e/a11y.spec.ts`: 12 vistes noves (diàleg «Instal·la l'app» en aquest navegador, a l'iPhone i al portal; vista prèvia i refús de la icona; franja «Sense connexió» a l'equip i al portal; franja de versió nova; `/offline`; push desactivat, blocat i iPhone en una pestanya) × escriptori/375 px × clar/fosc; recorreguts només amb teclat a `e2e/installable.spec.ts` (instal·lar i icona de l'app) i `e2e/push.spec.ts` (pantalla d'avisos, amb l'auditoria de l'estat «activades» en clar i fosc) | 60/60 a les 15 vistes noves o tocades, 0 violacions; teclat en verd. La matriu d'accessibilitat sencera, dins la suite e2e final (2026-12-02): en verd, 0 violacions |
+| OR-9 docs | `product-spec.md`, `integrations.md`, `permissions.md`, `data-model.md` (migració 0046), `decisions.md`, `deployment.md` («Upgrading to v0.25.0», push, compressió al proxy), `roadmap.md`, `README.md`, `AGENTS.md` | — |
+| Revisió de neteja | `release-refactor-review`: un sol lloc per al to de la superfície i el pes màxim de la icona (`shared/utils/installed-app.ts`, abans en quatre fitxers), un sol lliurament de push per a la cua i per a «Envia una prova» (`deliverPush`), un sol descodificador estricte de base64url, una sola càrrega de la configuració del push a la interfície i un sol ajudant per als tres servidors de les proves e2e | sense canvi de comportament: tipus nets, 205 proves de les àrees tocades i els projectes e2e `installable`, `connection`, `offline` i `push` (escriptori i 375 px, 58/58) en verd |
+| Rondes del jutge (3) | Codex `gpt-6-astra`, només lectura, sobre el PR: **1** (2) un dispositiu tret de la llista no torna quan el seu navegador obre l'app (`refresh: true` només actualitza el que el servidor coneix); la campaneta i la insígnia fan servir el total del servidor (`unread-count`). **2** (4) desar o treure la icona no esborra el que s'escriu al formulari General; un refresc no mou un dispositiu d'una sessió acabada; un push encuat no s'envia si la persona n'ha apagat el tipus; el límit de 10 dispositius aguanta peticions simultànies. **3** (1) «Recarrega» pregunta sempre abans de recarregar (decisió del propietari) | set troballes corregides amb proves (`tests/push-subscriptions.test.ts`, `tests/push.test.ts`, `tests/notifications.test.ts`, `e2e/push.spec.ts`, `e2e/installable.spec.ts`, `e2e/connection.spec.ts`) |
+| Tipus | `bun run typecheck` | Net (2026-12-02, estat final de la branca) |
+| Proves de comportament | `bun run test` | 2026-12-02, estat final: **674 correctes, 1 fallada** aliena a la versió: `calendar-busy` fa servir dates fixes del 12 de novembre i la sincronització només llegeix 14 dies enrere, de manera que falla des del 26 de novembre. Dues proves més depenen de l'hora i tampoc són d'aquesta versió: `notifications › due digest` falla entre les 00:00 i la 01:00 (compara una data UTC amb el dia local) i `automations-limits` pot superar el seu límit de 20 s amb la màquina molt carregada. **Corregit el mateix dia:** aquestes proves ja no depenen de la data ni de l'hora (`calendar-busy` fa servir la setmana en curs; el resum de venciments, un rellotge fix a les 23:30 UTC, on el dia UTC i el local difereixen; la vista d'accessibilitat `worked-preview` posa les dues files en dies passats; `automations-limits` té 60 s de marge) i la suite sencera dona **675 de 675** |
+| Suite e2e sencera | `bun run build && bun run test:e2e` | 2026-12-02, estat final: **812 correctes, 5 omeses a propòsit, 1 fallada** corregida tot seguit: la prova de teclat d'«Instal·la l'app» travessava tota la pàgina «Avui» amb Tab i, amb les dades que deixa la suite, no arribava al menú en 150 pulsacions; ara hi va enrere amb Maj+Tab i passa (escriptori i 375 px) sobre el mateix estat |
+
+Criteris tocats: **A02** (nom, nom curt i icona de l'app configurables sense codi), **A17** (sense claus VAPID no surt
+cap petició i Integracions ho diu) i **A19** (franges amb `role="status"`, text i icona; instal·lació, icona i avisos
+amb teclat; 375 px). A19: 0 violacions a les vistes noves (OR-8); confirmat amb la matriu sencera d'`e2e/a11y.spec.ts` dins la suite e2e (2026-12-02). El manifest, les icones i la pàgina «Sense
+connexió» són públics i no porten res de cap persona (`tests/app-identity.test.ts`, `tests/pwa-worker.test.ts`).
+
+### Proves en dispositius reals (pendents del propietari)
+
+Calen la versió desplegada per HTTPS i, per al push, les claus VAPID a la instal·lació.
+
+Les proves e2e del push (`push` i `push-mobile`) fan servir el Chromium sencer en mode *headless* nou
+(`channel: 'chromium'`), que `bunx playwright install chromium` instal·la al costat del *headless shell*: aquest
+últim sempre diu que les notificacions estan denegades.
+
+| Prova | On | Resultat |
+|---|---|---|
+| El panell *Application* de Chrome no troba errors al manifest | Chrome, Mac | |
+| «Instal·la» crea l'app: s'obre a «Avui» en finestra pròpia, amb la icona i les quatre dreceres | Chrome, Mac | |
+| «Fitxer» → «Afegeix al Dock»: l'app s'obre en finestra pròpia amb la icona i el nom | Safari, Mac | |
+| «Comparteix» → «Afegeix a la pantalla d'inici»: icona i nom curt correctes | Safari, iPhone | |
+| L'app instal·lada demana iniciar sessió un cop i després la conserva | iPhone | |
+| «Instal·la l'app» no es mostra dins l'app instal·lada | iPhone i Mac | |
+| Una icona pujada per l'administració surt en una instal·lació nova | iPhone i Mac | |
+| Amb l'app oberta i sense xarxa surt la franja; en tornar, marxa i les dades es rellegeixen | iPhone i Mac | |
+| Obrir l'app instal·lada sense xarxa mostra «Sense connexió» i es recupera sola (cal el worker: `PWA_WORKER=all` o el push activat) | iPhone i Mac | |
+| La insígnia de la icona porta els avisos sense llegir i es treu en llegir-los | iPhone i Mac | |
+| Push 1 · En una pestanya de Safari, Configuració → Avisos diu «Primer cal instal·lar l'app» i el botó n'ensenya els passos | iPhone | |
+| Push 2 · Des de l'app instal·lada, «Activa les notificacions en aquest dispositiu» → permís d'iOS → la targeta diu «Activades» i el dispositiu surt com a «Aquest dispositiu» | iPhone (app instal·lada) | |
+| Push 3 · «Envia una prova» → arriba la notificació i la targeta diu què ha respost el servei | iPhone (app instal·lada) | |
+| Push 4 · Algú t'assigna una tasca amb l'app tancada → la notificació porta el titular amb el nom de la tasca; tocar-la obre l'app en aquella tasca | iPhone (app instal·lada) | |
+| Push 5 · La insígnia de la icona porta els avisos sense llegir i es treu en llegir-los tots (dirà quina posició d'`app_badge` compta a iOS) | iPhone (app instal·lada) | |
+| Push 6 · Apagar el push de «Tasca assignada» → una assignació nova només arriba a la campaneta | iPhone (app instal·lada) | |
+| Push 7 · Deixar l'app sense obrir fins que caduqui la sessió, o tancar la sessió → el push s'atura; en tornar a entrar, l'app diu un cop que les notificacions d'aquest dispositiu s'han aturat i «Activa…» les recupera amb un clic, sense tornar a demanar permís | iPhone (app instal·lada) | |
+| Push 8 · Denegar el permís un cop → la targeta explica com tornar-lo a donar | iPhone (app instal·lada) | |
+| Push 9 · Chrome en una pestanya: activar, «Envia una prova» i rebre amb l'app en segon pla; tocar la notificació enfoca la pestanya oberta i va a la pàgina sense recarregar, i sense cap finestra n'obre una | Chrome, Mac | |
+| Push 10 · Safari → «Afegeix al Dock»: activar des de l'app del Dock, rebre amb l'app tancada, tocar obre la pàgina i la insígnia del Dock porta el número | Safari, Mac | |
+| Push 11 · Desactivar el push al Mac → el dispositiu surt de la llista i, al panell *Application* de Chrome, el service worker ja no hi és (`PWA_WORKER=push`) | Chrome, Mac | |
+| Push 12 · Treure l'iPhone des de la llista del Mac → l'iPhone deixa de rebre de seguida i, en obrir-hi l'app, no torna a la llista: diu un cop que s'han aturat i la targeta les mostra desactivades | Mac i iPhone | |
+| OAuth de Google Calendar des de l'app instal·lada torna a l'app | iPhone i Mac | |
+
+### Mesura del service worker (pendent)
+
+Decideix si `PWA_WORKER` passa de `push` a `all` ([decisió 05](../product/plans/installable-app/decisions/05-que-funciona-sense-connexio.md)).
+
+1. En un iPhone real, amb la versió desplegada, obrir l'app instal·lada en fred (tancada del tot) deu cops amb
+   `PWA_WORKER=off` i anotar el temps fins que «Avui» és visible (Safari → Inspector web del Mac, cronologia; o
+   `performance.getEntriesByType('navigation')[0]`, de `startTime` a `domContentLoadedEventEnd`).
+2. Repetir-ho amb `PWA_WORKER=all`, deixant que el worker s'instal·li en una primera obertura que no compta.
+3. Comparar les medianes. Si amb worker és **menys de 100 ms** més lent, `PWA_WORKER=all`; si no, es queda en `push`.
+
+Resultat: **pendent**. Valor vigent: `push`.
+
+## v0.24.0 — assistent en modal i revisió de Projectes i Avui (publicada 2026-12-02)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Barra ràpida ⌘J i modal gran | Navegador (dev, Codex real amb un compte de ChatGPT de prova): ⌘J → pregunta → resposta amb `listProjects`; «Obre la conversa» la continua al modal gran amb la llista de converses; `e2e/assistant.spec.ts` (barra ràpida només amb teclat, «Obre la conversa», Esc, ⌘J torna a obrir una conversa nova amb «Continua «…»») i `e2e/a11y.spec.ts` (`assistant-panel`, `assistant-quick`) | en verd |
+| Resum d'Avui al servidor | `tests/today-summary.test.ts`: horitzons, minuts en blocs i ocupats, solapaments (també un bloc dins d'un altre); totals comptats a la BD amb 55 tasques endarrerides (cada horitzó en llista 20 i la d'avui no queda fora), bloquejades i sol·licituds noves; ningú de fora de l'àrea en veu res | en verd |
+| Avui reordenat, llista ràpida amb «Accions», propers passos amb «Completa…» | `e2e/a11y.spec.ts` (`today`, `quick-*`, `client-step-done`), `e2e/keyboard-goals.spec.ts`, `e2e/keyboard-pipeline.spec.ts` (el formulari de completar pren el focus) | en verd |
+| Proves de comportament | `bun run test` (2026-12-01) | 589 correctes, 3 omeses; només falla `calendar-busy` (dates fixes de novembre, anterior a aquesta versió) |
+| Suite e2e sencera | `bun run build && bun run test:e2e` (2026-12-01) | 683 correctes, 5 omeses, 8 fallades (noms accessibles dels xips d'Avui al mòbil i un xoc de nom amb «Més» de la barra inferior), corregides i tornades a passar: `a11y › quick-more` (7/7) i `navigation-mobile` (16/16) |
+| Revisió del nasty judge | Rondes 1–3 a [ui-review-projects-today](../product/plans/ui-review-projects-today/assets/): Projectes UI 6,5 → 8 → 8,7 → 9 i UX 5,5 → 7,7 → 8,2 → 8,3; Avui UI 6 → 7,8 → 8,3 → 8,8 i UX 5 → 7,2 → 7,8 → 8,4 (ronda 4) | UI de Projectes al 9; la resta, amb la llista del que falta a les revisions 07 i 08 |
+
+Pendent: mesurar el contrast amb el color de marca efectiu de producció i el focus amb tacte sota les barres fixes; destacar a Planificació els blocs del solapament que obre Avui (ara obre el dia).
+
 ## v0.23.2 — fitxers estàtics comprimits (publicada 2026-12-01)
 
 | Canvi | Prova | Resultat |
@@ -458,3 +545,51 @@ Confirma que les 11 correccions anteriors es mantenen. Hi ha 10 troballes noves,
 ## Pendent per tancar la v0.1.0
 
 - Res de bloquejant. Pendent del propietari: decidir la llicència abans de publicar el repositori.
+
+## Revisió UI/UX de Projectes, rondes 1 i 2 (2026-12-01)
+
+Fet i comprovat en aquesta ronda (servidor de desenvolupament amb dades de prova, no build de producció):
+
+| Recorregut | Resultat |
+|---|---|
+| Tipus (`bun run typecheck`) | Sense errors |
+| Proves de servei (`projects-tracking`, `contracts`, `task-board`, `mcp`, `time`) en una BD de proves pròpia | 37 + 6 passades: resum de seguiment de la llista, sessions del projecte amb estat de valoració i filtre `unvalued` (només amb permís d'economia, 403 sense), tauler amb `assigneeId=none`, actualitzacions renderitzades al servidor |
+| Desbordament horitzontal a 390, 900 i 1440 px, les 13 vistes de la fitxa | Cap (`scrollWidth − clientWidth = 0`) |
+| URL i historial: `?tab=` a la fitxa i a l'índex, enrere restaura la vista | Comprovat al navegador |
+| Moure una tasca al Tauler actualitza el resum («1 bloquejada» desapareix i torna) | Comprovat al navegador |
+| Filtres compartits Llista ↔ Tauler (responsable «Sense responsable» es conserva en canviar de vista) | Comprovat al navegador |
+| Canvis pendents: estimació d'Hores amb text → canviar a Economia demana confirmació; Dades generals → sortir demana confirmació | Comprovat al navegador |
+| Mòbil: primera tasca de Llista a ~450 px del capdamunt (abans ~560) | Mesurat a 390 px |
+
+Actualització: aquestes especificacions s'han executat després amb build de producció (vegeu la ronda 4). El contrast amb la marca efectiva i el focus sota les barres fixes amb tacte continuen sense mesurar.
+
+### Ronda 3 (2026-12-01)
+
+**Proves automàtiques executades** (BD de proves pròpia `whitespring_test_projects`): `bun run typecheck` net; vitest `projects-tracking`, `contracts`, `time`, `task-board`, `hourly`, `mcp`, `requests` → 49 passades. Noves: sessions sense preu separades de les sense valorar (`unpriced` / `unvalued`, camp `price`), els mateixos filtres a `GET /time-entries` amb 403 sense permís d'economia.
+
+**Comprovacions manuals al navegador** (servidor de desenvolupament, dades de prova):
+
+| Recorregut | Resultat |
+|---|---|
+| Economia → Pressupost → afegir un cost de 12,50 € → Economia, sense recarregar | «Conegut fins ara» passa de 0,00 € a 12,50 €; retirar-lo el torna a 0,00 € |
+| Hores: Totes ↔ Sense valorar | L'adreça segueix el filtre (`sessions=open` / `sessions=unvalued`) |
+| «Obre a Temps» d'una sessió sense valorar | Temps obre la persona i la setmana de la sessió, filtrat pel projecte i pel problema, amb el filtre visible i «Mostra tots els projectes» |
+| `/requests?status=resolved` | Mostra les resoltes; canviar el filtre treu `status` de l'adreça i es recorda |
+| Fita en edició amb el nom canviat + Esc | Demana «Vols descartar els canvis?»; Cancel·la conserva el text |
+| Desbordament horitzontal a 390 px: Configuració, Economia, Hores, Actualitzacions, Portal, Tauler, Automatitzacions, Pressupost | Cap |
+
+**Encara no verificat en aquesta ronda:** zoom/reflow al 200 %, contrast amb la marca efectiva, focus sota les barres fixes amb tacte. (La suite e2e amb build de producció s'ha executat a la ronda 4.)
+
+### Ronda 4 (2026-12-01)
+
+**Proves automàtiques executades amb build de producció** (`bun run build`, `bun e2e/seed.ts`, Playwright contra `.output`):
+
+| Especificació | Projectes | Resultat |
+|---|---|---|
+| `project-drafts` (nova): canviar de vista amb un formulari brut i cancel·lar conserva el mateix camp, el text i el fitxer triat; conflicte a «Dades generals» conserva el text fins que es tria la versió del servidor; reobrir l'actualització que s'edita no la reinicialitza; una vinculació fallida conserva el selector, la tria i «Torna-ho a provar»; una resposta lenta antiga no substitueix el filtre nou; una sessió de dilluns a les 00:30 (hora local) obre la setmana d'aquell dilluns a Temps | escriptori i 375 px | 15 passades (amb l'inici de sessió) |
+| `a11y`: totes les vistes `project-*`, Projectes, Plantilles, editor de plantilles, fites, diàleg de confirmació, automatitzacions, tauler, bossa d'hores | escriptori i mòbil, clar i fosc | 147 passades |
+| `keyboard`, `project-move`, `hour-bank`, `templates`, `keyboard-automations`, `keyboard-task-board` (escriptori i mòbil) i `resilience` | — | 47 passades |
+
+`bun run typecheck`: net.
+
+**No verificat:** zoom/reflow al 200 %, contrast mesurat amb la marca efectiva de la instal·lació, focus sota les barres fixes amb tacte real.

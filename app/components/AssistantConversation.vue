@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // One assistant thread (agent-chat 06): the notice the first time, the messages, each tool call as a line linked to what
 // it touched, the cards that wait for the person's confirmation, and the box to write in. The answer streams in; once it
-// ends the thread is read again from the API (the source of truth). Used by the side panel and by /assistant.
+// ends the thread is read again from the API (the source of truth). Used by the assistant dialog (`quick`: the box on
+// top and the answer below, like a search bar) and by /assistant.
 import type { AssistantAction, AssistantContext, AssistantStatus, AssistantThread } from '~/composables/useAssistant'
 
-const props = defineProps<{ threadId: string | null, context: AssistantContext | null, compact?: boolean }>()
+const props = defineProps<{ threadId: string | null, context: AssistantContext | null, compact?: boolean, quick?: boolean }>()
 const emit = defineEmits<{ thread: [id: string], changed: [] }>()
 const { t, te } = useI18n()
 const toasts = useToasts()
@@ -222,8 +223,8 @@ const isAdmin = computed(() => me.value?.role === 'admin')
       <button type="button" class="btn btn-primary btn-sm self-start" @click="acceptNotice">{{ t('assistant.accept') }}</button>
     </div>
     <template v-else>
-      <div ref="list" class="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3" :aria-busy="sending || undefined" :aria-label="t('assistant.messages')" role="log">
-        <p v-if="!thread?.messages.length && !pendingUser" class="muted text-sm">{{ t('assistant.empty') }}</p>
+      <div v-show="!quick || thread?.messages.length || pendingUser || turnError || extracting" ref="list" class="overflow-y-auto px-4 py-3 flex flex-col gap-3" :class="quick ? 'max-h-[50dvh]' : 'flex-1'" :aria-busy="sending || undefined" :aria-label="t('assistant.messages')" role="log">
+        <p v-if="!quick && !thread?.messages.length && !pendingUser" class="muted text-sm">{{ t('assistant.empty') }}</p>
         <template v-for="m in thread?.messages ?? []" :key="m.id">
           <details v-if="m.role === 'user' && m.kind === 'transcript'" class="self-end max-w-[85%] rounded-box bg-[var(--tone-sand)] px-3 py-2 text-sm">
             <summary class="cursor-pointer">{{ t('assistant.transcriptShown', { n: m.content.length }) }}</summary>
@@ -254,7 +255,7 @@ const isAdmin = computed(() => me.value?.role === 'admin')
         <p v-if="turnError" class="text-sm text-error flex items-center gap-1.5" role="alert"><AppIcon name="warn" :size="16" />{{ errorText(turnError) }}</p>
       </div>
       <!-- Paste a transcript (assistant-transcripts): the changes come back as a list to review below. -->
-      <form v-if="pasting" class="border-t border-[var(--line)] p-3 flex flex-col gap-2" @submit.prevent="extractChanges">
+      <form v-if="pasting" class="border-[var(--line)] p-3 flex flex-col gap-2" :class="quick ? 'order-first border-b' : 'border-t'" @submit.prevent="extractChanges">
         <p class="text-sm font-semibold">{{ t('assistant.transcriptTitle') }}</p>
         <p class="text-xs muted">{{ t('assistant.transcriptHelp') }}</p>
         <label class="sr-only" for="assistant-transcript">{{ t('assistant.transcriptLabel') }}</label>
@@ -265,7 +266,7 @@ const isAdmin = computed(() => me.value?.role === 'admin')
           <button type="submit" class="btn btn-primary btn-sm" :disabled="extracting || transcript.trim().length < 20">{{ extracting ? t('assistant.extracting') : t('assistant.extract') }}</button>
         </div>
       </form>
-      <form v-else class="border-t border-[var(--line)] p-3 flex flex-col gap-2" @submit.prevent="send">
+      <form v-else class="border-[var(--line)] p-3 flex flex-col gap-2" :class="quick ? 'order-first border-b' : 'border-t'" @submit.prevent="send">
         <div v-if="shownContext" class="flex items-center gap-2 text-xs">
           <span class="badge badge-sm gap-1 max-w-full">
             <span class="truncate">{{ contextLabel(shownContext) }}</span>
@@ -273,7 +274,7 @@ const isAdmin = computed(() => me.value?.role === 'admin')
           </span>
         </div>
         <label class="sr-only" for="assistant-text">{{ t('assistant.ask') }}</label>
-        <textarea id="assistant-text" ref="box" v-model="text" rows="2" maxlength="8000" class="textarea textarea-sm w-full resize-none" :placeholder="t('assistant.placeholder')" :disabled="sending" @keydown="onKey" />
+        <textarea id="assistant-text" ref="box" v-model="text" :rows="quick ? 1 : 2" maxlength="8000" class="textarea textarea-sm w-full resize-none" :placeholder="t('assistant.placeholder')" :disabled="sending" @keydown="onKey" />
         <div class="flex items-center gap-2">
           <select v-if="!thread && usable.length > 1" v-model="chosenVia" class="select select-xs w-auto" :aria-label="t('assistant.via')">
             <option :value="null" disabled hidden>{{ via?.via === 'codex' ? t('assistant.yourChatgpt') : `${via?.provider} · ${via?.model}` }}</option>

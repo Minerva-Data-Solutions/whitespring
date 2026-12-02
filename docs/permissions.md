@@ -205,6 +205,48 @@ Decisions: [gestió i permisos](../product/plans/project-templates/decisions/04-
   plantejat amb una plantilla que en té són propostes (`approval: 'finance'`). La vista prèvia no ho és mai.
   Arxivar i deixar de compartir són destructives per a l'assistent (`confirm`).
 
+## App instal·lable i push (v0.25.0)
+
+Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
+[06](../product/plans/installable-app/decisions/06-notificacions-push.md),
+[07](../product/plans/installable-app/decisions/07-identitat-de-l-app-instal-lada.md) i
+[08](../product/plans/installable-app/decisions/08-el-portal-de-client-tambe-s-instal-la.md).
+
+- **Manifest, icones i pàgina «Sense connexió»** (`/manifest.webmanifest`, `/app-icon/…`, `/icons/…`, `/offline`):
+  públics i iguals per a tothom. No llegeixen la sessió i només porten el nom de marca, el nom curt i la icona. Les
+  dreceres són les quatre del menú; cap nom intern.
+- **Icona i nom curt de l'app:** només una administració amb sessió de navegador (`PUT|DELETE /settings/app-icon`,
+  `appShortName` a `PATCH /settings`; `auth: 'session'`, `adminOnly`). Cap token, agent ni assistent. Auditat
+  (`settings.app_icon.set`, `settings.app_icon.remove`, `settings.update`). `GET /settings` diu quan es va pujar la
+  icona, mai el seu hash.
+- **Els dispositius són personals:** cadascú veu, prova i treu només els seus (`/me/push-subscriptions`); el d'una
+  altra persona és 404. L'administració no veu els dispositius de ningú més.
+- **Registrar un dispositiu** demana una persona de l'equip amb sessió de navegador: un token rep
+  `403 token_not_allowed`, un agent `agent_not_allowed`, un assistent `assistant_not_allowed` i un usuari de client
+  `403`. Per això no és una eina MCP. Llistar, provar i treure sí que es poden fer amb el token de la mateixa
+  persona; treure és destructiva per a l'assistent (`confirm`).
+- **Fins a 10 dispositius per persona** (`409 too_many_push_devices`, també amb registres simultanis: es fan d'un en
+  un per persona) i un per sessió: un `endpoint` nou des de la
+  mateixa sessió substitueix l'anterior. Un `endpoint` que era d'una altra persona (ordinador compartit) torna a
+  començar com a seu, sense el que hi havia a la cua.
+- **El dispositiu de la llista és el consentiment:** només el clic de la persona («Activa…») en crea un. El que
+  l'app envia sola en obrir-se (`refresh: true`) només actualitza un dispositiu que el servidor encara coneix —el
+  d'aquest `endpoint`, o el d'aquesta sessió si el navegador ha renovat la subscripció— i mai pren el d'una altra
+  persona; altrament respon `409 push_device_unknown` i no crea res. Un dispositiu tret des d'un altre navegador no
+  torna sol. Un refresc només mou un dispositiu a la sessió nova mentre la sessió on es va activar encara és viva; si
+  ja ha acabat, el dispositiu s'esborra en aquell moment, encara que ningú n'hagués netejat la fila.
+- **Cicle de vida:** el dispositiu viu mentre viu la sessió que el va registrar. Tancar-la, revocar-la, restablir la
+  contrasenya o desactivar el compte l'esborren (cascada), i l'enviament ignora les sessions caducades.
+- **Navegador compartit:** una subscripció és del navegador, no de la persona. Si hi entra algú altre, l'app treu
+  la subscripció que hi havia en lloc de registrar-la per a qui entra, i un usuari de client que hi entra també la
+  treu. Tancar la sessió la treu sempre.
+- **Qui rep push:** només persones de l'equip, per als tipus que tenen activats, i només d'avisos que ja reben a la
+  campaneta (que només es creen per a qui veu el recurs). Els usuaris de client i els agents no en reben; les
+  preferències del portal no tenen `push`.
+- **`GET /push/config`** (si està activat i la clau pública, que no és cap secret): només l'equip intern.
+- **Auditoria:** `push_device.register`, `push_device.remove` i `push_device.test`, amb l'etiqueta del dispositiu i
+  mai l'`endpoint` ni les claus.
+
 ## Clients i pipeline (v0.10.0)
 
 - **Qui:** tot l'equip intern (persones i agents) veu el kanban i la fitxa comercial de tots els clients i hi escriu: moure d'etapa, responsable, origen i web. Els usuaris de client no hi arriben (403) i cap projecció del portal porta camps comercials.

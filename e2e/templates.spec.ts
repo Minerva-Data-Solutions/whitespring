@@ -1,8 +1,9 @@
 // project-templates OR-6 (A19): templates with the keyboard only and a visible focus — save a project as a template
-// from its «Edita» tab, then create a project from a template with day 0, a person for a role and the server's preview.
+// from its «Configuració», then create a project from a template with day 0, a person for a role and the server's preview.
 // Desktop and 375 px; each run uses its own names (the same admin runs both).
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { keyboardToSection } from './project-sections'
 
 const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { templateId: string }
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
@@ -34,10 +35,8 @@ test('keyboard only: save a project as a template', async ({ page }) => {
   await page.goto(`/projects/${project.id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  // To the project's tabs, then End: «Edita» is the last one.
-  await tabTo(page, () => page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab'), 80)
-  await page.keyboard.press('End')
-  await expect(page.getByRole('tab', { name: 'Edita', exact: true })).toHaveAttribute('aria-selected', 'true')
+  // To the project's sections (tabs, or the select on a phone), then «Configuració».
+  await keyboardToSection(page, 'settings', 'Configuració')
   await tabTo(page, async () => (await focusText(page)) === 'Desa com a plantilla')
   await focusShown(page)
   await page.keyboard.press('Enter')
@@ -97,9 +96,9 @@ test('keyboard only: create a project from a template, with its preview', async 
   await tabTo(page, async () => (await focusText(page)) === 'Crea')
   await focusShown(page)
   await page.keyboard.press('Enter')
-  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/)
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}(\?tab=\w+)?$/)
   await expect(page.getByRole('heading', { level: 1, name: `Des de plantilla ${run}` })).toBeVisible()
-  const id = page.url().split('/').pop()!
+  const id = new URL(page.url()).pathname.split('/').pop()!
   const tasks = await (await page.request.get(`/api/v1/tasks?projectId=${id}`)).json() as { title: string, dueDate: string | null, assigneeName: string | null }[]
   expect(tasks.find(x => x.title === 'Wireframes')).toMatchObject({ dueDate: '2027-02-08', assigneeName: 'Mia E2E' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)

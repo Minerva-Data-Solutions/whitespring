@@ -29,7 +29,8 @@ RUN if [ -n "$CODEX_VERSION" ]; then \
     fi
 RUN mkdir -p /data/files && chown node:node /data/files \
  && printf '#!/bin/sh\nexec node /app/dist/bootstrap.mjs "$@"\n' > /usr/local/bin/whitespring-bootstrap \
- && chmod 755 /usr/local/bin/whitespring-bootstrap
+ && printf '#!/bin/sh\nexec node /app/dist/vapid.mjs "$@"\n' > /usr/local/bin/whitespring-vapid \
+ && chmod 755 /usr/local/bin/whitespring-bootstrap /usr/local/bin/whitespring-vapid
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

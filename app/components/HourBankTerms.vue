@@ -10,11 +10,21 @@ const { money } = useFormat()
 const toasts = useToasts()
 const tz = useTz()
 const base = `/api/v1/projects/${props.projectId}/hour-bank`
-const { data, refresh } = await useFetch<Terms>(base)
+const { data, refresh, error } = await useFetch<Terms>(base)
 const label = (m: string) => formatMonth(m, locale.value)
 const form = reactive({ validFrom: todayInTz(tz.value).slice(0, 7), hours: '', fee: '', reason: '' })
+// Unsaved: compared with a copy of the form as it opened (or after a confirmed save), every field included.
+const blank = () => JSON.stringify(form)
+let formInitial = blank()
 const end = ref('')
-watch(data, (d) => { end.value = d?.endMonth ?? '' }, { immediate: true })
+// The end month follows the server only while untouched, or after a confirmed save: an error never resets it.
+const endBase = ref('')
+watch(data, (d) => {
+  const now = d?.endMonth ?? ''
+  if (end.value === endBase.value) end.value = now
+  endBase.value = now
+}, { immediate: true })
+useUnsavedForm(() => JSON.stringify(form) !== formInitial || end.value !== endBase.value)
 
 async function save() {
   try {
@@ -24,6 +34,7 @@ async function save() {
     })
     toasts.success(t('common.saved'))
     Object.assign(form, { hours: '', fee: '', reason: '' })
+    formInitial = blank()
     emit('changed')
   }
   catch (e) { toasts.error(e) }
@@ -32,6 +43,7 @@ async function save() {
 async function saveEnd() {
   try {
     await $fetch(base as string, { method: 'PATCH', body: { endMonth: end.value || null, version: data.value!.version } })
+    endBase.value = end.value // confirmed: the next reload brings the same value
     toasts.success(t('common.saved'))
     emit('changed')
   }
@@ -44,7 +56,8 @@ async function saveEnd() {
   <section class="card bg-base-100" aria-labelledby="hour-bank-terms-title">
     <div class="card-body gap-3">
       <h2 id="hour-bank-terms-title" class="card-title">{{ t('hourBank.terms') }}</h2>
-      <p v-if="!data?.terms.length" class="text-sm muted">{{ t('hourBank.noTerms') }}</p>
+      <LoadError v-if="error" compact @retry="refresh()" />
+      <p v-else-if="!data?.terms.length" class="text-sm muted">{{ t('hourBank.noTerms') }}</p>
       <ul v-else class="rows">
         <li v-for="x in data.terms" :key="x.id" class="py-1 flex flex-wrap gap-x-3 text-sm">
           <span class="font-semibold">{{ t('hourBank.since', { month: label(x.validFrom) }) }}</span>

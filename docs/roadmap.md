@@ -28,6 +28,8 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.25.0 | 2026-12-02 | App instal·lable: s'instal·la des del navegador a l'escriptori i al mòbil amb la icona i el nom de cada instal·lació, diu «Sense connexió» i envia notificacions push opcionals a l'equip |
+| v0.24.0 | 2026-12-02 | Assistent en modal i barra ràpida (⌘J); Avui i Projectes revisats |
 | v0.23.2 | 2026-12-01 | Rendiment: els fitxers estàtics surten comprimits (brotli o gzip) |
 | v0.23.1 | 2026-12-01 | Correcció: l'assistent amb Codex (el ChatGPT de cada persona) funciona a la imatge de producció |
 | v0.23.0 | 2026-11-30 | Plantilles de projecte: desar un projecte com a plantilla, compartir-la i començar-ne de nous (també en guanyar un plantejat) amb data d'inici, persona per rol i vista prèvia |
@@ -38,8 +40,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Següent petició del propietari, sense pathfinder encara: salut dels projectes
-([product/backlog.md](../product/backlog.md)).
+Cap versió en curs. Publicades el 2026-12-02: la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
+([verification](verification.md)). Després: salut dels projectes (v0.26.0).
 
 ## Pendent del propietari
 
@@ -50,9 +53,16 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 - Text legal, SMTP i obertura del portal al client pilot.
 - Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 - Provar a mà l'arrossegament de targetes del tauler amb un ratolí real (v0.13.0).
+- App instal·lable (v0.25.0): les proves en un iPhone i un Mac reals i la mesura dels 100 ms del service worker
+  ([verification.md](verification.md)); generar les claus VAPID i decidir si s'activa el push a producció; decidir
+  si el push ha de sobreviure a una sessió caducada (avui s'atura als 7 dies sense obrir l'app); decidir si s'activa
+  la compressió al proxy.
 
 ## Més endavant (FUTUR)
 
+- **Apps natives i widgets** (una app companya en Swift, primer a iOS): es decideix amb ús real unes quatre setmanes
+  després de la v0.25.0 ([decisió 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md)).
+- **Push per als clients del portal** ([backlog](../product/backlog.md), punt 12).
 - **Desplegador** sobre l'API de Dokploy, amb especificació pròpia ([ADR-2](decisions.md#adr-2--límit-del-futur-desplegador-futur)).
 - **OAuth per a aplicacions de tercers** en general (avui només per a l'MCP).
 - **Importador CSV genèric**, quan una altra empresa adopti Whitespring.

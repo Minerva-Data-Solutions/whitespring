@@ -79,6 +79,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 watch(() => route.path, () => void refreshAttention())
+onReconnect(refreshAttention)
 
 interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?: number }
 // Grouped: daily work, then the people and work around it, then the company. `keys` are the «g» shortcuts
@@ -113,7 +114,19 @@ const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waitin
 const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
 const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
+// Opening the app found that this device is no longer in the person's list (removed from another browser, or its
+// session ended): it stopped receiving, said once; the settings card offers to turn push on again.
+const push = usePush()
+const toasts = useToasts()
+watch(push.stopped, (stopped) => {
+  if (!stopped) return
+  toasts.warning(t('push.stopped'))
+  push.stopped.value = false
+})
+
 async function signOut() {
+  // This browser stops receiving push for the person who leaves (the server's device goes with the session).
+  await push.forget()
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null
@@ -130,9 +143,11 @@ async function signOut() {
         <TimerBar class="flex-1 min-w-0" />
         <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" aria-keyshortcuts="Meta+K Control+K" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">⌘K</kbd></button>
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
-        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" aria-keyshortcuts="Meta+J Control+J" :aria-expanded="assistant.open.value" @click="assistant.toggle()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">⌘J</kbd></button>
+        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">⌘J</kbd></button>
         <NotificationBell />
       </header>
+      <!-- Under the bar and always in view: no connection, or a new version (installable-app OR-3). -->
+      <div class="sticky top-16 z-10"><ConnectionBanner /><NewVersionBanner /></div>
       <main id="main" class="flex-1 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-10 lg:pb-12 max-w-7xl w-full mx-auto">
         <slot />
       </main>
@@ -180,6 +195,11 @@ async function signOut() {
                 <span class="sr-only"> · {{ t('nav.account') }}</span>
               </span>
             </NuxtLink>
+            <!-- «Instal·la l'app» sits in the account row so the menu gets no taller (a phone has no room to spare).
+                 Only in a browser tab (`browser-only`): the installed app does not offer to install itself. -->
+            <InstallApp v-slot="{ open }">
+              <button type="button" class="btn btn-sm btn-circle btn-ghost shrink-0 browser-only" :aria-label="t('install.title')" :title="rail ? undefined : t('install.title')" aria-haspopup="dialog" @mouseenter="showTip($event, t('install.title'))" @mouseleave="hideTip" @focus="showTip($event, t('install.title'))" @blur="hideTip" @click="open"><AppIcon name="download" :size="16" /></button>
+            </InstallApp>
             <button type="button" class="btn btn-sm btn-circle btn-ghost shrink-0" :aria-label="t('nav.signOut')" :title="rail ? undefined : t('nav.signOut')" @mouseenter="showTip($event, t('nav.signOut'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.signOut'))" @blur="hideTip" @click="signOut"><AppIcon name="logout" :size="16" /></button>
           </div>
         </div>

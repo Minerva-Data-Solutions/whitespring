@@ -59,6 +59,7 @@ const SYNONYMS: Record<string, string[]> = {
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
   economia: ['finance'], marge: ['finance'], banc: ['hour', 'bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+  notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
 /** camelCase name → words: createClientActivity → create client activity. */
 const words = (name: string) => fold(name.replace(/([a-z])([A-Z])/g, '$1 $2'))

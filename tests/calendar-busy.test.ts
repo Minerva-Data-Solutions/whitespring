@@ -18,11 +18,15 @@ import { processCalendarJobs, scheduleBusyRefreshes } from '../server/services/c
 import { createBlock } from '../server/services/planning'
 import { createProject } from '../server/services/projects'
 import { createTask } from '../server/services/tasks'
-import { fromZoned } from '../shared/utils/tz'
+import { addDays, fromZoned, mondayOf, toZoned } from '../shared/utils/tz'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 const TZ = 'Europe/Andorra'
 const at = (date: string, hm: string) => fromZoned(date, Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3)), TZ)
+// Busy time is read from 14 days back to 56 days ahead of now, so what goes through a refresh lives in the current
+// week: `day(0)` is this week's Monday, `day(3)` its Thursday. Fixed dates would leave the window as time passes.
+const day = (n: number) => addDays(mondayOf(toZoned(new Date(), TZ).date), n)
+const icsDay = (n: number) => day(n).replaceAll('-', '')
 const ics = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.map(e => `BEGIN:VEVENT\r\n${e}\r\nEND:VEVENT`), 'END:VCALENDAR'].join('\r\n')
 
 let googleBusy: { start: Date, end: Date }[] = []
@@ -92,37 +96,37 @@ describe('busy time (calendari-real 02)', () => {
   it('Google free/busy and CalDAV calendars are read into busy intervals, without any text; our calendar never counts', async () => {
     const ana = await makeUser('member', 'Ana')
     const pau = await makeUser('member', 'Pau')
-    googleBusy = [{ start: at('2026-11-12', '10:00'), end: at('2026-11-12', '11:00') }]
+    googleBusy = [{ start: at(day(3), '10:00'), end: at(day(3), '11:00') }]
     await connectGoogle(ana)
     await connectCaldav(pau, { username: 'pau@icloud.test', appPassword: 'p' })
     caldavEvents = {
-      'https://caldav.icloud.com/h/home/': [ics('UID:x\r\nSUMMARY:Dentista\r\nDTSTART:20261112T080000Z\r\nDTEND:20261112T090000Z')],
-      'https://caldav.icloud.com/h/ws/': [ics('UID:block-1@whitespring\r\nDTSTART:20261112T120000Z\r\nDTEND:20261112T130000Z')], // ours
+      'https://caldav.icloud.com/h/home/': [ics(`UID:x\r\nSUMMARY:Dentista\r\nDTSTART:${icsDay(3)}T080000Z\r\nDTEND:${icsDay(3)}T090000Z`)],
+      'https://caldav.icloud.com/h/ws/': [ics(`UID:block-1@whitespring\r\nDTSTART:${icsDay(3)}T120000Z\r\nDTEND:${icsDay(3)}T130000Z`)], // ours
     }
     expect(await processCalendarJobs()).toBe(5) // busy refresh + first publication each, and Google's push channel (no-op here)
-    const win = { from: at('2026-11-09', '00:00'), to: at('2026-11-16', '00:00') }
-    expect((await listBusy(ana, win)).map(b => [b.startsAt.toISOString(), b.tentative])).toEqual([[at('2026-11-12', '10:00').toISOString(), false]])
-    expect((await listBusy(ana, { ...win, userId: pau.userId })).map(b => b.startsAt.toISOString())).toEqual(['2026-11-12T08:00:00.000Z'])
+    const win = { from: at(day(0), '00:00'), to: at(day(7), '00:00') }
+    expect((await listBusy(ana, win)).map(b => [b.startsAt.toISOString(), b.tentative])).toEqual([[at(day(3), '10:00').toISOString(), false]])
+    expect((await listBusy(ana, { ...win, userId: pau.userId })).map(b => b.startsAt.toISOString())).toEqual([`${day(3)}T08:00:00.000Z`])
     expect(JSON.stringify(await getDb().select().from(calendarBusy))).not.toContain('Dentista')
     const [c] = await getDb().select().from(calendarConnections).where(eq(calendarConnections.userId, pau.userId))
     expect(c).toMatchObject({ status: 'ok', lastErrorCode: null })
     expect(c!.lastSyncedAt).not.toBeNull()
     // Only the chosen calendars count.
-    caldavEvents['https://caldav.icloud.com/h/work/'] = [ics('UID:w\r\nDTSTART:20261113T080000Z\r\nDTEND:20261113T090000Z')]
+    caldavEvents['https://caldav.icloud.com/h/work/'] = [ics(`UID:w\r\nDTSTART:${icsDay(4)}T080000Z\r\nDTEND:${icsDay(4)}T090000Z`)]
     await getDb().update(calendarConnections).set({ busyCalendars: ['https://caldav.icloud.com/h/work/'] }).where(eq(calendarConnections.id, c!.id))
     await syncMyCalendar(pau)
     await processCalendarJobs()
-    expect((await listBusy(pau, win)).map(b => b.startsAt.toISOString())).toEqual(['2026-11-13T08:00:00.000Z'])
+    expect((await listBusy(pau, win)).map(b => b.startsAt.toISOString())).toEqual([`${day(4)}T08:00:00.000Z`])
   })
 
   it('who sees it: any internal actor planning that person, never clients; ranges are bounded', async () => {
     const ana = await makeUser('member', 'Ana')
     const admin = await makeUser('admin', 'Admin')
     const bot = await createAgent(admin, { name: 'Bot', scope: 'read', expiresInDays: null })
-    googleBusy = [{ start: at('2026-11-12', '10:00'), end: at('2026-11-12', '11:00') }]
+    googleBusy = [{ start: at(day(3), '10:00'), end: at(day(3), '11:00') }]
     await connectGoogle(ana)
     await processCalendarJobs()
-    const win = { from: at('2026-11-09', '00:00'), to: at('2026-11-16', '00:00'), userId: ana.userId }
+    const win = { from: at(day(0), '00:00'), to: at(day(7), '00:00'), userId: ana.userId }
     expect(await listBusy({ ...(await loadActor(bot.agent.id)), tokenId: bot.id, scope: 'read' }, win)).toHaveLength(1)
     expect(await listBusy(admin, win)).toHaveLength(1)
     await expectFail(listBusy({ ...ana, role: 'client' }, win), 403)

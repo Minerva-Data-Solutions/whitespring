@@ -4,6 +4,7 @@ import { oauthEnabled } from '../../services/oauth'
 import { calendarAvailability } from '../../services/calendar-sync/connections'
 import { webhooksAvailable } from '../../services/automations/webhooks'
 import { assistantIntegration } from '../../services/assistant/settings'
+import { vapidStatus } from '../../services/push/vapid'
 
 function calendarStatus() {
   const a = calendarAvailability()
@@ -19,6 +20,7 @@ export default defineApi(routes.integrations, async () => [
   { key: 'calendar', status: calendarStatus() },
   { key: 'webhooks', status: webhooksAvailable() ? 'configured_webhooks' : 'not_configured_webhooks' },
   { key: 'assistant', status: await assistantIntegration() },
+  { key: 'push', status: vapidStatus() },
   { key: 'akaunting', status: 'not_configured' },
   { key: 'minervaly', status: 'not_configured' },
 ])

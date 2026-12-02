@@ -2,7 +2,7 @@
 // the server with the same visibility as the lists. Seven columns in workflow order; done and cancelled hold the last
 // 14 days. Fixed order — priority, then due date, then last update — and at most 200 cards per column. Moving a card is
 // the ordinary PATCH /tasks/{id} with `version`.
-import { and, eq, gt, ilike, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, gt, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { goals, projects, tasks, timeEntries, user } from '../database/schema'
 import { TASK_STATUSES } from '../database/schema/work'
@@ -29,7 +29,8 @@ export async function taskBoard(actor: Actor, f: BoardFilter, now = new Date()) 
   const base = and(
     sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
     f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
-    assignee ? eq(tasks.assigneeId, assignee) : undefined,
+    // `none`: tasks nobody is assigned to (the project list's «Sense responsable» filter).
+    assignee === 'none' ? isNull(tasks.assigneeId) : assignee ? eq(tasks.assigneeId, assignee) : undefined,
     f.q ? ilike(tasks.title, `%${f.q}%`) : undefined,
   )
   const inWindow = (status: string) => (CLOSED.has(status) ? gt(tasks.updatedAt, since) : undefined)

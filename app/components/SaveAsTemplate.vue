@@ -2,7 +2,8 @@
 // «Desa com a plantilla» (project-templates OR-2/OR-5): a name, what goes in (descriptions, budget and contract,
 // automations) and the role each assignee plays — their name by default. The server takes only what this person
 // sees of the project; amounts only with the finance permission. The new template is private and opens next.
-const props = defineProps<{ projectId: string, projectName: string, assignees: { id: string, name: string }[] }>()
+// `bare`: a row of a shared surface (project → Configuració) instead of a card of its own.
+const props = defineProps<{ projectId: string, projectName: string, assignees: { id: string, name: string }[], bare?: boolean }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const me = useMe()
@@ -44,10 +45,12 @@ async function save() {
 </script>
 
 <template>
-  <section class="card bg-base-100">
-    <div class="card-body">
-      <h2 class="card-title">{{ t('projectTemplates.save.card') }}</h2>
-      <p class="text-sm">{{ t('projectTemplates.save.cardHelp') }}</p>
+  <section :class="bare ? 'py-4 first:pt-0 last:pb-0 border-t border-[var(--line)] first:border-t-0' : 'card bg-base-100'" aria-labelledby="save-template-heading">
+    <div :class="bare ? 'flex flex-wrap items-start gap-x-4 gap-y-2' : 'card-body'">
+      <div class="flex-1 basis-56 min-w-0 flex flex-col gap-1">
+        <component :is="bare ? 'h3' : 'h2'" id="save-template-heading" :class="bare ? 'font-semibold' : 'card-title'">{{ t('projectTemplates.save.card') }}</component>
+        <p class="text-sm" :class="{ muted: bare }">{{ t('projectTemplates.save.cardHelp') }}</p>
+      </div>
       <div><button ref="opener" type="button" class="btn btn-sm" @click="open">{{ t('projectTemplates.save.open') }}</button></div>
     </div>
   </section>

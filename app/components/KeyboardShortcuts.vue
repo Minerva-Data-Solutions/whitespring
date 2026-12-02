@@ -12,7 +12,7 @@ let pendingG = 0
 
 function onKey(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); show('search'); return }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); assistant.toggle(); return }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); assistant.toggleQuick(); return }
   // The DOM is the source of truth: a dialog closing with Esc updates the state a tick later.
   if (document.querySelector('dialog[open]') || isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return
   if (pendingG && Date.now() - pendingG < 1200) {

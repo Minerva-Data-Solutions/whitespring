@@ -1,6 +1,7 @@
 // v0.5.0 OR-2: notifications (product/specs/us-diari.md, us-diari ticket 02).
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { addDays } from '../shared/utils/tz'
 import { getDb } from '../server/database'
 import { emailOutbox, notifications, timeEntries } from '../server/database/schema'
 import { createArea, setAreaMember } from '../server/services/areas'
@@ -10,7 +11,7 @@ import { createComment } from '../server/services/comments'
 import { addVersion, createDeliverable, publishVersion } from '../server/services/deliverables'
 import { acceptInvitation } from '../server/services/invitations'
 import {
-  getNotificationPreferences, listNotifications, markRead, runDueDigest, runLongSessionCheck, setNotificationPreference,
+  getNotificationPreferences, listNotifications, markRead, runDueDigest, runLongSessionCheck, setNotificationPreference, unreadNotifications,
 } from '../server/services/notifications'
 import { portalComment } from '../server/services/portal'
 import { createProject, getProject } from '../server/services/projects'
@@ -72,14 +73,17 @@ describe('OR-2 notifications', () => {
 
   it('due digest: one per person per local day, only open tasks due within 7 days', async () => {
     const { admin, ana, project } = await team()
-    const today = new Date().toISOString().slice(0, 10)
-    const inDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)
+    // One fixed clock, on purpose where the UTC day and the installation's day differ: 23:30 UTC is already
+    // 00:30 of the 16th in Europe/Andorra. The digest and its key go by the installation's day.
+    const now = new Date('2030-01-15T23:30:00Z')
+    const today = '2030-01-16'
+    const inDays = (n: number) => addDays(today, n)
     await createTask(admin, project.id, { title: 'Soon', assigneeId: ana.userId, dueDate: inDays(2) })
     await createTask(admin, project.id, { title: 'Far', assigneeId: ana.userId, dueDate: inDays(30) })
     await createTask(admin, project.id, { title: 'Done', assigneeId: ana.userId, dueDate: inDays(1), status: 'done' })
     await getDb().delete(notifications)
-    expect(await runDueDigest(new Date())).toBe(1)
-    expect(await runDueDigest(new Date())).toBe(0) // idempotent for the day
+    expect(await runDueDigest(now)).toBe(1)
+    expect(await runDueDigest(now)).toBe(0) // idempotent for the day
     const [n] = await listNotifications(ana, {})
     expect(n).toMatchObject({ kind: 'due_soon', dedupeKey: `due:${today}` })
     expect(n!.title).toContain('1')
@@ -115,5 +119,21 @@ describe('OR-2 notifications', () => {
     expect(await listNotifications(ana, { unread: true })).toHaveLength(1)
     await markRead(ana, { all: true })
     expect(await listNotifications(ana, { unread: true })).toEqual([])
+  })
+
+  it('the unread count is the total, not what fits in a page of the list: older unread notices still count', async () => {
+    const { admin, ana } = await team()
+    const base = Date.now()
+    // Five unread notices from long ago, then forty read ones on top: no page of 30 shows an unread one.
+    await getDb().insert(notifications).values(Array.from({ length: 45 }, (_, i) => ({
+      userId: ana.userId, kind: 'task_assigned' as const, title: `T${i}`, resourceType: 'task', resourceId: `r${i}`, path: '/tasks',
+      createdAt: new Date(base - (45 - i) * 60_000), readAt: i < 5 ? null : new Date(base),
+    })))
+    expect((await listNotifications(ana, { limit: 30 })).filter(n => !n.readAt)).toEqual([])
+    expect(await unreadNotifications(ana)).toEqual({ unread: 5 })
+    // Each person's own; reading them all brings it to zero.
+    expect(await unreadNotifications(admin)).toEqual({ unread: 0 })
+    await markRead(ana, { all: true })
+    expect(await unreadNotifications(ana)).toEqual({ unread: 0 })
   })
 })
