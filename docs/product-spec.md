@@ -20,8 +20,8 @@ Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs
 L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
 
 Comptabilitat (v0.26.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
-membre de l'equip amb aquesta marca (veu factures, pressupostos i clients amb les seves dades fiscals, no el contingut
-dels projectes). El permís d'imports no hi dona accés.
+membre de l'equip amb aquesta marca (veu factures, pressupostos, despeses i proveïdors (v0.27.0) i clients amb les seves
+dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona accés.
 
 ## Àrees funcionals
 
@@ -191,12 +191,12 @@ dels projectes). El permís d'imports no hi dona accés.
   d'hores) i les hores de més; els mesos d'un client amb bossa es tanquen i es reobren en ordre. El client no en veu
   res. Spec: [hour-bank](../product/specs/hour-bank.md).
 
-### Comptabilitat: pressupostos i factures (v0.26.0, sense publicar)
+### Comptabilitat: pressupostos i factures (v0.26.0)
 Un registre de gestió: Whitespring emet pressupostos i factures amb número i impostos i en registra els cobraments. No
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
-  «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Catàleg i
-  Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
+  «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Despeses,
+  Proveïdors, Recurrents (aquestes tres, des de la v0.27.0), Catàleg i Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
   i pressupostos posen els documents primer: «Nova factura» / «Nou pressupost» despleguen el formulari de creació; la
   cerca sempre és visible i la resta de filtres (client, societat, estat, cobrament, «Data del document» des de – fins
   a) són a «Filtres», que diu quants n'hi ha d'actius; cada fila té el document, els estats, les dates i l'import sempre
@@ -266,6 +266,87 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   de 30 minuts i un sol fitxer per pujar el document original des del telèfon, sense sessió (mateixos tipus, mides i
   antivirus que les pujades de client). Un agent el pot demanar per a la persona: l'MCP no porta fitxers.
 - Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md).
+
+### Comptabilitat: despeses, proveïdors i recurrents (v0.27.0, construïda, sense publicar)
+El que es gasta, amb el mateix registre de gestió i la mateixa marca: factures de proveïdor, tiquets, subscripcions,
+desplaçaments i atencions, en una sola entitat. Whitespring no llegeix fotos (sense OCR ni visió), no consulta tipus de
+canvi i no presenta models d'impostos; tipus, retencions i categories són configuració, res d'un país al codi.
+- **Qui:** només amb la marca, al servidor (sense, `403`), també per API, MCP i l'assistent. Pestanyes Despeses,
+  Proveïdors i Recurrents; a Configuració, Categories, Retencions i Període tancat. «Nova despesa» a la paleta d'ordres.
+  Res surt al portal ni als avisos amb imports.
+- **Categories** (comunes a la instal·lació): nom, tipus (general o atencions a clients), ordre i el percentatge de
+  l'impost que és deduïble per defecte. La migració en crea 16 d'editables («Atencions a clients» al 0 %, la resta al
+  100 %). S'arxiven; les despeses conserven la seva.
+- **Proveïdors:** nom, raó social, NIF, país, adreça, correu, telèfon, notes i la categoria i la retenció que es
+  proposen per a les seves despeses. Un NIF que ja té un altre proveïdor actiu (sense espais, punts ni guions) es desa
+  igual amb un avís. Cerca per nom, raó social i NIF. S'arxiven.
+- **Retencions** (per societat, cap de sembrada; les configura un admin amb la marca): nom, tipus (professional,
+  lloguer, no resident, altres) i percentatge exacte.
+- **Despesa:** societat, proveïdor (opcional), categoria (per defecte la del proveïdor), concepte, **tipus de
+  justificant** (completa, simplificada qualificada, simplificada, tiquet, sense justificant), número del document, data
+  del document i de l'operació, notes, venciment, projecte i «repercutible».
+  - **Línies d'impost** (una o més, a la moneda del document): base, un impost de la societat o un percentatge lliure,
+    quota i règim (normal, inversió del subjecte passiu, exempta, no subjecta). La quota es calcula; si el tiquet en
+    diu una altra, mana la del tiquet si no s'allunya més de 0,02 del càlcul (si no, `400 tax_mismatch`). Exempta i no
+    subjecta no porten impost. La inversió calcula la quota (amb el percentatge de la línia o el tipus per defecte de la
+    societat), no es paga al proveïdor i es dedueix.
+  - **Deduïble:** l'impost × el percentatge deduïble de la línia (per defecte el de la categoria), només amb una
+    completa, una simplificada qualificada o en inversió; d'un tiquet o una simplificada, tot l'impost és cost i la
+    resposta ho diu (`deductibleReason`).
+  - **Retenció** (una per despesa, per defecte la del proveïdor si és de la mateixa societat): base (la suma de bases),
+    percentatge i import. Resta de l'import a pagar, no del cost.
+  - **Totals** calculats pel servidor en cèntims, a la moneda de la societat: base, impost pagat, impost autoliquidat,
+    deduïble i no deduïble, retenció, total, a pagar i cost (base + impost no deduïble). També mentre s'escriu
+    (vista prèvia), sense desar res.
+  - **Moneda original** amb el canvi, la font (BCE, banc central, duana, banc, manual) i el dia. En una altra moneda
+    sense canvi, la despesa és **incompleta**: es desa, però no té imports de la societat ni compta als totals, que
+    diuen quantes n'hi ha.
+  - **Número de registre** correlatiu per societat (sèrie `expense`, `D-{YYYY}-{N:4}`, reinici anual; l'any és el del
+    dia que es registra), assignat en registrar-la amb la sèrie bloquejada: dues alhora reben números consecutius.
+    Arxivar no l'allibera; una «per confirmar» no en té.
+  - **Duplicats:** el mateix proveïdor i número de document que una altra activa es rebutja (`409 duplicate_expense`
+    amb la despesa); sense número, la mateixa data, proveïdor, moneda i total es desa amb l'avís `possible_duplicate`.
+- **Pagament i venciment:** «Marca com a pagada» amb el dia (mai futur), el mètode, el compte de la mateixa societat i,
+  si es vol, el que ha carregat el banc (informatiu). Sense pagaments parcials. «Desfés el pagament» amb confirmació.
+  L'estat (pendent, pagada, vençuda) es calcula en llegir; una pendent vençuda avisa un cop a cada persona amb la marca
+  des de les 08:00 del dia següent.
+- **Justificants:** diversos per despesa, amb l'origen (foto, escaneig, original electrònic); el fitxer es desa tal
+  com arriba, amb el seu SHA-256. Retirar-ne un el desvincula (es conserva al disc i a l'auditoria). La llista i la fitxa
+  diuen «Sense justificant» i es pot filtrar. Tres camins, un sol servei: des de la fitxa o el formulari curt (al mòbil
+  ofereix la càmera), per API amb un token (el bot) i per un **enllaç de pujada d'un sol ús** (`/u/<token>`, 30 minuts,
+  un fitxer) que un agent dona a la persona. Una foto és una còpia de treball: la pàgina recomana conservar l'original.
+- **Projecte i cost directe:** una despesa registrada, completa i no arxivada amb projecte n'és el cost directe
+  (import = cost, data del document, «repercutible»), creat, canviat i retirat en la mateixa transacció. Amb el mes del
+  projecte tancat, `409 period_locked`; en una altra moneda que la del projecte, `409 currency_mismatch`. Des del
+  projecte, aquest cost no es pot tocar (`409 managed_by_expense`) i diu «Ve d'una despesa». El selector només dona id,
+  nom, client i moneda.
+- **Projectes d'àrees privades:** un projecte d'una àrea d'empresa només per a membres només s'ofereix i s'accepta a qui
+  el veu (membre o participant); a la resta, la despesa en mostra «(d'una àrea privada)» sense el nom. Mai projectes
+  d'àrees personals.
+- **Arxivar** (amb motiu i confirmació), mai esborrar: surt dels totals, de la llista i de les exportacions (que la
+  poden incloure marcada) i treu el cost directe. Es pot restaurar.
+- **Recurrents** (subscripcions, lloguer, assegurances): plantilla (proveïdor, categoria, línies estimades, retenció,
+  projecte), cada N mesos, trimestres o anys des d'una data (el 31 cau a l'últim dia del mes i hi torna), i dies d'avís
+  (3 per defecte). El planificador avisa abans i, el dia, crea una despesa **per confirmar** (sense número, cost directe
+  ni totals), una sola per renovació encara que corri dues vegades; si ha estat aturat, fa les renovacions perdudes.
+  «Confirma» amb l'import real li dona el número. Arxivar-la atura els avisos i les despeses noves.
+- **Període tancat** per societat (un admin amb la marca, amb motiu, auditat): amb la data del document fins al dia
+  tancat no es pot crear, confirmar, arxivar ni restaurar una despesa registrada ni canviar-ne els camps fiscals
+  (`409 period_closed`); el pagament, les notes, el venciment, la revisió i els justificants, sí. Una renovació que hi
+  cau no es crea: avança la data i avisa.
+- **Exportacions i resum:** llibre de factures rebudes (una fila per línia d'impost, només registrades) i retencions per
+  perceptor i trimestre, en CSV (fórmules neutralitzades) i JSON; resum per categoria (base, impost deduïble i no
+  deduïble, cost), el total anual de les atencions a clients (el límit l'aplica el gestor) i quantes n'hi ha
+  d'incompletes i per confirmar. A Despeses, «Exporta» i «Per categoria».
+- **Agents i assistent:** amb la marca, un agent fa directament tot el que no és configuració (registrar, editar,
+  pagar, confirmar, justificants, enllaços de pujada, proveïdors, categories, recurrents): registrar no mou diners. El
+  que registra o confirma un agent (o un assistent OAuth) neix **per revisar**; una persona ho marca revisat (filtre «Només
+  per revisar»). Des d'una foto: l'agent llegeix el tiquet, crea la despesa i dona l'enllaç per pujar la foto.
+  L'assistent intern actua com la persona (no queda per revisar) i porta `createExpense` i `listExpenses` al nucli; arxivar,
+  desfer un pagament i retirar un justificant els deixa pendents de confirmar.
+- **Avisos** (push per defecte): despesa vençuda, recurrent a punt de renovar-se i despesa per confirmar; i, sense push
+  per defecte, renovació que no s'ha pogut crear. Al títol, el proveïdor o el concepte, mai imports.
+- Spec: [accounting-expenses](../product/specs/accounting-expenses.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
@@ -342,7 +423,7 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
-- **Propostes:** el que un agent no pot fer sol (publicar al client, imports, i des de la v0.26.0 emetre, enviar i cobrar factures) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja.
+- **Propostes:** el que un agent no pot fer sol (publicar al client, imports, i des de la v0.26.0 emetre, enviar i cobrar factures) ho proposa; una persona amb el permís ho revisa, ho pot editar i ho aprova o rebutja. Les despeses (v0.27.0) no: registrar-les o marcar-les pagades és directe i neixen per revisar.
 - **Converses** entre persones i agents, amb safata per als agents (ells hi passen a llegir; Whitespring no els crida).
 - Fora del xat amb l'assistent (més avall) i de «Proposa línies» dels pressupostos (v0.26.0, amb el mateix model), Whitespring no crida cap model d'IA.
 - Specs: [acces-api](../product/specs/acces-api.md), [agents-mcp](../product/specs/agents-mcp.md), [agents-actius](../product/specs/agents-actius.md).
@@ -397,4 +478,4 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0), factura electrònica, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, i el de despeses des de la v0.27.0), factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

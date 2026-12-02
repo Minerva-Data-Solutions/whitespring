@@ -28,6 +28,10 @@ tiquet des d'una foto).
   [v0.27.0](../../v0.27.0/overview.md). Les fases 3–4 tenen brief
   ([tresoreria](../../features/accounting-treasury.md),
   [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença.
+- Fase 2 construïda (2026-12-02, sense publicar). Respecte a l'spec: els projectes d'una àrea d'empresa només per a
+  membres només s'ofereixen i s'accepten a qui els veu (l'spec deia que n'hi havia prou amb la marca); una renovació
+  recurrent dins el període tancat no es crea i avisa (`expense_recurring_failed`, avís nou). Detall a cada «Fet» de
+  l'[spec](../../specs/accounting-expenses.md#build-tickets).
 - Base (v0.23.1):
   - `client_accounts` amb `legal_name`, `tax_id`, `email`, `locale`; **sense adreça postal, país ni correu de
     facturació**. `client_contacts` a part.

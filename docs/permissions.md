@@ -41,6 +41,8 @@ L'administració **no és especial** pel que fa al contingut.
 | Planificar blocs per a una altra persona | En tasques que veu | Igual |
 | Comptabilitat: factures, pressupostos, cobraments, catàleg (v0.26.0) | Amb la marca «Comptabilitat» (per defecte) | Amb la marca (comptable) |
 | Configuració de comptabilitat: dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius, sèries (v0.26.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
+| Despeses, proveïdors, categories, recurrents, justificants i exportacions de despeses (v0.27.0) | Amb la marca | Amb la marca (comptable) |
+| Tipus de retenció i període tancat de les despeses (v0.27.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
 
 Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
@@ -417,6 +419,46 @@ Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-
   `tax_exemption.*`, `catalog_item.*`, `bank_account.*`, `legal_entity.logo`, `legal_entity.fiscal` (quins camps, no els valors). Sense
   imports ni dades de client als logs.
 - **Avisos:** `invoice_overdue`, a cada persona activa amb la marca, sense import al títol.
+- **Portal:** el client no en veu res.
+
+## Despeses (v0.27.0, sense publicar)
+
+Spec: [accounting-expenses](../product/specs/accounting-expenses.md). Mateixa marca i mateixes regles que la resta de
+Comptabilitat (secció anterior).
+
+- **La marca, i res més:** totes les rutes de despeses, proveïdors, categories, retencions, recurrents, justificants,
+  exportacions, `GET /accounting/projects` i `POST /accounting/expense-preview` passen per `requireAccounting`; sense la
+  marca, `403 accounting_forbidden`, també amb «Imports» o per a un agent sense la marca.
+- **Configuració** (només admin persona amb la marca: `adminOnly` + `personOnly` + `requireAccountingAdmin`): crear i
+  editar tipus de retenció (`/legal-entities/{id}/withholding-types`, `/withholding-types/{id}`) i tancar o obrir el
+  període (`PUT /legal-entities/{id}/expenses-period`, amb motiu). Llegir-los, qualsevol amb la marca, agents inclosos.
+  Categories i proveïdors els gestiona qualsevol amb la marca.
+- **Agents i assistents OAuth** (amb la marca): tot directe, cap ruta de despeses porta `approval` (registrar o marcar
+  pagada una despesa no mou diners; `payExpense` és a la llista `NOT_OUTWARD` de `tests/proposals.test.ts`). El que
+  crea o confirma un agent o un assistent OAuth neix **per revisar** (`needs_review`); l'assistent intern actua com la
+  persona i no. **Revisar** (`POST /expenses/{id}/review`) és `personOnly`: un agent rep `403 agent_not_allowed` i un
+  assistent `403 assistant_not_allowed`.
+- **Confirmacions de l'assistent** (`confirm: 'destructive'`): arxivar una despesa, desfer-ne el pagament, retirar un
+  justificant, i arxivar (`active: false`) una categoria, un proveïdor o una recurrent. Arxivar un tipus de retenció no
+  en porta perquè cap agent ni assistent el pot tocar.
+- **Projectes:** el selector (`GET /accounting/projects`) i la despesa només donen l'id, el nom, el client, la moneda i
+  l'estat; cap contingut del projecte, i mai d'àrees personals. Imputar una despesa a un projecte (i crear-ne el cost
+  directe) només demana la marca, no «Imports» ni ser-ne membre, **excepte** en les àrees d'empresa només per a
+  membres: aquests projectes només s'ofereixen i s'accepten a qui els veu (membre de l'àrea o participant, `projectVisible`;
+  l'admin no és especial); a la resta, `400 invalid_project` (com un d'inexistent) i, si la despesa ja el té,
+  `project: { id, name: null }`. Mantenir el cost d'un projecte que la despesa ja tenia no ho torna a mirar. Des del
+  projecte, el cost que ve d'una despesa no es pot editar ni retirar (`409 managed_by_expense`), ni amb «Imports».
+- **Justificants:** només es baixen per `GET /expense-files/{id}` (amb la marca); la ruta genèrica `/files/{id}` respon
+  404. L'enllaç de pujada d'una despesa (`/u/<token>`) té les mateixes regles que el del plantejat (un fitxer, 30
+  minuts, el mateix 404, 20 peticions/minut per IP, política estricta de tipus) i la pàgina no mostra res de la despesa.
+- **Avisos** a cada persona activa amb la marca (no als agents), sense imports al títol (proveïdor, si no el concepte,
+  si no la categoria): `expense_payable_overdue`, `expense_recurring_due` i `expense_to_confirm` (push per defecte) i
+  `expense_recurring_failed` (sense push per defecte).
+- **Auditoria:** `expense.create`, `.update` (noms de camps, no valors), `.confirm`, `.review`, `.pay`, `.unpay`,
+  `.archive`, `.restore`, `.file_add`, `.file_detach` (id i origen, mai el nom del fitxer), `.direct_cost`;
+  `expenses_period.update` (de, a, motiu); `supplier.*` (noms de camps, mai dades fiscals), `expense_category.*`,
+  `withholding_type.*`, `recurring_expense.*` (també `.renew` i `.renew_failed`, sense actor). Cap import ni proveïdor
+  als logs.
 - **Portal:** el client no en veu res.
 
 ## Xat amb l'assistent (v0.21.0)

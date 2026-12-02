@@ -665,3 +665,21 @@ Per ordre de risc:
 - **Deps:** OR-10.
 - **Done means:** cada comportament de la llista té la seva prova anotada a `docs/verification.md`.
 - **Checklist:** `bun run test`, `bun run typecheck`.
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Al dia: `docs/product-spec.md` (secció «Comptabilitat: despeses, proveïdors i recurrents», la marca a «Qui l'usa»,
+    les pestanyes, propostes i «Fora del producte»; la capçalera de la v0.26.0 ja no diu «sense publicar»),
+    `data-model.md` (secció «Despeses», columnes noves de `legal_entities`, `direct_costs`, `files`, `number_series` i
+    `upload_links`, restriccions, dades de la 0048), `permissions.md` (matriu i secció «Despeses»), `integrations.md`
+    (foto → despesa → enllaç per MCP, bot amb token, exportacions com a fitxers, codis d'error), `deployment.md`
+    («Upgrading to v0.27.0», `WHITESPRING_SCHEDULER`), `verification.md` (els 15 comportaments, A04, A07, A10, A11, A17,
+    A19, A20; la secció de la v0.26.0 passa a «publicada»), `roadmap.md`, `decisions.md` (fila de decisions de
+    construcció), el mapa (Notes), AGENTS.md (despeses directes per als agents i projectes d'àrees només per a membres)
+    i el changelog.
+  - Les 5 fallades de la suite e2e de l'OR-10 són anteriors a aquesta versió: també fallen a `main` (`db9e342`) i,
+    repetides aquí, `hour-bank`, `project-move` i `templates` fallen igual (4 de 15). Causes a `docs/verification.md`;
+    no es corregeixen en aquesta versió.
+  - `ca.json` tenia `assistant.close` i `errors.lost_reason_required` repetides dins el mateix objecte: es queda el text
+    que ja es mostrava (l'últim: «Tanca l'assistent», «Per marcar-lo com a perdut cal dir-ne el motiu.»), que serveix
+    per al client, el plantejat i la transcripció.
+  - Discrepància amb l'spec: un tipus de fitxer no admès (HEIC inclòs) respon `400 file_type_not_allowed`, no `415`
+    (és el codi de `files.ts` per a tothom); els docs diuen 400.
