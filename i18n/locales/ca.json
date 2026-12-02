@@ -2450,6 +2450,71 @@
     "done": "App instal·lada",
     "portalHelp": "Obre el portal des de la pantalla d'inici o des del Dock, amb icona i finestra pròpies."
   },
+  "push": {
+    "title": "Notificacions en aquest dispositiu",
+    "help": "Rep els avisos que triïs encara que no tinguis {brand} obert. La notificació només porta el titular de l'avís, mai el contingut.",
+    "checking": "S'està comprovant aquest dispositiu…",
+    "enable": "Activa les notificacions en aquest dispositiu",
+    "disable": "Desactiva-les en aquest dispositiu",
+    "howToInstall": "Com instal·lar l'app",
+    "state": {
+      "not_configured": {
+        "title": "No estan configurades",
+        "text": "Aquesta instal·lació no té les notificacions push configurades. Els avisos continuen arribant a la campaneta i, si n'hi ha, per correu."
+      },
+      "worker_off": {
+        "title": "Estan desactivades en aquesta instal·lació",
+        "text": "L'administració ha desactivat el component que les rep al navegador (PWA_WORKER=off). Els avisos continuen arribant a la campaneta."
+      },
+      "dev": {
+        "title": "No funcionen en mode de desenvolupament",
+        "text": "El component que les rep al navegador només es registra en una versió de producció."
+      },
+      "ios_install": {
+        "title": "Primer cal instal·lar l'app",
+        "text": "A l'iPhone i a l'iPad les notificacions només funcionen des de l'app instal·lada a la pantalla d'inici. Instal·la-la, obre-la des de la seva icona i torna a aquesta pantalla."
+      },
+      "unsupported": {
+        "title": "Aquest navegador no les admet",
+        "text": "Prova-ho amb una versió recent de Chrome, Edge, Firefox o Safari, o des de l'app instal·lada."
+      },
+      "denied": {
+        "title": "Les notificacions estan blocades",
+        "text": "El navegador té blocades les notificacions d'aquesta adreça. Permet-les des de la icona que hi ha al costat de l'adreça o, a l'iPhone i al Mac amb l'app instal·lada, des de la configuració de notificacions del sistema per a {brand}. Després torna a carregar aquesta pàgina."
+      },
+      "off": {
+        "title": "Desactivades en aquest dispositiu",
+        "text": "En activar-les, el navegador et demanarà permís."
+      },
+      "on": {
+        "title": "Activades en aquest dispositiu",
+        "text": "Aquest dispositiu rep els avisos que tens marcats a sota."
+      }
+    },
+    "enabled": "Notificacions activades en aquest dispositiu",
+    "disabled": "Notificacions desactivades en aquest dispositiu",
+    "dismissed": "No has donat permís: les notificacions continuen desactivades.",
+    "unavailable": "No s'han pogut activar les notificacions en aquest dispositiu.",
+    "devices": "Els meus dispositius",
+    "devicesHelp": "Un dispositiu rep notificacions mentre dura la sessió amb què es van activar: en tancar-la, deixa de rebre'n.",
+    "noDevices": "Encara no tens cap dispositiu amb notificacions.",
+    "unnamed": "Dispositiu sense nom",
+    "thisDevice": "Aquest dispositiu",
+    "since": "Activat el {date}",
+    "lastSuccess": "última notificació enviada: {date}",
+    "neverSent": "encara no se n'hi ha enviat cap",
+    "test": "Envia una prova",
+    "testFor": "Envia una prova a {name}",
+    "removeFor": "Treu {name}",
+    "removeTitle": "Vols treure «{name}»?",
+    "removeText": "Deixarà de rebre notificacions de seguida. Es poden tornar a activar des del mateix dispositiu.",
+    "removed": "Dispositiu tret",
+    "result": {
+      "sent": "El servei de notificacions ha acceptat la prova. Hauria d'arribar al dispositiu en uns segons.",
+      "gone": "Aquest dispositiu ja no existeix al servei de notificacions i s'ha tret de la llista.",
+      "failed": "No s'ha pogut enviar la prova ({code})."
+    }
+  },
   "notify": {
     "title": "Avisos",
     "empty": "No tens cap avís.",
@@ -2475,6 +2540,12 @@
     "capacity_overload": "Vas sobrecarregat la {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
+    "prefsPush": "Avisos per correu i al dispositiu",
+    "prefsPushHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu i quins com a notificació als dispositius on les tinguis activades.",
+    "columnEmail": "Correu",
+    "columnPush": "Push",
+    "byEmail": "Per correu: {kind}",
+    "byPush": "Notificació push: {kind}",
     "kind": {
       "task_assigned": "Tasca assignada",
       "client_comment": "Comentari del client",

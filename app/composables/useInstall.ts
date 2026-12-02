@@ -24,10 +24,20 @@ export function listenForInstall() {
   })
 }
 
+/** iPhone, iPad or iPod. iPadOS says it is a Mac; a Mac has no touch points. Browser only. */
+export function isAppleTouchDevice() {
+  const ua = navigator.userAgent
+  return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1)
+}
+/** The app runs from its own icon (Home Screen, Dock, installed window), not in a browser tab. Browser only. */
+export function runsInstalled() {
+  return window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)').matches
+    || (navigator as { standalone?: boolean }).standalone === true
+}
+
 function platform(): Exclude<InstallHow, 'prompt'> {
   const ua = navigator.userAgent
-  // iPadOS says it is a Mac; a Mac has no touch points.
-  if (/iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1)) return 'ios'
+  if (isAppleTouchDevice()) return 'ios'
   if (ua.includes('Macintosh') && ua.includes('Safari') && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua)) return 'safari'
   return 'browser'
 }

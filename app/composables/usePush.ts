@@ -1,0 +1,137 @@
+// Push notifications on this device (installable-app 06, OR-7). A device is this browser or installed app: turning
+// push on registers the service worker, asks the browser's permission, subscribes with the installation's public key
+// and tells the server (which ties the device to this session). Team only: client users never reach this.
+// The subscription's endpoint and keys go to the server and nowhere else (never a log).
+import { base64UrlToBytes, bytesToBase64Url, pushState, type PushState } from '~/utils/push'
+
+export interface PushConfig { enabled: boolean, publicKey: string | null }
+export interface PushDevice { id: string, label: string | null, createdAt: string, lastSuccessAt: string | null, current: boolean }
+interface BrowserFacts { supported: boolean, iosTab: boolean, permission: NotificationPermission, subscribed: boolean }
+/** What happened when the person asked to turn push on here. */
+export type EnableResult = 'on' | 'denied' | 'dismissed' | 'unavailable'
+
+const DEVICES = '/api/v1/me/push-subscriptions'
+// Who turned push on in this browser. A subscription outlives a session; if someone else signs in here it is removed
+// instead of being handed to them.
+const OWNER = 'ws-push-user'
+const owner = {
+  get: () => { try { return localStorage.getItem(OWNER) } catch { return null } },
+  set: (id: string | null) => { try { if (id) localStorage.setItem(OWNER, id); else localStorage.removeItem(OWNER) } catch { /* private mode: nothing to remember */ } },
+}
+
+export function usePush() {
+  const worker = usePwaWorker()
+  const me = useMe()
+  const config = useState<PushConfig | null>('push-config', () => null)
+  // Read in the browser only (`inspect`); null until then, so nothing is claimed about a device not looked at yet.
+  const facts = useState<BrowserFacts | null>('push-facts', () => null)
+
+  const supported = () => import.meta.client && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+  /** This browser's push subscription, if it has one. */
+  const subscription = async () => (supported() ? (await worker.registration())?.pushManager.getSubscription() ?? null : null)
+
+  /** What the settings card says about this device; null while the installation or the browser is not known yet. */
+  const state = computed<PushState | null>(() => (config.value && facts.value
+    ? pushState({ configured: config.value.enabled, workerMode: worker.mode.value, dev: import.meta.dev, ...facts.value })
+    : null))
+
+  /** Look at this browser again (permission and subscription change outside the app). */
+  async function inspect() {
+    const ok = supported()
+    const sub = ok ? await subscription().catch(() => null) : null
+    facts.value = {
+      supported: ok,
+      iosTab: isAppleTouchDevice() && !runsInstalled(),
+      permission: ok ? Notification.permission : 'default',
+      // A subscription left by someone else on this browser is not this person's «on».
+      subscribed: !!sub && owner.get() === me.value?.id,
+    }
+  }
+  async function loadConfig() {
+    config.value = await $fetch<PushConfig>('/api/v1/push/config')
+    return config.value
+  }
+
+  const subscribe = (reg: ServiceWorkerRegistration, publicKey: string) =>
+    reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) })
+  /** Register this browser's subscription with the server, or refresh it (idempotent by endpoint). */
+  function post(sub: PushSubscription) {
+    const { endpoint, keys } = sub.toJSON()
+    return $fetch<PushDevice>(DEVICES as string, { method: 'POST', body: { endpoint, keys } })
+  }
+  /** Remove the browser's subscription; in `push` mode the worker goes with it. */
+  async function drop(sub: PushSubscription | null) {
+    await sub?.unsubscribe().catch(() => false)
+    owner.set(null)
+    await worker.sync().catch(() => undefined)
+  }
+
+  /**
+   * Turn push on for this device. Must start from a click: the browser's permission question comes first, while the
+   * click still counts as the person's gesture. Throws what the server refused (a coded error to show).
+   */
+  async function enable(): Promise<EnableResult> {
+    const key = config.value?.publicKey
+    if (!supported() || !config.value?.enabled || !key || !me.value) return 'unavailable'
+    const permission = await Notification.requestPermission()
+    if (permission !== 'granted') { await inspect(); return permission === 'denied' ? 'denied' : 'dismissed' }
+    const reg = await worker.register()
+    if (!reg) return 'unavailable'
+    let sub: PushSubscription | null = null
+    try {
+      sub = await reg.pushManager.getSubscription()
+      // A subscription made with another key (the installation's keys changed) cannot be delivered to: start again.
+      if (sub && bytesToBase64Url(sub.options.applicationServerKey) !== key) { await sub.unsubscribe(); sub = null }
+      sub ??= await subscribe(reg, key)
+      await post(sub)
+      owner.set(me.value.id)
+    }
+    catch (e) {
+      await drop(sub)
+      await inspect()
+      throw e
+    }
+    await inspect()
+    return 'on'
+  }
+
+  /** Turn push off for this device: the browser forgets the subscription and the server forgets the device. */
+  async function disable(deviceId?: string | null) {
+    await drop(await subscription().catch(() => null))
+    await inspect()
+    if (deviceId) await $fetch<unknown>(`${DEVICES}/${deviceId}` as string, { method: 'DELETE' })
+  }
+
+  /** Signing out: this browser stops receiving (the server's device goes with the session). Never throws. */
+  async function forget() {
+    try { await drop(await subscription()) }
+    catch { /* signing out must not fail over this */ }
+    facts.value = null
+  }
+
+  /**
+   * When the app opens: re-send this device's subscription so it stays fresh (iOS drops stale ones; a new session
+   * gets the device back). A subscription that belongs to another person of this browser is removed instead; one the
+   * browser has lost is left alone (the card then offers to turn push on again).
+   */
+  async function keepFresh() {
+    const user = me.value
+    if (!user || !supported()) return
+    try {
+      const sub = await subscription()
+      if (!sub) return
+      // Someone else's (a shared browser), or a client user (no push in the portal): this browser stops receiving.
+      if (user.role === 'client' || owner.get() !== user.id) return void await drop(sub)
+      const cfg = await loadConfig()
+      if (!cfg.enabled || !cfg.publicKey) return
+      if (bytesToBase64Url(sub.options.applicationServerKey) === cfg.publicKey) return void await post(sub)
+      // The installation's keys changed: subscribe again with the new one (permission is already granted).
+      await sub.unsubscribe()
+      const reg = await worker.registration()
+      if (reg && Notification.permission === 'granted') await post(await subscribe(reg, cfg.publicKey))
+    }
+    catch (e) { console.error('[push] could not refresh this device', errorCode(e)) }
+  }
+
+  return { config, state, inspect, loadConfig, enable, disable, forget, keepFresh, devicesUrl: DEVICES }
+}

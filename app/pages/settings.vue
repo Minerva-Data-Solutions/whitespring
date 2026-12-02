@@ -155,6 +155,9 @@ const integrationState = (status: string) => (status.startsWith('configured') ||
 // E-mail is how notifications leave the app: the preferences say so when the installation has none. Not known
 // (the list did not load) is not «none»: then nothing is said.
 const emailOn = computed(() => (integrations.value ? integrations.value.find(i => i.key === 'email')?.status === 'configured' : null))
+// Push per kind is only offered where the installation sends push (PushDevices reads it; installable-app 06).
+const pushConfig = usePush().config
+const pushOn = computed(() => pushConfig.value?.enabled === true)
 </script>
 
 <template>
@@ -345,7 +348,10 @@ const emailOn = computed(() => (integrations.value ? integrations.value.find(i =
 
     <AutomationRules v-else-if="tab === 'automations' && isAdmin" :project-id="null" can-manage />
     <WebhookDestinations v-else-if="tab === 'webhooks' && isAdmin" />
-    <NotificationPrefs v-else-if="tab === 'notifications'" :email-configured="emailOn" />
+    <div v-else-if="tab === 'notifications'" class="flex flex-col gap-4">
+      <PushDevices />
+      <NotificationPrefs :email-configured="emailOn" :push="pushOn" />
+    </div>
     <CsvImport v-else-if="tab === 'import'" />
 
     <section v-else-if="tab === 'time'" class="flex flex-col gap-4">

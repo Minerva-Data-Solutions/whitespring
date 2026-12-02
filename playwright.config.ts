@@ -2,6 +2,7 @@
 // against its own database (`whitespring_e2e`, recreated by e2e/seed.ts), one session per role.
 // Run: `bun run test:e2e` (needs `bun run test:db:up` and, once, `bunx playwright install chromium`).
 import { defineConfig, devices } from '@playwright/test'
+import { generateVapidKeys } from './server/services/push/vapid'
 
 // E2E_PORT / E2E_DB_NAME: run a second checkout's suite alongside (same names in e2e/seed.ts).
 const PORT = Number(process.env.E2E_PORT ?? 38400)
@@ -10,6 +11,12 @@ const FAKE = Number(process.env.E2E_FAKE_MODEL_PORT ?? 38499)
 // A second copy of the same build with PWA_WORKER=all (installable-app OR-4): only the `offline` projects use it, so
 // no other project ever has a service worker between it and the network. E2E_WORKER_PORT (default: E2E_PORT + 1).
 const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? PORT + 1)
+// A third copy with push notifications configured and the default PWA_WORKER (`push`), for the `push` projects only
+// (installable-app OR-7): every other project keeps an installation without push. E2E_PUSH_PORT (default: E2E_PORT + 2).
+// The VAPID pair is made for this run and never used again; nothing is ever sent to a push service: the queue is
+// still (WHITESPRING_SCHEDULER=off) and the spec answers «Envia una prova» itself.
+const PUSH_PORT = Number(process.env.E2E_PUSH_PORT ?? PORT + 2)
+const VAPID = generateVapidKeys()
 const DB = `postgres://whitespring:whitespring@127.0.0.1:54329/${process.env.E2E_DB_NAME ?? 'whitespring_e2e'}`
 const matrix = [
   { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' as const } },
@@ -82,6 +89,11 @@ export default defineConfig({
     // The service worker and the «Sense connexió» page (installable-app OR-4), against the server that registers it everywhere.
     { name: 'offline', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.62' } } },
     { name: 'offline-mobile', testMatch: /offline\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${WORKER_PORT}`, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.63' } } },
+    // Push notifications on this device (installable-app OR-7): the settings card, the per-kind switches and the worker's handlers.
+    // `channel: 'chromium'` is the full browser in its new headless mode: the headless shell always says notifications are
+    // denied, whatever is granted, so nothing could be shown.
+    { name: 'push', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.64' } } },
+    { name: 'push-mobile', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.65' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: [{
@@ -116,6 +128,17 @@ export default defineConfig({
       DATABASE_URL: DB, PORT: String(WORKER_PORT), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${WORKER_PORT}`, WHITESPRING_SCHEDULER: 'off',
       BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
       PWA_WORKER: 'all',
+    },
+  }, {
+    // Same build and database, with push notifications configured (and the default PWA_WORKER).
+    command: 'node .output/server/index.mjs',
+    url: `http://127.0.0.1:${PUSH_PORT}/health`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    env: {
+      DATABASE_URL: DB, PORT: String(PUSH_PORT), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${PUSH_PORT}`, WHITESPRING_SCHEDULER: 'off',
+      BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+      VAPID_PUBLIC_KEY: VAPID.publicKey, VAPID_PRIVATE_KEY: VAPID.privateKey,
     },
   }],
 })

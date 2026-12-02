@@ -115,6 +115,8 @@ const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + 
 const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
 async function signOut() {
+  // This browser stops receiving push for the person who leaves (the server's device goes with the session).
+  await usePush().forget()
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null
