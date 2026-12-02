@@ -228,6 +228,11 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
 - **Fins a 10 dispositius per persona** (`409 too_many_push_devices`) i un per sessió: un `endpoint` nou des de la
   mateixa sessió substitueix l'anterior. Un `endpoint` que era d'una altra persona (ordinador compartit) torna a
   començar com a seu, sense el que hi havia a la cua.
+- **El dispositiu de la llista és el consentiment:** només el clic de la persona («Activa…») en crea un. El que
+  l'app envia sola en obrir-se (`refresh: true`) només actualitza un dispositiu que el servidor encara coneix —el
+  d'aquest `endpoint`, o el d'aquesta sessió si el navegador ha renovat la subscripció— i mai pren el d'una altra
+  persona; altrament respon `409 push_device_unknown` i no crea res. Un dispositiu tret des d'un altre navegador no
+  torna sol.
 - **Cicle de vida:** el dispositiu viu mentre viu la sessió que el va registrar. Tancar-la, revocar-la, restablir la
   contrasenya o desactivar el compte l'esborren (cascada), i l'enviament ignora les sessions caducades.
 - **Navegador compartit:** una subscripció és del navegador, no de la persona. Si hi entra algú altre, l'app treu

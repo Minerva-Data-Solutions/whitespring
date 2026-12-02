@@ -26,6 +26,8 @@ export function usePush() {
   const config = useState<PushConfig | null>('push-config', () => null)
   // Read in the browser only (`inspect`); null until then, so nothing is claimed about a device not looked at yet.
   const facts = useState<BrowserFacts | null>('push-facts', () => null)
+  /** Set when opening the app found that the server no longer knows this device: said once, by the layout. */
+  const stopped = useState('push-stopped', () => false)
 
   const supported = () => import.meta.client && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   /** This browser's push subscription, if it has one. */
@@ -56,10 +58,13 @@ export function usePush() {
 
   const subscribe = (reg: ServiceWorkerRegistration, publicKey: string) =>
     reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) })
-  /** Register this browser's subscription with the server, or refresh it (idempotent by endpoint). */
-  function post(sub: PushSubscription) {
+  /**
+   * Register this browser's subscription with the server (the person turned push on), or — `refresh` — only bring a
+   * device the server still knows up to date (the app opened).
+   */
+  function post(sub: PushSubscription, refresh = false) {
     const { endpoint, keys } = sub.toJSON()
-    return $fetch<PushDevice>(DEVICES as string, { method: 'POST', body: { endpoint, keys } })
+    return $fetch<PushDevice>(DEVICES as string, { method: 'POST', body: { endpoint, keys, ...(refresh ? { refresh: true } : {}) } })
   }
   /** Remove the browser's subscription; in `push` mode the worker goes with it. */
   async function drop(sub: PushSubscription | null) {
@@ -112,30 +117,39 @@ export function usePush() {
   }
 
   /**
-   * When the app opens: re-send this device's subscription so it stays fresh (iOS drops stale ones; a new session
-   * gets the device back). A subscription that belongs to another person of this browser is removed instead; one the
-   * browser has lost is left alone (the card then offers to turn push on again).
+   * When the app opens: re-send this device's subscription so it stays fresh (iOS drops stale ones). Only a refresh:
+   * the device in the person's list is their consent, so when the server no longer knows this one (removed from
+   * another browser, or gone with a session that ended) this browser stops being a device and says so once (`stopped`);
+   * the person turns push on again with a click. A subscription that belongs to another person of this browser is
+   * removed too; one the browser has lost is left alone (the card then offers to turn push on again).
    */
   async function keepFresh() {
     const user = me.value
     if (!user || !supported()) return
+    let sub: PushSubscription | null = null
     try {
-      const sub = await subscription()
+      sub = await subscription()
       if (!sub) return
       // Someone else's (a shared browser), or a client user (no push in the portal): this browser stops receiving.
       if (user.role === 'client' || owner.get() !== user.id) return void await drop(sub)
       const cfg = await loadConfig()
       if (!cfg.enabled || !cfg.publicKey) return
-      if (bytesToBase64Url(sub.options.applicationServerKey) === cfg.publicKey) return void await post(sub)
+      if (bytesToBase64Url(sub.options.applicationServerKey) === cfg.publicKey) return void await post(sub, true)
       // The installation's keys changed: subscribe again with the new one (permission is already granted).
       await sub.unsubscribe()
       // `register()`, not the existing registration: in `push` mode the load-time check may have just removed a worker
       // it saw without a subscription.
       const reg = await worker.register()
-      if (reg && Notification.permission === 'granted') await post(await subscribe(reg, cfg.publicKey))
+      sub = reg && Notification.permission === 'granted' ? await subscribe(reg, cfg.publicKey) : null
+      if (sub) await post(sub, true)
     }
-    catch (e) { console.error('[push] could not refresh this device', errorCode(e)) }
+    catch (e) {
+      if (errorCode(e) !== 'push_device_unknown') return console.error('[push] could not refresh this device', errorCode(e))
+      await drop(sub)
+      if (facts.value) await inspect()
+      stopped.value = true
+    }
   }
 
-  return { config, state, inspect, loadConfig, enable, disable, forget, keepFresh, devicesUrl: DEVICES }
+  return { config, state, stopped, inspect, loadConfig, enable, disable, forget, keepFresh, devicesUrl: DEVICES }
 }

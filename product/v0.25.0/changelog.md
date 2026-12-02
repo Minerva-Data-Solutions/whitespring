@@ -29,7 +29,7 @@ proves en dispositius reals).
   `appShortName` i `appIconUpdatedAt`.
 - `PUT|DELETE /api/v1/settings/app-icon` (administració amb sessió; `invalid_icon`, `icon_too_large`).
 - `GET /api/v1/push/config`; `GET|POST /api/v1/me/push-subscriptions`, `DELETE …/{id}` i `POST …/{id}/test`
-  (`push_not_configured`, `push_endpoint_not_allowed`, `invalid_subscription_keys`, `too_many_push_devices`).
+  (`push_not_configured`, `push_endpoint_not_allowed`, `invalid_subscription_keys`, `too_many_push_devices`, `push_device_unknown`).
 - `GET /api/v1/me/notification-preferences` i `PUT …/{kind}` porten i accepten `push` (canvi additiu).
 - `GET /api/v1/integrations` → `push`.
 

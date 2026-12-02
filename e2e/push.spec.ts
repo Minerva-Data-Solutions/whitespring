@@ -107,10 +107,10 @@ test.describe('a person of the team', () => {
     expect(JSON.stringify(mine)).not.toContain('fcm.googleapis.com')
     expect(Object.keys(mine[0]!).sort()).toEqual(['createdAt', 'current', 'id', 'label', 'lastSuccessAt'])
 
-    // Opening the app again re-sends the same subscription (one device, still this one) and keeps the worker.
+    // Opening the app again re-sends the same subscription as a refresh (one device, still this one) and keeps the worker.
     const again = page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname === DEVICES)
     await page.reload()
-    await again
+    expect((await again).postDataJSON()).toMatchObject({ refresh: true })
     await hydrated(page)
     await expect(state(page)).toHaveAttribute('data-push-state', 'on')
     expect((await devices(page)).map(d => d.id)).toEqual([mine[0]!.id])
@@ -122,6 +122,37 @@ test.describe('a person of the team', () => {
     expect(await devices(page)).toEqual([])
     // In `push` mode the worker only lives while this device has notifications on.
     await expect.poll(() => registered(page)).toBe(false)
+  })
+
+  test('a device removed from the list elsewhere does not come back when its browser opens the app: it says so once and stays off', async ({ page, context }) => {
+    await fakePushService(page)
+    await allow(context, page)
+    await open(page)
+    await card(page).getByRole('button', { name: 'Activa les notificacions en aquest dispositiu' }).click()
+    await expect(state(page)).toHaveAttribute('data-push-state', 'on')
+    // Removed on the server only, as from another browser: this one still holds its subscription.
+    await removeAll(page)
+    const refused = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === DEVICES)
+    await page.reload()
+    expect((await refused).status()).toBe(409)
+    await hydrated(page)
+    await expect(page.getByText('Les notificacions d\'aquest dispositiu s\'han aturat. Les pots tornar a activar a Configuració → Avisos.').first()).toBeVisible()
+    await expect(state(page)).toHaveAttribute('data-push-state', 'off')
+    expect(await devices(page)).toEqual([])
+    // The browser let go of the subscription and, in `push` mode, of the worker.
+    expect(await page.evaluate(() => localStorage.getItem('e2e-push-subscription'))).toBeNull()
+    await expect.poll(() => registered(page)).toBe(false)
+    // Nothing is sent or said the next time.
+    let posts = 0
+    page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === DEVICES) posts++ })
+    await open(page)
+    await expect(state(page)).toHaveAttribute('data-push-state', 'off')
+    await expect(page.getByText('Les notificacions d\'aquest dispositiu s\'han aturat.', { exact: false })).toHaveCount(0)
+    expect(posts).toBe(0)
+    // Turning it on again is the person's click (permission is still granted).
+    await card(page).getByRole('button', { name: 'Activa les notificacions en aquest dispositiu' }).click()
+    await expect(state(page)).toHaveAttribute('data-push-state', 'on')
+    expect(await devices(page)).toHaveLength(1)
   })
 
   test('«Envia una prova» says what the push service answered; removing a device asks first', async ({ page, context }) => {

@@ -240,12 +240,16 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   Lliurament de millor esforç: la campaneta continua sent la referència.
 - **Cicle de vida al dispositiu:** «Desactiva-les en aquest dispositiu» treu la subscripció del navegador, el
   dispositiu del servidor i, amb `PWA_WORKER=push`, el service worker, tot de seguida; tancar la sessió fa el mateix.
-  Cada cop que l'app s'obre, el dispositiu torna a enviar la seva subscripció: es manté al dia i, després d'una
-  sessió caducada, torna sola en entrar. En un navegador compartit, la subscripció que hi va deixar una altra
-  persona es treu en lloc de passar a qui entra. Si la instal·lació canvia les claus, el dispositiu es torna a
+  Cada cop que l'app s'obre, el dispositiu refresca la seva subscripció, i només això: el dispositiu que hi ha a la
+  llista és el consentiment de la persona. Si el servidor ja no el coneix (l'han tret des d'un altre dispositiu, o la
+  sessió va acabar: caducada, contrasenya restablerta, compte desactivat), el navegador deixa de ser un dispositiu,
+  ho diu un cop («Les notificacions d'aquest dispositiu s'han aturat…») i la persona les torna a activar amb un clic
+  (el permís ja hi és). En un navegador compartit, la subscripció que hi va deixar una altra persona es treu en lloc
+  de passar a qui entra. Si la instal·lació canvia les claus, un dispositiu que el servidor coneix es torna a
   subscriure sol en obrir l'app.
 - **Límits coneguts:** un dispositiu va lligat a la sessió que el va activar. Tancar-la el treu, i passats 7 dies
-  sense obrir l'app la sessió caduca i el push s'atura fins que la persona torna a entrar. Els clients del portal no
+  sense obrir l'app la sessió caduca i el push s'atura fins que la persona torna a entrar i les torna a activar en
+  aquell dispositiu (un clic). Els clients del portal no
   tenen push. No hi ha widgets ni apps natives.
 - Spec: [installable-app](../product/specs/installable-app.md).
 

@@ -114,6 +114,48 @@ describe('OR-6 registering a device', () => {
     expect(fresh.id).not.toBe(old.id)
   })
 
+  it('opening the app only refreshes a device the server still knows: new keys, same device, and it follows the person to a new session', async () => {
+    const ana = await signedIn(await makeUser('member', 'Ana'))
+    const sub = subscription()
+    const device = await registerDevice(ana, { ...sub, label: 'El meu mòbil' }, IPHONE)
+    const again = await signedIn(ana)
+    const refreshed = await registerDevice(again, { ...subscription(sub.endpoint), refresh: true }, IPHONE)
+    expect(refreshed).toMatchObject({ id: device.id, label: 'El meu mòbil', current: true })
+    expect((await rows()).map(r => r.sessionId)).toEqual([again.sessionId])
+    // The browser renewed the subscription (a new endpoint): the device of this session takes it.
+    const renewed = subscription()
+    expect(await registerDevice(again, { ...renewed, refresh: true }, IPHONE)).toMatchObject({ id: device.id, label: 'El meu mòbil', current: true })
+    expect((await rows()).map(r => r.endpoint)).toEqual([renewed.endpoint])
+  })
+
+  it('a device removed from elsewhere does not come back when its browser opens the app again', async () => {
+    const ana = await signedIn(await makeUser('member', 'Ana'))
+    const sub = subscription()
+    const device = await registerDevice(ana, sub, IPHONE)
+    await removeDevice(await signedIn(ana), device.id)
+    await expectFail(registerDevice(ana, { ...sub, refresh: true }, IPHONE), 409, 'push_device_unknown')
+    expect(await rows()).toEqual([])
+    // Nor after the session ended (the device went with it): the person turns push on again themself.
+    const later = await signedIn(ana)
+    await expectFail(registerDevice(later, { ...sub, refresh: true }, IPHONE), 409, 'push_device_unknown')
+    expect(await rows()).toEqual([])
+    expect(await registerDevice(later, sub, IPHONE)).toMatchObject({ current: true })
+  })
+
+  it('a refresh never takes over another person\'s device', async () => {
+    const ana = await signedIn(await makeUser('member', 'Ana'))
+    const bru = await signedIn(await makeUser('member', 'Bru'))
+    const sub = subscription()
+    await registerDevice(ana, sub, IPHONE)
+    await expectFail(registerDevice(bru, { ...sub, refresh: true }, CHROME_MAC), 409, 'push_device_unknown')
+    expect((await rows()).map(r => r.userId)).toEqual([ana.userId])
+    // Not even when Bru has a device of their own in this session.
+    await registerDevice(bru, subscription(), CHROME_MAC)
+    await expectFail(registerDevice(bru, { ...sub, refresh: true }, CHROME_MAC), 409, 'push_device_unknown')
+    expect((await rows()).filter(r => r.endpoint === sub.endpoint).map(r => r.userId)).toEqual([ana.userId])
+    expect(await rows()).toHaveLength(2)
+  })
+
   it('refuses when push is off, an endpoint outside the known services, broken keys, and an eleventh device', async () => {
     const ana = await signedIn(await makeUser('member', 'Ana'))
     await expectFail(registerDevice(ana, subscription('https://internal.service/push/x')), 400, 'push_endpoint_not_allowed')

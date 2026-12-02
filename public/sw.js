@@ -97,7 +97,8 @@ self.addEventListener('notificationclick', (event) => {
 })
 
 // The browser replaced this device's subscription: tell the server with the person's session (best effort; the app
-// re-sends it anyway the next time it opens).
+// re-sends it anyway the next time it opens). A refresh, like the app's own: the server only accepts the new endpoint
+// for the device this session already has, so a device the person removed from their list does not come back.
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil((async () => {
     try {
@@ -105,7 +106,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       const fresh = event.newSubscription || (options ? await self.registration.pushManager.subscribe(options) : null)
       if (!fresh) return
       const { endpoint, keys } = fresh.toJSON()
-      await fetch('/api/v1/me/push-subscriptions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint, keys }) })
+      await fetch('/api/v1/me/push-subscriptions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint, keys, refresh: true }) })
     }
     catch { /* nothing to do from here */ }
   })())

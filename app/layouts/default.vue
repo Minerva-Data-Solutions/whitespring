@@ -114,9 +114,19 @@ const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waitin
 const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
 const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
+// Opening the app found that this device is no longer in the person's list (removed from another browser, or its
+// session ended): it stopped receiving, said once; the settings card offers to turn push on again.
+const push = usePush()
+const toasts = useToasts()
+watch(push.stopped, (stopped) => {
+  if (!stopped) return
+  toasts.warning(t('push.stopped'))
+  push.stopped.value = false
+})
+
 async function signOut() {
   // This browser stops receiving push for the person who leaves (the server's device goes with the session).
-  await usePush().forget()
+  await push.forget()
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
   me.value = null

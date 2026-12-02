@@ -17,7 +17,11 @@ import { vapidConfig } from './vapid'
 /** Enough for every browser and phone of one person; keeps one account from making the server fan out without bound. */
 export const MAX_DEVICES = 10
 
-export interface DeviceInput { endpoint: string, keys: { p256dh: string, auth: string }, label?: string | null }
+export interface DeviceInput {
+  endpoint: string, keys: { p256dh: string, auth: string }, label?: string | null
+  /** The app re-sending its subscription when it opens: only a device the server still knows is updated, none is created. */
+  refresh?: boolean
+}
 type Row = typeof pushSubscriptions.$inferSelect
 
 /** What the API shows of a device. `current`: it is the device of the browser session making the request. */
@@ -42,6 +46,11 @@ export async function listDevices(actor: Actor) {
  * with a browser session: a token or an agent has no device. One session has one device: a new endpoint from the same
  * session replaces the old one (browsers renew subscriptions). An endpoint that belonged to someone else (a shared
  * computer) starts again as this person's, without what was queued for the other.
+ *
+ * `refresh` is what the app sends by itself when it opens (and the worker when the browser renews the subscription).
+ * The stored device is the person's consent, so a refresh never creates one: it updates the device that has this
+ * endpoint, or the device of this session (a renewed endpoint), and otherwise answers `push_device_unknown` — a device
+ * removed from another browser, or one that went with its session, only comes back when the person turns push on.
  */
 export async function registerDevice(actor: Actor, input: DeviceInput, userAgent?: string) {
   requireInternal(actor)
@@ -58,6 +67,13 @@ export async function registerDevice(actor: Actor, input: DeviceInput, userAgent
     if (!s) fail(401, 'unauthenticated')
     const [existing] = await tx.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, input.endpoint)).for('update')
     const values = { sessionId, p256dh: input.keys.p256dh, auth: input.keys.auth, label, lastError: null, updatedAt: new Date() }
+    if (input.refresh && existing?.userId !== actor.userId) {
+      // Someone else's endpoint is never taken by a refresh; a new endpoint is only accepted for this session's device.
+      const [mine] = existing ? [] : await tx.select().from(pushSubscriptions).where(and(eq(pushSubscriptions.sessionId, sessionId), eq(pushSubscriptions.userId, actor.userId))).for('update')
+      if (!mine) fail(409, 'push_device_unknown')
+      const [row] = await tx.update(pushSubscriptions).set({ ...values, endpoint: input.endpoint, label: input.label?.trim() || mine!.label || label }).where(eq(pushSubscriptions.id, mine!.id)).returning()
+      return view(row!, actor)
+    }
     if (existing?.userId === actor.userId) {
       await tx.delete(pushSubscriptions).where(and(eq(pushSubscriptions.sessionId, sessionId), ne(pushSubscriptions.id, existing.id)))
       // A refresh (the app re-sends its subscription every time it opens) keeps the name the person gave.
