@@ -340,7 +340,11 @@ test.describe('a person of the team', () => {
 })
 
 test.describe('the service worker', () => {
-  test.use({ storageState: 'e2e/.state/member.json' })
+  // Against the server that registers the worker everywhere (PWA_WORKER=all, same ports rule as playwright.config.ts):
+  // on the push server (mode `push`) the app's own load-time check removes a worker that has no subscription, which
+  // raced with the registration this test makes by hand.
+  const workerPort = Number(process.env.E2E_WORKER_PORT ?? Number(process.env.E2E_PORT ?? 38400) + 1)
+  test.use({ storageState: 'e2e/.state/member.json', baseURL: `http://127.0.0.1:${workerPort}` })
 
   test('shows what the server sends — even what it cannot read — and a tap brings the open window to the page without reloading it', async ({ page, context }) => {
     await page.goto('/today')
