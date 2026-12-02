@@ -9,11 +9,11 @@ import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
 import { auditEvents, directCosts, expenses, internalMemberships, projects, workAreas } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
-import { createExpenseCategory } from '../server/services/accounting/expense-categories'
+import { createExpenseCategory, updateExpenseCategory } from '../server/services/accounting/expense-categories'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { archiveExpense, createExpense, getExpense, insertExpense, listExpenses, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
 import { createRecurringExpense, getRecurringExpense, updateRecurringExpense } from '../server/services/accounting/recurring'
-import { createSupplier } from '../server/services/accounting/suppliers'
+import { createSupplier, updateSupplier } from '../server/services/accounting/suppliers'
 import { createTaxRate } from '../server/services/accounting/taxes'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { saveClient } from '../server/services/clients'
@@ -217,6 +217,24 @@ describe('closed months (month-close 03)', () => {
     await reopenClose(w.admin, close.id, { version: close.version, reason: 'Correcció' })
     expect((await patch(w, noted, { issueDate: '2026-11-02' })).issueDate).toBe('2026-11-02')
     expect(await liveOf(e.id)).toEqual([expect.objectContaining({ id: cost!.id, incurredOn: '2026-11-02' })])
+  })
+
+  it('renaming the supplier or the category does not lock the expense: its text follows, its figures stay frozen', async () => {
+    const w = await world()
+    const { e } = await closedOctober(w)
+    const [cost] = await liveOf(e.id)
+    await updateSupplier(w.accountant, w.cloud.id, routes.updateSupplier.body.parse({ name: 'Cloud SL', version: w.cloud.version }))
+    await updateExpenseCategory(w.accountant, w.software.id, routes.updateExpenseCategory.body.parse({ name: 'Software', version: w.software.version }))
+    // Notes and due date: 200, the cost keeps its amount, date, project and rebillable mark; only its label follows.
+    const noted = await patch(w, e, { notes: 'Revisada' })
+    const due = await patch(w, noted, { dueDate: '2026-12-31' })
+    expect(due).toMatchObject({ notes: 'Revisada', dueDate: '2026-12-31' })
+    expect(await rowsOf(e.id)).toEqual([{ ...cost, description: 'Software · Cloud SL', updatedAt: expect.any(Date) }])
+    // The close keeps the text it froze.
+    expect((await groupDetail(w.admin, '2026-10', w.key)).costs).toEqual([expect.objectContaining({ description: 'Programari · Cloud Inc', amount: '110.50' })])
+    // A figure still needs the month open.
+    await expectFail(patch(w, due, { lines: [{ base: '300.00', taxRateId: w.vat21.id }] }), 409, 'period_locked')
+    expect((await liveOf(e.id))[0]).toMatchObject({ amount: '110.50' })
   })
 })
 

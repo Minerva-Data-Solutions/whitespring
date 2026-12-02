@@ -4,7 +4,7 @@
 // «revisada el …»), the «Exporta» menu (Esc closes it and gives the focus back), the closed period (fiscal fields read
 // only, the payment still works) and a late answer of the totals preview that never replaces the latest one. Desktop
 // and 390 px; each run uses its own seeded expenses (e2e/seed.ts) or makes its own (the same admin runs both). «Nova
-// despesa» is in the command palette.
+// despesa» is in the command palette. A `409 stale` keeps the withholding base typed (its type and base are one choice).
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -299,6 +299,38 @@ test('keyboard only: «Exporta» opens, Esc closes it and the focus goes back to
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toContain('text/csv')
   await noSideScroll(page)
+})
+
+test('409 stale: someone changes the withholding type while I edit its base — «Mantén el meu» keeps my base', async ({ page }) => {
+  // The type and the base are one choice: taking the other type never overwrites the base typed here in silence.
+  const run = test.info().project.name
+  const id = await madeExpense(page, `Retenció ${run}`)
+  const get = async () => (await (await page.request.get(`/api/v1/expenses/${id}`)).json()) as { version: number, legalEntity: { id: string }, withholding: { typeId: string, base: string } | null }
+  const entityId = (await get()).legalEntity.id
+  const types = await (await page.request.get(`/api/v1/legal-entities/${entityId}/withholding-types`)).json() as { id: string, name: string }[]
+  const irpf = types.find(w => w.name === 'IRPF professionals')!.id
+  const rent = await page.request.post(`/api/v1/legal-entities/${entityId}/withholding-types`, { data: { name: `Lloguer ${run}`, kind: 'rent', percent: '19' } })
+  expect(rent.status()).toBe(200)
+  const rentId = (await rent.json() as { id: string }).id
+  expect((await page.request.patch(`/api/v1/expenses/${id}`, { data: { withholdingTypeId: irpf, version: (await get()).version } })).status()).toBe(200)
+
+  await open(page, `/accounting/expenses/${id}`)
+  await page.locator('summary').filter({ hasText: 'Altres dades' }).click()
+  const baseField = page.getByRole('textbox', { name: /^Base de la retenció/ })
+  await expect(baseField).toHaveValue('18.00')
+  await baseField.fill('10')
+  // Meanwhile someone else saves another withholding type (the base stays as it was).
+  expect((await page.request.patch(`/api/v1/expenses/${id}`, { data: { withholdingTypeId: rentId, version: (await get()).version } })).status()).toBe(200)
+
+  await page.locator('#expense-save').click()
+  const choice = page.getByRole('radiogroup', { name: 'Retenció' })
+  await expect(choice).toBeVisible()
+  await expect(choice.getByRole('radio', { name: 'Mantén el meu' })).toBeChecked()
+  await expect(baseField).toHaveValue('10')
+  await page.getByRole('button', { name: 'Desa amb aquesta tria' }).click()
+  await expect(page.locator('#expense-save-state')).toHaveText('Tot desat.')
+  expect((await get()).withholding).toMatchObject({ typeId: irpf, base: '10.00' })
+  await expect(baseField).toHaveValue('10.00')
 })
 
 test('keyboard only: in the closed period the fiscal fields are read only and paying still works', async ({ page }) => {

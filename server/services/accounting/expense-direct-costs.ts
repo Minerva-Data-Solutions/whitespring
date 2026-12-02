@@ -3,8 +3,9 @@
 // non-deductible tax) in the company's currency, on the document date, rebillable or not, described «category ·
 // supplier or concept». Anything else has none. The expenses service calls `syncExpenseDirectCost` inside the same
 // transaction as every write (create, edit, archive, restore; confirm in OR-6), with the expense row already held, so
-// two writers never leave two live rows (the partial unique index is the net). A row that changes takes the month
-// locks of its old and new (project, date) together, in the global order of `month-lock.ts` (409 period_locked).
+// two writers never leave two live rows (the partial unique index is the net). A row whose figures change (amount,
+// currency, date, project, rebillable, live or retired) takes the month locks of its old and new (project, date)
+// together, in the global order of `month-lock.ts` (409 period_locked); its text alone follows without them.
 // The accounting flag authorises it: the project's finance permission does not apply (spec, «Projecte i cost directe»);
 // the project side cannot edit or withdraw such a cost (409 managed_by_expense, `rates.ts`). Areas still count
 // (AGENTS.md): a project of a members-only company area is offered and accepted only to whoever sees it (a member, or
@@ -78,7 +79,12 @@ export async function syncExpenseDirectCost(tx: Tx, actor: Actor, e: Expense): P
   const wanted = await wantedOf(tx, e)
   let liveId: string | null = live?.id ?? null
   const same = live && wanted && live.projectId === wanted.projectId && live.amount === wanted.amount && live.currency === wanted.currency
-    && live.incurredOn === wanted.incurredOn && live.rebillable === wanted.rebillable && live.description === wanted.description
+    && live.incurredOn === wanted.incurredOn && live.rebillable === wanted.rebillable
+  // The text («category · supplier») is a label, like a project's name: it follows a renamed supplier or category without
+  // the month lock. A closed month keeps the text it froze in its own lines (`month_close_lines`).
+  if (same && live.description !== wanted.description) {
+    await tx.update(directCosts).set({ description: wanted.description, updatedAt: new Date() }).where(eq(directCosts.id, live.id))
+  }
   if ((live || wanted) && !same) {
     if (wanted && live?.projectId !== wanted.projectId) await checkExpenseProject(tx, null, wanted.projectId, wanted.currency)
     await assertProjectsOpen(tx, [

@@ -699,3 +699,17 @@ Per ordre de risc:
   una àrea personal, per a tothom (també el propietari, com els pressupostos); en una àrea d'empresa només per a
   membres, `{ id, name: null }` com fins ara. Restaurar una despesa arxivada d'un projecte que ja és personal respon
   `400 invalid_project`.
+
+### Revisió del nasty judge (ronda 2, 2026-12-02)
+
+- **Conflicte `409 stale` amb la retenció:** el tipus i la base de la retenció són un sol element del conflicte
+  («Retenció»), com les línies i el total. Abans, agafar el tipus nou que havia desat una altra persona sobreescrivia en
+  silenci la base que s'estava editant, i «Mantén el meu» no la recuperava. Ara, si l'altre canvia el tipus i tu la
+  base, es pregunta; «Mantén el meu» desa el teu tipus i la teva base, «Agafa el nou» els de la versió nova (prova e2e
+  a `accounting-expenses.spec.ts`, escriptori i 390 px).
+- **El text del cost directe no depèn del mes tancat:** reanomenar el proveïdor o la categoria canvia el text
+  («categoria · proveïdor») que en surt, i una edició posterior de la despesa (notes, venciment) fallava amb
+  `409 period_locked` encara que no canviés cap xifra. Ara només demanen el mes obert l'import, la moneda, la data, el
+  projecte, «repercutible» i que el cost visqui o es retiri; el text s'actualitza sense el bloqueig, com el nom d'un
+  projecte o d'una tasca en un mes tancat: el tancament en conserva la seva còpia (`month_close_lines`), de manera que
+  el mes tancat no canvia (`expense-direct-costs.test.ts`).

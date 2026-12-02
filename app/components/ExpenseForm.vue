@@ -6,10 +6,10 @@
 // up here. Saving sends the whole body through `onSave` (awaited). It reports unsaved edits (`dirty`) for the page's
 // leave guard. A new expense takes the supplier's default category and withholding (if of this company) when chosen.
 //
-// A save refused with `409 stale` keeps every edit and compares, field by field (the lines count as one), the version the
-// edit started from, the current one and the edit: what only the other side changed is taken, what only the person
-// changed is kept, and what both changed is asked («Mantén el meu» / «Agafa el nou»); then the current version becomes
-// the base (`rebase`) and «Desa» saves with its `version`.
+// A save refused with `409 stale` keeps every edit and compares, field by field, the version the edit started from, the
+// current one and the edit (the lines count as one, and so do the withholding's type and base): what only the other
+// side changed is taken, what only the person changed is kept, and what both changed is asked («Mantén el meu» /
+// «Agafa el nou»); then the current version becomes the base (`rebase`) and «Desa» saves with its `version`.
 //
 // «Altres dades» also holds the project (OR-5, SearchPicker over GET /accounting/projects) and «Repercutible al client»,
 // enabled only with a project: the server keeps the project's direct cost in step. A refusal about it (closed month,
@@ -126,9 +126,10 @@ const body = () => bodyFrom(form, lines.value)
 const pristine = ref('')
 let sent: string | null = null
 let base = {} as Record<string, string>
+/** The fields a `409 stale` compares; the withholding's type and base are one (a base belongs to its type). */
 function fieldsOf(f: Form, ls: EditTaxLine[]): Record<string, string> {
-  const b = bodyFrom(f, ls) as Record<string, unknown>
-  return Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'legalEntityId').map(([k, v]) => [k, JSON.stringify(v ?? null)]))
+  const { legalEntityId: _entity, withholdingTypeId, withholdingBase, ...b } = bodyFrom(f, ls) as Record<string, unknown>
+  return Object.fromEntries(Object.entries({ ...b, withholding: [withholdingTypeId, withholdingBase] }).map(([k, v]) => [k, JSON.stringify(v ?? null)]))
 }
 function load(e: Expense | null) {
   Object.assign(form, formOf(e))
@@ -253,19 +254,19 @@ const FIELD_LABELS: Record<string, string> = {
   documentNumber: 'accounting.expenses.documentNumber', issueDate: 'accounting.expenses.issueDate', description: 'accounting.expenses.description',
   operationDate: 'accounting.expenses.operationDate', dueDate: 'accounting.expenses.dueDate', notes: 'accounting.expenses.notes', currency: 'accounting.document.currency',
   exchangeRate: 'accounting.expenses.exchangeRate', rateSource: 'accounting.expenses.rateSource', rateDate: 'accounting.expenses.rateDate',
-  withholdingTypeId: 'accounting.expenses.withholding', withholdingBase: 'accounting.expenses.withholdingBase', lines: 'accounting.expenses.lines.title',
+  withholding: 'accounting.expenses.withholding', lines: 'accounting.expenses.lines.title',
   projectId: 'accounting.expenses.project', rebillable: 'accounting.expenses.rebillable',
 }
 const conflict = ref<{ current: Expense, taken: string[], fields: { field: string, choice: 'mine' | 'theirs' }[] } | null>(null)
 const conflictPanel = ref<{ focus: () => void } | null>(null)
-/** Puts the current version's value of one field into the edit (the lines and the total go together). */
+/** Puts the current version's value of one field into the edit (the lines and the total go together, as the withholding's type and base). */
 function take(f: string, cur: Expense) {
   const theirs = formOf(cur)
   if (f === 'lines') {
     Object.assign(form, { breakdown: theirs.breakdown, total: theirs.total })
     lines.value = linesOf(cur)
   }
-  else if (f === 'withholdingTypeId' || f === 'withholdingBase') Object.assign(form, { withholdingTypeId: theirs.withholdingTypeId, withholdingBase: theirs.withholdingBase })
+  else if (f === 'withholding') Object.assign(form, { withholdingTypeId: theirs.withholdingTypeId, withholdingBase: theirs.withholdingBase })
   else if (f in theirs) Object.assign(form, { [f]: theirs[f as keyof Form] })
 }
 watch(() => props.saveError, (e) => {
