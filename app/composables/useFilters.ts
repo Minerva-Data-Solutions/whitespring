@@ -20,3 +20,12 @@ export function usePersistedRef<T>(key: string, initial: T) {
   }
   return state
 }
+
+/**
+ * Filters a link asks for (`?mine=1`, `?filter=…`) win over the remembered ones: applied now and again once the
+ * remembered values are restored after hydration (call it after the `usePersistedRef`s it overrides).
+ */
+export function useLinkFilters(apply: () => void) {
+  apply()
+  if (import.meta.client && getCurrentInstance()) onMounted(apply)
+}

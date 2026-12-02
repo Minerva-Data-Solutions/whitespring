@@ -368,8 +368,37 @@ test('Tasks opened from Today show the set they came with, and the filter can be
   await expect(chip).toBeVisible()
   await chip.click()
   await expect(page).not.toHaveURL(/dueFrom/)
+  // A search left here last time never hides part of the set Today announces.
+  await page.getByRole('searchbox').fill('cap tasca es diu així')
   await page.goto('/tasks?involved=me&status=blocked')
   await ready(page)
   await expect(page.getByRole('button', { name: 'Treu el filtre: Meves o dels meus projectes' })).toBeVisible()
   await expect(page.getByRole('main').getByRole('link', { name: 'Textos legals', exact: true }).first()).toBeVisible()
+})
+
+test('Today: a quick capture sends once, locked while it is out, and a failed suggestion is said once', async ({ page }) => {
+  // The suggestion fails: the card says so with one retry, and nothing pretends there is nothing to do.
+  // Client-side navigation, so the request goes through the browser (the server render would not be intercepted).
+  await page.goto('/tasks')
+  await ready(page)
+  await page.route('**/api/v1/assist/next-task', r => r.fulfill({ status: 500, body: '{}' }))
+  await go(page, '/today')
+  await expect(page).toHaveURL(/\/today$/)
+  await expect(page.getByRole('heading', { name: 'No s\'ha pogut carregar la tasca suggerida' })).toBeVisible()
+  await expect(page.getByText('Res pendent ara mateix')).toHaveCount(0)
+  // A slow add: the box is read-only meanwhile and a second Enter adds nothing.
+  let posts = 0
+  await page.route('**/api/v1/quick-items', async (r) => {
+    if (r.request().method() === 'POST') { posts++; await new Promise(done => setTimeout(done, 800)) }
+    await r.fallback()
+  })
+  const box = page.locator('#quick-new')
+  const title = `Un sol cop ${test.info().project.name}`
+  await box.fill(title)
+  await box.press('Enter')
+  await expect(box).toHaveAttribute('readonly', '')
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  expect(posts).toBe(1)
+  await expect(page.getByText(title, { exact: true })).toHaveCount(1)
 })

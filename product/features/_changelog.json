@@ -1,4 +1,12 @@
 {
+  "v0.25.1": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "Projectes i Avui: darrers punts del nasty judge (UI 9/10)",
+    "features": [
+      "ui-review-projects-today"
+    ]
+  },
   "v0.25.0": {
     "status": "released",
     "date": "2026-12-02",

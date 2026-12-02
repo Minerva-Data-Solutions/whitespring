@@ -9,8 +9,10 @@ const to = ref('')
 // A link from Today (`?who=me&to=…`) opens exactly my steps up to that date, over what was left here last time.
 const route = useRoute()
 const me = useMe()
-if (route.query.who === 'me' && me.value?.id) who.value = me.value.id
-if (typeof route.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.to)) to.value = route.query.to
+useLinkFilters(() => {
+  if (route.query.who === 'me' && me.value?.id) who.value = me.value.id
+  if (typeof route.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.to)) to.value = route.query.to
+})
 const { data: people } = useFetch<{ id: string, name: string }[]>('/api/v1/users', { default: () => [] })
 const { data: steps, refresh, error } = useFetch<NextStep[]>('/api/v1/next-steps', {
   query: computed(() => ({ assigneeId: who.value || undefined, from: from.value || undefined, to: to.value || undefined })), default: () => [],

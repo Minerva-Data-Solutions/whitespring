@@ -136,3 +136,38 @@ test('a session on Monday at 00:30 (local) opens Monday\'s week in Temps', async
   await expect(page.locator(`#project-sessions a[href*="week=${monday}"]`).first()).toBeVisible()
   await page.request.delete(`/api/v1/time-entries/${entry.id}`)
 })
+
+// ui-review projectes ronda 5.
+test('a conflict on the remaining estimate keeps what was typed and says what the server has', async ({ page }) => {
+  await open(page, `${P}?tab=summary`)
+  const field = page.locator('#remaining-hours')
+  await field.fill('9')
+  const p = await (await page.request.get(`/api/v1${P}`)).json() as { version: number, estimatedRemainingMinutes: number | null }
+  expect((await page.request.patch(`/api/v1${P}`, { data: { version: p.version, estimatedRemainingMinutes: 300 } })).status()).toBe(200)
+  await page.getByRole('button', { name: 'Desa l\'estimació' }).click()
+  const alert = page.getByRole('alert').filter({ hasText: 'Algú ha canviat l\'estimació' })
+  await expect(alert).toContainText('5 h')
+  await expect(field).toHaveValue('9')
+  await alert.getByRole('button', { name: /^Carrega la versió del servidor/ }).click()
+  await expect(field).toHaveValue('5')
+  const now = await (await page.request.get(`/api/v1${P}`)).json() as { version: number }
+  await page.request.patch(`/api/v1${P}`, { data: { version: now.version, estimatedRemainingMinutes: p.estimatedRemainingMinutes } })
+})
+
+test('«back» to an address without a sessions filter puts the filter back to «Totes»', async ({ page }) => {
+  await open(page, `${P}?tab=summary`)
+  await page.goto(`${P}?tab=summary&sessions=unvalued`)
+  await page.waitForLoadState('networkidle')
+  const sessions = page.locator('#project-sessions')
+  await expect(sessions.getByRole('button', { name: 'Sense valorar', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(location.pathname + '?tab=summary'))
+  await expect(sessions.getByRole('button', { name: 'Totes', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('cancelling a new template gives the focus back to «Nova plantilla»', async ({ page }) => {
+  await open(page, '/projects?tab=templates')
+  await page.locator('#new-template-open').click()
+  await expect(page.locator('#new-template-name')).toBeFocused()
+  await page.locator('#new-template').getByRole('button', { name: 'Cancel·la', exact: true }).click()
+  await expect(page.locator('#new-template-open')).toBeFocused()
+})

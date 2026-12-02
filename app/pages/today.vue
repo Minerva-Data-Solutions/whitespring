@@ -175,8 +175,11 @@ const plannedLine = computed(() => {
             </p>
             <h2 id="h-now" class="text-2xl sm:text-3xl font-extrabold tracking-tight break-words mt-0.5">
               <NuxtLink v-if="nowTaskId" :to="sheetLink(nowTaskId)" class="link link-hover decoration-2">{{ running?.taskTitle ?? blockNow?.taskTitle ?? next?.task?.title }}</NuxtLink>
+              <template v-else-if="nextError">{{ t('today.nowUnknown') }}</template>
               <template v-else>{{ t('today.nothingNow') }}</template>
             </h2>
+            <!-- The suggestion failed to load: say so here, never «nothing to do». -->
+            <LoadError v-if="!nowTaskId && nextError" compact class="mt-2" @retry="refreshNext()" />
             <div class="flex flex-wrap items-center gap-2 mt-2.5">
               <NuxtLink v-if="nowProjectId && nowProjectName" :to="`/projects/${nowProjectId}`" class="badge min-h-9 px-3 link-hover">{{ nowProjectName }}</NuxtLink>
               <span v-if="nowPlannedAt" class="badge badge-ghost gap-1"><AppIcon name="week" :size="12" />{{ nowPlannedAt }}</span>
@@ -229,7 +232,8 @@ const plannedLine = computed(() => {
               </ul>
               <NuxtLink v-if="g.total > g.items.length" :to="groupLink(g.key)" class="link text-sm mt-1 inline-flex items-center min-h-9">{{ t('today.dueMore', { n: g.total - g.items.length }) }}</NuxtLink>
             </div>
-            <template v-if="others.length || nextError">
+            <!-- One error only: when there is no task now, the card above already says the suggestion failed. -->
+            <template v-if="others.length || (nextError && nowTaskId)">
               <h3 class="text-sm font-semibold mt-4">{{ t('today.others') }}</h3>
               <LoadError v-if="nextError" compact @retry="refreshNext()" />
               <ul v-else class="rows">

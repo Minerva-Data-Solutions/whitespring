@@ -37,9 +37,13 @@ async function after(id: string, message: string) {
   if (folded && !folded.open) folded.open = true
   el?.focus()
 }
+// One add at a time: while a request is out the text is read-only and the options locked (what is typed then cannot
+// be lost when the form resets), Enter and the button do nothing; on an error everything stays.
+const adding = ref(false)
 async function add() {
   const name = title.value.trim()
-  if (!name) return
+  if (!name || adding.value) return
+  adding.value = true
   const day = more.value ? (extra.day || null) : data.value?.today
   try {
     await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, goalId: extra.goalId || null, repeat: extra.repeat } : {}) } })
@@ -52,6 +56,7 @@ async function add() {
     announce.value = t('quickList.added', { title: name, where: whereLabel(day ?? null) })
   }
   catch (e) { toasts.error(e) }
+  finally { adding.value = false }
 }
 function toggleMore() {
   more.value = !more.value
@@ -149,13 +154,13 @@ const zone = (key: string, day: string | null) => ({
       </div>
       <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
-      <form class="flex flex-col gap-2" @submit.prevent="add">
+      <form class="flex flex-col gap-2" :aria-busy="adding || undefined" @submit.prevent="add">
         <div class="flex gap-2">
           <label class="sr-only" for="quick-new">{{ t('quickList.addLabel') }}</label>
-          <input id="quick-new" v-model="title" maxlength="300" class="input input-sm flex-1 min-w-0" :placeholder="t('quickList.addPlaceholder')" autocomplete="off">
-          <button class="btn btn-primary btn-sm gap-1" :aria-label="t('quickList.add')"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('quickList.add') }}</span></button>
+          <input id="quick-new" v-model="title" maxlength="300" :readonly="adding" class="input input-sm flex-1 min-w-0" :placeholder="t('quickList.addPlaceholder')" autocomplete="off">
+          <button class="btn btn-primary btn-sm gap-1" :aria-label="t('quickList.add')" :disabled="adding"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('quickList.add') }}</span></button>
         </div>
-        <div v-if="more" id="quick-more" class="border border-[var(--line)] rounded-box p-3"><QuickItemFields v-model="extra" with-repeat /></div>
+        <fieldset v-if="more" id="quick-more" class="border border-[var(--line)] rounded-box p-3" :disabled="adding"><QuickItemFields v-model="extra" with-repeat /></fieldset>
       </form>
 
       <LoadError v-if="error" @retry="refresh()" />
@@ -189,7 +194,7 @@ const zone = (key: string, day: string | null) => ({
         </div>
 
         <details v-for="g in ahead" :key="g.day" class="rounded-box" :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)]': over === g.day }" v-bind="zone(g.day, g.day)">
-          <summary class="disclosure cursor-pointer font-semibold py-1">{{ dayName(g.day) }} <span class="badge badge-sm num">{{ g.items.length + g.upcoming.length }}</span></summary>
+          <summary class="disclosure cursor-pointer font-semibold py-1 text-sm">{{ dayName(g.day) }} <span class="badge badge-sm num">{{ g.items.length + g.upcoming.length }}</span></summary>
           <ul class="rows">
             <QuickItem
               v-for="it in g.items" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
@@ -200,13 +205,13 @@ const zone = (key: string, day: string | null) => ({
           </ul>
         </details>
         <details v-if="data.later.length" class="rounded-box">
-          <summary class="disclosure cursor-pointer font-semibold py-1">{{ t('quickList.later') }} <span class="badge badge-sm num">{{ data.later.length }}</span></summary>
+          <summary class="disclosure cursor-pointer font-semibold py-1 text-sm">{{ t('quickList.later') }} <span class="badge badge-sm num">{{ data.later.length }}</span></summary>
           <ul class="rows">
             <QuickItem v-for="it in data.later" :key="`${it.id}-${it.version}`" :item="it" :today="data.today" @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(data!.later, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove" />
           </ul>
         </details>
         <details class="rounded-box" :class="{ 'outline outline-2 outline-dashed outline-[var(--focus)]': over === 'none' }" v-bind="zone('none', null)">
-          <summary class="disclosure cursor-pointer font-semibold py-1">{{ t('quickList.to.noDay') }} <span class="badge badge-sm num">{{ data.noDay.length }}</span></summary>
+          <summary class="disclosure cursor-pointer font-semibold py-1 text-sm">{{ t('quickList.to.noDay') }} <span class="badge badge-sm num">{{ data.noDay.length }}</span></summary>
           <p v-if="!data.noDay.length" class="text-sm muted">{{ t('quickList.emptyNoDay') }}</p>
           <ul v-else class="rows">
             <QuickItem

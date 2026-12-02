@@ -41,18 +41,56 @@ const forecastDelta = computed(() => (s.value.forecastSeconds == null || s.value
 // The estimate of what is left: one field, saved on its own (PATCH with the project's version).
 const remaining = ref('')
 const serverRemaining = () => (s.value.estimatedRemainingMinutes == null ? '' : String(s.value.estimatedRemainingMinutes / 60))
-watch(() => s.value.estimatedRemainingMinutes, () => { remaining.value = serverRemaining() }, { immediate: true })
-const remainingDirty = computed(() => remaining.value !== serverRemaining())
+// The field keeps what was typed: it follows the server only while untouched or after a confirmed save, and saves
+// against the version it was copied from. A conflict keeps the attempt and says what the server has now.
+const base = ref({ value: serverRemaining(), version: props.project.version })
+const remainingDirty = computed(() => remaining.value !== base.value.value)
+// On a conflict the field keeps what was typed while the current version is read; the two choices open only once that
+// version (value and number together) has arrived, and a failed read keeps the edit with a retry.
+const conflict = ref<null | { state: 'loading' | 'failed' } | { state: 'ready', value: string, version: number }>(null)
+remaining.value = base.value.value
+watch(() => [s.value.estimatedRemainingMinutes, props.project.version] as const, () => {
+  if (remainingDirty.value) return
+  base.value = { value: serverRemaining(), version: props.project.version }
+  remaining.value = base.value.value
+})
 useUnsavedForm(() => remainingDirty.value)
+async function readCurrent() {
+  conflict.value = { state: 'loading' }
+  try {
+    const p = await $fetch<{ version: number, estimatedRemainingMinutes: number | null }>(`/api/v1/projects/${props.project.id}` as string)
+    conflict.value = { state: 'ready', value: p.estimatedRemainingMinutes == null ? '' : String(p.estimatedRemainingMinutes / 60), version: p.version }
+  }
+  catch { conflict.value = { state: 'failed' } }
+}
 async function saveRemaining() {
   try {
     await $fetch<unknown>(`/api/v1/projects/${props.project.id}` as string, {
-      method: 'PATCH', body: { version: props.project.version, estimatedRemainingMinutes: remaining.value === '' ? null : Math.round(Number(remaining.value) * 60) },
+      method: 'PATCH', body: { version: base.value.version, estimatedRemainingMinutes: remaining.value === '' ? null : Math.round(Number(remaining.value) * 60) },
     })
+    conflict.value = null
+    base.value = { value: remaining.value, version: base.value.version + 1 }
     toasts.success(t('common.saved'))
+    emit('changed')
   }
-  catch (e) { toasts.error(e) }
-  emit('changed')
+  catch (e) {
+    if (errorCode(e) === 'stale') { await readCurrent(); emit('changed') }
+    else toasts.error(e)
+  }
+}
+/** Take the current version's value, or keep mine and rebase it on that version (Save applies it). */
+function loadServerRemaining() {
+  const c = conflict.value
+  if (c?.state !== 'ready') return
+  remaining.value = c.value
+  base.value = { value: c.value, version: c.version }
+  conflict.value = null
+}
+function keepMine() {
+  const c = conflict.value
+  if (c?.state !== 'ready') return
+  base.value = { value: c.value, version: c.version }
+  conflict.value = null
 }
 
 // Sessions: loaded when opened, 100 at a time (up to the API's 500).
@@ -91,7 +129,8 @@ watch(which, (w) => {
 // And the other way round: «back»/«forward» (or a link) changing `?sessions=` changes the filter on screen.
 watch(() => props.sessionsFilter, (f) => {
   const next: Which = props.canFinance && (f === 'unvalued' || f === 'unpriced') ? f : 'all'
-  if (f && next !== which.value) which.value = next
+  // A missing `?sessions=` (back to the plain page) also puts the filter back to «all».
+  if (next !== which.value) which.value = next
   if (f && !details.value?.open) openSessions()
 })
 /** Temps on this session's person and week, filtered by the project and the current problem. */
@@ -139,6 +178,20 @@ onMounted(() => { if (props.sessionsFilter) openSessions() })
               <label class="form-control flex-1 min-w-0 max-w-48"><span class="label">{{ t('projects.estimatedRemaining') }}</span><input id="remaining-hours" v-model="remaining" type="number" min="0" step="0.25" class="input input-sm w-full"></label>
               <button class="btn btn-sm" :class="{ 'btn-primary': remainingDirty }" :disabled="!remainingDirty">{{ t('projectView.saveRemaining') }}</button>
             </form>
+            <div v-if="conflict" role="alert" class="text-sm rounded-[8px] bg-[var(--tone-rose)] px-2 py-1.5 mt-1 flex flex-col gap-1.5" :aria-busy="conflict.state === 'loading' || undefined">
+              <p v-if="conflict.state === 'loading'">{{ t('projectView.remainingConflictLoading') }}</p>
+              <template v-else-if="conflict.state === 'failed'">
+                <p>{{ t('projectView.remainingConflictFailed') }}</p>
+                <div><button type="button" class="btn btn-sm" @click="readCurrent">{{ t('common.retry') }}</button></div>
+              </template>
+              <template v-else>
+                <p>{{ t('projectView.remainingConflict', { hours: (conflict.state === 'ready' && conflict.value) || '—' }) }}</p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm" @click="loadServerRemaining">{{ t('projectView.loadServer') }}</button>
+                  <button type="button" class="btn btn-sm btn-ghost" @click="keepMine">{{ t('projectView.keepMine') }}</button>
+                </div>
+              </template>
+            </div>
           </div>
         </div>
         <!-- Secondary: initial budget, deviation from it, the agreed amount, and how all this is calculated. -->

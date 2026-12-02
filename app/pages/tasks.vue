@@ -11,12 +11,13 @@ const q = usePersistedRef('tasks.q', '')
 const projectId = usePersistedRef('tasks.project', '')
 const personId = usePersistedRef('tasks.person', '')
 // A link that says what it opens (Today: «my open tasks») wins over what was left here last time.
-if (useRoute().query.mine === '1') {
+useLinkFilters(() => {
+  if (useRoute().query.mine !== '1') return
   mine.value = true
   status.value = 'pending,ready,in_progress,blocked,in_review'
   q.value = ''
   projectId.value = ''
-}
+})
 const statuses = TASK_STATUSES
 // List or board (task-board 02): `?view=board` in the address, remembered for next time.
 const route = useRoute()
@@ -36,7 +37,13 @@ const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{
 const dueFrom = computed(() => (isDate(route.query.dueFrom) ? route.query.dueFrom : undefined))
 const dueBefore = computed(() => (isDate(route.query.dueBefore) ? route.query.dueBefore : undefined))
 const involved = computed(() => route.query.involved === 'me')
-if (involved.value && typeof route.query.status === 'string') status.value = route.query.status
+// Opening «mine or on my projects» (Today's blocked tasks) clears what was left here, so the set is exactly that.
+useLinkFilters(() => {
+  if (!involved.value) return
+  q.value = ''
+  projectId.value = ''
+  if (typeof route.query.status === 'string') status.value = route.query.status
+})
 function dropQuery(...keys: string[]) {
   const next = { ...route.query }
   for (const k of keys) delete next[k]

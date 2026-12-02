@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.25.1 — Projectes i Avui, rondes 5 i 6 del nasty judge (publicada 2026-12-02)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Enllaços d'Avui amb el seu conjunt | `tests/today-summary.test.ts` (`involved: me` = el mateix conjunt que compta Avui a les bloquejades; `summary.horizon`); `e2e/navigation.spec.ts` (el solapament obre Planificació amb el bloc marcat i enfocat; Tasques mostra i deixa treure l'interval o «meves o dels meus projectes» i neteja una cerca desada) | en verd |
+| Captura ràpida i error de suggeriment | `e2e/navigation.spec.ts`: amb una resposta lenta, un segon Retorn no crea res (1 POST) i el camp és de només lectura; amb la tasca suggerida caiguda, la targeta d'Ara ho diu i no apareix «Res pendent» | en verd, escriptori i 375 px |
+| Projectes: conflicte d'Hores, filtre de sessions, focus de plantilla | `e2e/project-drafts.spec.ts` (estimació concurrent: es conserva el que has escrit, es carrega la versió actual i es pot triar; enrere sense `?sessions=` torna a «Totes»; cancel·lar una plantilla nova torna el focus a «Nova plantilla») | en verd |
+| Zoom, reflow i focus amb barres fixes (comprovació manual del jutge) | Script Playwright sobre dev (dades fictícies) a Avui, Projectes i la fitxa (Llista, Hores, Economia): 320 px d'ample, text al 200 % a 1280 px i 390 px: cap desbordament horitzontal (abans, al 200 %, la llista de Projectes en desbordava 818 px i Avui 20); recorregut de 60 Tabs per pàgina: cap element enfocat tapat per la capçalera ni per la barra inferior (abans, fins a 14 per pàgina al mòbil; corregit amb `scroll-padding`). L'enllaç «Salta al contingut» és a sobre de la capçalera (`elementFromPoint`) | en verd |
+| Contrast amb la marca efectiva | El color de marca de producció (`#e16c50`, `settings/public`) és el mateix amb què passa la matriu d'axe de l'e2e (regla `color-contrast`, clar i fosc) | en verd |
+| Proves de comportament | `bun run test` (2026-12-02) | 675 de 675 en verd (77 fitxers) |
+| Suite e2e sencera | `bun run build && bun run test:e2e` (2026-12-02) | 822 correctes, 5 omeses, 5 fallades: la prova nova d'Avui (la ruta simulada no interceptava la càrrega del servidor; corregida i en verd, 5/5) i 3 d'`hour-bank`/`templates` que passen soles amb dades noves (11/11): depenen de les dades compartides de la tirada |
+| Nasty judge | Ronda 5: Projectes UI 9 · UX 8,8; Avui UI 9 · UX 8,7. Ronda 6: Projectes UI 9 · UX 8,9; Avui UI 9 · UX 8,9, amb els seus darrers punts resolts en aquesta versió ([revisions 09–12](../product/plans/ui-review-projects-today/assets/)) | UI 9/10 a totes dues |
+
+Pendent: proves en un iPhone i un Mac reals (tacte i lector de pantalla), com a la v0.25.0.
+
 ## v0.25.0 — app instal·lable (publicada 2026-12-02)
 
 Spec: [installable-app](../product/specs/installable-app.md). Cap prova d'aquesta secció s'ha fet en un dispositiu

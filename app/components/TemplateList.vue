@@ -11,7 +11,8 @@ const archived = usePersistedRef('templates.archived', false)
 const { data, refresh, error } = await useFetch<Item[]>('/api/v1/project-templates', { query: computed(() => ({ q: q.value || undefined, archived: archived.value ? 'true' : undefined })), default: () => [] })
 
 const showNew = defineModel<boolean>('showNew', { default: false })
-watch(showNew, (v) => { if (v) nextTick(() => document.getElementById('new-template-name')?.focus()) })
+// Opening focuses the name; closing gives the focus back to «Nova plantilla» (the name is kept for next time).
+watch(showNew, (v) => { nextTick(() => document.getElementById(v ? 'new-template-name' : 'new-template-open')?.focus()) })
 // Kept above the component: switching to «Projectes» and back never loses a name being typed.
 const name = useState('templates.newName', () => '')
 let key = newKey()

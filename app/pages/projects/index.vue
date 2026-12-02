@@ -107,7 +107,7 @@ async function createFromTemplate() {
           <a href="/api/v1/exports/projects.csv" class="btn btn-ghost btn-sm gap-2" :title="t('projectView.exportCsv')"><AppIcon name="download" :size="16" />{{ t('settings.csv') }}</a>
           <button id="new-project-open" class="btn btn-primary btn-sm gap-2" :aria-expanded="showNew" aria-controls="new-project" @click="showNew ? cancelNew() : (showNew = true)"><AppIcon name="plus" :size="16" />{{ t('projects.new') }}</button>
         </template>
-        <button v-else class="btn btn-primary btn-sm gap-2" :aria-expanded="showNewTemplate" aria-controls="new-template" @click="showNewTemplate = !showNewTemplate"><AppIcon name="plus" :size="16" />{{ t('projectTemplates.new') }}</button>
+        <button v-else id="new-template-open" class="btn btn-primary btn-sm gap-2" :aria-expanded="showNewTemplate" aria-controls="new-template" @click="showNewTemplate = !showNewTemplate"><AppIcon name="plus" :size="16" />{{ t('projectTemplates.new') }}</button>
       </template>
     </PageHeader>
     <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
@@ -172,7 +172,8 @@ async function createFromTemplate() {
           <option v-for="s in statuses" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option>
         </select>
       </div>
-      <div class="card bg-base-100">
+      <!-- A table that does not fit (large text, narrow window) scrolls inside its card, never the page. -->
+      <div class="card bg-base-100 overflow-x-auto">
         <LoadError v-if="error" @retry="refresh()" />
         <EmptyState v-else-if="!data?.length" icon="projects" :title="t('projects.emptyTitle')" :text="t('projects.emptyText')" />
         <!-- Each project with what it needs at a glance (owner, hours against budget, open and blocked work), computed by

@@ -227,6 +227,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Fitxa de projecte en seccions | INICIAL | Tasques (Llista/Tauler) · Fites · Client (Actualitzacions/Lliurables/Sol·licituds/Documents/Portal) · Seguiment (Hores/Economia/Pressupost i contracte) · Automatitzacions · Configuració; les claus antigues de `?tab=` continuen funcionant |
 | Accions secundàries en un menú per fila | INICIAL | llista ràpida i propers passos: una acció principal visible i la resta a «Accions» (36 px) |
 | Estat de valoració de les sessions | INICIAL | `GET /projects/{id}/time-entries` diu si el cost d'una sessió és conegut i per què no, només a qui té permís d'economia i sense imports |
+| Enllaços que porten el seu conjunt (v0.25.1) | INICIAL | els «N més» d'Avui obren Tasques, Propostes, Clients o Planificació amb el conjunt a l'adreça (`dueFrom`/`dueBefore`, `involved=me`, `filter`, `who`/`to`, `blocks`); un filtre de l'adreça guanya al recordat i es mostra com a filtre que es pot treure |
 
 ## Plantilles de projecte (mapa [project-templates](../product/plans/project-templates/map.md), v0.23.0)
 
