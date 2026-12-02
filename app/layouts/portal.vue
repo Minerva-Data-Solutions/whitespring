@@ -2,7 +2,7 @@
 // Client portal shell: brand, the client account and sign-out. No internal navigation.
 const { t } = useI18n()
 const me = useMe()
-const { data: pub } = await useFetch('/api/v1/settings/public')
+const { data: pub } = await usePublicSettings()
 async function signOut() {
   try { await $fetch('/api/auth/sign-out', { method: 'POST', body: {} }) }
   catch (e) { console.error('[auth] sign-out failed', e) }
