@@ -267,4 +267,19 @@ describe('the list', () => {
     expect(second.items[0]).toMatchObject({ client: { id: w.andorran.id, name: 'Botiga' }, legalEntity: { id: w.minerva.id, name: 'Minerva' } })
     await expectFail(listInvoices(w.accountant, { cursor: 'nope' }), 400, 'invalid_cursor')
   })
+
+  it('tells drafts of the same client and amount apart: first line\'s concept (collapsed and cut) and number of lines', async () => {
+    const w = await world()
+    const line = (description: string) => ({ description, quantity: '1', unitPrice: '100' })
+    const a = await createInvoice(w.accountant, parse({ clientId: w.andorran.id, lines: [line('  Disseny\n  web  '), line('Allotjament')] }))
+    const b = await createInvoice(w.accountant, parse({ clientId: w.andorran.id, lines: [line(`Manteniment ${'molt '.repeat(30)}llarg`), line('Suport')] }))
+    const c = await createInvoice(w.accountant, parse({ clientId: w.andorran.id }))
+    const items = new Map((await listInvoices(w.accountant, {})).items.map(i => [i.id, i]))
+    expect(items.get(a.id)).toMatchObject({ firstLine: 'Disseny web', lineCount: 2, quote: null, monthClose: null, rectifies: null })
+    expect(items.get(a.id)!.total).toBe(items.get(b.id)!.total)
+    const cut = items.get(b.id)!.firstLine!
+    expect([cut.length, cut.startsWith('Manteniment molt'), cut.endsWith('…')]).toEqual([100, true, true])
+    expect(items.get(c.id)).toMatchObject({ firstLine: null, lineCount: 0 })
+    expect(items.get(c.id)!.createdAt).toBeInstanceOf(Date)
+  })
 })

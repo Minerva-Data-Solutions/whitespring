@@ -8,7 +8,7 @@ import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
 import { auditEvents, internalMemberships, invoices, monthCloses } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
-import { deleteInvoice, getInvoice, updateInvoice } from '../server/services/accounting/invoices'
+import { deleteInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
 import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createTaxExemption, createTaxRate } from '../server/services/accounting/taxes'
@@ -85,6 +85,9 @@ describe('invoice from a month close (behaviour 13)', () => {
     // The usual rule: same country as the company → its default rate.
     expect(inv.lines.every(l => l.taxRateId === w.igi.id && l.taxPercent === '4.500')).toBe(true)
     expect([inv.taxTotal, inv.total]).toEqual(['77.03', '1788.70'])
+    expect((await listInvoices(w.accountant, {})).items.find(i => i.id === inv.id)).toMatchObject({
+      monthClose: { id: w.close.id, month: '2026-10' }, quote: null, firstLine: 'Manteniment · 0,33 h a 50,00 EUR/h (octubre del 2026)', lineCount: 4,
+    })
     const g = await groupDetail(w.admin, '2026-10', w.key)
     expect(g.invoice).toEqual({ id: inv.id, number: null, status: 'draft' })
     expect(g.version).toBe(w.close.version! + 1)

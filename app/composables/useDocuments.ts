@@ -273,3 +273,15 @@ export function useSentLine(doc: () => Sent | null | undefined, prefix: 'account
     return to ? t(`${prefix}.sentManualTo`, { when: when(d.sentAt), to }) : t(`${prefix}.sentManual`, { when: when(d.sentAt) })
   })
 }
+
+/**
+ * A list row's summary, under the client: what it comes from (already in words) and its first line's concept as the
+ * server cut it, with how many more lines there are («Disseny web i 2 línies més»); «Sense línies» when it has none.
+ */
+export function useRowSummary() {
+  const { t } = useI18n()
+  return (d: { firstLine: string | null, lineCount: number }, origin: string[] = []) => [
+    ...origin,
+    d.firstLine ? (d.lineCount > 1 ? t('accounting.list.firstLineMore', { line: d.firstLine, n: d.lineCount - 1 }, d.lineCount - 1) : d.firstLine) : t('accounting.list.noLines'),
+  ].filter(Boolean).join(' · ')
+}

@@ -2,18 +2,24 @@
 // Accounting → Pressupostos (OR-8): every quote, newest first, with «Carrega'n més» (the API's cursor). The list comes
 // first: «Nou pressupost» reveals the creation form (it creates a draft and opens its editor), the search is always
 // there and the rest of the filters sit behind «Filtres». Each row keeps the same places: document, states, dates, amount. The state («Caducat» included) and the totals come from the
-// server; an incomplete draft shows «Incomplet», never 0.
+// server; an incomplete draft shows «Incomplet», never 0. Under the client, the planned project and the first line (the
+// server's summary) tell drafts of the same client apart; one without a date says when it was created (not as its date).
 import type { QuoteStatus } from '~/utils/documents'
 
 interface Named { id: string, name: string }
 interface Item {
   id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, legalEntity: Named, client: Named, plannedProject: Named | null,
   currency: string, issueDate: string | null, validUntil: string | null, total: string | null, netTotal: string, complete: boolean, createdAt: string
+  firstLine: string | null, lineCount: number
 }
 const FILTERS = ['draft', 'sent', 'expired', 'accepted', 'rejected'] as const
 
 const { t } = useI18n()
 const { money, day } = useFormat()
+const summaryOf = useRowSummary()
+const summary = (i: Item) => summaryOf(i, [i.plannedProject?.name ?? ''])
+const dateText = (i: Item) => (i.issueDate ? day(i.issueDate) : t('accounting.list.created', { date: day(i.createdAt) }))
+const linkName = (i: Item) => [i.number ? `${i.number}${i.revision > 1 ? ` · v${i.revision}` : ''}` : '', i.client.name, summary(i), i.issueDate ? '' : dateText(i)].filter(Boolean).join(' · ')
 
 const filters = usePersistedRef('accounting.quotes', { clientId: '', legalEntityId: '', status: '', q: '' })
 const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters } = await useDocumentList<Item>('quotes', filters)
@@ -72,12 +78,13 @@ function closeNew() {
           <ul class="rows">
             <li v-for="i in items" :key="i.id" class="doc-row">
               <div class="doc-row-id">
-                <NuxtLink :to="`/accounting/quotes/${i.id}`" class="link link-hover font-semibold break-words"><span v-if="i.number" class="num">{{ i.number }}<template v-if="i.revision > 1"> · v{{ i.revision }}</template> · </span>{{ i.client.name }}</NuxtLink>
-                <div v-if="i.plannedProject || entities.length > 1" class="text-meta muted">{{ [i.plannedProject?.name, entities.length > 1 ? i.legalEntity.name : null].filter(Boolean).join(' · ') }}</div>
+                <NuxtLink :to="`/accounting/quotes/${i.id}`" class="link link-hover font-semibold break-words" :aria-label="linkName(i)"><span v-if="i.number" class="num">{{ i.number }}<template v-if="i.revision > 1"> · v{{ i.revision }}</template> · </span>{{ i.client.name }}</NuxtLink>
+                <div class="text-meta muted break-words line-clamp-2">{{ summary(i) }}</div>
+                <div v-if="entities.length > 1" class="text-meta muted">{{ i.legalEntity.name }}</div>
               </div>
               <div class="doc-row-state"><QuoteStatusBadge :status="i.status" :expired="i.expired" small /></div>
               <div class="doc-row-dates text-meta muted">
-                <span>{{ i.issueDate ? day(i.issueDate) : t('accounting.invoices.noDate') }}</span>
+                <span>{{ dateText(i) }}</span>
                 <span v-if="i.validUntil">{{ t('accounting.quotes.validUntilLine', { date: day(i.validUntil) }) }}</span>
               </div>
               <div class="doc-row-amount">

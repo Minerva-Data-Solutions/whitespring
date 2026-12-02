@@ -13,7 +13,7 @@ import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
 import { auditEvents, budgetRevisions, internalMemberships, numberSeries, plannedProjects, projects } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
-import { calculate, deleteInvoice, getInvoice, updateInvoice } from '../server/services/accounting/invoices'
+import { calculate, deleteInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice } from '../server/services/accounting/issue'
 import { acceptQuote, getQuoteMailDraft, quotePdf, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
 import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
@@ -176,6 +176,7 @@ describe('revisions and number (behaviour 11)', () => {
     const valid = await sentQuote(w, { validUntil: '2099-01-31' })
     expect(valid.expired).toBe(false)
     expect((await listQuotes(w.accountant, { status: ['expired'] })).items.map(i => i.id)).toEqual([old.id])
+    expect((await listQuotes(w.accountant, {})).items.find(i => i.id === old.id)).toMatchObject({ firstLine: expect.any(String), lineCount: expect.any(Number) })
     expect((await listQuotes(w.accountant, { plannedProjectId: w.planned.id, status: ['rejected'] })).items.map(i => i.id)).toEqual([q.id])
     // An expired quote can still be accepted.
     expect((await accept(w.accountant, old.id, { version: old.version })).status).toBe('accepted')
@@ -390,6 +391,11 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     // `remaining` takes what is left per tax group (the credited 100.00 comes back), once.
     const rest = await invoiceFrom(w.accountant, q.id, { remaining: true })
     expect(rest).toMatchObject({ netTotal: '733.33', quote: { id: q.id, milestoneId: null } })
+    // The list says where each one comes from: the quote (and its milestone), or the invoice a credit note corrects.
+    const listed = new Map((await listInvoices(w.accountant, {})).items.map(i => [i.id, i]))
+    expect(listed.get(rest.id)).toMatchObject({ quote: { id: q.id, number: q.number, milestone: null }, rectifies: null, monthClose: null, lineCount: 2, firstLine: `Pendent del pressupost ${q.number}` })
+    expect(listed.get(again.id)).toMatchObject({ quote: { id: q.id, number: q.number, milestone: 'Meitat' } })
+    expect(listed.get(cn.id)).toMatchObject({ quote: null, rectifies: { id: reissued.id, number: reissued.number }, firstLine: 'Descompte', lineCount: 1 })
     expect(rest.lines.map(l => [l.description, l.unitPrice])).toEqual([[`Pendent del pressupost ${q.number}`, '574.99'], [`Pendent del pressupost ${q.number}`, '158.34']])
     await expectFail(invoiceFrom(w.accountant, q.id, { remaining: true }), 409, 'nothing_pending')
     await deleteInvoice(w.accountant, rest.id)

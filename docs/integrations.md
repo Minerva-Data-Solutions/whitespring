@@ -106,7 +106,9 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
   queda) i després `createCreditNote` amb `lines` (`invoiceLineId` + `reduceBy`, la base que es treu); un pla de fites
   es comprova abans de desar-lo amb `previewQuoteBillingPlan` (amb `ids`, la fita de cada part, també retorna `issues`
   amb el que el desament refusaria —`invalid_milestone`, `milestone_invoiced`— i la `version` comprovada). Llistes amb `clientId`, `legalEntityId`, `status`,
-  `paymentStatus`, `from`, `to`, `q`, `limit` i cursor; edicions amb `version`; ordres amb `Idempotency-Key` (no la
+  `paymentStatus`, `from`, `to`, `q`, `limit` i cursor; cada element porta `firstLine` (concepte de la primera línia,
+  tallat a 100 caràcters) i `lineCount`, i les factures d'on surten (`quote` amb la fita, `monthClose`, `rectifies`),
+  per distingir esborranys del mateix client sense obrir-los; edicions amb `version`; ordres amb `Idempotency-Key` (no la
   creació d'enllaços, que tornen la URL un sol cop).
   - Errors nous: `accounting_forbidden`, `fiscal_data_missing` (amb `data.missing`), `tax_required` (amb
     `data.positions`), `no_lines`, `series_locked`, `series_missing`, `number_taken`, `date_before_last`,

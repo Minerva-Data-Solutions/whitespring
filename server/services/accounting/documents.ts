@@ -388,6 +388,21 @@ export function afterCursor(createdAt: Column, rowId: Column, cursor: string) {
 }
 
 /** `limit + 1` rows read → the page and the cursor that continues it (null on the last page). */
+/** How long the first line's concept can be in a list (it tells documents of the same client apart; the editor has it whole). */
+const FIRST_LINE_MAX = 100
+/**
+ * For a list page: each document's first line's concept (whitespace collapsed, cut to 100 characters with «…») and its
+ * number of lines, from the rows of one `DISTINCT ON` query (first line by position, count over the document's lines).
+ */
+export function lineSummaries(rows: { owner: string, description: string, lines: number }[]) {
+  const out = new Map<string, { firstLine: string, lineCount: number }>()
+  for (const r of rows) {
+    const text = r.description.replace(/\s+/g, ' ').trim()
+    out.set(r.owner, { firstLine: text.length > FIRST_LINE_MAX ? `${text.slice(0, FIRST_LINE_MAX - 1).trimEnd()}…` : text, lineCount: r.lines })
+  }
+  return out
+}
+
 export function pageOf<R>(rows: R[], limit: number, key: (r: R) => [at: string, id: string]) {
   const page = rows.slice(0, limit)
   const last = rows.length > limit ? page[page.length - 1] : undefined

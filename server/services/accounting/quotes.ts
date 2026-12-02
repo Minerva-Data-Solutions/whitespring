@@ -18,7 +18,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import {
-  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, loadClient, newDraft,
+  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, lineSummaries, loadClient, newDraft,
   pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type ResolvedLine,
 } from './documents'
 import { divRound, scaled, type Totals } from './totals'
@@ -353,12 +353,19 @@ export async function listQuotes(actor: Actor, f: Partial<z.output<typeof QuoteL
     .leftJoin(plannedProjects, eq(plannedProjects.id, quotes.plannedProjectId))
     .where(and(...where)).orderBy(desc(quotes.createdAt), desc(quotes.id)).limit(limit + 1)
   const { page, nextCursor } = pageOf(rows, limit, r => [r.at, r.quote.id])
+  // The first line's concept and the number of lines: one query for the page, never one per row.
+  const firsts = lineSummaries(page.length
+    ? await db.selectDistinctOn([quoteLines.quoteId], {
+      owner: quoteLines.quoteId, description: quoteLines.description, lines: sql<number>`(count(*) over (partition by ${quoteLines.quoteId}))::int`,
+    }).from(quoteLines).where(inArray(quoteLines.quoteId, page.map(r => r.quote.id))).orderBy(quoteLines.quoteId, asc(quoteLines.position))
+    : [])
   return {
     items: page.map(({ quote: r, ...x }) => ({
       id: r.id, status: r.status, expired: isExpired(r, day), number: r.number, revision: r.revision,
       legalEntity: { id: r.legalEntityId, name: x.entityName }, client: { id: r.clientId, name: x.clientName },
       plannedProject: r.plannedProjectId ? { id: r.plannedProjectId, name: x.plannedName! } : null,
       currency: r.currency, issueDate: r.issueDate, validUntil: r.validUntil, netTotal: r.netTotal, taxTotal: r.taxTotal, total: r.total, complete: r.total !== null,
+      firstLine: firsts.get(r.id)?.firstLine ?? null, lineCount: firsts.get(r.id)?.lineCount ?? 0,
       sentAt: r.sentAt, decidedAt: r.decidedAt, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
     nextCursor,

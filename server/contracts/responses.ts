@@ -147,9 +147,19 @@ export const CreditNotePreview = z.object({
   remainingAfter: money.meta({ description: 'What will be left of it once this credit note is issued' }),
   cancels: z.boolean().meta({ description: 'It leaves nothing of the invoice: issuing it cancels the invoice' }),
 }).meta({ id: 'CreditNotePreview', description: 'A partial credit note as it would be created: nothing is saved' })
+/** What tells documents of the same client apart in a list before they have a number. */
+const listSummary = {
+  firstLine: n(z.string()).meta({ description: 'The first line\'s concept, whitespace collapsed and cut to 100 characters (ending in «…»); null without lines' }),
+  lineCount: z.number().int(),
+}
 export const InvoiceListItem = z.object({
   id, kind: InvoiceKind, status: InvoiceStatus, number: n(z.string()), rectifiesInvoiceId: n(id), legalEntity: Named, client: Named, currency: z.string(), issueDate: n(date), operationDate: n(date), dueDate: n(date),
-  netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...paymentState, version: z.number().int(), ...stamps,
+  netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...paymentState, ...listSummary,
+  quote: n(z.object({ id, number: n(z.string()), milestone: n(z.string()).meta({ description: 'Label of the billing-plan milestone it invoices; null for the whole quote or what was left' }) }))
+    .meta({ description: 'The quote it was made from' }),
+  monthClose: n(z.object({ id, month: z.string().meta({ description: 'YYYY-MM' }) })).meta({ description: 'The closed month it was made from' }),
+  rectifies: n(z.object({ id, number: n(z.string()) })).meta({ description: 'Credit note: the invoice it corrects' }),
+  version: z.number().int(), ...stamps,
 }).meta({ id: 'InvoiceListItem' })
 export const InvoicePayment = z.object({
   id, invoiceId: id, paidOn: date, amount: money.meta({ description: 'In the invoice\'s currency' }), method: z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other']),
@@ -213,7 +223,7 @@ export const Quote = z.object({
 }).meta({ id: 'Quote' })
 export const QuoteListItem = z.object({
   id, status: QuoteStatus, expired: quoteExpired, number: n(z.string()), revision: z.number().int(), legalEntity: Named, client: Named, plannedProject: n(Named),
-  currency: z.string(), issueDate: n(date), validUntil: n(date), netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(),
+  currency: z.string(), issueDate: n(date), validUntil: n(date), netTotal: money, taxTotal: n(money), total: n(money), complete: z.boolean(), ...listSummary,
   sentAt: n(dt), decidedAt: n(dt), version: z.number().int(), ...stamps,
 }).meta({ id: 'QuoteListItem' })
 export const QuoteList = z.object({ items: z.array(QuoteListItem), nextCursor: n(z.string()) }).meta({ id: 'QuoteList' })

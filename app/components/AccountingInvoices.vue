@@ -3,18 +3,32 @@
 // first: «Nova factura» reveals the creation form (it creates a draft and opens its editor), the search is always there
 // and the rest of the filters sit behind «Filtres». Each row keeps the same places: document, states, dates, amount. Issued ones show their number; credit notes are marked (OR-4). Totals are the ones the server stored; an incomplete draft shows
 // «Incompleta», never 0. Issued invoices carry the payment state the server derives (OR-6), filterable here.
+// Under the client, what tells drafts of the same client apart: where it comes from and its first line (the server's
+// summary); a draft without dates says when it was created (never as an issue date). The link's name carries both.
 interface Named { id: string, name: string }
 interface Item {
   id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, legalEntity: Named, client: Named, currency: string,
   issueDate: string | null, operationDate: string | null, dueDate: string | null, total: string | null, netTotal: string, complete: boolean, createdAt: string
-  pendingTotal: string | null, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean
+  pendingTotal: string | null, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean, firstLine: string | null, lineCount: number
+  quote: { id: string, number: string | null, milestone: string | null } | null, monthClose: { id: string, month: string } | null, rectifies: { id: string, number: string | null } | null
 }
 const STATUSES = ['draft', 'issued', 'cancelled'] as const
 const PAYMENT_FILTERS = ['unpaid', 'partial', 'paid', 'overdue'] as const
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { money, day } = useFormat()
+const summaryOf = useRowSummary()
+/** Where it comes from, then its first line: «Del pressupost P-2026-0003 · fita «Inici» · Disseny web i 1 línia més». */
+const summary = (i: Item) => summaryOf(i, [
+  i.quote ? t('accounting.list.fromQuote', { number: i.quote.number ?? '' }) : '',
+  i.quote?.milestone ? t('accounting.list.milestone', { label: i.quote.milestone }) : '',
+  i.monthClose ? t('accounting.list.fromMonthClose', { month: formatMonth(i.monthClose.month, locale.value) }) : '',
+  i.rectifies?.number ? t('accounting.list.rectifies', { number: i.rectifies.number }) : '',
+])
+const dated = (i: Item) => i.issueDate ?? i.operationDate
+const dateText = (i: Item) => (dated(i) ? day(dated(i)) : t('accounting.list.created', { date: day(i.createdAt) }))
+const linkName = (i: Item) => [i.number, i.client.name, summary(i), dated(i) ? '' : dateText(i)].filter(Boolean).join(' · ')
 
 const filters = usePersistedRef('accounting.invoices', { clientId: '', legalEntityId: '', status: '', paymentStatus: '', from: '', to: '', q: '' })
 const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters } = await useDocumentList<Item>('invoices', filters)
@@ -87,7 +101,8 @@ function closeNew() {
           <ul class="rows">
             <li v-for="i in items" :key="i.id" class="doc-row">
               <div class="doc-row-id">
-                <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold break-words"><span v-if="i.number" class="num">{{ i.number }} · </span>{{ i.client.name }}</NuxtLink>
+                <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold break-words" :aria-label="linkName(i)"><span v-if="i.number" class="num">{{ i.number }} · </span>{{ i.client.name }}</NuxtLink>
+                <div class="text-meta muted break-words line-clamp-2">{{ summary(i) }}</div>
                 <div v-if="entities.length > 1" class="text-meta muted">{{ i.legalEntity.name }}</div>
               </div>
               <div class="doc-row-state">
@@ -96,7 +111,7 @@ function closeNew() {
                 <PaymentBadge :status="i.paymentStatus" :overdue="i.overdue" small />
               </div>
               <div class="doc-row-dates text-meta muted">
-                <span>{{ i.issueDate ? day(i.issueDate) : i.operationDate ? day(i.operationDate) : t('accounting.invoices.noDate') }}</span>
+                <span>{{ dateText(i) }}</span>
                 <span v-if="i.paymentStatus && i.dueDate">{{ t('accounting.payments.dueOn', { date: day(i.dueDate) }) }}</span>
               </div>
               <div class="doc-row-amount">

@@ -309,6 +309,20 @@ const VIEWS: View[] = [
     await page.locator('summary', { hasText: 'Compara les línies' }).click()
     await page.getByText('Diferent: concepte').waitFor()
   } },
+  // UI/UX round 4: lines reordered on both sides (same content): positions in both versions and «Ordre diferent».
+  { name: 'invoice-conflict-order', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: ['Alfa', 'Beta', 'Gamma'].map(description => ({ description, quantity: '1', unitPrice: '100' })) } })
+    const draft = await made.json() as { id: string, version: number, lines: { id: string, description: string, taxRateId: string | null, taxExemptionId: string | null }[] }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Puja la línia 2' }).click()
+    const [a, b, c] = draft.lines
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [a, c, b].map(l => ({ id: l!.id, description: l!.description, quantity: '1', unitPrice: '100', taxRateId: l!.taxRateId, taxExemptionId: l!.taxExemptionId })) } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Línies' }).waitFor()
+    await page.locator('summary', { hasText: 'Compara les línies' }).click()
+    await page.getByText('Ordre diferent', { exact: true }).first().waitFor()
+  } },
   { name: 'invoice-conflict-unread', role: 'admin', path: '/accounting', act: async (page) => {
     const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
     const draft = await made.json() as { id: string, version: number }

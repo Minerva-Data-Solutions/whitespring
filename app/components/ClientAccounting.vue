@@ -3,7 +3,8 @@
 // the accounting routes, and «Nou pressupost». «Tots els pressupostos/Totes les factures del client» open Comptabilitat on
 // that tab with the client filter on (`/accounting?tab=…&clientId=…`). Shown only to people with the accounting flag (the page decides); the
 // amounts come from those routes, never from the client's own projection. Documents opened from here come back here
-// (`?from=/clients/<id>`, the card's anchor `#client-accounting`).
+// (`?from=/clients/<id>`, the card's anchor `#client-accounting`). Each row's first line (the server's summary) tells
+// drafts apart; the link's name carries it.
 import type { QuoteStatus } from '~/utils/documents'
 
 const props = defineProps<{ clientId: string }>()
@@ -11,14 +12,17 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, plannedProject: { id: string, name: string } | null }
-interface InvoiceItem { id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean }
+interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, plannedProject: { id: string, name: string } | null, firstLine: string | null, lineCount: number }
+interface InvoiceItem { id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, currency: string, issueDate: string | null, total: string | null, netTotal: string, complete: boolean, paymentStatus: 'unpaid' | 'partial' | 'paid' | null, overdue: boolean, firstLine: string | null, lineCount: number }
 const LIMIT = 10
 const [{ data: quotes, error: qError, refresh: qRefresh }, { data: invoices, error: iError, refresh: iRefresh }] = await Promise.all([
   useFetch<{ items: QuoteItem[], nextCursor: string | null }>('/api/v1/quotes', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
   useFetch<{ items: InvoiceItem[], nextCursor: string | null }>('/api/v1/invoices', { query: { clientId: props.clientId, limit: LIMIT }, default: () => ({ items: [], nextCursor: null }) }),
 ])
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
+const summaryOf = useRowSummary()
+const quoteName = (q: QuoteItem) => q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle')
+const invoiceName = (i: InvoiceItem) => [i.number ?? t('accounting.invoices.draftTitle'), i.issueDate ? day(i.issueDate) : ''].filter(Boolean).join(' · ')
 
 const creating = ref(false)
 async function newQuote() {
@@ -44,11 +48,12 @@ async function newQuote() {
       <p v-else-if="!quotes.items.length" class="text-sm muted">{{ t('accounting.clientCard.noQuotes') }}</p>
       <ul v-else class="rows">
         <li v-for="q in quotes.items" :key="q.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <NuxtLink :to="docLink(`/accounting/quotes/${q.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto">
-            {{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}<template v-if="q.plannedProject"> · {{ q.plannedProject.name }}</template>
+          <NuxtLink :to="docLink(`/accounting/quotes/${q.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto" :aria-label="[quoteName(q), q.plannedProject?.name, summaryOf(q)].filter(Boolean).join(' · ')">
+            {{ quoteName(q) }}<template v-if="q.plannedProject"> · {{ q.plannedProject.name }}</template>
           </NuxtLink>
           <QuoteStatusBadge :status="q.status" :expired="q.expired" small />
           <span class="num">{{ q.complete ? money(q.total, q.currency) : t('accounting.quotes.incomplete') }}</span>
+          <span class="basis-full text-meta muted break-words line-clamp-2">{{ summaryOf(q) }}</span>
         </li>
       </ul>
       <NuxtLink v-if="quotes.items.length" :to="`/accounting?tab=quotes&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allQuotes') }}</NuxtLink>
@@ -57,13 +62,14 @@ async function newQuote() {
       <p v-else-if="!invoices.items.length" class="text-sm muted">{{ t('accounting.clientCard.noInvoices') }}</p>
       <ul v-else class="rows">
         <li v-for="i in invoices.items" :key="i.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <NuxtLink :to="docLink(`/accounting/invoices/${i.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto">
-            {{ i.number ?? t('accounting.invoices.draftTitle') }}<template v-if="i.issueDate"> · {{ day(i.issueDate) }}</template>
+          <NuxtLink :to="docLink(`/accounting/invoices/${i.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto" :aria-label="[invoiceName(i), summaryOf(i)].join(' · ')">
+            {{ invoiceName(i) }}
           </NuxtLink>
           <span class="badge badge-sm status-pill" :class="statusClass[i.status]">{{ t(`accounting.invoices.status.${i.status}`) }}</span>
           <span v-if="i.kind === 'credit_note'" class="badge badge-sm badge-outline">{{ t('accounting.invoices.creditNote') }}</span>
           <PaymentBadge :status="i.paymentStatus" :overdue="i.overdue" small />
           <span class="num">{{ i.complete ? money(i.total, i.currency) : t('accounting.invoices.incomplete') }}</span>
+          <span class="basis-full text-meta muted break-words line-clamp-2">{{ summaryOf(i) }}</span>
         </li>
       </ul>
       <NuxtLink v-if="invoices.items.length" :to="`/accounting?tab=invoices&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allInvoices') }}</NuxtLink>

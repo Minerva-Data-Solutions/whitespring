@@ -924,3 +924,29 @@ Per ordre de risc:
   provocat per l'API (reanomenar i facturar una fita) amb revalidació abans de desar; desament lent amb intents de
   cancel·lar i treure el pla. Vistes d'accessibilitat del panell de línies, de la lectura fallida i del conflicte del
   pla.
+
+### Revisió de UI/UX (ronda 4)
+
+- **L'ordre de les línies al conflicte:** «Compara les línies» diu la posició de cada línia a les dues versions
+  («Posició 1 → 3»; el lector de pantalla llegeix «Posició 1 a la teva versió, 3 a la versió actual») i marca «Ordre
+  diferent» quan les línies que tenen totes dues versions són en un altre ordre (afegir o treure una línia en desplaça
+  les posicions, però no és un canvi d'ordre). El recompte inclou aquestes diferències; si només canvia l'ordre, el
+  resum ho diu («3 línies en un altre ordre: el contingut és el mateix») i cada parella posa «Mateix contingut» + «Ordre
+  diferent» —mai «cap diferència» mentre hi ha conflicte—, amb la nota que el document es desa en l'ordre de la versió
+  triada.
+- **Esborranys distingibles a les llistes (API):** `GET /invoices` i `GET /quotes` retornen per a cada document
+  `firstLine` (concepte de la primera línia, espais compactats i tallat a 100 caràcters amb «…»; null sense línies) i
+  `lineCount`; les factures, a més, d'on surten: `quote` (número i etiqueta de la fita), `monthClose` (mes) i
+  `rectifies` (número de la factura que rectifica). Els conceptes de tota la pàgina surten d'una sola consulta
+  (`DISTINCT ON`), mai una per fila.
+- **Esborranys distingibles a les llistes (UI):** sota el client, en text secundari, l'origen i la primera línia («Del
+  pressupost P-2026-0003 · fita «Inici» · Disseny web i 1 línia més», «Del tancament de novembre de 2026 · …»,
+  «Rectifica F-2026-0004 · …»; als pressupostos, el projecte plantejat i la primera línia). Un document sense data diu
+  «Creat el …» (mai com a data d'emissió). El nom accessible de l'enllaç de la fila porta aquest context. El mateix
+  resum a la targeta «Pressupostos i factures» del client.
+- Proves e2e amb teclat (escriptori i 375 px): reordenacions concurrents amb el mateix contingut i total (A–B–C;
+  local B–A–C; l'altra versió A–C–B per l'API): la comparació mostra les posicions i l'ordre diferent, i es desa
+  l'ordre triat. Respostes fora d'ordre de la previsualització de la rectificativa i de la comprovació del pla de
+  fites (la ruta reté la primera resposta i respon la segona de seguida): «Recalculant…» mentre és pendent i el resum
+  correspon a l'última entrada. Proves de servei del resum de les llistes (concepte, tall, origen per pressupost i
+  fita, tancament i rectificativa).

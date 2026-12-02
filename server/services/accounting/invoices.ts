@@ -5,7 +5,8 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, monthCloses, quotes, SECOND_LOCALES } from '../../database/schema'
+import { alias } from 'drizzle-orm/pg-core'
+import { clientAccounts, files, invoiceLines, invoices, INVOICE_STATUSES, legalEntities, monthCloses, quoteMilestones, quotes, SECOND_LOCALES } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -18,7 +19,7 @@ import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { PAYMENT_FILTERS, paymentFilter, paymentState, paymentStateOf } from './payments'
 import {
-  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, loadClient, newDraft,
+  afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, lineSummaries, loadClient, newDraft,
   pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type ResolvedLine,
 } from './documents'
 import { calculateQuote } from './quotes'
@@ -227,7 +228,13 @@ export async function calculate(actor: Actor, input: z.output<typeof CalculateIn
 
 // ---- list
 
-/** Newest first; `nextCursor` continues the list (null on the last page). */
+const rectified = alias(invoices, 'rectified')
+
+/**
+ * Newest first; `nextCursor` continues the list (null on the last page). Each item says what tells it apart before it
+ * has a number: where it comes from (quote and milestone, closed month, invoice it rectifies) and its first line's
+ * concept with the number of lines (one more query for the whole page, never one per row).
+ */
 export async function listInvoices(actor: Actor, f: Partial<z.output<typeof InvoiceListQuery>> = {}) {
   requireAccounting(actor)
   const db = getDb()
@@ -255,16 +262,29 @@ export async function listInvoices(actor: Actor, f: Partial<z.output<typeof Invo
     currency: invoices.currency, issueDate: invoices.issueDate, operationDate: invoices.operationDate, dueDate: invoices.dueDate,
     netTotal: invoices.netTotal, taxTotal: invoices.taxTotal, total: invoices.total, ...paymentState(day), version: invoices.version,
     createdAt: invoices.createdAt, updatedAt: invoices.updatedAt, at: sql<string>`${invoices.createdAt}::text`,
+    quoteId: invoices.quoteId, quoteNumber: quotes.number, milestoneLabel: quoteMilestones.label, monthCloseId: invoices.monthCloseId, month: monthCloses.month,
+    rectifiedNumber: rectified.number,
   }).from(invoices)
     .innerJoin(legalEntities, eq(legalEntities.id, invoices.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, invoices.clientId))
+    .leftJoin(quotes, eq(quotes.id, invoices.quoteId)).leftJoin(quoteMilestones, eq(quoteMilestones.id, invoices.quoteMilestoneId))
+    .leftJoin(monthCloses, eq(monthCloses.id, invoices.monthCloseId)).leftJoin(rectified, eq(rectified.id, invoices.rectifiesInvoiceId))
     .where(and(...where)).orderBy(desc(invoices.createdAt), desc(invoices.id)).limit(limit + 1)
   const { page, nextCursor } = pageOf(rows, limit, r => [r.at, r.id])
+  const firsts = lineSummaries(page.length
+    ? await db.selectDistinctOn([invoiceLines.invoiceId], {
+      owner: invoiceLines.invoiceId, description: invoiceLines.description, lines: sql<number>`(count(*) over (partition by ${invoiceLines.invoiceId}))::int`,
+    }).from(invoiceLines).where(inArray(invoiceLines.invoiceId, page.map(r => r.id))).orderBy(invoiceLines.invoiceId, asc(invoiceLines.position))
+    : [])
   return {
     items: page.map(r => ({
       id: r.id, kind: r.kind, status: r.status, number: r.number, rectifiesInvoiceId: r.rectifiesInvoiceId, legalEntity: { id: r.legalEntityId, name: r.entityName }, client: { id: r.clientId, name: r.clientName },
       currency: r.currency, issueDate: r.issueDate, operationDate: r.operationDate, dueDate: r.dueDate,
       netTotal: r.netTotal, taxTotal: r.taxTotal, total: r.total, complete: r.total !== null,
       paidTotal: r.paidTotal, pendingTotal: r.pendingTotal, paymentStatus: r.paymentStatus, overdue: r.overdue,
+      firstLine: firsts.get(r.id)?.firstLine ?? null, lineCount: firsts.get(r.id)?.lineCount ?? 0,
+      quote: r.quoteId ? { id: r.quoteId, number: r.quoteNumber, milestone: r.milestoneLabel } : null,
+      monthClose: r.monthCloseId && r.month ? { id: r.monthCloseId, month: r.month } : null,
+      rectifies: r.rectifiesInvoiceId ? { id: r.rectifiesInvoiceId, number: r.rectifiedNumber } : null,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
     nextCursor,

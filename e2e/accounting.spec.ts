@@ -3,7 +3,9 @@
 // the server's totals, issue it through the confirmation, register a payment, open «Rectifica» and cancel it; correct
 // some lines of an invoice with the server's preview; and on a quote, build its billing plan (with the server's check
 // of what is assigned; leaving with the plan unsaved asks first). A draft saved by someone else meanwhile keeps the
-// person's edits and asks only about the field both changed. Dialogs keep the focus inside and give it back to the
+// person's edits and asks only about the field both changed; concurrent reorders show each line's position in both
+// versions and save the order chosen; late answers of the credit-note and billing-plan previews never replace the
+// latest one (the routes hold the first answer back). Dialogs keep the focus inside and give it back to the
 // button that opened them; states are text, not only colour. Desktop and 375 px; each run makes its own documents (the
 // same admin runs both).
 import { readFileSync } from 'node:fs'
@@ -472,6 +474,168 @@ test('keyboard only: a conflict on the lines with the same total — «Compara l
   const saved = await (await page.request.get(`/api/v1/invoices/${draft.id}`)).json() as { lines: { description: string }[] }
   expect(saved.lines.map(x => x.description)).toEqual(['Disseny de marca'])
   await noSideScroll(page)
+})
+
+test('keyboard only: concurrent reorders with the same lines and total — the comparison shows the order, and the chosen order is saved', async ({ page }) => {
+  const run = test.info().project.name
+  const names = [`Alfa ${run}`, `Beta ${run}`, `Gamma ${run}`]
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: names.map(description => ({ description, quantity: '1', unitPrice: '100' })) } })
+  expect(made.status()).toBe(200)
+  const draft = await made.json() as { id: string, version: number, total: string, lines: { id: string, description: string, taxRateId: string | null, taxExemptionId: string | null }[] }
+  const [a, b, c] = draft.lines
+  await openDraft(page, 'invoices', draft.id)
+
+  // The person moves Beta up (B–A–C); meanwhile an agent saves A–C–B: same lines, same content, same total.
+  const concept = (n: number) => page.getByRole('group', { name: `Línia ${n}`, exact: true }).getByRole('textbox', { name: 'Concepte' })
+  await concept(2).focus()
+  await tabTo(page, async () => (await focusAria(page)) === 'Puja la línia 2', { max: 8 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(concept(1)).toHaveValue(names[1]!)
+  const asLine = (l: typeof a) => ({ id: l!.id, description: l!.description, quantity: '1', unitPrice: '100', taxRateId: l!.taxRateId, taxExemptionId: l!.taxExemptionId })
+  const other = await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [a, c, b].map(asLine) } })
+  expect(other.status()).toBe(200)
+  expect((await other.json() as { total: string }).total).toBe(draft.total)
+  await tabTo(page, async () => (await focusText(page)) === 'Desa')
+  await page.keyboard.press('Enter')
+
+  const panel = page.getByRole('region', { name: /^El document ha canviat mentre l'editaves/ })
+  await expect(panel.getByRole('heading', { level: 2 })).toBeFocused()
+  const linesGroup = panel.getByRole('radiogroup', { name: 'Línies' })
+  await expect(linesGroup.getByRole('radio', { name: /^Conserva totes les meves línies/ })).toBeChecked()
+
+  // «Compara les línies»: never «cap diferència» — three lines in another order, each with its position in both.
+  await tabTo(page, async () => (await focusText(page)).startsWith('Compara les línies'), { max: 8 })
+  await focusShown(page)
+  const summary = page.locator(':focus')
+  await expect(summary).toContainText('3 línies en un altre ordre: el contingut és el mateix')
+  await expect(summary).not.toContainText('cap diferència')
+  await page.keyboard.press('Enter')
+  const compare = panel.locator('details', { hasText: 'Compara les línies' })
+  await expect(compare).toHaveAttribute('open', '')
+  await expect(compare).toContainText("el document es desarà en l'ordre de la versió que triïs")
+  const pairs = compare.locator('ol > li')
+  await expect(pairs).toHaveCount(3)
+  // In the person's order: Beta 1 → 3, Alfa 2 → 1, Gamma 3 → 2 (read out as «Posició 1 a la teva versió, 3 a la versió actual»).
+  for (const [i, [mine, theirs, name]] of ([[1, 3, names[1]], [2, 1, names[0]], [3, 2, names[2]]] as const).entries()) {
+    const pair = pairs.nth(i)
+    await expect(pair.locator('[aria-hidden="true"]', { hasText: `Posició ${mine} → ${theirs}` })).toBeVisible()
+    await expect(pair.locator('.sr-only')).toHaveText(`Posició ${mine} a la teva versió, ${theirs} a la versió actual`)
+    await expect(pair).toContainText('Mateix contingut')
+    await expect(pair.getByText('Ordre diferent', { exact: true })).toBeVisible()
+    await expect(pair).toContainText(name)
+  }
+  await expect(compare.locator('mark.diff-mark')).toHaveCount(0)
+
+  // Keep the person's order: what is saved is B–A–C.
+  await tabTo(page, async () => (await focusText(page)) === 'Desa amb aquesta tria', { max: 20 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('Tot desat.')).toBeVisible()
+  const saved = await (await page.request.get(`/api/v1/invoices/${draft.id}`)).json() as { total: string, lines: { id: string, description: string }[] }
+  expect(saved.lines.map(l => l.id)).toEqual([b!.id, a!.id, c!.id])
+  expect(saved.total).toBe(draft.total)
+  for (const [i, name] of [names[1], names[0], names[2]].entries()) await expect(concept(i + 1)).toHaveValue(name!)
+  await noSideScroll(page)
+})
+
+test('keyboard only: out-of-order answers of the credit-note preview — «Recalculant…» while pending, then only the latest amount', async ({ page }) => {
+  const run = test.info().project.name
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: [{ description: `Disseny ${run}`, quantity: '10', unitPrice: '50' }, { description: 'Allotjament', quantity: '1', unitPrice: '100' }] } })
+  const draft = await made.json() as { id: string, version: number }
+  expect((await page.request.post(`/api/v1/invoices/${draft.id}/issue`, { data: { version: draft.version } })).status()).toBe(200)
+  // The preview for «100» is held until the one for «50» has answered; then it arrives, late.
+  let release!: () => void
+  const held = new Promise<void>(r => (release = r))
+  const isOld = (body: string | null) => (JSON.parse(body ?? '{}') as { lines?: { reduceBy: string }[] }).lines?.[0]?.reduceBy === '100'
+  await page.route('**/credit-notes/preview', async (route) => {
+    if (!isOld(route.request().postData())) return route.continue()
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await openDraft(page, 'invoices', draft.id)
+
+  await tabTo(page, async () => (await focusText(page)) === 'Rectifica')
+  await page.keyboard.press('Enter')
+  const rectify = page.getByRole('dialog', { name: /^Rectificar la factura F-/ })
+  await expect(rectify.getByRole('textbox', { name: 'Motiu' })).toBeFocused()
+  await page.keyboard.type('Hores de menys')
+  await tabTo(page, async () => (await inside(rectify)) && (await page.evaluate(() => (document.activeElement as HTMLInputElement).type)) === 'radio', { max: 3 })
+  await page.keyboard.press('ArrowDown')
+  await tabTo(page, async () => (await page.evaluate(() => (document.activeElement as HTMLInputElement).type)) === 'checkbox', { max: 3 })
+  await page.keyboard.press('Space')
+  const amount = rectify.getByRole('textbox', { name: 'Redueix la base en (EUR)' })
+  await expect(amount).toBeFocused()
+  const effect = rectify.getByRole('region', { name: 'Efecte sobre la factura' }).getByRole('status')
+
+  // «100»: its answer is on its way, so the summary says «Recalculant…» and shows no figure.
+  const oldAsked = page.waitForRequest(r => r.url().includes('/credit-notes/preview') && isOld(r.postData()))
+  await page.keyboard.type('100')
+  await oldAsked
+  await expect(effect).toContainText('Recalculant…')
+  await expect(effect).not.toContainText('€')
+  // «50» answers first: its figures.
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('50')
+  await expect(effect).toContainText(/Es redueix en\s*−52,25\s€/)
+  await expect(effect).toContainText(/Total resultant\s*574,75\s€/)
+  // The late answer for «100» (−104,50 €, 522,50 €) arrives and is dropped.
+  const lateArrived = page.waitForResponse(r => r.url().includes('/credit-notes/preview') && isOld(r.request().postData()))
+  release()
+  await lateArrived
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 100))))
+  await expect(effect).toContainText(/Es redueix en\s*−52,25\s€/)
+  await expect(effect).toContainText(/Total resultant\s*574,75\s€/)
+  await expect(effect).not.toContainText('104,50')
+  await expect(effect).not.toContainText('Recalculant…')
+  await expect(amount).toHaveValue('50')
+})
+
+test('keyboard only: out-of-order answers of the billing-plan check — «Recalculant…» while pending, then only the latest split', async ({ page }) => {
+  const run = test.info().project.name
+  const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: `Projecte ${run}`, quantity: '1', unitPrice: '1000.00' }] } })
+  const quote = await res.json() as { id: string }
+  // The check for «30 %» is held until the one for «40 %» has answered; then it arrives, late.
+  let release!: () => void
+  const held = new Promise<void>(r => (release = r))
+  const isOld = (body: string | null) => (JSON.parse(body ?? '{}') as { shares?: (string | null)[] }).shares?.[0] === '30'
+  await page.route('**/billing-plan/preview', async (route) => {
+    if (!isOld(route.request().postData())) return route.continue()
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto(`/accounting/quotes/${quote.id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+
+  await tabTo(page, async () => (await focusText(page)) === 'Crea un pla de fites')
+  await page.keyboard.press('Enter')
+  const plan = page.getByRole('region', { name: 'Facturació' })
+  await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toBeFocused()
+  await page.keyboard.type('Inici')
+  await page.keyboard.press('Tab')
+  const summary = plan.locator('#plan-summary')
+
+  // «30»: its check is on its way, so the summary says «Recalculant…» and no split.
+  const oldAsked = page.waitForRequest(r => r.url().includes('/billing-plan/preview') && isOld(r.postData()))
+  await page.keyboard.type('30')
+  await oldAsked
+  await expect(summary).toHaveText('Recalculant…')
+  // «40» answers first: its split.
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('40')
+  await expect(summary).toContainText(/Assignat 40\s%\s\(400,00\s€\)\s*·\s*Falta 60\s%\s\(600,00\s€\)/)
+  // The late answer for «30» (Falta 70 %) arrives and is dropped.
+  const lateArrived = page.waitForResponse(r => r.url().includes('/billing-plan/preview') && isOld(r.request().postData()))
+  release()
+  await lateArrived
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 100))))
+  await expect(summary).toContainText(/Assignat 40\s%\s\(400,00\s€\)\s*·\s*Falta 60\s%\s\(600,00\s€\)/)
+  await expect(summary).not.toContainText('70')
+  await expect(summary).not.toContainText('Recalculant…')
 })
 
 test('keyboard only: the current version cannot be read after a conflict — said as such, the edits stay, «Torna-ho a provar» recovers', async ({ page }) => {
