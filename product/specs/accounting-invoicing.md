@@ -736,6 +736,26 @@ Per ordre de risc:
 - **Els comptes predeterminats es serialitzen per societat** (bloqueig de la fila de la societat en crear i editar):
   dos comptes «predeterminats» alhora es desen tots dos i en queda un sol de predeterminat, sense cap error 500.
 
+### Revisió del nasty judge (ronda 6, codi, 2026-12-02)
+
+- **Treure la marca de predeterminat a un compte n'apuja la `version`**: una edició antiga d'aquell compte rep
+  `409 stale` en lloc de desfer en silenci el canvi.
+- **«Carrega'n més» descarta respostes d'uns filtres anteriors**: cada consulta és una generació i una pàgina tardana
+  no s'afegeix a la llista nova.
+
+### Notes del jutge de UI i UX (Codex, només lectura, 2026-12-02)
+
+| Ronda | UI | UX | Què va demanar |
+|---|---|---|---|
+| 1 | 6,5 | 6,0 | no perdre edicions, vista de lectura dels documents emesos, etiquetes que es trepitjaven, llistes primer, un sol selector de client, rectificació guiada, PDF llegible |
+| 2 | 8,5 | 7,8 | pla de fites amb canvis pendents, resums que no envelleixin, conflicte de versió amb sortida, reenviament, compartir a prop d'«Envia», retorn a l'origen, capçalera de continuació al PDF |
+| 3 | **9,0** | 8,4 | comparar les línies en un conflicte, conflicte del pla, cancel·lar durant un desament, error de lectura ben explicat, «Revisa el conflicte» |
+| 4 | 9,0 | 8,8 | ordre de les línies al conflicte, esborranys distingibles a les llistes |
+| 5 | **9,0** | **9,0** | «Sí: arriba al 9/10 en UI i al 9/10 en UX.» Cap P0/P1/P2 |
+
+Captures per ronda: de 28 a 82 (390, 768, 1024 i 1440 px, clar i fosc, i les pàgines del PDF). Límits coneguts: Chromium
+en lloc de Safari d'iPhone, i l'«agent» dels conflictes simulat amb peticions a l'API.
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

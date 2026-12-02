@@ -36,19 +36,24 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   const { data: page, error, status, refresh } = pageReq
   const more = ref([]) as Ref<T[]>
   const cursor = ref<string | null>(null)
+  // Each query (filters) is a generation: a «Carrega'n més» answer for an older one is dropped, never appended.
+  let generation = 0
+  watch(query, () => { generation++ })
   watch(page, (p) => { more.value = []; cursor.value = p.nextCursor }, { immediate: true })
   const items = computed(() => [...page.value.items, ...more.value])
   const loadingMore = ref(false)
   async function loadMore() {
     if (!cursor.value) return
+    const mine = generation
     loadingMore.value = true
     try {
       const next = await $fetch<{ items: T[], nextCursor: string | null }>(url as string, { query: { ...query.value, cursor: cursor.value } })
+      if (mine !== generation) return
       more.value.push(...next.items)
       cursor.value = next.nextCursor
     }
-    catch (e) { toasts.error(e) }
-    finally { loadingMore.value = false }
+    catch (e) { if (mine === generation) toasts.error(e) }
+    finally { if (mine === generation) loadingMore.value = false }
   }
 
   const draft = reactive({ clientId: '', legalEntityId: '' })

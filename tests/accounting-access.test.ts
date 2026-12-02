@@ -196,6 +196,15 @@ describe('bank accounts (OR-1)', () => {
     await expectFail(createBankAccount(await loadActor(w.admin.userId), w.minerva.id, body.parse({ name: 'Meu', iban: IBAN })), 403, 'accounting_forbidden')
   })
 
+  it('making another account the default moves the old default\'s version: a stale edit of it is refused', async () => {
+    const w = await world()
+    const body = routes.createBankAccount.body
+    const a = await createBankAccount(w.admin, w.minerva.id, body.parse({ name: 'A', iban: IBAN, isDefault: true }))
+    await createBankAccount(w.admin, w.minerva.id, body.parse({ name: 'B', iban: IBAN2, isDefault: true }))
+    await expectFail(updateBankAccount(w.admin, a.id, routes.updateBankAccount.body.parse({ isDefault: true, version: a.version })), 409, 'stale')
+    expect((await listBankAccounts(w.accountant, w.minerva.id)).map(x => [x.name, x.isDefault])).toEqual([['A', false], ['B', true]])
+  })
+
   it('two default accounts created at once: both are saved and exactly one stays the default', async () => {
     const w = await world()
     const body = routes.createBankAccount.body

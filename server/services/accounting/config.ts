@@ -1,7 +1,7 @@
 // Accounting configuration of an issuing company (accounting-invoicing OR-1): its logo and its bank accounts. Reading
 // needs the accounting flag; changing needs an admin person with the flag (spec: «personOnly i adminOnly»).
 import type { Readable } from 'node:stream'
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
 import { bankAccounts, files, legalEntities } from '../../database/schema'
@@ -61,7 +61,8 @@ export async function listBankAccounts(actor: Actor, legalEntityId: string, f: {
 
 /** Making one account the default takes it away from the others of the same company, in the same transaction. */
 async function clearDefault(tx: DbOrTx, legalEntityId: string, exceptId?: string) {
-  await tx.update(bankAccounts).set({ isDefault: false, updatedAt: new Date() })
+  // A change to another account is still a change to it: its `version` moves, so a stale edit of it gets 409 stale.
+  await tx.update(bankAccounts).set({ isDefault: false, version: sql`${bankAccounts.version} + 1`, updatedAt: new Date() })
     .where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.isDefault, true), exceptId ? ne(bankAccounts.id, exceptId) : undefined))
 }
 
