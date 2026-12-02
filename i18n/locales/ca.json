@@ -2360,6 +2360,8 @@
     "newVersion": "Hi ha una versió nova",
     "newVersionText": "Recarrega la pàgina per fer-la servir.",
     "newVersionReload": "Recarrega",
+    "newVersionAsk": "Vols recarregar la pàgina ara?",
+    "newVersionAskText": "Si tens canvis sense desar en aquesta pàgina, es perdran.",
     "offlinePage": {
       "title": "Sense connexió",
       "text": "No hi ha connexió amb {brand}. Quan torni, aquesta pàgina es carregarà sola.",

@@ -14,7 +14,7 @@ proves en dispositius reals).
   curt; sense icona, la marca neutra de Whitespring. La mateixa icona fa de favicon.
 - **Sense connexió:** una franja a dalt quan la xarxa cau amb l'app oberta (res no es perd ni es desa en local) i, on
   hi ha service worker, una pàgina pròpia en obrir l'app sense xarxa. Totes dues es recuperen soles.
-- **Versió nova:** una franja amb «Recarrega», que mai recarrega sola i avisa si hi ha canvis sense desar.
+- **Versió nova:** una franja amb «Recarrega», que mai recarrega sola i sempre pregunta abans de recarregar.
 - **Insígnia** amb els avisos sense llegir a la icona de l'app, on la plataforma ho admet.
 - **Notificacions push opcionals per a l'equip:** amb les claus de la mateixa instal·lació i sense cap compte amb
   tercers. A Configuració → Avisos, «Notificacions en aquest dispositiu» les activa i les desactiva, diu amb paraules

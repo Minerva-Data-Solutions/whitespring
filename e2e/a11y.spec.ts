@@ -270,6 +270,12 @@ const VIEWS: View[] = [
     await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $nuxt: { callHook: (n: string, m: unknown) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$nuxt.callHook('app:manifest:update', { id: 'next', timestamp: Date.now() }))
     await page.locator('[data-new-version]').getByRole('button', { name: 'Recarrega' }).waitFor()
   } },
+  { name: 'new-version-ask', role: 'admin', path: '/today', act: async (page) => {
+    // What Nuxt does when the build id it polls has changed.
+    await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $nuxt: { callHook: (n: string, m: unknown) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$nuxt.callHook('app:manifest:update', { id: 'next', timestamp: Date.now() }))
+    await page.locator('[data-new-version]').getByRole('button', { name: 'Recarrega' }).click()
+    await page.getByRole('dialog').filter({ hasText: 'Vols recarregar la pàgina ara?' }).waitFor()
+  } },
   { name: 'offline-page', role: null, path: '/offline' },
   { name: 'push-devices', role: 'admin', path: '/settings?tab=notifications', spa: true, before: page => pushAnswers(page, 'default'), act: async (page) => {
     await page.locator('[data-push-state="off"]').waitFor()

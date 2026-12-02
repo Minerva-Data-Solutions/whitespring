@@ -94,7 +94,7 @@ test.describe('team', () => {
     await expect(offline(page)).toHaveCount(0)
   })
 
-  test('a new version is announced; reloading asks first when a form has unsaved edits', async ({ page }) => {
+  test('a new version is announced; with unsaved edits the app knows about, reloading asks to discard them', async ({ page }) => {
     await open(page, `/projects/${state.projectId}?tab=summary`)
     const banner = page.locator('[data-new-version]')
     await expect(banner).toHaveAttribute('role', 'status')
@@ -116,6 +116,28 @@ test.describe('team', () => {
     await reloaded
     await hydrated(page)
     await expect(page.locator('[data-new-version]').getByRole('button')).toHaveCount(0)
+  })
+
+  test('«Recarrega» always asks first, also where the app cannot know about unsaved edits', async ({ page }) => {
+    // Settings → General keeps no registry of unsaved forms: the app cannot tell, so it asks all the same.
+    await open(page, '/settings?tab=general')
+    const company = page.getByLabel('Empresa operadora')
+    const saved = await company.inputValue()
+    await company.fill('Text sense desar')
+    await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $nuxt: { callHook: (n: string, m: unknown) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$nuxt.callHook('app:manifest:update', { id: 'next' }))
+    const banner = page.locator('[data-new-version]')
+    await banner.getByRole('button', { name: 'Recarrega' }).click()
+    const ask = page.getByRole('dialog').filter({ hasText: 'Vols recarregar la pàgina ara?' })
+    await expect(ask.getByText('Si tens canvis sense desar en aquesta pàgina, es perdran.')).toBeVisible()
+    await ask.getByRole('button', { name: 'Cancel·la', exact: true }).click()
+    await expect(company).toHaveValue('Text sense desar') // nothing was reloaded
+
+    await banner.getByRole('button', { name: 'Recarrega' }).click()
+    const reloaded = page.waitForEvent('load')
+    await ask.getByRole('button', { name: 'Recarrega', exact: true }).click()
+    await reloaded
+    await hydrated(page)
+    await expect(page.getByLabel('Empresa operadora')).toHaveValue(saved)
   })
 
   test('the app icon carries the unread count and loses it when everything is read', async ({ page }) => {

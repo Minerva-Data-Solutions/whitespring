@@ -38,7 +38,8 @@ Decisions de spec, INICIALS (eren «encara no especificat» al mapa):
   (Compartir → «Afegeix a la pantalla d'inici»; Fitxer → «Afegeix al Dock»). No es mostra si l'app ja corre
   instal·lada (`display-mode: standalone`). Cap finestra emergent ni avís que no s'hagi demanat.
 - **Versió nova:** amb l'esdeveniment `app:manifest:update` de Nuxt, una franja discreta «Hi ha una versió nova» amb
-  «Recarrega». No recarrega mai sola; amb canvis sense desar (`useUnsaved`), el botó avisa abans.
+  «Recarrega». No recarrega mai sola; el botó pregunta sempre abans (CONFIRMAT pel propietari, 2026-12-02): amb
+  canvis sense desar coneguts (`useUnsaved`) ho diu, i a la resta de pàgines pregunta igualment.
 - **On es registra el service worker:** variable `PWA_WORKER` = `all` | `push` | `off`. `all`: a tot arreu, després de
   la càrrega. `push`: només als dispositius amb el push activat. `off`: enlloc (i sense push). El valor per defecte el
   decideix la mesura d'OR-4: `all` si passa el llindar de 100 ms, `push` si no. Mai en desenvolupament.

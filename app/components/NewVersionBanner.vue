@@ -1,11 +1,16 @@
 <script setup lang="ts">
 // A deployment happened while this window was open (an installed app can stay open for days). It only says so: the
-// page never reloads by itself, and the button asks first when a form has unsaved edits.
+// page never reloads by itself, and the button always asks first. Where the app knows a form has unsaved edits it
+// says so; elsewhere (most forms keep no registry) it cannot know, so it asks all the same.
 const { t } = useI18n()
 const ready = useState('new-version', () => false)
 const discard = useDiscard()
+const { confirm } = useConfirm()
 async function reload() {
-  if (await discard(hasUnsavedEdits())) window.location.reload()
+  const go = hasUnsavedEdits()
+    ? await discard(true)
+    : await confirm({ title: t('connection.newVersionAsk'), text: t('connection.newVersionAskText'), confirmLabel: t('connection.newVersionReload') })
+  if (go) window.location.reload()
 }
 </script>
 

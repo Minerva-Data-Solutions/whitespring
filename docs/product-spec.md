@@ -218,8 +218,9 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   d'una persona, respostes de l'API ni fitxers. On es registra ho tria la instal·lació (`PWA_WORKER`): `all` (a tot
   arreu), `push` (només als dispositius amb el push activat; valor per defecte fins que es mesuri en un mòbil real)
   o `off`.
-- **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola i avisa abans si hi ha
-  canvis sense desar.
+- **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola, i «Recarrega» pregunta
+  sempre abans: on l'app sap que hi ha canvis sense desar ho diu («Vols descartar els canvis?»); a la resta de
+  pàgines, que no en porten registre, pregunta igualment («Vols recarregar la pàgina ara?»).
 - **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta:
   el total que compta el servidor (`GET /me/notifications/unread-count`), no només els de la llista que es veu, i el
   mateix que porta un push.
