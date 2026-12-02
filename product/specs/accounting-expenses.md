@@ -426,6 +426,42 @@ Per ordre de risc:
   amb el mes tancat, `409 period_locked`; el projecte en mostra el cost i el tancament del mes el repercuteix.
 - **Checklist:** `tests/expense-direct-costs.test.ts` (transaccionalitat, bloqueig del mes, moneda, comptable sense
   accés al contingut del projecte).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_expenses` regenerada: `direct_costs.expense_id` (FK a `expenses`) amb un índex únic
+    **parcial** (`expense_id` no nul i `deleted_at` nul): com a màxim un cost viu per despesa; els retirats queden a la
+    taula. Una BD local amb la 0048 anterior s'ha de recrear.
+  - Servei `server/services/accounting/expense-direct-costs.ts` (`syncExpenseDirectCost`), cridat dins la transacció de
+    crear, editar, arxivar i restaurar (l'OR-6 l'ha de cridar en confirmar). Compara el cost viu amb el que toca (import =
+    `cost`, moneda de la societat, `incurred_on = issue_date`, `rebillable`, descripció «categoria · proveïdor», si no
+    «categoria · concepte», si no la categoria; 300 caràcters): si no canvia res no escriu ni bloqueja (canviar les
+    notes amb el mes tancat funciona). Mateix projecte → actualitza la mateixa fila; un altre projecte → retira
+    (`deleted_at`/`deleted_by`) i en crea una de nova; sense cost → retira. `expenses.direct_cost_id` apunta al viu o és nul.
+  - Bloqueig: `assertProjectsOpen` (nou a `month-lock.ts`) pren tots els bloquejos de mes del cost antic i del nou alhora,
+    en l'ordre global, abans de mirar res (`409 period_locked` amb `month`). La fila de la despesa ja està presa (`FOR
+    UPDATE`); dues edicions alhora: una `409 stale` i un sol cost viu.
+  - Projecte vàlid: d'una àrea d'empresa (personal o inexistent → `400 invalid_project`, el mateix codi i resposta) i
+    en la moneda de la societat (`409 currency_mismatch` amb `projectCurrency` i `companyCurrency`; `addDirectCost` hi
+    respon 400, el codi és el mateix). Es comprova en posar-lo o canviar-lo, encara que la despesa sigui incompleta o per
+    confirmar. L'estat del projecte no compta (com `addDirectCost`, que no el mira): es pot imputar a un projecte
+    completat o arxivat; el selector només amaga els arxivats.
+  - `rebillable` sense projecte es desa `false` (sense error); treure el projecte el posa a `false`.
+  - Autorització: només la marca de comptabilitat; ni `canViewFinance` ni la visibilitat del projecte (spec). Cap ruta
+    nova a `approval` (afegir un cost des del projecte sí que és `approval: 'finance'`; per la despesa, no).
+  - Des del projecte: `PATCH`/`DELETE /projects/{id}/direct-costs/{costId}` d'un cost amb `expense_id` → `409
+    managed_by_expense` (amb `expenseId`), abans del bloqueig del mes. `DirectCost` porta `expenseId` a totes les
+    respostes. La UI hi posa «Ve d'una despesa», «Repercutible» com a text i «Obre la despesa» només amb la marca.
+  - `GET /accounting/projects` (`q` per nom de projecte o client, `clientId`, `includeArchived`, `limit` 1–500, 50 per
+    defecte): id, nom, client (id i nom), moneda i estat; mai projectes d'àrees personals. Inclou els d'àrees d'empresa
+    privades (només el nom): **revisar amb el propietari** si cal amagar-los a qui no n'és membre.
+  - Despesa: `project` (id i nom), `rebillable` i `directCostId` a la fitxa; `project` i `rebillable` a la llista, amb el
+    filtre `projectId`. Codis a les rutes: `invalid_project`, `currency_mismatch`, `period_locked` a crear, editar i
+    restaurar; `period_locked` a arxivar; `managed_by_expense` (nou) als costos directes.
+  - Auditoria `expense.direct_cost` (recurs `expense`): `action` (`create` | `update` | `retire`), `directCostId` i
+    `projectId`; mai imports.
+  - UI: `ProjectPicker` (combobox com `ClientPicker`, opció «Cap projecte» i botó per treure'l, client al costat del nom)
+    i «Repercutible al client» (desactivat sense projecte) a «Altres dades»; el resum en diu el projecte. Els errors del
+    cost van sota el camp i «Altres dades» s'obre; prop del botó, «mira el camp Projecte». La fitxa diu «Imputada al
+    projecte X» (text: el comptable pot no veure el projecte). La llista de despeses encara no mostra el projecte.
 
 ### OR-6 — Recurrents
 

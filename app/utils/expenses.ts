@@ -35,6 +35,8 @@ export interface Expense extends ExpenseTotals {
   paymentStatus: ExpensePaymentStatus, paidOn: string | null, paymentMethod: PaymentMethod | null, bankAccount: { id: string, name: string } | null, chargedAmount: string | null
   /** At least one receipt that was not withdrawn (OR-4). */
   hasReceipt: boolean
+  /** The project it is charged to (OR-5) and the direct cost kept in step with it (null while it has none). */
+  project: { id: string, name: string } | null, rebillable: boolean, directCostId: string | null
 }
 export interface ExpenseSaved extends Expense { warnings: { code: 'possible_duplicate', expenseId: string }[] }
 

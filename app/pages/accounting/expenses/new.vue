@@ -15,7 +15,7 @@ useHead({ title: t('accounting.expenses.new') })
 const dirty = ref(false)
 const done = ref(false)
 const saving = ref(false)
-const saveError = shallowRef<{ code: string, message: string, data?: { position?: number } } | null>(null)
+const saveError = shallowRef<{ code: string, message: string, data?: { position?: number, month?: string } } | null>(null)
 useLeaveGuard(() => dirty.value && !done.value)
 
 async function save(body: Record<string, unknown>) {
@@ -29,7 +29,7 @@ async function save(body: Record<string, unknown>) {
     await navigateTo(`/accounting/expenses/${e.id}`)
   }
   catch (e) {
-    saveError.value = { code: errorCode(e), message: message(e), data: (e as { data?: { data?: { position?: number } } }).data?.data }
+    saveError.value = { code: errorCode(e), message: message(e), data: (e as { data?: { data?: { position?: number, month?: string } } }).data?.data }
   }
   finally { saving.value = false }
 }

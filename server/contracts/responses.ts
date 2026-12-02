@@ -96,6 +96,9 @@ export const AccountingClient = z.object({
   id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), ...address, country: n(z.string()), isBusiness: z.boolean(),
   billingEmail: n(z.string()), dueDays: n(z.number().int()), status: z.enum(['active', 'inactive']),
 }).meta({ id: 'AccountingClient', description: 'A client as the accounting module sees it: name and fiscal data, nothing else' })
+export const AccountingProject = z.object({
+  id, name: z.string(), client: n(z.object({ id, name: z.string() })), currency: z.string(), status: z.enum(['draft', 'active', 'on_hold', 'completed', 'archived']),
+}).meta({ id: 'AccountingProject', description: 'A project as the accounting module sees it, to charge an expense to: no content, budget, hours or costs' })
 /** Accounting OR-3: lines, tax groups and totals as the server computes them (decimal strings, never floats). */
 export const DocumentLine = z.object({
   id: n(id).meta({ description: 'Saved line id; null on a line that is not saved yet' }), catalogItemId: n(id), description: z.string(),
@@ -231,6 +234,10 @@ export const ExpenseCalculation = z.object({
 const ExpenseStatus = z.enum(['to_confirm', 'recorded']).meta({ description: 'recorded: in the register, with a number · to_confirm: made by a recurring expense, waiting for the real amounts' })
 const ExpenseDocumentKind = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 const ExpensePaymentStatus = z.enum(['pending', 'paid', 'overdue']).meta({ description: 'Derived: paid (it has `paidOn`) · overdue (not paid and its due date before today, installation time zone) · pending' })
+const expenseProject = {
+  project: n(Named).meta({ description: 'Project it is charged to (id and name only)' }),
+  rebillable: z.boolean().meta({ description: 'Its direct cost is passed on to the client in the month close' }),
+}
 const expensePaymentListed = { dueDate: n(date), paidOn: n(date).meta({ description: 'Day it was paid; null while unpaid' }), paymentStatus: ExpensePaymentStatus }
 export const Expense = z.object({
   id, registerNumber: n(z.string()).meta({ description: 'Correlative per company (register of received invoices); null while to confirm' }), status: ExpenseStatus,
@@ -243,6 +250,8 @@ export const Expense = z.object({
   paymentMethod: n(z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other'])), bankAccount: n(Named).meta({ description: 'Account it was paid from' }),
   chargedAmount: n(money).meta({ description: 'What the bank charged, in the company\'s currency (informative)' }),
   hasReceipt: z.boolean().meta({ description: 'It has at least one receipt that was not withdrawn (GET /expenses/{id}/files)' }),
+  ...expenseProject,
+  directCostId: n(id).meta({ description: 'The project\'s direct cost this expense keeps in step (recorded, active and complete, with a project); null otherwise' }),
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
   createdBy: uid, version: z.number().int(), ...stamps,
@@ -256,7 +265,7 @@ export const ExpenseListItem = z.object({
   documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, currency: z.string(), companyCurrency: z.string(),
   documentTotal: money.meta({ description: 'Document currency' }), total: n(money).meta({ description: 'Company currency; null while incomplete' }),
   payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), ...expensePaymentListed,
-  hasReceipt: z.boolean().meta({ description: 'It has at least one receipt that was not withdrawn' }), needsReview: z.boolean(), archivedAt: n(dt),
+  hasReceipt: z.boolean().meta({ description: 'It has at least one receipt that was not withdrawn' }), ...expenseProject, needsReview: z.boolean(), archivedAt: n(dt),
   version: z.number().int(), ...stamps,
 }).meta({ id: 'ExpenseListItem' })
 export const ExpenseList = z.object({
@@ -560,7 +569,10 @@ export const Today = z.object({
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
 export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.string()), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'CostRateListItem' })
 export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
-export const DirectCost = z.object({ id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional() }).meta({ id: 'DirectCost' })
+export const DirectCost = z.object({
+  id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional(),
+  expenseId: n(id).meta({ description: 'The expense it comes from (accounting): it changes with the expense, never from the project (409 managed_by_expense)' }),
+}).meta({ id: 'DirectCost' })
 
 // ---- month close (v0.17.0)
 const Ref = z.object({ id, name: z.string() })

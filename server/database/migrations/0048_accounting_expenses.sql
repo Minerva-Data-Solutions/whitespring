@@ -133,6 +133,7 @@ CREATE TABLE "withholding_types" (
 ALTER TABLE "number_series" DROP CONSTRAINT "number_series_kind";--> statement-breakpoint
 ALTER TABLE "upload_links" DROP CONSTRAINT "upload_links_owner_type";--> statement-breakpoint
 ALTER TABLE "legal_entities" ADD COLUMN "expenses_closed_until" date;--> statement-breakpoint
+ALTER TABLE "direct_costs" ADD COLUMN "expense_id" uuid;--> statement-breakpoint
 ALTER TABLE "files" ADD COLUMN "origin" text;--> statement-breakpoint
 ALTER TABLE "files" ADD COLUMN "detached_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "files" ADD COLUMN "detached_by" text;--> statement-breakpoint
@@ -162,7 +163,9 @@ CREATE UNIQUE INDEX "expenses_recurring_date" ON "expenses" USING btree ("recurr
 CREATE INDEX "suppliers_name" ON "suppliers" USING btree ("name");--> statement-breakpoint
 CREATE INDEX "suppliers_tax_id" ON "suppliers" USING btree (upper(regexp_replace("tax_id", '[^A-Za-z0-9]', '', 'g')));--> statement-breakpoint
 CREATE INDEX "withholding_types_entity" ON "withholding_types" USING btree ("legal_entity_id");--> statement-breakpoint
+ALTER TABLE "direct_costs" ADD CONSTRAINT "direct_costs_expense_id_expenses_id_fk" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_detached_by_user_id_fk" FOREIGN KEY ("detached_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "direct_costs_expense" ON "direct_costs" USING btree ("expense_id") WHERE expense_id is not null and deleted_at is null;--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_origin" CHECK ("files"."origin" in ('photo', 'scan', 'electronic_original'));--> statement-breakpoint
 ALTER TABLE "files" ADD CONSTRAINT "files_detached" CHECK (("files"."detached_at" is null) = ("files"."detached_by" is null));--> statement-breakpoint
 ALTER TABLE "number_series" ADD CONSTRAINT "number_series_kind" CHECK ("number_series"."kind" in ('invoice', 'credit_note', 'quote', 'expense'));--> statement-breakpoint

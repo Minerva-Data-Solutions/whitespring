@@ -96,6 +96,7 @@ import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../serve
 import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } from '../server/services/accounting/expense-categories'
 import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
+import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { archiveExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
@@ -197,7 +198,10 @@ beforeAll(async () => {
   // Accounting expenses OR-2: a full invoice with withholding, an incomplete one in USD (no rate) and a duplicate warning.
   const expBody = { legalEntityId: ent.id, supplierId: sup.id, documentKind: 'full', issueDate: '2026-06-01', documentNumber: 'G-1', lines: [{ base: '100', taxRateId: taxRate.id }, { base: '20', regime: 'reverse_charge', percent: '21' }] }
   r('previewExpense', await previewExpense(admin, routes.previewExpense.body.parse(expBody)))
-  const exp = r('createExpense', await createExpense(admin, routes.createExpense.body.parse(expBody))) as { id: string, version: number }
+  // OR-5: charged to a project (the accounting picker), it is that project's direct cost.
+  const expProject = await createProject(admin, { areaId: area.id, clientId: client.id, legalEntityId: ent.id, name: 'Despeses', currency: 'EUR' })
+  r('listAccountingProjects', await listAccountingProjects(admin, { q: 'desp' }))
+  const exp = r('createExpense', await createExpense(admin, routes.createExpense.body.parse({ ...expBody, projectId: expProject.id, rebillable: true }))) as { id: string, version: number }
   await createExpense(admin, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-01', currency: 'USD', lines: [{ base: '9.99' }] }))
   const expUpd = r('updateExpense', await updateExpense(admin, exp.id, { notes: 'Revisada', version: exp.version })) as { version: number }
   const expArch = r('archiveExpense', await archiveExpense(admin, exp.id, { reason: 'Prova', version: expUpd.version })) as { version: number }

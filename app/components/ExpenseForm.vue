@@ -10,6 +10,10 @@
 // edit started from, the current one and the edit: what only the other side changed is taken, what only the person
 // changed is kept, and what both changed is asked («Mantén el meu» / «Agafa el nou»); then the current version becomes
 // the base (`rebase`) and «Desa» saves with its `version`.
+//
+// «Altres dades» also holds the project (OR-5, ProjectPicker over GET /accounting/projects) and «Repercutible al client»,
+// enabled only with a project: the server keeps the project's direct cost in step. A refusal about it (closed month,
+// another currency, not a company project) is said under the field, and «Altres dades» opens to show it.
 import { EXPENSE_DOCUMENT_KINDS, RATE_SOURCES, blankTaxLine, editLineOf, taxLineBody, type EditTaxLine, type Expense, type ExpenseCalculation } from '~/utils/expenses'
 
 interface Entity { id: string, name: string, currency: string, active: boolean }
@@ -23,7 +27,7 @@ const props = defineProps<{
   /** Saves the body; resolves when the answer is in (the page replaces `expense` on success). */
   onSave: (body: Record<string, unknown>) => Promise<unknown>
   /** The last save's refusal; `stale` brings the current version, `data` the refused line. */
-  saveError?: { code: string, message: string, data?: { position?: number }, current?: Expense } | null
+  saveError?: { code: string, message: string, data?: { position?: number, month?: string }, current?: Expense } | null
   readonly?: boolean
 }>()
 const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: Expense] }>()
@@ -44,7 +48,7 @@ const categories = computed(() => categoriesReq.data.value.filter(c => c.active 
 type Form = {
   legalEntityId: string, supplierId: string, categoryId: string, documentKind: Expense['documentKind'], documentNumber: string, issueDate: string,
   description: string, currency: string, exchangeRate: string, rateSource: string, rateDate: string, withholdingTypeId: string, withholdingBase: string,
-  operationDate: string, dueDate: string, notes: string, breakdown: boolean, total: string
+  operationDate: string, dueDate: string, notes: string, breakdown: boolean, total: string, projectId: string, rebillable: boolean
 }
 const tz = useTz()
 const todayText = () => todayInTz(tz.value)
@@ -59,6 +63,7 @@ function formOf(e: Expense | null): Form {
     withholdingTypeId: e?.withholding?.typeId ?? '', withholdingBase: e?.withholding ? e.withholding.base : '',
     operationDate: e?.operationDate ?? '', dueDate: e?.dueDate ?? '', notes: e?.notes ?? '',
     breakdown: e ? !isShort(e) : false, total: e && isShort(e) ? e.lines[0]!.base : '',
+    projectId: e?.project?.id ?? '', rebillable: e?.rebillable ?? false,
   }
 }
 const linesOf = (e: Expense | null) => (e && !isShort(e) ? e.lines.map(l => editLineOf(l, categoryPercentOf(e.category.id))) : [blankTaxLine('new-0')])
@@ -104,6 +109,7 @@ function bodyFrom(f: Form, ls: EditTaxLine[]) {
     rateSource: hasRate ? f.rateSource || null : null, rateDate: hasRate ? nul(f.rateDate) : null,
     withholdingTypeId: f.withholdingTypeId || null, withholdingBase: f.withholdingTypeId && f.withholdingBase.trim() ? toApiAmount(f.withholdingBase) : null,
     lines: f.breakdown ? ls.map(taxLineBody) : [shortLine],
+    projectId: f.projectId || null, rebillable: !!f.projectId && f.rebillable,
   }
 }
 const body = () => bodyFrom(form, lines.value)
@@ -208,7 +214,24 @@ const lineError = computed(() => {
   if (calcError.value?.position != null) return { position: calcError.value.position, message: calcError.value.message }
   return null
 })
-const otherError = computed(() => (props.saveError && !['stale'].includes(props.saveError.code) && lineError.value?.message !== props.saveError.message ? props.saveError.message : null))
+/** Refusals about the project's direct cost, said under the project field. */
+const PROJECT_ERRORS = ['period_locked', 'currency_mismatch', 'invalid_project']
+const projectError = computed(() => {
+  const e = props.saveError
+  if (!e || !PROJECT_ERRORS.includes(e.code)) return undefined
+  if (e.code === 'period_locked') return e.data?.month ? t('accounting.expenses.projectErrors.period_locked', { month: e.data.month }) : t('accounting.expenses.projectErrors.period_locked_any')
+  return t(`accounting.expenses.projectErrors.${e.code}`)
+})
+const otherError = computed(() => {
+  if (projectError.value) return t('accounting.expenses.projectErrors.seeField')
+  return props.saveError && !['stale'].includes(props.saveError.code) && lineError.value?.message !== props.saveError.message ? props.saveError.message : null
+})
+const otherOpen = ref(false)
+watch(projectError, (e) => { if (e) otherOpen.value = true })
+/** The chosen project's name, for the summary of «Altres dades». */
+const projectName = ref(props.expense?.project?.name ?? '')
+watch(() => props.expense?.project, (p) => { if (p && p.id === form.projectId) projectName.value = p.name })
+watch(() => form.projectId, (id) => { if (!id) form.rebillable = false })
 
 // ---- 409 stale: only what both sides changed is asked
 const FIELD_LABELS: Record<string, string> = {
@@ -217,6 +240,7 @@ const FIELD_LABELS: Record<string, string> = {
   operationDate: 'accounting.expenses.operationDate', dueDate: 'accounting.expenses.dueDate', notes: 'accounting.expenses.notes', currency: 'accounting.document.currency',
   exchangeRate: 'accounting.expenses.exchangeRate', rateSource: 'accounting.expenses.rateSource', rateDate: 'accounting.expenses.rateDate',
   withholdingTypeId: 'accounting.expenses.withholding', withholdingBase: 'accounting.expenses.withholdingBase', lines: 'accounting.expenses.lines.title',
+  projectId: 'accounting.expenses.project', rebillable: 'accounting.expenses.rebillable',
 }
 const conflict = ref<{ current: Expense, taken: string[], fields: { field: string, choice: 'mine' | 'theirs' }[] } | null>(null)
 const conflictPanel = ref<{ focus: () => void } | null>(null)
@@ -261,6 +285,7 @@ const otherSummary = computed(() => [
   form.documentNumber.trim() ? t('accounting.expenses.numberShort', { number: form.documentNumber.trim() }) : '',
   foreign.value ? currency.value : '',
   form.withholdingTypeId ? withholdings.value.find(w => w.id === form.withholdingTypeId)?.name ?? t('accounting.expenses.withholding') : '',
+  form.projectId ? (projectName.value ? t('accounting.expenses.projectShort', { name: projectName.value }) : t('accounting.expenses.project')) : '',
   form.dueDate ? t('accounting.expenses.dueShort') : '',
   form.notes.trim() ? t('accounting.expenses.notes') : '',
 ].filter(Boolean).join(' · ') || t('accounting.document.otherNone'))
@@ -340,7 +365,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
         :category-percent="categoryPercentOf(form.categoryId)" :line-error="lineError"
       />
 
-      <details class="card bg-base-100 group">
+      <details class="card bg-base-100 group" :open="otherOpen" @toggle="otherOpen = ($event.target as HTMLDetailsElement).open">
         <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-box px-[1.125rem] sm:px-6 py-4 flex items-center gap-3">
           <AppIcon name="right" :size="16" class="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
           <span class="min-w-0 flex-1">
@@ -384,6 +409,16 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
             <input v-model="form.withholdingBase" inputmode="decimal" :pattern="AMOUNT_PATTERN" :placeholder="preview?.withholding?.base ?? ''" class="input input-sm w-full num" aria-describedby="expense-wbase-help">
             <span id="expense-wbase-help" class="text-meta muted">{{ t('accounting.expenses.withholdingBaseHelp') }}</span>
           </label>
+          <ProjectPicker
+            v-model="form.projectId" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.projectNone')" :current="expense?.project ?? null"
+            :help="t('accounting.expenses.projectHelp')" :error="projectError" field-class="w-full" @picked="projectName = $event.name"
+          />
+          <div class="form-control justify-end">
+            <label class="flex items-center gap-2 text-sm" :class="form.projectId ? 'cursor-pointer' : 'muted'">
+              <input v-model="form.rebillable" type="checkbox" class="checkbox checkbox-sm" :disabled="!form.projectId" aria-describedby="expense-rebillable-help">{{ t('accounting.expenses.rebillable') }}
+            </label>
+            <span id="expense-rebillable-help" class="text-meta muted">{{ t('accounting.expenses.rebillableHelp') }}</span>
+          </div>
           <label class="form-control"><span class="label">{{ t('accounting.expenses.dueDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
             <input v-model="form.dueDate" type="date" class="input input-sm w-full">
           </label>

@@ -6,7 +6,8 @@
 // «Restaura». A possible duplicate is said with a link to the other expense. «Pagament» (OR-3) shows the derived state
 // as text, the due date and how it was paid; «Marca com a pagada» opens PayExpenseDialog and «Desfés el pagament» asks
 // first. Paying changes the version but keeps the form's unsaved edits. «Justificants» (OR-4, ReceiptList) sits after
-// the payment: receipts need no version, so adding or withdrawing one leaves the form alone. Only with the accounting flag.
+// the payment: receipts need no version, so adding or withdrawing one leaves the form alone. The project it is charged to
+// (OR-5) is named under the title (text only: the accountant may not see the project). Only with the accounting flag.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -28,7 +29,7 @@ useHead({ title: () => title.value })
 
 const dirty = ref(false)
 const saving = ref(false)
-const saveError = shallowRef<{ code: string, message: string, data?: { position?: number }, current?: Expense } | null>(null)
+const saveError = shallowRef<{ code: string, message: string, data?: { position?: number, month?: string }, current?: Expense } | null>(null)
 const duplicates = ref<string[]>([])
 useLeaveGuard(() => dirty.value)
 
@@ -53,7 +54,7 @@ async function save(body: Record<string, unknown>) {
       }
       catch (again) { saveError.value = { code: errorCode(again), message: message(again) } }
     }
-    else saveError.value = { code, message: message(err), data: (err as { data?: { data?: { position?: number } } }).data?.data }
+    else saveError.value = { code, message: message(err), data: (err as { data?: { data?: { position?: number, month?: string } } }).data?.data }
   }
   finally { saving.value = false }
 }
@@ -118,6 +119,7 @@ async function unpay() {
       <PageHeader stack :title="title" :back="{ to: '/accounting?tab=expenses', label: t('accounting.expenses.backList') }">
         <span class="flex flex-wrap items-center gap-2">
           <span>{{ expense.legalEntity.name }} · {{ day(expense.issueDate) }}</span>
+          <span v-if="expense.project">· {{ t('accounting.expenses.projectLine', { name: expense.project.name }) }}<template v-if="expense.rebillable">, {{ t('accounting.expenses.projectRebillable') }}</template></span>
           <span v-if="expense.archivedAt" class="badge badge-sm status-pill pstatus-archived">{{ t('accounting.expenses.archivedBadge') }}</span>
           <span v-if="expense.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
           <span v-if="!expense.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>

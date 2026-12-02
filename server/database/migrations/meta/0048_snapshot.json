@@ -1,5 +1,5 @@
 {
-  "id": "9a18dcd2-708a-4b2a-a559-e898b506ad5c",
+  "id": "82c2903b-588f-4a4d-8626-00e53521081b",
   "prevId": "6f8f3393-eeea-4a26-9bc1-feee571b9e92",
   "version": "7",
   "dialect": "postgresql",
@@ -4177,6 +4177,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4204,6 +4210,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "direct_costs_expense": {
+          "name": "direct_costs_expense",
+          "columns": [
+            {
+              "expression": "expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "expense_id is not null and deleted_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4242,6 +4264,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "deleted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_costs_expense_id_expenses_id_fk": {
+          "name": "direct_costs_expense_id_expenses_id_fk",
+          "tableFrom": "direct_costs",
+          "tableTo": "expenses",
+          "columnsFrom": [
+            "expense_id"
           ],
           "columnsTo": [
             "id"

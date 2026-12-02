@@ -1929,6 +1929,7 @@
     "not_archived": "Aquesta despesa no està arxivada.",
     "already_paid": "Aquesta despesa ja està marcada com a pagada. Si les dades no són bones, desfés el pagament i torna-la a marcar.",
     "not_paid": "Aquesta despesa no està marcada com a pagada.",
+    "managed_by_expense": "Aquest cost ve d'una despesa de la comptabilitat: es canvia o es retira des de la despesa.",
     "invalid_exemption": "Aquest motiu no és de la societat o està arxivat.",
     "pdf_unavailable": "El servidor no pot generar PDF (falta Typst): no s'ha emès res. L'administració ho pot resoldre.",
     "pdf_failed": "No s'ha pogut generar el PDF. Torna-ho a provar; si continua, avisa l'administració.",
@@ -2218,7 +2219,10 @@
     "empty": "Cap cost directe.",
     "withdraw": "Retira",
     "amount": "Import",
-    "rebillable": "Repercutible al client"
+    "rebillable": "Repercutible al client",
+    "fromExpense": "Ve d'una despesa",
+    "fromExpenseHelp": "Es canvia des de la despesa, a la comptabilitat.",
+    "openExpense": "Obre la despesa"
   },
   "monthClose": {
     "tab": "Tancament",
@@ -2354,6 +2358,17 @@
     "costStatus": "Cost"
   },
   "accounting": {
+    "projectPicker": {
+      "placeholder": "Escriu per cercar un projecte o client",
+      "more": "Hi ha més projectes: escriu-ne el nom per trobar-los.",
+      "unknown": "Projecte triat",
+      "searching": "Cercant projectes…",
+      "none": "Cap projecte trobat.",
+      "count": "{n} projecte a la llista | {n} projectes a la llista",
+      "failed": "No s'han pogut carregar els projectes.",
+      "clear": "Treu el projecte ({name})",
+      "chosen": "(triat)"
+    },
     "supplierPicker": {
       "placeholder": "Escriu per cercar un proveïdor",
       "more": "Hi ha més proveïdors: escriu-ne el nom per trobar-los.",
@@ -2401,6 +2416,21 @@
       "operationDate": "Data de l'operació",
       "dueDate": "Venciment",
       "dueShort": "Amb venciment",
+      "project": "Projecte",
+      "projectNone": "Cap projecte",
+      "projectShort": "Projecte: {name}",
+      "projectHelp": "La despesa serà un cost directe del projecte, amb el seu cost (base i impost no deduïble), mentre estigui registrada i completa.",
+      "projectLine": "Imputada al projecte {name}",
+      "projectRebillable": "repercutible al client",
+      "rebillable": "Repercutible al client",
+      "rebillableHelp": "El cost entra al tancament del mes del projecte, a preu de cost. Cal triar un projecte.",
+      "projectErrors": {
+        "period_locked": "El mes {month} és tancat per a aquest projecte: el cost directe no pot canviar (import, data, projecte o «repercutible»). Demana a qui porta l'economia que el reobri.",
+        "period_locked_any": "El mes és tancat per a aquest projecte: el cost directe no pot canviar (import, data, projecte o «repercutible»). Demana a qui porta l'economia que el reobri.",
+        "currency_mismatch": "Aquest projecte és en una altra moneda que la societat: el cost directe no es pot convertir.",
+        "invalid_project": "Aquest projecte no existeix o no és d'una àrea d'empresa.",
+        "seeField": "No s'ha desat: mira el camp «Projecte» a «Altres dades»."
+      },
       "notes": "Notes internes",
       "currencyHelp": "Buit = {currency}, la de la societat.",
       "exchangeRate": "Canvi: 1 {from} en {to}",
