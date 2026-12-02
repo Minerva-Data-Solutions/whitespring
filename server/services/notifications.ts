@@ -54,7 +54,7 @@ export async function notify(db: DbOrTx, n: NotifyInput) {
     await enqueueMail(db, 'notification', u.email, { headline: notificationHeadline(n.kind, n.title), link: `${appUrl()}${n.path}` })
   }
   // Push (installable-app 06): the team's people only, for the kinds each person keeps on, to each of their devices.
-  if (u?.kind === 'person' && !isClientKind(n.kind) && (pref?.push ?? pushDefault(n.kind))) {
+  if (u?.kind === 'person' && !isClientKind(n.kind) && pushOn(n.kind, pref?.push)) {
     await enqueuePush(db, { notificationId: row.id, userId: n.userId, kind: n.kind })
   }
   return true
@@ -246,8 +246,11 @@ export async function markRead(actor: Actor, input: { ids?: string[], all?: bool
   return { updated: rows.length }
 }
 
-/** Push is on by default only for the kinds that ask for action (installable-app 06); a person can change each one. */
-const pushDefault = (kind: string) => (PUSH_DEFAULT_KINDS as readonly string[]).includes(kind)
+/**
+ * Whether a person receives a kind by push: what they chose, else the kind's default — on only for the kinds that ask
+ * for action (installable-app 06). The one rule for queueing a push, for sending it later and for the preferences.
+ */
+export const pushOn = (kind: string, chosen: boolean | null | undefined) => chosen ?? (PUSH_DEFAULT_KINDS as readonly string[]).includes(kind)
 
 /**
  * The kinds of this actor's audience only: the team never sees client kinds and vice versa. `push` is the team's
@@ -257,7 +260,7 @@ export async function getNotificationPreferences(actor: Actor) {
   const rows = await getDb().select().from(notificationPreferences).where(eq(notificationPreferences.userId, actor.userId))
   return kindsFor(actor).map((kind) => {
     const row = rows.find(r => r.kind === kind)
-    return { kind, inApp: true as const, email: row?.email ?? true, ...(actor.role === 'client' ? {} : { push: row?.push ?? pushDefault(kind) }) }
+    return { kind, inApp: true as const, email: row?.email ?? true, ...(actor.role === 'client' ? {} : { push: pushOn(kind, row?.push) }) }
   })
 }
 

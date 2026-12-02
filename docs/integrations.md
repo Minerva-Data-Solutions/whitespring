@@ -58,7 +58,8 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
 - **L'`endpoint` és una credencial:** qui el coneix pot enviar al dispositiu. Es desa per enviar i no surt mai a les
   respostes, als logs, a l'auditoria ni a les exportacions.
 - **Lliurament de millor esforç:** una cua a PostgreSQL (`push_outbox`) que reintenta fins a cinc cops amb espera i
-  respecta `Retry-After`. Un avís ja llegit o massa antic (24 h; 1 h per a la sessió massa llarga) no s'envia. Un
+  respecta `Retry-After`. Un avís ja llegit, massa antic (24 h; 1 h per a la sessió massa llarga) o d'un tipus que la persona ha
+  desactivat després d'encuar-lo no s'envia, tampoc en un reintent. Un
   `404` o `410` del servei esborra el dispositiu. Un `201` vol dir acceptat, no lliurat.
 - **«Envia una prova»** surt a l'instant, fora de la cua, i diu què ha respost el servei.
 - **Al navegador:** el service worker mostra sempre una notificació per cada push (un push que no mostra res fa

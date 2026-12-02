@@ -1,11 +1,12 @@
 // Push queue (installable-app 06). `notify()` writes one row per device inside its own transaction; the worker sends
 // them later, so a push failure never fails the action. Best effort: retried with backoff, dropped once the notice is
-// read or too old. The bell stays the reference. Only ids, kinds and short codes are ever logged.
+// read, too old or its kind turned off by the person. The bell stays the reference. Only ids, kinds and short codes are
+// ever logged.
 import { createHash } from 'node:crypto'
 import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { notifications, pushOutbox, pushSubscriptions, session, user } from '../../database/schema'
-import { countUnread } from '../notifications'
+import { notificationPreferences, notifications, pushOutbox, pushSubscriptions, session, user } from '../../database/schema'
+import { countUnread, pushOn } from '../notifications'
 import { notificationHeadline } from '../notify-text'
 import { getSettings } from '../settings'
 import { sendPush, type PushOutcome, type PushTarget } from './send'
@@ -109,10 +110,12 @@ export async function processPushOutbox(now = new Date(), limit = 20): Promise<P
       db.update(pushOutbox).set({ status, attempts, lastError: code, sentAt: status === 'sent' ? now : null, updatedAt: now }).where(eq(pushOutbox.id, row.id))
     const [d] = await db.select({
       sub: pushSubscriptions, n: notifications, sessionExpiresAt: session.expiresAt, banned: user.banned, kind: user.kind, role: user.role,
+      chosen: notificationPreferences.push,
     }).from(pushSubscriptions)
       .innerJoin(session, eq(session.id, pushSubscriptions.sessionId))
       .innerJoin(user, eq(user.id, pushSubscriptions.userId))
       .innerJoin(notifications, eq(notifications.id, row.notificationId))
+      .leftJoin(notificationPreferences, and(eq(notificationPreferences.userId, pushSubscriptions.userId), eq(notificationPreferences.kind, notifications.kind)))
       .where(eq(pushSubscriptions.id, row.subscriptionId))
     if (!d) continue // the device or the notice was removed meanwhile (the row went with it)
     // A device only receives while the session that registered it lives and its person is an active team member.
@@ -121,9 +124,11 @@ export async function processPushOutbox(now = new Date(), limit = 20): Promise<P
       run.gone++
       continue
     }
-    // Not worth sending any more: already read in the app, or older than its lifetime.
-    if (d.n.readAt || row.expiresAt <= now) {
-      await close('failed', row.attempts, d.n.readAt ? 'already_read' : 'expired')
+    // Not to be sent any more: already read in the app, older than its lifetime, or the person has turned this kind's
+    // push off since it was queued (a retry can come much later than the notice).
+    const stale = d.n.readAt ? 'already_read' : row.expiresAt <= now ? 'expired' : !pushOn(d.n.kind, d.chosen) ? 'push_off' : null
+    if (stale) {
+      await close('failed', row.attempts, stale)
       run.skipped++
       continue
     }

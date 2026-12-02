@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb } from '../server/database'
 import { notifications, pushOutbox, pushSubscriptions, session } from '../server/database/schema'
 import { resolver } from '../server/services/net'
-import { notify } from '../server/services/notifications'
+import { notify, setNotificationPreference } from '../server/services/notifications'
 import { allowedPushEndpoint } from '../server/services/push/hosts'
 import { MAX_ATTEMPTS, processPushOutbox } from '../server/services/push/outbox'
 import { sendPush, setPushTransport, type PushResponse } from '../server/services/push/send'
@@ -257,6 +257,31 @@ describe('OR-5 sending', () => {
     expect(Object.fromEntries(after.map(r => [r.notificationId, [r.status, r.lastError]]))).toEqual({
       [read.id]: ['failed', 'already_read'], [old.id]: ['sent', null], [session_.id]: ['failed', 'expired'],
     })
+  })
+
+  it('a kind turned off after its notice was queued is not pushed, at the first attempt or at a retry', async () => {
+    withKeys()
+    const ana = await makeUser('member', 'Ana')
+    await device(ana.userId)
+    // Turned off before the first attempt.
+    const first = await queue(ana.userId)
+    await setNotificationPreference(ana, 'task_assigned', { push: false })
+    expect(await processPushOutbox(first.at)).toMatchObject({ sent: 0, skipped: 1 })
+    expect(sent).toEqual([])
+    expect((await outbox())[0]).toMatchObject({ status: 'failed', attempts: 0, lastError: 'push_off' })
+    // Turned off while a failed attempt waits for its retry.
+    await setNotificationPreference(ana, 'task_assigned', { push: null })
+    const second = await queue(ana.userId, { title: 'Web' })
+    answer = () => ({ status: 503, retryAfter: null })
+    expect(await processPushOutbox(second.at)).toMatchObject({ retried: 1 })
+    expect(sent).toHaveLength(1)
+    await setNotificationPreference(ana, 'task_assigned', { push: false })
+    const [waiting] = await getDb().select().from(pushOutbox).where(eq(pushOutbox.notificationId, second.id))
+    expect(await processPushOutbox(waiting!.nextAttemptAt)).toMatchObject({ sent: 0, retried: 0, skipped: 1 })
+    expect(sent).toHaveLength(1)
+    expect((await getDb().select().from(pushOutbox).where(eq(pushOutbox.notificationId, second.id)))[0]).toMatchObject({ status: 'failed', attempts: 1, lastError: 'push_off' })
+    // Still in the bell: only the push is the person's to turn off.
+    expect(await getDb().select().from(notifications)).toHaveLength(2)
   })
 
   it('a retry never goes past the notice\'s lifetime', async () => {
