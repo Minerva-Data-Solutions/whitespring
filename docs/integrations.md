@@ -193,9 +193,11 @@ Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de 
 - **Exportacions com a fitxers:** `GET /expenses/register` (llibre de factures rebudes, una fila per línia d'impost) i
   `GET /expenses/withholdings` (per perceptor, tipus i percentatge, per trimestre o any) responen CSV
   (`Content-Disposition` amb `expense-register-<from>-<to>.csv` o `expense-withholdings-<any>[-q<n>].csv`, capçaleres en
-  `snake_case`, fórmules neutralitzades) i JSON amb `format=json` (claus `camelCase`). Com totes les rutes de fitxer, no
-  són eines MCP; un agent amb token de lectura les pot baixar per HTTP. `GET /expenses/summary` (resum per categoria) és
-  JSON i sí que és eina (`expenseSummary`). Període per data del document.
+  `snake_case`, fórmules neutralitzades) i JSON amb `format=json` (claus `camelCase`). Des de la v0.27.1 són eines MCP i de
+  l'assistent (`exportExpenseRegister`, `exportExpenseWithholdings`) que sempre responen les files en JSON (`format` no
+  forma part de l'entrada de l'eina): una ruta de fitxer amb esquema de resposta és eina; la resta de rutes de fitxer
+  (CSV sense JSON, binaris, pujades), no. Per HTTP, un agent amb token de lectura també baixa el CSV.
+  `GET /expenses/summary` (resum per categoria) és eina (`expenseSummary`). Període per data del document.
 - **Assistent intern:** `createExpense` i `listExpenses` al nucli (38 eines amb la marca); la resta per `searchTools`
   («registra una despesa», «he pagat la factura de…», «subscripció», «tiquet del dinar»).
 - Llistes amb `legalEntityId`, `supplierId`, `categoryId`, `projectId`, `status`, `payment` (`pending` | `paid` |

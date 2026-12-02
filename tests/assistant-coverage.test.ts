@@ -86,7 +86,9 @@ const CASES: [string, string, string][] = [
   ['Puja el justificant de la despesa', 'createExpenseUploadLink', 'expense receipt upload link'],
   ['Nou proveïdor', 'createSupplier', 'create supplier'],
   ['Imputa la despesa al projecte Web', 'listAccountingProjects', 'accounting projects expense'],
-  ['Exporta el llibre de rebudes', 'expenseSummary', 'expense summary'],
+  ['Exporta el llibre de rebudes', 'exportExpenseRegister', 'expense register ledger'],
+  ['Quines retencions hem de declarar aquest trimestre?', 'exportExpenseWithholdings', 'expense withholdings quarter'],
+  ['Quant hem gastat per categoria?', 'expenseSummary', 'expense summary'],
   ['Arxiva la despesa duplicada', 'archiveExpense', 'archive expense'],
 ]
 
@@ -127,7 +129,7 @@ describe('OR-1 the chat reaches everything', () => {
       ['registra una despesa', 'createExpense'], ['he pagat la factura del proveïdor', 'payExpense'], ['despesa pagada', 'payExpense'],
       ['subscripció', 'createRecurringExpense'], ['despesa recurrent', 'createRecurringExpense'], ['confirma la despesa', 'confirmExpense'],
       ['justificant de la despesa', 'createExpenseUploadLink'], ['proveïdor', 'createSupplier'], ['retencions', 'listWithholdingTypes'],
-      ['exporta el llibre de rebudes', 'expenseSummary'], ['resum de despeses', 'expenseSummary'], ['categories de despesa', 'listExpenseCategories'],
+      ['exporta el llibre de rebudes', 'exportExpenseRegister'], ['llibre de factures rebudes', 'exportExpenseRegister'], ['retencions del trimestre', 'exportExpenseWithholdings'], ['resum de despeses', 'expenseSummary'], ['categories de despesa', 'listExpenseCategories'],
     ]
     for (const [q, tool] of cases) expect(searchTools(admin, q, new Set()).map(t => t.name), q).toContain(tool)
     // «He pagat la factura» is what we paid (an expense); what a client paid us is «cobrada».

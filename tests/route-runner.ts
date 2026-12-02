@@ -31,6 +31,7 @@ import { createSupplier, listSuppliers } from '../server/services/accounting/sup
 import { createExpense, getExpense, listExpenses, reviewExpense, updateExpense } from '../server/services/accounting/expenses'
 import { setExpensesPeriod } from '../server/services/accounting/expenses-period'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
+import { expenseRegister, expenseWithholdings } from '../server/services/accounting/expense-exports'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -78,13 +79,19 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   reviewExpense: (a, p, _q, b) => reviewExpense(a, p.id, b),
   createExpenseUploadLink: (a, p) => createExpenseUploadLink(a, p.id),
   setExpensesPeriod: (a, p, _q, b) => setExpensesPeriod(a, p.id, b),
+  // The exports as tools answer JSON (format=json), as their handlers do.
+  exportExpenseRegister: (a, _p, { format: _f, ...q }) => expenseRegister(a, q),
+  exportExpenseWithholdings: (a, _p, { format: _f, ...q }) => expenseWithholdings(a, q),
 }
 
 export const calls: string[] = []
 
+// As Nitro does, a fixed segment wins over a parameter: GET /expenses/register is not GET /expenses/{id}.
+const BY_SPECIFICITY = (Object.entries(routes) as [string, Contract][]).sort(([, a], [, b]) => (a.path.match(/\{/g)?.length ?? 0) - (b.path.match(/\{/g)?.length ?? 0))
+
 function match(method: string, path: string): [string, Contract, Record<string, string>] | null {
   const [p] = path.split('?')
-  for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
+  for (const [name, c] of BY_SPECIFICITY) {
     if (c.method.toUpperCase() !== method) continue
     const re = new RegExp(`^/api/v1${c.path.replace(/\{(\w+)\}/g, '(?<$1>[^/]+)')}$`)
     const m = re.exec(p!)

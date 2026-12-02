@@ -18,6 +18,7 @@ import { createExpenseCategory } from '../server/services/accounting/expense-cat
 import { listExpenseFiles } from '../server/services/accounting/expense-files'
 import { archiveExpense, createExpense, listExpenses, reviewExpense } from '../server/services/accounting/expenses'
 import { setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { createWithholdingType } from '../server/services/accounting/withholdings'
 import { createTaxRate } from '../server/services/accounting/taxes'
 import { receiveUpload, serveUploadPage } from '../server/services/accounting/upload-links'
 import { createAgent, updateAgent } from '../server/services/agents'
@@ -68,11 +69,14 @@ describe('expenses over MCP (OR-9)', () => {
       'listSuppliers', 'createSupplier', 'updateSupplier', 'listExpenseCategories', 'listAccountingProjects', 'previewExpense', 'createExpense',
       'listExpenses', 'getExpense', 'updateExpense', 'payExpense', 'unpayExpense', 'confirmExpense', 'archiveExpense', 'createExpenseUploadLink',
       'listExpenseFiles', 'detachExpenseFile', 'listRecurringExpenses', 'createRecurringExpense', 'updateRecurringExpense', 'getExpensesPeriod',
-      'listWithholdingTypes', 'expenseSummary',
+      'listWithholdingTypes', 'expenseSummary', 'exportExpenseRegister', 'exportExpenseWithholdings',
     ]))
-    // People only (review, the period, withholding types); files are not tools (multipart in, a CSV or binary out).
-    for (const n of ['reviewExpense', 'setExpensesPeriod', 'createWithholdingType', 'uploadExpenseFile', 'downloadExpenseFile', 'exportExpenseRegister', 'exportExpenseWithholdings'])
+    // People only (review, the period, withholding types); files are not tools (multipart in, a binary out).
+    for (const n of ['reviewExpense', 'setExpensesPeriod', 'createWithholdingType', 'uploadExpenseFile', 'downloadExpenseFile'])
       expect(names, n).not.toContain(n)
+    // The two exports are tools in JSON: the model never picks the CSV.
+    for (const n of ['exportExpenseRegister', 'exportExpenseWithholdings'])
+      expect(Object.keys(tools.find(t => t.name === n)!.inputSchema.properties), n).not.toContain('format')
 
     const about = (n: string) => tools.find(t => t.name === n)!.description
     // What a model reads before registering: it reads the receipt itself, the expense waits for review, and the photo goes by link.
@@ -92,6 +96,22 @@ describe('expenses over MCP (OR-9)', () => {
 
     const init = await mcp.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
     expect(init.instructions).toMatch(/createExpense.*createExpenseUploadLink/s)
+    expect(init.instructions).toMatch(/exportExpenseRegister/)
+  })
+
+  it('the purchase ledger and the withholdings reach an agent as JSON rows, the same the CSV carries', async () => {
+    const w = await world()
+    const irpf = await createWithholdingType(w.admin, w.minerva.id, { name: 'IRPF professionals', kind: 'professional', percent: '15' })
+    const body = routes.createExpense.body.parse({ categoryId: w.attentions.id, documentKind: 'full', documentNumber: 'F-7', issueDate: '2026-11-10', lines: [{ base: '100.00', taxRateId: w.igi.id, tax: '4.50' }], withholdingTypeId: irpf.id })
+    const made = await createExpense(w.owner, body)
+
+    const mcp = await connect(w.bot, 'Accounting')
+    const ledger = (await mcp.call('exportExpenseRegister', { legalEntityId: w.minerva.id, from: '2026-10-01', to: '2026-12-31' })).ok
+    expect(ledger).toEqual([expect.objectContaining({ registerNumber: made.registerNumber, documentNumber: 'F-7', base: '100.00', tax: '4.50', withholdingAmount: '15.00' })])
+    const quarter = (await mcp.call('exportExpenseWithholdings', { legalEntityId: w.minerva.id, year: 2026, quarter: 4 })).ok
+    expect(quarter).toEqual([expect.objectContaining({ base: '100.00', amount: '15.00' })])
+    // Even if a model sends `format: 'csv'`, the tool answers JSON.
+    expect(Array.isArray((await mcp.call('exportExpenseRegister', { legalEntityId: w.minerva.id, format: 'csv' })).ok)).toBe(true)
   })
 
   it('flow 1: ticket → supplier and expense «to review» → upload link → one photo → a person marks it reviewed', async () => {

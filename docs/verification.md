@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.27.1 — exportacions de despeses per MCP (construïda, sense publicar)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| Llibre de rebudes i retencions com a eines | `tests/expenses-agents.test.ts`: `exportExpenseRegister` i `exportExpenseWithholdings` són eines del grup `Accounting` sense `format` a l'entrada; un agent amb la marca rep per MCP les files en JSON (número de registre, base, impost i retenció; retencions del trimestre amb base i import), també si envia `format: 'csv'`; les instruccions les anomenen. `tests/assistant-coverage.test.ts`: «exporta el llibre de rebudes», «llibre de factures rebudes» i «retencions del trimestre» troben l'eina | `bun run test` (2026-12-02): 982 correctes, 2 omeses, 100 fitxers. `bun run typecheck` sense errors |
+
 ## v0.27.0 — comptabilitat: despeses, proveïdors i recurrents (publicada)
 
 | Tiquet | Prova | Resultat |

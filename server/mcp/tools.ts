@@ -23,10 +23,23 @@ export function parseToolsets(raw: string | undefined): Set<string> {
   return out
 }
 
+/**
+ * A file route with a response schema also answers JSON with `format=json` (the expense exports): as a tool it always
+ * asks for the JSON, and `format` is not part of its input.
+ */
+const answersJson = (c: Contract) => !!c.produces && !!c.response
+
 /** Routes a token may reach as tools: internal, token-usable, JSON in and out. */
 function eligible(name: string, c: Contract) {
   // The assistant chat's own routes are for people in the app, never tools (agent-chat).
-  return !EXCLUDED.has(name) && c.tag !== 'Assistant' && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && !c.produces && !c.multipart
+  return !EXCLUDED.has(name) && c.tag !== 'Assistant' && c.auth === 'any' && (c.audience ?? 'internal') === 'internal' && (!c.produces || answersJson(c)) && !c.multipart
+}
+
+const queryShape = (c: Contract) => {
+  const shape = shapeOf(c.query)
+  if (!shape || !answersJson(c)) return shape
+  const { format: _format, ...rest } = shape
+  return rest
 }
 
 export interface Tool { name: string, contract: Contract, readOnly: boolean }
@@ -52,7 +65,7 @@ const shapeOf = (s: z.ZodType | undefined): Record<string, z.ZodType> | undefine
 export function inputSchemaFor(c: Contract) {
   const body = c.body && !shapeOf(c.body) ? { body: c.body } : shapeOf(c.body)
   const shape: Record<string, z.ZodType> = {
-    ...shapeOf(c.params), ...shapeOf(c.query), ...body,
+    ...shapeOf(c.params), ...queryShape(c), ...body,
     ...(c.idempotencyKey ? { idempotencyKey: z.string().max(200).optional().meta({ description: 'Makes retries safe: the same key never runs twice.' }) } : {}),
     ...(c.method !== 'get' ? { dryRun: z.boolean().optional().meta({ description: 'Validate and check permissions without executing.' }) } : {}),
   }
@@ -86,7 +99,10 @@ export function toRequest(c: Contract, args: Record<string, unknown>) {
   const take = (s: z.ZodType | undefined) => Object.fromEntries(Object.keys(shapeOf(s) ?? {}).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
   let path = `/api/v1${c.path}`
   for (const [k, v] of Object.entries(take(c.params))) path = path.replace(`{${k}}`, encodeURIComponent(String(v)))
-  const query = new URLSearchParams(Object.entries(take(c.query)).map(([k, v]) => [k, String(v)])).toString()
+  const query = new URLSearchParams([
+    ...Object.entries(take(c.query)).filter(([k]) => !(answersJson(c) && k === 'format')).map(([k, v]) => [k, String(v)]),
+    ...(answersJson(c) ? [['format', 'json']] : []),
+  ]).toString()
   const body = !c.body ? undefined : shapeOf(c.body) ? take(c.body) : args.body
   return {
     method: c.method.toUpperCase(),
