@@ -1,0 +1,154 @@
+<script setup lang="ts">
+// Accounting → Despeses (accounting-expenses OR-2): every expense, newest first, with «Carrega'n més» (the API's
+// cursor). «Nova despesa» opens the form; the search is always there and the rest of the filters sit behind «Filtres».
+// Each row: register number and supplier (or description), category, state (to review, incomplete, archived), date and
+// amount. The footer adds up everything that matches (all pages) in each company's currency, as the server summed it,
+// and says how many incomplete expenses (another currency without a rate) are left out — never counted as 0.
+interface Named { id: string, name: string }
+interface Item {
+  id: string, registerNumber: string | null, status: 'to_confirm' | 'recorded', legalEntity: Named, supplier: Named | null, category: Named,
+  description: string | null, documentKind: string, documentNumber: string | null, issueDate: string, currency: string, companyCurrency: string,
+  documentTotal: string, total: string | null, payable: string | null, cost: string | null, deductibleTax: string | null, complete: boolean,
+  needsReview: boolean, archivedAt: string | null
+}
+interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
+interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
+
+const { t } = useI18n()
+const { money, day } = useFormat()
+const toasts = useToasts()
+
+const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filtersOpen = ref(false)
+const activeFilters = computed(() => {
+  const f = filters.value
+  return (['legalEntityId', 'supplierId', 'categoryId', 'needsReview', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+})
+function clearFilters(all = false) {
+  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+}
+const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
+
+const [entitiesReq, categoriesReq, pageReq] = await Promise.all([
+  useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/legal-entities', { default: () => [] }),
+  useFetch<{ id: string, name: string, active: boolean }[]>('/api/v1/expense-categories', { default: () => [] }),
+  useFetch<Page>('/api/v1/expenses', { query, default: () => ({ items: [], nextCursor: null, summary: { totals: [], incompleteCount: 0 } }) }),
+])
+const entities = entitiesReq.data
+const categories = categoriesReq.data
+const { data: page, error, status, refresh } = pageReq
+
+// «Carrega'n més»: each query (filters) is a generation; an answer for an older one is dropped, never appended.
+const more = ref<Item[]>([])
+const cursor = ref<string | null>(null)
+let generation = 0
+watch(query, () => { generation++ })
+watch(page, (p) => { more.value = []; cursor.value = p.nextCursor }, { immediate: true })
+const items = computed(() => [...page.value.items, ...more.value])
+const loadingMore = ref(false)
+async function loadMore() {
+  if (!cursor.value) return
+  const mine = generation
+  loadingMore.value = true
+  try {
+    const next = await $fetch<Page>('/api/v1/expenses' as string, { query: { ...query.value, cursor: cursor.value } })
+    if (mine !== generation) return
+    more.value.push(...next.items)
+    cursor.value = next.nextCursor
+  }
+  catch (e) { if (mine === generation) toasts.error(e) }
+  finally { if (mine === generation) loadingMore.value = false }
+}
+const who = (i: Item) => i.supplier?.name ?? i.description ?? i.category.name
+const linkName = (i: Item) => [i.registerNumber, who(i), day(i.issueDate)].filter(Boolean).join(' · ')
+const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
+</script>
+
+<template>
+  <section class="card bg-base-100" aria-labelledby="h-expenses">
+    <div class="card-body doc-list gap-4">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
+        <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
+        <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
+        <p class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
+      </div>
+
+      <DocumentListFilters id="expense-filters" v-model:q="filters.q" v-model:open="filtersOpen" :count="activeFilters" :placeholder="t('accounting.expenses.searchPlaceholder')" @clear="clearFilters()">
+        <SupplierPicker v-model="filters.supplierId" :label="t('accounting.expenses.supplier')" :any-label="t('accounting.expenses.anySupplier')" :current="filteredSupplier" field-class="w-full sm:w-60" />
+        <label class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.expenses.category') }}</span>
+          <select v-model="filters.categoryId" class="select select-sm w-full">
+            <option value="">{{ t('accounting.expenses.anyCategory') }}</option>
+            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </label>
+        <label v-if="entities.length > 1" class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.entity') }}</span>
+          <select v-model="filters.legalEntityId" class="select select-sm w-full">
+            <option value="">{{ t('accounting.invoices.anyEntity') }}</option>
+            <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.name }}</option>
+          </select>
+        </label>
+        <fieldset class="form-control w-full sm:w-auto">
+          <legend class="label mb-1.5">{{ t('accounting.expenses.issueDate') }}</legend>
+          <div class="flex items-center gap-2">
+            <input v-model="filters.from" type="date" class="input input-sm flex-1 min-w-0 sm:w-40" :aria-label="t('common.from')" :max="filters.to || undefined">
+            <span aria-hidden="true" class="muted">–</span>
+            <input v-model="filters.to" type="date" class="input input-sm flex-1 min-w-0 sm:w-40" :aria-label="t('common.to')" :min="filters.from || undefined">
+          </div>
+        </fieldset>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 w-full">
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.needsReview" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToReview') }}</label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.incomplete" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyIncomplete') }}</label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.includeArchived" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.includeArchived') }}</label>
+        </div>
+      </DocumentListFilters>
+
+      <LoadError v-if="error" compact @retry="refresh()" />
+      <p v-else-if="!items.length && status === 'pending'" class="text-sm muted" role="status">{{ t('accounting.filters.loading') }}</p>
+      <div v-else-if="!items.length" class="flex flex-wrap items-center gap-3 text-sm" role="status">
+        <span class="muted">{{ Object.keys(query).length ? t('accounting.expenses.noMatch') : t('accounting.expenses.none') }}</span>
+        <button v-if="Object.keys(query).length" type="button" class="btn btn-sm" @click="clearFilters(true)">{{ t('accounting.filters.clear') }}</button>
+      </div>
+      <template v-else>
+        <div>
+          <div class="doc-row doc-row-head" aria-hidden="true">
+            <span>{{ t('accounting.list.document') }}</span><span>{{ t('accounting.list.state') }}</span><span>{{ t('accounting.list.dates') }}</span><span class="text-right">{{ t('accounting.list.amount') }}</span>
+          </div>
+          <ul class="rows">
+            <li v-for="i in items" :key="i.id" class="doc-row">
+              <div class="doc-row-id">
+                <NuxtLink :to="`/accounting/expenses/${i.id}`" class="link link-hover font-semibold break-words" :aria-label="linkName(i)"><span v-if="i.registerNumber" class="num">{{ i.registerNumber }} · </span>{{ who(i) }}</NuxtLink>
+                <div class="text-meta muted break-words line-clamp-2">{{ [i.category.name, i.supplier ? i.description : null, i.documentNumber].filter(Boolean).join(' · ') }}</div>
+                <div v-if="entities.length > 1" class="text-meta muted">{{ i.legalEntity.name }}</div>
+              </div>
+              <div class="doc-row-state">
+                <span v-if="i.archivedAt" class="badge badge-sm status-pill pstatus-archived">{{ t('accounting.expenses.archivedBadge') }}</span>
+                <span v-if="i.status === 'to_confirm'" class="badge badge-sm status-pill pstatus-draft">{{ t('accounting.expenses.toConfirm') }}</span>
+                <span v-if="i.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
+                <span v-if="!i.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
+              </div>
+              <div class="doc-row-dates text-meta muted"><span>{{ day(i.issueDate) }}</span></div>
+              <div class="doc-row-amount">
+                <div class="num font-semibold">{{ i.complete ? money(i.total, i.companyCurrency) : money(i.documentTotal, i.currency) }}</div>
+                <div v-if="i.currency !== i.companyCurrency && i.complete" class="text-meta muted num">{{ money(i.documentTotal, i.currency) }}</div>
+                <div v-else-if="i.complete && i.payable !== i.total" class="text-meta muted num">{{ t('accounting.expenses.totals.payable') }}: {{ money(i.payable, i.companyCurrency) }}</div>
+              </div>
+            </li>
+          </ul>
+        </div>
+        <button v-if="cursor" type="button" class="btn btn-ghost btn-sm self-start" :disabled="loadingMore" :aria-busy="loadingMore" @click="loadMore">{{ t('accounting.invoices.more') }}</button>
+      </template>
+
+      <section v-if="page.summary.totals.length || page.summary.incompleteCount" class="border-t border-[var(--line)] pt-3 flex flex-col gap-2" aria-labelledby="h-expense-sum">
+        <h3 id="h-expense-sum" class="text-sm font-semibold">{{ t('accounting.expenses.summary.title') }}</h3>
+        <dl v-for="s in page.summary.totals" :key="s.currency" class="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-1 text-sm">
+          <div><dt class="text-meta muted">{{ t('accounting.expenses.summary.count') }}</dt><dd class="num">{{ s.count }}</dd></div>
+          <div><dt class="text-meta muted">{{ t('accounting.expenses.totals.base') }}</dt><dd class="num">{{ money(s.baseTotal, s.currency) }}</dd></div>
+          <div><dt class="text-meta muted">{{ t('accounting.expenses.totals.deductible') }}</dt><dd class="num">{{ money(s.deductibleTax, s.currency) }}</dd></div>
+          <div><dt class="text-meta muted">{{ t('accounting.document.total') }}</dt><dd class="num font-semibold">{{ money(s.total, s.currency) }}</dd></div>
+          <div><dt class="text-meta muted">{{ t('accounting.expenses.totals.cost') }}</dt><dd class="num">{{ money(s.cost, s.currency) }}</dd></div>
+        </dl>
+        <p v-if="page.summary.incompleteCount" class="text-sm"><AppIcon name="warn" :size="16" class="inline align-text-bottom" /> {{ t('accounting.expenses.summary.incomplete', { n: page.summary.incompleteCount }, page.summary.incompleteCount) }}</p>
+      </section>
+    </div>
+  </section>
+</template>

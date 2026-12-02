@@ -1,5 +1,5 @@
 {
-  "id": "5eba527c-8b03-4db0-9577-41c28c037aa2",
+  "id": "481da839-07c6-4abc-886e-eff6055ef5a7",
   "prevId": "6f8f3393-eeea-4a26-9bc1-feee571b9e92",
   "version": "7",
   "dialect": "postgresql",
@@ -12851,6 +12851,793 @@
         "expense_categories_kind": {
           "name": "expense_categories_kind",
           "value": "\"expense_categories\".\"kind\" in ('general', 'entertainment')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expense_tax_lines": {
+      "name": "expense_tax_lines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base": {
+          "name": "base",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tax_rate_id": {
+          "name": "tax_rate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "percent": {
+          "name": "percent",
+          "type": "numeric(6, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax": {
+          "name": "tax",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "regime": {
+          "name": "regime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deductible_percent": {
+          "name": "deductible_percent",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deductible": {
+          "name": "deductible",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expense_tax_lines_position": {
+          "name": "expense_tax_lines_position",
+          "columns": [
+            {
+              "expression": "expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expense_tax_lines_expense_id_expenses_id_fk": {
+          "name": "expense_tax_lines_expense_id_expenses_id_fk",
+          "tableFrom": "expense_tax_lines",
+          "tableTo": "expenses",
+          "columnsFrom": [
+            "expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "expense_tax_lines_tax_rate_id_tax_rates_id_fk": {
+          "name": "expense_tax_lines_tax_rate_id_tax_rates_id_fk",
+          "tableFrom": "expense_tax_lines",
+          "tableTo": "tax_rates",
+          "columnsFrom": [
+            "tax_rate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expense_tax_lines_regime": {
+          "name": "expense_tax_lines_regime",
+          "value": "\"expense_tax_lines\".\"regime\" in ('normal', 'reverse_charge', 'exempt', 'not_subject')"
+        },
+        "expense_tax_lines_percent": {
+          "name": "expense_tax_lines_percent",
+          "value": "\"expense_tax_lines\".\"percent\" is null or \"expense_tax_lines\".\"percent\" between 0 and 100"
+        },
+        "expense_tax_lines_deductible_percent": {
+          "name": "expense_tax_lines_deductible_percent",
+          "value": "\"expense_tax_lines\".\"deductible_percent\" between 0 and 100"
+        },
+        "expense_tax_lines_rate": {
+          "name": "expense_tax_lines_rate",
+          "value": "\"expense_tax_lines\".\"tax_rate_id\" is null or \"expense_tax_lines\".\"percent\" is not null"
+        },
+        "expense_tax_lines_no_tax": {
+          "name": "expense_tax_lines_no_tax",
+          "value": "\"expense_tax_lines\".\"regime\" not in ('exempt', 'not_subject') or (\"expense_tax_lines\".\"tax\" = 0 and \"expense_tax_lines\".\"tax_rate_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expenses": {
+      "name": "expenses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "legal_entity_id": {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "register_number": {
+          "name": "register_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_kind": {
+          "name": "document_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_number": {
+          "name": "document_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issue_date": {
+          "name": "issue_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_date": {
+          "name": "operation_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exchange_rate": {
+          "name": "exchange_rate",
+          "type": "numeric(18, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_source": {
+          "name": "rate_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate_date": {
+          "name": "rate_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_total": {
+          "name": "document_total",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_total": {
+          "name": "base_total",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_total": {
+          "name": "tax_total",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "self_assessed_tax": {
+          "name": "self_assessed_tax",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deductible_tax": {
+          "name": "deductible_tax",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "non_deductible_tax": {
+          "name": "non_deductible_tax",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withholding_amount": {
+          "name": "withholding_amount",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total": {
+          "name": "total",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payable": {
+          "name": "payable",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost": {
+          "name": "cost",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withholding_type_id": {
+          "name": "withholding_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withholding_percent": {
+          "name": "withholding_percent",
+          "type": "numeric(6, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withholding_base": {
+          "name": "withholding_base",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'recorded'"
+        },
+        "needs_review": {
+          "name": "needs_review",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_by": {
+          "name": "archived_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archive_reason": {
+          "name": "archive_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_on": {
+          "name": "paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_method": {
+          "name": "payment_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "charged_amount": {
+          "name": "charged_amount",
+          "type": "numeric(16, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rebillable": {
+          "name": "rebillable",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "direct_cost_id": {
+          "name": "direct_cost_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurring_expense_id": {
+          "name": "recurring_expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expenses_entity": {
+          "name": "expenses_entity",
+          "columns": [
+            {
+              "expression": "legal_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "issue_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_supplier": {
+          "name": "expenses_supplier",
+          "columns": [
+            {
+              "expression": "supplier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_category": {
+          "name": "expenses_category",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_created": {
+          "name": "expenses_created",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_register_number": {
+          "name": "expenses_register_number",
+          "columns": [
+            {
+              "expression": "legal_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "register_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "register_number is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_duplicate": {
+          "name": "expenses_duplicate",
+          "columns": [
+            {
+              "expression": "legal_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "supplier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"document_number\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "supplier_id is not null and document_number is not null and archived_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_recurring_date": {
+          "name": "expenses_recurring_date",
+          "columns": [
+            {
+              "expression": "recurring_expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "issue_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "recurring_expense_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expenses_legal_entity_id_legal_entities_id_fk": {
+          "name": "expenses_legal_entity_id_legal_entities_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "legal_entities",
+          "columnsFrom": [
+            "legal_entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_supplier_id_suppliers_id_fk": {
+          "name": "expenses_supplier_id_suppliers_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_category_id_expense_categories_id_fk": {
+          "name": "expenses_category_id_expense_categories_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "expense_categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_withholding_type_id_withholding_types_id_fk": {
+          "name": "expenses_withholding_type_id_withholding_types_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "withholding_types",
+          "columnsFrom": [
+            "withholding_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_reviewed_by_user_id_fk": {
+          "name": "expenses_reviewed_by_user_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "user",
+          "columnsFrom": [
+            "reviewed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_archived_by_user_id_fk": {
+          "name": "expenses_archived_by_user_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "user",
+          "columnsFrom": [
+            "archived_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_bank_account_id_bank_accounts_id_fk": {
+          "name": "expenses_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "bank_accounts",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_project_id_projects_id_fk": {
+          "name": "expenses_project_id_projects_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_direct_cost_id_direct_costs_id_fk": {
+          "name": "expenses_direct_cost_id_direct_costs_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "direct_costs",
+          "columnsFrom": [
+            "direct_cost_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "expenses_created_by_user_id_fk": {
+          "name": "expenses_created_by_user_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expenses_status": {
+          "name": "expenses_status",
+          "value": "\"expenses\".\"status\" in ('to_confirm', 'recorded')"
+        },
+        "expenses_register_recorded": {
+          "name": "expenses_register_recorded",
+          "value": "(\"expenses\".\"register_number\" is not null) = (\"expenses\".\"status\" = 'recorded')"
+        },
+        "expenses_document_kind": {
+          "name": "expenses_document_kind",
+          "value": "\"expenses\".\"document_kind\" in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')"
+        },
+        "expenses_rate": {
+          "name": "expenses_rate",
+          "value": "\"expenses\".\"exchange_rate\" is null or \"expenses\".\"exchange_rate\" > 0"
+        },
+        "expenses_rate_source": {
+          "name": "expenses_rate_source",
+          "value": "\"expenses\".\"rate_source\" is null or \"expenses\".\"rate_source\" in ('ecb', 'central_bank', 'customs', 'bank', 'manual')"
+        },
+        "expenses_totals_known": {
+          "name": "expenses_totals_known",
+          "value": "(\"expenses\".\"base_total\" is null) = (\"expenses\".\"total\" is null) and (\"expenses\".\"total\" is null) = (\"expenses\".\"payable\" is null) and (\"expenses\".\"payable\" is null) = (\"expenses\".\"cost\" is null) and (\"expenses\".\"cost\" is null) = (\"expenses\".\"tax_total\" is null) and (\"expenses\".\"tax_total\" is null) = (\"expenses\".\"self_assessed_tax\" is null) and (\"expenses\".\"self_assessed_tax\" is null) = (\"expenses\".\"deductible_tax\" is null) and (\"expenses\".\"deductible_tax\" is null) = (\"expenses\".\"non_deductible_tax\" is null) and (\"expenses\".\"non_deductible_tax\" is null) = (\"expenses\".\"withholding_amount\" is null)"
+        },
+        "expenses_withholding": {
+          "name": "expenses_withholding",
+          "value": "(\"expenses\".\"withholding_type_id\" is null) = (\"expenses\".\"withholding_percent\" is null) and (\"expenses\".\"withholding_percent\" is null) = (\"expenses\".\"withholding_base\" is null) and (\"expenses\".\"withholding_percent\" is null or \"expenses\".\"withholding_percent\" between 0 and 100)"
+        },
+        "expenses_reviewed": {
+          "name": "expenses_reviewed",
+          "value": "(\"expenses\".\"reviewed_at\" is null) = (\"expenses\".\"reviewed_by\" is null)"
+        },
+        "expenses_archived": {
+          "name": "expenses_archived",
+          "value": "(\"expenses\".\"archived_at\" is null) = (\"expenses\".\"archived_by\" is null) and (\"expenses\".\"archived_at\" is null or \"expenses\".\"archive_reason\" is not null)"
+        },
+        "expenses_paid": {
+          "name": "expenses_paid",
+          "value": "(\"expenses\".\"paid_on\" is null) = (\"expenses\".\"payment_method\" is null) and (\"expenses\".\"paid_on\" is not null or (\"expenses\".\"bank_account_id\" is null and \"expenses\".\"charged_amount\" is null))"
+        },
+        "expenses_payment_method": {
+          "name": "expenses_payment_method",
+          "value": "\"expenses\".\"payment_method\" is null or \"expenses\".\"payment_method\" in ('transfer', 'card', 'cash', 'direct_debit', 'other')"
         }
       },
       "isRLSEnabled": false

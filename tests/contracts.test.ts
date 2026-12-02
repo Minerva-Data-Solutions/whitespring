@@ -95,6 +95,7 @@ import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../serve
 import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } from '../server/services/accounting/expense-categories'
 import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
+import { archiveExpense, createExpense, getExpense, listExpenses, previewExpense, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -191,6 +192,16 @@ beforeAll(async () => {
   r('updateSupplier', await updateSupplier(admin, sup.id, { phone: '+34 900 000 000', version: sup.version }))
   r('getSupplier', await getSupplier(admin, sup.id))
   r('listSuppliers', await listSuppliers(admin, {}))
+  // Accounting expenses OR-2: a full invoice with withholding, an incomplete one in USD (no rate) and a duplicate warning.
+  const expBody = { legalEntityId: ent.id, supplierId: sup.id, documentKind: 'full', issueDate: '2026-06-01', documentNumber: 'G-1', lines: [{ base: '100', taxRateId: taxRate.id }, { base: '20', regime: 'reverse_charge', percent: '21' }] }
+  r('previewExpense', await previewExpense(admin, routes.previewExpense.body.parse(expBody)))
+  const exp = r('createExpense', await createExpense(admin, routes.createExpense.body.parse(expBody))) as { id: string, version: number }
+  await createExpense(admin, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-01', currency: 'USD', lines: [{ base: '9.99' }] }))
+  const expUpd = r('updateExpense', await updateExpense(admin, exp.id, { notes: 'Revisada', version: exp.version })) as { version: number }
+  const expArch = r('archiveExpense', await archiveExpense(admin, exp.id, { reason: 'Prova', version: expUpd.version })) as { version: number }
+  r('restoreExpense', await restoreExpense(admin, exp.id, { version: expArch.version }))
+  r('getExpense', await getExpense(admin, exp.id))
+  r('listExpenses', await listExpenses(admin, { includeArchived: true }))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

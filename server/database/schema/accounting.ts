@@ -4,7 +4,7 @@ import { boolean, char, check, date, index, integer, jsonb, numeric, pgTable, te
 import { stamps, ts } from './columns'
 import { user } from './auth'
 import { legalEntities } from './core'
-import { monthCloses } from './finance'
+import { directCosts, monthCloses } from './finance'
 import { files } from './portal'
 import { plannedProjects } from './pipeline'
 import { clientAccounts, projects } from './work'
@@ -559,4 +559,122 @@ export const suppliers = pgTable('suppliers', {
   index('suppliers_name').on(t.name),
   /** The repeated-tax-id warning compares tax ids without spaces, dots or dashes and in upper case. */
   index('suppliers_tax_id').on(sql`upper(regexp_replace(${t.taxId}, '[^A-Za-z0-9]', '', 'g'))`),
+])
+
+export const EXPENSE_STATUSES = ['to_confirm', 'recorded'] as const
+export type ExpenseStatus = typeof EXPENSE_STATUSES[number]
+export const EXPENSE_DOCUMENT_KINDS = ['full', 'simplified_qualified', 'simplified', 'ticket', 'none'] as const
+export const RATE_SOURCES = ['ecb', 'central_bank', 'customs', 'bank', 'manual'] as const
+export const TAX_REGIMES = ['normal', 'reverse_charge', 'exempt', 'not_subject'] as const
+export type ExpenseDocumentKind = typeof EXPENSE_DOCUMENT_KINDS[number]
+export type TaxRegime = typeof TAX_REGIMES[number]
+
+/**
+ * Expenses (OR-2, accounting 11 and 16): supplier invoices, tickets, subscriptions, trips and attentions in one entity.
+ * Amounts of the document are its lines (`expense_tax_lines`, document currency); the totals here are the server's
+ * computation (`services/accounting/expense-totals.ts`) in the company's currency, null while the expense is
+ * incomplete (another currency without a rate: unknown, never 0). A `recorded` expense has a register number from the
+ * company's `expense` series; one `to_confirm` (made by a recurring expense, OR-6) has none. Archived, never deleted.
+ * Payment (OR-3), project link (OR-5) and recurring origin (OR-6) columns exist from the start.
+ */
+export const expenses = pgTable('expenses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  registerNumber: text('register_number'),
+  supplierId: uuid('supplier_id').references(() => suppliers.id),
+  categoryId: uuid('category_id').notNull().references(() => expenseCategories.id),
+  description: text('description'),
+  documentKind: text('document_kind', { enum: EXPENSE_DOCUMENT_KINDS }).notNull(),
+  documentNumber: text('document_number'),
+  issueDate: date('issue_date', { mode: 'string' }).notNull(),
+  operationDate: date('operation_date', { mode: 'string' }),
+  notes: text('notes'),
+  currency: char('currency', { length: 3 }).notNull(),
+  /** 1 unit of `currency` in the company's currency; null when they are the same, or unknown (incomplete). */
+  exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }),
+  rateSource: text('rate_source', { enum: RATE_SOURCES }),
+  rateDate: date('rate_date', { mode: 'string' }),
+  /** Document currency: bases + tax paid to the supplier, as printed. */
+  documentTotal: numeric('document_total', { precision: 16, scale: 2 }).notNull(),
+  // Company currency, null while incomplete.
+  baseTotal: numeric('base_total', { precision: 16, scale: 2 }),
+  taxTotal: numeric('tax_total', { precision: 16, scale: 2 }),
+  selfAssessedTax: numeric('self_assessed_tax', { precision: 16, scale: 2 }),
+  deductibleTax: numeric('deductible_tax', { precision: 16, scale: 2 }),
+  nonDeductibleTax: numeric('non_deductible_tax', { precision: 16, scale: 2 }),
+  withholdingAmount: numeric('withholding_amount', { precision: 16, scale: 2 }),
+  total: numeric('total', { precision: 16, scale: 2 }),
+  payable: numeric('payable', { precision: 16, scale: 2 }),
+  cost: numeric('cost', { precision: 16, scale: 2 }),
+  /** One withholding per expense: the type, a copy of its percent and the base (document currency). */
+  withholdingTypeId: uuid('withholding_type_id').references(() => withholdingTypes.id),
+  withholdingPercent: numeric('withholding_percent', { precision: 6, scale: 3 }),
+  withholdingBase: numeric('withholding_base', { precision: 16, scale: 2 }),
+  status: text('status', { enum: EXPENSE_STATUSES }).notNull().default('recorded'),
+  needsReview: boolean('needs_review').notNull().default(false),
+  reviewedBy: text('reviewed_by').references(() => user.id),
+  reviewedAt: ts('reviewed_at'),
+  archivedAt: ts('archived_at'),
+  archivedBy: text('archived_by').references(() => user.id),
+  archiveReason: text('archive_reason'),
+  // Payment (OR-3): paid ⇔ `paid_on` with a method.
+  dueDate: date('due_date', { mode: 'string' }),
+  paidOn: date('paid_on', { mode: 'string' }),
+  paymentMethod: text('payment_method', { enum: PAYMENT_METHODS }),
+  bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id),
+  chargedAmount: numeric('charged_amount', { precision: 16, scale: 2 }),
+  // Links: project and its direct cost (OR-5), recurring expense that made it (OR-6, foreign key added with its table).
+  projectId: uuid('project_id').references(() => projects.id),
+  rebillable: boolean('rebillable').notNull().default(false),
+  directCostId: uuid('direct_cost_id').references((): AnyPgColumn => directCosts.id),
+  recurringExpenseId: uuid('recurring_expense_id'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  index('expenses_entity').on(t.legalEntityId, t.issueDate),
+  index('expenses_supplier').on(t.supplierId),
+  index('expenses_category').on(t.categoryId),
+  index('expenses_created').on(t.createdAt, t.id),
+  uniqueIndex('expenses_register_number').on(t.legalEntityId, t.registerNumber).where(sql`register_number is not null`),
+  /** Same supplier and document number twice (not archived) is the same expense: 409 duplicate_expense. */
+  uniqueIndex('expenses_duplicate').on(t.legalEntityId, t.supplierId, sql`lower(${t.documentNumber})`).where(sql`supplier_id is not null and document_number is not null and archived_at is null`),
+  uniqueIndex('expenses_recurring_date').on(t.recurringExpenseId, t.issueDate).where(sql`recurring_expense_id is not null`),
+  check('expenses_status', sql`${t.status} in ('to_confirm', 'recorded')`),
+  check('expenses_register_recorded', sql`(${t.registerNumber} is not null) = (${t.status} = 'recorded')`),
+  check('expenses_document_kind', sql`${t.documentKind} in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')`),
+  check('expenses_rate', sql`${t.exchangeRate} is null or ${t.exchangeRate} > 0`),
+  check('expenses_rate_source', sql`${t.rateSource} is null or ${t.rateSource} in ('ecb', 'central_bank', 'customs', 'bank', 'manual')`),
+  check('expenses_totals_known', sql`(${t.baseTotal} is null) = (${t.total} is null) and (${t.total} is null) = (${t.payable} is null) and (${t.payable} is null) = (${t.cost} is null) and (${t.cost} is null) = (${t.taxTotal} is null) and (${t.taxTotal} is null) = (${t.selfAssessedTax} is null) and (${t.selfAssessedTax} is null) = (${t.deductibleTax} is null) and (${t.deductibleTax} is null) = (${t.nonDeductibleTax} is null) and (${t.nonDeductibleTax} is null) = (${t.withholdingAmount} is null)`),
+  check('expenses_withholding', sql`(${t.withholdingTypeId} is null) = (${t.withholdingPercent} is null) and (${t.withholdingPercent} is null) = (${t.withholdingBase} is null) and (${t.withholdingPercent} is null or ${t.withholdingPercent} between 0 and 100)`),
+  check('expenses_reviewed', sql`(${t.reviewedAt} is null) = (${t.reviewedBy} is null)`),
+  check('expenses_archived', sql`(${t.archivedAt} is null) = (${t.archivedBy} is null) and (${t.archivedAt} is null or ${t.archiveReason} is not null)`),
+  check('expenses_paid', sql`(${t.paidOn} is null) = (${t.paymentMethod} is null) and (${t.paidOn} is not null or (${t.bankAccountId} is null and ${t.chargedAmount} is null))`),
+  check('expenses_payment_method', sql`${t.paymentMethod} is null or ${t.paymentMethod} in ('transfer', 'card', 'cash', 'direct_debit', 'other')`),
+])
+
+/**
+ * Tax lines of an expense (OR-2): 1..N, in the document currency. A company tax rate (with a copy of its percent) or a
+ * free percent; `tax` as printed or computed; the regime; and the deductible share of the tax (default the category's),
+ * with `deductible` the server's computation. Exempt and not-subject lines have no tax.
+ */
+export const expenseTaxLines = pgTable('expense_tax_lines', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  expenseId: uuid('expense_id').notNull().references(() => expenses.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  base: numeric('base', { precision: 16, scale: 2 }).notNull(),
+  taxRateId: uuid('tax_rate_id').references(() => taxRates.id),
+  percent: numeric('percent', { precision: 6, scale: 3 }),
+  tax: numeric('tax', { precision: 16, scale: 2 }).notNull(),
+  regime: text('regime', { enum: TAX_REGIMES }).notNull(),
+  deductiblePercent: numeric('deductible_percent', { precision: 5, scale: 2 }).notNull(),
+  deductible: numeric('deductible', { precision: 16, scale: 2 }).notNull(),
+  ...stamps(),
+}, t => [
+  uniqueIndex('expense_tax_lines_position').on(t.expenseId, t.position),
+  check('expense_tax_lines_regime', sql`${t.regime} in ('normal', 'reverse_charge', 'exempt', 'not_subject')`),
+  check('expense_tax_lines_percent', sql`${t.percent} is null or ${t.percent} between 0 and 100`),
+  check('expense_tax_lines_deductible_percent', sql`${t.deductiblePercent} between 0 and 100`),
+  check('expense_tax_lines_rate', sql`${t.taxRateId} is null or ${t.percent} is not null`),
+  check('expense_tax_lines_no_tax', sql`${t.regime} not in ('exempt', 'not_subject') or (${t.tax} = 0 and ${t.taxRateId} is null)`),
 ])

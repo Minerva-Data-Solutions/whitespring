@@ -201,6 +201,67 @@ export const ShareLink = z.object({
 }).meta({ id: 'ShareLink' })
 export const ShareLinkCreated = ShareLink.extend({ url: z.string().meta({ description: 'APP_URL/d/<token>: shown only in this response, never stored' }) }).meta({ id: 'ShareLinkCreated' })
 export const InvoiceList = z.object({ items: z.array(InvoiceListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }) }).meta({ id: 'InvoiceList' })
+/** Accounting expenses OR-2: an expense, its tax lines and totals as the server computes them (decimal strings). */
+const rate8 = z.string().regex(/^\d+\.\d{8}$/)
+const percent2 = z.string().regex(/^\d{1,3}\.\d{2}$/)
+export const ExpenseTaxLine = z.object({
+  position: z.number().int(), base: money.meta({ description: 'Document currency' }),
+  regime: z.enum(['normal', 'reverse_charge', 'exempt', 'not_subject']).meta({ description: 'reverse_charge: self-assessed, not paid to the supplier, deductible' }),
+  taxRateId: n(id).meta({ description: 'Company tax rate it took its percentage from' }), percent: n(percent).meta({ description: 'Percentage applied; null on a normal line without one (its tax is as printed)' }),
+  tax: money.meta({ description: 'Document currency: as printed (within 0.02 of the computation) or computed' }),
+  deductiblePercent: percent2.meta({ description: 'Share of the tax that is deductible (default the category\'s)' }),
+  deductibleTax: money.meta({ description: 'Document currency' }), nonDeductibleTax: money.meta({ description: 'Document currency' }),
+  deductibleReason: n(z.literal('document_kind')).meta({ description: '`document_kind`: none of its tax is deductible because the document is a ticket, a plain simplified invoice or none' }),
+}).meta({ id: 'ExpenseTaxLine' })
+const expenseTotals = {
+  lines: z.array(ExpenseTaxLine),
+  withholding: n(z.object({
+    typeId: id, percent, base: money.meta({ description: 'Document currency (default the sum of the bases)' }), amount: money.meta({ description: 'Document currency' }),
+  })).meta({ description: 'The withholding: lowers what is payable, not the cost' }),
+  documentTotal: money.meta({ description: 'Document currency: bases + tax paid to the supplier, as on the document' }),
+  complete: z.boolean().meta({ description: 'false: another currency without a rate; no amounts in the company\'s currency and outside the totals (unknown, never 0)' }),
+  baseTotal: n(money).meta({ description: 'Company currency (all the amounts below too); null while incomplete' }),
+  taxTotal: n(money).meta({ description: 'Tax paid to the supplier' }), selfAssessedTax: n(money).meta({ description: 'Reverse-charge tax (not paid to the supplier)' }),
+  deductibleTax: n(money), nonDeductibleTax: n(money), withholdingAmount: n(money),
+  total: n(money).meta({ description: 'Base + tax paid' }), payable: n(money).meta({ description: 'Total − withholding' }), cost: n(money).meta({ description: 'Base + non-deductible tax' }),
+}
+export const ExpenseCalculation = z.object({
+  legalEntityId: id, companyCurrency: z.string(), currency: z.string(), categoryId: id.meta({ description: 'The category applied (the supplier\'s default when none was sent)' }), ...expenseTotals,
+}).meta({ id: 'ExpenseCalculation', description: 'An expense as it would be computed: nothing is saved' })
+const ExpenseStatus = z.enum(['to_confirm', 'recorded']).meta({ description: 'recorded: in the register, with a number · to_confirm: made by a recurring expense, waiting for the real amounts' })
+const ExpenseDocumentKind = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
+export const Expense = z.object({
+  id, registerNumber: n(z.string()).meta({ description: 'Correlative per company (register of received invoices); null while to confirm' }), status: ExpenseStatus,
+  legalEntity: Named, companyCurrency: z.string(), supplier: n(z.object({ id, name: z.string(), taxId: n(z.string()) })),
+  category: z.object({ id, name: z.string(), kind: z.enum(['general', 'entertainment']) }), description: n(z.string()),
+  documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, operationDate: n(date), dueDate: n(date), notes: n(z.string()),
+  currency: z.string().meta({ description: 'Currency of the document' }), exchangeRate: n(rate8).meta({ description: '1 unit of the document currency in the company\'s; null in the company\'s currency or while unknown' }),
+  rateSource: n(z.enum(['ecb', 'central_bank', 'customs', 'bank', 'manual'])), rateDate: n(date), ...expenseTotals,
+  needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
+  archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
+  createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Expense' })
+export const ExpenseSaved = Expense.extend({
+  warnings: z.array(z.object({ code: z.literal('possible_duplicate'), expenseId: id.meta({ description: 'An active expense with the same supplier (or none), date and total, without a document number' }) }))
+    .meta({ description: 'Saved anyway: check it is not entered twice' }),
+}).meta({ id: 'ExpenseSaved' })
+export const ExpenseListItem = z.object({
+  id, registerNumber: n(z.string()), status: ExpenseStatus, legalEntity: Named, supplier: n(Named), category: Named, description: n(z.string()),
+  documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, currency: z.string(), companyCurrency: z.string(),
+  documentTotal: money.meta({ description: 'Document currency' }), total: n(money).meta({ description: 'Company currency; null while incomplete' }),
+  payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), needsReview: z.boolean(), archivedAt: n(dt),
+  version: z.number().int(), ...stamps,
+}).meta({ id: 'ExpenseListItem' })
+export const ExpenseList = z.object({
+  items: z.array(ExpenseListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+  summary: z.object({
+    totals: z.array(z.object({
+      currency: z.string().meta({ description: 'The company\'s currency' }), count: z.number().int(), baseTotal: money, taxTotal: money, selfAssessedTax: money,
+      deductibleTax: money, nonDeductibleTax: money, withholdingAmount: money, total: money, payable: money, cost: money,
+    })).meta({ description: 'Recorded, active and complete expenses matching the filters (all pages), by the company\'s currency' }),
+    incompleteCount: z.number().int().meta({ description: 'Recorded, active expenses matching the filters left out of the totals for lack of an exchange rate' }),
+  }),
+}).meta({ id: 'ExpenseList' })
 /** Accounting OR-8: quotes, their revisions and billing plan. */
 const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
 const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })

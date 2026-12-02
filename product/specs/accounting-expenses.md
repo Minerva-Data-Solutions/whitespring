@@ -299,6 +299,47 @@ Per ordre de risc:
   retenció, i els totals, el deduïble i l'import a pagar surten com diu la regla.
 - **Checklist:** `tests/expense-totals.test.ts` (pur: deduïble per justificant, inversió, conversió, arrodoniments,
   tolerància de la quota); `tests/expenses.test.ts` (número concurrent, duplicats, incompleta, arxivar, `stale`).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_expenses` regenerada amb `expenses` i `expense_tax_lines` (les sentències de dades de l'OR-1
+    continuen al final). Ja hi són les columnes de pagament (`due_date`, `paid_on`, `payment_method`, `bank_account_id`,
+    `charged_amount`, amb el `CHECK` pagada ⇔ data i mètode), de projecte (`project_id`, `rebillable`, `direct_cost_id` amb
+    FK a `direct_costs`) i `recurring_expense_id` **sense FK** (l'afegeix l'OR-6 amb la taula), i els índexs únics de
+    duplicats, de número de registre i `(recurring_expense_id, issue_date)`. Una BD local que ja tenia la 0048 de l'OR-1
+    s'ha de recrear.
+  - Imports de les línies sempre ≥ 0 (cap despesa rectificativa de proveïdor en aquesta fase). `description` és opcional
+    (un tiquet ràpid no en té). `documentKind` és obligatori a l'API; la UI proposa «Tiquet».
+  - Línia `normal` sense percentatge: la quota tal com arriba (sense comprovació possible) o cap. És el «total sense
+    desglossar» del formulari curt: una línia amb el total com a base. Exempta i no subjecta amb `taxRateId` → `400
+    invalid_tax_rate`; amb quota ≠ 0 → `400 tax_mismatch`. La inversió també accepta una quota donada dins la tolerància.
+  - La part no deduïble d'una línia en inversió (si el % deduïble és < 100) compta com a cost. Conversió: base, quota i
+    deduïble de cada línia × canvi; el no deduïble convertit és quota − deduïble convertits (sempre quadra).
+  - Retenció: la base és a la moneda del document; l'import es calcula en aquesta moneda i després es converteix. En
+    editar sense `withholdingBase`, la base explícita es conserva si no canvien ni el tipus ni les línies; si no, torna
+    a la suma de bases. La retenció per defecte del proveïdor només s'aplica en crear i si el tipus és de la mateixa
+    societat i actiu; si és d'una altra, la despesa queda sense retenció (sense avís).
+  - Categoria: per defecte la del proveïdor en crear; sense cap, `400 category_required` (codi nou). Canviar la categoria
+    sense enviar `lines` no canvia el % deduïble de les línies desades (cal reenviar-les; la UI ho fa sempre).
+  - Número de registre: l'any del patró és el del dia en què es registra (zona de la instal·lació), no el del document,
+    perquè el llibre és per ordre d'entrada i una factura de desembre entrada al gener no topa amb `date_before_last`.
+  - Duplicats: comprovació prèvia dins la transacció (amb la sèrie bloquejada) i l'índex únic com a xarxa, dins un
+    *savepoint* perquè la carrera perduda també torni `409 duplicate_expense` amb `expenseId`. Restaurar o editar cap a un
+    número ja actiu → el mateix 409. `possible_duplicate` compara societat, proveïdor (o cap), data, moneda i
+    `document_total`, només sense número; surt en crear i en editar si canvien aquests camps o les línies.
+  - `needs_review = true` si l'actor és `kind = 'agent'` **o** un assistent OAuth (`actor.oauth`), com diu «Revisió»;
+    l'assistent intern (`actor.assistant`), no. Codis nous: `invalid_supplier`, `category_required`, `tax_mismatch`,
+    `tax_rate_required`, `duplicate_expense`, `expense_archived`, `not_archived`.
+  - Llista per data de creació (cursor com factures). `summary` suma totes les pàgines que compleixen els filtres, només
+    registrades, actives i completes, per moneda de la societat, i compta les incompletes. Filtres `payment`,
+    `noReceipt` i `projectId` arriben amb les OR-3/4/5.
+  - Auditoria: `expense.create` (societat, estat, número, revisió, avisos), `expense.update` (noms de camps i `lines`),
+    `expense.archive|restore` (número); mai imports ni dades del proveïdor. `dueDate` ja és editable (el pagament, a
+    l'OR-3).
+  - UI: pestanya «Despeses» entre Pressupostos i Proveïdors; `/accounting/expenses/new` és el formulari curt (proveïdor,
+    data, categoria, justificant, total) amb «Desglossa l'impost» (`TaxLinesEditor`) i «Altres dades»; la fitxa
+    `/accounting/expenses/[id]` és el mateix `ExpenseForm`, amb «Arxiva» (diàleg amb motiu) i «Restaura»; arxivada és de
+    només lectura. Totals de `POST /accounting/expense-preview` (debounce, respostes tardanes descartades); conflicte
+    `409 stale` camp per camp com els documents (les línies, un sol camp). Encara no hi ha «Nova despesa» a la paleta
+    d'ordres (OR-10).
 
 ### OR-3 — Pagament i venciment
 
