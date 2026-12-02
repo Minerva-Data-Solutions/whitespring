@@ -342,8 +342,11 @@ Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-
   plantejat, només l'id i el nom. Cap ruta de comptabilitat retorna contingut de projectes, i la marca no obre cap àrea.
   Les línies d'una factura feta des d'un tancament porten el nom del projecte: la factura és per al client.
 - **Configuració** (dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius i sèries): un
-  admin, persona, amb la marca (`adminOnly` + `personOnly`); `PUT /legal-entities/{id}` continua sent d'admin amb
-  sessió. La resta amb la marca la llegeix. El catàleg el gestiona qualsevol amb la marca, agents inclosos.
+  admin, persona, amb la marca (`adminOnly` + `personOnly`). A `PUT /legal-entities/{id}` (sessió d'admin), el nom, la
+  moneda i l'estat continuen sent d'admin, però les dades fiscals, la plantilla i els impostos per defecte també demanen
+  la marca (`403 accounting_forbidden`). La resta amb la marca la llegeix. El catàleg el gestiona qualsevol amb la marca, agents inclosos.
+- **Un pressupost enviat no canvia de client** (`400 client_fixed`), i una factura feta des d'un pressupost o d'un
+  tancament tampoc (`400 linked_invoice_fixed`): un enllaç compartit mai obre les dades d'un altre client.
 - **Dades fiscals del client:** van amb el client (`PUT /clients/{id}`, qui ja podia editar clients); són internes i mai
   surten al portal.
 - **Agents i assistents OAuth** (amb la marca): directes crear, editar i esborrar esborranys de factura i de pressupost,

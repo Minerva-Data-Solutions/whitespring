@@ -720,6 +720,14 @@ Per ordre de risc:
   pressupostos demanen `GET /accounting/clients?q=` (50 resultats, només actius per triar) en lloc de carregar-ne els
   200 primers; el client del document sempre surt a la llista.
 
+### Revisió del nasty judge (ronda 4, 2026-12-02)
+
+- **Un pressupost enviat no canvia de client** (`400 client_fixed`): els seus enllaços compartits no poden obrir mai les
+  dades d'un altre client. Un esborrany mai enviat sí que pot canviar de client.
+- **Les dades fiscals i de plantilla de la societat demanen la marca de comptabilitat** (`PUT /legal-entities/{id}`,
+  `403 accounting_forbidden`); el nom, la moneda i l'estat continuen sent d'administrador.
+- **Sense Typst, els PDF desats es poden baixar**: només la vista prèvia d'esborranys, emetre i enviar en depenen.
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

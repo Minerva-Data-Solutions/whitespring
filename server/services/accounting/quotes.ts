@@ -265,6 +265,8 @@ export async function updateQuote(actor: Actor, quoteId: string, patch: z.output
       cur = { ...cur, status: 'draft', revision: cur.revision + 1, issueDate: null, sentAt: null, sentTo: null, sentVia: null, pdfFileId: null }
       await audit(tx, actor, 'quote.revise', 'quote', quoteId, { number: cur.number, from: cur.revision - 1, to: cur.revision })
     }
+    // Sent once (it has a number), a quote stays with its client: its share links must never open another client's data.
+    if (cur.number !== null && set.clientId && set.clientId !== cur.clientId) fail(400, 'client_fixed')
     const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
     const client = await loadClient(tx, set.clientId ?? cur.clientId)
     const plannedProjectId = set.plannedProjectId === undefined ? cur.plannedProjectId : set.plannedProjectId

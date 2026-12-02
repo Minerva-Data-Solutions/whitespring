@@ -454,5 +454,13 @@ describe('agents, permissions, mail and links', () => {
     const res2 = await open()
     expect(res2.status).toBe(200)
     expect(createHash('sha256').update(Buffer.from(await res2.arrayBuffer())).digest('hex')).toBe(sent2.pdfSha256)
+    // Once sent, a quote stays with its client: a link given to one client never opens another client's revision.
+    const other = await saveClient(w.admin, { name: 'Altra', legalName: 'Altra SL', locale: 'ca', status: 'active' })
+    const rev2 = await patch(w.accountant, q.id, { revise: true, version: sent2.version, clientId: other.id }).catch(e => e)
+    expect(rev2).toMatchObject({ statusCode: 400, data: { code: 'client_fixed' } })
+    expect((await getQuote(w.accountant, q.id))).toMatchObject({ status: 'sent', client: { id: w.client.id } })
+    // A draft never sent can still change client.
+    const fresh = await draft(w, { plannedProjectId: null })
+    expect((await patch(w.accountant, fresh.id, { version: fresh.version, clientId: other.id })).client.id).toBe(other.id)
   })
 })

@@ -32,6 +32,8 @@ export interface InvoiceDocument extends DocumentTotals {
   paidTotal: string | null, pendingTotal: string | null, paymentStatus: PaymentStatus | null, overdue: boolean
   // Sending (OR-7): the last time it was mailed or marked as sent
   sentAt: string | null, sentTo: string[] | null, sentVia: 'email' | 'manual' | null
+  // The PDF stored when it was issued (OR-5): downloadable without Typst
+  pdfSha256: string | null
   // Made from a quote (OR-8)
   quote: { id: string, number: string | null, milestoneId: string | null } | null
   monthClose: { id: string, month: string } | null

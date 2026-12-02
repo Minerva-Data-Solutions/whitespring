@@ -19,6 +19,8 @@ const { data: quote, error, refresh } = await useFetch<QuoteDocument>(() => `/ap
 const { data: revisions, refresh: refreshRevisions } = await useFetch<QuoteRevision[]>(() => `/api/v1/quotes/${id.value}/revisions` as string, { default: () => [] })
 const { data: integrations } = await useFetch<{ key: string, status: string }[]>('/api/v1/integrations', { default: () => [] })
 const pdfReady = computed(() => integrations.value.some(i => i.key === 'pdf' && i.status === 'configured_pdf'))
+// A sent revision's stored PDF downloads without Typst; only drafts (preview) need it.
+const storedPdf = computed(() => quote.value?.status !== 'draft' && !!quote.value?.pdfSha256)
 // «Proposa línies» (OR-10) only when this installation has a model on and the quote prices a planned project.
 const aiReady = computed(() => integrations.value.some(i => i.key === 'assistant' && i.status === 'configured_assistant'))
 
@@ -89,7 +91,7 @@ async function submitDecide() {
       {{ quote.client.name }} · {{ quote.legalEntity.name }}
       <template #actions>
         <QuoteStatusBadge :status="quote.status" :expired="quote.expired" />
-        <button type="button" class="btn btn-sm" :disabled="!pdfReady || pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf(quote.status === 'draft' ? 'preview' : 'download')">
+        <button type="button" class="btn btn-sm" :disabled="(!pdfReady && !storedPdf) || pdfBusy || editing" :aria-describedby="!pdfReady && !storedPdf ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf(quote.status === 'draft' ? 'preview' : 'download')">
           <AppIcon :name="quote.status === 'draft' ? 'invoice' : 'download'" :size="16" />{{ quote.status === 'draft' ? t('accounting.pdf.preview') : t('accounting.pdf.download') }}
         </button>
         <template v-if="quote.status === 'draft'">

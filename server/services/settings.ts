@@ -6,6 +6,7 @@ import { requireAdmin, type Actor } from './access/actor'
 import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { createDefaultSeries } from './accounting/series'
+import { requireAccountingAdmin } from './accounting/access'
 import { renderMarkdown } from './markdown'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
@@ -66,6 +67,8 @@ async function checkTaxDefaults(tx: DbOrTx, id: string, input: LegalEntityInput)
 
 export async function saveLegalEntity(actor: Actor, input: LegalEntityInput, id?: string) {
   requireAdmin(actor)
+  // Fiscal and template data and the tax defaults are accounting configuration (accounting 14): the flag too.
+  if ([...FISCAL_FIELDS, 'defaultTaxRateId', 'foreignExemptionId'].some(k => (input as Record<string, unknown>)[k] !== undefined)) requireAccountingAdmin(actor)
   const db = getDb()
   // A new company has no rates or reasons yet; it gets its three numbering series (accounting 07), nothing else.
   if (!id) {

@@ -73,6 +73,11 @@ describe('the accounting flag (accounting 14)', () => {
     const plainAdmin = await loadActor(w.admin.userId)
     expect(plainAdmin.canViewFinance).toBe(true)
     await expectFail(listAccountingClients(plainAdmin), 403, 'accounting_forbidden')
+    // The company's fiscal and template data are accounting configuration; its name and currency stay plain admin.
+    const base = { name: 'Minerva', currency: 'EUR', country: 'AD', active: true }
+    await expectFail(saveLegalEntity(plainAdmin, { ...base, legalName: 'Una altra SL' }, w.minerva.id), 403, 'accounting_forbidden')
+    await expectFail(saveLegalEntity(plainAdmin, { ...base, defaultDueDays: 15 }, w.minerva.id), 403, 'accounting_forbidden')
+    expect((await saveLegalEntity(plainAdmin, { ...base, name: 'Minerva AD' }, w.minerva.id)).name).toBe('Minerva AD')
   })
 
   it('the admin grants and removes it; the change is audited, and promoting someone to admin gives it', async () => {

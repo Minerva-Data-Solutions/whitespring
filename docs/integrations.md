@@ -6,7 +6,7 @@ Configuració → Integracions diu honestament quines hi ha. Detalls d'instal·l
 | Integració | Estat | Com s'activa |
 |---|---|---|
 | Correu (SMTP) | Real, opcional; amb el PDF adjunt per a factures i pressupostos (v0.24.0) | `SMTP_*` |
-| PDF de factures i pressupostos (Typst CLI) | Real, binari local a la imatge (v0.24.0); sense, no es pot emetre ni baixar cap PDF | `TYPST_BIN` (la imatge ja el porta) |
+| PDF de factures i pressupostos (Typst CLI) | Real, binari local a la imatge (v0.24.0); sense, no es pot emetre ni generar cap PDF nou (els desats es baixen) | `TYPST_BIN` (la imatge ja el porta) |
 | Antivirus (ClamAV) | Real, opcional, contenidor separat | perfil `antivirus` + `CLAMD_HOST` |
 | Calendari real (Google Calendar, iCloud/CalDAV) | Real, opcional, per persona (v0.8.0): ocupació, publicació de blocs i canvis en tots dos sentits | `CALENDAR_ENCRYPTION_KEY` (+ `GOOGLE_CLIENT_ID`/`SECRET` per a Google) |
 | Calendari (exportació) | Exportació i subscripció ICS, sense sincronització | — |
@@ -84,10 +84,11 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
   net, 20 s com a màxim (`PDF_TIMEOUT_MS`) i com a molt dues compilacions alhora. Tot el text de l'usuari arriba com a
   dades en un JSON, mai com a codi Typst. Primer prova PDF/A-3a + PDF/UA-1 i, si un caràcter no és a la font, un PDF
   etiquetat normal. Als logs només hi va el codi de sortida (els diagnòstics de Typst citen el document).
-  - **És necessari per emetre:** el PDF d'una factura es desa dins la transacció d'emetre. Sense el binari, emetre i
-    baixar PDF responen `503 pdf_unavailable` i no canvia res (el número no es gasta); si falla, `500 pdf_failed`.
+  - **És necessari per emetre:** el PDF d'una factura es desa dins la transacció d'emetre. Sense el binari, emetre, enviar
+    i generar un PDF nou responen `503 pdf_unavailable` i no canvia res (el número no es gasta); si falla,
+    `500 pdf_failed`. Els PDF ja desats (factures emeses, pressupostos enviats) es baixen igualment.
   - `GET /integrations` porta la clau `pdf` (`configured_pdf` amb la versió, o `not_configured_pdf`); Configuració →
-    Integracions ho explica, i la factura i el pressupost ho diuen i desactiven «Emet», l'enviament i el PDF.
+    Integracions ho explica, i la factura i el pressupost ho diuen i desactiven «Emet», l'enviament i la vista prèvia; la baixada d'un PDF desat queda activa.
   - En local cal instal·lar-lo (vegeu el README); les proves fan servir un binari fals.
 - **Correu amb adjunt.** «Envia» encua a la bústia de sortida un correu amb el PDF desat com a adjunt (el worker el
   llegeix del disc). Sense SMTP: `409 mail_unavailable` i res no canvia; «Marca com a enviada» no necessita SMTP.
