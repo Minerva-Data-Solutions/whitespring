@@ -267,7 +267,7 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
   antivirus que les pujades de client). Un agent el pot demanar per a la persona: l'MCP no porta fitxers.
 - Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md).
 
-### Comptabilitat: despeses, proveïdors i recurrents (v0.27.0, construïda, sense publicar)
+### Comptabilitat: despeses, proveïdors i recurrents (v0.27.0)
 El que es gasta, amb el mateix registre de gestió i la mateixa marca: factures de proveïdor, tiquets, subscripcions,
 desplaçaments i atencions, en una sola entitat. Whitespring no llegeix fotos (sense OCR ni visió), no consulta tipus de
 canvi i no presenta models d'impostos; tipus, retencions i categories són configuració, res d'un país al codi.

@@ -42,8 +42,7 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-En curs: la **v0.27.0** (despeses), construïda i sense publicar ([changelog](../product/v0.27.0/changelog.md),
-[verification](verification.md)). Publicades el 2026-12-02: la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Publicades el 2026-12-02: la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
@@ -56,7 +55,7 @@ en quatre versions:
    venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
    API, MCP i l'assistent, amb «Proposa línies» i l'enllaç de pujada del document de la proposta
    ([brief](../product/features/accounting-invoicing.md), [spec](../product/specs/accounting-invoicing.md)).
-2. **v0.27.0 `accounting-expenses`** (construïda 2026-12-02, sense publicar): proveïdors, categories, despeses amb justificant
+2. **v0.27.0 `accounting-expenses`** (publicada 2026-12-02): proveïdors, categories, despeses amb justificant
    tipificat, línies d'impost, inversió del subjecte passiu, retencions i moneda original; justificants des del mòbil,
    per API i per enllaç; cost directe automàtic; despeses recurrents amb avís push; llibre de rebudes i retencions
    exportables; període tancat per societat; per API, MCP i l'assistent, les dels agents per revisar

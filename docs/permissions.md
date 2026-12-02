@@ -421,7 +421,7 @@ Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-
 - **Avisos:** `invoice_overdue`, a cada persona activa amb la marca, sense import al títol.
 - **Portal:** el client no en veu res.
 
-## Despeses (v0.27.0, sense publicar)
+## Despeses (v0.27.0)
 
 Spec: [accounting-expenses](../product/specs/accounting-expenses.md). Mateixa marca i mateixes regles que la resta de
 Comptabilitat (secció anterior).

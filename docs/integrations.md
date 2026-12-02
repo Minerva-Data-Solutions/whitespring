@@ -166,7 +166,7 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
     `nothing_pending`, `close_without_legal_entity`, `has_invoice`, `pdf_unavailable`, `pdf_failed`,
     `mail_unavailable`, `recipients_required`, `ai_unavailable`.
 
-## Despeses (v0.27.0, sense publicar)
+## Despeses (v0.27.0)
 
 Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de tipus de canvi, ni correu entrant. Spec:
 [accounting-expenses](../product/specs/accounting-expenses.md).
