@@ -220,7 +220,9 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
   o `off`.
 - **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola i avisa abans si hi ha
   canvis sense desar.
-- **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta.
+- **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta:
+  el total que compta el servidor (`GET /me/notifications/unread-count`), no només els de la llista que es veu, i el
+  mateix que porta un push.
   Amb l'app oberta la posa la campaneta; amb l'app tancada, el número arriba amb cada push (pendent de comprovar en
   un dispositiu real).
 - **Notificacions push (opcional, només l'equip):** apagades sense claus VAPID, i Integracions ho diu. Cada persona

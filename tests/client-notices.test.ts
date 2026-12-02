@@ -10,7 +10,7 @@ import { saveClient } from '../server/services/clients'
 import { getNotificationPreferences, setNotificationPreference } from '../server/services/notifications'
 import { acceptInvitation } from '../server/services/invitations'
 import {
-  portalCreateRequest, portalMarkRead, portalNotificationPreferences, portalNotifications, portalReplyRequest, portalSetNotificationPreference,
+  portalCreateRequest, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalReplyRequest, portalSetNotificationPreference,
 } from '../server/services/portal'
 import { createProject, getProject } from '../server/services/projects'
 import { setProjectPortal } from '../server/services/publishing'
@@ -84,9 +84,12 @@ describe('client notices (portal-client 05)', () => {
     await publishUpdate(admin, up.id, up.version)
     expect(await mails()).toEqual([['pere@acme.test', 'clientUpdate']])
     expect((await portalNotifications(carla, {})).length).toBe(1)
+    expect(await portalUnreadNotifications(carla)).toEqual({ unread: 1 })
     await portalMarkRead(carla, { all: true })
     expect((await portalNotifications(carla, { unread: true }))).toEqual([])
+    expect(await portalUnreadNotifications(carla)).toEqual({ unread: 0 })
     expect((await portalNotifications(pere, { unread: true })).length).toBe(1)
+    expect(await portalUnreadNotifications(pere)).toEqual({ unread: 1 })
     // The team does not see client kinds among its preferences, and can now turn off the v0.6.0 team kinds.
     const teamKinds = (await getNotificationPreferences(admin)).map(p => p.kind)
     expect(teamKinds).not.toContain('update_published')
@@ -100,5 +103,6 @@ describe('client notices (portal-client 05)', () => {
     await publishUpdate(admin, up.id, up.version)
     expect((await mails()).map(m => m[0])).toEqual(['pere@acme.test'])
     await expectFail(portalNotifications(carla, {}), 401)
+    await expectFail(portalUnreadNotifications(carla), 401)
   })
 })

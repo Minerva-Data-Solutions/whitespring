@@ -11,7 +11,7 @@ import { assertDiskSpace, discard, filePath, MAX_FILE_BYTES, storeStream, type S
 import { assertCanUpload, reserveQuota } from './client-quota'
 import type { Readable } from 'node:stream'
 import { onceByKey } from './idempotency'
-import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference } from './notifications'
+import { getNotificationPreferences, listNotifications, markRead, notifyClientComment, notifyClientFiles, notifyRequestEvent, notifyVersionDecision, setNotificationPreference, unreadNotifications } from './notifications'
 import { renderMarkdown } from './markdown'
 import { emitEvent } from './automations/events'
 
@@ -382,6 +382,10 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
 export async function portalNotifications(actor: Actor, f: { unread?: boolean, limit?: number }) {
   await grantOf(actor)
   return listNotifications(actor, f)
+}
+export async function portalUnreadNotifications(actor: Actor) {
+  await grantOf(actor)
+  return unreadNotifications(actor)
 }
 export async function portalMarkRead(actor: Actor, input: { ids?: string[], all?: boolean }) {
   await grantOf(actor)

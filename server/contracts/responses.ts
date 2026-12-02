@@ -347,6 +347,7 @@ export const Notification = z.object({
   id, kind: NotificationKind, title: z.string().meta({ description: 'Name of the resource (task, deliverable), or the count for due_soon' }),
   resourceType: z.string(), resourceId: z.string(), path: z.string().meta({ description: 'App path to open' }), dedupeKey: n(z.string()), readAt: n(dt), createdAt: dt,
 }).meta({ id: 'Notification' })
+export const UnreadCount = z.object({ unread: z.number().int().min(0) }).meta({ id: 'UnreadCount' })
 export const NotificationPreferences = z.array(z.object({
   kind: NotificationKind, inApp: z.literal(true), email: z.boolean(),
   push: z.boolean().optional().meta({ description: 'Team only (absent for client users): pushed to my devices. Until I choose, on for the kinds that ask for action and off for the rest' }),

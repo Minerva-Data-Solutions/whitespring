@@ -128,11 +128,14 @@ test.describe('team', () => {
     const notice = { id: '00000000-0000-4000-8000-000000000001', kind: 'task_assigned', title: 'Wireframes', resourceType: 'task', resourceId: 'x', path: '/tasks', createdAt: new Date().toISOString() }
     let read = false
     await page.route('**/api/v1/me/notifications?**', r => r.fulfill({ json: [{ ...notice, readAt: read ? new Date().toISOString() : null }, { ...notice, id: notice.id.replace(/1$/, '2'), readAt: read ? new Date().toISOString() : null }] }))
-    await page.route('**/api/v1/me/notifications/read', r => { read = true; return r.fulfill({ json: { updated: 2 } }) })
+    // The number is the server's total: five more unread notices are older than the page the list shows.
+    await page.route('**/api/v1/me/notifications/unread-count', r => r.fulfill({ json: { unread: read ? 0 : 7 } }))
+    await page.route('**/api/v1/me/notifications/read', r => { read = true; return r.fulfill({ json: { updated: 7 } }) })
     await open(page, '/today')
-    await page.getByRole('button', { name: 'Obre els avisos' }).click() // reads the list in the browser
+    await page.getByRole('button', { name: 'Obre els avisos' }).click() // reads the list and the count in the browser
     const badge = () => page.evaluate(() => (window as unknown as { __badge: (number | null)[] }).__badge.at(-1))
-    await expect.poll(badge).toBe(2)
+    await expect.poll(badge).toBe(7)
+    await expect(page.getByRole('button', { name: 'Obre els avisos' })).toContainText('7')
     await page.getByRole('button', { name: 'Marca-ho tot com a llegit' }).click()
     await expect.poll(badge).toBe(null)
   })

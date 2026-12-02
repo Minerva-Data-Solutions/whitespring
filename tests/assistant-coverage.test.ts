@@ -54,6 +54,7 @@ const CASES: [string, string, string][] = [
   ['Quins dispositius tinc amb notificacions?', 'listPushSubscriptions', 'push devices'],
   ['Treu les notificacions del mòbil que he perdut', 'deletePushSubscription', 'push device off'],
   ['No vull push de tasques assignades', 'setNotificationPreference', 'notification push preference'],
+  ['Quants avisos tinc sense llegir?', 'unreadNotifications', 'unread notifications count'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {

@@ -2,9 +2,10 @@
 // them later, so a push failure never fails the action. Best effort: retried with backoff, dropped once the notice is
 // read or too old. The bell stays the reference. Only ids, kinds and short codes are ever logged.
 import { createHash } from 'node:crypto'
-import { and, asc, count, eq, gt, inArray, isNull, lte } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import { notifications, pushOutbox, pushSubscriptions, session, user } from '../../database/schema'
+import { countUnread } from '../notifications'
 import { notificationHeadline } from '../notify-text'
 import { getSettings } from '../settings'
 import { sendPush, type PushOutcome, type PushTarget } from './send'
@@ -42,9 +43,6 @@ function pushPayload(n: { title: string, path: string, tag: string }, lang: stri
 /** Not encrypted on the wire, so it says nothing: a digest of the tag, hexadecimal (Mozilla only takes [A-Za-z0-9]). */
 const pushTopic = (tag: string) => createHash('sha256').update(tag).digest('hex').slice(0, 32)
 
-const unreadCount = async (db: DbOrTx, userId: string) =>
-  (await db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, userId), isNull(notifications.readAt))))[0]!.n
-
 /** Queue a notification for every device of the person whose session is still alive. Nothing without VAPID keys. */
 export async function enqueuePush(db: DbOrTx, n: { notificationId: string, userId: string, kind: string }, now = new Date()) {
   if (!vapidConfig()) return 0
@@ -74,7 +72,7 @@ type Device = PushTarget & { id: string, userId: string }
  */
 export async function deliverPush(db: DbOrTx, device: Device, notice: { title: string, path: string, tag: string }, opts: { ttlSeconds: number, locale: string, now?: Date }): Promise<PushOutcome> {
   const o = await sendPush(device, {
-    payload: pushPayload(notice, opts.locale, await unreadCount(db, device.userId)),
+    payload: pushPayload(notice, opts.locale, await countUnread(db, device.userId)),
     ttlSeconds: opts.ttlSeconds,
     topic: pushTopic(notice.tag),
   })

@@ -1,7 +1,7 @@
 // Notifications (v0.5.0, us-diari ticket 02): task assigned, client comment, due-soon daily digest, long session.
 // Always in the in-app inbox; by email too when SMTP is configured and the person keeps it on. A notification is only
 // created for someone who can see the resource, and it stores the resource's name, never content (e.g. comment text).
-import { and, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
   CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
@@ -227,6 +227,16 @@ export async function listNotifications(actor: Pick<Actor, 'userId'>, f: { unrea
     .where(and(eq(notifications.userId, actor.userId), f.unread ? isNull(notifications.readAt) : undefined))
     .orderBy(desc(notifications.createdAt)).limit(Math.min(f.limit ?? 50, 200))
 }
+
+/**
+ * How many notices a person has not read: all of them, not what fits in a page of the list. The one count behind the
+ * bell's number, the app icon's badge and the badge a push carries (installable-app OR-3, OR-7).
+ */
+export async function countUnread(db: DbOrTx, userId: string) {
+  const [row] = await db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, userId), isNull(notifications.readAt)))
+  return row!.n
+}
+export const unreadNotifications = async (actor: Pick<Actor, 'userId'>) => ({ unread: await countUnread(getDb(), actor.userId) })
 
 export async function markRead(actor: Actor, input: { ids?: string[], all?: boolean }) {
   if (!input.all && !input.ids?.length) return { updated: 0 }

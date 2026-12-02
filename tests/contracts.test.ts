@@ -25,7 +25,7 @@ import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
 import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
-import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
+import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
@@ -41,7 +41,7 @@ import { getToday } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
-import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference } from '../server/services/notifications'
+import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference, unreadNotifications } from '../server/services/notifications'
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import { session } from '../server/database/schema'
 import { setPushTransport } from '../server/services/push/send'
@@ -373,6 +373,7 @@ beforeAll(async () => {
   r('setRequestStatus', await setRequestStatus(admin, req.id, { version: reqRow.find(x => x.id === req.id)!.version, status: 'discarded', reason: 'Duplicate' }))
   r('getRequest', await getRequest(admin, req.id))
   r('portalNotifications', await portalNotifications(clientUser, {}))
+  r('portalUnreadNotifications', await portalUnreadNotifications(clientUser))
   r('portalMarkNotificationsRead', await portalMarkRead(clientUser, { all: true }))
   r('portalNotificationPreferences', await portalNotificationPreferences(clientUser))
   r('portalSetNotificationPreference', await portalSetNotificationPreference(clientUser, 'request_reply', { email: false }))
@@ -397,6 +398,7 @@ beforeAll(async () => {
   r('copyBlock', await copyBlock(admin, block.id, [1, 7]))
   r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
   r('listNotifications', await listNotifications(admin, {}))
+  r('unreadNotifications', await unreadNotifications(admin))
   r('markNotificationsRead', await markRead(admin, { all: true }))
   r('pushConfig', publicPushConfig())
   r('getNotificationPreferences', await getNotificationPreferences(admin))

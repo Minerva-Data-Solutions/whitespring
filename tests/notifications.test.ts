@@ -10,7 +10,7 @@ import { createComment } from '../server/services/comments'
 import { addVersion, createDeliverable, publishVersion } from '../server/services/deliverables'
 import { acceptInvitation } from '../server/services/invitations'
 import {
-  getNotificationPreferences, listNotifications, markRead, runDueDigest, runLongSessionCheck, setNotificationPreference,
+  getNotificationPreferences, listNotifications, markRead, runDueDigest, runLongSessionCheck, setNotificationPreference, unreadNotifications,
 } from '../server/services/notifications'
 import { portalComment } from '../server/services/portal'
 import { createProject, getProject } from '../server/services/projects'
@@ -115,5 +115,21 @@ describe('OR-2 notifications', () => {
     expect(await listNotifications(ana, { unread: true })).toHaveLength(1)
     await markRead(ana, { all: true })
     expect(await listNotifications(ana, { unread: true })).toEqual([])
+  })
+
+  it('the unread count is the total, not what fits in a page of the list: older unread notices still count', async () => {
+    const { admin, ana } = await team()
+    const base = Date.now()
+    // Five unread notices from long ago, then forty read ones on top: no page of 30 shows an unread one.
+    await getDb().insert(notifications).values(Array.from({ length: 45 }, (_, i) => ({
+      userId: ana.userId, kind: 'task_assigned' as const, title: `T${i}`, resourceType: 'task', resourceId: `r${i}`, path: '/tasks',
+      createdAt: new Date(base - (45 - i) * 60_000), readAt: i < 5 ? null : new Date(base),
+    })))
+    expect((await listNotifications(ana, { limit: 30 })).filter(n => !n.readAt)).toEqual([])
+    expect(await unreadNotifications(ana)).toEqual({ unread: 5 })
+    // Each person's own; reading them all brings it to zero.
+    expect(await unreadNotifications(admin)).toEqual({ unread: 0 })
+    await markRead(ana, { all: true })
+    expect(await unreadNotifications(ana)).toEqual({ unread: 0 })
   })
 })
