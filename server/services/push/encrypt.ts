@@ -13,12 +13,13 @@ const RECORD_SIZE = 4096
 /** Largest message that fits one record: 4096 − 86 (header) − 16 (tag) − 1 (delimiter), RFC 8291 §4. */
 export const MAX_PLAINTEXT = 3993
 const hkdf = (ikm: Buffer, salt: Buffer, info: Buffer, length: number) => Buffer.from(hkdfSync('sha256', ikm, salt, info, length))
-const decode = (s: string) => (/^[\w-]+$/.test(s) ? Buffer.from(s, 'base64url') : Buffer.alloc(0))
+/** Strict base64url: anything else decodes to nothing (Node would skip the characters it does not know). */
+export const fromBase64Url = (s: string) => (/^[\w-]+$/.test(s) ? Buffer.from(s, 'base64url') : Buffer.alloc(0))
 
 /** The keys a browser sends with its subscription: a point of the curve and a 16-octet secret (RFC 8291 §7). */
 export function validSubscriptionKeys(keys: SubscriptionKeys) {
-  const point = decode(keys.p256dh)
-  if (point.length !== 65 || point[0] !== 4 || decode(keys.auth).length !== 16) return false
+  const point = fromBase64Url(keys.p256dh)
+  if (point.length !== 65 || point[0] !== 4 || fromBase64Url(keys.auth).length !== 16) return false
   try {
     const probe = createECDH('prime256v1')
     probe.generateKeys()
@@ -31,9 +32,9 @@ export function validSubscriptionKeys(keys: SubscriptionKeys) {
 /** The encryption itself, with the salt and the sender key pair given: only the tests fix them (RFC vectors). */
 export function encryptWith(plaintext: Buffer, keys: SubscriptionKeys, salt: Buffer, sender: ECDH) {
   if (plaintext.length > MAX_PLAINTEXT) throw new Error('payload_too_large')
-  const uaPublic = decode(keys.p256dh)
+  const uaPublic = fromBase64Url(keys.p256dh)
   const asPublic = sender.getPublicKey()
-  const ikm = hkdf(sender.computeSecret(uaPublic), decode(keys.auth), Buffer.concat([Buffer.from('WebPush: info\0'), uaPublic, asPublic]), 32)
+  const ikm = hkdf(sender.computeSecret(uaPublic), fromBase64Url(keys.auth), Buffer.concat([Buffer.from('WebPush: info\0'), uaPublic, asPublic]), 32)
   const cek = hkdf(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16)
   const nonce = hkdf(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12)
   const cipher = createCipheriv('aes-128-gcm', cek, nonce)

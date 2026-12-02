@@ -1,6 +1,7 @@
 // VAPID (RFC 8292): the installation identifies itself to the push services with its own key pair. No account with
 // anyone. Keys come from the environment (`whitespring-vapid` prints a pair); without them push is off.
 import { createECDH, createPrivateKey, sign } from 'node:crypto'
+import { fromBase64Url } from './encrypt'
 
 export interface VapidConfig {
   publicKey: string
@@ -10,8 +11,6 @@ export interface VapidConfig {
 }
 type Env = Record<string, string | undefined>
 export type PushStatus = 'configured_push' | 'not_configured_push' | 'invalid_push_keys'
-
-const b64u = (s: string) => (/^[\w-]+$/.test(s) ? Buffer.from(s, 'base64url') : Buffer.alloc(0))
 
 /** A P-256 pair as base64url: the uncompressed public point (what browsers take as `applicationServerKey`) and the scalar. */
 export function generateVapidKeys() {
@@ -23,8 +22,8 @@ export function generateVapidKeys() {
 }
 
 function matches(publicKey: string, privateKey: string) {
-  const d = b64u(privateKey)
-  if (d.length !== 32 || b64u(publicKey).length !== 65) return false
+  const d = fromBase64Url(privateKey)
+  if (d.length !== 32 || fromBase64Url(publicKey).length !== 65) return false
   try {
     const ecdh = createECDH('prime256v1')
     ecdh.setPrivateKey(d)
@@ -64,7 +63,7 @@ export function vapidAuthorization(endpoint: string, cfg: VapidConfig, now = Dat
   const cached = tokens.get(cacheKey)
   if (cached && now >= cached.issuedAt && cached.exp - now > 3600_000) return cached.authorization
   const exp = Math.floor(now / 1000) + TOKEN_HOURS * 3600
-  const point = b64u(cfg.publicKey)
+  const point = fromBase64Url(cfg.publicKey)
   const key = createPrivateKey({
     format: 'jwk',
     key: { kty: 'EC', crv: 'P-256', d: cfg.privateKey, x: point.subarray(1, 33).toString('base64url'), y: point.subarray(33).toString('base64url') },

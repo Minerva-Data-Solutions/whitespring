@@ -22,6 +22,7 @@ const owner = {
 export function usePush() {
   const worker = usePwaWorker()
   const me = useMe()
+  const api = useApi()
   const config = useState<PushConfig | null>('push-config', () => null)
   // Read in the browser only (`inspect`); null until then, so nothing is claimed about a device not looked at yet.
   const facts = useState<BrowserFacts | null>('push-facts', () => null)
@@ -47,8 +48,9 @@ export function usePush() {
       subscribed: !!sub && owner.get() === me.value?.id,
     }
   }
+  /** Whether the installation sends push, and its public key (also read while the page is rendered on the server). */
   async function loadConfig() {
-    config.value = await $fetch<PushConfig>('/api/v1/push/config')
+    config.value = await api<PushConfig>('/api/v1/push/config')
     return config.value
   }
 

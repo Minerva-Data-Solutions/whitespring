@@ -11,8 +11,7 @@ import { fail, notFound } from '../errors'
 import { getSettings } from '../settings'
 import { validSubscriptionKeys } from './encrypt'
 import { allowedPushEndpoint } from './hosts'
-import { pushPayload, pushTopic, recordOutcome, unreadCount } from './outbox'
-import { sendPush } from './send'
+import { deliverPush } from './outbox'
 import { vapidConfig } from './vapid'
 
 /** Enough for every browser and phone of one person; keeps one account from making the server fan out without bound. */
@@ -99,12 +98,8 @@ export async function testDevice(actor: Actor, id: string) {
   const row = await own(db, actor, id)
   if (!vapidConfig()) fail(409, 'push_not_configured')
   const { locale } = await getSettings(db)
-  const o = await sendPush(row, {
-    payload: pushPayload({ title: ca.notify.pushTest, path: '/settings?tab=notifications', tag: 'push_test' }, locale, await unreadCount(db, actor.userId)),
-    ttlSeconds: 60, // a test is for now: not worth delivering to a device that comes back tomorrow
-    topic: pushTopic('push_test'),
-  })
-  await recordOutcome(db, row.id, o)
+  // A test is for now: not worth delivering to a device that comes back tomorrow.
+  const o = await deliverPush(db, row, { title: ca.notify.pushTest, path: '/settings?tab=notifications', tag: 'push_test' }, { ttlSeconds: 60, locale })
   const result = { status: o.result === 'retry' ? 'failed' as const : o.result, code: o.result === 'sent' ? null : o.code }
   await audit(db, actor, 'push_device.test', 'push_subscription', row.id, result)
   return result

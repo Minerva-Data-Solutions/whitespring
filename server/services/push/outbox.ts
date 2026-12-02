@@ -7,7 +7,7 @@ import { getDb, type DbOrTx } from '../../database'
 import { notifications, pushOutbox, pushSubscriptions, session, user } from '../../database/schema'
 import { notificationHeadline } from '../notify-text'
 import { getSettings } from '../settings'
-import { sendPush, type PushMessage, type PushOutcome } from './send'
+import { sendPush, type PushOutcome, type PushTarget } from './send'
 import { vapidConfig } from './vapid'
 
 export const MAX_ATTEMPTS = 5
@@ -29,20 +29,20 @@ const appUrl = () => (process.env.APP_URL ?? 'http://localhost:3000').replace(/\
  * installation; `tag` replaces an earlier notice about the same thing on the device; `app_badge` is the person's
  * unread count as a decimal string, inside `notification` (WebKit's example) and at the top level (other drafts).
  */
-export interface PushPayload {
+interface PushPayload {
   web_push: 8030
   notification: { title: string, navigate: string, tag: string, lang: string, app_badge: string }
   app_badge: string
 }
-export function pushPayload(n: { title: string, path: string, tag: string }, lang: string, unread: number): PushPayload {
+function pushPayload(n: { title: string, path: string, tag: string }, lang: string, unread: number): PushPayload {
   const badge = String(unread)
   return { web_push: 8030, notification: { title: n.title, navigate: `${appUrl()}${n.path}`, tag: n.tag, lang, app_badge: badge }, app_badge: badge }
 }
 
 /** Not encrypted on the wire, so it says nothing: a digest of the tag, hexadecimal (Mozilla only takes [A-Za-z0-9]). */
-export const pushTopic = (tag: string) => createHash('sha256').update(tag).digest('hex').slice(0, 32)
+const pushTopic = (tag: string) => createHash('sha256').update(tag).digest('hex').slice(0, 32)
 
-export const unreadCount = async (db: DbOrTx, userId: string) =>
+const unreadCount = async (db: DbOrTx, userId: string) =>
   (await db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, userId), isNull(notifications.readAt))))[0]!.n
 
 /** Queue a notification for every device of the person whose session is still alive. Nothing without VAPID keys. */
@@ -58,10 +58,28 @@ export async function enqueuePush(db: DbOrTx, n: { notificationId: string, userI
 }
 
 /** What happened to a subscription after a send: remembered on the row (a code, never the endpoint), or the row removed. */
-export async function recordOutcome(db: DbOrTx, subscriptionId: string, o: PushOutcome, now = new Date()) {
+async function recordOutcome(db: DbOrTx, subscriptionId: string, o: PushOutcome, now: Date) {
   if (o.result === 'gone') await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscriptionId))
   else if (o.result === 'sent') await db.update(pushSubscriptions).set({ lastSuccessAt: now, lastError: null, updatedAt: now }).where(eq(pushSubscriptions.id, subscriptionId))
   else await db.update(pushSubscriptions).set({ lastError: o.code, updatedAt: now }).where(eq(pushSubscriptions.id, subscriptionId))
+}
+
+/** A device as stored: where to send, and whose unread count goes on the icon. */
+type Device = PushTarget & { id: string, userId: string }
+
+/**
+ * One notice to one device, now: the payload with the person's unread count, the request, and what the answer means
+ * for the device (remembered on its row; removed when the push service says it is gone). The queue and «Envia una
+ * prova» both deliver through here.
+ */
+export async function deliverPush(db: DbOrTx, device: Device, notice: { title: string, path: string, tag: string }, opts: { ttlSeconds: number, locale: string, now?: Date }): Promise<PushOutcome> {
+  const o = await sendPush(device, {
+    payload: pushPayload(notice, opts.locale, await unreadCount(db, device.userId)),
+    ttlSeconds: opts.ttlSeconds,
+    topic: pushTopic(notice.tag),
+  })
+  await recordOutcome(db, device.id, o, opts.now ?? new Date())
+  return o
 }
 
 /** `Retry-After` (seconds or a date) when the service gave one, else 2, 4, 8… minutes; never more than an hour. */
@@ -111,15 +129,9 @@ export async function processPushOutbox(now = new Date(), limit = 20): Promise<P
       run.skipped++
       continue
     }
-    const tag = `${d.n.kind}:${d.n.resourceType}:${d.n.resourceId}`
-    const message: PushMessage = {
-      payload: pushPayload({ title: notificationHeadline(d.n.kind, d.n.title), path: d.n.path, tag }, locale, await unreadCount(db, d.sub.userId)),
-      ttlSeconds: (row.expiresAt.getTime() - now.getTime()) / 1000,
-      topic: pushTopic(tag),
-    }
-    const o = await sendPush(d.sub, message)
+    const notice = { title: notificationHeadline(d.n.kind, d.n.title), path: d.n.path, tag: `${d.n.kind}:${d.n.resourceType}:${d.n.resourceId}` }
+    const o = await deliverPush(db, d.sub, notice, { ttlSeconds: (row.expiresAt.getTime() - now.getTime()) / 1000, locale, now })
     const attempts = row.attempts + 1
-    await recordOutcome(db, d.sub.id, o, now)
     if (o.result === 'sent') { await close('sent', attempts, null); run.sent++ }
     else if (o.result === 'gone') run.gone++ // the row went with the subscription
     else {
