@@ -4,12 +4,14 @@
 // POST /expenses/{id}/files (multipart; `accept="image/*,application/pdf"` so a phone offers the camera) and an origin
 // (automatic by default: a picture is a photo, a PDF the original), with a progress bar and the error in text. «Retira»
 // asks first: the receipt is detached, never deleted, and «Mostra els retirats» lists those too. A photo is a working
-// copy: the hint says to keep the paper. An archived expense lists its receipts read only.
+// copy: the hint says to keep the paper. An archived expense lists its receipts read only. `added` tells the page a
+// receipt went up (it clears its «could not upload» notice, OR-10).
 interface ExpenseFile {
   id: string, name: string, mimeType: string, sizeBytes: number, origin: 'photo' | 'scan' | 'electronic_original', sha256: string,
   createdAt: string, createdByName: string, detachedAt: string | null
 }
 const props = defineProps<{ expenseId: string, readonly?: boolean }>()
+const emit = defineEmits<{ added: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const message = useErrorMessage()
@@ -61,6 +63,7 @@ async function upload() {
     picked.value = null
     origin.value = ''
     if (input.value) input.value.value = ''
+    emit('added')
     await refresh()
   }
   catch (e) { uploadError.value = message(e) }

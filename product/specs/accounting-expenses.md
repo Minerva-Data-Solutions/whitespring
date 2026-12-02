@@ -637,6 +637,25 @@ Per ordre de risc:
 - **Deps:** OR-1–OR-9.
 - **Done means:** els recorreguts passen només amb el teclat, a 390 i 1440 px, en clar i fosc, sense errors d'axe.
 - **Checklist:** `bun run build && bun run test:e2e` (suite completa un cop, al final de la versió).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Forats de UI tancats: el formulari curt de `/accounting/expenses/new` porta, el primer, «Foto o PDF del justificant»
+    (opcional, `accept="image/*,application/pdf"`, slot `first` d'`ExpenseForm`); es puja amb `POST /expenses/{id}/files`
+    (origen automàtic) un cop creada la despesa. Si la pujada falla, la despesa queda registrada i la fitxa ho diu amb un
+    `role="alert"` sobre «Justificants» (amb el motiu) fins que se n'afegeix un. La llista de despeses diu «Projecte: …»
+    («(d'una àrea privada)» si no es veu) i té el filtre «Projecte» (`ProjectPicker`, «Qualsevol projecte»). «Nova
+    despesa» és a la paleta d'ordres (Accions, amb la marca; també es troba escrivint).
+  - A11y corregit: Esc al menú «Exporta» el tanca i torna el focus al botó (abans el perdia); la taula de «Per categoria»
+    desplaça dins una regió amb nom i focus. La resta de vistes noves no tenia cap error d'axe.
+  - E2E: `e2e/accounting-expenses.spec.ts` (11 recorreguts, projectes `accounting-expenses` 1280×900 i
+    `accounting-expenses-mobile` 390×844): alta ràpida amb justificant triat amb el teclat, justificant refusat, línies
+    d'impost (segona línia, exempta, inversió, treure), resposta tardana del càlcul, pagar i desfer, confirmar, revisar,
+    «Exporta», període tancat i la paleta. 17 vistes noves a `e2e/a11y.spec.ts` × 4 (clar/fosc, escriptori/375 px).
+    `e2e/seed.ts`: dos proveïdors, una retenció, una recurrent i despeses per a cada estat (per confirmar, per revisar i
+    del període tancat, una per projecte de teclat i una per a la matriu); el període es tanca 60 dies enrere.
+  - Execució: `accounting-expenses*` 22/22; matriu a11y de les vistes noves 68/68; suite completa 1054 passades,
+    5 fallades, 5 saltades. Les fallades no són d'aquesta OR: `hour-bank` (3, `409` en crear temps de la Mia el dia 1) i
+    `project-move` (1) fallen igual amb el seed de `HEAD`; `templates` (1) passa sola. `bun run test` 973 passades (2
+    saltades); `bun run typecheck` net.
 
 ### OR-11 — Docs i verificació
 

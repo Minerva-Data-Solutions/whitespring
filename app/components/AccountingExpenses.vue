@@ -9,6 +9,8 @@
 // «Exporta» (OR-8) links to the purchase ledger (CSV) of the filtered company and dates, and to the withholdings of the
 // quarter those dates end in (or today's); with several companies and none filtered it asks to pick one. «Per
 // categoria» (ExpenseCategorySummary) shows the server's summary for the same company and dates.
+// Each row names its project (OR-10; «(d'una àrea privada)» when the person cannot see it) and «Projecte» filters by one
+// (ProjectPicker, the same search as the form).
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
 
 interface Named { id: string, name: string }
@@ -16,7 +18,8 @@ interface Item {
   id: string, registerNumber: string | null, status: 'to_confirm' | 'recorded', legalEntity: Named, supplier: Named | null, category: Named,
   description: string | null, documentKind: string, documentNumber: string | null, issueDate: string, currency: string, companyCurrency: string,
   documentTotal: string, total: string | null, payable: string | null, cost: string | null, deductibleTax: string | null, complete: boolean,
-  needsReview: boolean, archivedAt: string | null, dueDate: string | null, paidOn: string | null, paymentStatus: ExpensePaymentStatus, hasReceipt: boolean
+  needsReview: boolean, archivedAt: string | null, dueDate: string | null, paidOn: string | null, paymentStatus: ExpensePaymentStatus, hasReceipt: boolean,
+  project: { id: string, name: string | null } | null
 }
 interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
 interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
@@ -25,14 +28,14 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
 const filtersOpen = ref(false)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (['legalEntityId', 'supplierId', 'categoryId', 'projectId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
 })
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -81,6 +84,19 @@ const quarter = computed(() => {
   return { year: Number(day.slice(0, 4)), quarter: Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1 }
 })
 const withholdingsHref = computed(() => `/api/v1/expenses/withholdings?${new URLSearchParams({ legalEntityId: exportEntity.value, year: String(quarter.value.year), quarter: String(quarter.value.quarter) })}`)
+/** A filter remembered before the project filter existed has no `projectId`. */
+const projectFilter = computed({ get: () => filters.value.projectId ?? '', set: (v: string) => { filters.value.projectId = v } })
+const filteredProject = computed(() => {
+  const p = filters.value.projectId ? items.value.find(i => i.project?.id === filters.value.projectId)?.project : null
+  return p ? { id: p.id, name: p.name ?? t('accounting.expenses.projectHidden') } : null
+})
+/** Esc closes «Exporta» and gives the focus back to its button (the link that had it is hidden). */
+function closeExports(e: KeyboardEvent) {
+  const menu = e.currentTarget as HTMLDetailsElement
+  if (!menu.open) return
+  menu.open = false
+  menu.querySelector('summary')?.focus()
+}
 const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
 </script>
 
@@ -90,7 +106,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
       <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="relative group" @keydown.esc="($event.currentTarget as HTMLDetailsElement).open = false">
+          <details class="relative group" @keydown.esc="closeExports">
             <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.title') }}</summary>
             <div class="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
               <template v-if="exportEntity">
@@ -114,6 +130,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </label>
+        <ProjectPicker v-model="projectFilter" :label="t('accounting.expenses.project')" :none-label="t('accounting.expenses.anyProject')" :current="filteredProject" field-class="w-full sm:w-60" />
         <label class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.expenses.payment.filter') }}</span>
           <select v-model="filters.payment" class="select select-sm w-full">
             <option value="">{{ t('accounting.expenses.payment.any') }}</option>
@@ -159,6 +176,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
               <div class="doc-row-id">
                 <NuxtLink :to="`/accounting/expenses/${i.id}`" class="link link-hover font-semibold break-words" :aria-label="linkName(i)"><span v-if="i.registerNumber" class="num">{{ i.registerNumber }} · </span>{{ who(i) }}</NuxtLink>
                 <div class="text-meta muted break-words line-clamp-2">{{ [i.category.name, i.supplier ? i.description : null, i.documentNumber].filter(Boolean).join(' · ') }}</div>
+                <div v-if="i.project" class="text-meta muted break-words">{{ t('accounting.expenses.projectShort', { name: i.project.name ?? t('accounting.expenses.projectHidden') }) }}</div>
                 <div v-if="entities.length > 1" class="text-meta muted">{{ i.legalEntity.name }}</div>
               </div>
               <div class="doc-row-state">

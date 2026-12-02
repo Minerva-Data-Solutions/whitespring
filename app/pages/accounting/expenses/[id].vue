@@ -16,6 +16,8 @@
 // Registered by an agent (OR-9, `needsReview`), a notice asks a person to check it against the receipt, with «Marca com a
 // revisada» (POST /expenses/{id}/review, people only); like paying, it changes the version and keeps the form's edits,
 // and the focus goes to «revisada el …» in the header.
+// Recorded from «Nova despesa» with a receipt that could not be uploaded (OR-10): an alert above «Justificants» says so,
+// with the reason, until a receipt is added.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -30,6 +32,9 @@ const id = computed(() => String(route.params.id))
 /** A recorded expense in a closed period cannot be archived or restored (OR-7); one still to confirm can. */
 const ledgerClosed = computed(() => !!expense.value?.periodClosedUntil && expense.value.status === 'recorded')
 const { data: expense, error, refresh } = await useFetch<Expense>(() => `/api/v1/expenses/${id.value}` as string)
+const receiptFailedState = useState<{ expenseId: string, message: string } | null>('expense-receipt-failed', () => null)
+const receiptFailed = ref(receiptFailedState.value?.expenseId === id.value ? receiptFailedState.value.message : '')
+receiptFailedState.value = null
 const title = computed(() => {
   const e = expense.value
   if (!e) return t('accounting.expenses.title')
@@ -217,7 +222,11 @@ async function unpay() {
       </section>
       <PayExpenseDialog ref="payDialog" :expense="expense" @saved="paid" />
 
-      <ReceiptList :expense-id="expense.id" :readonly="!!expense.archivedAt" />
+      <div v-if="receiptFailed" role="alert" class="alert alert-warning">
+        <AppIcon name="warn" :size="18" />
+        <span>{{ t('accounting.expenses.receipts.uploadFailedAfter', { message: receiptFailed }) }}</span>
+      </div>
+      <ReceiptList :expense-id="expense.id" :readonly="!!expense.archivedAt" @added="receiptFailed = ''" />
 
       <ExpenseForm
         :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :on-save="save"

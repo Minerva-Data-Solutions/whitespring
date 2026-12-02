@@ -2,7 +2,8 @@
 // Accounting → Despeses → «Per categoria» (accounting-expenses OR-8): GET /expenses/summary for one company and the
 // list's period: base, deductible and non-deductible tax and cost per category, as the server summed them; the year's
 // entertainment total (the 1 % limit is the tax adviser's to apply), and how many are left out as incomplete or still to
-// confirm. Closed by default; fetched when opened.
+// confirm. Closed by default; fetched when opened. The table scrolls inside its own labelled, focusable region on a
+// phone (OR-10).
 interface Totals { count: number, baseTotal: string, deductibleTax: string, nonDeductibleTax: string, cost: string }
 interface Summary {
   currency: string, categories: (Totals & { category: { id: string, name: string, kind: 'general' | 'entertainment' } })[], totals: Totals
@@ -30,7 +31,7 @@ watch([open, query], ([o]) => { if (o) void refresh() })
       <p v-else-if="!summary && status === 'pending'" class="text-sm muted" role="status">{{ t('accounting.filters.loading') }}</p>
       <template v-else-if="summary">
         <p v-if="!summary.categories.length" class="text-sm muted">{{ t('accounting.expenses.byCategory.none') }}</p>
-        <div v-else class="overflow-x-auto">
+        <div v-else class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.expenses.byCategory.title')">
           <table class="table table-sm">
             <caption class="sr-only">{{ t('accounting.expenses.byCategory.title') }}</caption>
             <thead>

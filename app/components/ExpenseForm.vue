@@ -18,6 +18,8 @@
 // `fiscalLocked` (OR-7, the expense is dated in its company's closed period): the fiscal fields (supplier, dates,
 // category, document kind and number, total and lines, currency and rate, withholding, project) are shown read only and
 // saving sends only the description, the due date and the notes; the page says why.
+//
+// Slot `first`: a field the page puts at the top of the main card (the new expense's receipt, OR-10).
 import { EXPENSE_DOCUMENT_KINDS, RATE_SOURCES, blankTaxLine, editLineOf, taxLineBody, type EditTaxLine, type Expense, type ExpenseCalculation } from '~/utils/expenses'
 
 interface Entity { id: string, name: string, currency: string, active: boolean }
@@ -335,6 +337,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
         <div class="card-body gap-3">
           <h2 id="h-expense-main" class="section-title">{{ t('accounting.expenses.main') }}</h2>
           <div class="grid sm:grid-cols-2 gap-3 items-start">
+            <slot name="first" />
             <label v-if="!expense && entities.length > 1" class="form-control sm:col-span-2"><span class="label">{{ t('accounting.entity') }}</span>
               <select v-model="form.legalEntityId" required class="select select-sm w-full">
                 <option value="" disabled>{{ t('accounting.expenses.pickEntity') }}</option>

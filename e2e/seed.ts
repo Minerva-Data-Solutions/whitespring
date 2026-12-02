@@ -342,9 +342,42 @@ await createHourlyRate(adm, exempleSupport.id, { hourlyAmount: '70.00', validFro
 await createEntry(mia, { taskId: (await createTask(adm, exempleSupport.id, { title: 'Consultes Client Exemple', assigneeId: mia.userId })).id, startedAt: fromZoned(`${prevMonth}-12`, 9 * 60, tz), endedAt: fromZoned(`${prevMonth}-12`, 11 * 60, tz) })
 await closeGroup(adm, { month: prevMonth, clientId: fiscalClient.id, legalEntityId: exemple.id, currency: 'EUR' })
 
+// v0.27.0 accounting-expenses (OR-10): two fictitious suppliers (one with a 15 % withholding by default), a monthly
+// recurring expense, and expenses for the a11y matrix: one overdue with a receipt and a project, one archived, one in
+// the closed period, one to confirm and one an agent registered (to review). The keyboard projects get their own
+// to-confirm, to-review and closed-period expenses (each run changes them). The period closes 60 days ago, last.
+const { listExpenseCategories } = await import('../server/services/accounting/expense-categories')
+const { createSupplier } = await import('../server/services/accounting/suppliers')
+const { createWithholdingType } = await import('../server/services/accounting/withholdings')
+const { insertExpense, archiveExpense } = await import('../server/services/accounting/expenses')
+const { insertExpenseFile } = await import('../server/services/accounting/expense-files')
+const { createRecurringExpense } = await import('../server/services/accounting/recurring')
+const { setExpensesPeriod } = await import('../server/services/accounting/expenses-period')
+const { storeFile } = await import('../server/services/files')
+const { readFile } = await import('node:fs/promises')
+const category = async (name: string) => (await listExpenseCategories(adm)).find(c => c.name === name)!.id
+const irpf = await createWithholdingType(adm, exemple.id, routes.createWithholdingType.body.parse({ name: 'IRPF professionals', kind: 'professional', percent: '15' }))
+const paper = await createSupplier(adm, routes.createSupplier.body.parse({ name: 'Papereria Fictícia', legalName: 'Papereria Fictícia SL', taxId: 'L-111111-A', country: 'AD', defaultCategoryId: await category('Material d\'oficina') }))
+const adviser = await createSupplier(adm, routes.createSupplier.body.parse({ name: 'Assessoria Prova', taxId: 'F-222222-B', country: 'AD', defaultCategoryId: await category('Serveis professionals'), defaultWithholdingTypeId: irpf.id }))
+await createRecurringExpense(adm, routes.createRecurringExpense.body.parse({ legalEntityId: exemple.id, supplierId: null, categoryId: await category('Programari i subscripcions'), description: 'Programari de disseny', documentKind: 'full', lines: [{ base: '20.00', taxRateId: igi.id }], withholdingTypeId: null, periodUnit: 'month', nextOn: addDays(today, 10) }))
+const expenseInput = (x: Record<string, unknown>) => routes.createExpense.body.parse({ legalEntityId: exemple.id, documentKind: 'ticket', issueDate: today, lines: [{ base: '24.00' }], ...x })
+const makeExpense = (actor: typeof adm, x: Record<string, unknown>, status?: 'to_confirm') => getDb().transaction(tx => insertExpense(tx, actor, expenseInput(x), { status }))
+const overdue = await makeExpense(adm, { supplierId: paper.id, documentKind: 'full', documentNumber: 'FP-0001', description: 'Paper i tòner', dueDate: addDays(today, -5), lines: [{ base: '80.00', taxRateId: igi.id }], projectId: exempleSupport.id, rebillable: true })
+const png = await readFile('public/icons/icon-192.png')
+await insertExpenseFile(getDb(), adm, overdue.id, await storeFile(png, 'tiquet-paper.png'), undefined)
+const archived = await makeExpense(adm, { supplierId: paper.id, description: 'Carpetes (repetida)' })
+await archiveExpense(adm, archived.id, { version: archived.version, reason: 'Entrada dues vegades' })
+const expenseIds: Record<string, string> = { expenseId: overdue.id, archivedExpenseId: archived.id }
+for (const run of ['a11y', 'accounting-expenses', 'accounting-expenses-mobile']) {
+  expenseIds[`toConfirm:${run}`] = (await makeExpense(adm, { description: `Allotjament web ${run}`, categoryId: await category('Programari i subscripcions'), documentKind: 'full', lines: [{ base: '15.00', taxRateId: igi.id }] }, 'to_confirm')).id
+  expenseIds[`toReview:${run}`] = (await makeExpense(agent, { description: `Dinar amb el client ${run}`, categoryId: await category('Atencions a clients'), lines: [{ base: '42.00', percent: '4.5' }] })).id
+  expenseIds[`locked:${run}`] = (await makeExpense(adm, { supplierId: adviser.id, documentKind: 'full', documentNumber: `AP-${run}`, issueDate: addDays(today, -90), withholdingTypeId: irpf.id, lines: [{ base: '300.00', taxRateId: igi.id }] })).id
+}
+await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), reason: 'Trimestre presentat (prova)' })
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, ...expenseIds }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)
