@@ -68,12 +68,15 @@ const pages = computed<Item[]>(() => [
   ...(me.value?.canManageAccounting ? [{ id: 'p-accounting', label: t('nav.accounting'), group: t('palette.goTo'), run: go('/accounting') }] : []),
   { id: 'p-settings', label: t('nav.settings'), hint: 'g s', group: t('palette.goTo'), run: go('/settings') },
 ])
+/** «Nova despesa» (accounting-expenses OR-10): with the accounting flag; also found by typing its name. */
+const accountingActions = computed<Item[]>(() => (me.value?.canManageAccounting ? [{ id: 'a-expense', label: t('accounting.expenses.new'), group: t('palette.actions'), run: go('/accounting/expenses/new') }] : []))
 const actions = computed<Item[]>(() => [
   timer.state.value?.current
     ? { id: 'a-stop', label: t('palette.stopTimer', { task: timer.state.value.current.taskTitle ?? '' }), hint: 't', group: t('palette.actions'), run: async () => { close(); await timer.stop() } }
     : { id: 'a-start', label: t('palette.startTimer'), hint: 't', group: t('palette.actions'), run: () => { mode.value = 'startTimer'; q.value = ''; input.value?.focus() } },
   { id: 'a-plan', label: t('palette.planTask'), hint: 'l', group: t('palette.actions'), run: () => { mode.value = 'planTask'; q.value = ''; input.value?.focus() } },
   { id: 'a-new', label: t('palette.newTask'), hint: 'c', group: t('palette.actions'), run: () => { mode.value = 'newTask'; q.value = ''; input.value?.focus() } },
+  ...accountingActions.value,
 ])
 
 const creating = ref(false)
@@ -104,7 +107,7 @@ const items = computed<Item[]>(() => {
     ...r.tasks.map(x => ({ id: `t-${x.id}`, label: x.title, hint: x.projectName, group: t('nav.tasks'), run: go(`/projects/${x.projectId}?task=${x.id}`) })),
     ...r.projects.map(p => ({ id: `p-${p.id}`, label: p.name, hint: p.clientName ?? undefined, group: t('nav.projects'), run: go(`/projects/${p.id}`) })),
     ...r.clients.map(c => ({ id: `c-${c.id}`, label: c.name, group: t('nav.clients'), run: go(`/clients/${c.id}`) })),
-    ...pages.value.filter(p => p.label.toLowerCase().includes(q.value.trim().toLowerCase())),
+    ...[...accountingActions.value, ...pages.value].filter(p => p.label.toLowerCase().includes(q.value.trim().toLowerCase())),
   ]
 })
 

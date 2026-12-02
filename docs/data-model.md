@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0047). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0048). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -9,7 +9,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0047). La font és el codi: `ser
 - **Durades** amb unitat al nom (`_minutes`, `_seconds`, `_bytes`).
 - **Desconegut ≠ zero:** pressupost, tarifa, estimació o quota absents són `NULL`, no `0`.
 - `created_at` / `updated_at` a gairebé totes les taules (`stamps()`).
-- **Concurrència optimista:** les taules que s'editen des de diversos llocs porten `version` (409 `stale` si no coincideix): `projects`, `tasks`, `planned_blocks`, `cost_rates`, `project_hourly_rates`, `project_updates`, `client_requests`, `proposals` i, des de la v0.26.0, la configuració i els documents de comptabilitat (`bank_accounts`, `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`, `invoices`, `quotes`).
+- **Concurrència optimista:** les taules que s'editen des de diversos llocs porten `version` (409 `stale` si no coincideix): `projects`, `tasks`, `planned_blocks`, `cost_rates`, `project_hourly_rates`, `project_updates`, `client_requests`, `proposals` i, des de la v0.26.0, la configuració i els documents de comptabilitat (`bank_accounts`, `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`, `invoices`, `quotes`) i, des de la v0.27.0, les despeses (`expense_categories`, `suppliers`, `withholding_types`, `expenses`, `recurring_expenses`).
 - **Arxivar abans d'esborrar:** `archived_at`, `revoked_at`, `deleted_at`, `status = 'inactive'`. Revocar un accés conserva la fila i l'historial.
 - **Secrets** només com a hash (`token_hash`, `code_hash`) o xifrats (`secret_enc`, AES-256-GCM). Mai en clar.
 - Ids `uuid` (`defaultRandom()`), excepte les taules de Better Auth (`text`).
@@ -28,7 +28,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0047). La font és el codi: `ser
 | Taula | Què guarda | Regles |
 |---|---|---|
 | `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0) | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després |
-| `legal_entities` | Societats emissores d'un projecte i, des de la v0.26.0, de les factures | desactivar, no esborrar. v0.26.0 (migracions 0046–0047): dades fiscals (`legal_name`, `address_line1/2`, `postal_code`, `city`, `region`, `registry_text`; `tax_id` i `country` ja hi eren) i plantilla (`logo_file_id` → `files`, `accent_color` `#rrggbb` (check), `footer_text`, `default_notes`, `default_due_days` 0–365, 30 per defecte); `default_tax_rate_id` i `foreign_exemption_id` (l'impost i el motiu proposats, de la mateixa societat; nul = res) |
+| `legal_entities` | Societats emissores d'un projecte i, des de la v0.26.0, de les factures | desactivar, no esborrar. v0.26.0 (migracions 0046–0047): dades fiscals (`legal_name`, `address_line1/2`, `postal_code`, `city`, `region`, `registry_text`; `tax_id` i `country` ja hi eren) i plantilla (`logo_file_id` → `files`, `accent_color` `#rrggbb` (check), `footer_text`, `default_notes`, `default_due_days` 0–365, 30 per defecte); `default_tax_rate_id` i `foreign_exemption_id` (l'impost i el motiu proposats, de la mateixa societat; nul = res). v0.27.0 (migració 0048): `expenses_closed_until` (date, nul = obert), el període tancat de les despeses |
 | `internal_memberships` | Permisos extra d'una persona interna: `can_view_finance`, `can_publish`, `can_edit_others_time` i `can_manage_accounting` (v0.26.0; la migració 0046 la dona als admins existents) | detall a [permissions.md](permissions.md) |
 | `work_areas` / `work_area_members` | Àrees d'empresa (`business`) i personals (`personal`) | una àrea personal per persona (índex únic parcial); la personal és invisible per a tothom excepte el propietari |
 | `invitations` | Enllaços d'un sol ús (hash) per a l'equip o per a un client | com a màxim una invitació de bootstrap pendent; `scope = 'client'` ⇔ `role = 'client'` ⇔ compte de client (check); `can_manage_accounting` (v0.26.0): la marca que rep en acceptar-la |
@@ -108,7 +108,7 @@ només informació (sense FK ni sincronització).
 |---|---|---|
 | `cost_rates` | Cost intern per hora, general (`user_id` null) o per persona, per períodes | períodes sense solapament (`EXCLUDE`, migració 0004); un canvi obre un període nou, mai recalcula l'històric |
 | `project_hourly_rates` | Preu per hora d'un projecte `hourly`, per períodes | sense solapament (`EXCLUDE`, migració 0013) |
-| `direct_costs` | Costos directes d'un projecte | en la moneda del projecte; retirar = `deleted_at`, fora de les sumes però conservat; `rebillable` (v0.17.0): es passa al client i entra al tancament del seu mes |
+| `direct_costs` | Costos directes d'un projecte | en la moneda del projecte; retirar = `deleted_at`, fora de les sumes però conservat; `rebillable` (v0.17.0): es passa al client i entra al tancament del seu mes; `expense_id` (v0.27.0, migració 0048, FK a `expenses`): el cost ve d'una despesa i només el toca el servei de despeses (`409 managed_by_expense` des del projecte); com a màxim una fila viva per despesa (índex únic parcial `direct_costs_expense`: `expense_id` no nul i `deleted_at` nul) |
 | `month_closes` (v0.17.0, migració 0038) | Un mes tancat per a un client × societat emissora × moneda: total, qui i quan, els instants que cobria i el fus amb què es va tancar (`starts_at`, `ends_at`, `timezone`), i «enviat» amb la referència externa opcional | un per grup i mes (`UNIQUE NULLS NOT DISTINCT`); un esborrany no té fila; reobrir esborra la fila (l'auditoria en guarda els totals). `invoice_id` (v0.26.0, migració 0054): la factura més recent feta des del tancament, en qualsevol estat (`ON DELETE SET NULL`); emetre-la marca el tancament «enviat» amb el número com a `external_ref` |
 | `month_close_lines` | Les línies congelades d'un tancament: hores a un preu, l'import del mes de preu tancat, un cost repercutible, la quota d'una bossa d'hores amb el seu saldo (`bank`, v0.18.0) | s'esborren amb el tancament; mentre existeixen, les sessions, els costos i els preus del mes no es poden canviar (`409 period_locked`) |
 | `hour_bank_terms` (v0.18.0, migració 0039) | Condicions d'una bossa d'hores des d'un mes: minuts inclosos i quota | una fila per projecte i mes; les d'un mes són la fila amb el `valid_from` més gran ≤ mes; la vigència acaba a `projects.hour_bank_end_month`; un mes tancat no es pot tocar |
@@ -125,7 +125,7 @@ les tres sèries de cada societat existent (una societat nova les rep en crear-s
 | `bank_accounts` | Comptes bancaris d'una societat: nom, titular, banc, IBAN normalitzat, BIC, moneda | un sol compte per defecte actiu per societat (índex únic parcial; per defecte ⇒ actiu, check); s'arxiva (`active`), mai s'esborra; `version`. A la fase 3 seran els comptes de tresoreria |
 | `tax_rates` | Impostos d'una societat: nom, `percent` (0–100, check), vigència opcional pels dos costats | 0 % és un tipus real, diferent de «sense impost»; s'arxiven; `version` |
 | `tax_exemptions` | Motius de «sense impost»: codi, etiqueta i text legal | codi únic per societat; s'arxiven; `version` |
-| `number_series` | Una sèrie per societat i tipus (`invoice`, `credit_note`, `quote`): patró, `next_number` (≥ 1), `reset_yearly`, `last_year`, `issued_count` | única per societat i tipus; emetre la bloqueja (`FOR UPDATE`) i la mou dins la mateixa transacció; amb `issued_count > 0`, `next_number` només puja (servei, amb motiu i auditat) |
+| `number_series` | Una sèrie per societat i tipus (`invoice`, `credit_note`, `quote` i, des de la v0.27.0, `expense`: el número de registre de les despeses): patró, `next_number` (≥ 1), `reset_yearly`, `last_year`, `issued_count` | única per societat i tipus; emetre la bloqueja (`FOR UPDATE`) i la mou dins la mateixa transacció; amb `issued_count > 0`, `next_number` només puja (servei, amb motiu i auditat) |
 | `catalog_items` | Articles comuns a la instal·lació: nom, descripció, unitat (`hour`, `day`, `month`, `unit`), preu i moneda | `unit_price` nul = sense preu (mai 0), ≥ 0; s'arxiven; `version` |
 | `invoices` | Factures i rectificatives (`kind` `invoice` \| `credit_note`): societat, client, estat (`draft` → `issued` → `cancelled`), moneda, dates d'emissió, d'operació i de venciment, descompte global, notes, segona llengua (`es` \| `en`), compte bancari, totals desats, número, qui i quan l'ha emès, `issuer_snapshot` i `client_snapshot` (jsonb), rectificada i motiu, `pdf_file_id`, `sent_at` / `sent_to` / `sent_via` (`email` \| `manual`), vincles a `quote_id`, `quote_milestone_id` i `month_close_id` | vegeu les restriccions de sota; `version` |
 | `invoice_lines` | Línies: posició, article opcional, descripció, quantitat amb signe, unitat, preu ≥ 0, descompte de línia (0–100), un impost (`tax_rate_id` + còpia `tax_percent`) o un motiu (`tax_exemption_id`), `base` i `tax` calculats | posició única per factura; com a molt un dels dos (check); `tax_percent` ⇔ tipus (check); s'esborren amb l'esborrany |
@@ -135,7 +135,7 @@ les tres sèries de cada societat existent (una societat nova les rep en crear-s
 | `quote_revisions` | Fotografia jsonb de cada revisió anterior (línies, totals, enviament i PDF) | única per pressupost i revisió; només lectura |
 | `quote_milestones` | Pla de facturació: posició, nom, percentatge (0–100] o import (> 0), data prevista | exactament un dels dos (check); tot percentatges o tot imports i la suma, al servei. La factura d'una fita hi apunta (`invoices.quote_milestone_id`, `SET NULL`) |
 | `share_links` | Enllaços signats al PDF d'una factura o d'un pressupost (`resource_type`, `resource_id`): hash del token, caducitat, revocat (qui i quan), creador, usos i darrer ús | `token_hash` únic; caducitat posterior a la creació; revocat ⇔ `revoked_by` (check); mai s'esborren |
-| `upload_links` | Enllaços de pujada d'un sol ús al document d'un plantejat (`owner_type = 'planned_project'`): hash del token, caducitat (30 min), `used_at`, creador | `token_hash` únic; la pujada el reclama amb un `UPDATE` atòmic i l'allibera si falla; mai s'esborren |
+| `upload_links` | Enllaços de pujada d'un sol ús al document d'un plantejat (`owner_type = 'planned_project'`) o, des de la v0.27.0, al justificant d'una despesa (`expense`; el `CHECK` de la migració 0048 admet tots dos): hash del token, caducitat (30 min), `used_at`, creador | `token_hash` únic; la pujada el reclama amb un `UPDATE` atòmic i l'allibera si falla; mai s'esborren |
 
 Restriccions de `invoices` (totes expressades a l'esquema, sense migració a mà):
 
@@ -149,6 +149,38 @@ Restriccions de `invoices` (totes expressades a l'esquema, sense migració a mà
   la base sí que es coneix. L'estat de cobrament (`paidTotal`, `pendingTotal`, `unpaid` · `partial` · `paid`, `overdue`)
   es deriva en llegir i mai es desa.
 
+### Despeses (`accounting.ts`, v0.27.0, migració 0048)
+
+Despeses rebudes per societat, només amb la marca de comptabilitat. Imports `numeric(16,2)`, percentatges d'impost i de
+retenció `numeric(6,3)`, percentatges deduïbles `numeric(5,2)` (0–100), canvi `numeric(18,8)`; tot calculat pel servidor
+en cèntims (`server/services/accounting/expense-totals.ts`). La migració 0048 només sembra les 16 categories i la sèrie
+`expense` de cada societat (una societat nova la rep en crear-se); cap tipus de retenció.
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `expense_categories` | Categories comunes a la instal·lació: nom, `tax_deductible_percent` (per defecte 100), `kind` (`general` \| `entertainment`), `position` | percentatge 0–100 i `kind` (checks); s'arxiven (`active`), mai s'esborren; cap nom únic; `version` |
+| `suppliers` | Proveïdors: nom, raó social, NIF, país (char 2), adreça, correu, telèfon, `default_category_id`, `default_withholding_type_id`, notes | índex per nom i per NIF normalitzat (sense separadors, majúscules), no únic: un NIF repetit és un avís del servei; s'arxiven; `version` |
+| `withholding_types` | Retencions d'una societat: nom, `kind` (`professional` \| `rent` \| `non_resident` \| `other`), `percent` | percentatge 0–100 i `kind` (checks); res sembrat; s'arxiven; `version` |
+| `expenses` | Despeses: societat, `register_number`, proveïdor (opcional), categoria, concepte, `document_kind` (`full` \| `simplified_qualified` \| `simplified` \| `ticket` \| `none`), número i dates del document i de l'operació, notes; moneda del document, `exchange_rate`, `rate_source` (`ecb` \| `central_bank` \| `customs` \| `bank` \| `manual`), `rate_date`; `document_total` (moneda original) i els totals a la moneda de la societat (`base_total`, `tax_total`, `self_assessed_tax`, `deductible_tax`, `non_deductible_tax`, `withholding_amount`, `total`, `payable`, `cost`); retenció (`withholding_type_id`, `withholding_percent` (còpia), `withholding_base`); `status` (`to_confirm` \| `recorded`), `needs_review` + `reviewed_by`/`reviewed_at`, `archived_at`/`archived_by`/`archive_reason`; pagament (`due_date`, `paid_on`, `payment_method`, `bank_account_id`, `charged_amount`); `project_id`, `rebillable`, `direct_cost_id`, `recurring_expense_id`, `renewal_date` (la renovació per a la qual la va crear el planificador; no canvia mai ni ve de l'entrada), `created_by` | vegeu les restriccions de sota; `version` |
+| `expense_tax_lines` | Línies d'impost (1..N, moneda del document): posició, `base`, `tax_rate_id` (amb la còpia a `percent`) o `percent` lliure, `tax`, `regime` (`normal` \| `reverse_charge` \| `exempt` \| `not_subject`), `deductible_percent`, `deductible` | posició única per despesa; percentatges 0–100; un tipus porta el seu `percent`; exempta i no subjecta sense impost ni tipus (checks); es substitueixen senceres en editar; s'esborren amb la despesa (`cascade`) |
+| `recurring_expenses` | Plantilles de despeses recurrents: societat, proveïdor, categoria, concepte, `document_kind`, moneda, `lines` (jsonb: base, règim i tipus o percentatge), retenció, `estimated_total`, `period_unit` (`month` \| `quarter` \| `year`), `every` (1–24), `anchor_day` (1–31: el dia que s'ha triat, perquè el 31 torni després d'un mes curt), `next_on`, `notice_days` (0–30, 3 per defecte), projecte, `rebillable`, `created_by` | checks de periodicitat, dies i tipus de justificant; `rebillable` ⇒ projecte (check); índex de `next_on` de les actives; s'arxiven (`active`); `version` |
+
+Restriccions de `expenses` (totes a l'esquema, sense migració a mà):
+
+- **Número de registre:** `register_number` ⇔ `status = 'recorded'` (`expenses_register_recorded`); únic per societat
+  quan n'hi ha (`expenses_register_number`). S'assigna amb la sèrie `expense` bloquejada (`FOR UPDATE`) i arxivar no
+  l'allibera.
+- **Duplicats:** índex únic parcial `(legal_entity_id, supplier_id, lower(document_number))` amb proveïdor i número i
+  sense arxivar (`expenses_duplicate`); el servei respon abans `409 duplicate_expense` i l'índex és la xarxa.
+- **Recurrents:** únic `(recurring_expense_id, renewal_date)` (`expenses_recurring_date`): una sola despesa per renovació. Per `renewal_date` i no per `issue_date`, que es pot editar: moure la data d'una despesa sobre la renovació següent no la fa saltar.
+- **Desconegut ≠ zero:** els nou totals de la societat són tots nuls o tots coneguts (`expenses_totals_known`): nuls en
+  una despesa incompleta (una altra moneda sense canvi).
+- **Pagada ⇔ `paid_on` amb mètode** (`expenses_paid`); sense pagar, ni compte ni import carregat; mètodes com els
+  cobraments (`expenses_payment_method`).
+- **Coherència:** retenció = tipus + percentatge + base, o cap (`expenses_withholding`); revisada ⇔ qui i quan; arxivada
+  ⇔ qui, quan i motiu; canvi > 0 i font de la llista.
+- `overdue` i `hasReceipt` es deriven en llegir i mai es desen.
+
 ### Portal de client (`portal.ts`)
 
 | Taula | Què guarda | Regles |
@@ -156,7 +188,7 @@ Restriccions de `invoices` (totes expressades a l'esquema, sense migració a mà
 | `client_access` / `client_project_access` | Accés d'un usuari de client al seu compte: tots els projectes amb portal o una llista | un compte per usuari; revocar conserva la fila |
 | `project_updates` | Novetats per al client | `draft` → `published` → `withdrawn`; publicat = autor i data (check), text immutable |
 | `deliverables` / `deliverable_versions` | Entregables i versions numerades | versió publicada immutable; arxivar, no esborrar |
-| `files` | Metadades de fitxers (bytes al volum privat amb clau generada) | sha256, mida, `scan_status` (`clean` \| `not_scanned`); mai servits estàticament; els infectats no es guarden. `owner_type`: `deliverable_version`, `client_document` i, des de la v0.26.0, `legal_entity_logo`, `invoice_pdf`, `quote_pdf` (sortida pròpia, sense antivirus) i `planned_project` (document de la proposta) |
+| `files` | Metadades de fitxers (bytes al volum privat amb clau generada) | sha256, mida, `scan_status` (`clean` \| `not_scanned`); mai servits estàticament; els infectats no es guarden. `owner_type`: `deliverable_version`, `client_document` i, des de la v0.26.0, `legal_entity_logo`, `invoice_pdf`, `quote_pdf` (sortida pròpia, sense antivirus), `planned_project` (document de la proposta) i, des de la v0.27.0, `expense` (justificant). v0.27.0 (migració 0048): `origin` (`photo` \| `scan` \| `electronic_original`, check; nul a la resta de fitxers) i `detached_at` + `detached_by` (tots dos o cap, check): un justificant retirat es desvincula i es conserva |
 | `comments` | Comentaris d'entregables i sol·licituds | audiències `internal` i `client` separades; **append-only** (trigger, migració 0009) |
 | `version_decisions` | Aprovació o petició de canvis del client sobre una versió | append-only (trigger, migració 0016); petició de canvis amb comentari obligatori |
 | `client_requests` / `client_request_tasks` | Preguntes, canvis i incidències del client, i les tasques internes que en surten | `new` → `in_progress` → `resolved` \| `discarded` (descartar amb motiu); el client no veu les tasques |
@@ -229,6 +261,7 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | 0024 | color primari per defecte `#4d5575` |
 | 0046 | (dades) la marca de comptabilitat als admins existents |
 | 0047 | (dades) les tres sèries de numeració de cada societat existent |
+| 0048 | (dades) les 16 categories de despesa inicials (editables; «Atencions a clients» `entertainment` al 0 %, la resta `general` al 100 %) i la sèrie `expense` (`D-{YYYY}-{N:4}`, reinici anual) de cada societat existent |
 
 ## Migracions
 

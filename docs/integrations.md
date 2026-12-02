@@ -166,6 +166,50 @@ Pressupostos i factures es fan a Whitespring; cap servei extern no és obligator
     `nothing_pending`, `close_without_legal_entity`, `has_invoice`, `pdf_unavailable`, `pdf_failed`,
     `mail_unavailable`, `recipients_required`, `ai_unavailable`.
 
+## Despeses (v0.27.0, sense publicar)
+
+Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de tipus de canvi, ni correu entrant. Spec:
+[accounting-expenses](../product/specs/accounting-expenses.md).
+
+- **De la foto a la despesa, per MCP** (grup `Accounting`, amb la marca; les instruccions del servidor MCP ho expliquen):
+  l'MCP no porta fitxers, així que l'agent llegeix el tiquet ell mateix i:
+  1. busca el proveïdor (`listSuppliers`) o el crea (`createSupplier`; un NIF repetit torna l'avís
+     `supplier_tax_id_exists`);
+  2. registra la despesa amb `createExpense` (categoria per defecte la del proveïdor, `documentKind`, data, una línia
+     d'impost per tipus, imports com a cadenes decimals; `previewExpense` calcula sense desar). Neix **per revisar**;
+  3. demana `createExpenseUploadLink` i mostra la URL (`APP_URL/u/<token>`, 30 minuts, un fitxer, només en aquesta
+     resposta) perquè la persona hi pugi la foto des del telèfon sense iniciar sessió: una imatge queda com a `photo` i
+     un PDF com a `electronic_original`;
+  4. una persona la revisa a Despeses (`reviewExpense` és només de persones, no és eina MCP).
+
+  Per imputar-la a un projecte, `listAccountingProjects`; les subscripcions són `createRecurringExpense`, i la despesa
+  «per confirmar» de cada renovació es confirma amb `confirmExpense`. Pagar (`payExpense`) és directe: registra un
+  pagament fet fora.
+- **Bot amb un token HTTP:** la mateixa ruta que la UI, `POST /api/v1/expenses/{id}/files` amb
+  `Authorization: Bearer ws_…` (token d'escriptura) i `multipart/form-data` amb una part `file` (≤ 50 MB, tipus
+  comprovat pel contingut, sense HEIC: `400 file_type_not_allowed`; antivirus si està configurat) i `origin` opcional
+  (`photo` | `scan` | `electronic_original`). El fitxer es desa byte a byte amb el seu SHA-256. Com que és multipart, no
+  és eina MCP.
+- **Exportacions com a fitxers:** `GET /expenses/register` (llibre de factures rebudes, una fila per línia d'impost) i
+  `GET /expenses/withholdings` (per perceptor, tipus i percentatge, per trimestre o any) responen CSV
+  (`Content-Disposition` amb `expense-register-<from>-<to>.csv` o `expense-withholdings-<any>[-q<n>].csv`, capçaleres en
+  `snake_case`, fórmules neutralitzades) i JSON amb `format=json` (claus `camelCase`). Com totes les rutes de fitxer, no
+  són eines MCP; un agent amb token de lectura les pot baixar per HTTP. `GET /expenses/summary` (resum per categoria) és
+  JSON i sí que és eina (`expenseSummary`). Període per data del document.
+- **Assistent intern:** `createExpense` i `listExpenses` al nucli (38 eines amb la marca); la resta per `searchTools`
+  («registra una despesa», «he pagat la factura de…», «subscripció», «tiquet del dinar»).
+- Llistes amb `legalEntityId`, `supplierId`, `categoryId`, `projectId`, `status`, `payment` (`pending` | `paid` |
+  `overdue`), `needsReview`, `noReceipt`, `incomplete`, `includeArchived`, `from`, `to`, `q`, `limit` i cursor; edicions
+  amb `version`; ordres amb `Idempotency-Key` (no `reviewExpense` ni els enllaços de pujada). Avisos nous (dins l'app,
+  correu i push): `expense_payable_overdue`, `expense_recurring_due`, `expense_to_confirm`, `expense_recurring_failed`.
+  - Errors nous: `invalid_supplier`, `invalid_category`, `category_required`, `invalid_withholding_type`,
+    `tax_mismatch`, `tax_rate_required`, `duplicate_expense` (amb `data.expenseId`), `expense_archived`, `not_archived`,
+    `not_to_confirm`, `not_needing_review`, `already_paid`, `not_paid`, `period_closed` (amb `data.closedUntil`),
+    `closed_until_future`, `managed_by_expense` (amb `data.expenseId`), `next_on_past`, `currency_in_use` (canviar la
+    moneda d'una societat amb despeses, factures o pressupostos). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
+    `supplier_tax_id_exists`, `possible_duplicate`. Reutilitzats: `period_locked`, `currency_mismatch`,
+    `invalid_project`, `invalid_tax_rate`, `invalid_bank_account`, `paid_on_future`.
+
 ## Agents i assistents (v0.7.0)
 
 Els models externs es connecten per MCP o per l'API i actuen amb uns permisos concrets (fins a la v0.20.0 era l'única
@@ -207,7 +251,8 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
   - qui el deixarà de veure, amb el que se li netejarà;
   - qui el veurà de nou;
   - els participants i els vincles amb objectius que es trauran;
-  - el que ho impedeix (`blockers`: `timer_running`, `portal_open`, `others_time`).
+  - el que ho impedeix (`blockers`: `timer_running`, `portal_open`, `others_time` i, des de la v0.27.0,
+    `has_expenses`).
 
   Sense `preview` el mou: és tot o res, amb `Idempotency-Key`, i respon `409 move_blocked` (amb `data.blockers`) o
   `stale`. Un agent rep `approval_required` i ho proposa. `PATCH /projects/{id}` amb `areaId` segueix les mateixes

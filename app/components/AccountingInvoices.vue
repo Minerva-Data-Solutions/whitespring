@@ -58,7 +58,7 @@ function closeNew() {
       />
 
       <DocumentListFilters id="invoice-filters" v-model:q="filters.q" v-model:open="filtersOpen" :count="activeFilters" :placeholder="t('accounting.invoices.searchPlaceholder')" @clear="clearFilters()">
-        <ClientPicker v-model="filters.clientId" :label="t('common.client')" :any-label="t('accounting.invoices.anyClient')" :current="filteredClient" field-class="w-full sm:w-60" />
+        <SearchPicker source="clients" v-model="filters.clientId" :label="t('common.client')" :any-label="t('accounting.invoices.anyClient')" :current="filteredClient" field-class="w-full sm:w-60" />
         <label v-if="entities.length > 1" class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.entity') }}</span>
           <select v-model="filters.legalEntityId" class="select select-sm w-full">
             <option value="">{{ t('accounting.invoices.anyEntity') }}</option>

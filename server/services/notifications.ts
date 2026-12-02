@@ -31,7 +31,7 @@ export async function recipient(userId: string) {
 }
 const sees = async (check: () => Promise<unknown>) => check().then(() => true, () => false)
 
-interface NotifyInput {
+export interface NotifyInput {
   userId: string, kind: NotificationKind, title: string, resourceType: string, resourceId: string, path: string, dedupeKey?: string
   /** Client notices use their own mail template (portal-client 05); these are its variables (never content). */
   clientMail?: { template: 'clientUpdate' | 'clientVersion' | 'clientReply', vars: Record<string, string> }

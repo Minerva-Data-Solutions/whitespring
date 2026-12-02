@@ -78,6 +78,9 @@ export const deliverableVersions = pgTable('deliverable_versions', {
 ])
 
 /** Uploaded files: bytes on the private volume under a generated key, never served statically. */
+export const FILE_ORIGINS = ['photo', 'scan', 'electronic_original'] as const
+export type FileOrigin = typeof FILE_ORIGINS[number]
+
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
   storageKey: text('storage_key').notNull().unique(),
@@ -85,15 +88,28 @@ export const files = pgTable('files', {
   mimeType: text('mime_type').notNull(),
   sizeBytes: integer('size_bytes').notNull(),
   sha256: char('sha256', { length: 64 }).notNull(),
-  ownerType: text('owner_type', { enum: ['deliverable_version', 'client_document', 'legal_entity_logo', 'invoice_pdf', 'quote_pdf', 'planned_project'] }).notNull(),
+  ownerType: text('owner_type', { enum: ['deliverable_version', 'client_document', 'legal_entity_logo', 'invoice_pdf', 'quote_pdf', 'planned_project', 'expense'] }).notNull(),
   /** Antivirus verdict at upload (portal-client 03): `clean` when clamd was configured, else `not_scanned`. Infected files are never stored. */
   /** Set for files uploaded by a client user: counts towards that client account's quota. */
   clientAccountId: uuid('client_account_id').references(() => clientAccounts.id),
   scanStatus: text('scan_status', { enum: ['clean', 'not_scanned'] }).notNull().default('not_scanned'),
   ownerId: uuid('owner_id').notNull(),
   createdBy: text('created_by').notNull().references(() => user.id),
+  /**
+   * How an expense's receipt was obtained (accounting-expenses OR-4): `photo` (a working copy: keep the paper), `scan`
+   * or `electronic_original` (the file as received, stored byte for byte). Null for every other kind of file.
+   */
+  origin: text('origin', { enum: FILE_ORIGINS }),
+  /** Detached from its owner (an expense's receipt withdrawn): the row and the bytes stay, audited. */
+  detachedAt: ts('detached_at'),
+  detachedBy: text('detached_by').references(() => user.id),
   ...stamps(),
-}, t => [index('files_owner').on(t.ownerType, t.ownerId), check('files_scan_status', sql`${t.scanStatus} in ('clean', 'not_scanned')`)])
+}, t => [
+  index('files_owner').on(t.ownerType, t.ownerId),
+  check('files_scan_status', sql`${t.scanStatus} in ('clean', 'not_scanned')`),
+  check('files_origin', sql`${t.origin} in ('photo', 'scan', 'electronic_original')`),
+  check('files_detached', sql`(${t.detachedAt} is null) = (${t.detachedBy} is null)`),
+])
 
 /**
  * Comments on deliverables with two separate audiences (v0.3.0, OR-8). Append-only: a trigger in migration 0009

@@ -1,7 +1,7 @@
 import { smtpConfig } from './mail'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { instanceSettings, legalEntities, taxExemptions, taxRates } from '../database/schema'
+import { expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, taxExemptions, taxRates } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { appIdentity } from './app-identity'
 import { audit } from './audit'
@@ -75,6 +75,20 @@ async function checkTaxDefaults(tx: DbOrTx, id: string, input: LegalEntityInput)
   }
 }
 
+/**
+ * A company's currency is the one of its stored amounts (an expense's totals and cost, its direct costs, the documents'
+ * defaults): once it has any expense, recurring expense, invoice or quote, archived ones included, it is fixed
+ * (409 currency_in_use). Changing it would relabel stored sums and turn complete expenses incomplete.
+ */
+async function assertCurrencyFree(tx: DbOrTx, id: string) {
+  const used = await tx.execute<{ used: boolean }>(sql`select (
+    exists (select 1 from ${expenses} where ${expenses.legalEntityId} = ${id})
+    or exists (select 1 from ${recurringExpenses} where ${recurringExpenses.legalEntityId} = ${id})
+    or exists (select 1 from ${invoices} where ${invoices.legalEntityId} = ${id})
+    or exists (select 1 from ${quotes} where ${quotes.legalEntityId} = ${id})) as used`)
+  if (used.rows[0]?.used) fail(409, 'currency_in_use')
+}
+
 export async function saveLegalEntity(actor: Actor, input: LegalEntityInput, id?: string) {
   requireAdmin(actor)
   // Fiscal and template data and the tax defaults are accounting configuration (accounting 14): the flag too.
@@ -90,6 +104,10 @@ export async function saveLegalEntity(actor: Actor, input: LegalEntityInput, id?
     })
   }
   return db.transaction(async (tx) => {
+    // The row `FOR UPDATE`: every expense write holds it `FOR SHARE`, so none can slip in between the check and the change.
+    const [cur] = await tx.select({ currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, id)).for('update')
+    if (!cur) notFound()
+    if (input.currency !== undefined && input.currency !== cur!.currency) await assertCurrencyFree(tx, id)
     await checkTaxDefaults(tx, id, input)
     const [row] = await tx.update(legalEntities).set({ ...input, updatedAt: new Date() }).where(eq(legalEntities.id, id)).returning()
     if (!row) notFound()

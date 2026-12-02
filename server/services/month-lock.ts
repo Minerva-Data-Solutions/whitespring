@@ -68,6 +68,22 @@ export async function assertProjectOpen(db: DbOrTx, projectId: string, dates: st
 }
 
 /**
+ * The same for writes that touch several projects at once (an expense's direct cost moving between projects): every
+ * month lock of the call is taken together, in the global order, before any check.
+ */
+export async function assertProjectsOpen(db: DbOrTx, items: { projectId: string, date: string }[]) {
+  const resolved: { key: GroupKey, month: string }[] = []
+  for (const i of items) {
+    const key = await projectGroup(db, i.projectId)
+    if (key) resolved.push({ key, month: i.date.slice(0, 7) })
+  }
+  await lockAll(db, resolved.map(r => monthLock(r.key, r.month)))
+  for (const r of resolved) {
+    if (await groupClosed(db, r.month, r.key)) fail(409, 'period_locked', { month: r.month })
+  }
+}
+
+/**
  * For writes to sessions: each (task, instant or civil date) must fall outside every close of the task's group. All
  * the month locks of the call are taken together, in order; an instant is matched against the period the close
  * covered, a civil date (time added at once) against the close's month.

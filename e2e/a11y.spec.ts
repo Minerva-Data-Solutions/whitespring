@@ -5,6 +5,8 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+/** Seeded expenses (accounting-expenses OR-10), some keyed per project (`toConfirm:a11y`). */
+const ids = state as unknown as Record<string, string>
 type Role = 'admin' | 'member' | 'client' | null
 /**
  * `before`: runs before the page is opened (what the browser pretends to be, answers the test gives to the API).
@@ -368,6 +370,40 @@ const VIEWS: View[] = [
     await page.getByRole('region', { name: 'Facturació' }).getByRole('button', { name: 'Desa', exact: true }).click()
     await page.locator('summary', { hasText: 'Revisa els canvis' }).click()
     await page.getByText('Desat ara').waitFor()
+  } },
+  // v0.27.0 accounting-expenses (OR-10): the three new tabs (and their forms), the list's filters with the project
+  // combobox open, «Exporta» and «Per categoria» open; an expense overdue with a receipt and a project, its pay dialog,
+  // and one archived, in the closed period, to confirm and to review; the short form, and with its tax lines and
+  // «Altres dades» open; the settings' «Categories», «Retencions» and «Període tancat» forms.
+  ...['Despeses', 'Proveïdors', 'Recurrents'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
+  { name: 'expenses-filters', role: 'admin', path: '/accounting', tab: 'Despeses', act: async (page) => {
+    await page.getByRole('button', { name: /^Filtres/ }).click()
+    await page.getByRole('combobox', { name: 'Projecte' }).click()
+    await page.getByRole('option', { name: 'Qualsevol projecte' }).waitFor()
+  } },
+  { name: 'expenses-exports', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: 'Llibre de factures rebudes (CSV)' }).waitFor() } },
+  { name: 'expenses-by-category', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => { await page.getByRole('table').first().waitFor() } },
+  { name: 'accounting-supplier-form', role: 'admin', path: '/accounting', tab: 'Proveïdors', open: 'Nou proveïdor' },
+  { name: 'accounting-recurring-form', role: 'admin', path: '/accounting', tab: 'Recurrents', open: 'Nova recurrent' },
+  { name: 'accounting-expense-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+    for (const name of ['Afegeix una retenció', 'Afegeix una categoria']) await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('heading', { name: 'Període tancat', exact: true }).first().waitFor()
+  } },
+  { name: 'expense-page', role: 'admin', path: `/accounting/expenses/${ids.expenseId}`, act: async (page) => { await page.getByRole('link', { name: 'Baixa tiquet-paper.png' }).waitFor() } },
+  { name: 'expense-pay', role: 'admin', path: `/accounting/expenses/${ids.expenseId}`, open: 'Marca com a pagada', act: async (page) => { await page.getByRole('dialog', { name: /^Marca com a pagada: / }).waitFor() } },
+  { name: 'expense-archived', role: 'admin', path: `/accounting/expenses/${ids.archivedExpenseId}` },
+  { name: 'expense-locked', role: 'admin', path: `/accounting/expenses/${ids['locked:a11y']}` },
+  { name: 'expense-to-confirm', role: 'admin', path: `/accounting/expenses/${ids['toConfirm:a11y']}` },
+  { name: 'expense-to-review', role: 'admin', path: `/accounting/expenses/${ids['toReview:a11y']}` },
+  { name: 'expense-new', role: 'admin', path: '/accounting/expenses/new' },
+  { name: 'expense-new-lines', role: 'admin', path: '/accounting/expenses/new', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Categoria' }).selectOption({ label: 'Altres' })
+    await page.getByRole('textbox', { name: 'Total (EUR)' }).fill('100')
+    await page.getByRole('checkbox', { name: /^Desglossa l'impost/ }).check()
+    await page.getByRole('button', { name: 'Afegeix una línia' }).click()
+    await page.getByRole('group', { name: 'Línia 2', exact: true }).getByRole('textbox', { name: 'Base', exact: true }).fill('50')
+    await page.locator('summary', { hasText: 'Altres dades' }).click()
+    await page.getByRole('region', { name: 'Totals' }).getByText(/^Total$/).waitFor()
   } },
   // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the
   // portal; a chosen app icon before it is saved and one that is refused; the «Sense connexió» strip (team and

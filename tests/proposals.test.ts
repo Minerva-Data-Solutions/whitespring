@@ -70,7 +70,8 @@ describe('approval marker (agents-actius 01)', () => {
     ].sort())
     // A new write route in these families, or with an amount or a client audience in its body, must be marked or
     // listed here as not outward (drafts, previews, internal-only state).
-    const NOT_OUTWARD = new Set(['createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota'])
+    // payExpense: recording that an expense was paid (and what the bank charged) moves no money (accounting-expenses OR-3).
+    const NOT_OUTWARD = new Set(['createUpdate', 'editUpdate', 'createDeliverable', 'rateImpact', 'billingImpact', 'createTaskFromRequest', 'linkRequestTask', 'unlinkRequestTask', 'setClientQuota', 'payExpense'])
     const FAMILIES = new Set(['Publishing', 'Economics', 'Requests', 'Deliverables'])
     for (const [name, c] of Object.entries(routes) as [string, Contract][]) {
       // People-only routes never reach an agent, so they never need a proposal.

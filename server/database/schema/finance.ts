@@ -1,7 +1,7 @@
 // Operating economics (v0.3.0): internal cost rates by validity period and direct project costs.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, unique, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
-import { invoices } from './accounting'
+import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, text, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { expenses, invoices } from './accounting'
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { legalEntities } from './core'
@@ -40,8 +40,16 @@ export const directCosts = pgTable('direct_costs', {
   /** Withdrawn by mistake-correction: kept for the audit trail, excluded from every sum. */
   deletedAt: ts('deleted_at'),
   deletedBy: text('deleted_by').references(() => user.id),
+  /**
+   * The expense this cost comes from (accounting-expenses OR-5): the expenses service creates, changes and retires it;
+   * the project side cannot edit or withdraw it (409 managed_by_expense). At most one live row per expense.
+   */
+  expenseId: uuid('expense_id').references((): AnyPgColumn => expenses.id),
   ...stamps(),
-}, t => [index('direct_costs_project').on(t.projectId)])
+}, t => [
+  index('direct_costs_project').on(t.projectId),
+  uniqueIndex('direct_costs_expense').on(t.expenseId).where(sql`expense_id is not null and deleted_at is null`),
+])
 
 /**
  * Hourly price of an `hourly` project (net, in the project currency), by validity period like cost rates: a change

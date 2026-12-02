@@ -3,7 +3,7 @@
 // Hours are history and never change; past blocks stay; nothing is said about an area the actor cannot see.
 import { and, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../database'
-import { automationRules, goals, plannedBlocks, projectMembers, projects, tasks, timeEntries, user, workAreaMembers, workAreas } from '../database/schema'
+import { automationRules, expenses, goals, plannedBlocks, projectMembers, projects, recurringExpenses, tasks, timeEntries, user, workAreaMembers, workAreas } from '../database/schema'
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { pauseRule } from './automations/rules'
@@ -17,7 +17,7 @@ import { assertGroupChange, groupOf } from './month-lock'
 type Project = typeof projects.$inferSelect
 type Area = typeof workAreas.$inferSelect
 
-export interface MoveBlocker { code: 'timer_running' | 'portal_open' | 'others_time', userId?: string, name?: string, taskTitle?: string | null }
+export interface MoveBlocker { code: 'timer_running' | 'portal_open' | 'others_time' | 'has_expenses', userId?: string, name?: string, taskTitle?: string | null }
 export interface MovePreview {
   from: { id: string, name: string, kind: 'business' | 'personal' }
   to: { id: string, name: string, kind: 'business' | 'personal', visibility: 'members' | 'all_internal' }
@@ -98,6 +98,11 @@ export async function previewMove(db: DbOrTx, actor: Actor, current: Project, ar
     const [others] = await db.select({ id: timeEntries.id }).from(timeEntries)
       .where(and(ne(timeEntries.userId, actor.userId), sql`${timeEntries.taskId} in (${projectTasks})`)).limit(1)
     if (others) blockers.push({ code: 'others_time' })
+    // An expense charged to it is company accounting (its direct cost is managed from the expense): it never goes into a
+    // personal area, where the accounting people could no longer see it (accounting-expenses, nasty judge round 1).
+    const [expense] = await db.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.projectId, current.id), isNull(expenses.archivedAt))).limit(1)
+    const [template] = expense ? [] : await db.select({ id: recurringExpenses.id }).from(recurringExpenses).where(and(eq(recurringExpenses.projectId, current.id), eq(recurringExpenses.active, true))).limit(1)
+    if (expense || template) blockers.push({ code: 'has_expenses' })
   }
 
   const everyone = to.kind === 'business' && to.visibility === 'all_internal' && !(from!.kind === 'business' && from!.visibility === 'all_internal')

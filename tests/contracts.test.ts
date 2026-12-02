@@ -1,6 +1,7 @@
 // v0.4.0 OR-2: every JSON route's response schema matches what its service really returns (M4). Each case calls the
 // same service the handler calls, round-trips the value through JSON (as HTTP does) and checks it against the
 // contract: it must parse, and parsing must not strip anything (no undocumented fields).
+import { createApp, createRouter, eventHandler, getRouterParam, toWebHandler } from 'h3'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { Ok, routes, type Routes } from '../server/contracts/routes'
@@ -92,6 +93,13 @@ import { listAccountingClients } from '../server/services/accounting/clients'
 import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, updateTaxExemption, updateTaxRate } from '../server/services/accounting/taxes'
 import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
 import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
+import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } from '../server/services/accounting/expense-categories'
+import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
+import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
+import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
+import { getExpensesPeriod, setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
+import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -102,7 +110,10 @@ import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../serve
 import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
-import { createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { createExpenseUploadLink, createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { listExpenseFiles, receiveExpenseFile } from '../server/services/accounting/expense-files'
+import { createRecurringExpense, getRecurringExpense, listRecurringExpenses, runRecurringExpenses, updateRecurringExpense } from '../server/services/accounting/recurring'
+import { today as accountingToday } from '../server/services/accounting/documents'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
@@ -176,6 +187,60 @@ beforeAll(async () => {
   const item = r('createCatalogItem', await createCatalogItem(admin, routes.createCatalogItem.body.parse({ name: 'Hora', unit: 'hour', unitPrice: '65' }))) as { id: string, version: number }
   r('updateCatalogItem', await updateCatalogItem(admin, item.id, { description: 'Consultoria', version: item.version }))
   r('listCatalogItems', await listCatalogItems(admin, {}))
+  // Accounting expenses OR-1: categories, withholding types and suppliers (a repeated tax id comes with a warning).
+  const expCat = r('createExpenseCategory', await createExpenseCategory(admin, routes.createExpenseCategory.body.parse({ name: 'Lloguer' }))) as { id: string, version: number }
+  r('updateExpenseCategory', await updateExpenseCategory(admin, expCat.id, { taxDeductiblePercent: '50', version: expCat.version }))
+  r('listExpenseCategories', await listExpenseCategories(admin, {}))
+  const wht = r('createWithholdingType', await createWithholdingType(admin, ent.id, routes.createWithholdingType.body.parse({ name: 'IRPF', kind: 'professional', percent: '15' }))) as { id: string, version: number }
+  r('updateWithholdingType', await updateWithholdingType(admin, wht.id, { name: 'IRPF professionals', version: wht.version }))
+  r('listWithholdingTypes', await listWithholdingTypes(admin, ent.id))
+  const sup = await createSupplier(admin, routes.createSupplier.body.parse({ name: 'Gestoria Pi', taxId: 'B12345678', country: 'ES', defaultCategoryId: expCat.id, defaultWithholdingTypeId: wht.id }))
+  r('createSupplier', await createSupplier(admin, { name: 'Pi (repetit)', taxId: 'B12345678' }))
+  r('updateSupplier', await updateSupplier(admin, sup.id, { phone: '+34 900 000 000', version: sup.version }))
+  r('getSupplier', await getSupplier(admin, sup.id))
+  r('listSuppliers', await listSuppliers(admin, {}))
+  // Accounting expenses OR-2: a full invoice with withholding, an incomplete one in USD (no rate) and a duplicate warning.
+  const expBody = { legalEntityId: ent.id, supplierId: sup.id, documentKind: 'full', issueDate: '2026-06-01', documentNumber: 'G-1', lines: [{ base: '100', taxRateId: taxRate.id }, { base: '20', regime: 'reverse_charge', percent: '21' }] }
+  r('previewExpense', await previewExpense(admin, routes.previewExpense.body.parse(expBody)))
+  // OR-5: charged to a project (the accounting picker), it is that project's direct cost.
+  const expProject = await createProject(admin, { areaId: area.id, clientId: client.id, legalEntityId: ent.id, name: 'Despeses', currency: 'EUR' })
+  r('listAccountingProjects', await listAccountingProjects(admin, { q: 'desp' }))
+  const exp = r('createExpense', await createExpense(admin, routes.createExpense.body.parse({ ...expBody, projectId: expProject.id, rebillable: true }))) as { id: string, version: number }
+  await createExpense(admin, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-01', currency: 'USD', lines: [{ base: '9.99' }] }))
+  const expUpd = r('updateExpense', await updateExpense(admin, exp.id, { notes: 'Revisada', version: exp.version })) as { version: number }
+  const expArch = r('archiveExpense', await archiveExpense(admin, exp.id, { reason: 'Prova', version: expUpd.version })) as { version: number }
+  const expBack = r('restoreExpense', await restoreExpense(admin, exp.id, { version: expArch.version })) as { version: number }
+  const expPaid = r('payExpense', await payExpense(admin, exp.id, routes.payExpense.body.parse({ method: 'card', chargedAmount: '12.30', version: expBack.version }))) as { version: number }
+  r('unpayExpense', await unpayExpense(admin, exp.id, { version: expPaid.version }))
+  r('getExpense', await getExpense(admin, exp.id))
+  // OR-9: what an assistant registers through OAuth waits for a person's review.
+  const viaOauth = await createExpense({ ...admin, oauth: { grantId: crypto.randomUUID(), clientName: 'Claude' } }, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-02', lines: [{ base: '8.50' }] }))
+  r('reviewExpense', await reviewExpense(admin, viaOauth.id, { version: viaOauth.version }))
+  r('listExpenses', await listExpenses(admin, { includeArchived: true }))
+  // Accounting expenses OR-4: a receipt through the multipart route (it reads the body itself), the list and a link.
+  const receiptForm = new FormData()
+  receiptForm.append('file', new Blob([new Uint8Array(PDF)], { type: 'application/pdf' }), 'factura.pdf')
+  const receiptApp = toWebHandler(createApp().use(createRouter().post('/e/:id', eventHandler(e => receiveExpenseFile(admin, getRouterParam(e, 'id')!, e)))))
+  r('uploadExpenseFile', await (await receiptApp(new Request(`http://localhost/e/${exp.id}`, { method: 'POST', body: receiptForm }))).json())
+  r('listExpenseFiles', await listExpenseFiles(admin, exp.id, { includeDetached: true }))
+  r('createExpenseUploadLink', await createExpenseUploadLink(admin, exp.id))
+  // Accounting expenses OR-6: a monthly recurring expense due today makes its expense to confirm, then confirmed.
+  const recDay = await accountingToday(getDb())
+  const rec = r('createRecurringExpense', await createRecurringExpense(admin, routes.createRecurringExpense.body.parse({ legalEntityId: ent.id, supplierId: sup.id, categoryId: expCat.id, documentKind: 'full', periodUnit: 'month', nextOn: recDay, projectId: expProject.id, lines: [{ base: '30', taxRateId: taxRate.id }] }))) as { id: string, version: number }
+  r('getRecurringExpense', await getRecurringExpense(admin, rec.id))
+  await runRecurringExpenses(new Date(`${recDay}T12:00:00Z`))
+  r('updateRecurringExpense', await updateRecurringExpense(admin, rec.id, { noticeDays: 5, version: rec.version + 1 }))
+  r('listRecurringExpenses', await listRecurringExpenses(admin, {}))
+  const recMade = (await listExpenses(admin, { status: ['to_confirm'] })).items[0]!
+  r('confirmExpense', await confirmExpense(admin, recMade.id, routes.confirmExpense.body.parse({ documentNumber: 'R-1', version: recMade.version })))
+  // Accounting expenses OR-7: the closed period (closed, read, opened again so the rest of the run is not affected).
+  r('setExpensesPeriod', await setExpensesPeriod(admin, ent.id, routes.setExpensesPeriod.body.parse({ closedUntil: '2026-05-31', reason: 'T1 presentat' })))
+  r('getExpensesPeriod', await getExpensesPeriod(admin, ent.id))
+  await setExpensesPeriod(admin, ent.id, { closedUntil: null, reason: 'Prova' })
+  // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
+  r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
+  r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))
+  r('expenseSummary', await expenseSummary(admin, { legalEntityId: ent.id }))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

@@ -425,7 +425,7 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
               <p class="text-sm font-semibold min-h-9 flex items-center">{{ doc.client.name }}</p>
             </div>
             <div v-else class="sm:col-span-3">
-              <ClientPicker id="doc-client" v-model="form.clientId" required :label="t('common.client')" :current="doc.client" field-class="w-full" :error="errorField === 'client' ? saveError!.message : undefined" />
+              <SearchPicker source="clients" id="doc-client" v-model="form.clientId" required :label="t('common.client')" :current="doc.client" field-class="w-full" :error="errorField === 'client' ? saveError!.message : undefined" />
             </div>
             <div v-if="fixedCurrency" class="form-control">
               <p class="label">{{ t('accounting.document.currency') }}</p>

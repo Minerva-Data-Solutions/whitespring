@@ -73,12 +73,27 @@ const CASES: [string, string, string][] = [
   ['Treu les notificacions del mòbil que he perdut', 'deletePushSubscription', 'push device off'],
   ['No vull push de tasques assignades', 'setNotificationPreference', 'notification push preference'],
   ['Quants avisos tinc sense llegir?', 'unreadNotifications', 'unread notifications count'],
+  // Expenses (v0.27.0 OR-9): with the accounting flag.
+  ['Registra una despesa', 'createExpense', ''],
+  ['Aquí tens el tiquet del dinar amb el client', 'createExpense', ''],
+  ['Quines despeses tenim per revisar?', 'listExpenses', ''],
+  ['He pagat la factura de la llum', 'payExpense', 'mark expense paid'],
+  ['Hem pagat la factura del gestor', 'payExpense', 'pay expense'],
+  ['Desfés el pagament de la despesa', 'unpayExpense', 'undo expense payment'],
+  ['Confirma la despesa de la subscripció', 'confirmExpense', 'confirm expense'],
+  ['Tenim una subscripció nova de 20 € al mes', 'createRecurringExpense', 'recurring expense subscription'],
+  ['Quines despeses recurrents tenim?', 'listRecurringExpenses', 'list recurring expenses'],
+  ['Puja el justificant de la despesa', 'createExpenseUploadLink', 'expense receipt upload link'],
+  ['Nou proveïdor', 'createSupplier', 'create supplier'],
+  ['Imputa la despesa al projecte Web', 'listAccountingProjects', 'accounting projects expense'],
+  ['Exporta el llibre de rebudes', 'expenseSummary', 'expense summary'],
+  ['Arxiva la despesa duplicada', 'archiveExpense', 'archive expense'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
-  it('the core has the CRM and stays small (≈30 tools, ≤ 46 with what is found)', () => {
-    expect(CORE_TOOLS.length).toBe(36)
-    expect(core.size).toBe(36)
+  it('the core has the CRM and stays small (≈30 tools, ≤ 48 with what is found)', () => {
+    expect(CORE_TOOLS.length).toBe(38)
+    expect(core.size).toBe(38)
     for (const n of ['createClientActivity', 'moveClientStage', 'createNextStep', 'createPlannedProject', 'listUsers', 'createQuickItem', 'today'])
       expect(core.has(n), n).toBe(true)
   })
@@ -107,11 +122,28 @@ describe('OR-1 the chat reaches everything', () => {
     expect(found('factura').slice(0, 3).every(n => /Invoice/.test(n)), found('factura').join()).toBe(true)
   })
 
+  it('expenses in Catalan: a ticket or a supplier invoice is an expense, a subscription is a recurring one', () => {
+    const cases: [string, string][] = [
+      ['registra una despesa', 'createExpense'], ['he pagat la factura del proveïdor', 'payExpense'], ['despesa pagada', 'payExpense'],
+      ['subscripció', 'createRecurringExpense'], ['despesa recurrent', 'createRecurringExpense'], ['confirma la despesa', 'confirmExpense'],
+      ['justificant de la despesa', 'createExpenseUploadLink'], ['proveïdor', 'createSupplier'], ['retencions', 'listWithholdingTypes'],
+      ['exporta el llibre de rebudes', 'expenseSummary'], ['resum de despeses', 'expenseSummary'], ['categories de despesa', 'listExpenseCategories'],
+    ]
+    for (const [q, tool] of cases) expect(searchTools(admin, q, new Set()).map(t => t.name), q).toContain(tool)
+    // «He pagat la factura» is what we paid (an expense); what a client paid us is «cobrada».
+    expect(searchTools(admin, 'he pagat la factura de la llum', new Set())[0]!.name).toBe('payExpense')
+    expect(searchTools(admin, 'marca cobrada la factura', new Set())[0]!.name).toBe('createInvoicePayment')
+    // Reviewing what an agent registered and closing the period are for people, in the app: never a tool.
+    for (const q of ['review expense', 'revisa la despesa', 'expenses period close'])
+      expect(searchTools(admin, q, new Set()).map(t => t.name), q).not.toEqual(expect.arrayContaining(['reviewExpense']))
+    expect(searchTools(admin, 'expenses period', new Set()).map(t => t.name)).not.toContain('setExpensesPeriod')
+  })
+
   it('without the accounting flag no accounting tool is offered, in the core or by search', () => {
     const plain: Actor = { ...admin, canManageAccounting: false }
     const names = assistantTools(plain, []).map(t => t.name)
     expect(names).not.toEqual(expect.arrayContaining(['createInvoice']))
-    expect(names.filter(n => ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems'].includes(n))).toEqual([])
+    expect(names.filter(n => ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems', 'createExpense', 'listExpenses'].includes(n))).toEqual([])
     expect(names).toHaveLength(32)
     expect(searchTools(plain, 'issue invoice').map(t => t.contract.tag)).not.toContain('Accounting')
   })

@@ -27,7 +27,7 @@ onMounted(() => root.value?.querySelector<HTMLElement>('[role="combobox"]')?.foc
       <p v-if="help" class="text-sm muted mt-0.5">{{ help }}</p>
     </div>
     <div class="flex flex-wrap items-end gap-3">
-      <ClientPicker v-model="clientId" required :label="t('common.client')" :error="clientError" field-class="w-full sm:w-72" />
+      <SearchPicker source="clients" v-model="clientId" required :label="t('common.client')" :error="clientError" field-class="w-full sm:w-72" />
       <label v-if="entities.length > 1" class="form-control w-full sm:w-56"><span class="label">{{ t('accounting.entity') }}</span>
         <select v-model="legalEntityId" required class="select select-sm w-full">
           <option value="" disabled>{{ t('accounting.invoices.pickEntity') }}</option>

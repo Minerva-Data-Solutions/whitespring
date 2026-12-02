@@ -224,6 +224,8 @@ export async function listRates(actor: Actor) {
 }
 
 // ---- direct costs -------------------------------------------------------------------------------------------------
+// A cost with `expense_id` belongs to an expense of the accounting module (accounting-expenses OR-5): the expenses
+// service writes it; here it is listed (with `expenseId`) but never edited nor withdrawn (409 managed_by_expense).
 
 export interface DirectCostInput { description: string, amount: string, currency: string, incurredOn: string, rebillable?: boolean }
 
@@ -232,12 +234,22 @@ export async function listDirectCosts(actor: Actor, projectId: string) {
   await requireVisibleProject(actor, projectId)
   return getDb().select({
     id: directCosts.id, description: directCosts.description, amount: directCosts.amount, currency: directCosts.currency,
-    incurredOn: directCosts.incurredOn, rebillable: directCosts.rebillable, createdAt: directCosts.createdAt,
+    incurredOn: directCosts.incurredOn, rebillable: directCosts.rebillable, createdAt: directCosts.createdAt, expenseId: directCosts.expenseId,
   }).from(directCosts).where(and(eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).orderBy(asc(directCosts.incurredOn), asc(directCosts.createdAt))
 }
 
 const costColumns = {
   id: directCosts.id, description: directCosts.description, amount: directCosts.amount, currency: directCosts.currency, incurredOn: directCosts.incurredOn, rebillable: directCosts.rebillable,
+  expenseId: directCosts.expenseId,
+}
+
+/** A live cost of the project, 404 otherwise; one that comes from an expense changes only with it (accounting-expenses OR-5). */
+async function editableCost(tx: DbOrTx, projectId: string, id: string) {
+  const [cost] = await tx.select({ on: directCosts.incurredOn, expenseId: directCosts.expenseId }).from(directCosts)
+    .where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt)))
+  if (!cost) notFound()
+  if (cost!.expenseId) fail(409, 'managed_by_expense', { expenseId: cost!.expenseId })
+  return cost!
 }
 
 /** Rebillable or not: whether the cost enters the month close of its month (month-close 02). */
@@ -245,9 +257,8 @@ export async function updateDirectCost(actor: Actor, projectId: string, id: stri
   requireFinance(actor)
   await requireVisibleProject(actor, projectId)
   return getDb().transaction(async (tx) => {
-    const [cost] = await tx.select({ on: directCosts.incurredOn }).from(directCosts).where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt)))
-    if (!cost) notFound()
-    await assertProjectOpen(tx, projectId, [cost!.on])
+    const cost = await editableCost(tx, projectId, id)
+    await assertProjectOpen(tx, projectId, [cost.on])
     const [row] = await tx.update(directCosts).set({ rebillable: input.rebillable, updatedAt: new Date() })
       .where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).returning(costColumns)
     if (!row) notFound()
@@ -274,8 +285,8 @@ export async function deleteDirectCost(actor: Actor, projectId: string, id: stri
   requireFinance(actor)
   await requireVisibleProject(actor, projectId)
   await getDb().transaction(async (tx) => {
-    const [cost] = await tx.select({ on: directCosts.incurredOn }).from(directCosts).where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt)))
-    if (cost) await assertProjectOpen(tx, projectId, [cost.on])
+    const cost = await editableCost(tx, projectId, id)
+    await assertProjectOpen(tx, projectId, [cost.on])
     const done = await tx.update(directCosts).set({ deletedAt: new Date(), deletedBy: actor.userId, updatedAt: new Date() })
       .where(and(eq(directCosts.id, id), eq(directCosts.projectId, projectId), isNull(directCosts.deletedAt))).returning({ amount: directCosts.amount })
     if (!done.length) notFound()

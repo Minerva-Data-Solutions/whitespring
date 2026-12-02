@@ -42,7 +42,8 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Publicades el 2026-12-02: la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+En curs: la **v0.27.0** (despeses), construïda i sense publicar ([changelog](../product/v0.27.0/changelog.md),
+[verification](verification.md)). Publicades el 2026-12-02: la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
@@ -55,11 +56,16 @@ en quatre versions:
    venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
    API, MCP i l'assistent, amb «Proposa línies» i l'enllaç de pujada del document de la proposta
    ([brief](../product/features/accounting-invoicing.md), [spec](../product/specs/accounting-invoicing.md)).
-2. `accounting-expenses`: proveïdors, despeses, subscripcions, avisos i push.
+2. **v0.27.0 `accounting-expenses`** (construïda 2026-12-02, sense publicar): proveïdors, categories, despeses amb justificant
+   tipificat, línies d'impost, inversió del subjecte passiu, retencions i moneda original; justificants des del mòbil,
+   per API i per enllaç; cost directe automàtic; despeses recurrents amb avís push; llibre de rebudes i retencions
+   exportables; període tancat per societat; per API, MCP i l'assistent, les dels agents per revisar
+   ([brief](../product/features/accounting-expenses.md),
+   [spec](../product/specs/accounting-expenses.md)).
 3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
 
-Després: salut dels projectes (v0.27.0, [mapa `project-health`](../product/plans/project-health/map.md)).
+Després: salut dels projectes (v0.28.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 

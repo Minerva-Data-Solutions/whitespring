@@ -101,9 +101,11 @@ export interface DocumentContext {
   date: string
 }
 
-const dec3 = (v: string) => unscaled(scaled(v, 3), 3)
-const dec2 = (v: string) => fromCents(toCents(v))
-const inForce = (r: typeof taxRates.$inferSelect, day: string) => r.active && (!r.validFrom || r.validFrom <= day) && (!r.validTo || r.validTo >= day)
+/** A decimal string with exactly 3 (quantities, percentages) or 2 (money, deductible shares) decimals. */
+export const dec3 = (v: string) => unscaled(scaled(v, 3), 3)
+export const dec2 = (v: string) => fromCents(toCents(v))
+/** An active tax rate whose validity covers `day`. */
+export const inForce = (r: typeof taxRates.$inferSelect, day: string) => r.active && (!r.validFrom || r.validFrom <= day) && (!r.validTo || r.validTo >= day)
 
 export async function today(db: DbOrTx) {
   return civilDate((await getSettings(db)).timezone)

@@ -22,7 +22,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations, password resets, notices and (v0.26.0) invoices and quotes with their PDF attached (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
-| `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time, automation rules and webhook deliveries every 5 seconds). On by default; safe with several replicas (idempotent). With it off, no automation rule runs. |
+| `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time, automation rules and webhook deliveries every 5 seconds, and from v0.27.0 recurring expenses and expense notices). On by default; safe with several replicas (idempotent). With it off, no automation rule runs. |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
 | `ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts secrets at rest: webhook signing secrets and headers (and calendar credentials when `CALENDAR_ENCRYPTION_KEY` is not set). Without it (and without `CALENDAR_ENCRYPTION_KEY`) signed webhooks are off. One key is enough for everything. Keep it with your secrets, not in the database backup. |
 | `CALENDAR_ENCRYPTION_KEY` | no | 32 random bytes in base64 (`openssl rand -base64 32`). Turns on real calendars: it encrypts each person's calendar credentials at rest. Webhooks use it too when `ENCRYPTION_KEY` is not set. Keep it with your secrets (not in the database backup); losing or rotating it only means people reconnect. |
@@ -273,6 +273,29 @@ rate, «no tax» reason and the next number of each series (e.g. 400 to continue
 email PDFs (without it, invoices can still be marked as sent and shared by signed link), and the assistant's provider
 for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
 kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
+
+## Upgrading to v0.27.0 (accounting: expenses)
+
+Nothing manual: `migrate` applies migration 0048 before `app` starts. It adds the expense tables (`expense_categories`,
+`suppliers`, `withholding_types`, `expenses`, `expense_tax_lines`, `recurring_expenses`) and nullable columns:
+`legal_entities.expenses_closed_until`, `direct_costs.expense_id`, `files.origin`, `files.detached_at` and
+`files.detached_by`; the `CHECK` constraints of `number_series.kind` and `upload_links.owner_type` now also accept
+`expense`. Two data statements run once: the 16 initial expense categories (generic and editable; «Atencions a clients»
+at 0 % deductible, the rest at 100 %) and an `expense` register series (`D-{YYYY}-{N:4}`, restarting every year) for
+each existing issuing company. No withholding type is seeded. No existing data changes otherwise.
+
+No new environment variable, no new dependency and no new public route (an expense's receipt upload link uses the
+existing `/u/<token>`). Rebuild the image as usual.
+
+The in-process scheduler (`WHITESPRING_SCHEDULER`, on by default) runs two new jobs after the overdue invoices, both
+from 08:00 local time and idempotent across replicas: overdue expenses to pay (notice `expense_payable_overdue`, once per
+expense) and recurring expenses (notice `expense_recurring_due` some days before, then the expense «to confirm» on the
+day, `expense_to_confirm`, once per renewal; a renewal that cannot be made, `expense_recurring_failed`). With the
+scheduler off, no recurring expense is created and no expense notice is sent. The first three are pushed by default
+when push is configured.
+
+Before the first expense, an admin with the accounting flag may add the company's withholding types under Comptabilitat
+→ Configuració (Accounting → Settings) and review the categories; registering expenses needs nothing else.
 
 ## Upgrading to v0.23.2
 

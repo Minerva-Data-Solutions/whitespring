@@ -1,6 +1,6 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { session, user } from './auth'
 import { clientAccounts } from './work'
@@ -65,6 +65,8 @@ export const legalEntities = pgTable('legal_entities', {
   // «no tax» with this exemption reason. Both belong to this company (checked by the service). Null = nothing proposed.
   defaultTaxRateId: uuid('default_tax_rate_id').references((): AnyPgColumn => taxRates.id),
   foreignExemptionId: uuid('foreign_exemption_id').references((): AnyPgColumn => taxExemptions.id),
+  /** Expenses closed until this day (v0.27.0, accounting-expenses): fiscal fields of earlier expenses are locked. Null = open. */
+  expensesClosedUntil: date('expenses_closed_until', { mode: 'string' }),
   ...stamps(),
 }, t => [
   check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),
@@ -189,7 +191,7 @@ export const passwordResets = pgTable('password_resets', {
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
 /** Kinds the team receives, and kinds client users receive in the portal (portal-client 05). */
-export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue'] as const
+export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed'] as const
 export const CLIENT_NOTIFICATION_KINDS = ['update_published', 'version_published', 'request_reply'] as const
 export const NOTIFICATION_KINDS = [...TEAM_NOTIFICATION_KINDS, ...CLIENT_NOTIFICATION_KINDS] as const
 export const notifications = pgTable('notifications', {
@@ -222,7 +224,7 @@ export const notificationPreferences = pgTable('notification_preferences', {
 
 // Web Push (installable-app 06, v0.25.0). Team only; off without VAPID keys.
 /** Kinds pushed unless the person turns them off: the ones that ask for action. Every other team kind is off by default. */
-export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
+export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
 
 /**
  * One browser or installed app of a person. `endpoint` is a credential (whoever knows it can push to the device):
