@@ -6,7 +6,12 @@ import { expect, test, type Page } from '@playwright/test'
 
 const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
-interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, act?: (page: Page) => Promise<void> }
+/**
+ * `before`: runs before the page is opened (what the browser pretends to be, answers the test gives to the API).
+ * `spa`: reached by in-app navigation from «Avui», so the view's own requests are made by the browser (and `before`
+ * can answer them) instead of by the server while it renders.
+ */
+interface View { name: string, role: Role, path: string, tab?: string, open?: string, then?: string, mock?: Record<string, unknown>, mockFetch?: { url: string, json: unknown }, before?: (page: Page) => Promise<void>, spa?: boolean, act?: (page: Page) => Promise<void> }
 
 // OAuth consent with a valid request: the page's data call is answered by the test (no client document is fetched),
 // so the view is reached by client-side navigation from another page.
@@ -238,7 +243,71 @@ const VIEWS: View[] = [
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
     await templatePreview(page)
   } },
+  // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the
+  // portal; a chosen app icon before it is saved and one that is refused; the «Sense connexió» strip (team and
+  // portal) and the new-version notice; the page served without network; and push on this device in the states the
+  // e2e installation (no push keys) cannot reach by itself, with the API answered here. «On» needs a real device
+  // registration: it is audited in push.spec.ts. Settings → Avisos without push is `settings-notifications`, above.
+  { name: 'install-dialog', role: 'admin', path: '/today', act: openInstall },
+  { name: 'install-dialog-iphone', role: 'admin', path: '/today', before: pretendIphone, act: openInstall },
+  { name: 'install-dialog-portal', role: 'client', path: '/portal/notifications', open: 'Instal·la l\'app' },
+  { name: 'app-icon-preview', role: 'admin', path: '/settings?tab=general', act: async (page) => {
+    await page.getByRole('region', { name: 'Icona de l\'app' }).getByLabel('Imatge quadrada').setInputFiles('public/icons/maskable-512.png')
+    await page.getByText('Vista prèvia: encara no s\'ha desat.').waitFor()
+  } },
+  { name: 'app-icon-refused', role: 'admin', path: '/settings?tab=general', act: async (page) => {
+    const card = page.getByRole('region', { name: 'Icona de l\'app' })
+    await card.getByLabel('Imatge quadrada').setInputFiles('public/icons/icon-192.png')
+    await card.getByRole('alert').waitFor()
+  } },
+  { name: 'connection-offline', role: 'admin', path: '/today', act: goOffline },
+  { name: 'connection-offline-portal', role: 'client', path: '/portal', act: goOffline },
+  { name: 'new-version', role: 'admin', path: '/today', act: async (page) => {
+    // What Nuxt does when the build id it polls has changed.
+    await page.evaluate(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $nuxt: { callHook: (n: string, m: unknown) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$nuxt.callHook('app:manifest:update', { id: 'next', timestamp: Date.now() }))
+    await page.locator('[data-new-version]').getByRole('button', { name: 'Recarrega' }).waitFor()
+  } },
+  { name: 'offline-page', role: null, path: '/offline' },
+  { name: 'push-devices', role: 'admin', path: '/settings?tab=notifications', spa: true, before: page => pushAnswers(page, 'default'), act: async (page) => {
+    await page.locator('[data-push-state="off"]').waitFor()
+    await page.getByRole('button', { name: 'Envia una prova a Safari · iPhone' }).click()
+    await page.locator('[data-push]').getByText(/^El servei de notificacions ha acceptat la prova/).waitFor()
+  } },
+  { name: 'push-blocked', role: 'member', path: '/settings?tab=notifications', spa: true, before: page => pushAnswers(page, 'denied'), act: async (page) => { await page.locator('[data-push-state="denied"]').waitFor() } },
+  { name: 'push-iphone-tab', role: 'member', path: '/settings?tab=notifications', spa: true, before: async (page) => {
+    await pushAnswers(page, 'default')
+    await pretendIphone(page)
+    await page.addInitScript(() => { delete (window as unknown as { PushManager?: unknown }).PushManager })
+  }, act: async (page) => { await page.locator('[data-push-state="ios_install"]').waitFor() } },
 ]
+
+/** «Instal·la l'app» lives at the foot of the menu; on a phone the menu is behind «Més». */
+async function openInstall(page: Page) {
+  if ((page.viewportSize()?.width ?? 1280) < 1024) await page.getByRole('button', { name: /^Més/ }).click()
+  await page.getByRole('button', { name: 'Instal·la l\'app', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Instal·la l\'app' }).waitFor()
+}
+async function pretendIphone(page: Page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }))
+}
+/** The network goes with the app open: the strip says so (axe runs in the page and needs no network). */
+async function goOffline(page: Page) {
+  await page.context().setOffline(true)
+  await page.locator('[data-connection]').getByText('Sense connexió').waitFor()
+}
+/**
+ * An installation that sends push, with two devices of mine, answered by the test (the e2e server has no push keys);
+ * `permission` is what the browser says about notifications for this address (the headless shell always says denied).
+ */
+async function pushAnswers(page: Page, permission: 'default' | 'denied') {
+  await page.addInitScript((p) => Object.defineProperty(Notification, 'permission', { get: () => p }), permission)
+  await page.route('**/api/v1/push/config', r => r.fulfill({ json: { enabled: true, publicKey: 'BA1Hxzyi1RUM1b5wjxsn7nGxAszw2u61m164i3MrAIxHF6YK5h4SDYic-dRuU_RCPCfA5aq9ojSwk5Y2EmClBPs' } }))
+  await page.route('**/api/v1/me/push-subscriptions', r => r.fulfill({ json: [
+    { id: '7d0c3a52-6c0e-4e0e-9a43-1f2d3c4b5a60', label: 'Safari · iPhone', createdAt: '2026-11-28T09:00:00.000Z', lastSuccessAt: '2026-12-01T17:20:00.000Z', current: false },
+    { id: '7d0c3a52-6c0e-4e0e-9a43-1f2d3c4b5a61', label: null, createdAt: '2026-12-01T10:00:00.000Z', lastSuccessAt: null, current: false },
+  ] }))
+  await page.route('**/api/v1/me/push-subscriptions/*/test', r => r.fulfill({ json: { status: 'sent', code: null } }))
+}
 
 /** Day 0 and a person for «Disseny», then the server's preview. */
 async function templatePreview(page: Page) {
@@ -287,7 +356,14 @@ for (const v of VIEWS) {
   test.describe(() => {
     if (v.role) test.use({ storageState: `e2e/.state/${v.role}.json` })
     test(v.name, async ({ page }) => {
-      if (v.mockFetch) {
+      if (v.before) await v.before(page)
+      if (v.spa) {
+        await page.goto('/today')
+        await page.waitForLoadState('networkidle')
+        await page.evaluate(p => (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $router: { push: (x: string) => Promise<void> } } } } }).__vue_app__.config.globalProperties.$router.push(p), v.path)
+        await page.locator('h1').first().waitFor()
+      }
+      else if (v.mockFetch) {
         // A state the fixture cannot hold at the same time (e.g. "reconnect"): answered by the test, reached client-side.
         await page.route(v.mockFetch.url, r => r.fulfill({ json: v.mockFetch!.json }))
         await page.goto('/today')

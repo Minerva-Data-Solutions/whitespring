@@ -18,6 +18,25 @@ const hiddenWhenInstalled = (target: Locator) => target.evaluate((el) => {
   return walk([...document.styleSheets].flatMap(s => [...s.cssRules])).some(r => r instanceof CSSMediaRule && /display-mode:\s*standalone/.test(r.conditionText)
     && [...r.cssRules].some(x => x instanceof CSSStyleRule && el.matches(x.selectorText) && x.style.display === 'none'))
 })
+/** Tab until the focused element matches (keyboard only: no pointer, no script focus). */
+async function tabTo(page: Page, match: (el: { tag: string, type: string | null, text: string }) => boolean, max = 150) {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab')
+    const el = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null
+      return { tag: a?.tagName ?? '', type: a?.getAttribute('type') ?? null, text: (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim() }
+    })
+    if (match(el)) return
+  }
+  throw new Error('focus target not reached with Tab')
+}
+async function expectVisibleFocus(page: Page) {
+  const shown = await page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement as HTMLElement)
+    return (s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+  })
+  expect(shown, 'focused element has a visible focus indicator').toBe(true)
+}
 const entry = (page: Page) => page.getByRole('button', { name: 'Instal·la l\'app', exact: true })
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Instal·la l\'app' })
 /** The entry lives at the foot of the menu; on a phone the menu is behind «Més». */
@@ -169,6 +188,65 @@ test('the administration gives the app its own icon and short name, and can go b
   await short.press('Enter')
   await expect.poll(async () => { const m = await manifest(); return m.short_name === m.name }).toBe(true)
   await anonymous.dispose()
+})
+
+// OR-8 (A19): the same paths without a pointer, with a visible focus.
+test.describe('keyboard only', () => {
+  test('«Instal·la l\'app» is reached with Tab, opened with Enter and closed with Escape', async ({ page }) => {
+    await page.goto('/today')
+    await ready(page)
+    if (phone(page)) {
+      await tabTo(page, el => /^Més/.test(el.text))
+      await page.keyboard.press('Enter')
+    }
+    await tabTo(page, el => el.text === 'Instal·la l\'app')
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+    await expect(dialog(page)).toBeVisible()
+    await expect(dialog(page).getByText('Aquest navegador no ens deixa instal·lar-la des d\'aquí.', { exact: false })).toBeVisible()
+    // Focus is inside the dialog, and Tab stays in it.
+    const inside = () => page.evaluate(() => !!document.activeElement?.closest('dialog[open]'))
+    expect(await inside()).toBe(true)
+    await page.keyboard.press('Tab')
+    expect(await inside()).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toBeHidden()
+    // Focus is given back, not dropped: to the entry (on a phone the menu may close with the same key, to «Més»).
+    if (phone(page)) expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true)
+    else await expect(entry(page)).toBeFocused()
+  })
+
+  test('the app icon is chosen, saved and taken away again without a pointer', async ({ page }) => {
+    const card = page.getByRole('region', { name: 'Icona de l\'app' })
+    await page.goto('/settings?tab=general')
+    await ready(page)
+    await page.evaluate(() => fetch('/api/v1/settings/app-icon', { method: 'DELETE' }))
+    await page.reload()
+    await ready(page)
+
+    await tabTo(page, el => el.tag === 'INPUT' && el.type === 'file')
+    await expect(card.getByLabel('Imatge quadrada')).toBeFocused()
+    await expectVisibleFocus(page)
+    // Choosing the file goes through the system's dialog, which Playwright replaces; reaching the field and
+    // everything after it is the keyboard.
+    await card.getByLabel('Imatge quadrada').setInputFiles('public/icons/maskable-512.png')
+    await expect(card.getByText('Vista prèvia: encara no s\'ha desat.')).toBeVisible()
+    await tabTo(page, el => el.text === 'Desa la icona', 10)
+    await expectVisibleFocus(page)
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Icona desada')).toBeVisible()
+    await expect(card.getByText('Ara es fa servir la icona que vau pujar.')).toBeVisible()
+
+    await tabTo(page, el => el.text === 'Treu la icona')
+    await page.keyboard.press('Enter')
+    const ask = page.getByRole('dialog').filter({ hasText: 'Treu la icona' })
+    await expect(ask).toBeVisible()
+    await tabTo(page, el => el.text === 'Treu la icona', 10)
+    expect(await page.evaluate(() => !!document.activeElement?.closest('dialog[open]'))).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Icona treta')).toBeVisible()
+    await expect(card.getByText('Ara es fa servir la marca de Whitespring.')).toBeVisible()
+  })
 })
 
 test.describe('portal', () => {
