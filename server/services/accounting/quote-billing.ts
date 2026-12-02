@@ -34,10 +34,13 @@ export const BillingPlanInput = z.object({
   version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
   milestones: z.array(MilestoneInput).max(50).meta({ description: 'The whole plan, in order; an empty list removes it' }),
 })
+const PreviewIds = z.array(id.nullable()).max(50).optional()
+  .meta({ description: 'The milestone each share belongs to (null for a new one), in plan order: then `issues` says what saving it would refuse about milestones' })
 export const BillingPlanPreviewInput = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('percent'), shares: z.array(Percent.nullable()).max(50).meta({ description: 'Each milestone\'s percentage, in plan order; null for one not filled in yet' }) }),
-  z.object({ kind: z.literal('amount'), shares: z.array(money.nullable()).max(50).meta({ description: 'Each milestone\'s net amount, in plan order; null for one not filled in yet' }) }),
-]).meta({ description: 'A plan being edited: how its milestones are split (all percentages or all amounts)' })
+  z.object({ kind: z.literal('percent'), shares: z.array(Percent.nullable()).max(50).meta({ description: 'Each milestone\'s percentage, in plan order; null for one not filled in yet' }), ids: PreviewIds }),
+  z.object({ kind: z.literal('amount'), shares: z.array(money.nullable()).max(50).meta({ description: 'Each milestone\'s net amount, in plan order; null for one not filled in yet' }), ids: PreviewIds }),
+]).refine(b => !b.ids || b.ids.length === b.shares.length, { message: 'one id per share', path: ['ids'] })
+  .meta({ description: 'A plan being edited: how its milestones are split (all percentages or all amounts)' })
 export const QuoteInvoiceInput = z.object({
   milestoneId: id.optional().meta({ description: 'Invoice this milestone of the billing plan' }),
   remaining: z.boolean().optional().meta({ description: 'Invoice what is left of the quote, one line per tax group' }),
@@ -116,10 +119,36 @@ export async function previewBillingPlan(actor: Actor, quoteId: string, input: z
   const nets = input.shares.map((v, i) => (v === null ? null : full ? full[i]! : percent ? divRound(net * scaled(v, 3), 100_000n) : toCents(v)))
   const assignedNet = nets.reduce<bigint>((a, n) => a + (n ?? 0n), 0n)
   return {
-    quoteId: q.id, kind: input.kind, currency: q.currency, netTotal: fromCents(net),
+    quoteId: q.id, version: q.version, kind: input.kind, currency: q.currency, netTotal: fromCents(net),
     assigned: show(assigned), remaining: show(target - assigned), assignedNet: fromCents(assignedNet), remainingNet: fromCents(net - assignedNet),
-    matches, nets: nets.map(n => (n === null ? null : fromCents(n))),
+    matches, nets: nets.map(n => (n === null ? null : fromCents(n))), issues: input.ids ? await planIssues(getDb(), quoteId, input.kind, input.shares, input.ids) : [],
   }
+}
+
+/**
+ * What `setBillingPlan` would refuse about the milestones of a plan being edited (the same codes): an id that is not
+ * one of the quote's milestones, or appears twice (`invalid_milestone`, at its position), and a milestone with an invoice
+ * that the plan leaves out or whose share it changes (`milestone_invoiced`; `index` null when it is left out).
+ */
+async function planIssues(db: DbOrTx, quoteId: string, kind: 'percent' | 'amount', shares: (string | null)[], ids: (string | null)[]) {
+  const saved = await milestonesOf(db, quoteId)
+  const byId = new Map(saved.map(m => [m.id, m]))
+  const issues: { code: 'invalid_milestone' | 'milestone_invoiced', milestoneId: string, index: number | null }[] = []
+  const seen = new Set<string>()
+  ids.forEach((mid, index) => {
+    if (!mid) return
+    if (!byId.has(mid) || seen.has(mid)) issues.push({ code: 'invalid_milestone', milestoneId: mid, index })
+    seen.add(mid)
+  })
+  const invoiced = new Set((await liveInvoices(db, quoteId)).map(i => i.milestoneId).filter((x): x is string => !!x))
+  for (const m of saved) {
+    if (!invoiced.has(m.id)) continue
+    const index = ids.indexOf(m.id)
+    const share = index < 0 ? null : shares[index] ?? null
+    const kept = share !== null && sameShare(m, { label: m.label, ...(kind === 'percent' ? { percent: share } : { amount: share }) })
+    if (!kept) issues.push({ code: 'milestone_invoiced', milestoneId: m.id, index: index < 0 ? null : index })
+  }
+  return issues
 }
 
 const sameShare = (s: Milestone, m: z.output<typeof MilestoneInput>) =>

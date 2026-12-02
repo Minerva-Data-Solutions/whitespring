@@ -202,7 +202,7 @@ beforeAll(async () => {
   const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }
   const qPlan = r('setQuoteBillingPlan', await setBillingPlan(admin, quote.id, routes.setQuoteBillingPlan.body.parse({ version: quote.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60', expectedOn: '2026-08-01' }] }))) as { version: number }
-  r('previewQuoteBillingPlan', await previewBillingPlan(admin, quote.id, routes.previewQuoteBillingPlan.body.parse({ kind: 'percent', shares: ['40', null] })))
+  r('previewQuoteBillingPlan', await previewBillingPlan(admin, quote.id, routes.previewQuoteBillingPlan.body.parse({ kind: 'percent', shares: ['40', null], ids: [null, null] })))
   r('getQuoteMailDraft', await getQuoteMailDraft(admin, quote.id))
   const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, version: qPlan.version }))
   const qRev = await updateQuote(admin, quote.id, routes.updateQuote.body.parse({ revise: true, version: qSent.version, notes: 'Revisat', issueDate: '2026-06-10', validUntil: '2026-07-10' }))

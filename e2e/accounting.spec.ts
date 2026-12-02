@@ -392,3 +392,242 @@ test('keyboard only: a draft saved by someone else meanwhile — the edits stay,
   expect([saved.lines[0]!.description, saved.notes, saved.secondLocale]).toEqual(['Text meu', 'Nota seva', 'es'])
   await noSideScroll(page)
 })
+
+// UI/UX round 3: conflicts decided with the facts in front, plans that recover from a change made meanwhile, slow saves
+// that cannot be cancelled under the person's feet, and a failed read of the current version that is not mistaken for a
+// change of state.
+async function openDraft(page: Page, kind: 'invoices' | 'quotes', id: string) {
+  await page.goto(`/accounting/${kind}/${id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+}
+
+test('keyboard only: a conflict on the lines with the same total — «Compara les línies» shows what differs; «Revisa el conflicte» is the one action', async ({ page }) => {
+  const run = test.info().project.name
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: [{ description: `Disseny ${run}`, quantity: '1', unitPrice: '100' }] } })
+  expect(made.status()).toBe(200)
+  const draft = await made.json() as { id: string, version: number, lines: { id: string, taxRateId: string | null, taxExemptionId: string | null }[] }
+  await openDraft(page, 'invoices', draft.id)
+
+  // The person rewrites the concept; an agent rewrites it too, same quantity, price and tax: the same total.
+  const concept = page.getByRole('group', { name: 'Línia 1', exact: true }).getByRole('textbox', { name: 'Concepte' })
+  await concept.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Disseny web')
+  const l = draft.lines[0]!
+  const other = await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [{ id: l.id, description: 'Disseny de marca', quantity: '1', unitPrice: '100', taxRateId: l.taxRateId, taxExemptionId: l.taxExemptionId }] } })
+  expect(other.status()).toBe(200)
+  await tabTo(page, async () => (await focusText(page)) === 'Desa')
+  await page.keyboard.press('Enter')
+
+  const panel = page.getByRole('region', { name: /^El document ha canviat mentre l'editaves/ })
+  await expect(panel.getByRole('heading', { level: 2 })).toBeFocused()
+  const linesGroup = panel.getByRole('radiogroup', { name: 'Línies' })
+  await expect(linesGroup.getByRole('radio', { name: /^Conserva totes les meves línies/ })).toBeChecked()
+  await expect(linesGroup.getByRole('radio', { name: /^Utilitza totes les línies actuals/ })).toBeVisible()
+  // Both options read «1 línia · total …» with the same figure (once the server has added up the edit): the
+  // comparison is what tells them apart.
+  await expect(linesGroup.locator('label').nth(0)).toContainText('total')
+  const mineText = await linesGroup.locator('label').nth(0).innerText()
+  const theirsText = await linesGroup.locator('label').nth(1).innerText()
+  expect(mineText.split('\n').at(-1)).toBe(theirsText.split('\n').at(-1))
+
+  // While the conflict is open, the bar and the header offer only «Revisa el conflicte», and the bar says why.
+  await expect(page.locator('#doc-save')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: "Desa i revisa l'emissió" })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Emet', exact: true })).toHaveCount(0)
+  await expect(page.locator('#doc-save-state')).toHaveText('Abans de desar, tria què es queda dels canvis que coincideixen.')
+  await expect(page.locator('#doc-save-state')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Revisa el conflicte' })).toHaveCount(2)
+  for (const button of [page.locator('#doc-review-conflict'), page.locator('main').getByRole('button', { name: 'Revisa el conflicte' }).first()]) {
+    await button.focus()
+    await focusShown(page)
+    await page.keyboard.press('Enter')
+    await expect(panel.getByRole('heading', { level: 2 })).toBeFocused()
+  }
+
+  // «Compara les línies»: the concept differs, in words and marked, and the rest is the same.
+  await tabTo(page, async () => (await focusText(page)).startsWith('Compara les línies'), { max: 8 })
+  await focusShown(page)
+  await expect(page.locator(':focus')).toContainText('1 diferència')
+  await page.keyboard.press('Enter')
+  const compare = panel.locator('details', { hasText: 'Compara les línies' })
+  await expect(compare).toHaveAttribute('open', '')
+  await expect(compare).toContainText('Diferent: concepte')
+  await expect(compare.locator('mark.diff-mark', { hasText: 'Disseny web' })).toBeVisible()
+  await expect(compare.locator('mark.diff-mark', { hasText: 'Disseny de marca' })).toBeVisible()
+  await expect(compare.locator('mark.diff-mark')).toHaveCount(2)
+
+  // The current lines, with the arrows; then «Desa amb aquesta tria»: saved, and «Desa» and «Emet» are back.
+  await linesGroup.getByRole('radio', { name: /^Conserva totes les meves línies/ }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(linesGroup.getByRole('radio', { name: /^Utilitza totes les línies actuals/ })).toBeChecked()
+  await tabTo(page, async () => (await focusText(page)) === 'Desa amb aquesta tria', { max: 12 })
+  await page.keyboard.press('Enter')
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('Tot desat.')).toBeVisible()
+  await expect(page.locator('#doc-save')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Emet', exact: true })).toBeVisible()
+  await expect(concept).toHaveValue('Disseny de marca')
+  const saved = await (await page.request.get(`/api/v1/invoices/${draft.id}`)).json() as { lines: { description: string }[] }
+  expect(saved.lines.map(x => x.description)).toEqual(['Disseny de marca'])
+  await noSideScroll(page)
+})
+
+test('keyboard only: the current version cannot be read after a conflict — said as such, the edits stay, «Torna-ho a provar» recovers', async ({ page }) => {
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
+  const draft = await made.json() as { id: string, version: number }
+  await openDraft(page, 'invoices', draft.id)
+  await page.locator('summary', { hasText: 'Altres dades' }).focus()
+  await page.keyboard.press('Enter')
+  const notes = page.getByRole('textbox', { name: /^Notes del document/ })
+  await notes.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Nota meva')
+  expect((await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva' } })).status()).toBe(200)
+
+  // The read of the current version fails (the network): not «someone issued it», but «could not be read».
+  const url = `**/api/v1/invoices/${draft.id}`
+  await page.route(url, route => (route.request().method() === 'GET' ? route.abort('failed') : route.continue()))
+  await tabTo(page, async () => (await focusText(page)) === 'Desa')
+  await page.keyboard.press('Enter')
+  const failed = page.getByRole('alert').filter({ hasText: "No s'ha pogut recuperar la versió actual" })
+  await expect(failed).toBeVisible()
+  await expect(page.getByText(/ja no és un esborrany|s'ha esborrat/)).toHaveCount(0)
+  await expect(notes).toHaveValue('Nota meva')
+  await expect(page.locator('#doc-save-state')).toHaveText('Hi ha canvis sense desar.')
+
+  // Back online: «Torna-ho a provar» reads it and opens the conflict, with the person's notes still there.
+  await page.unroute(url)
+  await failed.getByRole('button', { name: 'Torna-ho a provar' }).focus()
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const panel = page.getByRole('region', { name: /^El document ha canviat mentre l'editaves/ })
+  await expect(panel.getByRole('heading', { level: 2 })).toBeFocused()
+  await expect(failed).toHaveCount(0)
+  await expect(panel.getByRole('radiogroup', { name: 'Notes del document' })).toBeVisible()
+  await expect(notes).toHaveValue('Nota meva')
+})
+
+test('keyboard only: a billing plan changed by an agent meanwhile — the plan is kept, the changes are shown, and it is checked again before saving', async ({ page }) => {
+  const run = test.info().project.name
+  const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: `Obra ${run}`, quantity: '1', unitPrice: '1000.00' }] } })
+  let quote = await res.json() as { id: string, version: number, billingPlan: { milestones: { id: string }[] } }
+  quote = await (await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ label: 'Inici', percent: '50' }, { label: 'Final', percent: '50' }] } })).json()
+  quote = await (await page.request.post(`/api/v1/quotes/${quote.id}/send`, { headers: { 'Idempotency-Key': crypto.randomUUID() }, data: { version: quote.version, sentManually: true } })).json()
+  quote = await (await page.request.post(`/api/v1/quotes/${quote.id}/accept`, { headers: { 'Idempotency-Key': crypto.randomUUID() }, data: { version: quote.version } })).json()
+  const [first, second] = quote.billingPlan.milestones
+  expect(second).toBeTruthy()
+  await openDraft(page, 'quotes', quote.id)
+
+  // The person moves the split to 30 / 70…
+  const plan = page.getByRole('region', { name: 'Facturació' })
+  await tabTo(page, async () => (await focusText(page)) === 'Edita el pla')
+  await page.keyboard.press('Enter')
+  await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('30')
+  await tabTo(page, async () => (await focusLabel(page)) === 'Fita 2', { max: 10 })
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('70')
+  await expect(plan.locator('#plan-summary')).toContainText('Quadra amb la base')
+  // …while an agent (over the API) renames the last milestone and invoices the first one, at 50 %.
+  const now = await (await page.request.get(`/api/v1/quotes/${quote.id}`)).json() as { version: number }
+  expect((await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: now.version, milestones: [{ id: first!.id, label: 'Inici', percent: '50' }, { id: second!.id, label: 'Tancament', percent: '50' }] } })).status()).toBe(200)
+  expect((await page.request.post(`/api/v1/quotes/${quote.id}/invoices`, { headers: { 'Idempotency-Key': crypto.randomUUID() }, data: { milestoneId: first!.id } })).status()).toBe(200)
+
+  // «Desa» gets 409: the plan stays, the panel says what changed and the invoiced milestone keeps its 50 %.
+  await tabTo(page, async () => (await focusText(page)) === 'Desa', { max: 20 })
+  await page.keyboard.press('Enter')
+  const panel = plan.getByRole('region', { name: 'El pressupost ha canviat. El teu pla es conserva.' })
+  await expect(panel.getByRole('heading', { level: 3 })).toBeFocused()
+  await expect(panel).toContainText('El pla desat ha canviat.')
+  await expect(panel).toContainText(/La fita «Inici» s'ha facturat mentrestant .*: es manté amb la seva part \(50 %\)/)
+  await expect(plan.getByRole('textbox', { name: '%' }).first()).toHaveValue('50')
+  await expect(plan.getByRole('textbox', { name: '%' }).nth(1)).toHaveValue('70')
+  await expect(plan.locator('#plan-state')).toHaveText('Conflicte per revisar')
+  await expect(plan.getByRole('button', { name: 'Desa', exact: true })).toHaveCount(0)
+  await expect(plan.getByRole('button', { name: 'Revisa el conflicte' })).toBeVisible()
+  // The server checks it again against the new version: 120 %, and nothing is saved.
+  await expect(plan.locator('#plan-summary')).toContainText('Sobra 20')
+
+  // «Revisa els canvis»: the plan when it started, the one saved now and the person's.
+  await tabTo(page, async () => (await focusText(page)) === 'Revisa els canvis', { max: 4 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const review = panel.locator('details', { hasText: 'Revisa els canvis' })
+  await expect(review).toHaveAttribute('open', '')
+  for (const col of ['Quan vas començar', 'Desat ara', 'El teu pla (sense desar)']) await expect(review).toContainText(col)
+  await expect(review).toContainText(/Inici · 50 % · factura en esborrany/)
+  await expect(review).toContainText(/Tancament · 50 % · canviada/)
+  await expect(review).toContainText(/Final · 70 % · canviada/)
+
+  // «Desa el meu pla» checks first: it does not add up, so it says so and does not save.
+  await tabTo(page, async () => (await focusText(page)) === 'Desa el meu pla', { max: 4 })
+  await page.keyboard.press('Enter')
+  await expect(plan.locator('#plan-error')).toContainText('no quadra amb la versió actual')
+  await expect(panel).toBeVisible()
+  // Fixed to 50: then it saves on the new version.
+  await plan.getByRole('textbox', { name: '%' }).nth(1).focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('50')
+  await expect(plan.locator('#plan-summary')).toContainText('Quadra amb la base')
+  await panel.getByRole('button', { name: 'Desa el meu pla' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(plan.getByRole('button', { name: 'Edita el pla' })).toBeFocused()
+  const saved = await (await page.request.get(`/api/v1/quotes/${quote.id}`)).json() as { billingPlan: { matches: boolean, milestones: { percent: string, invoice: unknown }[] } }
+  expect(saved.billingPlan.milestones.map(m => [m.percent, !!m.invoice])).toEqual([['50.000', true], ['50.000', false]])
+  await noSideScroll(page)
+})
+
+test('keyboard only: a slow plan save — «Cancel·la» and «Treu el pla» wait for it, so its answer never closes a newer edit', async ({ page }) => {
+  const run = test.info().project.name
+  const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: `Lent ${run}`, quantity: '1', unitPrice: '800.00' }] } })
+  let quote = await res.json() as { id: string, version: number }
+  quote = await (await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ label: 'Inici', percent: '50' }, { label: 'Final', percent: '50' }] } })).json()
+  await openDraft(page, 'quotes', quote.id)
+
+  const plan = page.getByRole('region', { name: 'Facturació' })
+  await tabTo(page, async () => (await focusText(page)) === 'Edita el pla')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Arrencada')
+  await expect(plan.locator('#plan-summary')).toContainText('Quadra amb la base')
+
+  // The save is held on its way until the test lets it go.
+  let release!: () => void
+  const held = new Promise<void>((r) => { release = r })
+  await page.route(`**/api/v1/quotes/${quote.id}/billing-plan`, async (route) => {
+    if (route.request().method() === 'PUT') await held
+    await route.continue()
+  })
+  await tabTo(page, async () => (await focusText(page)) === 'Desa', { max: 20 })
+  await page.keyboard.press('Enter')
+  await expect(plan.locator('#plan-state')).toHaveText('Desant…')
+
+  // «Treu el pla» and «Cancel·la» are held: no question, the form stays, the focus too.
+  for (const name of ['Treu el pla', 'Cancel·la']) {
+    await tabTo(page, async () => (await focusText(page)) === name, { max: 6 })
+    await expect(page.locator(':focus')).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator(':focus')).toHaveText(name)
+    await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toHaveValue('Arrencada')
+  }
+  await expect(plan.getByRole('button', { name: 'Edita el pla' })).toHaveCount(0)
+
+  // The answer: saved, the form closes once, the focus back on «Edita el pla».
+  release()
+  await expect(plan.getByRole('button', { name: 'Edita el pla' })).toBeFocused()
+  await expect(plan.getByRole('listitem').first()).toContainText('Arrencada · 50 %')
+  await page.unroute(`**/api/v1/quotes/${quote.id}/billing-plan`)
+  // Opened again straight away, the new edit stays open.
+  await page.keyboard.press('Enter')
+  await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' bis')
+  await expect(plan.locator('#plan-state')).toHaveText('Canvis pendents')
+  await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toHaveValue('Arrencada bis')
+})

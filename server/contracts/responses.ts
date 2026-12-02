@@ -181,12 +181,15 @@ export const QuoteMilestone = z.object({
   invoice: n(z.object({ id, number: n(z.string()), status: InvoiceStatus })).meta({ description: 'Its invoice, unless cancelled' }),
 }).meta({ id: 'QuoteMilestone' })
 export const BillingPlanPreview = z.object({
-  quoteId: id, kind: z.enum(['percent', 'amount']), currency: z.string(), netTotal: money.meta({ description: 'The quote\'s saved net (sum of the bases)' }),
+  quoteId: id, version: z.number().int().meta({ description: 'The quote\'s version the plan was checked against (send it when saving)' }), kind: z.enum(['percent', 'amount']), currency: z.string(), netTotal: money.meta({ description: 'The quote\'s saved net (sum of the bases)' }),
   assigned: z.string().meta({ description: 'Sum of the milestones filled in: percentage with 3 decimals, or amount with 2' }),
   remaining: z.string().meta({ description: 'What is missing to reach 100 % or the net, in the same unit; negative when the plan goes over' }),
   assignedNet: money.meta({ description: 'The net the filled-in milestones invoice' }), remainingNet: z.string().meta({ description: 'Net not yet assigned (decimal string); negative when over' }),
   matches: z.boolean().meta({ description: 'Every milestone is filled in and they add up to 100 % or the net' }),
   nets: z.array(n(money)).meta({ description: 'The net each milestone would invoice, in plan order (the last one takes the rounding once it adds up); null for one not filled in' }),
+  issues: z.array(z.object({
+    code: z.enum(['invalid_milestone', 'milestone_invoiced']), milestoneId: id, index: n(z.number().int()).meta({ description: 'Its position in the plan sent; null when the plan leaves it out' }),
+  })).meta({ description: 'Only when `ids` is sent: what saving this plan would refuse about its milestones (an unknown or repeated id; an invoiced milestone left out or with another share)' }),
 }).meta({ id: 'BillingPlanPreview', description: 'A plan being edited, checked: nothing is saved' })
 export const Quote = z.object({
   id, status: QuoteStatus, expired: quoteExpired,

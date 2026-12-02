@@ -10,8 +10,21 @@
 // guard. While a save is on its way nothing in the list can change (fields are held by v-submit; add, move and remove
 // do nothing), so its answer never drops a later edit. The check answers only for the plan it was asked about: any
 // change invalidates the answer on its way, «Recalculant…» shows until the new one is in, and a failure says so with
-// «Torna-ho a provar» (never the previous summary as if it were current).
-import { PERCENT_PATTERN, plainDecimal, type QuoteDocument } from '~/utils/documents'
+// «Torna-ho a provar» (never the previous summary as if it were current). The check sends the milestone ids too, so it
+// also says what saving would refuse about them (an invoiced milestone left out or changed, one no longer in the quote).
+//
+// Each opening of the form is a session: «Cancel·la», «Treu el pla» and opening it again do nothing while a save is on
+// its way («Desant…»; `aria-disabled`, the focus stays), and an answer only closes the session it was sent from.
+//
+// A save refused because the quote changed meanwhile (`409 stale`, or a milestone invoiced or gone meanwhile; by a person
+// or an agent) keeps the rows: the
+// current quote is read (if that fails, «No s'ha pogut recuperar…» with «Torna-ho a provar»), the page shows it, and a
+// panel says «El pressupost ha canviat. El teu pla es conserva.» with what changed in words (the base, the saved plan,
+// milestones invoiced meanwhile — kept locked with their share — or no longer there) and «Revisa els canvis»: the plan
+// when the edit started, the one saved now and the person's, side by side. «Desa el meu pla» checks it again with the
+// server against the new version (amounts and invoiced milestones) and only then saves with that version; «Agafa el
+// pla actual» drops the edit; «Continua editant» keeps it on the new version.
+import { PERCENT_PATTERN, plainDecimal, type QuoteDocument, type QuoteMilestone } from '~/utils/documents'
 
 // `blocked`: the draft's lines have unsaved edits. The plan is checked against the saved net, so it waits until they are
 // saved (the editor keeps them either way when the plan answers with the whole quote).
@@ -36,29 +49,45 @@ const editing = ref(false)
 const mode = ref<'percent' | 'amount'>('percent')
 const rows = ref<Row[]>([])
 const saving = ref(false)
+/** The form's current opening: an answer sent from an earlier one never closes it. */
+let session = 0
+/** The saved quote the edit started from (or was last rebased on): a conflict's comparison starts here. */
+interface Start { kind: 'percent' | 'amount' | null, milestones: QuoteMilestone[], netTotal: string, status: QuoteDocument['status'] }
+let start: Start | null = null
+const startOf = (d: QuoteDocument): Start => ({ kind: d.billingPlan.kind, milestones: d.billingPlan.milestones, netTotal: d.netTotal, status: d.status })
+const shareText = (m: QuoteMilestone) => plainDecimal(m.percent ?? m.amount ?? '')
+const rowsOf = (ms: QuoteMilestone[]): Row[] => ms.map(m => ({ key: m.id, id: m.id, label: m.label, share: shareText(m), expectedOn: m.expectedOn ?? '', locked: !!m.invoice }))
 function startEdit() {
+  if (saving.value) return
+  session++
   mode.value = plan.value.kind ?? 'percent'
-  rows.value = plan.value.milestones.map(m => ({
-    key: m.id, id: m.id, label: m.label, share: plainDecimal(m.percent ?? m.amount ?? ''), expectedOn: m.expectedOn ?? '', locked: !!m.invoice,
-  }))
+  rows.value = rowsOf(plan.value.milestones)
   if (!rows.value.length) rows.value = [blankRow(), blankRow()]
   snapshot.value = planKey()
+  start = startOf(q.value)
+  conflict.value = null
+  unread.value = false
   editing.value = true
   // The button that opened the form is gone: the focus goes to the first milestone's name.
-  void nextTick(() => formEl.value?.querySelector<HTMLElement>('input:not([type=radio])')?.focus())
+  void nextTick(focusFirst)
 }
 const formEl = ref<HTMLFormElement | null>(null)
 const editButton = ref<HTMLButtonElement | null>(null)
 const addButton = ref<HTMLButtonElement | null>(null)
+const focusFirst = () => formEl.value?.querySelector<HTMLElement>('input:not([type=radio])')?.focus()
 /** Leaving the form (saved, removed or cancelled): the focus goes back to «Edita el pla». */
 function stopEdit() {
+  session++
   editing.value = false
   planError.value = null
+  conflict.value = null
+  unread.value = false
   void nextTick(() => editButton.value?.focus())
 }
 const blankRow = (): Row => ({ key: newKey(), id: null, label: '', share: '', expectedOn: '', locked: false })
 /** The plan as it would be saved, to tell whether it changed since the form opened. */
-const planKey = () => JSON.stringify([mode.value, rows.value.map(r => [r.id, r.label.trim(), r.share.trim(), r.expectedOn])])
+const keyOf = (m: string, rs: Row[]) => JSON.stringify([m, rs.map(r => [r.id, r.label.trim(), r.share.trim(), r.expectedOn])])
+const planKey = () => keyOf(mode.value, rows.value)
 const snapshot = ref('')
 const dirty = computed(() => editing.value && planKey() !== snapshot.value)
 watch(dirty, d => emit('dirty', d), { immediate: true })
@@ -91,7 +120,8 @@ const anyLocked = computed(() => rows.value.some(r => r.locked))
 
 // ---- the server's check while editing: what is assigned and missing, and each milestone's net. Every change of the
 // plan invalidates the answer on its way (`asked`), and an answer is taken only for the plan it was asked about.
-interface PlanPreview { kind: 'percent' | 'amount', netTotal: string, assigned: string, remaining: string, assignedNet: string, remainingNet: string, matches: boolean, nets: (string | null)[] }
+interface PlanIssue { code: 'invalid_milestone' | 'milestone_invoiced', milestoneId: string, index: number | null }
+interface PlanPreview { version: number, kind: 'percent' | 'amount', netTotal: string, assigned: string, remaining: string, assignedNet: string, remainingNet: string, matches: boolean, nets: (string | null)[], issues: PlanIssue[] }
 const preview = ref<PlanPreview | null>(null)
 const previewState = ref<'idle' | 'pending' | 'ready' | 'error'>('idle')
 /** A refused save: stays under the list (and is read with it) until the plan changes. */
@@ -106,7 +136,8 @@ function shareOf(r: Row) {
 }
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
-const previewKey = () => (editing.value && !props.blocked ? `${mode.value}|${rows.value.map(r => r.share).join('|')}` : null)
+// The quote's version is part of it: a quote changed meanwhile (its net, its invoiced milestones) is checked again.
+const previewKey = () => (editing.value && !props.blocked ? `${q.value.version}|${mode.value}|${rows.value.map(r => `${r.id ?? ''}:${r.share}`).join('|')}` : null)
 watch(previewKey, (key, old) => {
   asked++
   clearTimeout(timer)
@@ -116,17 +147,20 @@ watch(previewKey, (key, old) => {
   previewState.value = 'pending'
   timer = setTimeout(() => runPreview(key), 200)
 }, { immediate: true })
+/** Asks the server about the plan as it is now; resolves with its answer only if it is still the plan on screen. */
 async function runPreview(key: string) {
   const n = ++asked
   previewState.value = 'pending'
   try {
-    const p = await $fetch<PlanPreview>(`/api/v1/quotes/${q.value.id}/billing-plan/preview` as string, { method: 'POST', body: { kind: mode.value, shares: rows.value.map(shareOf) } })
-    if (n !== asked || key !== previewKey()) return
+    const p = await $fetch<PlanPreview>(`/api/v1/quotes/${q.value.id}/billing-plan/preview` as string, { method: 'POST', body: { kind: mode.value, shares: rows.value.map(shareOf), ids: rows.value.map(r => r.id) } })
+    if (n !== asked || key !== previewKey()) return null
     preview.value = p
     previewState.value = 'ready'
+    return p
   }
   catch {
     if (n === asked && key === previewKey()) previewState.value = 'error'
+    return null
   }
 }
 function retryPreview() {
@@ -134,6 +168,16 @@ function retryPreview() {
   if (key !== null) void runPreview(key)
 }
 onBeforeUnmount(() => clearTimeout(timer))
+/** What saving would refuse about the milestones, in words (from the current check). */
+const issues = computed(() => {
+  const p = previewState.value === 'ready' ? preview.value : null
+  if (!p) return []
+  return p.issues.map((x) => {
+    const m = q.value.billingPlan.milestones.find(ms => ms.id === x.milestoneId)
+    if (x.code === 'milestone_invoiced' && m) return t('accounting.plan.issue.invoiced', { label: m.label, share: shareShown(m) })
+    return t('accounting.plan.issue.unknown', { n: (x.index ?? 0) + 1 })
+  })
+})
 const pct = (v: string) => formatPercent(v.replace(/^-/, ''), locale.value)
 const amt = (v: string) => money(v.replace(/^-/, ''), q.value.currency)
 /** «Assignat 90 % (585,00 €) · Falta 10 % (65,00 €)»; once it adds up, «Assignat 100 % · quadra amb la base». Text only. */
@@ -153,8 +197,11 @@ const summary = computed(() => {
 
 async function save() {
   if (props.blocked || saving.value) return
+  // While a conflict is open, saving (Enter in a field) leads to it: it is settled first.
+  if (conflict.value) { focusConflict(); return }
   // Saving no milestones removes the plan: the same question as «Treu el pla».
   if (!rows.value.length && plan.value.milestones.length) return removePlan()
+  const s = session
   saving.value = true
   planError.value = null
   try {
@@ -162,32 +209,189 @@ async function save() {
       ...(r.id ? { id: r.id } : {}), label: r.label.trim(), [mode.value]: toApiAmount(r.share), expectedOn: r.expectedOn || null,
     }))
     const updated = await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}/billing-plan` as string, { method: 'PUT', body: { version: q.value.version, milestones } })
-    stopEdit()
-    toasts.success(t('common.saved'))
+    if (s === session) {
+      stopEdit()
+      toasts.success(t('common.saved'))
+    }
     emit('changed', updated)
   }
   catch (e) {
+    if (s !== session) return
+    if (CHANGED.has(errorCode(e))) void recover()
     // A plan the server refuses is about the whole list: said under it, not only in a passing toast.
-    planError.value = message(e)
+    else planError.value = message(e)
   }
   finally { saving.value = false }
 }
-/** «Cancel·la»: with changes, asks first (they are lost). */
+/** «Cancel·la»: with changes, asks first (they are lost). Not while a save is on its way: its answer decides. */
 async function cancelEdit() {
+  if (saving.value) return
   if (dirty.value && !await confirm({ title: t('accounting.plan.discardTitle'), text: t('accounting.plan.discardText'), confirmLabel: t('accounting.plan.discard'), danger: true })) return
+  if (saving.value) return
   stopEdit()
 }
 async function removePlan() {
+  if (saving.value) return
   if (!await confirm({ title: t('accounting.plan.removeTitle'), text: t('accounting.plan.removeText', { n: plan.value.milestones.length }), confirmLabel: t('accounting.plan.removePlan'), danger: true })) return
+  if (saving.value) return
+  const s = session
   saving.value = true
+  planError.value = null
   try {
-    emit('changed', await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}/billing-plan` as string, { method: 'PUT', body: { version: q.value.version, milestones: [] } }))
-    stopEdit()
-    toasts.success(t('accounting.plan.removed'))
+    const updated = await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}/billing-plan` as string, { method: 'PUT', body: { version: q.value.version, milestones: [] } })
+    if (s === session) {
+      stopEdit()
+      toasts.success(t('accounting.plan.removed'))
+    }
+    emit('changed', updated)
   }
-  catch (e) { planError.value = message(e) }
+  catch (e) {
+    if (s !== session) return
+    if (CHANGED.has(errorCode(e))) void recover()
+    else planError.value = message(e)
+  }
   finally { saving.value = false }
 }
+
+// ---- a conflict (409 stale): the rows stay; the current quote is read and what changed is said
+/** Refusals that mean the quote changed under the edit: the version (`stale`), or its milestones (invoiced or gone meanwhile). */
+const CHANGED = new Set(['stale', 'milestone_invoiced', 'invalid_milestone'])
+interface Conflict { notes: string[], start: Start, current: Start }
+const conflict = shallowRef<Conflict | null>(null)
+const conflictPanel = ref<{ focus: () => void } | null>(null)
+const focusConflict = () => conflictPanel.value?.focus()
+/** The current quote could not be read: said with «Torna-ho a provar»; the rows stay as they are. */
+const unread = ref(false)
+const recovering = ref(false)
+const invoiceName = (i: { number: string | null }) => i.number ?? t('accounting.plan.conflict.draftInvoice')
+const shareShown = (m: { percent: string | null, amount: string | null }) => (m.percent !== null ? `${plainDecimal(m.percent)} %` : money(m.amount, q.value.currency))
+const msKey = (ms: QuoteMilestone[], kind: string | null) => JSON.stringify([kind, ms.map(m => [m.id, m.label, shareText(m), m.expectedOn])])
+async function recover() {
+  const s = session
+  recovering.value = true
+  planError.value = null
+  try {
+    const current = await $fetch<QuoteDocument>(`/api/v1/quotes/${q.value.id}` as string)
+    if (s !== session) return
+    unread.value = false
+    // The page shows the quote as it is now; the plan keeps the rows and saves, if asked, with this version.
+    emit('changed', current)
+    if (current.status === 'rejected') { planError.value = t('accounting.plan.conflict.rejected'); return }
+    openConflict(current)
+  }
+  catch (e) {
+    if (s !== session) return
+    if (errorCode(e) === 'not_found' || (e as { statusCode?: number })?.statusCode === 404) planError.value = t('accounting.plan.conflict.deleted')
+    else unread.value = true
+  }
+  finally { recovering.value = false }
+}
+/** Compares the plan the edit started from, the one saved now and the rows; fits the rows to what cannot change. */
+function openConflict(cur: QuoteDocument) {
+  const was = start ?? startOf(cur)
+  const now = startOf(cur)
+  const notes: string[] = []
+  if (was.status !== now.status) notes.push(t('accounting.plan.conflict.status', { status: t(`accounting.quotes.status.${now.status}`) }))
+  if (was.netTotal !== now.netTotal) notes.push(t('accounting.plan.conflict.net', { before: money(was.netTotal, cur.currency), after: money(now.netTotal, cur.currency) }))
+  if (msKey(was.milestones, was.kind) !== msKey(now.milestones, now.kind)) notes.push(t('accounting.plan.conflict.planChanged'))
+  const ids = new Set(now.milestones.map(m => m.id))
+  // Milestones no longer in the quote: kept, they are saved as new ones.
+  for (const r of rows.value) {
+    if (r.id && !ids.has(r.id)) {
+      notes.push(t('accounting.plan.conflict.gone', { label: r.label.trim() || t('accounting.plan.label', { n: rows.value.indexOf(r) + 1 }) }))
+      r.id = null
+      r.locked = false
+    }
+  }
+  // Milestones invoiced meanwhile keep their place and share (saving would be refused otherwise).
+  const wasLocked = new Set(was.milestones.filter(m => m.invoice).map(m => m.id))
+  const invoiced = now.milestones.filter(m => m.invoice)
+  if (invoiced.length && now.kind && mode.value !== now.kind) {
+    mode.value = now.kind
+    notes.push(t('accounting.plan.conflict.mode', { mode: t(`accounting.plan.modes.${now.kind}`, { currency: cur.currency }) }))
+  }
+  for (const m of invoiced) {
+    const number = invoiceName(m.invoice!)
+    const row = rows.value.find(r => r.id === m.id)
+    if (!row) {
+      rows.value.splice(Math.min(m.position, rows.value.length), 0, { ...rowsOf([m])[0]! })
+      notes.push(t('accounting.plan.conflict.restored', { label: m.label, invoice: number, share: shareShown(m) }))
+      continue
+    }
+    const changed = row.share.trim() !== shareText(m)
+    row.locked = true
+    if (changed) row.share = shareText(m)
+    if (!wasLocked.has(m.id) || changed) notes.push(t('accounting.plan.conflict.invoiced', { label: m.label, invoice: number, share: shareShown(m) }))
+  }
+  if (!notes.length) notes.push(t('accounting.plan.conflict.other'))
+  conflict.value = { notes, start: was, current: now }
+  void nextTick(focusConflict)
+}
+/** The conflict is settled: the current quote is the base from now on (a next conflict compares with it). */
+function rebase() {
+  const c = conflict.value
+  if (c) {
+    start = c.current
+    // «Canvis pendents» is now measured against the plan saved now.
+    if (c.current.kind) snapshot.value = keyOf(c.current.kind, rowsOf(c.current.milestones))
+  }
+  conflict.value = null
+}
+/** «Desa el meu pla»: checked again with the server against the current version first; saved only if it holds. */
+async function saveMine() {
+  if (saving.value || !conflict.value) return
+  const key = previewKey()
+  if (key === null) return
+  clearTimeout(timer)
+  const p = previewState.value === 'ready' && preview.value?.version === q.value.version ? preview.value : await runPreview(key)
+  if (!p) { planError.value = t('accounting.plan.conflict.checkFailed'); return }
+  if ((rows.value.length && !p.matches) || p.issues.length) {
+    planError.value = t('accounting.plan.conflict.notValid')
+    void nextTick(() => document.getElementById('plan-summary')?.focus())
+    return
+  }
+  rebase()
+  await save()
+}
+/** «Agafa el pla actual»: the edit is dropped; the plan is the saved one. */
+function takeCurrent() {
+  rebase()
+  stopEdit()
+}
+/** «Continua editant»: the rows stay, on the current version. */
+function keepEditing() {
+  rebase()
+  void nextTick(focusFirst)
+}
+/** One milestone as the comparison lists it. */
+function msLine(m: { label: string, percent: string | null, amount: string | null, expectedOn: string | null }) {
+  return [m.label.trim() || t('accounting.conflict.empty'), shareShown(m), m.expectedOn ? t('accounting.plan.expectedOnDay', { date: day(m.expectedOn) }) : ''].filter(Boolean).join(' · ')
+}
+/** The three plans of «Revisa els canvis», each milestone with what it is compared with the start. */
+const comparison = computed(() => {
+  const c = conflict.value
+  if (!c) return []
+  const startById = new Map(c.start.milestones.map(m => [m.id, m]))
+  const tag = (id: string | null, line: string) => {
+    const was = id ? startById.get(id) : undefined
+    if (!was) return t('accounting.plan.conflict.tagNew')
+    return msLine(was) === line ? null : t('accounting.plan.conflict.tagChanged')
+  }
+  const removed = (ids: (string | null)[]) => c.start.milestones.filter(m => !ids.includes(m.id)).map(m => m.label)
+  const mine = rows.value.map(r => ({ id: r.id, label: r.label, percent: mode.value === 'percent' ? toApiAmount(r.share) || null : null, amount: mode.value === 'amount' ? toApiAmount(r.share) || null : null, expectedOn: r.expectedOn || null, invoice: null as QuoteMilestone['invoice'] }))
+  const col = (key: 'start' | 'current' | 'mine', ms: { id: string | null, label: string, percent: string | null, amount: string | null, expectedOn: string | null, invoice: QuoteMilestone['invoice'] }[], compare: boolean) => ({
+    key,
+    title: t(`accounting.plan.conflict.columns.${key}`),
+    items: ms.map((m, i) => {
+      const line = msLine(m)
+      // Invoiced is said where it is true now (the saved plan, and the person's rows), not of the plan at the start.
+      const invoiced = !compare ? null : m.invoice ?? (m.id ? c.current.milestones.find(x => x.id === m.id)?.invoice ?? null : null)
+      return { key: `${m.id ?? 'new'}-${i}`, line, tag: compare ? tag(m.id, line) : null, invoice: invoiced ? invoiceName(invoiced) : null }
+    }),
+    removed: compare ? removed(ms.map(m => m.id)) : [],
+  })
+  return [col('start', c.start.milestones, false), col('current', c.current.milestones, true), col('mine', mine, true)]
+})
 
 // ---- invoices from the quote: the server makes the draft, the page opens it
 const invoicing = ref<string | null>(null)
@@ -205,7 +409,7 @@ const liveInvoices = computed(() => q.value.invoices.filter(i => i.status !== 'c
 const invoiceLink = (id: string) => (props.backTo ? docLink(`/accounting/invoices/${id}`, props.backTo) : `/accounting/invoices/${id}`)
 /** Each milestone's net, only from a current check. */
 const netOf = (i: number) => (mode.value === 'percent' && previewState.value === 'ready' ? preview.value?.nets[i] ?? null : null)
-const planState = computed(() => (saving.value ? t('accounting.plan.saving') : dirty.value ? t('accounting.plan.unsaved') : t('accounting.plan.noChanges')))
+const planState = computed(() => (saving.value ? t('accounting.plan.saving') : conflict.value ? t('accounting.plan.conflict.pending') : dirty.value ? t('accounting.plan.unsaved') : t('accounting.plan.noChanges')))
 </script>
 
 <template>
@@ -227,6 +431,42 @@ const planState = computed(() => (saving.value ? t('accounting.plan.saving') : d
       <p class="text-meta muted">{{ t('accounting.plan.netHelp') }}</p>
 
       <form v-if="editing" ref="formEl" class="flex flex-col gap-3 border border-[var(--line)] rounded-box p-3" v-submit="save">
+        <!-- 409 stale: the rows stay; what changed is said, compared, and checked again before saving on the new version. -->
+        <ConflictPanel v-if="conflict" id="plan-conflict" ref="conflictPanel" nested :title="t('accounting.plan.conflict.title')">
+          <template #help>
+            <p>{{ t('accounting.plan.conflict.help') }}</p>
+            <ul class="list-disc pl-5 flex flex-col gap-0.5">
+              <li v-for="(n, i) in conflict.notes" :key="i">{{ n }}</li>
+            </ul>
+          </template>
+          <details class="group rounded-box border-[1.5px] border-[var(--line)]">
+            <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-box px-3 py-2 flex items-center gap-2 text-sm font-semibold min-h-9">
+              <AppIcon name="right" :size="16" class="transition-transform group-open:rotate-90 motion-reduce:transition-none" />{{ t('accounting.plan.conflict.review') }}
+            </summary>
+            <div class="grid lg:grid-cols-3 gap-2 px-3 pb-3">
+              <div v-for="c in comparison" :key="c.key" class="rounded-box bg-base-200 px-3 py-2 min-w-0 text-sm flex flex-col gap-1.5">
+                <h4 class="text-meta font-semibold">{{ c.title }}</h4>
+                <ol v-if="c.items.length" class="flex flex-col gap-1">
+                  <li v-for="m in c.items" :key="m.key" class="break-words">
+                    <span :class="m.tag ? 'diff-mark' : ''">{{ m.line }}</span>
+                    <span v-if="m.tag" class="text-meta font-semibold"> · {{ m.tag }}</span>
+                    <span v-if="m.invoice" class="text-meta muted"> · {{ t('accounting.plan.conflict.tagInvoiced', { invoice: m.invoice }) }}</span>
+                  </li>
+                </ol>
+                <p v-else class="text-meta muted">{{ t('accounting.plan.none') }}</p>
+                <p v-if="c.removed.length" class="text-meta"><span class="font-semibold">{{ t('accounting.plan.conflict.removed') }}</span> {{ c.removed.join(', ') }}</p>
+              </div>
+            </div>
+          </details>
+          <template #actions>
+            <button type="button" class="btn btn-primary btn-sm" :aria-busy="saving || previewState === 'pending' || undefined" @click="saveMine">{{ t('accounting.plan.conflict.saveMine') }}</button>
+            <button type="button" class="btn btn-sm" @click="takeCurrent">{{ t('accounting.plan.conflict.takeCurrent') }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="keepEditing">{{ t('accounting.conflict.keepEditing') }}</button>
+          </template>
+        </ConflictPanel>
+        <div v-if="unread">
+          <LoadError compact :text="recovering ? t('accounting.conflict.recovering') : t('accounting.plan.conflict.unread')" @retry="recovering || recover()" />
+        </div>
         <fieldset class="flex flex-wrap gap-4" :disabled="anyLocked">
           <legend class="label">{{ t('accounting.plan.mode') }}</legend>
           <label class="flex items-center gap-2 text-sm"><input v-model="mode" type="radio" value="percent" class="radio radio-sm">{{ t('accounting.plan.modes.percent') }}</label>
@@ -260,7 +500,7 @@ const planState = computed(() => (saving.value ? t('accounting.plan.saving') : d
           <p v-if="!rows.length" class="text-sm muted">{{ t('accounting.plan.noMilestones') }}</p>
         </fieldset>
         <!-- The server's check of what is typed: assigned and missing, read out as it changes. -->
-        <div id="plan-summary" role="status" aria-live="polite" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm rounded-box bg-base-200 px-3 py-2 min-h-9">
+        <div id="plan-summary" role="status" aria-live="polite" tabindex="-1" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm rounded-box bg-base-200 px-3 py-2 min-h-9 outline-offset-2">
           <span v-if="previewState === 'pending'" class="muted">{{ t('accounting.plan.recalculating') }}</span>
           <template v-else-if="previewState === 'error'">
             <span class="flex-1 min-w-40">{{ t('accounting.plan.previewFailed') }}</span>
@@ -269,16 +509,22 @@ const planState = computed(() => (saving.value ? t('accounting.plan.saving') : d
           <template v-else-if="summary">
             <span class="badge badge-sm status-pill" :class="summary.state === 'ok' ? 'pstatus-active' : summary.state === 'over' ? 'pstatus-on_hold' : 'pstatus-draft'">{{ t(`accounting.plan.state.${summary.state}`) }}</span>
             <span class="num">{{ summary.assigned }}</span><span aria-hidden="true" class="muted">·</span><span class="num font-semibold">{{ summary.rest }}</span>
+            <ul v-if="issues.length" class="basis-full flex flex-col gap-0.5 font-semibold">
+              <li v-for="(x, i) in issues" :key="i" class="flex items-start gap-1.5"><AppIcon name="warn" :size="16" class="shrink-0 mt-0.5" />{{ x }}</li>
+            </ul>
           </template>
           <span v-else-if="blocked" class="muted">{{ t('accounting.plan.waitingLines') }}</span>
         </div>
         <p v-if="planError" id="plan-error" role="alert" class="text-sm text-error font-semibold -mt-1">{{ planError }}</p>
         <div class="flex flex-wrap items-center gap-2">
           <button ref="addButton" type="button" data-hold class="btn btn-sm" :aria-disabled="saving || undefined" @click="addRow"><AppIcon name="plus" :size="16" />{{ t('accounting.plan.add') }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="blocked" :aria-busy="saving || undefined" :aria-describedby="blocked ? 'plan-blocked' : 'plan-state'">{{ saving ? t('accounting.plan.saving') : t('common.save') }}</button>
-          <button v-if="plan.milestones.length && !anyLocked" type="button" data-hold class="btn btn-ghost btn-sm text-error" :aria-disabled="saving || undefined" @click="saving || removePlan()">{{ t('accounting.plan.removePlan') }}</button>
-          <button type="button" class="btn btn-ghost btn-sm" @click="cancelEdit">{{ t('common.cancel') }}</button>
-          <p id="plan-state" role="status" aria-live="polite" class="text-meta sm:ml-auto" :class="dirty || saving ? 'font-semibold' : 'muted'">{{ planState }}</p>
+          <!-- A conflict has one way on: its panel. «Desa» comes back once it is settled. -->
+          <button v-if="conflict" type="button" class="btn btn-primary btn-sm" aria-describedby="plan-state" @click="focusConflict">{{ t('accounting.conflict.review') }}</button>
+          <button v-else class="btn btn-primary btn-sm" :disabled="blocked" :aria-busy="saving || undefined" :aria-describedby="blocked ? 'plan-blocked' : 'plan-state'">{{ saving ? t('accounting.plan.saving') : t('common.save') }}</button>
+          <button v-if="plan.milestones.length && !anyLocked" type="button" data-hold class="btn btn-ghost btn-sm text-error" :aria-disabled="saving || undefined" :aria-describedby="saving ? 'plan-state' : undefined" @click="removePlan">{{ t('accounting.plan.removePlan') }}</button>
+          <!-- Not while saving: the answer closes the form (or says what is wrong); the focus stays here. -->
+          <button type="button" data-hold class="btn btn-ghost btn-sm" :aria-disabled="saving || undefined" :aria-describedby="saving ? 'plan-state' : undefined" @click="cancelEdit">{{ t('common.cancel') }}</button>
+          <p id="plan-state" role="status" aria-live="polite" class="text-meta sm:ml-auto" :class="dirty || saving || conflict ? 'font-semibold' : 'muted'">{{ planState }}</p>
         </div>
       </form>
 

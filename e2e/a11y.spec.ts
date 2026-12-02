@@ -294,6 +294,46 @@ const VIEWS: View[] = [
     // Its buttons mid-screen, not under the phone's sticky save bar.
     await page.getByRole('button', { name: 'Desa amb aquesta tria' }).evaluate(el => el.scrollIntoView({ block: 'center' }))
   } },
+  // UI/UX round 3: a conflict on the lines with «Compara les línies» open and «Revisa el conflicte» in the bar; the
+  // current version that could not be read (with «Torna-ho a provar»); and a billing plan changed meanwhile, with
+  // «Revisa els canvis» open.
+  { name: 'invoice-conflict-lines', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Disseny', quantity: '2', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number, lines: { id: string }[] }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('textbox', { name: 'Concepte' }).fill('Disseny web')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [{ id: draft.lines[0]!.id, description: 'Disseny de marca', quantity: '2', unitPrice: '100' }, { description: 'Hosting', quantity: '1', unitPrice: '20' }] } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Línies' }).waitFor()
+    await page.locator('summary', { hasText: 'Compara les línies' }).click()
+    await page.getByText('Diferent: concepte').waitFor()
+  } },
+  { name: 'invoice-conflict-unread', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('textbox', { name: 'Concepte' }).fill('Línia meva')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva' } })
+    await page.route(`**/api/v1/invoices/${draft.id}`, route => (route.request().method() === 'GET' ? route.abort('failed') : route.continue()))
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('button', { name: 'Torna-ho a provar' }).waitFor()
+  } },
+  { name: 'quote-plan-conflict', role: 'admin', path: '/accounting', act: async (page) => {
+    const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: 'Obra', quantity: '1', unitPrice: '1000.00' }] } })
+    let quote = await res.json() as { id: string, version: number, billingPlan: { milestones: { id: string }[] } }
+    quote = await (await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ label: 'Inici', percent: '50' }, { label: 'Final', percent: '50' }] } })).json()
+    await page.goto(`/accounting/quotes/${quote.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Edita el pla' }).click()
+    await page.getByRole('textbox', { name: 'Fita 1' }).fill('Arrencada')
+    const [a, b] = quote.billingPlan.milestones
+    await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ id: a!.id, label: 'Inici', percent: '40' }, { id: b!.id, label: 'Final', percent: '60' }] } })
+    await page.getByRole('region', { name: 'Facturació' }).getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.locator('summary', { hasText: 'Revisa els canvis' }).click()
+    await page.getByText('Desat ara').waitFor()
+  } },
 ]
 
 /** Day 0 and a person for «Disseny», then the server's preview. */

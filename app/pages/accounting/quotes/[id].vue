@@ -43,7 +43,10 @@ const here = computed(() => `/accounting/quotes/${id.value}`)
 const editing = ref(false)
 /** The billing plan has edits not saved yet (it can be edited on a sent or accepted quote too). */
 const planDirty = ref(false)
-const { saving, saveError, gone, save, rebase, remove } = useDraftActions('quotes', quote)
+const { saving, recovering, saveError, gone, save, recover, rebase, remove } = useDraftActions('quotes', quote)
+/** The editor has a conflict open (409 stale): the header's one action is «Revisa el conflicte», which goes to its panel. */
+const conflictOpen = ref(false)
+const reviewConflict = () => document.getElementById('conflict-title')?.focus()
 useLeaveGuard(() => (editing.value && !gone.value) || planDirty.value)
 watch(() => quote.value?.status, (s) => { if (s !== 'draft') editing.value = false })
 /** «Desa» and «Desa i envia»: the latter opens the sending dialog once the edits are saved. */
@@ -157,7 +160,11 @@ async function submitDecide() {
         <QuoteStatusBadge :status="quote.status" :expired="quote.expired" />
       </span>
       <template #actions>
-        <template v-if="quote.status === 'draft'">
+        <template v-if="quote.status === 'draft' && conflictOpen">
+          <button type="button" class="btn btn-primary btn-sm" aria-describedby="quote-unsaved" @click="reviewConflict">{{ t('accounting.conflict.review') }}</button>
+          <button v-if="!quote.number" type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.quotes.delete') }}</button>
+        </template>
+        <template v-else-if="quote.status === 'draft'">
           <button id="send-button" type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="sendDialog?.open()">{{ t('accounting.send.action') }}</button>
           <button type="button" class="btn btn-sm" :disabled="!pdfReady || pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'quote-unsaved' : undefined" @click="pdf('preview')"><AppIcon name="invoice" :size="16" />{{ t('accounting.pdf.preview') }}</button>
           <button v-if="!quote.number" type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.quotes.delete') }}</button>
@@ -169,7 +176,7 @@ async function submitDecide() {
         </template>
       </template>
     </PageHeader>
-    <p v-if="quote.status === 'draft' && editing" id="quote-unsaved" class="text-sm muted -mt-1">{{ t('accounting.quotes.saveFirst') }}</p>
+    <p v-if="quote.status === 'draft' && (editing || conflictOpen)" id="quote-unsaved" class="text-sm -mt-1" :class="conflictOpen ? 'font-semibold' : 'muted'">{{ conflictOpen ? t('accounting.conflict.pending') : t('accounting.quotes.saveFirst') }}</p>
     <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning block">
       <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
       <p class="text-sm">{{ t('accounting.quotes.pdfUnavailable') }}</p>
@@ -187,7 +194,7 @@ async function submitDecide() {
       <DocumentEditor
         kind="quote" :doc="quote" :calc-extra="{ quoteId: quote.id }" :saving="saving" :save-error="saveError" :fixed-client="!!quote.number"
         :next-label="pdfReady ? t('accounting.quotes.saveAndSend') : undefined" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined"
-        @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as QuoteDocument)"
+        :recovering="recovering" @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as QuoteDocument)" @conflict="conflictOpen = $event" @recover="recover"
       />
       <QuoteBillingPlan :quote="quote" :blocked="editing" :back-to="here" @changed="replaced" @dirty="planDirty = $event" />
     </template>

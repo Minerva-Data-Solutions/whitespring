@@ -16,6 +16,11 @@
 // (the lines count as one field), the version the edit started from, the current one and the edit: what only the other
 // side changed is taken, what only the person changed is kept, and what both changed is asked in a panel («Mantén el
 // meu» / «Agafa el nou»). Then the current version becomes the base (`rebase`) and «Desa» saves with its `version`.
+// The lines are chosen as a whole («Conserva totes les meves línies» / «Utilitza totes les línies actuals»), after
+// «Compara les línies» shows both versions line by line with what differs; long notes can be read in full. While the
+// panel is open, the save bar (and the page header, told by `conflict`) has one action, «Revisa el conflicte», that
+// takes the focus to it. If the current version could not be read (`stale_unread`), it says so with «Torna-ho a
+// provar» (`recover`) and nothing local changes.
 import type { SuggestedLine } from '~/components/SuggestLines.vue'
 import { PERCENT_PATTERN, bankOption, groupedIban, plainDecimal, taxFields, taxValue, type DocumentTotals, type EditableDocument, type EditLine } from '~/utils/documents'
 
@@ -29,6 +34,8 @@ const props = withDefaults(defineProps<{
   onSave?: (body: Record<string, unknown>, next: boolean) => Promise<unknown>
   /** The last save's error, shown next to the field it is about (or under «Desa»); `stale` brings the current version. */
   saveError?: { code: string, message: string, current?: EditableDocument } | null
+  /** The current version is being read again after a conflict (`recover`). */
+  recovering?: boolean
   /** «Desa i revisa l'emissió» / «Desa i envia»: shown while there are unsaved edits. */
   nextLabel?: string
   /** The client cannot change (a credit note, an invoice made from a quote or a month, a quote already sent once)… */
@@ -38,7 +45,7 @@ const props = withDefaults(defineProps<{
   /** A quote whose lines a model can propose (OR-10): shows «Proposa línies» when the installation has a model. */
   suggestFor?: string
 }>(), {})
-const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: EditableDocument] }>()
+const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: EditableDocument], conflict: [open: boolean], recover: [] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
 const { money, day } = useFormat()
@@ -219,8 +226,8 @@ function addSuggested(found: SuggestedLine[]) {
 // ---- saving. «Desa» is never disabled (a focused button that turns disabled drops the focus, as it would after every
 // save): with nothing to save, or while saving, pressing it does nothing. «Desa i …» saves, then the page goes on.
 async function submit(ev: SubmitEvent) {
-  // While a conflict is open, «Desa» leads to it: the choices come first.
-  if (conflict.value) { conflictHeading.value?.focus(); return }
+  // While a conflict is open, saving (Enter in a field) leads to it: the choices come first.
+  if (conflict.value) { focusConflict(); return }
   if (!dirty.value || props.saving) return
   const b = body()
   sent = { json: JSON.stringify(b), keys: lines.value.map(l => l.key) }
@@ -233,8 +240,9 @@ async function submit(ev: SubmitEvent) {
 // ---- errors of the last save, next to the field they are about
 const FIELD_OF: Record<string, 'client' | 'bank' | 'discount'> = { invalid_client: 'client', client_fixed: 'client', credit_note_fixed: 'client', linked_invoice_fixed: 'client', invalid_bank_account: 'bank', discount_too_large: 'discount' }
 const errorField = computed(() => (props.saveError ? FIELD_OF[props.saveError.code] ?? null : null))
-/** A refusal that has no field of its own (the conflict has its panel instead). */
-const otherError = computed(() => (props.saveError && !errorField.value && props.saveError.code !== 'stale' ? props.saveError.message : null))
+/** A refusal that has no field of its own (the conflict has its panel instead; a failed read of it has its retry). */
+const otherError = computed(() => (props.saveError && !errorField.value && !['stale', 'stale_unread'].includes(props.saveError.code) ? props.saveError.message : null))
+const unread = computed(() => props.saveError?.code === 'stale_unread')
 const other = ref<HTMLDetailsElement | null>(null)
 const otherOpen = ref(false)
 watch(() => props.saveError, (e) => {
@@ -244,9 +252,16 @@ watch(() => props.saveError, (e) => {
   void nextTick(() => document.querySelector<HTMLElement>(f === 'client' ? '#doc-client [role="combobox"]' : `#doc-${f}`)?.focus())
 })
 // ---- a conflict (409 stale): the person's edits stay; only what both sides changed is asked
-interface Conflict { current: EditableDocument, taken: Field[], fields: { field: Field, choice: 'mine' | 'theirs' }[] }
+interface Conflict {
+  current: EditableDocument, taken: Field[], fields: { field: Field, choice: 'mine' | 'theirs' }[]
+  /** For «Compara les línies»: the lines of the version the edit started from, and the edit's lines the other side removed. */
+  baseIds: string[], goneKeys: string[]
+}
 const conflict = ref<Conflict | null>(null)
-const conflictHeading = ref<HTMLElement | null>(null)
+const conflictPanel = ref<{ focus: () => void } | null>(null)
+const focusConflict = () => conflictPanel.value?.focus()
+watch(() => !!conflict.value, open => emit('conflict', open))
+onBeforeUnmount(() => emit('conflict', false))
 const formEl = ref<HTMLFormElement | null>(null)
 /** The current version's lines, keeping the keys of the lines the edit already has (so rows and focus stay put). */
 function theirLines(d: EditableDocument) {
@@ -265,7 +280,8 @@ watch(() => props.saveError, (e) => {
   const cur = e.current
   const mine = fieldsOf(form, lines.value)
   const theirs = fieldsOf(formOf(cur), theirLines(cur))
-  const c: Conflict = { current: cur, taken: [], fields: [] }
+  const baseIds = (JSON.parse(base.lines || '[]') as { id?: string }[]).map(l => l.id).filter((x): x is string => !!x)
+  const c: Conflict = { current: cur, taken: [], fields: [], baseIds, goneKeys: [] }
   for (const f of FIELDS.value) {
     if (theirs[f] === base[f] || theirs[f] === mine[f]) continue
     if (mine[f] === base[f]) { take(f, cur); c.taken.push(f) }
@@ -273,9 +289,11 @@ watch(() => props.saveError, (e) => {
   }
   // Lines the other side removed are no longer the document's: kept, they go as new lines (same text, price and tax).
   const ids = new Set(cur.lines.map(l => l.id))
-  for (const l of lines.value) if (l.id && !ids.has(l.id)) l.id = null
+  for (const l of lines.value) {
+    if (l.id && !ids.has(l.id)) { l.id = null; c.goneKeys.push(l.key) }
+  }
   conflict.value = c
-  void nextTick(() => conflictHeading.value?.focus())
+  void nextTick(focusConflict)
 })
 /** «Desa amb aquesta tria» / «Continua editant»: applies the choices, takes the current version as the base, then maybe saves. */
 async function settle(saveNow: boolean) {
@@ -285,14 +303,26 @@ async function settle(saveNow: boolean) {
   conflict.value = null
   emit('rebase', c.current)
   await nextTick()
+  // The panel's buttons are gone: the focus goes to «Desa» (which is saving, or ready for the next save).
+  document.querySelector<HTMLElement>('#doc-save')?.focus()
   if (saveNow) formEl.value?.requestSubmit()
-  else void nextTick(() => document.querySelector<HTMLElement>('#doc-save')?.focus())
 }
 const fieldLabel = (f: Field) => ({
   clientId: t('common.client'), currency: t('accounting.document.currency'), issueDate: t('accounting.document.issueDate'), operationDate: t('accounting.document.operationDate'),
   dueDate: t('accounting.document.dueDate'), validUntil: t('accounting.quotes.validUntil'), bankAccountId: t('accounting.document.bankAccount'),
   secondLocale: t('accounting.document.secondLocale'), notes: t('accounting.document.notes'), discount: t('accounting.document.discount'), lines: t('accounting.document.lines'),
 })[f]
+const NOTE_PREVIEW = 140
+/** Both notes in full, for «Llegeix les notes senceres» when one is longer than the panel shows. */
+const fullNotes = computed(() => {
+  const c = conflict.value
+  if (!c) return null
+  const mine = form.notes.trim()
+  const theirs = (c.current.notes ?? '').trim()
+  return mine.length > NOTE_PREVIEW || theirs.length > NOTE_PREVIEW ? { mine, theirs } : null
+})
+/** The edit's lines and the current version's, for «Compara les línies». */
+const currentLines = computed(() => (conflict.value ? theirLines(conflict.value.current) : []))
 /** How a value reads in the panel (text only). */
 function shown(f: Field, side: 'mine' | 'theirs') {
   const c = conflict.value!
@@ -304,7 +334,7 @@ function shown(f: Field, side: 'mine' | 'theirs') {
     case 'currency': return fv.currency.toUpperCase() || empty
     case 'bankAccountId': { const b = banks.value.find(x => x.id === fv.bankAccountId); return b ? bankOption(b) : fv.bankAccountId ? t('accounting.document.bankSaved') : empty }
     case 'secondLocale': return t(`accounting.document.secondLocales.${fv.secondLocale || 'none'}`)
-    case 'notes': { const n = fv.notes.trim(); return n ? (n.length > 140 ? `${n.slice(0, 140)}…` : n) : empty }
+    case 'notes': { const n = fv.notes.trim(); return n ? (n.length > NOTE_PREVIEW ? `${n.slice(0, NOTE_PREVIEW).trimEnd()}…` : n) : empty }
     case 'discount': return fv.discountKind && fv.discountValue.trim() ? (fv.discountKind === 'percent' ? `${fv.discountValue.trim()} %` : money(toApiAmount(fv.discountValue), fv.currency.toUpperCase())) : t('accounting.document.discountKinds.none')
     case 'lines': {
       const n = side === 'mine' ? lines.value.length : c.current.lines.length
@@ -334,6 +364,10 @@ const otherSummary = computed(() => {
 })
 
 const saveState = computed(() => (props.saving ? t('common.saving') : dirty.value ? t('accounting.document.unsaved') : t('accounting.document.allSaved')))
+/** A conflict's choice: «Mantén el meu» / «Agafa el nou», or for the lines, the whole set of each version. */
+const choiceLabel = (f: Field, side: 'mine' | 'theirs') => (f === 'lines'
+  ? t(side === 'mine' ? 'accounting.conflict.keepMyLines' : 'accounting.conflict.takeTheirLines')
+  : t(side === 'mine' ? 'accounting.conflict.keepMine' : 'accounting.conflict.takeTheirs'))
 const totalText = computed(() => (totals.value?.total == null ? t('accounting.document.unknownTotal') : money(totals.value.total, form.currency.toUpperCase())))
 </script>
 
@@ -341,31 +375,47 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
   <form ref="formEl" class="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] items-start" v-submit="submit" @invalid.capture="reveal">
     <div class="flex flex-col gap-4 sm:gap-5 min-w-0">
       <!-- 409 stale: the edits are kept; what both sides changed is chosen here, then saved with the current version. -->
-      <section v-if="conflict" class="card bg-base-100 border-[var(--brand)] raised" aria-labelledby="conflict-title" aria-describedby="conflict-help">
-        <div class="card-body gap-3">
-          <h2 id="conflict-title" ref="conflictHeading" tabindex="-1" class="section-title outline-offset-4">{{ t('accounting.conflict.title') }}</h2>
-          <p id="conflict-help" class="text-sm">
+      <ConflictPanel v-if="conflict" id="conflict" ref="conflictPanel" :title="t('accounting.conflict.title')">
+        <template #help>
+          <p>
             {{ conflict.fields.length ? t('accounting.conflict.help') : t('accounting.conflict.helpNone') }}
             <template v-if="conflict.taken.length"> {{ t('accounting.conflict.taken', { fields: conflict.taken.map(fieldLabel).join(', ') }) }}</template>
           </p>
-          <div v-for="x in conflict.fields" :key="x.field" role="radiogroup" :aria-labelledby="`conflict-${x.field}`" class="task-step">
+        </template>
+        <div v-for="x in conflict.fields" :key="x.field" class="task-step">
+          <div role="radiogroup" :aria-labelledby="`conflict-${x.field}`" class="flex flex-col gap-2.5">
             <p :id="`conflict-${x.field}`" class="task-step-title">{{ fieldLabel(x.field) }}</p>
             <div class="grid sm:grid-cols-2 gap-2">
               <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)] min-w-0">
                 <input v-model="x.choice" type="radio" :name="`conflict-${x.field}`" :value="side" class="radio radio-sm mt-0.5">
                 <span class="flex flex-col gap-0.5 min-w-0">
-                  <span class="text-sm font-semibold">{{ t(side === 'mine' ? 'accounting.conflict.keepMine' : 'accounting.conflict.takeTheirs') }}</span>
+                  <span class="text-sm font-semibold">{{ choiceLabel(x.field, side) }}</span>
                   <span class="text-meta muted break-words whitespace-pre-line">{{ shown(x.field, side) }}</span>
                 </span>
               </label>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary btn-sm" @click="settle(true)">{{ t(conflict.fields.length ? 'accounting.conflict.saveChoice' : 'accounting.conflict.save') }}</button>
-            <button type="button" class="btn btn-sm" @click="settle(false)">{{ t('accounting.conflict.keepEditing') }}</button>
-          </div>
+          <ConflictLines
+            v-if="x.field === 'lines'" :mine="lines" :theirs="currentLines" :base-ids="conflict.baseIds" :gone-keys="conflict.goneKeys"
+            :currency="form.currency.toUpperCase()" :rates="rates" :exemptions="exemptions"
+          />
+          <details v-if="x.field === 'notes' && fullNotes" class="group rounded-box border-[1.5px] border-[var(--line)]">
+            <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-box px-3 py-2 flex items-center gap-2 text-sm font-semibold min-h-9">
+              <AppIcon name="right" :size="16" class="transition-transform group-open:rotate-90 motion-reduce:transition-none" />{{ t('accounting.conflict.readNotes') }}
+            </summary>
+            <div class="grid sm:grid-cols-2 gap-2 px-3 pb-3">
+              <div v-for="side in (['mine', 'theirs'] as const)" :key="side" class="rounded-box bg-base-200 px-3 py-2 min-w-0 text-sm">
+                <p class="text-meta font-semibold">{{ t(side === 'mine' ? 'accounting.conflict.mineNotes' : 'accounting.conflict.theirNotes') }}</p>
+                <p class="break-words whitespace-pre-line">{{ fullNotes[side] || t('accounting.conflict.empty') }}</p>
+              </div>
+            </div>
+          </details>
         </div>
-      </section>
+        <template #actions>
+          <button type="button" class="btn btn-primary btn-sm" @click="settle(true)">{{ t(conflict.fields.length ? 'accounting.conflict.saveChoice' : 'accounting.conflict.save') }}</button>
+          <button type="button" class="btn btn-sm" @click="settle(false)">{{ t('accounting.conflict.keepEditing') }}</button>
+        </template>
+      </ConflictPanel>
       <section class="card bg-base-100" aria-labelledby="h-doc-header">
         <div class="card-body gap-3">
           <h2 id="h-doc-header" class="section-title">{{ t('accounting.document.header') }}</h2>
@@ -467,14 +517,21 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
       >
         <div class="flex-1 min-w-36 xl:order-2 xl:basis-full">
           <p class="xl:hidden text-sm leading-tight"><span class="muted">{{ t('accounting.document.total') }}</span> <span class="num font-bold" :class="{ 'opacity-60': calcState !== 'idle' }">{{ totalText }}</span></p>
-          <p class="text-meta" :class="dirty && !saving ? 'font-semibold' : 'muted'" role="status" aria-live="polite">{{ saveState }}</p>
+          <!-- While a conflict is open the state is the decision it waits for (on every width). -->
+          <p id="doc-save-state" class="text-meta" :class="conflict || (dirty && !saving) ? 'font-semibold' : 'muted'" role="status" aria-live="polite">{{ conflict ? t('accounting.conflict.pending') : saveState }}</p>
         </div>
         <div class="flex flex-wrap gap-2 xl:order-1">
-          <button id="doc-save" class="btn btn-primary btn-sm" :aria-busy="saving || undefined" :aria-describedby="conflict ? 'conflict-title' : undefined">{{ saving ? t('common.saving') : t('common.save') }}</button>
-          <button v-if="nextLabel && dirty" name="next" class="btn btn-sm">{{ nextLabel }}</button>
+          <!-- A conflict has one way on: its panel. «Desa» comes back once it is settled. -->
+          <button v-if="conflict" id="doc-review-conflict" type="button" class="btn btn-primary btn-sm" aria-describedby="doc-save-state" @click="focusConflict">{{ t('accounting.conflict.review') }}</button>
+          <template v-else>
+            <button id="doc-save" class="btn btn-primary btn-sm" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : t('common.save') }}</button>
+            <button v-if="nextLabel && dirty" name="next" class="btn btn-sm">{{ nextLabel }}</button>
+          </template>
         </div>
-        <p v-if="otherError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ otherError }}</p>
-        <p v-else-if="conflict" class="max-xl:hidden basis-full xl:order-3 text-sm font-semibold"><a href="#conflict-title" class="link" @click.prevent="conflictHeading?.focus()">{{ t('accounting.conflict.pending') }}</a></p>
+        <div v-if="unread" class="basis-full xl:order-3">
+          <LoadError compact :text="recovering ? t('accounting.conflict.recovering') : saveError!.message" @retry="recovering || emit('recover')" />
+        </div>
+        <p v-else-if="otherError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ otherError }}</p>
       </div>
     </div>
   </form>

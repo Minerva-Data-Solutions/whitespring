@@ -83,8 +83,10 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
  *
  * `409 stale` (someone — a person or an agent — saved it meanwhile): the current version is read and handed to the editor
  * in `saveError.current`, without replacing the document, so the editor can compare base, theirs and its own edits and
- * ask about the fields both changed. It hands the current version back (`rebase`) once that is settled. If it is no
- * longer a draft (issued, sent, deleted), there is nothing to merge: the error says so.
+ * ask about the fields both changed. It hands the current version back (`rebase`) once that is settled. Only what the
+ * server confirms is said: a read that answers with a document that is no longer a draft (issued, sent) or a 404
+ * (deleted) is `stale_gone`; a read that fails (the network, the server) is `stale_unread`, and `recover` reads it again
+ * — the edits stay as they are either way.
  */
 export function useDraftActions<D extends { id: string, version: number, status: string }>(kind: DocumentKind, doc: Ref<D | undefined>) {
   const { t } = useI18n()
@@ -92,6 +94,7 @@ export function useDraftActions<D extends { id: string, version: number, status:
   const message = useErrorMessage()
   const { confirm } = useConfirm()
   const saving = ref(false)
+  const recovering = ref(false)
   const saveError = shallowRef<{ code: string, message: string, current?: D } | null>(null)
   const gone = ref(false)
   async function save(body: Record<string, unknown>) {
@@ -105,16 +108,29 @@ export function useDraftActions<D extends { id: string, version: number, status:
     }
     catch (e) {
       const code = errorCode(e)
-      if (code === 'stale') {
-        const current = await $fetch<unknown>(`/api/v1/${kind}/${doc.value.id}` as string).catch(() => null) as D | null
-        saveError.value = current?.status === 'draft'
-          ? { code, message: t('accounting.conflict.title'), current }
-          : { code: 'stale_gone', message: t(`accounting.conflict.gone.${kind}`) }
-      }
+      if (code === 'stale') await recover()
       else saveError.value = { code, message: message(e) }
       return false
     }
     finally { saving.value = false }
+  }
+  /** After a `409 stale`: reads the current version and says what it is (see above). Nothing local changes. */
+  async function recover() {
+    if (!doc.value) return
+    recovering.value = true
+    try {
+      const current = await $fetch<unknown>(`/api/v1/${kind}/${doc.value.id}` as string) as D
+      saveError.value = current.status === 'draft'
+        ? { code: 'stale', message: t('accounting.conflict.title'), current }
+        : { code: 'stale_gone', message: t(`accounting.conflict.gone.${kind}.changed`) }
+    }
+    catch (e) {
+      const deleted = errorCode(e) === 'not_found' || (e as { statusCode?: number })?.statusCode === 404
+      saveError.value = deleted
+        ? { code: 'stale_gone', message: t(`accounting.conflict.gone.${kind}.deleted`) }
+        : { code: 'stale_unread', message: t('accounting.conflict.unread') }
+    }
+    finally { recovering.value = false }
   }
   /** The editor settled a conflict: the document is the current version from now on (its edits stay unsaved). */
   function rebase(current: D) {
@@ -131,7 +147,7 @@ export function useDraftActions<D extends { id: string, version: number, status:
     }
     catch (e) { toasts.error(e) }
   }
-  return { saving, saveError, gone, save, rebase, remove }
+  return { saving, recovering, saveError, gone, save, recover, rebase, remove }
 }
 
 /**

@@ -887,3 +887,40 @@ Per ordre de risc:
   de milions. A la vista de lectura, totals i compte bancari van de costat només a partir de 1280 px (abans el compte
   quedava estret al costat dels totals) i la columna d'impost té una amplada mínima; el retorn escurça els noms molt
   llargs.
+
+### Revisió de UI/UX (ronda 3)
+
+- **Conflicte de línies amb dades:** al panell del `409 stale`, les opcions de les línies diuen el que fan («Conserva
+  totes les meves línies» / «Utilitza totes les línies actuals») i «Compara les línies» (desplegable) posa les dues
+  versions línia per línia (mateixa línia = mateix id): concepte, quantitat i unitat, preu, descompte i impost, amb
+  l'estat en paraules («Igual a les dues», «Diferent: concepte, preu», «Nova a la versió actual», «L'altra versió l'ha
+  treta», «L'has treta tu») i els valors diferents marcats (negreta i subratllat, no només color). Dues columnes a partir
+  de 640 px, apilades al mòbil. Les notes llargues es llegeixen senceres a «Llegeix les notes senceres». El panell és un
+  component compartit (`ConflictPanel`) que també fa servir el pla de fites.
+- **Una sola acció durant el conflicte:** mentre el panell és obert, la barra de desar i la capçalera de la pàgina només
+  ofereixen «Revisa el conflicte», que porta el focus al títol del panell; l'estat de la barra diu «Abans de desar, tria
+  què es queda…» a totes les amplades (també sota `xl`). «Desa», «Desa i revisa l'emissió», «Emet» i «Envia» tornen en
+  resoldre'l.
+- **Fallada en llegir la versió actual ≠ canvi d'estat:** després d'un `409 stale`, només es diu que el document s'ha
+  emès/enviat si la lectura respon amb un document que ja no és esborrany, i que s'ha esborrat si respon 404. Si la
+  lectura falla (xarxa, servidor), «No s'ha pogut recuperar la versió actual. Els teus canvis es conserven» amb «Torna-ho
+  a provar» (`recover`); res local canvia.
+- **Conflicte al pla de fites:** un desament refusat perquè el pressupost ha canviat (`stale`, o una fita facturada o
+  treta mentrestant) conserva les files, llegeix el pressupost actual (la pàgina el mostra) i obre «El pressupost ha
+  canviat. El teu pla es conserva.» amb el que ha canviat en paraules (la base, el pla desat, l'estat, fites facturades
+  —es bloquegen amb la seva part, o es tornen a posar si les havies tret— o que ja no hi són, que es desen com a noves) i
+  «Revisa els canvis»: el pla en començar, el desat ara i el teu, amb «nova»/«canviada»/«facturada» i les tretes.
+  «Desa el meu pla» el torna a comprovar amb el servidor contra la versió nova i només desa si quadra i no hi ha
+  problemes de fites; «Agafa el pla actual» descarta l'edició; «Continua editant» la manté sobre la versió nova. Si no
+  es pot llegir, ho diu amb «Torna-ho a provar».
+- **Comprovació del pla amb les fites (API):** `POST /quotes/{id}/billing-plan/preview` accepta `ids` (la fita de cada
+  part, o null) i retorna `issues` amb els mateixos codis que el desament (`invalid_milestone`, `milestone_invoiced`) i
+  la `version` contra la qual s'ha comprovat. Sense `ids`, `issues` és buit (compatible).
+- **Desament lent del pla:** mentre es desa, «Cancel·la», «Treu el pla» i tornar a obrir no fan res («Desant…» visible,
+  `aria-disabled`, el focus no es perd), i cada obertura del formulari és una sessió: una resposta només tanca la sessió
+  des de la qual es va enviar.
+- Proves e2e amb teclat (escriptori i 375 px): conflicte de línies amb el mateix total (la comparació mostra la
+  diferència) i «Revisa el conflicte» a la barra i a la capçalera; fallada de la lectura i reintent; conflicte del pla
+  provocat per l'API (reanomenar i facturar una fita) amb revalidació abans de desar; desament lent amb intents de
+  cancel·lar i treure el pla. Vistes d'accessibilitat del panell de línies, de la lectura fallida i del conflicte del
+  pla.

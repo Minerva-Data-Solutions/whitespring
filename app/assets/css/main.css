@@ -245,6 +245,8 @@ form[aria-busy="true"] :is(.btn-primary, .btn:not([type="button"])) { opacity: 0
 form[aria-busy="true"] :is(select, input[type="checkbox"], input[type="radio"], input[type="file"], input[type="color"], input[type="range"], input[type="date"], input[type="time"]) { pointer-events: none; }
 /* Buttons that change a list being saved (add, move, remove) wait too; they keep the focus (aria-disabled, not disabled). */
 .btn[data-hold][aria-disabled="true"] { opacity: 0.5; pointer-events: none; box-shadow: none; }
+/* A value that differs between two versions (conflict panels): tinted, and bold and underlined so colour is not the only sign. */
+.diff-mark { background: var(--tone-sand); color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; border-radius: 4px; padding: 0 0.2em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 /* Fields: a quieter outline than surfaces, ink on hover and focus. */
 .input, .select, .textarea { border: 1.5px solid var(--field-line); box-shadow: none; background-color: var(--color-base-100); }

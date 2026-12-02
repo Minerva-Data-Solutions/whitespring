@@ -40,7 +40,10 @@ const back = useDocumentBack('invoices', () => invoice.value)
 const here = computed(() => `/accounting/invoices/${id.value}`)
 
 const editing = ref(false)
-const { saving, saveError, gone, save, rebase, remove } = useDraftActions('invoices', invoice)
+const { saving, recovering, saveError, gone, save, recover, rebase, remove } = useDraftActions('invoices', invoice)
+/** The editor has a conflict open (409 stale): the header's one action is «Revisa el conflicte», which goes to its panel. */
+const conflictOpen = ref(false)
+const reviewConflict = () => document.getElementById('conflict-title')?.focus()
 useLeaveGuard(() => editing.value && !gone.value)
 // Out of draft there is no editor (and so nothing unsaved).
 watch(() => invoice.value?.status, (s) => { if (s !== 'draft') editing.value = false })
@@ -167,7 +170,11 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />
       </span>
       <template #actions>
-        <template v-if="invoice.status === 'draft'">
+        <template v-if="invoice.status === 'draft' && conflictOpen">
+          <button type="button" class="btn btn-primary btn-sm" aria-describedby="issue-unsaved" @click="reviewConflict">{{ t('accounting.conflict.review') }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
+        </template>
+        <template v-else-if="invoice.status === 'draft'">
           <button id="issue-button" type="button" class="btn btn-primary btn-sm" :disabled="editing || !pdfReady" :aria-busy="issuing || undefined" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="issue">{{ t('accounting.issue.issue') }}</button>
           <button type="button" class="btn btn-sm" :disabled="!pdfReady || !!pdfBusy || editing" :aria-describedby="!pdfReady ? 'pdf-unavailable' : editing ? 'issue-unsaved' : undefined" @click="pdf('preview')"><AppIcon name="invoice" :size="16" />{{ t('accounting.pdf.preview') }}</button>
           <button type="button" class="btn btn-ghost btn-sm" @click="remove"><AppIcon name="trash" :size="16" />{{ t('accounting.invoices.delete') }}</button>
@@ -179,7 +186,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         </template>
       </template>
     </PageHeader>
-    <p v-if="invoice.status === 'draft' && editing" id="issue-unsaved" class="text-sm muted -mt-1">{{ t('accounting.issue.saveFirst') }}</p>
+    <p v-if="invoice.status === 'draft' && (editing || conflictOpen)" id="issue-unsaved" class="text-sm -mt-1" :class="conflictOpen ? 'font-semibold' : 'muted'">{{ conflictOpen ? t('accounting.conflict.pending') : t('accounting.issue.saveFirst') }}</p>
     <div v-if="!pdfReady" id="pdf-unavailable" role="note" class="alert alert-warning block">
       <p class="font-semibold">{{ t('accounting.pdf.unavailableTitle') }}</p>
       <p class="text-sm">{{ t('accounting.pdf.unavailable') }}</p>
@@ -245,7 +252,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
     <DocumentEditor
       v-if="invoice.status === 'draft'" kind="invoice" :doc="invoice" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" :save-error="saveError"
       :next-label="pdfReady ? t('accounting.issue.saveAndReview') : undefined" :fixed-client="isCredit || !!invoice.quote || !!invoice.monthClose" :fixed-currency="isCredit || !!invoice.quote || !!invoice.monthClose"
-      @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as InvoiceDocument)"
+      :recovering="recovering" @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as InvoiceDocument)" @conflict="conflictOpen = $event" @recover="recover"
     />
     <DocumentReadView v-else kind="invoice" :doc="invoice" />
 

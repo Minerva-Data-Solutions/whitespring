@@ -286,8 +286,8 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     const preview = (b: Record<string, unknown>) => previewBillingPlan(w.accountant, q.id, routes.previewQuoteBillingPlan.body.parse(b))
     // 90 % with one milestone still empty: 10 points (65.00) missing; the empty one invoices nothing yet.
     expect(await preview({ kind: 'percent', shares: ['40', '50', null] })).toEqual({
-      quoteId: q.id, kind: 'percent', currency: 'EUR', netTotal: '650.00', assigned: '90.000', remaining: '10.000',
-      assignedNet: '585.00', remainingNet: '65.00', matches: false, nets: ['260.00', '325.00', null],
+      quoteId: q.id, version: q.version, kind: 'percent', currency: 'EUR', netTotal: '650.00', assigned: '90.000', remaining: '10.000',
+      assignedNet: '585.00', remainingNet: '65.00', matches: false, nets: ['260.00', '325.00', null], issues: [],
     })
     // Adding up: the last one takes the rounding cents, as when invoicing.
     expect(await preview({ kind: 'percent', shares: ['33.333', '33.333', '33.334'] })).toMatchObject({ remaining: '0.000', remainingNet: '0.00', matches: true, nets: ['216.66', '216.66', '216.68'] })
@@ -299,6 +299,29 @@ describe('billing plan and milestone invoices (behaviour 12)', () => {
     expect(routes.previewQuoteBillingPlan.body.safeParse({ kind: 'percent', shares: ['120'] }).success).toBe(false)
     expect(routes.previewQuoteBillingPlan.body.safeParse({ kind: 'amount', shares: ['1.234'] }).success).toBe(false)
     await expectFail(previewBillingPlan(w.financeOnly, q.id, { kind: 'percent', shares: [] }), 403, 'accounting_forbidden')
+    expect(routes.previewQuoteBillingPlan.body.safeParse({ kind: 'percent', shares: ['50', '50'], ids: [null] }).success).toBe(false)
+  })
+
+  it('with the milestone ids, the preview says what saving would refuse: an unknown id, an invoiced milestone left out or changed', async () => {
+    const w = await world()
+    const a = await accepted(w) // net 650.00
+    const p = await plan(w.accountant, a.id, { version: a.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60' }] })
+    const [first, second] = p.billingPlan.milestones
+    await invoiceFrom(w.accountant, a.id, { milestoneId: first!.id })
+    const preview = (b: Record<string, unknown>) => previewBillingPlan(w.accountant, a.id, routes.previewQuoteBillingPlan.body.parse(b))
+    // Kept with its share: nothing to say, and the version it was checked against.
+    const now = await getQuote(w.accountant, a.id)
+    expect(await preview({ kind: 'percent', shares: ['40', '30', '30'], ids: [first!.id, second!.id, null] })).toMatchObject({ version: now.version, matches: true, issues: [] })
+    // Its share changed, an unknown id, and the invoiced one left out.
+    const other = '00000000-0000-4000-8000-000000000000'
+    expect((await preview({ kind: 'percent', shares: ['50', '50'], ids: [first!.id, other] })).issues).toEqual([
+      { code: 'invalid_milestone', milestoneId: other, index: 1 }, { code: 'milestone_invoiced', milestoneId: first!.id, index: 0 },
+    ])
+    expect((await preview({ kind: 'percent', shares: ['100'], ids: [second!.id] })).issues).toEqual([{ code: 'milestone_invoiced', milestoneId: first!.id, index: null }])
+    // In amounts: the invoiced one in percentages is not the same share.
+    expect((await preview({ kind: 'amount', shares: ['260.00', '390.00'], ids: [first!.id, second!.id] })).issues).toEqual([{ code: 'milestone_invoiced', milestoneId: first!.id, index: 0 }])
+    // The same plan saved is refused with the same code.
+    await expectFail(plan(w.accountant, a.id, { version: now.version, milestones: [{ id: first!.id, label: 'Inici', percent: '50' }, { id: second!.id, label: 'Final', percent: '50' }] }), 409, 'milestone_invoiced')
   })
 
   it('invoicing every milestone gives exactly the quote\'s bases; the last one takes the rounding cents', async () => {
