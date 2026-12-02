@@ -55,11 +55,15 @@ en quatre versions:
    venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
    API, MCP i l'assistent, amb «Proposa línies» i l'enllaç de pujada del document de la proposta
    ([brief](../product/features/accounting-invoicing.md), [spec](../product/specs/accounting-invoicing.md)).
-2. `accounting-expenses`: proveïdors, despeses, subscripcions, avisos i push.
+2. **v0.27.0 `accounting-expenses`** (planificada 2026-12-02): proveïdors, categories, despeses amb justificant
+   tipificat, línies d'impost, inversió del subjecte passiu, retencions i moneda original; justificants des del mòbil,
+   per API i per enllaç; cost directe automàtic; despeses recurrents amb avís push; llibre de rebudes i retencions
+   exportables; període tancat per societat ([brief](../product/features/accounting-expenses.md),
+   [spec](../product/specs/accounting-expenses.md)).
 3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
 
-Després: salut dels projectes (v0.27.0, [mapa `project-health`](../product/plans/project-health/map.md)).
+Després: salut dels projectes (v0.28.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 

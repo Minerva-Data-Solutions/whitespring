@@ -15,15 +15,18 @@ tiquet des d'una foto).
   una versió cadascuna (ordre CONFIRMAT, 2026-12-01; números INICIALS):
   1. `accounting-invoicing`, **v0.26.0**: permís, dades fiscals, impostos, sèries, catàleg, pressupostos, factures,
      PDF, cobraments i enviament.
-  2. `accounting-expenses`: proveïdors, despeses, categories, subscripcions, avisos i push.
+  2. `accounting-expenses`, **v0.27.0**: proveïdors, despeses, categories, recurrents, retencions, avisos i llibre de
+     rebudes.
   3. `accounting-treasury`: comptes, moviments, panell amb gràfics i exportacions.
   4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
 - **Límit aixecat** (CONFIRMAT, 2026-12-01): Whitespring passa a ser el registre de gestió (emet factures amb número i
   impostos, registra cobraments i despeses). Continuen fora la partida doble, els llibres oficials, la presentació
   d'impostos i el càlcul de nòmines. Reflectit a AGENTS.md, `docs/decisions.md` i `docs/roadmap.md`.
 - Contracte de la fase 1 (fase B, 2026-12-01): [brief](../../features/accounting-invoicing.md) ·
-  [spec](../../specs/accounting-invoicing.md) · [v0.26.0](../../v0.26.0/overview.md). Les fases 2–4 tenen brief
-  ([despeses](../../features/accounting-expenses.md), [tresoreria](../../features/accounting-treasury.md),
+  [spec](../../specs/accounting-invoicing.md) · [v0.26.0](../../v0.26.0/overview.md). De la fase 2 (fase B,
+  2026-12-02): [brief](../../features/accounting-expenses.md) · [spec](../../specs/accounting-expenses.md) ·
+  [v0.27.0](../../v0.27.0/overview.md). Les fases 3–4 tenen brief
+  ([tresoreria](../../features/accounting-treasury.md),
   [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença.
 - Base (v0.23.1):
   - `client_accounts` amb `legal_name`, `tax_id`, `email`, `locale`; **sense adreça postal, país ni correu de
@@ -73,6 +76,8 @@ tiquet des d'una foto).
 - [Actius, amortitzacions i nòmines](./decisions/12-actius-amortitzacions-i-nomines.md) — amortització lineal i informativa amb categories configurables; nòmines només registrades, amb permís propi; proposen una tarifa de cost que la persona confirma.
 - [Tresoreria, gràfics i exportacions](./decisions/13-tresoreria-grafics-i-exportacions.md) — comptes manuals amb moviments derivats; panell com el d'Akaunting, per meritació i per caixa; Unovis, si no Chart.js, si no SVG propi amb D3; registres en CSV i JSON.
 - [Permisos de comptabilitat](./decisions/14-permisos-de-comptabilitat.md) — marques `canManageAccounting` i `canViewPayroll`; `canViewFinance` no hi dona accés; el comptable és un membre amb la marca; agents, un per un; client, res.
+- [Despeses rebudes a Espanya i Andorra](./decisions/15-despeses-rebudes-a-espanya-i-andorra.md) ([asset](./assets/15-despeses-rebudes-a-espanya-i-andorra.md)) — recerca: impost deduïble només amb completa o simplificada qualificada; 1..N línies d'impost amb inversió del subjecte passiu; retencions rebudes (IRPF a Espanya, IRNR andorrà a pagaments a l'estranger); moneda original + base en EUR + carregat en EUR; llibre de rebudes exportable; foto = còpia de treball; 8 punts per al gestor.
+- [Detall de la fase de despeses](./decisions/16-detall-de-la-fase-de-despeses.md) — v0.27.0; 1..N línies d'impost amb règim i % deduïble; deduïble segons el justificant; retencions rebudes configurables; moneda original + base a la moneda de la societat; proveïdors propis; duplicats bloquejats; les dels agents «per revisar»; pagament sense parcials; 16 categories; diversos justificants amb origen; cost directe automàtic; recurrents amb despesa per confirmar i avís; llibre de rebudes exportable; període tancat per societat (CONFIRMAT 2026-12-02).
 
 ## Not yet specified
 
@@ -83,7 +88,9 @@ tiquet des d'una foto).
   bloqueja la fase 1: són configuració.
 - **Comprovacions tècniques de la fase 1:** el binari de Typst a la imatge actual. **De la fase 3:** `elkjs` fora del
   bundle amb Unovis.
-- **Detall de les fases 2–4:** l'spec de cada una s'escriu quan comença, a partir dels tiquets 10–14.
+- **Detall de les fases 3–4:** l'spec de cada una s'escriu quan comença, a partir dels tiquets 10–14.
+- **Punts per al gestor de les despeses** (llista a l'[asset 15](./assets/15-despeses-rebudes-a-espanya-i-andorra.md)):
+  sobretot l'IRNR andorrà de les subscripcions de fora. No bloquegen la fase 2: són configuració.
 
 ## Out of scope
 

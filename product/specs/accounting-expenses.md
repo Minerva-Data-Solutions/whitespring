@@ -1,0 +1,362 @@
+# Comptabilitat 2: despeses, proveïdors i recurrents — spec
+
+## Version & scope
+
+**v0.27.0** · brief [features/accounting-expenses.md](../features/accounting-expenses.md) · mapa
+[accounting](../plans/accounting/map.md).
+
+**Dins:** R1–R15 del brief.
+
+**Fora** (del [mapa](../plans/accounting/map.md), Out of scope i fases següents):
+- comptes de tresoreria, moviments, panell amb gràfics i el ZIP de justificants (fase 3); actius i nòmines (fase 4);
+- pagaments parcials de despeses, consulta automàtica de tipus de canvi, presentació de models (111, 115, 303…),
+  factura electrònica B2B rebuda (acceptar o rebutjar, 2028), digitalització certificada;
+- OCR i visió; correu entrant; enllaçar un proveïdor amb un client.
+
+## Decisions locked
+
+Tiquets:
+- [11 Despeses, proveïdors, subscripcions i avisos](../plans/accounting/decisions/11-despeses-proveidors-subscripcions-i-avisos.md):
+  una sola entitat; només amb la marca; amb projecte alimenta el cost directe; recurrents; push.
+- [16 Detall de la fase de despeses](../plans/accounting/decisions/16-detall-de-la-fase-de-despeses.md): les 24
+  respostes (CONFIRMAT 2026-12-02); aquí, «preg. N».
+- [10 Agents i IA](../plans/accounting/decisions/10-agents-i-ia.md): despeses directes per als agents; foto a l'agent
+  extern; justificant per enllaç d'un sol ús.
+- [14 Permisos](../plans/accounting/decisions/14-permisos-de-comptabilitat.md): `canManageAccounting`.
+- Recerca: [15 Despeses rebudes a Espanya i Andorra](../plans/accounting/decisions/15-despeses-rebudes-a-espanya-i-andorra.md),
+  [04 Eines comparables](../plans/accounting/decisions/04-la-comptabilitat-lleugera-en-eines-comparables.md),
+  [05 Fitxers i avisos](../plans/accounting/decisions/05-fitxers-foto-i-avisos-per-a-agents-i-mobil.md).
+
+Decisions de spec, INICIALS:
+- **Accés.** Tot el mòdul passa per `requireAccounting(actor)`; la configuració (retencions, període tancat) per
+  `requireAccountingAdmin` + `adminOnly`/`personOnly`. Categories i proveïdors els gestiona qualsevol amb la marca,
+  agents inclosos. Cap ruta retorna contingut de projectes: del projecte, només id i nom.
+- **Moneda de la societat.** «Base en EUR» és la moneda de la societat que rep la despesa (`legal_entities.currency`).
+  Tots els totals, el cost directe i les exportacions hi van. La moneda original es conserva.
+- **Categories** (`expense_categories`, comunes a la instal·lació): `name`, `tax_deductible_percent` (0–100, 2
+  decimals, per defecte 100), `kind` (`general` | `entertainment`), `position`, `active`, `version`. La migració crea
+  les 16 de la preg. 12 (dades editables, sense res d'un país); «Atencions a clients» amb `kind = 'entertainment'` i
+  0 %. Arxivar, no esborrar; una categoria arxivada no s'ofereix però les despeses la conserven.
+- **Proveïdors** (`suppliers`): `name`, `legal_name`, `tax_id`, `country` (char 2), adreça (mateixos camps que el
+  client), `email`, `phone`, `default_category_id`, `default_withholding_type_id`, `notes`, `active`, `version`. Crear-ne
+  un amb un NIF que ja té un altre proveïdor actiu el desa igual i torna `warnings: [{ code: 'supplier_tax_id_exists',
+  supplierId }]`. Cerca per nom, raó social i NIF.
+- **Retencions** (`withholding_types`, per societat, res sembrat): `name`, `kind` (`professional` | `rent` |
+  `non_resident` | `other`), `percent` (numeric(6,3)), `active`, `version`. Admin de comptabilitat.
+- **Despesa** (`expenses`):
+  - Identitat: `legal_entity_id`, `register_number` (vegeu sota), `supplier_id` (opcional), `category_id`,
+    `description`, `document_kind` (`full` | `simplified_qualified` | `simplified` | `ticket` | `none`),
+    `document_number` (opcional), `issue_date` (data del document), `operation_date` (opcional), `notes`.
+  - Moneda: `currency` (la del document), `exchange_rate` (numeric(18,8); nul si coincideix amb la de la societat),
+    `rate_source` (`ecb` | `central_bank` | `customs` | `bank` | `manual`), `rate_date`. Si la moneda és una altra i no
+    hi ha canvi, la despesa és **incompleta**: es desa, però no té imports a la moneda de la societat i no compta als
+    totals (que diuen quantes n'hi ha d'incompletes).
+  - Totals calculats pel servidor i desats (a la moneda de la societat): `base_total`, `tax_total` (només l'impost
+    pagat al proveïdor), `self_assessed_tax` (inversió), `deductible_tax`, `non_deductible_tax`, `withholding_amount`,
+    `total` (base + impost pagat), `payable` (total − retenció), `cost` (base + impost no deduïble). Els imports del
+    document (`document_total`, a la moneda original) també.
+  - Estat: `status` (`to_confirm` | `recorded`), `needs_review` + `reviewed_by`/`reviewed_at`, `archived_at`/
+    `archived_by`/`archive_reason`.
+  - Pagament: `due_date`, `paid_on`, `payment_method` (els de `PAYMENT_METHODS`), `bank_account_id` (de la mateixa
+    societat), `charged_amount` (opcional, a la moneda de la societat: el que ha carregat el banc). Pagada ⇔ `paid_on`.
+  - Vincles: `project_id`, `rebillable`, `direct_cost_id`, `recurring_expense_id`; `created_by`, `version`.
+- **Línies d'impost** (`expense_tax_lines`, 1..N, en la moneda del document): `position`, `base`, `tax_rate_id`
+  (opcional, de la societat) o `percent` lliure, `tax`, `regime` (`normal` | `reverse_charge` | `exempt` |
+  `not_subject`), `deductible_percent`. Regles:
+  - `tax`: si no arriba, `round(base × percent)`; si arriba, s'accepta amb una diferència de fins a 0,02 respecte al
+    càlcul (el que diu el tiquet mana), si no `400 tax_mismatch`.
+  - `exempt` i `not_subject`: percentatge 0 i sense impost.
+  - `reverse_charge`: el servidor calcula la quota amb el percentatge de la línia o, si no n'hi ha, amb el tipus per
+    defecte de la societat (sense tipus, `409 tax_rate_required`); no es paga al proveïdor (va a `self_assessed_tax`)
+    i és deduïble com una completa.
+  - `deductible_percent`: per defecte el de la categoria; editable per línia.
+  - **Deduïble** = `tax × deductible_percent` només si el justificant és `full` o `simplified_qualified` o la línia és
+    `reverse_charge`; si no, tot l'impost és no deduïble i la resposta ho diu (`deductibleReason: 'document_kind'`).
+  - Conversió: cada import de línia × `exchange_rate`, arrodonit al cèntim (meitat lluny de zero); els totals són la
+    suma de les línies convertides. Funcions pures a `server/services/accounting/expense-totals.ts`, sobre cèntims `BigInt`.
+- **Retenció** (una per despesa, INICIAL): `withholding_type_id`, `withholding_base` (per defecte la suma de bases),
+  `withholding_percent` (còpia), `withholding_amount` calculat. Redueix `payable`, no `cost`. Per defecte, la del
+  proveïdor.
+- **Número de registre.** Cada despesa registrada rep un número correlatiu per societat (llibre de rebudes): sèrie nova
+  `number_series.kind = 'expense'`, patró per defecte `D-{YYYY}-{N:4}` amb `reset_yearly`, creada per la migració per
+  a cada societat i en crear-ne una. S'assigna en el moment de registrar-la (`recorded`), amb el mateix
+  `SELECT … FOR UPDATE` de les factures; una despesa «per confirmar» no en té. Arxivar no allibera el número.
+- **Duplicats.** Índex únic parcial `(legal_entity_id, supplier_id, lower(document_number))` on hi ha proveïdor i número
+  i no està arxivada → `409 duplicate_expense` amb `data.expenseId`. Sense número: mateixa societat, proveïdor (o cap),
+  data i total → es desa amb `warnings: [{ code: 'possible_duplicate', expenseId }]`.
+- **Revisió.** Una despesa creada per un actor `kind = 'agent'` (també amb OAuth) neix `needs_review = true`.
+  `POST /expenses/{id}/review` (persona) la marca revisada; editar-la no la torna a «per revisar». L'assistent intern
+  actua en nom d'una persona: les seves no neixen per revisar.
+- **Pagament i venciment.** `POST /expenses/{id}/pay` (`paidOn`, `method`, `bankAccountId`, `chargedAmount`) i
+  `DELETE /expenses/{id}/pay` (confirmació). `overdue` derivat: pendent i `due_date` < avui. Avís
+  `expense_payable_overdue` des de les 08:00 del dia següent al venciment, un cop per despesa, a qui té la marca.
+- **Justificants.** `files.owner_type = 'expense'` i columna nova `files.origin` (`photo` | `scan` |
+  `electronic_original`, nul a la resta de fitxers). Diversos per despesa. L'original electrònic es desa tal com arriba
+  (`files` ja desa el SHA-256). Retirar un justificant (`DELETE /expense-files/{id}`, confirmació) el desvincula
+  (`detached_at`) i el deixa al disc i a l'auditoria; no s'esborra. `hasReceipt` derivat a la llista i filtre
+  `noReceipt`. Tipus: la política de l'equip (PDF, JPEG, PNG…); HEIC no és a `files.ts` (Safari el converteix a JPEG en
+  pujar-lo des del navegador; per API, `415 file_type_not_allowed`).
+- **Pujada.** Tres camins, un sol servei:
+  - UI: `POST /expenses/{id}/files` (multipart, `origin`), amb `accept="image/*,application/pdf"` perquè el mòbil
+    ofereixi la càmera.
+  - Per API amb token (el bot): la mateixa ruta; és `auth: 'any'` i multipart, per això no és eina MCP.
+  - Per MCP: `POST /expenses/{id}/upload-links` torna `APP_URL/u/<token>` (la taula `upload_links` admet
+    `owner_type = 'expense'`); la pàgina `/u/` existent desa el fitxer amb `origin = 'photo'` si és imatge.
+- **Projecte i cost directe.** Una despesa `recorded`, no arxivada i no incompleta, amb `project_id`, té una fila de
+  `direct_costs` (columna nova `expense_id`, única): `amount = cost`, `currency` = la de la societat, `incurred_on =
+  issue_date`, `rebillable`, descripció = categoria · proveïdor. El servei de despeses la crea, l'actualitza i la retira
+  (`deleted_at`) en la mateixa transacció, amb `assertProjectOpen` per a la data antiga i la nova (`409 period_locked`).
+  Moneda del projecte diferent → `409 currency_mismatch`. Editar o esborrar aquest cost des del projecte →
+  `409 managed_by_expense`. El selector de projecte de comptabilitat és `GET /accounting/projects?q=` (id, nom, client,
+  moneda; cap altre camp). La marca d'economia del projecte no hi intervé: la marca de comptabilitat ho autoritza i
+  l'auditoria ho diu (`expense.direct_cost`).
+- **Arxivar.** `POST /expenses/{id}/archive` (`reason`, `confirm: 'destructive'`): treu el cost directe (amb el
+  bloqueig del mes) i la despesa surt dels totals i de les exportacions, que la poden incloure marcada (`archived`).
+  `POST /expenses/{id}/restore` la torna.
+- **Recurrents** (`recurring_expenses`): `legal_entity_id`, `supplier_id`, `category_id`, `description`, `currency`,
+  plantilla de línies (jsonb: base estimada, tipus, règim), `withholding_type_id`, `document_kind`, `period_unit`
+  (`month` | `quarter` | `year`), `every` (1–24; «cada N mesos» = `month` amb `every = N`), `next_on`,
+  `notice_days` (0–30, per defecte 3), `project_id`, `rebillable`, `active`, `version`. El planificador:
+  - `notice_days` abans de `next_on`, des de les 08:00, avís `expense_recurring_due` (un cop per renovació);
+  - el dia de `next_on`, crea la despesa `to_confirm` amb la plantilla (`issue_date = next_on`) i avança `next_on`
+    (el 31 cau a l'últim dia del mes). Idempotent per `(recurring_expense_id, issue_date)` (índex únic): una caiguda o
+    dues instàncies no en creen dues.
+  - Una despesa `to_confirm` no compta als totals, no té número ni cost directe i no surt a l'exportació.
+    `POST /expenses/{id}/confirm` (amb `version` i, opcionalment, els valors reals) la passa a `recorded`.
+- **Període tancat.** `legal_entities.expenses_closed_until` (date, nul = obert). `PUT /legal-entities/{id}/expenses-period`
+  (admin de comptabilitat, persona, motiu, auditat). Amb `issue_date` ≤ aquesta data, crear, confirmar, arxivar,
+  restaurar o canviar camps fiscals (data, proveïdor, justificant, número, categoria, línies, retenció, moneda, canvi,
+  projecte) → `409 period_closed`. Es pot continuar canviant pagament, notes, revisió i justificants.
+- **Avisos.** Tipus nous a `TEAM_NOTIFICATION_KINDS`: `expense_recurring_due`, `expense_to_confirm` (el dia que es
+  crea) i `expense_payable_overdue`, tots tres a `PUSH_DEFAULT_KINDS`. Destinataris: persones actives amb la marca. Al
+  títol, només el proveïdor o el concepte; mai imports.
+- **Exportacions** (`produces: 'text/csv'`, i JSON amb `format=json`; `toCsv` neutralitza fórmules):
+  - `GET /expenses/register?legalEntityId&from&to`: llibre de factures rebudes (asset 15 §4): número de registre,
+    data del document i de l'operació, proveïdor (nom, NIF, país), número del document, tipus de justificant, una fila
+    per línia d'impost (base, tipus, quota, règim, deduïble), retenció, total, moneda original i canvi, `incomplete`.
+    Només `recorded`; arxivades amb `includeArchived=true`.
+  - `GET /expenses/withholdings?legalEntityId&year&quarter`: per perceptor (proveïdor, NIF), tipus de retenció, base,
+    percentatge i import.
+  - `GET /expenses/summary?legalEntityId&from&to`: totals per categoria (base, impost deduïble i no deduïble, cost) i
+    el total anual de les categories `entertainment`, amb el recompte d'incompletes i de per confirmar.
+- **Agents i assistent.** Totes les rutes, etiqueta `Accounting`, directes per a un agent amb la marca (registrar no mou
+  diners): crear, editar, pagar, confirmar, proveïdors, categories i recurrents. `confirm: 'destructive'`: arxivar
+  despeses, proveïdors, categories i recurrents, desfer un pagament i retirar un justificant. Cap ruta nova a
+  `approval`. L'assistent porta `createExpense` i `listExpenses` al nucli; la resta, per `searchTools`, amb frases
+  noves a `tests/assistant-coverage.test.ts` («registra una despesa», «he pagat la factura de…», «subscripció»,
+  «tiquet del dinar»). Els resums de les eines diuen que les dades del tiquet les llegeix l'agent i que el justificant
+  va per `createExpenseUploadLink`.
+- **Auditoria.** `expense.create`, `expense.update` (camps, no valors), `expense.confirm`, `expense.review`,
+  `expense.pay`, `expense.unpay`, `expense.archive`, `expense.restore`, `expense.file_add`, `expense.file_detach`,
+  `expense.direct_cost`, `expenses_period.update`, `supplier.*`, `expense_category.*`, `withholding_type.*`,
+  `recurring_expense.*`. Sense imports ni proveïdors als `console.error`.
+- **Navegació.** Pestanyes de Comptabilitat: Factures · Pressupostos · **Despeses** · **Proveïdors** · **Recurrents** ·
+  Catàleg · Configuració (amb **Categories**, **Retencions** i **Període tancat**). Botó «Nova despesa» a la paleta
+  d'ordres. Al mòbil, `/accounting/expenses/new` és un formulari curt: justificant (càmera), proveïdor, data, total,
+  categoria i «Desglossa l'impost» per a les línies.
+
+## User stories & flows
+
+1. **Dinar amb un client (agent).** L'agent llegeix la foto → `createExpense` (proveïdor nou o existent, tiquet,
+   una línia amb l'IGI, «Atencions a clients») → la despesa neix per revisar, amb l'impost no deduïble →
+   `createExpenseUploadLink` → el propietari obre l'enllaç al telèfon i hi puja la foto → la revisa a Despeses.
+2. **Factura en USD.** Comptable → Nova despesa: proveïdor, `full`, USD, línia en inversió del subjecte passiu, canvi
+   i font → hi posa el projecte i «repercutible» → «Marca com a pagada» amb el compte i l'import carregat.
+3. **Recurrent.** Recurrents → nova (proveïdor, import estimat, mensual, avís 3 dies) → avís push → el dia, despesa
+   «per confirmar» → «Confirma» amb l'import real → rep el número de registre.
+4. **Professional amb retenció.** Proveïdor amb retenció del 15 % per defecte → la despesa mostra total, retenció i
+   import a pagar.
+5. **Gestor.** Despeses → «Exporta» → llibre de rebudes del trimestre (CSV) i retencions → Configuració → Període
+   tancat fins al final del trimestre.
+
+## Architecture touchpoints
+
+- `server/database/schema/accounting.ts` (taules noves) i una migració `0048_accounting_expenses.sql` (categories
+  inicials i sèrie `expense` per societat com a dades).
+- `server/services/accounting/`: `expense-totals.ts` (pur), `expenses.ts`, `expense-files.ts`, `suppliers.ts`,
+  `expense-categories.ts`, `withholdings.ts`, `recurring.ts`, `expense-notices.ts`, `expense-exports.ts`; `series.ts`
+  (tipus `expense`), `upload-links.ts` (propietari `expense`), `config.ts` (període tancat).
+- `server/services/rates.ts` (costos directes: `managed_by_expense`), `month-lock.ts` (reutilitzat), `files.ts`
+  (`owner_type`, `origin`), `notifications.ts` i `schema/core.ts` (tipus i push), `server/plugins/scheduler.ts`.
+- `server/contracts/routes.ts` i `responses.ts`, `server/assistant/tools.ts`, `services/assistant/hold.ts`.
+- `app/pages/accounting/` (`expenses/index`, `expenses/[id]`, `expenses/new`, `suppliers`, `recurring`), components
+  `ExpenseForm`, `TaxLinesEditor`, `ReceiptList`, `SupplierPicker`, `ProjectPicker`, `PayExpenseDialog`; i18n `ca.json`.
+
+## API
+
+Totes sota `/api/v1`, etiqueta `Accounting`, `auth: 'any'` i `requireAccounting`, llevat que s'indiqui.
+
+| Ruta | Què |
+|---|---|
+| `GET` `POST /expense-categories`, `PATCH /expense-categories/{id}` | categories (arxivar amb `active`) |
+| `GET` `POST /suppliers`, `GET` `PATCH /suppliers/{id}` | proveïdors |
+| `GET` `POST /legal-entities/{id}/withholding-types`, `PATCH /withholding-types/{id}` | retencions (admin, persona) |
+| `PUT /legal-entities/{id}/expenses-period` | període tancat (admin, persona) |
+| `POST /accounting/expense-preview` | totals d'una despesa sense desar |
+| `GET` `POST /expenses`, `GET` `PATCH /expenses/{id}` | despeses |
+| `POST /expenses/{id}/confirm` · `/review` · `/archive` · `/restore` | cicle |
+| `POST` `DELETE /expenses/{id}/pay` | pagament |
+| `GET` `POST /expenses/{id}/files`, `GET` `DELETE /expense-files/{id}`, `POST /expenses/{id}/upload-links` | justificants |
+| `GET /accounting/projects` | selector de projecte (id, nom, client, moneda) |
+| `GET` `POST /recurring-expenses`, `GET` `PATCH /recurring-expenses/{id}` | recurrents (arxivar amb `active`) |
+| `GET /expenses/register`, `GET /expenses/withholdings`, `GET /expenses/summary` | exportacions i resum |
+
+Llista de despeses amb `legalEntityId`, `supplierId`, `categoryId`, `projectId`, `status`, `payment` (`pending` |
+`paid` | `overdue`), `needsReview`, `noReceipt`, `incomplete`, `includeArchived`, `from`, `to`, `q`, `limit` i cursor.
+Edicions amb `version` (`409 stale`); ordres amb `Idempotency-Key`. Codis d'error nous: `duplicate_expense`,
+`tax_mismatch`, `tax_rate_required`, `period_closed`, `managed_by_expense`, `not_to_confirm`, `already_paid`,
+`not_paid`, `expense_archived`, `invalid_bank_account`, `invalid_category`, `invalid_supplier`.
+
+## Schema
+
+- `expense_categories`, `suppliers`, `withholding_types`, `expenses`, `expense_tax_lines`, `recurring_expenses` (camps a
+  «Decisions locked»).
+- `legal_entities` + `expenses_closed_until`.
+- `direct_costs` + `expense_id` (únic, FK).
+- `files` + `origin`, `detached_at`; `files.owner_type` + `expense`.
+- `upload_links.owner_type` + `expense` (el `CHECK` canvia).
+- `number_series.kind` + `expense`; `SERIES_KINDS` també.
+- Restriccions: únic parcial de duplicats; únic `(recurring_expense_id, issue_date)`; únic
+  `(legal_entity_id, register_number)` on no és nul; `CHECK` `register_number` ⇔ `recorded`; `CHECK` pagada ⇔
+  `paid_on` amb mètode; percentatges 0–100; `every` 1–24.
+
+## Behaviors
+
+Per ordre de risc:
+
+1. Sense `canManageAccounting`, totes les rutes de despeses responen `403`, també amb `canViewFinance` o un token
+   d'agent sense la marca; `GET /accounting/projects` no retorna cap camp de contingut.
+2. L'impost d'un tiquet o d'una simplificada no qualificada no és deduïble; el d'una completa ho és amb el % de la
+   categoria; la inversió del subjecte passiu calcula la quota, no la paga i la dedueix.
+3. Els totals (diverses línies, conversió de moneda, retenció, arrodoniments) els calcula el servidor en cèntims i
+   tenen prova; una despesa en una altra moneda sense canvi és incompleta i no compta com a zero.
+4. Dos registres simultanis d'una societat reben números de registre consecutius; una despesa per confirmar no en té.
+5. El mateix proveïdor i número de document es rebutja (`409 duplicate_expense`); sense número, avisa.
+6. Amb projecte, el cost directe neix, canvia i desapareix amb la despesa en la mateixa transacció; amb el mes tancat,
+   `409 period_locked`; des del projecte no es pot tocar.
+7. Amb el període tancat, els camps fiscals no es poden canviar (`409 period_closed`) i el pagament sí.
+8. El planificador crea una sola despesa per renovació encara que corri dues vegades, avança la data i avisa abans.
+9. Una despesa creada per un agent neix per revisar; la de l'assistent, no.
+10. Un justificant retirat no s'esborra del disc; l'original electrònic manté el hash; l'enllaç de pujada d'una despesa
+    funciona un sol cop i amb les mateixes respostes 404 que el del plantejat.
+11. Pagar i desfer el pagament canvien l'estat derivat; una despesa pendent vençuda avisa un cop.
+12. El llibre de rebudes té una fila per línia d'impost, només despeses registrades, i neutralitza fórmules; les
+    retencions es sumen per perceptor i trimestre.
+13. Arxivar treu la despesa dels totals i el cost directe; restaurar-la el torna.
+14. El NIF repetit d'un proveïdor avisa sense bloquejar.
+15. L'alta ràpida al mòbil, les línies d'impost, pagar, confirmar i exportar es fan només amb el teclat, sense errors
+    d'axe (A19).
+
+## Build tickets
+
+### OR-1 — Categories, proveïdors i retencions
+
+- **Goal:** la configuració de despeses existeix i es pot gestionar per API i UI.
+- **Scope:** migració (`expense_categories` amb les 16 inicials, `suppliers`, `withholding_types`, sèrie `expense` de
+  cada societat, `expenses_closed_until`); serveis i rutes; pestanya «Proveïdors» i, a Configuració, «Categories» i
+  «Retencions»; `SupplierPicker`.
+- **Deps:** cap (v0.26.0 publicada).
+- **Done means:** amb la marca creo un proveïdor amb categoria i retenció per defecte, edito i arxivo categories, i un
+  admin crea un tipus de retenció; sense la marca, `403`.
+- **Checklist:** `tests/accounting-suppliers.test.ts` (NIF repetit avisa, arxivar, permisos, agent); `contracts.test`;
+  tipus; i18n.
+
+### OR-2 — Despesa i càlcul
+
+- **Goal:** una despesa es registra amb línies d'impost, retenció i moneda, i el servidor en calcula els totals.
+- **Scope:** `expenses`, `expense_tax_lines`; `expense-totals.ts`; `POST /accounting/expense-preview`; crear, editar,
+  llegir, llistar; número de registre; duplicats; incompleta; arxivar i restaurar; pestanya «Despeses» (llista amb
+  filtres i peu de totals) i fitxa amb `ExpenseForm` i `TaxLinesEditor`.
+- **Deps:** OR-1.
+- **Done means:** per API i per UI registro una completa amb dos tipus, un tiquet, una en USD amb inversió i una amb
+  retenció, i els totals, el deduïble i l'import a pagar surten com diu la regla.
+- **Checklist:** `tests/expense-totals.test.ts` (pur: deduïble per justificant, inversió, conversió, arrodoniments,
+  tolerància de la quota); `tests/expenses.test.ts` (número concurrent, duplicats, incompleta, arxivar, `stale`).
+
+### OR-3 — Pagament i venciment
+
+- **Goal:** se sap què queda per pagar i avisa quan venç.
+- **Scope:** `pay` i desfer; estat derivat i filtre `payment`; `expense_payable_overdue` al planificador i a
+  `PUSH_DEFAULT_KINDS`; `PayExpenseDialog`.
+- **Deps:** OR-2.
+- **Done means:** marco una despesa pagada amb compte i import carregat i la desfaig; una de pendent vençuda avisa un
+  cop a cada persona amb la marca, també per push.
+- **Checklist:** `tests/expense-payments.test.ts` (compte d'una altra societat, doble pagament, avís un sol cop).
+
+### OR-4 — Justificants
+
+- **Goal:** cada despesa té els seus justificants, pujats des del mòbil, per API o per enllaç.
+- **Scope:** `files.owner_type = 'expense'`, `origin`, `detached_at`; rutes de fitxers; `upload_links` per a despeses i
+  `origin` a la pàgina `/u/`; `ReceiptList` amb càmera; filtre `noReceipt`.
+- **Deps:** OR-2.
+- **Done means:** pujo una foto des del mòbil, un PDF original per API amb un token i un fitxer per enllaç d'un sol ús;
+  retirar-ne un el desvincula sense esborrar-lo.
+- **Checklist:** `tests/expense-files.test.ts` (hash, origen, retirar, enllaç usat o caducat → 404, permisos).
+
+### OR-5 — Projecte i cost directe
+
+- **Goal:** una despesa imputada a un projecte n'és el cost directe, sense entrar-la dos cops.
+- **Scope:** `direct_costs.expense_id`; sincronització al servei; `managed_by_expense` a `rates.ts`;
+  `GET /accounting/projects`; `ProjectPicker`; la marca «repercutible».
+- **Deps:** OR-2.
+- **Done means:** imputar, canviar l'import, moure de projecte o de mes, arxivar i restaurar mantenen el cost directe;
+  amb el mes tancat, `409 period_locked`; el projecte en mostra el cost i el tancament del mes el repercuteix.
+- **Checklist:** `tests/expense-direct-costs.test.ts` (transaccionalitat, bloqueig del mes, moneda, comptable sense
+  accés al contingut del projecte).
+
+### OR-6 — Recurrents
+
+- **Goal:** subscripcions i lloguers generen les despeses i avisen abans.
+- **Scope:** `recurring_expenses`; rutes; planificador (avís, creació idempotent, avançar la data); `confirm`;
+  `expense_recurring_due` i `expense_to_confirm`; pestanya «Recurrents» i filtre «Per confirmar».
+- **Deps:** OR-2, OR-3.
+- **Done means:** una recurrent mensual avisa 3 dies abans, crea la despesa per confirmar el dia (una sola encara que el
+  planificador corri dues vegades) i en confirmar-la rep el número.
+- **Checklist:** `tests/recurring-expenses.test.ts` (31 del mes, trimestral, cada N mesos, idempotència, arxivar).
+
+### OR-7 — Període tancat
+
+- **Goal:** el que el gestor ja ha liquidat no es pot tocar.
+- **Scope:** `PUT /legal-entities/{id}/expenses-period`; comprovació a tots els camins d'escriptura; Configuració ›
+  Període tancat; la fitxa explica per què un camp és de només lectura.
+- **Deps:** OR-2, OR-5, OR-6.
+- **Done means:** amb el període tancat, crear, confirmar, arxivar o canviar un camp fiscal d'una despesa anterior
+  respon `409 period_closed`, i pagar-la i afegir-hi justificants funciona.
+- **Checklist:** `tests/expenses-period.test.ts`.
+
+### OR-8 — Exportacions i resum
+
+- **Goal:** el gestor rep el llibre de rebudes i les retencions sense refer-los.
+- **Scope:** `register`, `withholdings` i `summary` (CSV i JSON); botó «Exporta» i resum per categoria a la pestanya.
+- **Deps:** OR-2, OR-4.
+- **Done means:** baixo el llibre del trimestre amb una fila per línia d'impost i les retencions per perceptor, i el
+  resum mostra el total anual d'atencions.
+- **Checklist:** `tests/expense-exports.test.ts` (columnes, fórmules neutralitzades, incompletes, arxivades).
+
+### OR-9 — Agents i assistent
+
+- **Goal:** el camí de la foto a l'agent funciona de punta a punta.
+- **Scope:** `needs_review` i `review`; resums i errors de les eines; nucli i frases de l'assistent;
+  `confirm: 'destructive'` a `tests/assistant.test.ts`; prova del recorregut MCP.
+- **Deps:** OR-4.
+- **Done means:** un agent amb la marca crea el proveïdor i la despesa per revisar i rep l'enllaç; l'assistent troba les
+  eines amb les frases típiques i deixa pendent arxivar.
+- **Checklist:** `tests/expenses-agents.test.ts`, `assistant-coverage.test.ts`, `assistant.test.ts`, `contracts.test`.
+
+### OR-10 — Accessibilitat, teclat i mòbil
+
+- **Goal:** A19 als recorreguts nous.
+- **Scope:** `e2e/accounting-expenses.spec.ts` (alta ràpida al mòbil, línies d'impost amb el teclat, pagar, confirmar,
+  exportar) i les vistes noves a `e2e/a11y.spec.ts`.
+- **Deps:** OR-1–OR-9.
+- **Done means:** els recorreguts passen només amb el teclat, a 390 i 1440 px, en clar i fosc, sense errors d'axe.
+- **Checklist:** `bun run build && bun run test:e2e` (suite completa un cop, al final de la versió).
+
+### OR-11 — Docs i verificació
+
+- **Goal:** la documentació diu el que fa el producte.
+- **Scope:** `docs/product-spec.md`, `data-model.md`, `permissions.md`, `integrations.md` (enllaç de pujada i API amb
+  token), `verification.md`, `roadmap.md`, `decisions.md`; changelog de la v0.27.0.
+- **Deps:** OR-10.
+- **Done means:** cada comportament de la llista té la seva prova anotada a `docs/verification.md`.
+- **Checklist:** `bun run test`, `bun run typecheck`.
