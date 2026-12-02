@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.25.0 — app instal·lable (construïda, sense publicar)
+## v0.25.0 — app instal·lable (publicada 2026-12-02)
 
 Spec: [installable-app](../product/specs/installable-app.md). Cap prova d'aquesta secció s'ha fet en un dispositiu
 real: el que demana un iPhone o un Mac és a la taula de pendents de més avall.
@@ -76,7 +76,7 @@ Decideix si `PWA_WORKER` passa de `push` a `all` ([decisió 05](../product/plans
 
 Resultat: **pendent**. Valor vigent: `push`.
 
-## v0.24.0 — assistent en modal i revisió de Projectes i Avui (en curs)
+## v0.24.0 — assistent en modal i revisió de Projectes i Avui (publicada 2026-12-02)
 
 | Canvi | Prova | Resultat |
 |---|---|---|

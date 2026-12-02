@@ -28,6 +28,8 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.25.0 | 2026-12-02 | App instal·lable: s'instal·la des del navegador a l'escriptori i al mòbil amb la icona i el nom de cada instal·lació, diu «Sense connexió» i envia notificacions push opcionals a l'equip |
+| v0.24.0 | 2026-12-02 | Assistent en modal i barra ràpida (⌘J); Avui i Projectes revisats |
 | v0.23.2 | 2026-12-01 | Rendiment: els fitxers estàtics surten comprimits (brotli o gzip) |
 | v0.23.1 | 2026-12-01 | Correcció: l'assistent amb Codex (el ChatGPT de cada persona) funciona a la imatge de producció |
 | v0.23.0 | 2026-11-30 | Plantilles de projecte: desar un projecte com a plantilla, compartir-la i començar-ne de nous (també en guanyar un plantejat) amb data d'inici, persona per rol i vista prèvia |
@@ -38,10 +40,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-En curs: **v0.24.0**, assistent en modal i barra ràpida, i revisió de Projectes i Avui
-([changelog](../product/v0.24.0/changelog.md)), i **v0.25.0**, app instal·lable: s'instal·la des del navegador, diu
-«Sense connexió» i envia notificacions push opcionals a l'equip ([changelog](../product/v0.25.0/changelog.md)).
-Totes dues construïdes i sense publicar. Després: salut dels projectes (v0.26.0).
+Cap versió en curs. Publicades el 2026-12-02: la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
+([verification](verification.md)). Després: salut dels projectes (v0.26.0).
 
 ## Pendent del propietari
 
