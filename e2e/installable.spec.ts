@@ -155,7 +155,10 @@ test('the administration gives the app its own icon and short name, and can go b
   await expect(card.getByRole('alert')).toHaveText(/massa petita/)
   await expect(card.getByRole('button', { name: 'Desa la icona' })).toHaveCount(0)
 
-  // A square image: preview, then save with the keyboard.
+  // A square image: preview, then save with the keyboard. What is being typed in the form above stays as typed.
+  const company = page.getByLabel('Empresa operadora')
+  const saved = await company.inputValue()
+  await company.fill('Canvi sense desar')
   await picker.setInputFiles('public/icons/maskable-512.png')
   await expect(card.getByText('Vista prèvia: encara no s\'ha desat.')).toBeVisible()
   await expect(card.getByRole('img')).toHaveCount(2)
@@ -163,6 +166,7 @@ test('the administration gives the app its own icon and short name, and can go b
   await page.keyboard.press('Enter')
   await expect(page.getByText('Icona desada')).toBeVisible()
   await expect(card.getByText('Ara es fa servir la icona que vau pujar.')).toBeVisible()
+  await expect(company).toHaveValue('Canvi sense desar')
   await expect(favicon).toHaveAttribute('href', /^\/app-icon\/[0-9a-f]{16}-192\.png$/)
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /^\/app-icon\/[0-9a-f]{16}-180\.png$/)
   const own = (await manifest()).icons.map(i => i.src)
@@ -178,6 +182,9 @@ test('the administration gives the app its own icon and short name, and can go b
   await card.getByRole('button', { name: 'Treu la icona' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Treu la icona' }).click()
   await expect(page.getByText('Icona treta')).toBeVisible()
+  await expect(card.getByText('Ara es fa servir la marca de Whitespring.')).toBeVisible()
+  await expect(company).toHaveValue('Canvi sense desar')
+  await company.fill(saved) // the short name below is saved with the whole form
   await expect(favicon).toHaveAttribute('href', '/icons/icon-192.png')
   expect((await manifest()).icons[0]!.src).toBe('/icons/icon-192.png')
   const old = await anonymous.get(own[0]!)

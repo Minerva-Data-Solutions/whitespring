@@ -11,7 +11,10 @@ const { confirm } = useConfirm()
 const settings = useSettings()
 // The same request the app shell made: refreshing it changes the favicon without a reload.
 const { data: pub, refresh } = usePublicSettings()
-const custom = computed(() => !!settings.value?.appIconUpdatedAt)
+// Its own state: writing the change into `settings` would make the General form next to this card copy the saved
+// values over what is being typed there. A later save of that form brings fresh settings, and this follows them.
+const custom = ref(!!settings.value?.appIconUpdatedAt)
+watch(() => settings.value?.appIconUpdatedAt, (at) => { custom.value = !!at })
 const picker = ref<HTMLInputElement>()
 const draft = shallowRef<AppIconFiles | null>(null)
 const problem = ref('')
@@ -39,7 +42,7 @@ async function apply(request: () => Promise<AppIcon>, done: string) {
   busy.value = true
   try {
     const res = await request()
-    if (settings.value) settings.value = { ...settings.value, appIconUpdatedAt: res.updatedAt }
+    custom.value = res.custom
     await refresh()
     discard()
     toasts.success(done)
