@@ -1,8 +1,8 @@
 # Changelog — v0.26.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-02).
 
-## [0.26.0] — sense data
+## [0.26.0] — 2026-12-02
 
 ### Added
 
