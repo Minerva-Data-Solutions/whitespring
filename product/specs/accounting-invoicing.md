@@ -728,6 +728,14 @@ Per ordre de risc:
   `403 accounting_forbidden`); el nom, la moneda i l'estat continuen sent d'administrador.
 - **Sense Typst, els PDF desats es poden baixar**: només la vista prèvia d'esborranys, emetre i enviar en depenen.
 
+### Revisió del nasty judge (ronda 5, codi, 2026-12-02)
+
+- **Un pressupost només es vincula a projectes d'àrees d'empresa** (`400 invalid_project`) i, si el projecte es mou
+  després a una àrea personal, la resposta ja no el nomena (`project: null`): les àrees personals són invisibles per a
+  tothom excepte el propietari, també per al comptable.
+- **Els comptes predeterminats es serialitzen per societat** (bloqueig de la fila de la societat en crear i editar):
+  dos comptes «predeterminats» alhora es desen tots dos i en queda un sol de predeterminat, sense cap error 500.
+
 ### OR-12 — Docs i verificació
 
 - **Goal:** la documentació diu el que fa el producte.

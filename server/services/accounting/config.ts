@@ -37,8 +37,9 @@ export const BankAccountPatch = BankAccountInput.partial().extend({
   version: z.number().int().positive(),
 })
 
-async function requireEntity(db: DbOrTx, id: string) {
-  const [e] = await db.select().from(legalEntities).where(eq(legalEntities.id, id))
+async function requireEntity(db: DbOrTx, id: string, lock = false) {
+  const q = db.select().from(legalEntities).where(eq(legalEntities.id, id))
+  const [e] = lock ? await q.for('update') : await q
   return e ?? notFound()
 }
 
@@ -67,7 +68,8 @@ async function clearDefault(tx: DbOrTx, legalEntityId: string, exceptId?: string
 export async function createBankAccount(actor: Actor, legalEntityId: string, input: z.output<typeof BankAccountInput>, key?: string) {
   requireAccountingAdmin(actor)
   return onceByKey(actor.userId, key, 'bank_accounts.create', async (tx) => {
-    const entity = await requireEntity(tx, legalEntityId)
+    // The company row serialises default changes: two «default» accounts at once never both pass clearDefault.
+    const entity = await requireEntity(tx, legalEntityId, true)
     if (input.isDefault) await clearDefault(tx, legalEntityId)
     const [row] = await tx.insert(bankAccounts).values({ ...input, legalEntityId, currency: input.currency ?? entity.currency }).returning(columns)
     await audit(tx, actor, 'bank_account.create', 'bank_account', row!.id, { legalEntityId })
@@ -79,6 +81,10 @@ export async function updateBankAccount(actor: Actor, id: string, patch: z.outpu
   requireAccountingAdmin(actor)
   const { version, ...set } = patch
   return getDb().transaction(async (tx) => {
+    // Company first, then the account: the same order as creating one, so default changes queue up per company.
+    const [owner] = await tx.select({ legalEntityId: bankAccounts.legalEntityId }).from(bankAccounts).where(eq(bankAccounts.id, id))
+    if (!owner) notFound()
+    await requireEntity(tx, owner!.legalEntityId, true)
     const [cur] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, id)).for('update')
     if (!cur) notFound()
     if (cur!.version !== version) fail(409, 'stale')

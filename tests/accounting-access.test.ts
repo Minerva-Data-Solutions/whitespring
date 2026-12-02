@@ -196,6 +196,18 @@ describe('bank accounts (OR-1)', () => {
     await expectFail(createBankAccount(await loadActor(w.admin.userId), w.minerva.id, body.parse({ name: 'Meu', iban: IBAN })), 403, 'accounting_forbidden')
   })
 
+  it('two default accounts created at once: both are saved and exactly one stays the default', async () => {
+    const w = await world()
+    const body = routes.createBankAccount.body
+    const results = await Promise.allSettled([
+      createBankAccount(w.admin, w.minerva.id, body.parse({ name: 'A', iban: IBAN, isDefault: true })),
+      createBankAccount(w.admin, w.minerva.id, body.parse({ name: 'B', iban: IBAN2, isDefault: true })),
+    ])
+    expect(results.map(r => r.status)).toEqual(['fulfilled', 'fulfilled'])
+    const list = await listBankAccounts(w.accountant, w.minerva.id)
+    expect(list.filter(x => x.isDefault)).toHaveLength(1)
+  })
+
   it('an Idempotency-Key replay creates the account once', async () => {
     const w = await world()
     const input = routes.createBankAccount.body.parse({ name: 'Principal', iban: IBAN })

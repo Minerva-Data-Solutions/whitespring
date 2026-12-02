@@ -9,10 +9,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import {
-  clientAccounts, files, invoices, legalEntities, plannedProjects, projects, quoteLines, quoteMilestones, quoteRevisions, quotes, QUOTE_STATUSES,
-  SECOND_LOCALES, type QuoteSnapshot,
-} from '../../database/schema'
+import { QUOTE_STATUSES, SECOND_LOCALES, clientAccounts, files, invoices, legalEntities, plannedProjects, projects, quoteLines, quoteMilestones, quoteRevisions, quotes, type QuoteSnapshot, workAreas } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -165,10 +162,11 @@ const isExpired = (q: Pick<Quote, 'status' | 'validUntil'>, day: string) => q.st
 export async function quoteView(db: DbOrTx, q: Quote) {
   const [p] = await db.select({
     entityName: legalEntities.name, clientName: clientAccounts.name, clientLegalName: clientAccounts.legalName, clientTaxId: clientAccounts.taxId,
-    clientCountry: clientAccounts.country, plannedName: plannedProjects.name, projectName: projects.name,
+    clientCountry: clientAccounts.country, plannedName: plannedProjects.name, projectName: projects.name, projectAreaKind: workAreas.kind,
   }).from(quotes)
     .innerJoin(legalEntities, eq(legalEntities.id, quotes.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, quotes.clientId))
     .leftJoin(plannedProjects, eq(plannedProjects.id, quotes.plannedProjectId)).leftJoin(projects, eq(projects.id, quotes.projectId))
+    .leftJoin(workAreas, eq(workAreas.id, projects.areaId))
     .where(eq(quotes.id, q.id))
   const { lines, totals } = await quoteTotals(db, q)
   const doc = await documentView(db, lines, totals)
@@ -179,7 +177,8 @@ export async function quoteView(db: DbOrTx, q: Quote) {
     legalEntity: { id: q.legalEntityId, name: p!.entityName },
     client: { id: q.clientId, name: p!.clientName, legalName: p!.clientLegalName, taxId: p!.clientTaxId, country: p!.clientCountry },
     plannedProject: q.plannedProjectId ? { id: q.plannedProjectId, name: p!.plannedName! } : null,
-    project: q.projectId ? { id: q.projectId, name: p!.projectName! } : null,
+    // A project moved to a personal area later keeps the link but is never named (personal areas are invisible).
+    project: q.projectId && p!.projectAreaKind === 'business' ? { id: q.projectId, name: p!.projectName! } : null,
     currency: q.currency, issueDate: q.issueDate, validUntil: q.validUntil, discount: discountOf(q.discountKind, q.discountValue),
     notes: q.notes, secondLocale: q.secondLocale, bankAccountId: q.bankAccountId,
     ...doc,
@@ -204,8 +203,10 @@ async function checkLinks(db: DbOrTx, clientId: string, plannedProjectId: string
     if (p?.clientId !== clientId) fail(400, 'invalid_planned_project')
   }
   if (projectId) {
-    const [p] = await db.select({ clientId: projects.clientId }).from(projects).where(eq(projects.id, projectId))
-    if (p?.clientId !== clientId) fail(400, 'invalid_project')
+    // Only business projects: a personal area is invisible to everyone but its owner, accountants included.
+    const [p] = await db.select({ clientId: projects.clientId, kind: workAreas.kind }).from(projects)
+      .innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(eq(projects.id, projectId))
+    if (p?.clientId !== clientId || p.kind !== 'business') fail(400, 'invalid_project')
   }
 }
 

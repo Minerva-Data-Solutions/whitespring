@@ -22,7 +22,8 @@ import { listNumberSeries, updateNumberSeries } from '../server/services/account
 import { createShareLink, listShareLinks, serveShareLink } from '../server/services/accounting/share-links'
 import { createTaxExemption, createTaxRate } from '../server/services/accounting/taxes'
 import { createAgent, updateAgent } from '../server/services/agents'
-import { createArea, setAreaMember } from '../server/services/areas'
+import { createArea, listAreas, setAreaMember } from '../server/services/areas'
+import { createProject } from '../server/services/projects'
 import { saveClient } from '../server/services/clients'
 import { createPlanned } from '../server/services/pipeline/planned-projects'
 import { approveProposal, createProposal, type Executor } from '../server/services/proposals'
@@ -188,6 +189,19 @@ describe('revisions and number (behaviour 11)', () => {
     const q = await draft(w)
     await expectFail(patch(w.accountant, q.id, { clientId: other.id, version: q.version }), 400, 'invalid_planned_project')
     await expectFail(draft(w, { issueDate: '2026-11-20', validUntil: '2026-11-01' }), 400, 'invalid_interval')
+  })
+
+  it('a project in a personal area is never linked nor shown: a quote only names business projects', async () => {
+    const w = await world()
+    const personal = (await listAreas(w.admin)).find(a => a.kind === 'personal')!
+    const mine = await createProject(w.admin, { areaId: personal.id, clientId: w.client.id, name: 'Projecte privat', currency: 'EUR' })
+    await expectFail(draft(w, { projectId: mine.id }), 400, 'invalid_project')
+    const shared = await createProject(w.admin, { areaId: w.area.id, clientId: w.client.id, name: 'Web', currency: 'EUR' })
+    const q = await draft(w, { projectId: shared.id })
+    expect(q.project).toEqual({ id: shared.id, name: 'Web' })
+    // Moved later to a personal area: the quote keeps the link but no longer names it to anyone.
+    await getDb().update(projects).set({ areaId: personal.id }).where(eq(projects.id, shared.id))
+    expect((await getQuote(w.manager, q.id)).project).toBeNull()
   })
 
   it('the calculation of a saved quote keeps its lines\' tax', async () => {
