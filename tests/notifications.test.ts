@@ -1,6 +1,7 @@
 // v0.5.0 OR-2: notifications (product/specs/us-diari.md, us-diari ticket 02).
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { addDays } from '../shared/utils/tz'
 import { getDb } from '../server/database'
 import { emailOutbox, notifications, timeEntries } from '../server/database/schema'
 import { createArea, setAreaMember } from '../server/services/areas'
@@ -72,14 +73,17 @@ describe('OR-2 notifications', () => {
 
   it('due digest: one per person per local day, only open tasks due within 7 days', async () => {
     const { admin, ana, project } = await team()
-    const today = new Date().toISOString().slice(0, 10)
-    const inDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)
+    // One fixed clock, on purpose where the UTC day and the installation's day differ: 23:30 UTC is already
+    // 00:30 of the 16th in Europe/Andorra. The digest and its key go by the installation's day.
+    const now = new Date('2030-01-15T23:30:00Z')
+    const today = '2030-01-16'
+    const inDays = (n: number) => addDays(today, n)
     await createTask(admin, project.id, { title: 'Soon', assigneeId: ana.userId, dueDate: inDays(2) })
     await createTask(admin, project.id, { title: 'Far', assigneeId: ana.userId, dueDate: inDays(30) })
     await createTask(admin, project.id, { title: 'Done', assigneeId: ana.userId, dueDate: inDays(1), status: 'done' })
     await getDb().delete(notifications)
-    expect(await runDueDigest(new Date())).toBe(1)
-    expect(await runDueDigest(new Date())).toBe(0) // idempotent for the day
+    expect(await runDueDigest(now)).toBe(1)
+    expect(await runDueDigest(now)).toBe(0) // idempotent for the day
     const [n] = await listNotifications(ana, {})
     expect(n).toMatchObject({ kind: 'due_soon', dedupeKey: `due:${today}` })
     expect(n!.title).toContain('1')

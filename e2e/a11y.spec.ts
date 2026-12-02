@@ -213,6 +213,9 @@ const VIEWS: View[] = [
     await sheetReady(page)
     await page.getByRole('button', { name: 'Afegeix temps fet', exact: true }).click()
     const dlg = await workedOpen(page)
+    // Both rows on past days: the first row starts as today, where 1 h 30 only fits once the day is that old
+    // (the view failed when the suite ran shortly after midnight).
+    await dlg.getByLabel('Dia', { exact: true }).first().fill(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Andorra' }).format(Date.now() - 86_400_000))
     await dlg.getByLabel('Total (opcional)').fill('3h')
     await dlg.getByRole('button', { name: 'Afegeix un dia', exact: true }).click()
     await dlg.getByRole('button', { name: 'Reparteix', exact: true }).click()
