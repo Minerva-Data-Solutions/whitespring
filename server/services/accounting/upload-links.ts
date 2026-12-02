@@ -5,23 +5,24 @@
 // stored and the URL is shown once. Unknown, expired and used tokens get the same 404, and the public route is limited
 // per IP. The file goes through `storeStream` with the strict (client) type policy and the antivirus, like any upload
 // from outside the team, and is stored as a file of the planned project (`files.owner_type = 'planned_project'`).
+// Since v0.27.0 (accounting-expenses OR-4) a link can also be for an expense: the file becomes one of its receipts
+// (`origin` photo for an image, electronic_original otherwise), and the page asks for a photo or a PDF.
 import { createHash } from 'node:crypto'
-import { Readable } from 'node:stream'
-import type { ReadableStream as WebReadableStream } from 'node:stream/web'
-import Busboy from 'busboy'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { eventHandler, getRequestHeaders, getRouterParam, setHeaders, setResponseStatus, type H3Event } from 'h3'
 import ca from '../../../i18n/locales/ca.json'
 import { getDb } from '../../database'
-import { files, plannedProjects, uploadLinks, user } from '../../database/schema'
+import { expenses, files, plannedProjects, uploadLinks, user, type UploadOwnerType } from '../../database/schema'
 import { requireInternal, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { assertDiskSpace, discard, MAX_FILE_BYTES, storeStream, type StoredFile } from '../files'
+import { readFilePart } from '../multipart'
 import { getSettings } from '../settings'
 import { hashToken, newToken } from '../tokens'
 import { rateLimit } from '../../utils/rate-limit'
 import { requireAccounting } from './access'
+import { insertExpenseFile } from './expense-files'
 
 export const UPLOAD_LINK_MINUTES = 30
 /** Requests per minute and IP to the public page (`/u/<token>`), GET and POST together, whatever the token. */
@@ -41,13 +42,29 @@ async function requirePlanned(id: string) {
 export async function createUploadLink(actor: Actor, plannedProjectId: string) {
   requireAccounting(actor)
   await requirePlanned(plannedProjectId)
+  return newLink(actor, 'planned_project', plannedProjectId)
+}
+
+/**
+ * POST /expenses/{id}/upload-links (OR-4): the same link for a receipt of an expense (direct for agents with the flag).
+ * An archived expense takes no receipts (409 expense_archived).
+ */
+export async function createExpenseUploadLink(actor: Actor, expenseId: string) {
+  requireAccounting(actor)
+  const [e] = await getDb().select({ archivedAt: expenses.archivedAt }).from(expenses).where(eq(expenses.id, expenseId))
+  if (!e) notFound()
+  if (e!.archivedAt) fail(409, 'expense_archived')
+  return newLink(actor, 'expense', expenseId)
+}
+
+async function newLink(actor: Actor, ownerType: UploadOwnerType, ownerId: string) {
   const { token, tokenHash } = newToken()
   return getDb().transaction(async (tx) => {
     const [row] = await tx.insert(uploadLinks).values({
-      ownerType: 'planned_project', ownerId: plannedProjectId, tokenHash, createdBy: actor.userId,
+      ownerType, ownerId, tokenHash, createdBy: actor.userId,
       expiresAt: sql`now() + make_interval(mins => ${UPLOAD_LINK_MINUTES})`,
     }).returning()
-    await audit(tx, actor, 'upload_link.create', 'planned_project', plannedProjectId, { linkId: row!.id, expiresAt: row!.expiresAt.toISOString() })
+    await audit(tx, actor, 'upload_link.create', ownerType, ownerId, { linkId: row!.id, expiresAt: row!.expiresAt.toISOString() })
     return { id: row!.id, url: linkUrl(token), expiresAt: row!.expiresAt }
   })
 }
@@ -102,6 +119,10 @@ const STYLE = [
 const STYLE_HASH = createHash('sha256').update(STYLE).digest('base64')
 /** Accepted on the form (a hint for the phone's picker); the server checks the content anyway. */
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/gif,image/webp,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv'
+/** A receipt: a photo (phones then offer the camera) or the PDF. */
+const ACCEPT_RECEIPT = 'image/*,application/pdf'
+/** The texts of the page by what the link is for: the proposal document, or a receipt of an expense. */
+const textsOf = (ownerType: UploadOwnerType) => (ownerType === 'expense' ? { ...T, ...T.receipt } : T)
 
 function page(event: H3Event, status: number, title: string, body: string) {
   setResponseStatus(event, status)
@@ -126,59 +147,31 @@ async function brand() {
 
 const notFoundPage = (event: H3Event) => page(event, 404, T.notFoundTitle, `<h1>${escape(T.notFoundTitle)}</h1><p>${escape(T.notFound)}</p>`)
 
-function form(error?: string) {
+function form(ownerType: UploadOwnerType, error?: string) {
+  const t = textsOf(ownerType)
   return `${error ? `<p role="alert" id="upload-error">${escape(error)}</p>` : ''}`
     + `<form method="post" enctype="multipart/form-data">`
-    + `<label for="file">${escape(T.label)}</label>`
-    + `<input id="file" name="file" type="file" required accept="${ACCEPT}" aria-describedby="file-help${error ? ' upload-error' : ''}">`
-    + `<p id="file-help" class="muted">${escape(T.help.replace('{mb}', String(MAX_FILE_BYTES / 1024 / 1024)))}</p>`
-    + `<button type="submit">${escape(T.submit)}</button></form>`
+    + `<label for="file">${escape(t.label)}</label>`
+    + `<input id="file" name="file" type="file" required accept="${ownerType === 'expense' ? ACCEPT_RECEIPT : ACCEPT}" aria-describedby="file-help${error ? ' upload-error' : ''}">`
+    + `<p id="file-help" class="muted">${escape(t.help.replace('{mb}', String(MAX_FILE_BYTES / 1024 / 1024)))}</p>`
+    + `<button type="submit">${escape(t.submit)}</button></form>`
 }
 
-const formPage = async (event: H3Event, status = 200, error?: string) => {
+const formPage = async (event: H3Event, ownerType: UploadOwnerType, status = 200, error?: string) => {
   const name = await brand()
-  return page(event, status, T.title, `<h1>${escape(T.title)}</h1>${name ? `<p class="muted">${escape(name)}</p>` : ''}<p>${escape(T.intro.replace('{minutes}', String(UPLOAD_LINK_MINUTES)))}</p>${form(error)}`)
+  const t = textsOf(ownerType)
+  return page(event, status, t.title, `<h1>${escape(t.title)}</h1>${name ? `<p class="muted">${escape(name)}</p>` : ''}<p>${escape(t.intro.replace('{minutes}', String(UPLOAD_LINK_MINUTES)))}</p>${form(ownerType, error)}`)
 }
 
-/** GET /u/<token> (server/routes/u/[token].get.ts): the form, while the link can be used. Nothing about the planned project. */
+/** GET /u/<token> (server/routes/u/[token].get.ts): the form, while the link can be used. Nothing about its owner. */
 export const serveUploadPage = eventHandler(async (event: H3Event) => {
   rateLimit(event, 'upload_link', UPLOAD_LINK_RATE_PER_MINUTE, 60_000)
-  if (!(await usableLink(getRouterParam(event, 'token') ?? ''))) return notFoundPage(event)
-  return formPage(event)
+  const link = await usableLink(getRouterParam(event, 'token') ?? '')
+  if (!link) return notFoundPage(event)
+  return formPage(event, link.ownerType)
 })
 
 const ERRORS = T.errors as Record<string, string>
-
-/** Read the multipart body and store its `file` part; the caller has claimed the link already. */
-async function readUpload(event: H3Event, actor: Actor): Promise<StoredFile | null> {
-  let stored: StoredFile | null = null
-  let failure: unknown
-  let pending: Promise<void> = Promise.resolve()
-  let started = false
-  let broken: unknown
-  // A parser error does not stop a file part already being stored: wait for it either way, then drop what it wrote.
-  await new Promise<void>((resolve) => {
-    const bb = Busboy({ headers: getRequestHeaders(event) as Record<string, string>, limits: { files: 1, fields: 2, parts: 3 } })
-    bb.on('file', (name, stream, info) => {
-      if (name !== 'file' || !info.filename || started) { stream.resume(); return }
-      started = true
-      pending = storeStream(stream, info.filename, MAX_FILE_BYTES, { policy: 'client', actor }).then((s) => { stored = s }, (e) => { failure = e; stream.resume() })
-    })
-    bb.on('error', (e) => { broken ??= e; resolve() })
-    bb.on('close', () => resolve())
-    // The Node request itself on the server (with backpressure); the Web body when mounted as a Web handler (tests).
-    const web = event.web?.request?.body
-    const source = web ? Readable.fromWeb(web as unknown as WebReadableStream) : event.node.req
-    source.on('error', (e) => { broken ??= e; resolve() }).pipe(bb)
-  })
-  await pending
-  if (broken) {
-    if (stored) await discard((stored as StoredFile).storageKey).catch(() => undefined)
-    fail(400, 'invalid_upload')
-  }
-  if (failure) throw failure
-  return stored
-}
 
 /**
  * POST /u/<token> (server/routes/u/[token].post.ts): one file, once. The link is claimed before anything is written;
@@ -195,17 +188,28 @@ export const receiveUpload = eventHandler(async (event: H3Event) => {
     if (Number(getRequestHeaders(event)['content-length'] ?? 0) > MAX_FILE_BYTES + 64 * 1024) return await failed(413, 'file_too_large')
     await assertDiskSpace()
     const creator = { userId: link.createdBy } as Actor
-    stored = await readUpload(event, creator)
+    stored = (await readFilePart(event, (stream, name) => storeStream(stream, name, MAX_FILE_BYTES, { policy: 'client', actor: creator }))).stored
     if (!stored) return await failed(400, 'file_required')
     const file = stored
     await getDb().transaction(async (tx) => {
-      const [p] = await tx.select({ id: plannedProjects.id }).from(plannedProjects).where(eq(plannedProjects.id, link.ownerId))
-      if (!p) notFound()
-      const [f] = await tx.insert(files).values({ ...file, ownerType: 'planned_project', ownerId: link.ownerId, createdBy: link.createdBy }).returning({ id: files.id })
+      let fileId: string
+      if (link.ownerType === 'expense') {
+        // A receipt: an archived (or missing) expense is the same 404 as a used link.
+        const f = await insertExpenseFile(tx, link.createdBy, link.ownerId, file, undefined, { via: 'upload_link' })
+          .catch((e: { statusCode?: number }) => (e.statusCode === 409 ? notFound() : Promise.reject(e)))
+        fileId = f.id
+      }
+      else {
+        const [p] = await tx.select({ id: plannedProjects.id }).from(plannedProjects).where(eq(plannedProjects.id, link.ownerId))
+        if (!p) notFound()
+        const [f] = await tx.insert(files).values({ ...file, ownerType: 'planned_project', ownerId: link.ownerId, createdBy: link.createdBy }).returning({ id: files.id })
+        fileId = f!.id
+      }
       // The person who asked for the link is the actor; never the file name (it may say what the document is about).
-      await audit(tx, link.createdBy, 'upload_link.use', 'planned_project', link.ownerId, { via: 'upload_link', linkId: link.id, fileId: f!.id, type: file.mimeType, size: file.sizeBytes })
+      await audit(tx, link.createdBy, 'upload_link.use', link.ownerType, link.ownerId, { via: 'upload_link', linkId: link.id, fileId, type: file.mimeType, size: file.sizeBytes })
     })
-    return page(event, 200, T.doneTitle, `<h1>${escape(T.doneTitle)}</h1><p role="status">${escape(T.done)}</p>`)
+    const t = textsOf(link.ownerType)
+    return page(event, 200, t.doneTitle, `<h1>${escape(t.doneTitle)}</h1><p role="status">${escape(t.done)}</p>`)
   }
   catch (err) {
     if (stored) await discard((stored as StoredFile).storageKey).catch(() => undefined)
@@ -220,6 +224,6 @@ export const receiveUpload = eventHandler(async (event: H3Event) => {
   async function failed(status: number, code: string) {
     await release(link!.id)
     if (status === 404) return notFoundPage(event)
-    return formPage(event, status, ERRORS[code] ?? ERRORS.generic!)
+    return formPage(event, link!.ownerType, status, ERRORS[code] ?? ERRORS.generic!)
   }
 })

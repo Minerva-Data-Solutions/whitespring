@@ -386,6 +386,35 @@ Per ordre de risc:
 - **Done means:** pujo una foto des del mòbil, un PDF original per API amb un token i un fitxer per enllaç d'un sol ús;
   retirar-ne un el desvincula sense esborrar-lo.
 - **Checklist:** `tests/expense-files.test.ts` (hash, origen, retirar, enllaç usat o caducat → 404, permisos).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Migració `0048_accounting_expenses` regenerada: `files.origin` (`CHECK` amb els tres valors, nul a la resta de
+    fitxers), `files.detached_at` + `detached_by` (`CHECK` tots dos o cap) i el `CHECK` d'`upload_links.owner_type` amb
+    `expense`. `files.owner_type` no té `CHECK` (només l'enum de Drizzle). Una BD local amb la 0048 anterior s'ha de
+    recrear.
+  - Servei `server/services/accounting/expense-files.ts`; la lectura multipart (fitxer + camps curts, en qualsevol ordre;
+    un cos tallat no deixa res al disc) és ara `server/services/multipart.ts`, compartida amb la pàgina `/u/`.
+  - `POST /expenses/{id}/files`: política de tipus de l'equip (la mateixa que els lliurables), antivirus i 50 MB; no és
+    eina MCP (multipart). `origin` per defecte: `photo` si és una imatge, `electronic_original` per a qualsevol altre
+    tipus (PDF, ofimàtica, text); un valor desconegut → `400 validation_error` i no es desa res. No toca la `version` de
+    la despesa ni cal enviar-la.
+  - Retirar (`DELETE /expense-files/{id}`, `confirm: 'destructive'`) un ja retirat no canvia res (sense auditoria nova).
+    Una despesa arxivada no admet justificants nous, ni enllaços nous, ni retirar-ne (`409 expense_archived`); un enllaç
+    creat abans d'arxivar-la respon el 404 de sempre. La baixada (`GET /expense-files/{id}`) serveix també els retirats;
+    la ruta genèrica `/files/{id}` no serveix justificants (404).
+  - `GET /expenses/{id}/files` porta `detachedAt` i `scanStatus` a més dels camps demanats; els retirats, amb
+    `includeDetached=true`. `hasReceipt` és un `exists` (justificant no retirat) a la fitxa i a la llista; `noReceipt`
+    filtra en tots dos sentits.
+  - Enllaç (`createExpenseUploadLink`, directe per als agents): mateix servei, 30 minuts, un fitxer, mateixos 404 i límit
+    per IP; la pàgina diu «Puja el justificant», `accept="image/*,application/pdf"` i el consell de conservar l'original
+    (la del plantejat no canvia). Hi continua la política estricta (de client) perquè la pujada no té sessió. Origen:
+    imatge → `photo`, la resta → `electronic_original`.
+  - Auditoria: `expense.file_add` (`fileId`, `origin`; per enllaç, també `via: 'upload_link'`, a més de
+    `upload_link.use`) i `expense.file_detach` (`fileId`, `origin`); mai el nom del fitxer.
+  - UI: `ReceiptList` a la fitxa, després de «Pagament» (només lectura si està arxivada): llista amb l'origen en text,
+    baixada, «Retira» amb confirmació, «Mostra els retirats», i «Afegeix» amb el selector d'origen («Automàtic» per
+    defecte), barra de progrés (XMLHttpRequest) i l'error en text; «Sense justificant» (text i icona) al títol si no en
+    té. A la llista, la marca «Sense justificant» (no a les arxivades) i el filtre «Només sense justificant». El
+    formulari curt de `/accounting/expenses/new` encara no porta el camp de càmera (es puja des de la fitxa).
 
 ### OR-5 — Projecte i cost directe
 

@@ -4,6 +4,7 @@
 // Each row: register number and supplier (or description), category, state (to review, incomplete, archived), date and
 // amount, with the payment state as text and the due date (OR-3; «Pagament» filters by it). The footer adds up everything that matches (all pages) in each company's currency, as the server summed it,
 // and says how many incomplete expenses (another currency without a rate) are left out — never counted as 0.
+// «Sense justificant» (OR-4) is said in text on rows without a receipt, and «Només sense justificant» filters them.
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
 
 interface Named { id: string, name: string }
@@ -11,7 +12,7 @@ interface Item {
   id: string, registerNumber: string | null, status: 'to_confirm' | 'recorded', legalEntity: Named, supplier: Named | null, category: Named,
   description: string | null, documentKind: string, documentNumber: string | null, issueDate: string, currency: string, companyCurrency: string,
   documentTotal: string, total: string | null, payable: string | null, cost: string | null, deductibleTax: string | null, complete: boolean,
-  needsReview: boolean, archivedAt: string | null, dueDate: string | null, paidOn: string | null, paymentStatus: ExpensePaymentStatus
+  needsReview: boolean, archivedAt: string | null, dueDate: string | null, paidOn: string | null, paymentStatus: ExpensePaymentStatus, hasReceipt: boolean
 }
 interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
 interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
@@ -20,14 +21,14 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
 const filtersOpen = ref(false)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'needsReview', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
 })
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -105,6 +106,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
         </fieldset>
         <div class="flex flex-wrap gap-x-4 gap-y-2 w-full">
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.needsReview" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToReview') }}</label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.noReceipt" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.receipts.onlyWithout') }}</label>
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.incomplete" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyIncomplete') }}</label>
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.includeArchived" type="checkbox" true-value="true" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.includeArchived') }}</label>
         </div>
@@ -134,6 +136,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
                 <span v-if="i.status === 'to_confirm'" class="badge badge-sm status-pill pstatus-draft">{{ t('accounting.expenses.toConfirm') }}</span>
                 <span v-if="i.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
                 <span v-if="!i.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
+                <span v-if="!i.hasReceipt && !i.archivedAt" class="badge badge-sm badge-outline gap-1"><AppIcon name="warn" :size="12" aria-hidden="true" />{{ t('accounting.expenses.receipts.none') }}</span>
               </div>
               <div class="doc-row-dates text-meta muted"><span>{{ day(i.issueDate) }}</span><span v-if="i.dueDate && !i.paidOn">{{ t('accounting.expenses.payment.dueOn', { date: day(i.dueDate) }) }}</span></div>
               <div class="doc-row-amount">

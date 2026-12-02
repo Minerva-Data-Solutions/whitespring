@@ -1,6 +1,7 @@
 // v0.4.0 OR-2: every JSON route's response schema matches what its service really returns (M4). Each case calls the
 // same service the handler calls, round-trips the value through JSON (as HTTP does) and checks it against the
 // contract: it must parse, and parsing must not strip anything (no undocumented fields).
+import { createApp, createRouter, eventHandler, getRouterParam, toWebHandler } from 'h3'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { Ok, routes, type Routes } from '../server/contracts/routes'
@@ -106,7 +107,8 @@ import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../serve
 import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
 import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
 import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
-import { createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { createExpenseUploadLink, createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { listExpenseFiles, receiveExpenseFile } from '../server/services/accounting/expense-files'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
@@ -204,6 +206,13 @@ beforeAll(async () => {
   r('unpayExpense', await unpayExpense(admin, exp.id, { version: expPaid.version }))
   r('getExpense', await getExpense(admin, exp.id))
   r('listExpenses', await listExpenses(admin, { includeArchived: true }))
+  // Accounting expenses OR-4: a receipt through the multipart route (it reads the body itself), the list and a link.
+  const receiptForm = new FormData()
+  receiptForm.append('file', new Blob([new Uint8Array(PDF)], { type: 'application/pdf' }), 'factura.pdf')
+  const receiptApp = toWebHandler(createApp().use(createRouter().post('/e/:id', eventHandler(e => receiveExpenseFile(admin, getRouterParam(e, 'id')!, e)))))
+  r('uploadExpenseFile', await (await receiptApp(new Request(`http://localhost/e/${exp.id}`, { method: 'POST', body: receiptForm }))).json())
+  r('listExpenseFiles', await listExpenseFiles(admin, exp.id, { includeDetached: true }))
+  r('createExpenseUploadLink', await createExpenseUploadLink(admin, exp.id))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

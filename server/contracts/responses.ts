@@ -242,6 +242,7 @@ export const Expense = z.object({
   paymentStatus: ExpensePaymentStatus, paidOn: n(date).meta({ description: 'Day it was paid; null while unpaid' }),
   paymentMethod: n(z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other'])), bankAccount: n(Named).meta({ description: 'Account it was paid from' }),
   chargedAmount: n(money).meta({ description: 'What the bank charged, in the company\'s currency (informative)' }),
+  hasReceipt: z.boolean().meta({ description: 'It has at least one receipt that was not withdrawn (GET /expenses/{id}/files)' }),
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
   createdBy: uid, version: z.number().int(), ...stamps,
@@ -254,7 +255,8 @@ export const ExpenseListItem = z.object({
   id, registerNumber: n(z.string()), status: ExpenseStatus, legalEntity: Named, supplier: n(Named), category: Named, description: n(z.string()),
   documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, currency: z.string(), companyCurrency: z.string(),
   documentTotal: money.meta({ description: 'Document currency' }), total: n(money).meta({ description: 'Company currency; null while incomplete' }),
-  payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), ...expensePaymentListed, needsReview: z.boolean(), archivedAt: n(dt),
+  payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), ...expensePaymentListed,
+  hasReceipt: z.boolean().meta({ description: 'It has at least one receipt that was not withdrawn' }), needsReview: z.boolean(), archivedAt: n(dt),
   version: z.number().int(), ...stamps,
 }).meta({ id: 'ExpenseListItem' })
 export const ExpenseList = z.object({
@@ -334,6 +336,13 @@ export const SuggestedLines = z.object({
 export const UploadLinkCreated = z.object({
   id, url: z.string().meta({ description: 'APP_URL/u/<token>: shown only in this response, never stored. It takes one file' }), expiresAt: dt,
 }).meta({ id: 'UploadLinkCreated' })
+export const ExpenseFile = z.object({
+  id: id.meta({ description: 'Download it with GET /expense-files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
+  origin: z.enum(['photo', 'scan', 'electronic_original']).meta({ description: 'photo: a working copy of the paper (keep the original) · scan · electronic_original: the file as received' }),
+  sha256: z.string().meta({ description: 'SHA-256 of the bytes as stored (the original, unchanged)' }), scanStatus: z.enum(['clean', 'not_scanned']),
+  createdAt: dt, createdBy: uid.meta({ description: 'Who uploaded it (or asked for the upload link)' }), createdByName: z.string(),
+  detachedAt: n(dt).meta({ description: 'When it was withdrawn; withdrawn receipts are kept, listed only with `includeDetached=true`' }),
+}).meta({ id: 'ExpenseFile' })
 export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),

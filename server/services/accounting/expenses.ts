@@ -7,6 +7,7 @@
 // (registering moves no money); what an agent registers is born «to review». Archived, never deleted.
 // Paying (OR-3) is a date and a method on the expense itself (no partial payments); the payment state is derived when
 // reading: paid ⇔ `paid_on`; overdue = unpaid and its due date before today (installation time zone).
+// Receipts (OR-4) live in `expense-files.ts`; `hasReceipt` is derived (a receipt that was not withdrawn).
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -22,6 +23,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { afterCursor, Currency, pageOf, Percent, pickEntity, today } from './documents'
+import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
 import { seriesOf, takeNumber } from './series'
 import { scaled, unscaled } from './totals'
@@ -102,6 +104,7 @@ export const ExpenseListQuery = z.object({
   payment: csvList(EXPENSE_PAYMENT_STATES).meta({ description: 'Comma-separated: pending (not paid, overdue ones included) · paid · overdue (not paid and its due date before today)' }),
   needsReview: flag.meta({ description: 'true: only those to review (registered by an agent); false: only reviewed or by a person' }),
   incomplete: flag.meta({ description: 'true: only those in another currency without a rate; false: only complete ones' }),
+  noReceipt: flag.meta({ description: 'true: only those without a receipt (none uploaded, or all withdrawn); false: only those with one' }),
   includeArchived: flag.meta({ description: 'true: archived ones too (marked `archivedAt`)' }),
   from: dateOnly.optional().meta({ description: 'Document date on or after' }), to: dateOnly.optional().meta({ description: 'Document date on or before' }),
   q: z.string().max(100).optional().meta({ description: 'Searches the register and document numbers, description, notes and the supplier\'s name and tax id' }),
@@ -314,7 +317,7 @@ async function load(db: DbOrTx, expenseId: string, lock = false) {
 async function view(db: DbOrTx, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
-    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name,
+    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql,
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId)).where(eq(expenses.id, e.id))
   const stored = await linesOf(db, e.id)
@@ -335,6 +338,7 @@ async function view(db: DbOrTx, e: Expense) {
     ...totalsView({ lines, withholding, totals }),
     paymentStatus: paymentStatusOf(e, await today(db)), paidOn: e.paidOn, paymentMethod: e.paymentMethod,
     bankAccount: e.bankAccountId ? { id: e.bankAccountId, name: p!.bankAccountName! } : null, chargedAmount: e.chargedAmount,
+    hasReceipt: p!.hasReceipt,
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
     createdBy: e.createdBy, version: e.version, createdAt: e.createdAt, updatedAt: e.updatedAt,
@@ -604,6 +608,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     paymentFilter(day, f.payment),
     f.needsReview === undefined ? undefined : eq(expenses.needsReview, f.needsReview),
     f.incomplete === undefined ? undefined : f.incomplete ? isNull(expenses.total) : isNotNull(expenses.total),
+    f.noReceipt === undefined ? undefined : f.noReceipt ? sql`not ${hasReceiptSql}` : hasReceiptSql,
     f.includeArchived ? undefined : isNull(expenses.archivedAt),
     f.from ? sql`${expenses.issueDate} >= ${f.from}::date` : undefined,
     f.to ? sql`${expenses.issueDate} <= ${f.to}::date` : undefined,
@@ -618,7 +623,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     description: expenses.description, documentKind: expenses.documentKind, documentNumber: expenses.documentNumber, issueDate: expenses.issueDate,
     currency: expenses.currency, companyCurrency: legalEntities.currency, documentTotal: expenses.documentTotal, total: expenses.total, payable: expenses.payable,
     cost: expenses.cost, deductibleTax: expenses.deductibleTax, needsReview: expenses.needsReview, archivedAt: expenses.archivedAt,
-    dueDate: expenses.dueDate, paidOn: expenses.paidOn, paymentStatus: paymentStatusSql(day),
+    dueDate: expenses.dueDate, paidOn: expenses.paidOn, paymentStatus: paymentStatusSql(day), hasReceipt: hasReceiptSql,
     version: expenses.version, createdAt: expenses.createdAt, updatedAt: expenses.updatedAt, at: sql<string>`${expenses.createdAt}::text`,
   }).from(expenses)
     .innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
@@ -645,7 +650,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
       description: r.description, documentKind: r.documentKind, documentNumber: r.documentNumber, issueDate: r.issueDate,
       currency: r.currency, companyCurrency: r.companyCurrency, documentTotal: r.documentTotal, total: r.total, payable: r.payable, cost: r.cost,
       deductibleTax: r.deductibleTax, complete: r.total !== null, dueDate: r.dueDate, paidOn: r.paidOn, paymentStatus: r.paymentStatus,
-      needsReview: r.needsReview, archivedAt: r.archivedAt,
+      hasReceipt: r.hasReceipt, needsReview: r.needsReview, archivedAt: r.archivedAt,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
     nextCursor,

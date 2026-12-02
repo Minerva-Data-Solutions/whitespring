@@ -1,5 +1,5 @@
 {
-  "id": "481da839-07c6-4abc-886e-eff6055ef5a7",
+  "id": "9a18dcd2-708a-4b2a-a559-e898b506ad5c",
   "prevId": "6f8f3393-eeea-4a26-9bc1-feee571b9e92",
   "version": "7",
   "dialect": "postgresql",
@@ -6181,6 +6181,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detached_at": {
+          "name": "detached_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detached_by": {
+          "name": "detached_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6245,6 +6263,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "files_detached_by_user_id_fk": {
+          "name": "files_detached_by_user_id_fk",
+          "tableFrom": "files",
+          "tableTo": "user",
+          "columnsFrom": [
+            "detached_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6262,6 +6293,14 @@
         "files_scan_status": {
           "name": "files_scan_status",
           "value": "\"files\".\"scan_status\" in ('clean', 'not_scanned')"
+        },
+        "files_origin": {
+          "name": "files_origin",
+          "value": "\"files\".\"origin\" in ('photo', 'scan', 'electronic_original')"
+        },
+        "files_detached": {
+          "name": "files_detached",
+          "value": "(\"files\".\"detached_at\" is null) = (\"files\".\"detached_by\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -16217,7 +16256,7 @@
       "checkConstraints": {
         "upload_links_owner_type": {
           "name": "upload_links_owner_type",
-          "value": "\"upload_links\".\"owner_type\" in ('planned_project')"
+          "value": "\"upload_links\".\"owner_type\" in ('planned_project', 'expense')"
         },
         "upload_links_expiry": {
           "name": "upload_links_expiry",

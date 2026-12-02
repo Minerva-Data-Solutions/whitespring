@@ -2462,6 +2462,37 @@
         "payable": "A pagar",
         "cost": "Cost"
       },
+      "receipts": {
+        "title": "Justificants",
+        "none": "Sense justificant",
+        "onlyWithout": "Només sense justificant",
+        "empty": "Encara no hi ha cap justificant.",
+        "loading": "Carregant els justificants…",
+        "loadFailed": "No s'han pogut carregar els justificants.",
+        "showDetached": "Mostra els retirats",
+        "file": "Justificant",
+        "origin": "Origen",
+        "originAuto": "Automàtic (foto si és una imatge, original si és un PDF)",
+        "origins": {
+          "photo": "Foto",
+          "scan": "Escaneig",
+          "electronic_original": "Original electrònic"
+        },
+        "upload": "Afegeix",
+        "uploading": "Pujant…",
+        "progress": "Progrés de la pujada",
+        "allowed": "Una foto o un PDF, fins a 50 MB.",
+        "photoHint": "La foto és una còpia de treball; conserva l'original.",
+        "added": "S'ha afegit «{name}».",
+        "download": "Baixa {name}",
+        "uploadedBy": "{name}, {when}",
+        "detach": "Retira",
+        "detachNamed": "Retira {name}",
+        "detachTitle": "Vols retirar aquest justificant?",
+        "detachText": "«{name}» deixarà de comptar com a justificant d'aquesta despesa. No s'esborra: es conserva i es pot consultar a «Mostra els retirats».",
+        "detached": "Justificant retirat.",
+        "detachedOn": "Retirat el {when}"
+      },
       "payment": {
         "title": "Pagament",
         "status": { "pending": "Pendent de pagament", "paid": "Pagada", "overdue": "Vençuda" },
@@ -3957,6 +3988,12 @@
     "done": "Ja el tenim. Pots tancar aquesta pàgina.",
     "notFoundTitle": "Enllaç no vàlid",
     "notFound": "Aquest enllaç no existeix, ha caducat o ja s'ha fet servir. Demana'n un de nou.",
+    "receipt": {
+      "title": "Puja el justificant",
+      "intro": "Fes una foto del tiquet o tria el PDF de la factura. Aquest enllaç serveix per a un sol fitxer i caduca {minutes} minuts després de crear-se.",
+      "label": "Justificant",
+      "help": "Una foto o un PDF, fins a {mb} MB. La foto és una còpia de treball; conserva l'original."
+    },
     "errors": {
       "file_too_large": "El fitxer és massa gran. Tria'n un de més petit.",
       "file_type_not_allowed": "Aquest tipus de fitxer no s'accepta. Prova amb un PDF, una imatge o un document d'ofimàtica.",

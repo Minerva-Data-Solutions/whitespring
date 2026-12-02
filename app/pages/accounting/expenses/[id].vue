@@ -5,7 +5,8 @@
 // (it leaves the lists and totals, never deleted, and keeps its number); an archived expense is read only until
 // «Restaura». A possible duplicate is said with a link to the other expense. «Pagament» (OR-3) shows the derived state
 // as text, the due date and how it was paid; «Marca com a pagada» opens PayExpenseDialog and «Desfés el pagament» asks
-// first. Paying changes the version but keeps the form's unsaved edits. Only with the accounting flag.
+// first. Paying changes the version but keeps the form's unsaved edits. «Justificants» (OR-4, ReceiptList) sits after
+// the payment: receipts need no version, so adding or withdrawing one leaves the form alone. Only with the accounting flag.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -160,6 +161,8 @@ async function unpay() {
         </div>
       </section>
       <PayExpenseDialog ref="payDialog" :expense="expense" @saved="paid" />
+
+      <ReceiptList :expense-id="expense.id" :readonly="!!expense.archivedAt" />
 
       <ExpenseForm
         :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :readonly="!!expense.archivedAt" :on-save="save"

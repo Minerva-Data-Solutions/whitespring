@@ -33,6 +33,8 @@ export interface Expense extends ExpenseTotals {
   dueDate: string | null, notes: string | null, currency: string, exchangeRate: string | null, rateSource: typeof RATE_SOURCES[number] | null, rateDate: string | null,
   needsReview: boolean, archivedAt: string | null, archiveReason: string | null, createdAt: string, updatedAt: string
   paymentStatus: ExpensePaymentStatus, paidOn: string | null, paymentMethod: PaymentMethod | null, bankAccount: { id: string, name: string } | null, chargedAmount: string | null
+  /** At least one receipt that was not withdrawn (OR-4). */
+  hasReceipt: boolean
 }
 export interface ExpenseSaved extends Expense { warnings: { code: 'possible_duplicate', expenseId: string }[] }
 
