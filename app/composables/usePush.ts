@@ -129,7 +129,9 @@ export function usePush() {
       if (bytesToBase64Url(sub.options.applicationServerKey) === cfg.publicKey) return void await post(sub)
       // The installation's keys changed: subscribe again with the new one (permission is already granted).
       await sub.unsubscribe()
-      const reg = await worker.registration()
+      // `register()`, not the existing registration: in `push` mode the load-time check may have just removed a worker
+      // it saw without a subscription.
+      const reg = await worker.register()
       if (reg && Notification.permission === 'granted') await post(await subscribe(reg, cfg.publicKey))
     }
     catch (e) { console.error('[push] could not refresh this device', errorCode(e)) }
