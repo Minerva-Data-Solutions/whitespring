@@ -225,7 +225,8 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
   `403 token_not_allowed`, un agent `agent_not_allowed`, un assistent `assistant_not_allowed` i un usuari de client
   `403`. Per això no és una eina MCP. Llistar, provar i treure sí que es poden fer amb el token de la mateixa
   persona; treure és destructiva per a l'assistent (`confirm`).
-- **Fins a 10 dispositius per persona** (`409 too_many_push_devices`) i un per sessió: un `endpoint` nou des de la
+- **Fins a 10 dispositius per persona** (`409 too_many_push_devices`, també amb registres simultanis: es fan d'un en
+  un per persona) i un per sessió: un `endpoint` nou des de la
   mateixa sessió substitueix l'anterior. Un `endpoint` que era d'una altra persona (ordinador compartit) torna a
   començar com a seu, sense el que hi havia a la cua.
 - **El dispositiu de la llista és el consentiment:** només el clic de la persona («Activa…») en crea un. El que

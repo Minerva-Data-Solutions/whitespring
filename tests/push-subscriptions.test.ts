@@ -1,7 +1,7 @@
 // installable-app OR-6: each person's devices and what they receive (decision 06). The push transport is replaced:
 // no request leaves the test run.
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorize } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
@@ -181,6 +181,18 @@ describe('OR-6 registering a device', () => {
     expect(await rows()).toHaveLength(MAX_DEVICES)
     delete process.env.VAPID_PRIVATE_KEY
     await expectFail(registerDevice(ana, subscription()), 409, 'push_not_configured')
+  })
+
+  it('the limit of devices holds when two browsers of the same person turn push on at the same moment', async () => {
+    const user = await makeUser('member', 'Ana')
+    for (let i = 0; i < MAX_DEVICES - 1; i++) await registerDevice(await signedIn(user), subscription())
+    const [one, two, three] = [await signedIn(user), await signedIn(user), await signedIn(user)]
+    // Three idle connections, so the three registrations really run side by side.
+    await Promise.all([1, 2, 3].map(() => getDb().transaction(tx => tx.execute(sql`select pg_sleep(0.05)`))))
+    const results = await Promise.allSettled([one, two, three].map(s => registerDevice(s, subscription())))
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+    for (const r of results) if (r.status === 'rejected') expect(r.reason).toMatchObject({ statusCode: 409, data: { code: 'too_many_push_devices' } })
+    expect(await rows()).toHaveLength(MAX_DEVICES)
   })
 
   it('only a person with a browser session: never a token, an assistant, an agent or a client user', async () => {

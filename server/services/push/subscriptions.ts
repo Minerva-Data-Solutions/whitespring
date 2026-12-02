@@ -4,7 +4,7 @@
 import { and, asc, count, eq, gt, ne } from 'drizzle-orm'
 import ca from '../../../i18n/locales/ca.json'
 import { getDb, type DbOrTx } from '../../database'
-import { pushSubscriptions, session } from '../../database/schema'
+import { pushSubscriptions, session, user } from '../../database/schema'
 import { requireInternal, requirePerson, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -64,6 +64,10 @@ export async function registerDevice(actor: Actor, input: DeviceInput, userAgent
   const label = input.label?.trim() || deviceLabel(userAgent)
   const device = await getDb().transaction(async (tx) => {
     const now = new Date()
+    // One registration at a time per person, so the count below is the count when the row goes in. Locks are always
+    // taken in this order — the person, the session, the devices — which is also the order of deactivating an account.
+    // «No key update»: it waits for another registration, not for rows that merely reference the person.
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, actor.userId)).for('no key update')
     // The session must be alive in this same transaction: a device never outlives the session it belongs to.
     const [s] = await tx.select({ id: session.id }).from(session).where(and(eq(session.id, sessionId), eq(session.userId, actor.userId), gt(session.expiresAt, now))).for('update')
     if (!s) fail(401, 'unauthenticated')
