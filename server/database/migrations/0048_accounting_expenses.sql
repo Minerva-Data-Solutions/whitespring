@@ -77,6 +77,7 @@ CREATE TABLE "expenses" (
 	"rebillable" boolean DEFAULT false NOT NULL,
 	"direct_cost_id" uuid,
 	"recurring_expense_id" uuid,
+	"renewal_date" date,
 	"created_by" text NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -159,7 +160,7 @@ CREATE INDEX "expenses_category" ON "expenses" USING btree ("category_id");--> s
 CREATE INDEX "expenses_created" ON "expenses" USING btree ("created_at","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "expenses_register_number" ON "expenses" USING btree ("legal_entity_id","register_number") WHERE register_number is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "expenses_duplicate" ON "expenses" USING btree ("legal_entity_id","supplier_id",lower("document_number")) WHERE supplier_id is not null and document_number is not null and archived_at is null;--> statement-breakpoint
-CREATE UNIQUE INDEX "expenses_recurring_date" ON "expenses" USING btree ("recurring_expense_id","issue_date") WHERE recurring_expense_id is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "expenses_recurring_date" ON "expenses" USING btree ("recurring_expense_id","renewal_date") WHERE recurring_expense_id is not null;--> statement-breakpoint
 CREATE INDEX "suppliers_name" ON "suppliers" USING btree ("name");--> statement-breakpoint
 CREATE INDEX "suppliers_tax_id" ON "suppliers" USING btree (upper(regexp_replace("tax_id", '[^A-Za-z0-9]', '', 'g')));--> statement-breakpoint
 CREATE INDEX "withholding_types_entity" ON "withholding_types" USING btree ("legal_entity_id");--> statement-breakpoint
@@ -221,4 +222,7 @@ INSERT INTO "expense_categories" ("name", "kind", "tax_deductible_percent", "pos
 -- Every existing issuing company gets its expense register series (accounting-expenses): restarts every year.
 INSERT INTO "number_series" ("legal_entity_id", "kind", "pattern", "reset_yearly")
 SELECT e."id", 'expense', 'D-{YYYY}-{N:4}', true FROM "legal_entities" e
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING;--> statement-breakpoint
+-- A renewal is identified by its own date (`renewal_date`), not the expense's `issue_date`, which can be edited: rows
+-- made before the column existed take their issue date (local databases with an earlier 0048; none in production).
+UPDATE "expenses" SET "renewal_date" = "issue_date" WHERE "recurring_expense_id" IS NOT NULL AND "renewal_date" IS NULL;

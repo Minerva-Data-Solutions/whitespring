@@ -629,6 +629,8 @@ export const expenses = pgTable('expenses', {
   rebillable: boolean('rebillable').notNull().default(false),
   directCostId: uuid('direct_cost_id').references((): AnyPgColumn => directCosts.id),
   recurringExpenseId: uuid('recurring_expense_id').references((): AnyPgColumn => recurringExpenses.id),
+  /** The renewal it was made for (the recurring expense's `next_on` then): set once by the scheduler, never from input; `issue_date` may be edited. */
+  renewalDate: date('renewal_date', { mode: 'string' }),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),
   ...stamps(),
@@ -640,7 +642,8 @@ export const expenses = pgTable('expenses', {
   uniqueIndex('expenses_register_number').on(t.legalEntityId, t.registerNumber).where(sql`register_number is not null`),
   /** Same supplier and document number twice (not archived) is the same expense: 409 duplicate_expense. */
   uniqueIndex('expenses_duplicate').on(t.legalEntityId, t.supplierId, sql`lower(${t.documentNumber})`).where(sql`supplier_id is not null and document_number is not null and archived_at is null`),
-  uniqueIndex('expenses_recurring_date').on(t.recurringExpenseId, t.issueDate).where(sql`recurring_expense_id is not null`),
+  /** One expense per renewal: by `renewal_date`, which nobody edits (the document date can move onto another renewal's). */
+  uniqueIndex('expenses_recurring_date').on(t.recurringExpenseId, t.renewalDate).where(sql`recurring_expense_id is not null`),
   check('expenses_status', sql`${t.status} in ('to_confirm', 'recorded')`),
   check('expenses_register_recorded', sql`(${t.registerNumber} is not null) = (${t.status} = 'recorded')`),
   check('expenses_document_kind', sql`${t.documentKind} in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')`),
@@ -693,7 +696,7 @@ export interface RecurringLineTemplate {
 /**
  * Recurring expenses (OR-6): subscriptions, rents, fees. Every `every` × `period_unit` from `next_on`, the scheduler
  * makes a `to_confirm` expense from the template (`issue_date = next_on`, once: unique `(recurring_expense_id,
- * issue_date)` on `expenses`) and moves `next_on` on, keeping `anchor_day` (the 31st falls on the last day of shorter
+ * renewal_date)` on `expenses`) and moves `next_on` on, keeping `anchor_day` (the 31st falls on the last day of shorter
  * months and comes back to the 31st); `notice_days` before, it tells the accounting people. `estimated_total` is the
  * template computed when it was saved (document currency). Archived with `active = false`, never deleted.
  */

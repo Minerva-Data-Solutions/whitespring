@@ -448,7 +448,8 @@ export async function createExpense(actor: Actor, input: z.output<typeof Expense
  * A new expense. `recorded` (default) takes the next register number of the company's expense series, holding the series
  * row until the transaction ends; the number's year is the day it is recorded. `to_confirm` (recurring expenses, OR-6)
  * has no number. `recurringExpenseId`: made by the scheduler from that recurring expense's template (`actor` is its
- * creator, for `created_by`; the audit has no actor): its project was checked when the template was saved.
+ * creator, for `created_by`; the audit has no actor): its project was checked when the template was saved, and its
+ * `issue_date` is the renewal it was made for (`renewal_date`, which never changes afterwards).
  */
 export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus, recurringExpenseId?: string } = {}) {
   // The company row `FOR SHARE` before its currency and closed period are read: neither moves until this write ends.
@@ -471,7 +472,7 @@ export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof
       documentKind: input.documentKind, documentNumber, issueDate: input.issueDate, operationDate: input.operationDate ?? null, dueDate: input.dueDate ?? null,
       notes: input.notes ?? null, currency, ...rateOf(r.exchangeRate, input), ...storedTotals(r),
       projectId, rebillable: !!projectId && !!input.rebillable, needsReview: !opts.recurringExpenseId && needsReviewFor(actor), createdBy: actor.userId,
-      recurringExpenseId: opts.recurringExpenseId ?? null,
+      recurringExpenseId: opts.recurringExpenseId ?? null, renewalDate: opts.recurringExpenseId ? input.issueDate : null,
     }).returning()
     return row!
   })

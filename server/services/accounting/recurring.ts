@@ -4,7 +4,7 @@
 // `next_on`, makes the `to_confirm` expense (no number, no direct cost, outside the totals) and moves `next_on` on:
 // the anchor day is kept, so the 31st falls on the last day of shorter months and comes back to the 31st. One
 // expense per renewal even with two scheduler runs at once (the row is taken `FOR UPDATE SKIP LOCKED` and
-// `(recurring_expense_id, issue_date)` is unique). Anyone with the accounting flag, agents included, manages them
+// `(recurring_expense_id, renewal_date)` is unique: the renewal, not the expense's date, which can be edited). Anyone with the accounting flag, agents included, manages them
 // directly (registering moves no money). Archived with `active = false`, never deleted.
 // A renewal dated in a closed period (OR-7) is not made: the date moves on, the trail says so and the accounting people
 // hear it (`expense_recurring_failed`), as when a template no longer resolves (that one is retried every run, but told
@@ -248,15 +248,16 @@ async function notifyFailed(db: DbOrTx, r: Row, nextOn: string) {
  * One renewal of a due recurring expense, in its own transaction; null when there is none (not due, or taken).
  * `expenseId` is null when the renewal fell in a closed period and was skipped.
  */
-async function renewOnce(recurringId: string, day: string): Promise<{ expenseId: string | null } | null> {
+async function renewOnce(recurringId: string, day: string): Promise<{ expenseId: string | null, created: boolean } | null> {
   return getDb().transaction(async (tx) => {
     const [r] = await tx.select().from(recurringExpenses)
       .where(and(eq(recurringExpenses.id, recurringId), eq(recurringExpenses.active, true), sql`${recurringExpenses.nextOn} <= ${day}::date`))
       .for('update', { skipLocked: true })
     if (!r) return null
     const nextOn = advanceDate(r.nextOn, r.periodUnit, r.every, r.anchorDay)
-    // Already made (e.g. `next_on` was set back by hand): only move on.
-    const [made] = await tx.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.recurringExpenseId, r.id), eq(expenses.issueDate, r.nextOn)))
+    // Already made (e.g. `next_on` was set back by hand): only move on. By its renewal date, never its issue date
+    // (that one can be edited onto another renewal's).
+    const [made] = await tx.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.recurringExpenseId, r.id), eq(expenses.renewalDate, r.nextOn)))
     let expenseId = made?.id ?? null
     // In a closed period (OR-7) the expense is not made (confirming it would be refused anyway): move on and tell.
     const closedUntil = made ? null : await closedUntilOf(tx, r.legalEntityId)
@@ -264,7 +265,7 @@ async function renewOnce(recurringId: string, day: string): Promise<{ expenseId:
       await tx.update(recurringExpenses).set({ nextOn, version: r.version + 1, updatedAt: new Date() }).where(eq(recurringExpenses.id, r.id))
       await audit(tx, null, 'recurring_expense.renew', 'recurring_expense', r.id, { issueDate: r.nextOn, nextOn, expenseId: null, skipped: 'period_closed' })
       await notifyFailed(tx, r, r.nextOn)
-      return { expenseId: null }
+      return { expenseId: null, created: false }
     }
     if (!made) {
       const e = await insertExpense(tx, creatorOf(r.createdBy), ExpenseInput.parse({
@@ -280,7 +281,7 @@ async function renewOnce(recurringId: string, day: string): Promise<{ expenseId:
     }
     await tx.update(recurringExpenses).set({ nextOn, version: r.version + 1, updatedAt: new Date() }).where(eq(recurringExpenses.id, r.id))
     await audit(tx, null, 'recurring_expense.renew', 'recurring_expense', r.id, { issueDate: r.nextOn, nextOn, expenseId })
-    return { expenseId }
+    return { expenseId, created: !made }
   })
 }
 
@@ -323,7 +324,7 @@ export async function runRecurringExpenses(now = new Date()) {
       for (let i = 0; i < MAX_CATCH_UP; i++) {
         const made = await renewOnce(recurringId, day)
         if (made === null) break
-        if (made.expenseId) created++
+        if (made.created) created++
       }
     }
     catch (err) {

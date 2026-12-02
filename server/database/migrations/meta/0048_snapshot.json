@@ -13359,6 +13359,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "renewal_date": {
+          "name": "renewal_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -13520,7 +13526,7 @@
               "nulls": "last"
             },
             {
-              "expression": "issue_date",
+              "expression": "renewal_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

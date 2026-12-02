@@ -10,9 +10,12 @@
 //   withholdings per payee (supplier) and withholding type and percent, for a quarter or a year: base, percent, amount.
 //   summary      per category: base, deductible and non-deductible tax, cost; the year's total of `entertainment`
 //                categories (the 1 % limit is the adviser's to apply); how many are incomplete and how many to confirm.
+//
+// Each one reads in a single read-only REPEATABLE READ transaction (`snapshot`): its queries see the same moment, so an
+// edit committed meanwhile never mixes an expense's old totals with its new tax lines (or one count with another).
 import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { getDb } from '../../database'
+import { getDb, type DbOrTx } from '../../database'
 import { expenseCategories, expenses, expenseTaxLines, legalEntities, suppliers, withholdingTypes } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { notFound } from '../errors'
@@ -46,8 +49,11 @@ export const ExpenseSummaryQuery = z.object({
   to: dateOnly.optional().meta({ description: 'Document date on or before; its year (default this year) is the year of the entertainment total' }),
 })
 
-async function companyOf(legalEntityId: string) {
-  const [e] = await getDb().select({ id: legalEntities.id, currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
+/** One consistent read: every query of `fn` sees the same snapshot (the first query's). */
+const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+
+async function companyOf(db: DbOrTx, legalEntityId: string) {
+  const [e] = await db.select({ id: legalEntities.id, currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
   return e ?? notFound()
 }
 
@@ -61,8 +67,11 @@ const m = (c: bigint | null) => (c === null ? null : fromCents(c))
 
 export async function expenseRegister(actor: Actor, q: Omit<z.output<typeof ExpenseRegisterQuery>, 'format'>) {
   requireAccounting(actor)
-  const company = await companyOf(q.legalEntityId)
-  const db = getDb()
+  return snapshot(db => registerRows(db, q))
+}
+
+async function registerRows(db: DbOrTx, q: Omit<z.output<typeof ExpenseRegisterQuery>, 'format'>) {
+  const company = await companyOf(db, q.legalEntityId)
   const rows = await db.select({
     e: expenses, supplierName: suppliers.name, supplierTaxId: suppliers.taxId, supplierCountry: suppliers.country, category: expenseCategories.name,
     withholdingName: withholdingTypes.name,
@@ -128,9 +137,13 @@ const quarterRange = (year: number, quarter?: number) => {
 
 export async function expenseWithholdings(actor: Actor, q: Omit<z.output<typeof ExpenseWithholdingsQuery>, 'format'>) {
   requireAccounting(actor)
-  const company = await companyOf(q.legalEntityId)
+  return snapshot(db => withholdingRows(db, q))
+}
+
+async function withholdingRows(db: DbOrTx, q: Omit<z.output<typeof ExpenseWithholdingsQuery>, 'format'>) {
+  const company = await companyOf(db, q.legalEntityId)
   const { from, to } = quarterRange(q.year, q.quarter)
-  const rows = await getDb().select({
+  const rows = await db.select({
     supplierId: expenses.supplierId, supplierName: suppliers.name, supplierTaxId: suppliers.taxId, supplierCountry: suppliers.country,
     withholdingTypeId: expenses.withholdingTypeId, withholdingType: withholdingTypes.name, kind: withholdingTypes.kind, percent: expenses.withholdingPercent,
     base: expenses.withholdingBase, rate: expenses.exchangeRate, amount: expenses.withholdingAmount,
@@ -171,8 +184,11 @@ const sumOf = (c: AnyColumn) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 
 
 export async function expenseSummary(actor: Actor, q: z.output<typeof ExpenseSummaryQuery>) {
   requireAccounting(actor)
-  const company = await companyOf(q.legalEntityId)
-  const db = getDb()
+  return snapshot(db => summaryOf(db, q))
+}
+
+async function summaryOf(db: DbOrTx, q: z.output<typeof ExpenseSummaryQuery>) {
+  const company = await companyOf(db, q.legalEntityId)
   const year = Number((q.to ?? await today(db)).slice(0, 4))
   const counted = (range: SQL | undefined) => and(eq(expenses.legalEntityId, company.id), eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), isNotNull(expenses.total), range)
   const totals = {

@@ -11,7 +11,7 @@ import { auditEvents, directCosts, expenses, internalMemberships, notifications,
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createExpenseCategory, updateExpenseCategory } from '../server/services/accounting/expense-categories'
 import { runExpenseOverdueNotices } from '../server/services/accounting/overdue-notices'
-import { confirmExpense, createExpense, getExpense, listExpenses } from '../server/services/accounting/expenses'
+import { confirmExpense, createExpense, getExpense, listExpenses, updateExpense } from '../server/services/accounting/expenses'
 import {
   advanceDate, createRecurringExpense, getRecurringExpense, listRecurringExpenses, runRecurringExpenses, updateRecurringExpense,
 } from '../server/services/accounting/recurring'
@@ -204,6 +204,26 @@ describe('the scheduler (behaviour 8)', () => {
     expect(await runOn('2030-04-02')).toMatchObject({ created: 3 })
     expect((await madeBy(r.id)).map(e => e.issueDate)).toEqual(['2030-01-31', '2030-02-28', '2030-03-31'])
     expect(await nextOf(r.id)).toBe('2030-04-30')
+  })
+
+  it('a renewal is its own date, not the expense\'s: moving an expense\'s date onto the next renewal skips nothing', async () => {
+    const w = await world()
+    const r = await recurring(w)
+    await runOn('2030-01-31')
+    const [first] = await madeBy(r.id)
+    expect(first!.renewalDate).toBe('2030-01-31')
+    // The real invoice came dated 28 February: someone moves it there (and later confirms it with that date).
+    const moved = await updateExpense(w.accountant, first!.id, routes.updateExpense.body.parse({ version: first!.version, issueDate: '2030-02-28' }))
+    expect(moved.issueDate).toBe('2030-02-28')
+    expect(await runOn('2030-02-28')).toMatchObject({ created: 1 })
+    expect((await madeBy(r.id)).map(e => [e.issueDate, e.renewalDate])).toEqual([['2030-02-28', '2030-01-31'], ['2030-02-28', '2030-02-28']])
+    expect(await nextOf(r.id)).toBe('2030-03-31')
+    // Two expenses of the same recurring expense may share a date (the index is per renewal).
+    const second = (await madeBy(r.id)).find(e => e.renewalDate === '2030-02-28')!
+    const back = await confirmExpense(w.accountant, second.id, routes.confirmExpense.body.parse({ version: second.version, issueDate: '2030-02-27' }))
+    expect(back).toMatchObject({ status: 'recorded', issueDate: '2030-02-27' })
+    // The renewal date never comes from input.
+    expect(routes.updateExpense.body.safeParse({ version: 1, renewalDate: '2030-01-01' }).data).not.toHaveProperty('renewalDate')
   })
 
   it('archiving stops it; brought back late, it moves on to the first renewal from today', async () => {

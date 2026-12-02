@@ -119,7 +119,7 @@ Decisions de spec, INICIALS:
   `notice_days` (0–30, per defecte 3), `project_id`, `rebillable`, `active`, `version`. El planificador:
   - `notice_days` abans de `next_on`, des de les 08:00, avís `expense_recurring_due` (un cop per renovació);
   - el dia de `next_on`, crea la despesa `to_confirm` amb la plantilla (`issue_date = next_on`) i avança `next_on`
-    (el 31 cau a l'últim dia del mes). Idempotent per `(recurring_expense_id, issue_date)` (índex únic): una caiguda o
+    (el 31 cau a l'últim dia del mes). Idempotent per `(recurring_expense_id, renewal_date)` (índex únic): una caiguda o
     dues instàncies no en creen dues.
   - Una despesa `to_confirm` no compta als totals, no té número ni cost directe i no surt a l'exportació.
     `POST /expenses/{id}/confirm` (amb `version` i, opcionalment, els valors reals) la passa a `recorded`.
@@ -216,7 +216,7 @@ Edicions amb `version` (`409 stale`); ordres amb `Idempotency-Key`. Codis d'erro
 - `files` + `origin`, `detached_at`; `files.owner_type` + `expense`.
 - `upload_links.owner_type` + `expense` (el `CHECK` canvia).
 - `number_series.kind` + `expense`; `SERIES_KINDS` també.
-- Restriccions: únic parcial de duplicats; únic `(recurring_expense_id, issue_date)`; únic
+- Restriccions: únic parcial de duplicats; únic `(recurring_expense_id, renewal_date)` (ronda 3); únic
   `(legal_entity_id, register_number)` on no és nul; `CHECK` `register_number` ⇔ `recorded`; `CHECK` pagada ⇔
   `paid_on` amb mètode; percentatges 0–100; `every` 1–24.
 
@@ -713,3 +713,21 @@ Per ordre de risc:
   projecte, «repercutible» i que el cost visqui o es retiri; el text s'actualitza sense el bloqueig, com el nom d'un
   projecte o d'una tasca en un mes tancat: el tancament en conserva la seva còpia (`month_close_lines`), de manera que
   el mes tancat no canvia (`expense-direct-costs.test.ts`).
+
+### Revisió del nasty judge (ronda 3, 2026-12-02)
+
+- **Una renovació és la seva data, no la de la despesa:** el planificador mirava si ja existia la despesa d'una renovació
+  per `issue_date`, que `PATCH` i `confirm` deixen canviar. Moure la data d'una despesa generada sobre la renovació
+  següent (la factura real arriba amb aquella data) feia que aquesta se saltés en silenci (i el comptador en sumava una
+  de creada), i l'índex únic impedia posar dues despeses de la mateixa recurrent el mateix dia. Ara `expenses.renewal_date`
+  (date, nul·la): la posa només el planificador en crear-la (= `next_on`), no ve mai de l'entrada ni surt a la resposta
+  (tampoc no hi surt `recurring_expense_id`), i l'índex `expenses_recurring_date` és `(recurring_expense_id,
+  renewal_date)`. La migració `0048` (no desplegada) s'ha ampliat i omple `renewal_date = issue_date` de les files que
+  ja tinguessin recurrent (BD locals). Prova a `recurring-expenses.test.ts`.
+- **Cada exportació llegeix un sol moment:** el llibre llegia capçaleres i línies d'impost en dues consultes; una edició
+  confirmada entre totes dues barrejava el total antic amb les línies noves. Ara el llibre, les retencions i el resum
+  llegeixen dins una transacció `REPEATABLE READ` de només lectura. Prova determinista a `expense-exports.test.ts`: una
+  altra connexió bloqueja la taula (`ACCESS EXCLUSIVE`) perquè l'exportació llegeixi la primera part i s'esperi; mentre
+  espera, l'edita i confirma. Sense el canvi, el llibre donava línies de 200 amb el total de 121 i el resum no
+  comptava una despesa que s'havia arxivat després de començar; amb el canvi, tot és d'abans de l'edició. Les retencions
+  (una consulta i la moneda de la societat, que ja no canvia) entren a la mateixa transacció sense prova pròpia.
