@@ -221,12 +221,29 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola i avisa abans si hi ha
   canvis sense desar.
 - **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta.
+  Amb l'app oberta la posa la campaneta; amb l'app tancada, el número arriba amb cada push (pendent de comprovar en
+  un dispositiu real).
 - **Notificacions push (opcional, només l'equip):** apagades sense claus VAPID, i Integracions ho diu. Cada persona
-  les activa per dispositiu a Configuració → Avisos, hi veu els seus dispositius, en pot treure qualsevol i enviar-hi
-  una prova. El text és el titular de la campaneta (el nom del recurs, mai el contingut) i tocar-lo obre el recurs.
-  Un interruptor per tipus d'avís; d'entrada, només els nou que demanen acció (tasca assignada, comentari, sol·licitud
-  i resposta del client, versió aprovada o amb canvis demanats, proposta rebuda, missatge d'un agent i sessió massa
-  llarga). Lliurament de millor esforç: la campaneta continua sent la referència.
+  les activa per dispositiu a Configuració → Avisos, a la targeta «Notificacions en aquest dispositiu»: «Activa les
+  notificacions en aquest dispositiu» demana el permís del navegador en aquell clic i el dispositiu surt a «Els meus
+  dispositius», on se'n pot treure qualsevol (també des d'un altre) i «Envia una prova» diu què ha respost el servei
+  de notificacions. Quan no es poden activar, la targeta diu per què amb paraules: la instal·lació no té claus,
+  `PWA_WORKER=off`, el navegador no les admet, l'iPhone o l'iPad les obre en una pestanya (cal instal·lar l'app a la
+  pantalla d'inici primer, i el botó n'explica els passos) o el permís està blocat (i com tornar-lo a donar).
+- **Què porta un push:** el titular de la campaneta (el nom del recurs, mai el contingut), sense icona pròpia (el
+  sistema hi posa la de l'app instal·lada o la del navegador). Tocar-lo porta la finestra oberta de l'app a la pàgina
+  del recurs sense recarregar-la (les preguntes de «canvis sense desar» continuen valent) o, si no n'hi ha cap,
+  n'obre una.
+- **Què rep cadascú:** quan la instal·lació envia push, cada tipus d'avís té un interruptor «Push» al costat del de
+  «Correu»; d'entrada, només els nou que demanen acció (tasca assignada, comentari, sol·licitud i resposta del
+  client, versió aprovada o amb canvis demanats, proposta rebuda, missatge d'un agent i sessió massa llarga).
+  Lliurament de millor esforç: la campaneta continua sent la referència.
+- **Cicle de vida al dispositiu:** «Desactiva-les en aquest dispositiu» treu la subscripció del navegador, el
+  dispositiu del servidor i, amb `PWA_WORKER=push`, el service worker, tot de seguida; tancar la sessió fa el mateix.
+  Cada cop que l'app s'obre, el dispositiu torna a enviar la seva subscripció: es manté al dia i, després d'una
+  sessió caducada, torna sola en entrar. En un navegador compartit, la subscripció que hi va deixar una altra
+  persona es treu en lloc de passar a qui entra. Si la instal·lació canvia les claus, el dispositiu es torna a
+  subscriure sol en obrir l'app.
 - **Límits coneguts:** un dispositiu va lligat a la sessió que el va activar. Tancar-la el treu, i passats 7 dies
   sense obrir l'app la sessió caduca i el push s'atura fins que la persona torna a entrar. Els clients del portal no
   tenen push. No hi ha widgets ni apps natives.

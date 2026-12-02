@@ -61,8 +61,15 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
   respecta `Retry-After`. Un avís ja llegit o massa antic (24 h; 1 h per a la sessió massa llarga) no s'envia. Un
   `404` o `410` del servei esborra el dispositiu. Un `201` vol dir acceptat, no lliurat.
 - **«Envia una prova»** surt a l'instant, fora de la cua, i diu què ha respost el servei.
-- **Claus:** `whitespring-vapid` (o `bun run vapid`) imprimeix un parell. Canviar-lo després obliga tothom a tornar
-  a activar les notificacions a cada dispositiu.
+- **Al navegador:** el service worker mostra sempre una notificació per cada push (un push que no mostra res fa
+  que el navegador revoqui la subscripció); Safari mostra el missatge declaratiu sense executar el worker. Tocar-la
+  demana a la finestra oberta que navegui dins l'app, o n'obre una; només adreces de la mateixa instal·lació.
+- **Subscripció al dia:** cada cop que l'app s'obre amb una persona de l'equip, el dispositiu torna a enviar la seva
+  subscripció (idempotent). La d'una altra persona en un navegador compartit, o la que troba un usuari de client, es
+  treu.
+- **Claus:** `whitespring-vapid` (o `bun run vapid`) imprimeix un parell. Canviar-lo després invalida totes les
+  subscripcions: cada dispositiu es torna a subscriure sol amb la clau nova el pròxim cop que la persona hi obre
+  l'app (sense tornar a demanar permís) i, fins llavors, no rep res.
 - **Sense provar encara en dispositius reals:** el xifrat reprodueix el vector de l'RFC 8291, però el lliurament a
   cada navegador és una prova manual pendent ([verification.md](verification.md)).
 

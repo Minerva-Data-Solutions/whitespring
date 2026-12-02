@@ -190,8 +190,9 @@ notice). It is standard Web Push: no account with Apple, Google, Mozilla or Micr
    `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…` and stores nothing.
 2. Put both in the environment (`.env` or Dokploy), optionally `VAPID_SUBJECT`, and redeploy. Settings → Integrations
    shows push as on; a half-set or mismatched pair shows as invalid and sends nothing.
-3. Each person turns notifications on from the device they want them on. On an iPhone or iPad the app must be
-   installed to the Home Screen first.
+3. Each person turns notifications on from the device they want them on (Settings → Avisos → «Activa les
+   notificacions en aquest dispositiu»). On an iPhone or iPad the app must be installed to the Home Screen first; the
+   screen says so and shows the steps.
 
 - **What leaves the server:** one HTTPS `POST` per notice and device to the browser maker's push service, only to
   `fcm.googleapis.com`, `jmt17.google.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` and
@@ -199,11 +200,14 @@ notice). It is standard Web Push: no account with Apple, Google, Mozilla or Micr
   service sees which installation sends (`VAPID_SUBJECT`), to which device, when and how big.
 - **What a notice says:** the bell's headline (the resource's name, never its content) and the address to open.
 - **Keep the pair:** treat `VAPID_PRIVATE_KEY` as a secret and keep it with your other keys. Changing the pair
-  invalidates every subscription: everyone has to turn notifications on again on each device.
-- **Sessions:** a device receives while the browser session that turned it on is alive. Signing out removes it, and a
-  session unused for 7 days expires: push stops until the person opens the app and signs in again.
+  invalidates every subscription: each device subscribes again with the new key by itself the next time its person
+  opens the app there (no new permission question), and receives nothing until then.
+- **Sessions:** a device receives while the browser session that turned it on is alive. Signing out removes it (the
+  person turns notifications on again after signing in), and a session unused for 7 days expires: push stops until
+  the person opens the app and signs in again, and then comes back by itself.
 - **`WHITESPRING_SCHEDULER=off`** also stops the push queue.
-- **`PWA_WORKER`:** push needs the service worker, so `off` disables push too. The default `push` registers the worker
+- **`PWA_WORKER`:** push needs the service worker, so `off` disables push too: the settings screen says so and offers
+  no way to turn it on (the server itself does not refuse a registration). The default `push` registers the worker
   only on devices with notifications on; `all` registers it everywhere, which also gives every device the «Sense
   connexió» page when the app is opened without network. Choose `all` after measuring the cost on a real phone
   (procedure in [verification.md](verification.md)).
@@ -467,7 +471,8 @@ secrets (not in the dump). A restore with the same keys keeps calendars connecte
 keys people reconnect their calendars and admins rotate webhook secrets.
 
 **Push keys:** keep `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` with your secrets too. A restore with the same pair keeps
-push working for sessions that are still alive; with another pair everyone turns notifications on again.
+push working for sessions that are still alive; with another pair each device subscribes again by itself the next
+time the app is opened on it.
 
 **Files:** Dokploy *Volume Backups* on `app_files` (named volume), or:
 

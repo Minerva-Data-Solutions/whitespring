@@ -230,6 +230,9 @@ Decisions: [installable-app](../product/plans/installable-app/map.md), tiquets
   començar com a seu, sense el que hi havia a la cua.
 - **Cicle de vida:** el dispositiu viu mentre viu la sessió que el va registrar. Tancar-la, revocar-la, restablir la
   contrasenya o desactivar el compte l'esborren (cascada), i l'enviament ignora les sessions caducades.
+- **Navegador compartit:** una subscripció és del navegador, no de la persona. Si hi entra algú altre, l'app treu
+  la subscripció que hi havia en lloc de registrar-la per a qui entra, i un usuari de client que hi entra també la
+  treu. Tancar la sessió la treu sempre.
 - **Qui rep push:** només persones de l'equip, per als tipus que tenen activats, i només d'avisos que ja reben a la
   campaneta (que només es creen per a qui veu el recurs). Els usuaris de client i els agents no en reben; les
   preferències del portal no tenen `push`.

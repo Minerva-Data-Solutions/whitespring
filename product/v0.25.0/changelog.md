@@ -17,7 +17,10 @@ proves en dispositius reals).
 - **Versió nova:** una franja amb «Recarrega», que mai recarrega sola i avisa si hi ha canvis sense desar.
 - **Insígnia** amb els avisos sense llegir a la icona de l'app, on la plataforma ho admet.
 - **Notificacions push opcionals per a l'equip:** amb les claus de la mateixa instal·lació i sense cap compte amb
-  tercers; per dispositiu, amb un interruptor per tipus d'avís i una notificació de prova. Apagades sense claus.
+  tercers. A Configuració → Avisos, «Notificacions en aquest dispositiu» les activa i les desactiva, diu amb paraules
+  per què no es poden activar quan és el cas (instal·lació sense claus, navegador, iPhone sense l'app instal·lada,
+  permís blocat), llista «Els meus dispositius» i envia una prova; cada tipus d'avís té un interruptor «Push» al
+  costat del de «Correu». Tocar una notificació porta l'app a la pàgina del recurs. Apagades sense claus.
 
 ### Added (API)
 
