@@ -23,7 +23,7 @@ async function createQuote(p: Planned) {
   creatingQuote.value = p.id
   try {
     const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.client.id, plannedProjectId: p.id, currency: p.currency } })
-    await navigateTo(`/accounting/quotes/${q.id}`)
+    await navigateTo(docLink(`/accounting/quotes/${q.id}`, `/clients/${props.client.id}`))
   }
   catch (e) { toasts.error(e) }
   finally { creatingQuote.value = null }
@@ -130,7 +130,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
           <div v-if="p.descriptionHtml && editing !== p.id" class="prose prose-sm max-w-none" v-html="p.descriptionHtml" />
           <ul v-if="accounting && quotesOf(p).length" class="text-sm flex flex-wrap gap-x-4 gap-y-1" :aria-label="t('planned.quotes', { name: p.name })">
             <li v-for="q in quotesOf(p)" :key="q.id" class="inline-flex items-center gap-2">
-              <NuxtLink :to="`/accounting/quotes/${q.id}`" class="link">{{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}</NuxtLink>
+              <NuxtLink :to="docLink(`/accounting/quotes/${q.id}`, `/clients/${client.id}`)" class="link">{{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}</NuxtLink>
               <QuoteStatusBadge :status="q.status" :expired="q.expired" small />
               <span class="num">{{ q.complete ? formatMoney(q.total, q.currency, locale) : t('accounting.quotes.incomplete') }}</span>
             </li>

@@ -270,6 +270,30 @@ const VIEWS: View[] = [
     await page.getByRole('button', { name: 'Crea l\'esborrany de factura' }).waitFor()
   } },
   { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
+  // Sending a sent quote again (PDF first, then «Registra el reenviament»), the share dialog with a link made, and the
+  // conflict panel of a draft someone else saved meanwhile.
+  { name: 'quote-resend', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => {
+    await page.getByRole('button', { name: 'Torna a enviar' }).click()
+    await page.getByRole('dialog', { name: /^Torna a enviar el pressupost / }).getByRole('button', { name: 'Registra el reenviament' }).waitFor()
+  } },
+  { name: 'invoice-share', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Comparteix un enllaç', act: async (page) => {
+    const d = page.getByRole('dialog', { name: /^Comparteix / })
+    await d.getByRole('button', { name: 'Crea l\'enllaç' }).click()
+    await d.getByRole('button', { name: 'Copia l\'enllaç' }).waitFor()
+  } },
+  { name: 'invoice-conflict', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.locator('summary', { hasText: 'Altres dades' }).click()
+    await page.getByRole('textbox', { name: /^Notes del document/ }).fill('Nota meva')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva' } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Notes del document' }).waitFor()
+    // Its buttons mid-screen, not under the phone's sticky save bar.
+    await page.getByRole('button', { name: 'Desa amb aquesta tria' }).evaluate(el => el.scrollIntoView({ block: 'center' }))
+  } },
 ]
 
 /** Day 0 and a person for «Disseny», then the server's preview. */

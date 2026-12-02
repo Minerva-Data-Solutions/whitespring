@@ -8,7 +8,9 @@
 // state and what is pending come from the server. «Vista prèvia» / «Baixa el PDF» (OR-5) fetch the PDF the server makes
 // (a draft's with a watermark; an issued one's is the copy stored when it was issued); without Typst on the server, the
 // page says so and issuing is off. «Envia» (OR-7) mails the stored PDF (or marks it as sent when there is no SMTP) and
-// «Comparteix un enllaç» makes signed links to it. Only with the accounting flag; anyone else gets a 404, like /accounting.
+// «Comparteix un enllaç» (from the sending dialog or the links card under the summary) makes signed links to it. The way
+// back follows where the document was opened from (`?from=`, see useDocumentBack); the client's name opens the client.
+// Only with the accounting flag; anyone else gets a 404, like /accounting.
 import type { InvoiceDocument, InvoicePayment } from '~/utils/documents'
 import type { SummaryItem } from '~/components/DocumentSummary.vue'
 
@@ -34,8 +36,14 @@ const title = computed(() => {
 })
 useHead({ title: () => invoice.value?.number ?? (invoice.value ? t('accounting.invoices.draftOf', { client: invoice.value.client.name }) : t('accounting.tabs.invoices')) })
 
+const back = useDocumentBack('invoices', () => invoice.value)
+const here = computed(() => `/accounting/invoices/${id.value}`)
+
 const editing = ref(false)
-const { saving, saveError, gone, save, remove } = useDraftActions('invoices', invoice)
+const { saving, saveError, gone, save, rebase, remove } = useDraftActions('invoices', invoice)
+useLeaveGuard(() => editing.value && !gone.value)
+// Out of draft there is no editor (and so nothing unsaved).
+watch(() => invoice.value?.status, (s) => { if (s !== 'draft') editing.value = false })
 /** «Desa» and «Desa i revisa l'emissió»: the latter opens the issue confirmation once the edits are saved (never skips it). */
 async function saveDraft(body: Record<string, unknown>, next: boolean) {
   if (!await save(body) || !next) return
@@ -126,6 +134,7 @@ async function removePayment(p: InvoicePayment) {
 
 // ---- sending (OR-7): the dialog asks the server for the default mail and returns the invoice with `sentAt`
 const sendDialog = ref<{ open: () => Promise<void> }>()
+const shareLinks = ref<{ open: () => void }>()
 function sent(doc: unknown) {
   invoice.value = doc as InvoiceDocument
 }
@@ -141,7 +150,7 @@ const summary = computed<SummaryItem[]>(() => {
     items.push({ label: t('accounting.document.dueDate'), value: inv.dueDate ? day(inv.dueDate) : t('accounting.payments.noDue'), note: inv.overdue ? t('accounting.payments.status.overdue') : undefined, attention: inv.overdue })
     if (inv.creditedTotal && inv.creditedTotal !== '0.00') items.push({ label: t('accounting.issue.credited'), value: `−${money(inv.creditedTotal, inv.currency)}`, note: t('accounting.issue.remainingNote', { amount: money(inv.remainingTotal, inv.currency) }) })
   }
-  else if (inv.rectifies) items.push({ label: t('accounting.rectify.rectifies'), value: inv.rectifies.number ?? '', to: `/accounting/invoices/${inv.rectifies.id}` })
+  else if (inv.rectifies) items.push({ label: t('accounting.rectify.rectifies'), value: inv.rectifies.number ?? '', to: docLink(`/accounting/invoices/${inv.rectifies.id}`, here.value) })
   items.push({ label: t('accounting.document.sending'), value: inv.sentAt ? t(inv.sentVia === 'email' ? 'accounting.document.sentByEmail' : 'accounting.document.sentByHand') : t('accounting.send.notSentShort'), note: inv.sentAt ? sentLine.value : undefined })
   return items
 })
@@ -149,11 +158,11 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
 </script>
 
 <template>
-  <PageError v-if="error" :error="error" :back="{ to: '/accounting', label: t('accounting.title') }" @retry="refresh()" />
+  <PageError v-if="error" :error="error" :back="back" @retry="refresh()" />
   <div v-else-if="invoice" class="flex flex-col gap-4 sm:gap-5">
-    <PageHeader stack :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
+    <PageHeader stack :title="title" :back="back">
       <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span>{{ invoice.client.name }} · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="`/accounting/quotes/${invoice.quote.id}`" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template><template v-if="invoice.monthClose"> · {{ t('accounting.invoices.fromMonthClose', { month: formatMonth(invoice.monthClose.month, locale) }) }}</template></span>
+        <span class="min-w-0 break-words"><NuxtLink :to="`/clients/${invoice.client.id}`" class="link">{{ invoice.client.name }}</NuxtLink> · {{ invoice.legalEntity.name }}<template v-if="invoice.quote"> · <NuxtLink :to="docLink(`/accounting/quotes/${invoice.quote.id}`, here)" class="link">{{ t('accounting.quotes.fromQuote', { number: invoice.quote.number ?? '' }) }}</NuxtLink></template><template v-if="invoice.monthClose"> · {{ t('accounting.invoices.fromMonthClose', { month: formatMonth(invoice.monthClose.month, locale) }) }}</template></span>
         <span class="badge status-pill" :class="statusClass[invoice.status]">{{ t(`accounting.invoices.status.${invoice.status}`) }}</span>
         <PaymentBadge :status="invoice.paymentStatus" :overdue="invoice.overdue" />
       </span>
@@ -188,12 +197,13 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       v-if="invoice.status !== 'draft'" :total="money(invoice.total, invoice.currency)" :items="summary"
       :footnote="t('accounting.issue.issuedAt', { at: when(invoice.issuedAt) })"
     />
+    <ShareLinks v-if="invoice.status !== 'draft'" ref="shareLinks" :base="`/api/v1/invoices/${invoice.id}`" :number="invoice.number" />
 
     <section v-if="isCredit" class="card bg-base-100" aria-labelledby="h-rectifies">
       <div class="card-body gap-2">
         <h2 id="h-rectifies" class="section-title">{{ t('accounting.rectify.rectifies') }}</h2>
         <p v-if="invoice.rectifies" class="text-sm">
-          <NuxtLink :to="`/accounting/invoices/${invoice.rectifies.id}`" class="link">{{ invoice.rectifies.number }}</NuxtLink>
+          <NuxtLink :to="docLink(`/accounting/invoices/${invoice.rectifies.id}`, here)" class="link">{{ invoice.rectifies.number }}</NuxtLink>
           · {{ day(invoice.rectifies.issueDate) }} · <span class="num">{{ money(invoice.rectifies.total, invoice.currency) }}</span>
         </p>
         <p class="text-sm"><span class="font-semibold">{{ t('accounting.rectify.reason') }}:</span> {{ invoice.rectifyReason }}</p>
@@ -233,9 +243,9 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
     <PaymentDialog v-if="hasPayments" ref="paymentDialog" :invoice="invoice" @saved="paymentsChanged" />
 
     <DocumentEditor
-      v-if="invoice.status === 'draft'" kind="invoice" :doc="invoice" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" :save-error="saveError" :guard="!gone"
+      v-if="invoice.status === 'draft'" kind="invoice" :doc="invoice" :calc-extra="{ invoiceId: invoice.id }" :saving="saving" :save-error="saveError"
       :next-label="pdfReady ? t('accounting.issue.saveAndReview') : undefined" :fixed-client="isCredit || !!invoice.quote || !!invoice.monthClose" :fixed-currency="isCredit || !!invoice.quote || !!invoice.monthClose"
-      @save="saveDraft" @dirty="editing = $event"
+      @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as InvoiceDocument)"
     />
     <DocumentReadView v-else kind="invoice" :doc="invoice" />
 
@@ -244,7 +254,7 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
         <h2 id="h-credit-notes" class="section-title">{{ t('accounting.issue.creditNotes') }}</h2>
         <ul class="rows text-sm">
           <li v-for="c in invoice.creditNotes" :key="c.id" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <NuxtLink :to="`/accounting/invoices/${c.id}`" class="link font-semibold">{{ c.number ?? t('accounting.issue.creditNoteDraft') }}</NuxtLink>
+            <NuxtLink :to="docLink(`/accounting/invoices/${c.id}`, here)" class="link font-semibold">{{ c.number ?? t('accounting.issue.creditNoteDraft') }}</NuxtLink>
             <span v-if="c.status" class="badge badge-sm status-pill" :class="statusClass[c.status]">{{ t(`accounting.invoices.status.${c.status}`) }}</span>
             <span class="num ml-auto">{{ money(c.total, invoice.currency) }}</span>
           </li>
@@ -252,8 +262,10 @@ const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelle
       </div>
     </section>
 
-    <ShareLinks v-if="invoice.status !== 'draft'" :base="`/api/v1/invoices/${invoice.id}`" />
-    <SendDialog v-if="invoice.status === 'issued'" ref="sendDialog" :base="`/api/v1/invoices/${invoice.id}`" :number="invoice.number" @sent="sent" />
+    <SendDialog
+      v-if="invoice.status === 'issued'" ref="sendDialog" :base="`/api/v1/invoices/${invoice.id}`" :number="invoice.number" :resend="!!invoice.sentAt" can-share
+      @sent="sent" @share="shareLinks?.open()"
+    />
 
     <RectifyDialog v-if="invoice.kind === 'invoice' && invoice.status === 'issued'" ref="rectifyDialog" :invoice="invoice" />
   </div>

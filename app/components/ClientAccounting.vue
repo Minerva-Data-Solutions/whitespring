@@ -2,7 +2,8 @@
 // «Pressupostos i factures» on the client page (accounting-invoicing OR-8): the client's latest quotes and invoices from
 // the accounting routes, and «Nou pressupost». «Tots els pressupostos/Totes les factures del client» open Comptabilitat on
 // that tab with the client filter on (`/accounting?tab=…&clientId=…`). Shown only to people with the accounting flag (the page decides); the
-// amounts come from those routes, never from the client's own projection.
+// amounts come from those routes, never from the client's own projection. Documents opened from here come back here
+// (`?from=/clients/<id>`, the card's anchor `#client-accounting`).
 import type { QuoteStatus } from '~/utils/documents'
 
 const props = defineProps<{ clientId: string }>()
@@ -24,7 +25,7 @@ async function newQuote() {
   creating.value = true
   try {
     const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.clientId } })
-    await navigateTo(`/accounting/quotes/${q.id}`)
+    await navigateTo(docLink(`/accounting/quotes/${q.id}`, `/clients/${props.clientId}`))
   }
   catch (e) { toasts.error(e) }
   finally { creating.value = false }
@@ -32,7 +33,7 @@ async function newQuote() {
 </script>
 
 <template>
-  <section class="card bg-base-100" aria-labelledby="h-client-accounting">
+  <section id="client-accounting" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-client-accounting">
     <div class="card-body gap-3">
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="h-client-accounting" class="card-title mr-auto">{{ t('accounting.clientCard.title') }}</h2>
@@ -43,7 +44,7 @@ async function newQuote() {
       <p v-else-if="!quotes.items.length" class="text-sm muted">{{ t('accounting.clientCard.noQuotes') }}</p>
       <ul v-else class="rows">
         <li v-for="q in quotes.items" :key="q.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <NuxtLink :to="`/accounting/quotes/${q.id}`" class="link link-hover font-semibold mr-auto">
+          <NuxtLink :to="docLink(`/accounting/quotes/${q.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto">
             {{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}<template v-if="q.plannedProject"> · {{ q.plannedProject.name }}</template>
           </NuxtLink>
           <QuoteStatusBadge :status="q.status" :expired="q.expired" small />
@@ -56,7 +57,7 @@ async function newQuote() {
       <p v-else-if="!invoices.items.length" class="text-sm muted">{{ t('accounting.clientCard.noInvoices') }}</p>
       <ul v-else class="rows">
         <li v-for="i in invoices.items" :key="i.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold mr-auto">
+          <NuxtLink :to="docLink(`/accounting/invoices/${i.id}`, `/clients/${clientId}`)" class="link link-hover font-semibold mr-auto">
             {{ i.number ?? t('accounting.invoices.draftTitle') }}<template v-if="i.issueDate"> · {{ day(i.issueDate) }}</template>
           </NuxtLink>
           <span class="badge badge-sm status-pill" :class="statusClass[i.status]">{{ t(`accounting.invoices.status.${i.status}`) }}</span>

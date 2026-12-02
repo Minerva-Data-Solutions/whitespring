@@ -5,7 +5,9 @@
 // «Marca com a acceptat» is the main action (optionally winning the planned project: the real project gets the quote's
 // net as agreed amount) and «Més accions» holds «Revisa» (the next revision; the current one is kept, read only, under
 // «Revisions»), «Torna a enviar» and «Marca com a rebutjat». Accepted: «Facturació» makes the invoices, by milestone or
-// whole. Only with the accounting flag; anyone else gets a 404, like /accounting.
+// whole. Leaving with unsaved edits in the editor or in the billing plan asks once (useLeaveGuard). «Comparteix un enllaç»
+// is in «Més accions», in the sending dialog and on the links card. The way back follows where the quote was opened from
+// (`?from=`); the client's name opens the client. Only with the accounting flag; anyone else gets a 404, like /accounting.
 import type { QuoteDocument, QuoteRevision } from '~/utils/documents'
 import type { SummaryItem } from '~/components/DocumentSummary.vue'
 
@@ -15,6 +17,7 @@ const me = useMe()
 const toasts = useToasts()
 const { money, day, when } = useFormat()
 const { confirm } = useConfirm()
+const message = useErrorMessage()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
 const { data: quote, error, refresh } = await useFetch<QuoteDocument>(() => `/api/v1/quotes/${id.value}` as string)
@@ -34,8 +37,15 @@ function replaced(q: QuoteDocument) {
   quote.value = q
 }
 
+const back = useDocumentBack('quotes', () => quote.value)
+const here = computed(() => `/accounting/quotes/${id.value}`)
+
 const editing = ref(false)
-const { saving, saveError, gone, save, remove } = useDraftActions('quotes', quote)
+/** The billing plan has edits not saved yet (it can be edited on a sent or accepted quote too). */
+const planDirty = ref(false)
+const { saving, saveError, gone, save, rebase, remove } = useDraftActions('quotes', quote)
+useLeaveGuard(() => (editing.value && !gone.value) || planDirty.value)
+watch(() => quote.value?.status, (s) => { if (s !== 'draft') editing.value = false })
 /** «Desa» and «Desa i envia»: the latter opens the sending dialog once the edits are saved. */
 async function saveDraft(body: Record<string, unknown>, next: boolean) {
   if (!await save(body) || !next) return
@@ -63,6 +73,7 @@ const { pdfBusy, pdf } = useDocumentPdf(() => `/api/v1/quotes/${id.value}/pdf`)
 
 // ---- sending: the dialog asks the server for the default mail (with the number a draft will take)
 const sendDialog = ref<{ open: () => Promise<void> }>()
+const shareLinks = ref<{ open: () => void }>()
 async function sent(doc: unknown) {
   replaced(doc as QuoteDocument)
 }
@@ -72,11 +83,13 @@ const sentLine = useSentLine(() => quote.value, 'accounting.quotes')
 const moreActions = computed(() => [
   { key: 'revise', label: t('accounting.quotes.revise') },
   { key: 'send', label: t('accounting.quotes.sendAgain') },
+  { key: 'share', label: t('accounting.share.action') },
   { key: 'reject', label: t('accounting.quotes.markRejected'), danger: true },
 ])
 function onMore(key: string) {
   if (key === 'revise') void revise()
   else if (key === 'send') void sendDialog.value?.open()
+  else if (key === 'share') shareLinks.value?.open()
   else openDecide('reject')
 }
 
@@ -95,18 +108,29 @@ const summary = computed<SummaryItem[]>(() => {
 
 // ---- the client's answer
 const finance = computed(() => !!me.value?.canViewFinance)
-const { data: areas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
+// The areas are only needed to win the planned project: if they cannot be read, only that option waits (with a retry).
+const { data: areas, error: areasError, status: areasStatus, refresh: refreshAreas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
 const usableAreas = computed(() => areas.value.filter(a => !a.archivedAt && a.kind === 'business'))
+const canWin = computed(() => finance.value && !areasError.value && usableAreas.value.length > 0)
+const winHelp = computed(() => {
+  if (!finance.value) return t('accounting.quotes.winNoFinance')
+  if (areasError.value) return t('accounting.quotes.winAreasFailed')
+  if (!usableAreas.value.length) return areasStatus.value === 'pending' ? t('app.loading') : t('accounting.quotes.winNoAreas')
+  return t('accounting.quotes.winHelp', { net: money(quote.value!.netTotal, quote.value!.currency) })
+})
 const decideDialog = ref<HTMLDialogElement>()
-const decide = reactive({ open: false, kind: 'accept' as 'accept' | 'reject', win: false, areaId: '', reason: '', busy: false })
+const decide = reactive({ open: false, kind: 'accept' as 'accept' | 'reject', win: false, areaId: '', reason: '', busy: false, error: '' })
+watch(usableAreas, (list) => { if (!decide.areaId && list[0]) decide.areaId = list[0].id })
 function openDecide(kind: 'accept' | 'reject') {
-  Object.assign(decide, { open: true, kind, win: false, areaId: usableAreas.value[0]?.id ?? '', reason: '', busy: false })
+  Object.assign(decide, { open: true, kind, win: false, areaId: usableAreas.value[0]?.id ?? '', reason: '', busy: false, error: '' })
+  if (areasError.value) void refreshAreas()
   void nextTick(() => decideDialog.value?.showModal())
 }
 async function submitDecide() {
   const q = quote.value
   if (!q) return
   decide.busy = true
+  decide.error = ''
   try {
     const body = decide.kind === 'accept'
       ? { version: q.version, ...(decide.win ? { winPlanned: true, areaId: decide.areaId } : {}) }
@@ -115,17 +139,21 @@ async function submitDecide() {
     decideDialog.value?.close()
     toasts.success(t(decide.kind === 'accept' ? (decide.win ? 'accounting.quotes.acceptedWon' : 'accounting.quotes.accepted') : 'accounting.quotes.rejected'))
   }
-  catch (e) { toasts.error(e) }
+  // Said in the dialog, which stays open with what was chosen.
+  catch (e) {
+    decide.error = message(e)
+    void nextTick(() => document.getElementById('decide-error')?.focus())
+  }
   finally { decide.busy = false }
 }
 </script>
 
 <template>
-  <PageError v-if="error" :error="error" :back="{ to: '/accounting', label: t('accounting.title') }" @retry="refresh()" />
+  <PageError v-if="error" :error="error" :back="back" @retry="refresh()" />
   <div v-else-if="quote" class="flex flex-col gap-4 sm:gap-5">
-    <PageHeader stack :title="title" :back="{ to: '/accounting', label: t('accounting.title') }">
+    <PageHeader stack :title="title" :back="back">
       <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span>{{ quote.client.name }} · {{ quote.legalEntity.name }}<template v-if="quote.plannedProject"> · {{ t('accounting.quotes.plannedProject') }}: <NuxtLink :to="`/clients/${quote.client.id}`" class="link">{{ quote.plannedProject.name }}</NuxtLink></template><template v-if="quote.project"> · {{ t('common.project') }}: <NuxtLink :to="`/projects/${quote.project.id}`" class="link">{{ quote.project.name }}</NuxtLink></template></span>
+        <span class="min-w-0 break-words"><NuxtLink :to="`/clients/${quote.client.id}`" class="link">{{ quote.client.name }}</NuxtLink> · {{ quote.legalEntity.name }}<template v-if="quote.plannedProject"> · {{ t('accounting.quotes.plannedProject') }}: <NuxtLink :to="`/clients/${quote.client.id}`" class="link">{{ quote.plannedProject.name }}</NuxtLink></template><template v-if="quote.project"> · {{ t('common.project') }}: <NuxtLink :to="`/projects/${quote.project.id}`" class="link">{{ quote.project.name }}</NuxtLink></template></span>
         <QuoteStatusBadge :status="quote.status" :expired="quote.expired" />
       </span>
       <template #actions>
@@ -150,20 +178,23 @@ async function submitDecide() {
     <template v-if="quote.status !== 'draft'">
       <DocumentSummary :total="money(quote.total, quote.currency)" :items="summary" :footnote="quote.number ? t('accounting.quotes.revisionLine', { number: quote.number, n: quote.revision }) : undefined" />
       <p v-if="quote.expired" role="note" class="alert alert-warning text-sm">{{ t('accounting.quotes.expiredHelp', { date: day(quote.validUntil) }) }}</p>
+      <ShareLinks ref="shareLinks" :key="`${quote.id}-${quote.revision}`" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" />
       <!-- Once sent, invoicing is what matters; then the document itself. -->
-      <QuoteBillingPlan :quote="quote" @changed="replaced" />
+      <QuoteBillingPlan :quote="quote" :back-to="here" @changed="replaced" @dirty="planDirty = $event" />
       <DocumentReadView kind="quote" :doc="quote" />
     </template>
     <template v-else>
       <DocumentEditor
-        kind="quote" :doc="quote" :calc-extra="{ quoteId: quote.id }" :saving="saving" :save-error="saveError" :guard="!gone" :fixed-client="!!quote.number"
+        kind="quote" :doc="quote" :calc-extra="{ quoteId: quote.id }" :saving="saving" :save-error="saveError" :fixed-client="!!quote.number"
         :next-label="pdfReady ? t('accounting.quotes.saveAndSend') : undefined" :suggest-for="aiReady && quote.plannedProject ? quote.id : undefined"
-        @save="saveDraft" @dirty="editing = $event"
+        @save="saveDraft" @dirty="editing = $event" @rebase="rebase($event as QuoteDocument)"
       />
-      <QuoteBillingPlan :quote="quote" :blocked="editing" @changed="replaced" />
+      <QuoteBillingPlan :quote="quote" :blocked="editing" :back-to="here" @changed="replaced" @dirty="planDirty = $event" />
     </template>
-    <ShareLinks v-if="quote.status !== 'draft'" :key="`${quote.id}-${quote.revision}`" :base="`/api/v1/quotes/${quote.id}`" />
-    <SendDialog v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :version="quote.version" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel" @sent="sent" />
+    <SendDialog
+      v-if="quote.status === 'draft' || quote.status === 'sent'" ref="sendDialog" kind="quote" :version="quote.version" :base="`/api/v1/quotes/${quote.id}`" :number="numberLabel"
+      :resend="quote.status === 'sent'" :can-share="quote.status === 'sent'" @sent="sent" @share="shareLinks?.open()"
+    />
     <section v-if="revisions.length" class="card bg-base-100" aria-labelledby="h-revisions">
       <div class="card-body gap-3">
         <div>
@@ -201,11 +232,12 @@ async function submitDecide() {
             <p class="text-sm muted">{{ t('accounting.quotes.acceptHelp') }}</p>
             <template v-if="quote.plannedProject">
               <label class="flex items-start gap-2 text-sm">
-                <input v-model="decide.win" type="checkbox" class="checkbox checkbox-sm mt-0.5" :disabled="!finance" aria-describedby="decide-win-help">
+                <input v-model="decide.win" type="checkbox" class="checkbox checkbox-sm mt-0.5" :disabled="!canWin" aria-describedby="decide-win-help">
                 <span>{{ t('accounting.quotes.winPlanned', { name: quote.plannedProject.name }) }}</span>
               </label>
-              <p id="decide-win-help" class="text-meta muted -mt-2">{{ finance ? t('accounting.quotes.winHelp', { net: money(quote.netTotal, quote.currency) }) : t('accounting.quotes.winNoFinance') }}</p>
-              <label v-if="decide.win" class="form-control"><span class="label">{{ t('planned.area') }}</span>
+              <p id="decide-win-help" class="text-meta -mt-2" :class="areasError && finance ? 'font-semibold' : 'muted'">{{ winHelp }}</p>
+              <LoadError v-if="areasError && finance" compact :text="t('accounting.quotes.areasFailed')" class="-mt-1" @retry="refreshAreas()" />
+              <label v-if="decide.win && canWin" class="form-control"><span class="label">{{ t('planned.area') }}</span>
                 <select v-model="decide.areaId" required class="select select-sm w-full"><option v-for="a in usableAreas" :key="a.id" :value="a.id">{{ a.name }}</option></select>
               </label>
             </template>
@@ -213,6 +245,7 @@ async function submitDecide() {
           <label v-else class="form-control"><span class="label">{{ t('accounting.quotes.rejectReason') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
             <textarea v-model="decide.reason" maxlength="1000" rows="2" class="textarea textarea-sm w-full" />
           </label>
+          <p v-if="decide.error" id="decide-error" role="alert" tabindex="-1" class="text-sm text-error font-semibold">{{ decide.error }}</p>
           <div class="modal-action mt-1">
             <button type="button" class="btn btn-sm" @click="decideDialog?.close()">{{ t('common.cancel') }}</button>
             <button class="btn btn-primary btn-sm" :disabled="decide.busy">{{ t(decide.kind === 'accept' ? 'accounting.quotes.markAccepted' : 'accounting.quotes.markRejected') }}</button>

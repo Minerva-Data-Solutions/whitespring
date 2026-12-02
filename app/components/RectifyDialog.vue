@@ -4,7 +4,10 @@
 // invoice's own lines: ticks the ones to correct and says, for each, how much to take off its base (a positive amount,
 // before taxes). The server builds the credit-note lines (same text and tax) and, while the person types, previews what
 // it takes off the invoice and what is left (POST …/credit-notes/preview); nothing is computed here. The draft that
-// comes out stays editable. Refusals about one line show under its amount; any other, in the summary.
+// comes out stays editable. Refusals about one line show under its amount; any other, in the summary. The preview
+// answers only for what it was asked about: any change (an amount, unticking a line, the scope, closing the dialog)
+// invalidates the answer on its way; while the new one comes the figures read «…» under «Recalculant…», and a failure
+// says so with «Torna-ho a provar».
 import type { InvoiceDocument } from '~/utils/documents'
 
 interface Preview {
@@ -50,38 +53,45 @@ const chosen = computed(() => lines.value.filter(l => picked[l.id!]?.on).map(l =
 /** Every ticked line has an amount the API can read (the format only; the server checks the rest). */
 const complete = computed(() => chosen.value.length > 0 && chosen.value.every(c => AMOUNT.test(c.amount) && !/^0+([.,]0+)?$/.test(c.amount)))
 
-// ---- the server's preview, while typing (stale answers are dropped)
+// ---- the server's preview, while typing: each answer is tied to the request it answers (`asked` and the key)
 const preview = ref<Preview | null>(null)
 const previewState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
+const previewKey = () => (form.open && form.scope === 'partial' && complete.value ? JSON.stringify(body()) : null)
 watch(() => [form.open, form.scope, JSON.stringify(chosen.value)], () => {
+  asked++
   clearTimeout(timer)
   error.value = null
-  if (!form.open || form.scope !== 'partial' || !complete.value) {
+  const key = previewKey()
+  if (key === null) {
     preview.value = null
     previewState.value = 'idle'
     return
   }
   previewState.value = 'loading'
-  timer = setTimeout(runPreview, 250)
+  timer = setTimeout(() => runPreview(key), 250)
 })
-async function runPreview() {
+async function runPreview(key: string | null = previewKey()) {
+  if (key === null) return
   const n = ++asked
   previewState.value = 'loading'
+  error.value = null
   try {
-    const p = await $fetch<Preview>(`/api/v1/invoices/${inv.value.id}/credit-notes/preview` as string, { method: 'POST', body: { lines: body() } })
-    if (n !== asked) return
+    const p = await $fetch<Preview>(`/api/v1/invoices/${inv.value.id}/credit-notes/preview` as string, { method: 'POST', body: { lines: JSON.parse(key) } })
+    if (n !== asked || key !== previewKey()) return
     preview.value = p
     previewState.value = 'ready'
-    error.value = null
   }
   catch (e) {
-    if (n !== asked) return
+    if (n !== asked || key !== previewKey()) return
     preview.value = null
     refused(e, false)
   }
 }
+const recalculating = computed(() => previewState.value === 'loading')
+/** A figure of the preview, or «…» while a newer one is on its way (never the previous figure as if it were current). */
+const fig = (v: string) => (recalculating.value ? '…' : money(v, inv.value.currency))
 /** The credit note's amounts are negative; next to «Es redueix en» they read as what is taken off. Text only. */
 const unsigned = (v: string | null) => (v ?? '0.00').replace(/^-/, '')
 const body = () => chosen.value.map(c => ({ invoiceLineId: c.invoiceLineId, reduceBy: toApiAmount(c.amount) }))
@@ -116,7 +126,7 @@ async function create() {
     })
     dialog.value?.close()
     toasts.success(t('accounting.rectify.created'))
-    await navigateTo(`/accounting/invoices/${cn.id}`)
+    await navigateTo(docLink(`/accounting/invoices/${cn.id}`, `/accounting/invoices/${inv.value.id}`))
   }
   catch (e) {
     if (form.scope === 'partial') refused(e, true)
@@ -201,22 +211,23 @@ async function create() {
             </template>
             <template v-else-if="error && !error.lineId">
               <p class="text-sm text-error font-semibold">{{ error.message }}</p>
-              <button v-if="previewState === 'error'" type="button" class="btn btn-sm self-start" @click="runPreview">{{ t('common.retry') }}</button>
+              <button v-if="previewState === 'error'" type="button" class="btn btn-sm self-start" @click="runPreview()">{{ t('common.retry') }}</button>
             </template>
             <p v-else-if="!chosen.length" class="text-sm muted">{{ t('accounting.rectify.pickLine') }}</p>
             <p v-else-if="!complete" class="text-sm muted">{{ t('accounting.rectify.fillAmounts') }}</p>
-            <p v-else-if="previewState === 'loading' && !preview" class="text-sm muted">{{ t('accounting.document.calculating') }}</p>
+            <p v-else-if="recalculating && !preview" class="text-sm muted">{{ t('accounting.rectify.recalculating') }}</p>
             <template v-else-if="preview">
-              <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" :aria-busy="previewState === 'loading' || undefined" :class="{ 'opacity-60': previewState === 'loading' }">
+              <p v-if="recalculating" class="text-meta muted">{{ t('accounting.rectify.recalculating') }}</p>
+              <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" :aria-busy="recalculating || undefined">
                 <dt>{{ t('accounting.rectify.reduction') }}</dt>
-                <dd class="num text-right font-semibold">−{{ money(preview.reduction, invoice.currency) }}</dd>
-                <dd class="col-span-2 text-meta muted -mt-0.5">{{ t('accounting.rectify.reductionDetail', { base: money(unsigned(preview.netTotal), invoice.currency), tax: money(unsigned(preview.taxTotal), invoice.currency) }) }}</dd>
+                <dd class="num text-right font-semibold">{{ recalculating ? '…' : `−${money(preview.reduction, invoice.currency)}` }}</dd>
+                <dd v-if="!recalculating" class="col-span-2 text-meta muted -mt-0.5">{{ t('accounting.rectify.reductionDetail', { base: money(unsigned(preview.netTotal), invoice.currency), tax: money(unsigned(preview.taxTotal), invoice.currency) }) }}</dd>
                 <dt>{{ t('accounting.rectify.remainingBefore') }}</dt>
-                <dd class="num text-right">{{ money(preview.remainingBefore, invoice.currency) }}</dd>
+                <dd class="num text-right">{{ fig(preview.remainingBefore) }}</dd>
                 <dt class="font-semibold">{{ t('accounting.rectify.remainingAfter') }}</dt>
-                <dd class="num text-right font-semibold">{{ money(preview.remainingAfter, invoice.currency) }}</dd>
+                <dd class="num text-right font-semibold">{{ fig(preview.remainingAfter) }}</dd>
               </dl>
-              <p v-if="preview.cancels" class="text-meta">{{ t('accounting.rectify.willCancel') }}</p>
+              <p v-if="preview.cancels && !recalculating" class="text-meta">{{ t('accounting.rectify.willCancel') }}</p>
             </template>
             <p v-else-if="error?.lineId" class="text-sm muted">{{ t('accounting.rectify.fixLine') }}</p>
           </div>

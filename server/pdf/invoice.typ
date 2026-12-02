@@ -53,9 +53,27 @@
   )
 }
 
+// From the second page on, a compact line says which document the page belongs to («Factura F-2026-0400 · client»), so a
+// loose page is still identified; the first page has the full header. The page number stays in the footer.
+#let page-header = context {
+  if counter(page).get().first() > 1 {
+    set text(size: 8pt, fill: muted)
+    set par(leading: 0.4em)
+    block(width: 100%, {
+      text(weight: "bold", fill: ink)[#d.title.t #d.number]
+      [ · ]
+      [#d.client.name]
+    })
+    v(-3pt)
+    line(length: 100%, stroke: 0.4pt + rule)
+  }
+}
+
 #set page(
   paper: "a4",
   margin: (top: 18mm, bottom: 24mm, left: 18mm, right: 18mm),
+  header: page-header,
+  header-ascent: 35%,
   footer: page-footer,
   footer-descent: 30%,
   background: if d.watermark != none {

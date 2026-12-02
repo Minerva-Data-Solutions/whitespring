@@ -8,8 +8,14 @@
 // What comes back never wipes later edits: the editor remembers what it sent, and when the document changes (its own
 // save, or another block such as the billing plan answering with the whole quote) it reloads only if nothing was typed
 // since; otherwise it keeps the edits, takes the new saved state as the reference (still «unsaved») and gives the new
-// lines the ids the server assigned. Leaving the page with unsaved edits asks first (in-app navigation and closing or
-// reloading the tab). On a phone, «Desa», the save state and the total stay in a bar above the tab bar.
+// lines the ids the server assigned. It reports whether it has unsaved edits (`dirty`); the page asks before leaving
+// (`useLeaveGuard`, together with the billing plan). On a phone, «Desa», the save state and the total stay in a bar
+// above the tab bar.
+//
+// A save refused with `409 stale` (someone saved the document meanwhile) keeps every edit and compares, field by field
+// (the lines count as one field), the version the edit started from, the current one and the edit: what only the other
+// side changed is taken, what only the person changed is kept, and what both changed is asked in a panel («Mantén el
+// meu» / «Agafa el nou»). Then the current version becomes the base (`rebase`) and «Desa» saves with its `version`.
 import type { SuggestedLine } from '~/components/SuggestLines.vue'
 import { PERCENT_PATTERN, bankOption, groupedIban, plainDecimal, taxFields, taxValue, type DocumentTotals, type EditableDocument, type EditLine } from '~/utils/documents'
 
@@ -21,8 +27,8 @@ const props = withDefaults(defineProps<{
   saving?: boolean
   /** Saves the body; resolves when the answer is in (the page replaces `doc` on success). `next`: «Desa i …» was used. */
   onSave?: (body: Record<string, unknown>, next: boolean) => Promise<unknown>
-  /** The last save's error, shown next to the field it is about (or under «Desa»). */
-  saveError?: { code: string, message: string } | null
+  /** The last save's error, shown next to the field it is about (or under «Desa»); `stale` brings the current version. */
+  saveError?: { code: string, message: string, current?: EditableDocument } | null
   /** «Desa i revisa l'emissió» / «Desa i envia»: shown while there are unsaved edits. */
   nextLabel?: string
   /** The client cannot change (a credit note, an invoice made from a quote or a month, a quote already sent once)… */
@@ -31,13 +37,10 @@ const props = withDefaults(defineProps<{
   fixedCurrency?: boolean
   /** A quote whose lines a model can propose (OR-10): shows «Proposa línies» when the installation has a model. */
   suggestFor?: string
-  /** Ask before leaving with unsaved edits (off once the draft was deleted). */
-  guard?: boolean
-}>(), { guard: true })
-const emit = defineEmits<{ dirty: [dirty: boolean] }>()
+}>(), {})
+const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: EditableDocument] }>()
 const { t } = useI18n()
 const message = useErrorMessage()
-const { confirm } = useConfirm()
 const { money, day } = useFormat()
 
 // ---- options (company data comes from the API; archived rates stay listed so saved lines keep their label)
@@ -83,6 +86,8 @@ const calcError = ref('')
 const pristine = ref('')
 /** What the last save sent (and the keys of its lines, in order), to tell its answer apart from later edits. */
 let sent: { json: string, keys: string[] } | null = null
+/** The saved version the edit started from, field by field: the base of a conflict's comparison. */
+let base = {} as Record<Field, string>
 
 // ---- the body sent to the API (text only: amounts go as typed, with a decimal point)
 const QTY = /^-?\d{1,9}(\.\d{1,3})?$/
@@ -104,6 +109,19 @@ function bodyFrom(f: Form, ls: EditLine[]) {
 }
 const body = () => bodyFrom(form, lines.value)
 
+// ---- fields, as a conflict compares them: each header value, the discount (kind and value) and the lines as a whole
+type Field = 'clientId' | 'currency' | 'issueDate' | 'operationDate' | 'dueDate' | 'validUntil' | 'bankAccountId' | 'secondLocale' | 'notes' | 'discount' | 'lines'
+const FIELDS = computed<Field[]>(() => props.kind === 'invoice'
+  ? ['clientId', 'currency', 'issueDate', 'operationDate', 'dueDate', 'bankAccountId', 'secondLocale', 'discount', 'notes', 'lines']
+  : ['clientId', 'currency', 'issueDate', 'validUntil', 'bankAccountId', 'secondLocale', 'discount', 'notes', 'lines'])
+function fieldsOf(f: Form, ls: EditLine[]): Record<Field, string> {
+  const b = bodyFrom({ ...f, dueTouched: false }, ls)
+  return {
+    clientId: f.clientId, currency: b.currency, issueDate: f.issueDate, operationDate: f.operationDate, dueDate: f.dueDate, validUntil: f.validUntil,
+    bankAccountId: f.bankAccountId, secondLocale: f.secondLocale, notes: f.notes.trim(), discount: JSON.stringify(b.discount), lines: JSON.stringify(b.lines),
+  }
+}
+
 /** Loads a saved document into the form. Lines keep their keys (so the focus and the rows stay put): by position when it answers our save, else by id. */
 function load(d: EditableDocument, keys?: string[]) {
   const byId = new Map(lines.value.filter(l => l.id).map(l => [l.id!, l.key]))
@@ -112,6 +130,7 @@ function load(d: EditableDocument, keys?: string[]) {
   totals.value = d
   calcState.value = 'idle'
   pristine.value = JSON.stringify(body())
+  base = fieldsOf(form, lines.value)
   calculated = JSON.stringify(calcBody())
 }
 
@@ -129,7 +148,9 @@ function reconcile(d: EditableDocument) {
     })
   }
   const keep = new Map(lines.value.filter(l => l.id).map(l => [l.id!, l.key]))
-  pristine.value = JSON.stringify(bodyFrom(formOf(d), linesOf(d, id => (id ? keep.get(id) ?? id : newKey()))))
+  const savedLines = linesOf(d, id => (id ? keep.get(id) ?? id : newKey()))
+  pristine.value = JSON.stringify(bodyFrom(formOf(d), savedLines))
+  base = fieldsOf(formOf(d), savedLines)
   schedule()
 }
 
@@ -141,6 +162,7 @@ const sendable = computed(() => lines.value.every(l => l.description.trim() && Q
 const dirty = computed(() => JSON.stringify(body()) !== pristine.value)
 // The page holds actions on the saved document (issuing, sending): it must know when there are unsaved edits.
 watch(dirty, d => emit('dirty', d), { immediate: true })
+onBeforeUnmount(() => emit('dirty', false))
 
 // ---- the server's calculation while editing
 let seq = 0
@@ -197,6 +219,8 @@ function addSuggested(found: SuggestedLine[]) {
 // ---- saving. «Desa» is never disabled (a focused button that turns disabled drops the focus, as it would after every
 // save): with nothing to save, or while saving, pressing it does nothing. «Desa i …» saves, then the page goes on.
 async function submit(ev: SubmitEvent) {
+  // While a conflict is open, «Desa» leads to it: the choices come first.
+  if (conflict.value) { conflictHeading.value?.focus(); return }
   if (!dirty.value || props.saving) return
   const b = body()
   sent = { json: JSON.stringify(b), keys: lines.value.map(l => l.key) }
@@ -209,6 +233,8 @@ async function submit(ev: SubmitEvent) {
 // ---- errors of the last save, next to the field they are about
 const FIELD_OF: Record<string, 'client' | 'bank' | 'discount'> = { invalid_client: 'client', client_fixed: 'client', credit_note_fixed: 'client', linked_invoice_fixed: 'client', invalid_bank_account: 'bank', discount_too_large: 'discount' }
 const errorField = computed(() => (props.saveError ? FIELD_OF[props.saveError.code] ?? null : null))
+/** A refusal that has no field of its own (the conflict has its panel instead). */
+const otherError = computed(() => (props.saveError && !errorField.value && props.saveError.code !== 'stale' ? props.saveError.message : null))
 const other = ref<HTMLDetailsElement | null>(null)
 const otherOpen = ref(false)
 watch(() => props.saveError, (e) => {
@@ -217,25 +243,81 @@ watch(() => props.saveError, (e) => {
   if (f !== 'client') otherOpen.value = true
   void nextTick(() => document.querySelector<HTMLElement>(f === 'client' ? '#doc-client [role="combobox"]' : `#doc-${f}`)?.focus())
 })
+// ---- a conflict (409 stale): the person's edits stay; only what both sides changed is asked
+interface Conflict { current: EditableDocument, taken: Field[], fields: { field: Field, choice: 'mine' | 'theirs' }[] }
+const conflict = ref<Conflict | null>(null)
+const conflictHeading = ref<HTMLElement | null>(null)
+const formEl = ref<HTMLFormElement | null>(null)
+/** The current version's lines, keeping the keys of the lines the edit already has (so rows and focus stay put). */
+function theirLines(d: EditableDocument) {
+  const keep = new Map(lines.value.filter(l => l.id).map(l => [l.id!, l.key]))
+  return linesOf(d, id => (id ? keep.get(id) ?? id : newKey()))
+}
+/** Puts the current version's value of one field into the edit. */
+function take(f: Field, d: EditableDocument) {
+  const theirs = formOf(d)
+  if (f === 'lines') lines.value = theirLines(d)
+  else if (f === 'discount') Object.assign(form, { discountKind: theirs.discountKind, discountValue: theirs.discountValue })
+  else Object.assign(form, { [f]: theirs[f] })
+}
+watch(() => props.saveError, (e) => {
+  if (e?.code !== 'stale' || !e.current) return
+  const cur = e.current
+  const mine = fieldsOf(form, lines.value)
+  const theirs = fieldsOf(formOf(cur), theirLines(cur))
+  const c: Conflict = { current: cur, taken: [], fields: [] }
+  for (const f of FIELDS.value) {
+    if (theirs[f] === base[f] || theirs[f] === mine[f]) continue
+    if (mine[f] === base[f]) { take(f, cur); c.taken.push(f) }
+    else c.fields.push({ field: f, choice: 'mine' })
+  }
+  // Lines the other side removed are no longer the document's: kept, they go as new lines (same text, price and tax).
+  const ids = new Set(cur.lines.map(l => l.id))
+  for (const l of lines.value) if (l.id && !ids.has(l.id)) l.id = null
+  conflict.value = c
+  void nextTick(() => conflictHeading.value?.focus())
+})
+/** «Desa amb aquesta tria» / «Continua editant»: applies the choices, takes the current version as the base, then maybe saves. */
+async function settle(saveNow: boolean) {
+  const c = conflict.value
+  if (!c) return
+  for (const x of c.fields) if (x.choice === 'theirs') take(x.field, c.current)
+  conflict.value = null
+  emit('rebase', c.current)
+  await nextTick()
+  if (saveNow) formEl.value?.requestSubmit()
+  else void nextTick(() => document.querySelector<HTMLElement>('#doc-save')?.focus())
+}
+const fieldLabel = (f: Field) => ({
+  clientId: t('common.client'), currency: t('accounting.document.currency'), issueDate: t('accounting.document.issueDate'), operationDate: t('accounting.document.operationDate'),
+  dueDate: t('accounting.document.dueDate'), validUntil: t('accounting.quotes.validUntil'), bankAccountId: t('accounting.document.bankAccount'),
+  secondLocale: t('accounting.document.secondLocale'), notes: t('accounting.document.notes'), discount: t('accounting.document.discount'), lines: t('accounting.document.lines'),
+})[f]
+/** How a value reads in the panel (text only). */
+function shown(f: Field, side: 'mine' | 'theirs') {
+  const c = conflict.value!
+  const fv = side === 'mine' ? form : formOf(c.current)
+  const empty = t('accounting.conflict.empty')
+  switch (f) {
+    case 'clientId': return side === 'theirs' ? c.current.client.name : fv.clientId === props.doc.client.id ? props.doc.client.name : t('accounting.conflict.yourClient')
+    case 'issueDate': case 'operationDate': case 'dueDate': case 'validUntil': return fv[f] ? day(fv[f]) : empty
+    case 'currency': return fv.currency.toUpperCase() || empty
+    case 'bankAccountId': { const b = banks.value.find(x => x.id === fv.bankAccountId); return b ? bankOption(b) : fv.bankAccountId ? t('accounting.document.bankSaved') : empty }
+    case 'secondLocale': return t(`accounting.document.secondLocales.${fv.secondLocale || 'none'}`)
+    case 'notes': { const n = fv.notes.trim(); return n ? (n.length > 140 ? `${n.slice(0, 140)}…` : n) : empty }
+    case 'discount': return fv.discountKind && fv.discountValue.trim() ? (fv.discountKind === 'percent' ? `${fv.discountValue.trim()} %` : money(toApiAmount(fv.discountValue), fv.currency.toUpperCase())) : t('accounting.document.discountKinds.none')
+    case 'lines': {
+      const n = side === 'mine' ? lines.value.length : c.current.lines.length
+      const total = side === 'mine' ? (calcState.value === 'idle' ? totals.value?.total : null) : c.current.total
+      return total == null ? t('accounting.conflict.lines', n) : t('accounting.conflict.linesTotal', { n, total: money(total, fv.currency.toUpperCase()) }, n)
+    }
+  }
+}
+
 /** The browser checks the fields before saving: one inside the closed «Altres dades» is shown first. */
 function reveal(e: Event) {
   if ((e.target as HTMLElement).closest('details') === other.value) otherOpen.value = true
 }
-
-// ---- leaving with unsaved edits
-async function mayLeave() {
-  if (!dirty.value || !props.guard) return true
-  return confirm({ title: t('accounting.document.leaveTitle'), text: t('accounting.document.leaveText'), confirmLabel: t('accounting.document.leave'), danger: true })
-}
-onBeforeRouteLeave(mayLeave)
-onBeforeRouteUpdate(mayLeave)
-function beforeUnload(e: BeforeUnloadEvent) {
-  if (!dirty.value || !props.guard) return
-  e.preventDefault()
-  e.returnValue = ''
-}
-onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 
 // ---- «Altres dades»: what is filled in shows on the closed summary
 const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === form.bankAccountId))
@@ -256,8 +338,34 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
 </script>
 
 <template>
-  <form class="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] items-start" v-submit="submit" @invalid.capture="reveal">
+  <form ref="formEl" class="grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] items-start" v-submit="submit" @invalid.capture="reveal">
     <div class="flex flex-col gap-4 sm:gap-5 min-w-0">
+      <!-- 409 stale: the edits are kept; what both sides changed is chosen here, then saved with the current version. -->
+      <section v-if="conflict" class="card bg-base-100 border-[var(--brand)] raised" aria-labelledby="conflict-title" aria-describedby="conflict-help">
+        <div class="card-body gap-3">
+          <h2 id="conflict-title" ref="conflictHeading" tabindex="-1" class="section-title outline-offset-4">{{ t('accounting.conflict.title') }}</h2>
+          <p id="conflict-help" class="text-sm">
+            {{ conflict.fields.length ? t('accounting.conflict.help') : t('accounting.conflict.helpNone') }}
+            <template v-if="conflict.taken.length"> {{ t('accounting.conflict.taken', { fields: conflict.taken.map(fieldLabel).join(', ') }) }}</template>
+          </p>
+          <div v-for="x in conflict.fields" :key="x.field" role="radiogroup" :aria-labelledby="`conflict-${x.field}`" class="task-step">
+            <p :id="`conflict-${x.field}`" class="task-step-title">{{ fieldLabel(x.field) }}</p>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)] min-w-0">
+                <input v-model="x.choice" type="radio" :name="`conflict-${x.field}`" :value="side" class="radio radio-sm mt-0.5">
+                <span class="flex flex-col gap-0.5 min-w-0">
+                  <span class="text-sm font-semibold">{{ t(side === 'mine' ? 'accounting.conflict.keepMine' : 'accounting.conflict.takeTheirs') }}</span>
+                  <span class="text-meta muted break-words whitespace-pre-line">{{ shown(x.field, side) }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary btn-sm" @click="settle(true)">{{ t(conflict.fields.length ? 'accounting.conflict.saveChoice' : 'accounting.conflict.save') }}</button>
+            <button type="button" class="btn btn-sm" @click="settle(false)">{{ t('accounting.conflict.keepEditing') }}</button>
+          </div>
+        </div>
+      </section>
       <section class="card bg-base-100" aria-labelledby="h-doc-header">
         <div class="card-body gap-3">
           <h2 id="h-doc-header" class="section-title">{{ t('accounting.document.header') }}</h2>
@@ -362,10 +470,11 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
           <p class="text-meta" :class="dirty && !saving ? 'font-semibold' : 'muted'" role="status" aria-live="polite">{{ saveState }}</p>
         </div>
         <div class="flex flex-wrap gap-2 xl:order-1">
-          <button class="btn btn-primary btn-sm" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : t('common.save') }}</button>
+          <button id="doc-save" class="btn btn-primary btn-sm" :aria-busy="saving || undefined" :aria-describedby="conflict ? 'conflict-title' : undefined">{{ saving ? t('common.saving') : t('common.save') }}</button>
           <button v-if="nextLabel && dirty" name="next" class="btn btn-sm">{{ nextLabel }}</button>
         </div>
-        <p v-if="saveError && !errorField" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ saveError.message }}</p>
+        <p v-if="otherError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ otherError }}</p>
+        <p v-else-if="conflict" class="max-xl:hidden basis-full xl:order-3 text-sm font-semibold"><a href="#conflict-title" class="link" @click.prevent="conflictHeading?.focus()">{{ t('accounting.conflict.pending') }}</a></p>
       </div>
     </div>
   </form>

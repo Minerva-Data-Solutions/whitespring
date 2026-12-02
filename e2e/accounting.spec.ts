@@ -2,8 +2,10 @@
 // catalogue line and a free line, change the unit, the discount and the tax, reorder the lines with their buttons, see
 // the server's totals, issue it through the confirmation, register a payment, open «Rectifica» and cancel it; correct
 // some lines of an invoice with the server's preview; and on a quote, build its billing plan (with the server's check
-// of what is assigned). Dialogs keep the focus inside and give it back to the button that opened them; states
-// are text, not only colour. Desktop and 375 px; each run makes its own documents (the same admin runs both).
+// of what is assigned; leaving with the plan unsaved asks first). A draft saved by someone else meanwhile keeps the
+// person's edits and asks only about the field both changed. Dialogs keep the focus inside and give it back to the
+// button that opened them; states are text, not only colour. Desktop and 375 px; each run makes its own documents (the
+// same admin runs both).
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -133,7 +135,8 @@ test('keyboard only: an invoice from draft to issued, paid in part, «Rectifica�
   await expect(line(1).getByRole('textbox', { name: 'Concepte' })).toHaveValue('Revisió de textos')
 
   // Unsaved edits: leaving asks first, and «Cancel·la» keeps the page and the edits.
-  const back = page.locator('main').getByRole('link', { name: 'Comptabilitat' })
+  // Opened from the list: the way back is the invoices tab.
+  const back = page.locator('main').getByRole('link', { name: 'Torna a les factures' })
   await back.focus()
   await page.keyboard.press('Enter')
   const leave = page.getByRole('dialog', { name: 'Vols sortir sense desar?' })
@@ -291,6 +294,19 @@ test('keyboard only: a quote\'s billing plan, reordered and saved', async ({ pag
   await page.keyboard.type('70')
   await expect(plan.locator('#plan-summary')).toContainText('Quadra amb la base')
   await expect(plan.getByText(/^Factura 700,00\s€$/)).toBeVisible()
+  await expect(plan.locator('#plan-state')).toHaveText('Canvis pendents')
+
+  // Only the plan has unsaved changes (the draft's lines are saved): leaving asks first, and staying keeps the plan.
+  const back = page.locator('main').getByRole('link', { name: 'Torna als pressupostos' })
+  await back.focus()
+  await page.keyboard.press('Enter')
+  const leave = page.getByRole('dialog', { name: 'Vols sortir sense desar?' })
+  await expect(leave).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(leave).toBeHidden()
+  await expect(page).toHaveURL(/\/accounting\/quotes\/[0-9a-f-]{36}$/)
+  await expect(plan.getByRole('textbox', { name: 'Fita 2' })).toHaveValue('Lliurament')
+  await plan.getByRole('textbox', { name: 'Fita 2' }).focus()
 
   // Move «Lliurament» up: the focus stays on it.
   await tabTo(page, async () => (await focusAria(page)) === 'Puja la fita 2', { max: 8 })
@@ -326,5 +342,53 @@ test('keyboard only: a quote\'s billing plan, reordered and saved', async ({ pag
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(plan.getByRole('button', { name: 'Edita el pla' })).toBeFocused()
+  await noSideScroll(page)
+})
+
+test('keyboard only: a draft saved by someone else meanwhile — the edits stay, only the shared field is asked', async ({ page }) => {
+  const run = test.info().project.name
+  const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: `Línia ${run}`, quantity: '1', unitPrice: '100' }] } })
+  expect(made.status()).toBe(200)
+  const draft = await made.json() as { id: string, version: number }
+  await page.goto(`/accounting/invoices/${draft.id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+
+  // The person edits the line's text and the notes…
+  const concept = page.getByRole('group', { name: 'Línia 1', exact: true }).getByRole('textbox', { name: 'Concepte' })
+  await concept.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Text meu')
+  await page.locator('summary', { hasText: 'Altres dades' }).focus()
+  await page.keyboard.press('Enter')
+  const notes = page.getByRole('textbox', { name: /^Notes del document/ })
+  await notes.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Nota meva')
+  // …while someone else (an agent, over the API) saves other notes and a second language.
+  const other = await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva', secondLocale: 'es' } })
+  expect(other.status()).toBe(200)
+
+  // «Desa» gets 409: nothing is lost; the panel takes the second language and asks only about the notes.
+  await tabTo(page, async () => (await focusText(page)) === 'Desa')
+  await page.keyboard.press('Enter')
+  const panel = page.getByRole('region', { name: /^El document ha canviat mentre l'editaves/ })
+  await expect(panel.getByRole('heading', { level: 2 })).toBeFocused()
+  await expect(panel).toContainText('Segona llengua')
+  await expect(panel.getByRole('radiogroup')).toHaveCount(1)
+  await expect(panel.getByRole('radiogroup', { name: 'Notes del document' })).toBeVisible()
+  await expect(concept).toHaveValue('Text meu')
+  // «Agafa el nou» with the arrows, then «Desa amb aquesta tria» saves over the current version.
+  await tabTo(page, async () => (await page.evaluate(() => (document.activeElement as HTMLInputElement).type)) === 'radio', { max: 3 })
+  await focusShown(page)
+  await page.keyboard.press('ArrowRight')
+  await expect(panel.getByRole('radio', { name: /^Agafa el nou/ })).toBeChecked()
+  await tabTo(page, async () => (await focusText(page)) === 'Desa amb aquesta tria', { max: 5 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('Tot desat.')).toBeVisible()
+  const saved = await (await page.request.get(`/api/v1/invoices/${draft.id}`)).json() as { notes: string, secondLocale: string, lines: { description: string }[] }
+  expect([saved.lines[0]!.description, saved.notes, saved.secondLocale]).toEqual(['Text meu', 'Nota seva', 'es'])
   await noSideScroll(page)
 })

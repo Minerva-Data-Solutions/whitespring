@@ -104,7 +104,7 @@ async function createInvoice() {
     const inv = await $fetch<{ id: string }>(`/api/v1/month-closes/${g.value.id}/invoice` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() } })
     toasts.success(t('monthClose.actions.invoiceCreated'))
     emit('changed')
-    await navigateTo(`/accounting/invoices/${inv.id}`)
+    await navigateTo(docLink(`/accounting/invoices/${inv.id}`, '/finance?tab=close'))
   }
   catch (e) {
     toasts.error(e)
@@ -291,7 +291,7 @@ async function unsend() {
         </div>
         <p v-if="canInvoice" id="mc-invoice-help" class="text-meta muted -mt-3">{{ t('monthClose.actions.invoiceHelp') }}</p>
         <p v-if="g.invoice" class="text-sm">
-          <NuxtLink v-if="me?.canManageAccounting" :to="`/accounting/invoices/${g.invoice.id}`" class="link">{{ invoiceLabel(g.invoice) }}</NuxtLink>
+          <NuxtLink v-if="me?.canManageAccounting" :to="docLink(`/accounting/invoices/${g.invoice.id}`, '/finance?tab=close')" class="link">{{ invoiceLabel(g.invoice) }}</NuxtLink>
           <template v-else>{{ invoiceLabel(g.invoice) }}</template>
         </p>
         <p v-if="g.status === 'draft'" id="mc-close-help" class="text-meta muted -mt-3">{{ g.blockers.length ? t('monthClose.blockers.title') : g.canClose ? t('monthClose.actions.closeHelp') : t('monthClose.actions.nothing') }}</p>

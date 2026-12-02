@@ -846,3 +846,44 @@ Per ordre de risc:
   la columna d'impost fa salt de línia; el número de pàgina, un sol cop; als totals, una sola fila «Impostos» (el
   detall per tipus ja és al resum). Més pàgines abans que lletra petita. Es manté PDF/A-3a + UA-1 i la regla que cap
   text d'usuari entra al codi Typst.
+
+### Revisió de UI/UX (ronda 2)
+
+- **El pla de fites no perd feina:** té el seu propi estat («Canvis pendents», «Desant…», «Sense canvis») i la pàgina
+  pregunta abans de sortir (navegació i tancar o recarregar la pestanya) si l'editor **o** el pla tenen canvis
+  (`useLeaveGuard`, una sola guarda per pàgina; l'editor ja no en té de pròpia, només informa de `dirty`). Mentre el pla
+  es desa, afegir, moure i treure fites no fa res (`aria-disabled`, el focus no es perd), de manera que la resposta mai
+  descarta una edició posterior. «Cancel·la» amb canvis demana confirmació.
+- **Resums sempre actuals:** al pla i a la rectificació per línies, qualsevol canvi (un import, desmarcar una línia,
+  l'abast, tancar el diàleg) invalida la resposta en curs, i cada resposta només s'accepta per a l'entrada que la va
+  demanar. Mentre arriba, «Recalculant…» (a la rectificació, els imports es llegeixen «…»); si falla, ho diu amb «Torna-ho
+  a provar». Mai es mostra el resum anterior com a vigent.
+- **Conflicte de versió (409 `stale`):** en desar un esborrany que algú altre (persona o agent) ha desat mentrestant, es
+  llegeix la versió actual i es compara camp per camp (les línies com un sol camp) amb la versió de partida i amb
+  l'edició: el que només ha canviat l'altre s'agafa, el que només ha canviat la persona es conserva, i el que han
+  canviat tots dos es pregunta en un panell («El document ha canviat mentre l'editaves. Els teus canvis es
+  conserven.», «Mantén el meu» / «Agafa el nou» amb els dos valors). «Desa amb aquesta tria» desa amb la `version`
+  nova; «Continua editant» la pren com a base sense desar. Si ja no és un esborrany, ho diu i no desa. Prova e2e amb
+  teclat (edició per API entremig) i vista d'accessibilitat.
+- **Tornar a enviar un pressupost:** el diàleg sap si el document ja s'ha enviat (`resend`): si ja té el PDF desat,
+  «Baixa el PDF» → envia'l pel teu compte → «Registra el reenviament». L'explicació del número només surt en el primer
+  enviament d'un esborrany; una revisió diu que el conserva. Les factures ja enviades també «registren el reenviament».
+- **Errors al seu lloc:** si el correu proposat no es pot carregar, el diàleg queda obert amb «No s'ha pogut carregar»
+  i «Torna-ho a provar»; un enviament refusat es diu dins el diàleg, al camp de destinataris (o l'assumpte) quan hi
+  pertoca, amb el focus a sobre. A l'acceptació, si les àrees no es poden llegir, ho explica i només bloqueja «guanya el
+  projecte plantejat»; els errors d'acceptar o rebutjar queden al diàleg.
+- **Compartir per enllaç, a prop d'«Envia»:** a la pàgina, una targeta compacta sota el resum («Enllaços per
+  compartir»: els actius amb caducitat, obertures i «Revoca», i «Comparteix un enllaç»). El botó obre un diàleg (el
+  mateix component): «Crea un enllaç» i, només quan existeix, «Comparteix-lo» amb «Copia» i «Obre». També s'hi arriba
+  des del diàleg d'enviament i des de «Més accions» del pressupost.
+- **Tornar on eres:** els enllaços a documents porten `?from=` (fitxa del client, pressupost, factura, tancament del
+  mes) i la pàgina només l'accepta si és un d'aquests camins interns; el retorn en diu el nom («Torna a les factures de
+  …», «Torna al pressupost P-…», «Torna a la factura F-…», «Torna al tancament del mes»). Sense origen, torna a la
+  pestanya del tipus de document (`/accounting?tab=invoices|quotes`). El nom del client enllaça a la seva fitxa.
+- **PDF de diverses pàgines:** a partir de la segona, una capçalera compacta identifica el document («Factura
+  F-2026-0400 · Pirineu Hotels i Turisme SA», o «Esborrany»); la numeració continua al peu. Mateixes mides, PDF/A-3a +
+  UA-1 i cap text d'usuari al codi Typst.
+- **Amplades intermèdies:** revisat a 390, 768, 1024 i 1440 px, clar i fosc, amb un client de nom llarg i imports
+  de milions. A la vista de lectura, totals i compte bancari van de costat només a partir de 1280 px (abans el compte
+  quedava estret al costat dels totals) i la columna d'impost té una amplada mínima; el retorn escurça els noms molt
+  llargs.

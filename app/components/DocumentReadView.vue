@@ -39,7 +39,8 @@ const taxNames = computed(() => {
   }
   return m
 })
-const taxOf = (l: DocumentLine) => (l.taxRateId ? taxNames.value.get(`r:${l.taxRateId}`) : l.taxExemptionId ? taxNames.value.get(`e:${l.taxExemptionId}`) : null) ?? '—'
+// The rate keeps its «%» (a non-breaking space): a narrow tax column never leaves it alone on a line.
+const taxOf = (l: DocumentLine) => ((l.taxRateId ? taxNames.value.get(`r:${l.taxRateId}`) : l.taxExemptionId ? taxNames.value.get(`e:${l.taxExemptionId}`) : null) ?? '—').replace(/ %$/, '\u00A0%')
 const qty = (q: string) => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 }).format(Number(q))
 const qtyUnit = (l: DocumentLine) => t(`accounting.document.unitCount.${l.unit}`, { n: qty(l.quantity) }, Math.abs(Number(l.quantity)) === 1 ? 1 : 2)
 const hasDiscount = computed(() => props.doc.lines.some(l => l.discountPercent && Number(l.discountPercent) !== 0))
@@ -96,7 +97,7 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
               <th scope="col" class="font-semibold py-2 px-3 text-right whitespace-nowrap">{{ t('accounting.document.quantity') }}</th>
               <th scope="col" class="font-semibold py-2 px-3 text-right whitespace-nowrap">{{ t('accounting.document.unitPrice') }}</th>
               <th v-if="hasDiscount" scope="col" class="font-semibold py-2 px-3 text-right whitespace-nowrap"><abbr :title="t('accounting.document.lineDiscountTitle')" class="no-underline">{{ t('accounting.document.lineDiscountShort') }}</abbr></th>
-              <th scope="col" class="font-semibold py-2 px-3 whitespace-nowrap">{{ t('accounting.document.tax') }}</th>
+              <th scope="col" class="font-semibold py-2 px-3 whitespace-nowrap min-w-32">{{ t('accounting.document.tax') }}</th>
               <th scope="col" class="font-semibold py-2 pl-3 text-right whitespace-nowrap">{{ t('accounting.document.lineAmount') }}</th>
             </tr>
           </thead>
@@ -113,12 +114,12 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
         </table>
       </div>
 
-      <div class="grid lg:grid-cols-[minmax(0,1fr)_20rem] gap-x-8 gap-y-5 items-start">
-        <dl class="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 sm:gap-y-2 text-sm content-start max-lg:order-2 [&>dd]:max-sm:mb-2">
+      <div class="grid xl:grid-cols-[minmax(0,1fr)_20rem] gap-x-8 gap-y-5 items-start">
+        <dl class="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 sm:gap-y-2 text-sm content-start max-xl:order-2 [&>dd]:max-sm:mb-2">
           <template v-if="doc.bankAccountId">
             <dt class="muted">{{ t('accounting.document.bankAccount') }}</dt>
             <dd>
-              <template v-if="bank">{{ bankOption(bank) }}<span class="block text-meta muted num break-all">{{ groupedIban(bank.iban) }}</span></template>
+              <template v-if="bank">{{ bankOption(bank) }}<span class="block text-meta muted num break-words">{{ groupedIban(bank.iban) }}</span></template>
               <LoadError v-else-if="banksError" compact :text="t('accounting.document.banksFailed')" @retry="refreshBanks()" />
               <template v-else>—</template>
             </dd>
@@ -130,7 +131,7 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
             <dt class="muted">{{ t('accounting.document.notes') }}</dt><dd class="whitespace-pre-line">{{ doc.notes }}</dd>
           </template>
         </dl>
-        <TotalsBox flat :totals="doc" :currency="doc.currency" class="lg:border-l lg:border-base-300 lg:pl-6" />
+        <TotalsBox flat :totals="doc" :currency="doc.currency" class="xl:border-l xl:border-base-300 xl:pl-6" />
       </div>
     </div>
   </section>

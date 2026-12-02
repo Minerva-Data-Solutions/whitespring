@@ -243,6 +243,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 form[aria-busy="true"] { cursor: progress; }
 form[aria-busy="true"] :is(.btn-primary, .btn:not([type="button"])) { opacity: 0.6; box-shadow: none; }
 form[aria-busy="true"] :is(select, input[type="checkbox"], input[type="radio"], input[type="file"], input[type="color"], input[type="range"], input[type="date"], input[type="time"]) { pointer-events: none; }
+/* Buttons that change a list being saved (add, move, remove) wait too; they keep the focus (aria-disabled, not disabled). */
+.btn[data-hold][aria-disabled="true"] { opacity: 0.5; pointer-events: none; box-shadow: none; }
 
 /* Fields: a quieter outline than surfaces, ink on hover and focus. */
 .input, .select, .textarea { border: 1.5px solid var(--field-line); box-shadow: none; background-color: var(--color-base-100); }

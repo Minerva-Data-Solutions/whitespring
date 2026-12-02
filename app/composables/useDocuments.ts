@@ -80,14 +80,19 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
  * A draft's «Desa» (PATCH with the version it was read at) and «Esborra» (after confirming; then back to the list).
  * `save` resolves true when saved; a refusal stays in `saveError` (code and message) for the editor to show next to
  * the field it is about, not only as a toast. `gone` is set once the draft is deleted (leaving no longer asks).
+ *
+ * `409 stale` (someone — a person or an agent — saved it meanwhile): the current version is read and handed to the editor
+ * in `saveError.current`, without replacing the document, so the editor can compare base, theirs and its own edits and
+ * ask about the fields both changed. It hands the current version back (`rebase`) once that is settled. If it is no
+ * longer a draft (issued, sent, deleted), there is nothing to merge: the error says so.
  */
-export function useDraftActions<D extends { id: string, version: number }>(kind: DocumentKind, doc: Ref<D | undefined>) {
+export function useDraftActions<D extends { id: string, version: number, status: string }>(kind: DocumentKind, doc: Ref<D | undefined>) {
   const { t } = useI18n()
   const toasts = useToasts()
   const message = useErrorMessage()
   const { confirm } = useConfirm()
   const saving = ref(false)
-  const saveError = ref<{ code: string, message: string } | null>(null)
+  const saveError = shallowRef<{ code: string, message: string, current?: D } | null>(null)
   const gone = ref(false)
   async function save(body: Record<string, unknown>) {
     if (!doc.value) return false
@@ -99,10 +104,21 @@ export function useDraftActions<D extends { id: string, version: number }>(kind:
       return true
     }
     catch (e) {
-      saveError.value = { code: errorCode(e), message: message(e) }
+      const code = errorCode(e)
+      if (code === 'stale') {
+        const current = await $fetch<unknown>(`/api/v1/${kind}/${doc.value.id}` as string).catch(() => null) as D | null
+        saveError.value = current?.status === 'draft'
+          ? { code, message: t('accounting.conflict.title'), current }
+          : { code: 'stale_gone', message: t(`accounting.conflict.gone.${kind}`) }
+      }
+      else saveError.value = { code, message: message(e) }
       return false
     }
     finally { saving.value = false }
+  }
+  /** The editor settled a conflict: the document is the current version from now on (its edits stay unsaved). */
+  function rebase(current: D) {
+    doc.value = current
   }
   async function remove() {
     if (!doc.value) return
@@ -111,11 +127,85 @@ export function useDraftActions<D extends { id: string, version: number }>(kind:
       await $fetch(`/api/v1/${kind}/${doc.value.id}` as string, { method: 'DELETE', query: { version: doc.value.version } })
       gone.value = true
       toasts.success(t(`accounting.${kind}.deleted`))
-      await navigateTo('/accounting')
+      await navigateTo(`/accounting?tab=${kind}`)
     }
     catch (e) { toasts.error(e) }
   }
-  return { saving, saveError, gone, save, remove }
+  return { saving, saveError, gone, save, rebase, remove }
+}
+
+/**
+ * Asks before leaving while `dirty()` is true: in-app navigation (another page, or another document on the same page)
+ * and closing or reloading the tab. One guard per page, fed by every block that edits (the draft editor, the billing
+ * plan), so the question comes once whichever of them has unsaved changes.
+ */
+export function useLeaveGuard(dirty: () => boolean) {
+  const { t } = useI18n()
+  const { confirm } = useConfirm()
+  async function mayLeave() {
+    if (!dirty()) return true
+    return confirm({ title: t('accounting.document.leaveTitle'), text: t('accounting.document.leaveText'), confirmLabel: t('accounting.document.leave'), danger: true })
+  }
+  onBeforeRouteLeave(mayLeave)
+  onBeforeRouteUpdate(mayLeave)
+  function beforeUnload(e: BeforeUnloadEvent) {
+    if (!dirty()) return
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+  onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+}
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const FROM = {
+  client: new RegExp(`^/clients/(${UUID})$`),
+  quote: new RegExp(`^/accounting/quotes/(${UUID})$`),
+  invoice: new RegExp(`^/accounting/invoices/(${UUID})$`),
+}
+const MONTH_CLOSE = '/finance?tab=close'
+
+/** A link to a document that remembers where it was opened from (`?from=`, an internal path; see `useDocumentBack`). */
+export function docLink(path: string, from: string) {
+  return `${path}?from=${encodeURIComponent(from)}`
+}
+
+interface BackDoc { client: { id: string, name: string }, quote?: { id: string, number: string | null } | null, rectifies?: { id: string, number: string | null } | null, creditNotes?: { id: string, number: string | null }[] }
+
+/**
+ * The document page's way back. `?from=` is honoured only when it is one of the places that open documents — the
+ * client's page, a quote, an invoice, the month close — and is named after it («Torna a les factures de …», «Torna al
+ * pressupost P-…»); anything else is ignored. Without it, the list of that kind of document (`/accounting?tab=…`).
+ */
+export function useDocumentBack(kind: DocumentKind, doc: () => BackDoc | null | undefined) {
+  const { t } = useI18n()
+  const route = useRoute()
+  return computed(() => {
+    const from = typeof route.query.from === 'string' ? route.query.from : ''
+    const d = doc()
+    let m = FROM.client.exec(from)
+    if (m) {
+      // A long name is shortened: the way back stays one line on a phone.
+      const full = d && d.client.id === m[1] ? d.client.name : null
+      const name = full && full.length > 32 ? `${full.slice(0, 30).trimEnd()}…` : full
+      return { to: `${from}#client-accounting`, label: name ? t(`accounting.back.client.${kind}`, { name }) : t('accounting.back.clientPage') }
+    }
+    m = FROM.quote.exec(from)
+    if (m) {
+      const number = d?.quote && d.quote.id === m[1] ? d.quote.number : null
+      return { to: from, label: number ? t('accounting.back.quoteNumber', { number }) : t('accounting.back.quote') }
+    }
+    m = FROM.invoice.exec(from)
+    if (m) {
+      const id = m[1]
+      const credit = d?.creditNotes?.find(c => c.id === id)
+      const number = d?.rectifies && d.rectifies.id === id ? d.rectifies.number : credit?.number ?? null
+      if (credit) return { to: from, label: number ? t('accounting.back.creditNoteNumber', { number }) : t('accounting.back.creditNote') }
+      return { to: from, label: number ? t('accounting.back.invoiceNumber', { number }) : t('accounting.back.invoice') }
+    }
+    if (from === MONTH_CLOSE) return { to: from, label: t('accounting.back.monthClose') }
+    return { to: `/accounting?tab=${kind}`, label: t(`accounting.back.list.${kind}`) }
+  })
 }
 
 /**
