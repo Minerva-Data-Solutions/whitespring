@@ -39,8 +39,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 ## Ara
 
 En curs: **v0.24.0**, assistent en modal i barra ràpida, i revisió de Projectes i Avui
-([changelog](../product/v0.24.0/changelog.md)). Després: app instal·lable (v0.25.0) i salut dels projectes
-(v0.26.0).
+([changelog](../product/v0.24.0/changelog.md)), i **v0.25.0**, app instal·lable: s'instal·la des del navegador, diu
+«Sense connexió» i envia notificacions push opcionals a l'equip ([changelog](../product/v0.25.0/changelog.md)).
+Totes dues construïdes i sense publicar. Després: salut dels projectes (v0.26.0).
 
 ## Pendent del propietari
 
@@ -51,9 +52,16 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 - Text legal, SMTP i obertura del portal al client pilot.
 - Provar amb VoiceOver el menú `/` de l'editor de blocs i la revisió d'un suggeriment (v0.12.0).
 - Provar a mà l'arrossegament de targetes del tauler amb un ratolí real (v0.13.0).
+- App instal·lable (v0.25.0): les proves en un iPhone i un Mac reals i la mesura dels 100 ms del service worker
+  ([verification.md](verification.md)); generar les claus VAPID i decidir si s'activa el push a producció; decidir
+  si el push ha de sobreviure a una sessió caducada (avui s'atura als 7 dies sense obrir l'app); decidir si s'activa
+  la compressió al proxy.
 
 ## Més endavant (FUTUR)
 
+- **Apps natives i widgets** (una app companya en Swift, primer a iOS): es decideix amb ús real unes quatre setmanes
+  després de la v0.25.0 ([decisió 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md)).
+- **Push per als clients del portal** ([backlog](../product/backlog.md), punt 12).
 - **Desplegador** sobre l'API de Dokploy, amb especificació pròpia ([ADR-2](decisions.md#adr-2--límit-del-futur-desplegador-futur)).
 - **OAuth per a aplicacions de tercers** en general (avui només per a l'MCP).
 - **Importador CSV genèric**, quan una altra empresa adopti Whitespring.

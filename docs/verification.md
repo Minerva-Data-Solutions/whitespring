@@ -2,6 +2,67 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.25.0 — app instal·lable (construïda, sense publicar)
+
+Spec: [installable-app](../product/specs/installable-app.md). Cap prova d'aquesta secció s'ha fet en un dispositiu
+real: el que demana un iPhone o un Mac és a la taula de pendents de més avall.
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 manifest i instal·lació | `tests/app-identity.test.ts` (un sol manifest per a tothom: marca, tons de superfície, «Avui» i quatre dreceres; icones per defecte de la mida dita; la pàgina d'entrada rep les mateixes icones abans d'iniciar sessió); `e2e/installable.spec.ts` (enllaços al `<head>`, «Instal·la l'app» amb botó o passos per a l'iPhone i el Safari del Mac, també al portal) a escriptori i 375 px | en verd (10 proves; e2e 8/8 a cada mida). Que l'entrada s'amagui a l'app instal·lada només es comprova per la regla CSS: Chromium no emula `display-mode` |
+| OR-2 icona i nom curt | `tests/app-identity.test.ts` (només l'administració; es rebutja el que no és un PNG de la mida dita o pesa massa, sense desar res; adreça nova en canviar i l'antiga porta a la nova; noms que no són d'icona, 404; treure-la torna a la marca de Whitespring; nom curt), `tests/contracts.test.ts`, `tests/api-access.test.ts` (rutes només de sessió); e2e a `installable.spec.ts` | en verd |
+| OR-3 sense connexió, versió nova i insígnia | `tests/connectivity.test.ts` (l'esdeveniment `offline` compta de seguida; una petició fallida només si el servidor tampoc respon; `online` es comprova, no es creu; moltes fallades pregunten un sol cop); `e2e/connection.spec.ts` (la franja surt i el text escrit es conserva; en tornar, marxa i les llistes es recarreguen; amb un diàleg obert no es recarrega; versió nova amb avís si hi ha canvis sense desar; insígnia amb els avisos sense llegir; el mateix per a un client) | en verd (escriptori 6/6; a 375 px, 6/6 abans d'un últim canvi petit i sense tornar-la a passar: TODO(orquestrador)) |
+| OR-4 service worker i pàgina «Sense connexió» | `tests/pwa-worker.test.ts` (modes `all`, `push` i `off`; valor desconegut = `push`; mai en desenvolupament; `settings/public` diu el mode; la pàgina `/offline` no demana cap altre fitxer i només porta el nom de marca); `e2e/offline.spec.ts` amb el build de producció i un segon servidor amb `PWA_WORKER=all` (el worker es registra després de la càrrega i la seva memòria cau només conté `/offline`; una càrrega sense xarxa mostra «Sense connexió» i es recupera sola; teclat i clar/fosc; amb el valor per defecte no es registra res) | en verd (4/4 a escriptori i a 375 px) |
+| OR-4 mesura dels 100 ms | Mòbil real, amb worker i sense | **pendent** (vegeu «Mesura del service worker»). Indicatiu i no vàlid per decidir: Chromium d'escriptori en una màquina carregada, uns 12 ms de mediana de l'arrencada del worker a la petició (n = 25) |
+| OR-5 push al servidor | `tests/push-crypto.test.ts` (el xifrat reprodueix byte a byte el missatge de l'RFC 8291 §5; sal i claus noves a cada missatge; el token ES256 de l'RFC 8292 es verifica amb la clau pública; cada parell generat és usable), `tests/push.test.ts` (només els cinc serveis coneguts per HTTPS; sense claus no s'encua ni surt res; una petició xifrada per dispositiu amb el titular de la campaneta; `404`/`410` esborra el dispositiu; reintents amb espera i cinc intents com a màxim; res un cop llegit o caducat; un amfitrió de la llista que resol a una adreça privada es rebutja; l'`endpoint`, les claus, el token i el text no arriben mai a un log ni a un error desat) | en verd (9 i 17 proves). L'RFC 8291 diu `Content-Length: 145` però el seu cos fa 144 octets: la prova afirma 144 |
+| OR-6 dispositius i preferències | `tests/push-subscriptions.test.ts` (registrar, etiqueta del navegador, idempotència, un dispositiu per sessió; refusos sense claus, amb un `endpoint` de fora, claus trencades i l'onzè dispositiu; només una persona amb sessió, mai un token, un assistent, un agent ni un client; cadascú veu, prova i treu només els seus; ordinador compartit; tancar la sessió o desactivar el compte els treu; l'exportació no en porta res; push activat d'entrada només per als nou tipus; correu i push independents; els clients no en tenen), `tests/assistant.test.ts` (treure un dispositiu és destructiva), `tests/assistant-coverage.test.ts`, `tests/api-access.test.ts`, `tests/contracts.test.ts` | en verd (17 proves) |
+| OR-7 push a la interfície | TODO(orquestrador) | TODO(orquestrador) |
+| OR-8 accessibilitat | TODO(orquestrador): vistes noves a `e2e/a11y.spec.ts` i recorreguts amb teclat | TODO(orquestrador) |
+| OR-9 docs | `product-spec.md`, `integrations.md`, `permissions.md`, `data-model.md` (migració 0046), `decisions.md`, `deployment.md` («Upgrading to v0.25.0», push, compressió al proxy), `roadmap.md`, `README.md`, `AGENTS.md` | — |
+| Tipus | `bun run typecheck` | TODO(orquestrador) |
+| Proves de comportament | `bun run test` | TODO(orquestrador). Amb OR-5 i OR-6 integrats (2026-12-02, màquina carregada): 640 correctes i 3 fallades alienes a la versió: `calendar-busy` (dates fixes de novembre), `notifications › due digest` (falla entre les 00:00 i la 01:00: compara una data UTC amb el dia local) i `automations-limits` (supera el seu límit de 20 s amb la màquina carregada) |
+| Suite e2e sencera | `bun run build && bun run test:e2e` | TODO(orquestrador) |
+
+Criteris tocats: **A02** (nom, nom curt i icona de l'app configurables sense codi), **A17** (sense claus VAPID no surt
+cap petició i Integracions ho diu) i **A19** (franges amb `role="status"`, text i icona; instal·lació, icona i avisos
+amb teclat; 375 px). A19 queda pendent d'OR-8: TODO(orquestrador). El manifest, les icones i la pàgina «Sense
+connexió» són públics i no porten res de cap persona (`tests/app-identity.test.ts`, `tests/pwa-worker.test.ts`).
+
+### Proves en dispositius reals (pendents del propietari)
+
+Calen la versió desplegada per HTTPS i, per al push, les claus VAPID a la instal·lació.
+
+| Prova | On | Resultat |
+|---|---|---|
+| El panell *Application* de Chrome no troba errors al manifest | Chrome, Mac | |
+| «Instal·la» crea l'app: s'obre a «Avui» en finestra pròpia, amb la icona i les quatre dreceres | Chrome, Mac | |
+| «Fitxer» → «Afegeix al Dock»: l'app s'obre en finestra pròpia amb la icona i el nom | Safari, Mac | |
+| «Comparteix» → «Afegeix a la pantalla d'inici»: icona i nom curt correctes | Safari, iPhone | |
+| L'app instal·lada demana iniciar sessió un cop i després la conserva | iPhone | |
+| «Instal·la l'app» no es mostra dins l'app instal·lada | iPhone i Mac | |
+| Una icona pujada per l'administració surt en una instal·lació nova | iPhone i Mac | |
+| Amb l'app oberta i sense xarxa surt la franja; en tornar, marxa i les dades es rellegeixen | iPhone i Mac | |
+| Obrir l'app instal·lada sense xarxa mostra «Sense connexió» i es recupera sola (cal el worker: `PWA_WORKER=all` o el push activat) | iPhone i Mac | |
+| La insígnia de la icona porta els avisos sense llegir i es treu en llegir-los | iPhone i Mac | |
+| Activar les notificacions en aquest dispositiu i «Envia una prova» | iPhone (app instal·lada) i Mac | |
+| Assignar una tasca fa arribar l'avís amb el seu titular; tocar-lo obre la tasca | iPhone i Mac | |
+| La insígnia puja amb l'app tancada en arribar un push (dirà quin `app_badge` compta) | iPhone | |
+| Apagar un tipus d'avís fa que deixi d'arribar | iPhone o Mac | |
+| Tancar la sessió treu el dispositiu de «Els meus dispositius» | iPhone o Mac | |
+| OAuth de Google Calendar des de l'app instal·lada torna a l'app | iPhone i Mac | |
+
+### Mesura del service worker (pendent)
+
+Decideix si `PWA_WORKER` passa de `push` a `all` ([decisió 05](../product/plans/installable-app/decisions/05-que-funciona-sense-connexio.md)).
+
+1. En un iPhone real, amb la versió desplegada, obrir l'app instal·lada en fred (tancada del tot) deu cops amb
+   `PWA_WORKER=off` i anotar el temps fins que «Avui» és visible (Safari → Inspector web del Mac, cronologia; o
+   `performance.getEntriesByType('navigation')[0]`, de `startTime` a `domContentLoadedEventEnd`).
+2. Repetir-ho amb `PWA_WORKER=all`, deixant que el worker s'instal·li en una primera obertura que no compta.
+3. Comparar les medianes. Si amb worker és **menys de 100 ms** més lent, `PWA_WORKER=all`; si no, es queda en `push`.
+
+Resultat: **pendent**. Valor vigent: `push`.
+
 ## v0.24.0 — assistent en modal i revisió de Projectes i Avui (en curs)
 
 | Canvi | Prova | Resultat |

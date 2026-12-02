@@ -193,7 +193,44 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 
 ### Avisos i correu
 - Avisos dins l'app (campana) i, si hi ha SMTP, per correu, amb preferències per tipus. Correu per bústia de sortida a PostgreSQL: un error de correu mai fa fallar l'acció.
+- Per a l'equip, també com a notificació push si la instal·lació té claus VAPID (vegeu «App instal·lable»).
 - Spec: [us-diari](../product/specs/us-diari.md).
+
+### App instal·lable (v0.25.0)
+- **És la mateixa app web** (PWA): s'instal·la des del navegador a Mac, Windows, iPhone, iPad i Android, sense cap
+  botiga. Una sola app per a tothom: s'obre a «Avui», i un usuari de client va al portal com sempre.
+- **Instal·lar-la:** el botó «Instal·la l'app» de la fila del compte (i una targeta a la pàgina d'avisos del portal)
+  obre un diàleg. A Chrome i Edge hi ha el botó «Instal·la»; a l'iPhone, l'iPad i el Safari del Mac, els passos
+  escrits («Comparteix» → «Afegeix a la pantalla d'inici»; «Fitxer» → «Afegeix al Dock»). No es mostra quan l'app ja
+  corre instal·lada. A iOS l'app instal·lada demana iniciar sessió un cop.
+- **Dreceres de la icona:** Avui, Tasques, Planificació i Temps (Android en mostra tres; iOS, cap).
+- **Identitat** (Configuració → General, només administració): «Nom curt de l'app» (fins a 12 caràcters; buit = el
+  nom visible) i «Icona de l'app», una imatge quadrada de 512 px o més amb vista prèvia quadrada i rodona. Sense
+  icona pròpia, la marca neutra de Whitespring. La mateixa icona fa de favicon. La finestra pren el to de la
+  superfície de l'app (clar o fosc), no el color de marca. Les apps ja instal·lades conserven la icona antiga fins
+  que es tornen a instal·lar o el sistema l'actualitza.
+- **Sense connexió, amb l'app oberta:** una franja «Sense connexió» a dalt; el que s'ha escrit es conserva i res es
+  desa en local. Quan el servidor torna a respondre, la franja marxa i les dades es rellegeixen soles; si hi ha un
+  diàleg obert o canvis sense desar, no es toca res i la franja ofereix «Actualitza les dades». El temporitzador
+  rellegeix el servidor.
+- **Sense connexió, en obrir l'app:** on hi ha service worker, una pàgina pròpia «Sense connexió» amb «Torna-ho a
+  provar», que es recupera sola. El worker només respon càrregues de pàgina i només desa aquesta pàgina: mai HTML
+  d'una persona, respostes de l'API ni fitxers. On es registra ho tria la instal·lació (`PWA_WORKER`): `all` (a tot
+  arreu), `push` (només als dispositius amb el push activat; valor per defecte fins que es mesuri en un mòbil real)
+  o `off`.
+- **Versió nova:** una franja «Hi ha una versió nova» amb «Recarrega». Mai recarrega sola i avisa abans si hi ha
+  canvis sense desar.
+- **Insígnia:** on la plataforma ho admet, la icona porta el nombre d'avisos sense llegir, el mateix que la campaneta.
+- **Notificacions push (opcional, només l'equip):** apagades sense claus VAPID, i Integracions ho diu. Cada persona
+  les activa per dispositiu a Configuració → Avisos, hi veu els seus dispositius, en pot treure qualsevol i enviar-hi
+  una prova. El text és el titular de la campaneta (el nom del recurs, mai el contingut) i tocar-lo obre el recurs.
+  Un interruptor per tipus d'avís; d'entrada, només els nou que demanen acció (tasca assignada, comentari, sol·licitud
+  i resposta del client, versió aprovada o amb canvis demanats, proposta rebuda, missatge d'un agent i sessió massa
+  llarga). Lliurament de millor esforç: la campaneta continua sent la referència.
+- **Límits coneguts:** un dispositiu va lligat a la sessió que el va activar. Tancar-la el treu, i passats 7 dies
+  sense obrir l'app la sessió caduca i el push s'atura fins que la persona torna a entrar. Els clients del portal no
+  tenen push. No hi ha widgets ni apps natives.
+- Spec: [installable-app](../product/specs/installable-app.md).
 
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
@@ -248,7 +285,8 @@ L'àrea personal de cada persona és invisible per a tothom més ella, admin inc
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
-- Les integracions absents (SMTP, calendari, antivirus, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+- Les integracions absents (SMTP, calendari, antivirus, push, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
+- Instal·lable com a app (v0.25.0): manifest propi de cada instal·lació, franges de «Sense connexió» i de versió nova als dos layouts.
 
 ## Fora del producte
 
