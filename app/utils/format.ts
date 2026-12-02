@@ -47,6 +47,12 @@ export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_
 /** Pattern for an amount typed by a person: digits and up to two decimals after a comma or a point. */
 export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
 
+/** API percentage (decimal string, e.g. "4.500") → "4,5 %". Presentation only. */
+export function formatPercent(value: string, locale: string) {
+  try { return new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value as Intl.StringNumericLiteral) + ' %' }
+  catch { return `${value} %` }
+}
+
 /** What was typed («4800,50») as the API's decimal string («4800.50»). Text only: no number is ever built. */
 export const toApiAmount = (typed: string) => typed.trim().replace(',', '.')
 

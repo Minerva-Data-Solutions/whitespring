@@ -6,3 +6,10 @@ with the License. Unless required by applicable law or agreed to in writing, it 
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
 This product bundles DM Sans (SIL Open Font License 1.1) via @fontsource-variable/dm-sans.
+
+The repository also ships the DM Sans font files (Copyright 2014 The DM Sans Project Authors, SIL Open Font License
+1.1, see server/pdf/fonts/OFL.txt) in server/pdf/fonts, used to render invoice and quote PDFs.
+
+The Docker image additionally contains, as a separate third-party program outside the application bundle, the Typst
+CLI (https://github.com/typst/typst, Apache License 2.0), a pinned release binary used to render invoice and quote
+PDFs.

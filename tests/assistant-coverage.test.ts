@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { assistantTools, CORE_TOOLS, searchTools, SEARCH_LIMIT } from '../server/assistant/tools'
 import type { Actor } from '../server/services/access/actor'
 
-const admin: Actor = { userId: 'u1', role: 'admin', kind: 'person', canViewFinance: true, canPublish: true, canEditOthersTime: true, tokenId: 't', scope: 'write', assistant: { threadId: 'th', via: 'api' } }
+const admin: Actor = { userId: 'u1', role: 'admin', kind: 'person', canViewFinance: true, canPublish: true, canEditOthersTime: true, canManageAccounting: true, tokenId: 't', scope: 'write', assistant: { threadId: 'th', via: 'api' } }
 const core = new Set(assistantTools(admin, []).map(t => t.name))
 const found = (query: string) => searchTools(admin, query, core).map(t => t.name)
 
@@ -51,6 +51,24 @@ const CASES: [string, string, string][] = [
   ['Què tinc pendent?', 'myAttention', ''],
   ["Escriu a l'agent X", 'postThreadMessage', 'conversation message'],
   ['Quina capacitat té l\'equip?', 'getCapacity', 'capacity forecast'],
+  // Accounting (v0.26.0 OR-10): with the accounting flag.
+  ['Fes una factura a Acme', 'createInvoice', ''],
+  ['Quines factures tenim pendents?', 'listInvoices', ''],
+  ['Pressupost per a Acme', 'createQuote', ''],
+  ['Quins articles té el catàleg?', 'listCatalogItems', ''],
+  ['Marca cobrada la factura', 'createInvoicePayment', 'invoice payment'],
+  ['Registra un cobrament de 500 €', 'createInvoicePayment', 'register payment'],
+  ['Envia la factura al client', 'sendInvoice', 'send invoice'],
+  ['Emet la factura', 'issueInvoice', 'issue invoice'],
+  ['Rectifica la factura F-2026-0400', 'createCreditNote', 'credit note'],
+  ["Fes-me l'enllaç de la factura", 'createInvoiceShareLink', 'invoice share link'],
+  ['Afegeix un article al catàleg', 'createCatalogItem', 'create catalog item'],
+  ['Envia el pressupost', 'sendQuote', 'send quote'],
+  ['El client ha acceptat el pressupost', 'acceptQuote', 'accept quote'],
+  ['Factura la primera fita del pressupost', 'createQuoteInvoice', 'invoice from quote'],
+  ['Proposa línies per al pressupost', 'suggestQuoteLines', 'suggest quote lines'],
+  ['Vull pujar el document de la proposta', 'createUploadLink', 'upload link planned project'],
+  ['Factura el tancament del mes', 'invoiceMonthClose', 'invoice month close'],
   ['Quins dispositius tinc amb notificacions?', 'listPushSubscriptions', 'push devices'],
   ['Treu les notificacions del mòbil que he perdut', 'deletePushSubscription', 'push device off'],
   ['No vull push de tasques assignades', 'setNotificationPreference', 'notification push preference'],
@@ -58,9 +76,9 @@ const CASES: [string, string, string][] = [
 ]
 
 describe('OR-1 the chat reaches everything', () => {
-  it('the core has the CRM and stays small (≈30 tools, ≤ 40 with what is found)', () => {
-    expect(CORE_TOOLS.length).toBe(32)
-    expect(core.size).toBe(32)
+  it('the core has the CRM and stays small (≈30 tools, ≤ 46 with what is found)', () => {
+    expect(CORE_TOOLS.length).toBe(36)
+    expect(core.size).toBe(36)
     for (const n of ['createClientActivity', 'moveClientStage', 'createNextStep', 'createPlannedProject', 'listUsers', 'createQuickItem', 'today'])
       expect(core.has(n), n).toBe(true)
   })
@@ -76,6 +94,26 @@ describe('OR-1 the chat reaches everything', () => {
     expect(found('els meus dispositius')).toContain('listPushSubscriptions')
     expect(assistantTools(admin, [], 'client').map(t => t.name)).toEqual(expect.arrayContaining(['updateClient', 'listClientNextSteps']))
     expect(assistantTools(admin, [], 'goal').map(t => t.name)).toContain('countGoal')
+  })
+
+  it('accounting in Catalan: «factura» is an invoice, not the month close', () => {
+    const cases: [string, string][] = [
+      ['marca cobrada', 'createInvoicePayment'], ['registra un cobrament', 'createInvoicePayment'], ['envia la factura', 'sendInvoice'],
+      ['emet la factura', 'issueInvoice'], ['rectifica', 'createCreditNote'], ['enllaç de la factura', 'createInvoiceShareLink'],
+      ['catàleg', 'createCatalogItem'], ['envia el pressupost', 'sendQuote'], ['proposa línies', 'suggestQuoteLines'], ['enllaç de pujada', 'createUploadLink'],
+    ]
+    for (const [q, tool] of cases) expect(found(q), q).toContain(tool)
+    expect(found('factura')[0]).not.toBe('closeMonthGroup')
+    expect(found('factura').slice(0, 3).every(n => /Invoice/.test(n)), found('factura').join()).toBe(true)
+  })
+
+  it('without the accounting flag no accounting tool is offered, in the core or by search', () => {
+    const plain: Actor = { ...admin, canManageAccounting: false }
+    const names = assistantTools(plain, []).map(t => t.name)
+    expect(names).not.toEqual(expect.arrayContaining(['createInvoice']))
+    expect(names.filter(n => ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems'].includes(n))).toEqual([])
+    expect(names).toHaveLength(32)
+    expect(searchTools(plain, 'issue invoice').map(t => t.contract.tag)).not.toContain('Accounting')
   })
 
   it('never person-only, session or file routes, nor the assistant\'s own', () => {

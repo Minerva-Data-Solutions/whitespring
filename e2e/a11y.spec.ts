@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 type Role = 'admin' | 'member' | 'client' | null
 /**
  * `before`: runs before the page is opened (what the browser pretends to be, answers the test gives to the API).
@@ -245,6 +245,129 @@ const VIEWS: View[] = [
   { name: 'client-planned-win-template', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga', act: async (page) => {
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
     await templatePreview(page)
+  } },
+  // v0.26.0 accounting-invoicing: the four tabs, an invoice draft and its «Emet» confirmation, an issued invoice with a
+  // payment and its dialogs (payment, «Rectifica» for the whole invoice and for some lines, «Envia»), a sent quote with a billing plan (editing it, accepting it)
+  // and the client's «Pressupostos i factures».
+  ...['Factures', 'Pressupostos', 'Catàleg', 'Configuració'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
+  // The lists' «Nova factura» form with the client combobox open, «Filtres» open with its client combobox, and the
+  // forms that open on demand in the catalogue and the settings.
+  { name: 'accounting-new-invoice', role: 'admin', path: '/accounting', tab: 'Factures', open: 'Nova factura', act: async (page) => {
+    await page.getByRole('combobox', { name: 'Client' }).pressSequentially('Client')
+    await page.getByRole('option', { name: 'Client Exemple' }).waitFor()
+  } },
+  { name: 'accounting-quote-filters', role: 'admin', path: '/accounting', tab: 'Pressupostos', act: async (page) => {
+    await page.getByRole('button', { name: /^Filtres/ }).click()
+    await page.getByRole('combobox', { name: 'Client' }).click()
+    await page.getByRole('option', { name: 'Tots els clients' }).waitFor()
+  } },
+  { name: 'accounting-catalog-form', role: 'admin', path: '/accounting', tab: 'Catàleg', open: 'Nou article' },
+  { name: 'accounting-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+    for (const name of ['Afegeix un compte', 'Afegeix un impost', 'Afegeix un motiu']) await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('textbox', { name: 'Text legal' }).waitFor()
+  } },
+  { name: 'invoice-draft', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}` },
+  { name: 'invoice-issue-confirm', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'Emet', act: async (page) => { await page.getByRole('dialog', { name: /^Vols emetre-la amb el número / }).waitFor() } },
+  { name: 'invoice-issued', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}` },
+  { name: 'invoice-payment', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Registra un cobrament', act: async (page) => { await page.getByRole('dialog', { name: /^Registra un cobrament de / }).waitFor() } },
+  { name: 'invoice-rectify', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Rectifica', act: async (page) => { await page.getByRole('dialog', { name: /^Rectificar la factura / }).waitFor() } },
+  { name: 'invoice-rectify-lines', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Rectifica', act: async (page) => {
+    const d = page.getByRole('dialog', { name: /^Rectificar la factura / })
+    await d.getByRole('radio', { name: /Només algunes línies/ }).check()
+    await d.getByRole('checkbox').first().check()
+    await d.getByRole('textbox', { name: /^Redueix la base en/ }).fill('10')
+    await d.getByText('Es redueix en').waitFor()
+  } },
+  { name: 'invoice-send', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Envia', act: async (page) => { await page.getByRole('dialog', { name: /^Envia / }).getByRole('button', { name: 'Marca com a enviada' }).waitFor() } },
+  { name: 'quote-sent', role: 'admin', path: `/accounting/quotes/${state.quoteId}` },
+  { name: 'quote-plan-edit', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Edita el pla', act: async (page) => { await page.getByText(/^Assignat /).waitFor() } },
+  { name: 'quote-accept', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Marca com a acceptat', act: async (page) => { await page.getByRole('dialog', { name: /^Accepta / }).waitFor() } },
+  { name: 'quote-more-actions', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => { await page.getByRole('button', { name: 'Marca com a rebutjat' }).waitFor() } },
+  { name: 'invoice-draft-other', role: 'admin', path: `/accounting/invoices/${state.draftInvoiceId}`, open: 'summary:Altres dades', act: async (page) => { await page.getByRole('combobox', { name: 'Compte bancari del document' }).waitFor() } },
+  { name: 'credit-note-draft', role: 'admin', path: `/accounting/invoices/${state.creditNoteId}` },
+  { name: 'quote-draft', role: 'admin', path: `/accounting/quotes/${state.plannedQuoteId}`, act: async (page) => { await page.getByRole('region', { name: 'Línies proposades' }).waitFor() } },
+  { name: 'month-close-invoice', role: 'admin', path: '/finance?tab=close', act: async (page) => {
+    await page.getByRole('button', { name: 'Revisa: Client Exemple · Exemple Serveis · EUR' }).click()
+    await page.getByRole('button', { name: 'Crea l\'esborrany de factura' }).waitFor()
+  } },
+  { name: 'client-accounting', role: 'admin', path: `/clients/${state.accountingClientId}`, act: async (page) => { await page.getByRole('heading', { name: 'Pressupostos i factures' }).waitFor() } },
+  // Sending a sent quote again (PDF first, then «Registra el reenviament»), the share dialog with a link made, and the
+  // conflict panel of a draft someone else saved meanwhile.
+  { name: 'quote-resend', role: 'admin', path: `/accounting/quotes/${state.quoteId}`, open: 'Més accions', act: async (page) => {
+    await page.getByRole('button', { name: 'Torna a enviar' }).click()
+    await page.getByRole('dialog', { name: /^Torna a enviar el pressupost / }).getByRole('button', { name: 'Registra el reenviament' }).waitFor()
+  } },
+  { name: 'invoice-share', role: 'admin', path: `/accounting/invoices/${state.issuedInvoiceId}`, open: 'Comparteix un enllaç', act: async (page) => {
+    const d = page.getByRole('dialog', { name: /^Comparteix / })
+    await d.getByRole('button', { name: 'Crea l\'enllaç' }).click()
+    await d.getByRole('button', { name: 'Copia l\'enllaç' }).waitFor()
+  } },
+  { name: 'invoice-conflict', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.locator('summary', { hasText: 'Altres dades' }).click()
+    await page.getByRole('textbox', { name: /^Notes del document/ }).fill('Nota meva')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva' } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Notes del document' }).waitFor()
+    // Its buttons mid-screen, not under the phone's sticky save bar.
+    await page.getByRole('button', { name: 'Desa amb aquesta tria' }).evaluate(el => el.scrollIntoView({ block: 'center' }))
+  } },
+  // UI/UX round 3: a conflict on the lines with «Compara les línies» open and «Revisa el conflicte» in the bar; the
+  // current version that could not be read (with «Torna-ho a provar»); and a billing plan changed meanwhile, with
+  // «Revisa els canvis» open.
+  { name: 'invoice-conflict-lines', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Disseny', quantity: '2', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number, lines: { id: string }[] }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('textbox', { name: 'Concepte' }).fill('Disseny web')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [{ id: draft.lines[0]!.id, description: 'Disseny de marca', quantity: '2', unitPrice: '100' }, { description: 'Hosting', quantity: '1', unitPrice: '20' }] } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Línies' }).waitFor()
+    await page.locator('summary', { hasText: 'Compara les línies' }).click()
+    await page.getByText('Diferent: concepte').waitFor()
+  } },
+  // UI/UX round 4: lines reordered on both sides (same content): positions in both versions and «Ordre diferent».
+  { name: 'invoice-conflict-order', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, lines: ['Alfa', 'Beta', 'Gamma'].map(description => ({ description, quantity: '1', unitPrice: '100' })) } })
+    const draft = await made.json() as { id: string, version: number, lines: { id: string, description: string, taxRateId: string | null, taxExemptionId: string | null }[] }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Puja la línia 2' }).click()
+    const [a, b, c] = draft.lines
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, lines: [a, c, b].map(l => ({ id: l!.id, description: l!.description, quantity: '1', unitPrice: '100', taxRateId: l!.taxRateId, taxExemptionId: l!.taxExemptionId })) } })
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Línies' }).waitFor()
+    await page.locator('summary', { hasText: 'Compara les línies' }).click()
+    await page.getByText('Ordre diferent', { exact: true }).first().waitFor()
+  } },
+  { name: 'invoice-conflict-unread', role: 'admin', path: '/accounting', act: async (page) => {
+    const made = await page.request.post('/api/v1/invoices', { data: { clientId: state.accountingClientId, notes: 'Nota inicial', lines: [{ description: 'Línia', quantity: '1', unitPrice: '100' }] } })
+    const draft = await made.json() as { id: string, version: number }
+    await page.goto(`/accounting/invoices/${draft.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('textbox', { name: 'Concepte' }).fill('Línia meva')
+    await page.request.patch(`/api/v1/invoices/${draft.id}`, { data: { version: draft.version, notes: 'Nota seva' } })
+    await page.route(`**/api/v1/invoices/${draft.id}`, route => (route.request().method() === 'GET' ? route.abort('failed') : route.continue()))
+    await page.getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.getByRole('button', { name: 'Torna-ho a provar' }).waitFor()
+  } },
+  { name: 'quote-plan-conflict', role: 'admin', path: '/accounting', act: async (page) => {
+    const res = await page.request.post('/api/v1/quotes', { data: { clientId: state.accountingClientId, lines: [{ description: 'Obra', quantity: '1', unitPrice: '1000.00' }] } })
+    let quote = await res.json() as { id: string, version: number, billingPlan: { milestones: { id: string }[] } }
+    quote = await (await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ label: 'Inici', percent: '50' }, { label: 'Final', percent: '50' }] } })).json()
+    await page.goto(`/accounting/quotes/${quote.id}`)
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: 'Edita el pla' }).click()
+    await page.getByRole('textbox', { name: 'Fita 1' }).fill('Arrencada')
+    const [a, b] = quote.billingPlan.milestones
+    await page.request.put(`/api/v1/quotes/${quote.id}/billing-plan`, { data: { version: quote.version, milestones: [{ id: a!.id, label: 'Inici', percent: '40' }, { id: b!.id, label: 'Final', percent: '60' }] } })
+    await page.getByRole('region', { name: 'Facturació' }).getByRole('button', { name: 'Desa', exact: true }).click()
+    await page.locator('summary', { hasText: 'Revisa els canvis' }).click()
+    await page.getByText('Desat ara').waitFor()
   } },
   // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the
   // portal; a chosen app icon before it is saved and one that is refused; the «Sense connexió» strip (team and

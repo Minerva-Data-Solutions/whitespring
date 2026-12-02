@@ -17,14 +17,35 @@ export const csvList = <T extends string>(values: readonly [T, ...T[]]) => {
     .optional().transform(s => (s ? (s.split(',') as T[]) : undefined))
 }
 
+const country = z.string().regex(/^[A-Z]{2}$/).nullish().meta({ description: 'ISO 3166-1 alpha-2, e.g. AD' })
+const dueDays = z.number().int().min(0).max(365)
+/** Postal address (accounting-invoicing OR-1). Omitted fields keep their value. */
+const address = {
+  addressLine1: optText(200), addressLine2: optText(200), postalCode: optText(20), city: optText(100), region: optText(100),
+}
+
 export const LegalEntityBody = z.object({
-  name: text(), taxId: optText(50), country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  name: text(), taxId: optText(50), country,
   currency: z.string().regex(/^[A-Z]{3}$/), active: z.boolean().default(true),
+  // Fiscal data and document template (accounting-invoicing OR-1).
+  legalName: optText(200), ...address,
+  registryText: optText(500).meta({ description: 'Registry line printed on documents' }),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish().meta({ description: 'Document accent colour, #RRGGBB' }),
+  footerText: optText(1000), defaultNotes: optText(2000),
+  defaultDueDays: dueDays.optional().meta({ description: 'Days to pay when the client has none (default 30)' }),
+  // Proposed tax (OR-2): ids of this company's own active rate and exemption reason. Omitted = kept; null = none.
+  defaultTaxRateId: id.nullish().meta({ description: 'Tax rate proposed for clients of the company\'s country' }),
+  foreignExemptionId: id.nullish().meta({ description: '«No tax» reason proposed for clients of other countries' }),
 })
 
 export const ClientBody = z.object({
   name: text(), legalName: optText(200), taxId: optText(50), email: z.email().nullish(), phone: optText(50),
   locale: z.string().min(2).max(10).default('ca'), status: z.enum(['active', 'inactive']).default('active'), notes: optText(),
+  // Fiscal data (accounting-invoicing OR-1): optional; omitted = kept.
+  ...address, country,
+  isBusiness: z.boolean().optional().meta({ description: 'A company (true) or a private person (false)' }),
+  billingEmail: z.email().nullish().meta({ description: 'Where invoices go; null = none' }),
+  dueDays: dueDays.nullish().meta({ description: 'Days to pay; null = the issuing company\'s default' }),
 })
 
 export const ContactBody = z.object({ name: text(), email: z.email().nullish(), phone: optText(50), role: optText(100) })

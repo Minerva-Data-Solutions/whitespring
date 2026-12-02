@@ -4,7 +4,9 @@ import { bigint, boolean, char, check, index, integer, jsonb, pgTable, primaryKe
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { session, user } from './auth'
 import { clientAccounts } from './work'
+import { files } from './portal'
 import { assistantThreads } from './assistant'
+import { taxExemptions, taxRates } from './accounting'
 import { stamps, ts } from './columns'
 
 
@@ -43,14 +45,39 @@ export const legalEntities = pgTable('legal_entities', {
   country: char('country', { length: 2 }),
   currency: char('currency', { length: 3 }).notNull().default('EUR'),
   active: boolean('active').notNull().default(true),
+  // Fiscal data and document template (v0.26.0, accounting-invoicing OR-1): what an issued invoice needs from its issuer.
+  legalName: text('legal_name'),
+  addressLine1: text('address_line1'),
+  addressLine2: text('address_line2'),
+  postalCode: text('postal_code'),
+  city: text('city'),
+  region: text('region'),
+  /** Registry line printed on documents (e.g. the commercial registry entry). */
+  registryText: text('registry_text'),
+  /** Current logo (`files.owner_type = 'legal_entity_logo'`). */
+  logoFileId: uuid('logo_file_id').references((): AnyPgColumn => files.id),
+  accentColor: text('accent_color'),
+  footerText: text('footer_text'),
+  defaultNotes: text('default_notes'),
+  /** Days to pay when the client has none of its own. */
+  defaultDueDays: integer('default_due_days').notNull().default(30),
+  // Tax proposal (OR-2): a line for a client of the company's country gets this rate; a client of another country gets
+  // «no tax» with this exemption reason. Both belong to this company (checked by the service). Null = nothing proposed.
+  defaultTaxRateId: uuid('default_tax_rate_id').references((): AnyPgColumn => taxRates.id),
+  foreignExemptionId: uuid('foreign_exemption_id').references((): AnyPgColumn => taxExemptions.id),
   ...stamps(),
-})
+}, t => [
+  check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),
+  check('legal_entities_default_due_days', sql`${t.defaultDueDays} between 0 and 365`),
+])
 
 export const internalMemberships = pgTable('internal_memberships', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
   canViewFinance: boolean('can_view_finance').notNull().default(false),
   canPublish: boolean('can_publish').notNull().default(false),
   canEditOthersTime: boolean('can_edit_others_time').notNull().default(false),
+  /** Accounting module (v0.26.0, accounting 14): invoices and quotes. Not implied by `can_view_finance`. */
+  canManageAccounting: boolean('can_manage_accounting').notNull().default(false),
   ...stamps(),
 })
 
@@ -81,6 +108,8 @@ export const invitations = pgTable('invitations', {
   /** Client invitations (v0.3.0): the account and the projects granted on acceptance (null = all projects). */
   clientAccountId: uuid('client_account_id').references((): AnyPgColumn => clientAccounts.id),
   projectIds: uuid('project_ids').array(),
+  /** Internal invitations: the accounting flag the person gets on acceptance (admins always get it). */
+  canManageAccounting: boolean('can_manage_accounting').notNull().default(false),
   expiresAt: ts('expires_at').notNull(),
   usedAt: ts('used_at'),
   usedBy: text('used_by').references(() => user.id),
@@ -131,13 +160,21 @@ export const emailOutbox = pgTable('email_outbox', {
   text: text('text').notNull(),
   html: text('html'),
   kind: text('kind').notNull(),
+  /** Copy recipients (OR-7, documents); `to` may hold several addresses separated by commas. */
+  cc: text('cc'),
+  /** A stored file sent as attachment (OR-7: an invoice's PDF). The worker reads it from disk when sending. */
+  attachmentFileId: uuid('attachment_file_id').references(() => files.id),
+  attachmentName: text('attachment_name'),
   status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
   lastError: text('last_error'),
   sentAt: ts('sent_at'),
   ...stamps(),
-}, t => [index('email_outbox_pending').on(t.status, t.nextAttemptAt)])
+}, t => [
+  index('email_outbox_pending').on(t.status, t.nextAttemptAt),
+  check('email_outbox_attachment', sql`(${t.attachmentFileId} is null) = (${t.attachmentName} is null)`),
+])
 
 /** One-use password reset links (1 h). `createdBy` null = requested by the person through email. */
 export const passwordResets = pgTable('password_resets', {
@@ -152,7 +189,7 @@ export const passwordResets = pgTable('password_resets', {
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
 /** Kinds the team receives, and kinds client users receive in the portal (portal-client 05). */
-export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload'] as const
+export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue'] as const
 export const CLIENT_NOTIFICATION_KINDS = ['update_published', 'version_published', 'request_reply'] as const
 export const NOTIFICATION_KINDS = [...TEAM_NOTIFICATION_KINDS, ...CLIENT_NOTIFICATION_KINDS] as const
 export const notifications = pgTable('notifications', {

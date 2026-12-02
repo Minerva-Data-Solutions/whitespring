@@ -172,6 +172,26 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0 construïda, fases següents planificades)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Requisits legals a Andorra](../product/plans/accounting/decisions/01-requisits-legals-de-factures-i-pressupostos-a-andorra.md) | INICIAL (recerca) | factura completa amb identificador fiscal i domicili de tots dos; numeració consecutiva per sèrie; emesa = immutable, es rectifica; 12 punts per confirmar amb el gestor |
+| [Generació de PDF](../product/plans/accounting/decisions/02-generacio-de-pdf-al-servidor.md) | INICIAL (recerca) | Typst CLI com a binari a la imatge; pdfmake de segona opció |
+| [Biblioteca de gràfics](../product/plans/accounting/decisions/03-biblioteca-de-grafics.md) | INICIAL (recerca) | ApexCharts descartat per llicència; Unovis o Chart.js |
+| [Eines comparables](../product/plans/accounting/decisions/04-la-comptabilitat-lleugera-en-eines-comparables.md) | INICIAL (recerca) | estat del document i de cobrament separats; número en emetre; despesa en una sola entitat |
+| [Fitxers, foto i avisos per a agents](../product/plans/accounting/decisions/05-fitxers-foto-i-avisos-per-a-agents-i-mobil.md) | INICIAL (recerca) | l'MCP no porta fitxers: enllaç de pujada d'un sol ús; Web Push viable sense `web-push` |
+| [Abast i fases](../product/plans/accounting/decisions/06-abast-i-fases.md) | CONFIRMAT | registre de gestió sí, comptabilitat formal no; Akaunting es deixa, la numeració continua a la 400; quatre fases; sense OCR |
+| [Fiscalitat, numeració i llengua](../product/plans/accounting/decisions/07-fiscalitat-impostos-numeracio-i-llengua.md) | CONFIRMAT (format del número, INICIAL) | tot per societat emissora, res d'un país al codi; un impost per línia; `F-2026-0400`; català amb segona llengua opcional |
+| [Pressupost, proposta i facturació parcial](../product/plans/accounting/decisions/08-pressupost-proposta-i-facturacio-parcial.md) | CONFIRMAT (pla de fites, INICIAL) | pressupost amb revisions vinculat al plantejat; fites de facturació; el tancament del mes genera l'esborrany; res al portal |
+| [Factura, cobraments, PDF i enviament](../product/plans/accounting/decisions/09-factura-cobraments-pdf-i-enviament.md) | CONFIRMAT | esborrany → emesa → anul·lada; cobraments parcials; descomptes; Typst; correu amb adjunt i enllaç signat |
+| [Agents i IA](../product/plans/accounting/decisions/10-agents-i-ia.md) | CONFIRMAT | esborranys i despeses, directes; emetre, enviar, cobrar i anul·lar, amb aprovació; les fotos les llegeix l'agent extern |
+| [Despeses, subscripcions i avisos](../product/plans/accounting/decisions/11-despeses-proveidors-subscripcions-i-avisos.md) | CONFIRMAT | una entitat de despesa; només amb la marca; alimenta el cost directe; push real amb codi propi |
+| [Actius i nòmines](../product/plans/accounting/decisions/12-actius-amortitzacions-i-nomines.md) | CONFIRMAT | amortització lineal informativa i configurable; nòmines només registrades |
+| [Tresoreria, gràfics i exportacions](../product/plans/accounting/decisions/13-tresoreria-grafics-i-exportacions.md) | CONFIRMAT | comptes manuals; panell com el d'Akaunting; registres en CSV i JSON |
+| [Permisos](../product/plans/accounting/decisions/14-permisos-de-comptabilitat.md) | CONFIRMAT | marques `canManageAccounting` i `canViewPayroll`; `canViewFinance` no hi dona accés |
+| Decisions de construcció ([spec](../product/specs/accounting-invoicing.md#decisions-locked); «Fet» a cada [tiquet](../product/specs/accounting-invoicing.md#build-tickets)) | INICIAL | classe d'aprovació `accounting` (no `finance`); totals en cèntims, impost per tipus sobre la suma de bases, meitat lluny de zero i el sobrant a la línia més gran; sèrie bloquejada en emetre i PDF desat a la mateixa transacció (sense Typst no s'emet); emesa immutable i rectificativa amb signe; estat de cobrament derivat; Typst amb tot el text com a dades; enllaç signat de 7 dies i de pujada de 30 min, sense `Idempotency-Key`; logotip PNG/JPEG; catàleg comú; la factura del tancament només demana la marca; «Proposa línies» amb el model de l'assistent o el Codex de la persona; una sola migració 0047 |
+
 ## App instal·lable (mapa [installable-app](../product/plans/installable-app/map.md), v0.25.0)
 
 | Decisió | Estat | Resum |
@@ -280,7 +300,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 
 | Decisió | Estat | Resum |
 |---|---|---|
-| Abast ([mapa](../product/plans/month-close/map.md#notes)) | CONFIRMAT | v0.17.0; preparar i exportar el que s'ha de facturar, sense emetre factures; fora: numeració, impostos, API d'Akaunting, XLSX, portal, bosses d'hores |
+| Abast ([mapa](../product/plans/month-close/map.md#notes)) | CONFIRMAT | v0.17.0; preparar i exportar el que s'ha de facturar, sense emetre factures (des de la v0.26.0 el tancament genera l'esborrany de factura: [abast i fases](../product/plans/accounting/decisions/06-abast-i-fases.md)); fora: numeració, impostos, API d'Akaunting, XLSX, portal, bosses d'hores |
 | [El tancament del mes en eines comparables](../product/plans/month-close/decisions/01-el-tancament-del-mes-en-eines-comparables.md) | INICIAL (recerca) | tothom agrupa per client; preu tancat = acordat − facturat; bloqueig per data i per entrada facturada; l'XLSX d'Akaunting obliga a numerar |
 | [Què entra al tancament](../product/plans/month-close/decisions/02-que-entra-al-tancament.md) | CONFIRMAT | sessions facturables arrodonides al preu del dia; preu tancat a mà amb motiu; costos «repercutibles» sense recàrrec; client × societat × moneda × mes |
 | [Tancar i reobrir el període](../product/plans/month-close/decisions/03-tancar-i-reobrir-el-periode.md) | CONFIRMAT | bloqueja el que hi ha dins; permís financer; reobrir amb motiu; bloquegen sessions per revisar, temporitzador i falta de preu; agents proposen |

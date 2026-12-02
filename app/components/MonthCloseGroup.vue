@@ -13,6 +13,7 @@ interface Group {
   nonBillable: { sessions: number, seconds: number }
   total: string, complete: boolean, canClose: boolean, blockers: Blocker[]
   closedAt: string | null, closedBy: Ref | null, sentAt: string | null, externalRef: string | null, externalDate: string | null
+  invoice: { id: string, number: string | null, status: 'draft' | 'issued' | 'cancelled' } | null
 }
 
 const props = defineProps<{ month: string, monthLabel: string, groupKey: GroupKey }>()
@@ -22,6 +23,7 @@ const { money, day } = useFormat()
 const toasts = useToasts()
 const { ask, confirm } = useConfirm()
 const { sheetLink } = useTaskSheet()
+const me = useMe()
 const heading = ref<HTMLElement>()
 const sentDialog = ref<HTMLDialogElement>()
 const sentOpener = ref<HTMLButtonElement>()
@@ -88,11 +90,35 @@ async function close() {
   finally { busy.value = false }
 }
 
+// The invoice made from a closed month (accounting-invoicing OR-9): a draft or an issued one stands; a cancelled one
+// leaves room for a new one once the month is no longer «sent».
+const liveInvoice = computed(() => (g.value?.invoice && g.value.invoice.status !== 'cancelled' ? g.value.invoice : null))
+const invoiceLabel = (i: NonNullable<Group['invoice']>) => i.status === 'draft' ? t('monthClose.actions.invoiceDraft')
+  : t(i.status === 'cancelled' ? 'monthClose.actions.invoiceCancelled' : 'monthClose.actions.invoiceNumber', { number: i.number ?? '' })
+const canInvoice = computed(() => !!me.value?.canManageAccounting && g.value?.status === 'closed' && !liveInvoice.value && !!g.value.legalEntity)
+
+async function createInvoice() {
+  if (!g.value?.id || busy.value) return
+  busy.value = true
+  try {
+    const inv = await $fetch<{ id: string }>(`/api/v1/month-closes/${g.value.id}/invoice` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() } })
+    toasts.success(t('monthClose.actions.invoiceCreated'))
+    emit('changed')
+    await navigateTo(docLink(`/accounting/invoices/${inv.id}`, '/finance?tab=close'))
+  }
+  catch (e) {
+    toasts.error(e)
+    await refresh()
+  }
+  finally { busy.value = false }
+}
+
 async function reopen() {
   if (!g.value?.id) return
   const a = await ask({
     title: t('monthClose.actions.reopenTitle', { month: props.monthLabel, client: g.value.client.name }),
-    text: t('monthClose.actions.reopenHelp'), confirmLabel: t('monthClose.actions.reopen'), danger: true,
+    text: liveInvoice.value?.status === 'draft' ? `${t('monthClose.actions.reopenHelp')} ${t('monthClose.actions.reopenDraft')}` : t('monthClose.actions.reopenHelp'),
+    confirmLabel: t('monthClose.actions.reopen'), danger: true,
     reason: { label: t('monthClose.actions.reopenReason'), required: true },
   })
   if (!a.ok) return
@@ -254,11 +280,20 @@ async function unsend() {
           <template v-else>
             <a :href="`/api/v1/exports/month-closes/${g.id}/lines.csv`" class="btn btn-sm gap-2" download><AppIcon name="download" :size="16" />{{ t('monthClose.actions.exportLines') }}</a>
             <a :href="`/api/v1/exports/month-closes/${g.id}/detail.csv`" class="btn btn-sm gap-2" download><AppIcon name="download" :size="16" />{{ t('monthClose.actions.exportDetail') }}</a>
-            <button ref="sentOpener" type="button" class="btn btn-sm" @click="openSent">{{ t('monthClose.actions.markSent') }}</button>
-            <button v-if="g.status === 'sent'" type="button" class="btn btn-sm btn-ghost" @click="unsend">{{ t('monthClose.actions.unsend') }}</button>
-            <button v-else type="button" class="btn btn-sm btn-ghost" @click="reopen">{{ t('monthClose.actions.reopen') }}</button>
+            <button v-if="canInvoice" type="button" class="btn btn-primary btn-sm gap-2" :disabled="busy" aria-describedby="mc-invoice-help" @click="createInvoice"><AppIcon name="invoice" :size="16" />{{ t('monthClose.actions.invoiceCreate') }}</button>
+            <!-- An issued invoice is the month's «sent»: it is corrected with a credit note, not by hand here. -->
+            <template v-if="liveInvoice?.status !== 'issued'">
+              <button ref="sentOpener" type="button" class="btn btn-sm" @click="openSent">{{ t('monthClose.actions.markSent') }}</button>
+              <button v-if="g.status === 'sent'" type="button" class="btn btn-sm btn-ghost" @click="unsend">{{ t('monthClose.actions.unsend') }}</button>
+              <button v-else type="button" class="btn btn-sm btn-ghost" @click="reopen">{{ t('monthClose.actions.reopen') }}</button>
+            </template>
           </template>
         </div>
+        <p v-if="canInvoice" id="mc-invoice-help" class="text-meta muted -mt-3">{{ t('monthClose.actions.invoiceHelp') }}</p>
+        <p v-if="g.invoice" class="text-sm">
+          <NuxtLink v-if="me?.canManageAccounting" :to="docLink(`/accounting/invoices/${g.invoice.id}`, '/finance?tab=close')" class="link">{{ invoiceLabel(g.invoice) }}</NuxtLink>
+          <template v-else>{{ invoiceLabel(g.invoice) }}</template>
+        </p>
         <p v-if="g.status === 'draft'" id="mc-close-help" class="text-meta muted -mt-3">{{ g.blockers.length ? t('monthClose.blockers.title') : g.canClose ? t('monthClose.actions.closeHelp') : t('monthClose.actions.nothing') }}</p>
       </template>
     </div>

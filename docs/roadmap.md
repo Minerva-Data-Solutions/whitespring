@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.26.0 | 2026-12-02 | Comptabilitat 1: pressupostos i factures amb número, PDF, enviament, cobraments i rectificatives; per API, MCP i assistent, només amb la marca de comptabilitat |
 | v0.25.1 | 2026-12-02 | Projectes i Avui: els enllaços d'Avui obren el conjunt exacte, esborranys protegits en conflictes, focus mai tapat per les barres (nasty judge: UI 9/10) |
 | v0.25.0 | 2026-12-02 | App instal·lable: s'instal·la des del navegador a l'escriptori i al mòbil amb la icona i el nom de cada instal·lació, diu «Sense connexió» i envia notificacions push opcionals a l'equip |
 | v0.24.0 | 2026-12-02 | Assistent en modal i barra ràpida (⌘J); Avui i Projectes revisats |
@@ -41,9 +42,24 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Cap versió en curs. Publicades el 2026-12-02: la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Cap versió en curs. Publicades el 2026-12-02: la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
-([verification](verification.md)). Després: salut dels projectes (v0.26.0).
+([verification](verification.md)).
+
+**Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
+en quatre versions:
+
+1. **v0.26.0 `accounting-invoicing`** (publicada 2026-12-02): marca de comptabilitat, dades fiscals i plantilla de
+   la societat, impostos, motius de «sense impost», sèries de numeració, catàleg; pressupostos amb revisions, acceptar i
+   guanyar el plantejat i pla de fites; factures amb número consecutiu, PDF amb Typst, rectificatives, cobraments i
+   venciments; enviament per correu amb el PDF adjunt i enllaços signats; la factura des del tancament del mes; tot per
+   API, MCP i l'assistent, amb «Proposa línies» i l'enllaç de pujada del document de la proposta
+   ([brief](../product/features/accounting-invoicing.md), [spec](../product/specs/accounting-invoicing.md)).
+2. `accounting-expenses`: proveïdors, despeses, subscripcions, avisos i push.
+3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
+4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
+
+Després: salut dels projectes (v0.27.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 
@@ -72,4 +88,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat i facturació fiscal, pagaments i subscripcions, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).

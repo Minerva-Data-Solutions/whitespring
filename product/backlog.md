@@ -62,3 +62,8 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
     (inici de sessió, temporitzador i widget) contra `/api/v1/timer`, primer a iOS
     ([decisió](plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md),
     [recerca](plans/installable-app/assets/04-widgets-i-apps-natives.md)).
+
+14. **Comptabilitat (prioritat 1):** pressupostos i factures des del client i la seva proposta, amb línies, impostos,
+    numeració, PDF, enviament i cobraments; despeses amb proveïdors, categories, subscripcions, actius i nòmines; i un
+    panell de tresoreria. Tot per API, MCP i assistent, només per a l'administrador i el comptable.
+    → En marxa: [mapa `accounting`](plans/accounting/map.md) (2026-12-01), en quatre versions des de la v0.26.0.

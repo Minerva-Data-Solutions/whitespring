@@ -1,11 +1,13 @@
 import { smtpConfig } from './mail'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { instanceSettings, legalEntities } from '../database/schema'
+import { instanceSettings, legalEntities, taxExemptions, taxRates } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { appIdentity } from './app-identity'
 import { audit } from './audit'
-import { notFound } from './errors'
+import { fail, notFound } from './errors'
+import { createDefaultSeries } from './accounting/series'
+import { requireAccountingAdmin } from './accounting/access'
 import { renderMarkdown } from './markdown'
 import { pwaWorkerMode } from '../../shared/utils/pwa-worker'
 
@@ -47,17 +49,53 @@ export async function updateSettings(actor: Actor, patch: SettingsPatch) {
   return s!
 }
 
+/** Issuing companies: the admin (settings) and whoever has the accounting flag (accounting 14) read them. */
 export async function listLegalEntities(actor: Actor) {
-  requireAdmin(actor)
+  if (!actor.canManageAccounting) requireAdmin(actor)
   return getDb().select().from(legalEntities).orderBy(asc(legalEntities.name))
 }
 
+/** Fiscal data and document template (accounting-invoicing OR-1). Omitted fields keep their value. */
+export const FISCAL_FIELDS = ['legalName', 'addressLine1', 'addressLine2', 'postalCode', 'city', 'region', 'registryText', 'accentColor', 'footerText', 'defaultNotes', 'defaultDueDays'] as const
 export type LegalEntityInput = Pick<typeof legalEntities.$inferInsert, 'name' | 'taxId' | 'country' | 'currency' | 'active'>
+  & Partial<Pick<typeof legalEntities.$inferInsert, typeof FISCAL_FIELDS[number] | 'defaultTaxRateId' | 'foreignExemptionId'>>
+
+/**
+ * The proposed tax (OR-2): the default rate and the reason for clients of other countries must be active and belong to
+ * this company (400 `invalid_tax_rate` / `invalid_exemption`).
+ */
+async function checkTaxDefaults(tx: DbOrTx, id: string, input: LegalEntityInput) {
+  if (input.defaultTaxRateId) {
+    const [r] = await tx.select({ id: taxRates.id }).from(taxRates).where(and(eq(taxRates.id, input.defaultTaxRateId), eq(taxRates.legalEntityId, id), eq(taxRates.active, true)))
+    if (!r) fail(400, 'invalid_tax_rate')
+  }
+  if (input.foreignExemptionId) {
+    const [r] = await tx.select({ id: taxExemptions.id }).from(taxExemptions).where(and(eq(taxExemptions.id, input.foreignExemptionId), eq(taxExemptions.legalEntityId, id), eq(taxExemptions.active, true)))
+    if (!r) fail(400, 'invalid_exemption')
+  }
+}
 
 export async function saveLegalEntity(actor: Actor, input: LegalEntityInput, id?: string) {
   requireAdmin(actor)
+  // Fiscal and template data and the tax defaults are accounting configuration (accounting 14): the flag too.
+  if ([...FISCAL_FIELDS, 'defaultTaxRateId', 'foreignExemptionId'].some(k => (input as Record<string, unknown>)[k] !== undefined)) requireAccountingAdmin(actor)
   const db = getDb()
-  if (!id) return (await db.insert(legalEntities).values(input).returning())[0]!
-  const [row] = await db.update(legalEntities).set({ ...input, updatedAt: new Date() }).where(eq(legalEntities.id, id)).returning()
-  return row ?? notFound()
+  // A new company has no rates or reasons yet; it gets its three numbering series (accounting 07), nothing else.
+  if (!id) {
+    return db.transaction(async (tx) => {
+      const [row] = await tx.insert(legalEntities).values(input).returning()
+      await checkTaxDefaults(tx, row!.id, input)
+      await createDefaultSeries(tx, row!.id)
+      return row!
+    })
+  }
+  return db.transaction(async (tx) => {
+    await checkTaxDefaults(tx, id, input)
+    const [row] = await tx.update(legalEntities).set({ ...input, updatedAt: new Date() }).where(eq(legalEntities.id, id)).returning()
+    if (!row) notFound()
+    // Which fields, never their values (an address or a tax id is not for the audit trail's readers).
+    const fields = [...FISCAL_FIELDS, 'taxId', 'country', 'defaultTaxRateId', 'foreignExemptionId'].filter(k => (input as Record<string, unknown>)[k] !== undefined)
+    if (fields.length) await audit(tx, actor, 'legal_entity.fiscal', 'legal_entity', id, { fields })
+    return row!
+  })
 }

@@ -87,6 +87,25 @@ import { archivePlanned, createPlanned, listPlanned, losePlanned, sendPlanned, u
 import { activeGoals, archiveGoal, carryGoal, closeGoal, countGoal, createGoal, getGoal, listGoals, setGoalDone, stopGoalRepeat, updateGoal } from '../server/services/goals/goals'
 import { dismissSummary, dueSummaries, getSummary } from '../server/services/goals/summary'
 import { completeItem, convertItem, createItem, deleteItem, getQuickList, listDone, moveItem, reopenItem, stopSeries, updateItem, updateSeries } from '../server/services/quick-list/items'
+import { createBankAccount, listBankAccounts, setLogo as setLegalEntityLogo, updateBankAccount } from '../server/services/accounting/config'
+import { listAccountingClients } from '../server/services/accounting/clients'
+import { createTaxExemption, createTaxRate, listTaxExemptions, listTaxRates, updateTaxExemption, updateTaxRate } from '../server/services/accounting/taxes'
+import { listNumberSeries, updateNumberSeries } from '../server/services/accounting/series'
+import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../server/services/accounting/catalog'
+import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
+import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
+import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
+import { getInvoiceMailDraft, sendInvoice } from '../server/services/accounting/send'
+import { createShareLink, listShareLinks } from '../server/services/accounting/share-links'
+import { createQuote, getQuote, listQuoteRevisions, listQuotes, updateQuote } from '../server/services/accounting/quotes'
+import { acceptQuote, getQuoteMailDraft, rejectQuote, sendQuote } from '../server/services/accounting/quote-actions'
+import { createQuoteInvoice, previewBillingPlan, setBillingPlan } from '../server/services/accounting/quote-billing'
+import { invoiceMonthClose } from '../server/services/accounting/month-close-invoice'
+import { createPlanned as createPlannedForQuote } from '../server/services/pipeline/planned-projects'
+import { createUploadLink, listPlannedFiles } from '../server/services/accounting/upload-links'
+import { suggestQuoteLines } from '../server/services/accounting/suggest'
+import { storeFile } from '../server/services/files'
+import { files as filesTable } from '../server/database/schema'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -139,6 +158,79 @@ beforeAll(async () => {
   const ent = r('createLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SL', currency: 'EUR', active: true })) as { id: string }
   r('updateLegalEntity', await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true }, ent.id))
   r('listLegalEntities', await listLegalEntities(admin))
+  // Accounting (v0.26.0, accounting-invoicing OR-1).
+  r('setLegalEntityLogo', await setLegalEntityLogo(admin, ent.id, Readable.from([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2])]), 'logo.png'))
+  const bank = r('createBankAccount', await createBankAccount(admin, ent.id, routes.createBankAccount.body.parse({ name: 'Principal', iban: 'AD1200012030200359100100', isDefault: true }))) as { id: string, version: number }
+  r('updateBankAccount', await updateBankAccount(admin, bank.id, { name: 'Principal EUR', version: bank.version }))
+  r('listBankAccounts', await listBankAccounts(admin, ent.id))
+  r('listAccountingClients', await listAccountingClients(admin, {}))
+  // Accounting OR-2: tax rates, «no tax» reasons, series and the catalogue.
+  const taxRate = r('createTaxRate', await createTaxRate(admin, ent.id, routes.createTaxRate.body.parse({ name: 'General', percent: '4.5', validFrom: '2026-01-01', isDefault: true }))) as { id: string, version: number }
+  r('updateTaxRate', await updateTaxRate(admin, taxRate.id, { name: 'IGI general', version: taxRate.version }))
+  r('listTaxRates', await listTaxRates(admin, ent.id, { on: '2026-06-01' }))
+  const exemption = r('createTaxExemption', await createTaxExemption(admin, ent.id, { code: 'export', label: 'Fora', legalText: 'No subjecta.', isForeignDefault: true })) as { id: string, version: number }
+  r('updateTaxExemption', await updateTaxExemption(admin, exemption.id, { label: 'Clients de fora', version: exemption.version }))
+  r('listTaxExemptions', await listTaxExemptions(admin, ent.id))
+  const series = r('listNumberSeries', await listNumberSeries(admin, ent.id)) as { id: string, pattern: string, version: number }[]
+  r('updateNumberSeries', await updateNumberSeries(admin, series[0]!.id, { pattern: series[0]!.pattern, nextNumber: 400, resetYearly: false, version: series[0]!.version }))
+  const item = r('createCatalogItem', await createCatalogItem(admin, routes.createCatalogItem.body.parse({ name: 'Hora', unit: 'hour', unitPrice: '65' }))) as { id: string, version: number }
+  r('updateCatalogItem', await updateCatalogItem(admin, item.id, { description: 'Consultoria', version: item.version }))
+  r('listCatalogItems', await listCatalogItems(admin, {}))
+  // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
+  const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
+    { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },
+    { description: 'Sense impost', quantity: '1.5', unitPrice: '1', discountPercent: '10' },
+  ] }
+  await createInvoice(admin, routes.createInvoice.body.parse({ legalEntityId: ent.id, clientId: client.id }))
+  const invoice = r('createInvoice', await createInvoice(admin, routes.createInvoice.body.parse(invBody))) as { id: string, version: number }
+  r('updateInvoice', await updateInvoice(admin, invoice.id, routes.updateInvoice.body.parse({ notes: 'Gràcies', secondLocale: 'en', dueDate: '2026-07-01', version: invoice.version })))
+  r('getInvoice', await getInvoice(admin, invoice.id))
+  r('listInvoices', await listInvoices(admin, { limit: 1 }))
+  r('calculateDocument', await calculateDocument(admin, routes.calculateDocument.body.parse({ invoiceId: invoice.id, lines: invBody.lines })))
+  // Accounting OR-4: issue an invoice, correct it in full (it is cancelled) and read it back with its frozen parties.
+  await saveLegalEntity(admin, { name: 'Minerva SLU', currency: 'EUR', active: true, legalName: 'Minerva SLU', taxId: 'L-1', addressLine1: 'C/ 1', postalCode: 'AD500', city: 'Andorra', country: 'AD', registryText: 'Registre 1' }, ent.id)
+  const fiscalClient = await saveClient(admin, { name: 'Fiscal', legalName: 'Fiscal SA', taxId: 'A-1', addressLine1: 'C/ 2', postalCode: 'AD700', city: 'Escaldes', country: 'AD', locale: 'ca', status: 'active' })
+  const toIssue = await createInvoice(admin, routes.createInvoice.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, issueDate: '2026-06-02', lines: [{ description: 'Feina', quantity: '1', unitPrice: '100', taxRateId: taxRate.id }] }))
+  expect(routes.issueInvoice.response.strict().safeParse(JSON.parse(JSON.stringify(await issueInvoice(admin, toIssue.id, { version: toIssue.version, preview: true })))).error).toBeUndefined()
+  const issued = await issueInvoice(admin, toIssue.id, { version: toIssue.version })
+  r('createInvoicePayment', await createInvoicePayment(admin, issued.id, routes.createInvoicePayment.body.parse({ amount: '10', method: 'transfer', note: 'Avançament' })))
+  r('listInvoicePayments', await listInvoicePayments(admin, issued.id))
+  // Accounting OR-7: the default mail, «mark as sent» (no SMTP in tests) and a signed link.
+  r('getInvoiceMailDraft', await getInvoiceMailDraft(admin, issued.id))
+  r('sendInvoice', await sendInvoice(admin, issued.id, routes.sendInvoice.body.parse({ sentManually: true, to: ['factures@fiscal.test'] })))
+  r('createInvoiceShareLink', await createShareLink(admin, 'invoice', issued.id, routes.createInvoiceShareLink.body.parse({ expiresInDays: 3 })))
+  r('listInvoiceShareLinks', await listShareLinks(admin, 'invoice', issued.id))
+  r('previewCreditNote', await previewCreditNote(admin, issued.id, routes.previewCreditNote.body.parse({ lines: [{ invoiceLineId: issued.lines[0]!.id, reduceBy: '10' }] })))
+  const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
+  r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
+  r('getInvoice', await getInvoice(admin, issued.id))
+  // Accounting OR-8: a quote from a planned project, revised, sent, accepted and invoiced by milestone.
+  const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
+  const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }
+  const qPlan = r('setQuoteBillingPlan', await setBillingPlan(admin, quote.id, routes.setQuoteBillingPlan.body.parse({ version: quote.version, milestones: [{ label: 'Inici', percent: '40' }, { label: 'Final', percent: '60', expectedOn: '2026-08-01' }] }))) as { version: number }
+  r('previewQuoteBillingPlan', await previewBillingPlan(admin, quote.id, routes.previewQuoteBillingPlan.body.parse({ kind: 'percent', shares: ['40', null], ids: [null, null] })))
+  r('getQuoteMailDraft', await getQuoteMailDraft(admin, quote.id))
+  const qSent = await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, version: qPlan.version }))
+  const qRev = await updateQuote(admin, quote.id, routes.updateQuote.body.parse({ revise: true, version: qSent.version, notes: 'Revisat', issueDate: '2026-06-10', validUntil: '2026-07-10' }))
+  r('updateQuote', qRev)
+  const qSent2 = r('sendQuote', await sendQuote(admin, quote.id, routes.sendQuote.body.parse({ sentManually: true, to: ['p@fiscal.test'], version: (qRev as { version: number }).version }))) as { version: number }
+  r('listQuoteRevisions', await listQuoteRevisions(admin, quote.id))
+  r('createQuoteShareLink', await createShareLink(admin, 'quote', quote.id, routes.createQuoteShareLink.body.parse({})))
+  r('listQuoteShareLinks', await listShareLinks(admin, 'quote', quote.id))
+  const qAccepted = r('acceptQuote', await acceptQuote(admin, quote.id, routes.acceptQuote.body.parse({ version: qSent2.version }))) as { billingPlan: { milestones: { id: string }[] } }
+  r('createQuoteInvoice', await createQuoteInvoice(admin, quote.id, routes.createQuoteInvoice.body.parse({ milestoneId: qAccepted.billingPlan.milestones[0]!.id })))
+  r('getQuote', await getQuote(admin, quote.id))
+  r('listQuotes', await listQuotes(admin, { limit: 5 }))
+  const qOther = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, lines: [{ description: 'Altra', quantity: '1', unitPrice: '10', taxRateId: taxRate.id }] }))
+  const qOtherSent = await sendQuote(admin, qOther.id, routes.sendQuote.body.parse({ sentManually: true, version: qOther.version }))
+  r('rejectQuote', await rejectQuote(admin, qOther.id, routes.rejectQuote.body.parse({ version: qOtherSent.version, reason: 'No' })))
+  // Accounting OR-10: the proposal document through a one-time link, and the planned project's files.
+  r('createUploadLink', await createUploadLink(admin, qPlanned.id))
+  const proposalDoc = await storeFile(Buffer.from('%PDF-1.4\n%%EOF\n'), 'proposta.pdf')
+  await getDb().insert(filesTable).values({ ...proposalDoc, ownerType: 'planned_project', ownerId: qPlanned.id, createdBy: admin.userId })
+  r('listPlannedProjectFiles', await listPlannedFiles(admin, qPlanned.id))
+  r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
+  r('getSettings', await getSettings())
   r('updateSettings', settingsView(await updateSettings(admin, { brandName: 'Studio', appShortName: 'Studio' })))
   r('getSettings', settingsView(await getSettings()))
   // Same shape as setting one (tests/app-identity.test.ts uploads real PNG files).
@@ -245,17 +337,20 @@ beforeAll(async () => {
   {
     // Month close (v0.17.0): a fixed-price project of a client with a rebillable cost in October.
     const mcClient = await saveClient(admin, { name: 'Tancament SA' })
-    const fixed = await createProject(admin, { areaId: area.id, clientId: mcClient.id, name: 'Fix', status: 'active', agreedAmount: '1000.00' })
+    const fixed = await createProject(admin, { areaId: area.id, clientId: mcClient.id, legalEntityId: ent.id, name: 'Fix', status: 'active', agreedAmount: '1000.00' })
     const cost = await addDirectCost(admin, fixed.id, { description: 'Llicència', amount: '20.00', currency: 'EUR', incurredOn: '2026-10-03' })
     r('updateDirectCost', await updateDirectCost(admin, fixed.id, cost.id, { rebillable: true }))
     r('setMonthFixedAmount', await setFixedAmount(admin, { month: '2026-10', projectId: fixed.id, amount: '400.00', reason: 'Primer lliurament' }))
     r('listMonthCloses', await listMonth(admin, '2026-10'))
-    r('getMonthCloseGroup', await groupDetail(admin, '2026-10', { clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }))
-    const mcKey = { month: '2026-10', clientId: mcClient.id, legalEntityId: null, currency: 'EUR' }
+    r('getMonthCloseGroup', await groupDetail(admin, '2026-10', { clientId: mcClient.id, legalEntityId: ent.id, currency: 'EUR' }))
+    const mcKey = { month: '2026-10', clientId: mcClient.id, legalEntityId: ent.id, currency: 'EUR' }
     r('closeMonthGroup', await closeGroup(admin, { ...mcKey, preview: true }))
     let mc = r('closeMonthGroup', await closeGroup(admin, mcKey)) as { id: string, version: number }
     mc = r('markMonthCloseSent', await markSent(admin, mc.id, { version: mc.version, externalRef: 'FAC-1', externalDate: '2026-11-02' })) as typeof mc
     mc = r('unmarkMonthCloseSent', await unmarkSent(admin, mc.id, { version: mc.version })) as typeof mc
+    // Accounting OR-9: the closed month as an invoice draft (reopening deletes it).
+    r('invoiceMonthClose', await invoiceMonthClose(admin, mc.id))
+    mc = r('getMonthCloseGroup', await groupDetail(admin, '2026-10', mcKey)) as typeof mc
     r('reopenMonthClose', await reopenClose(admin, mc.id, { version: mc.version, reason: 'Prova' }))
   }
   r('listEntries', await listEntries(admin, {}))
@@ -563,6 +658,13 @@ beforeAll(async () => {
   process.env.AI_BASE_URL = fm2.url
   const cset = r('sendAssistantTranscript', await submitAssistantTranscript(admin, athread.id, { text: 'Notes: Cal trucar al client dijous sense falta.' })) as { id: string, version: number, items: { id: string, version: number }[] }
   await fm2.close()
+  // Accounting OR-10: «Proposa línies» with the same model.
+  const fm3 = await fakeModel([{ json: { lines: [{ catalogRef: null, description: 'Disseny', quantity: '2', unit: 'day' }] } }])
+  process.env.AI_BASE_URL = fm3.url
+  const sPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web 2', description: 'Disseny de dues pantalles', currency: 'EUR' })
+  const sQuote = await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: sPlanned.id }))
+  r('suggestQuoteLines', await suggestQuoteLines(admin, sQuote.id))
+  await fm3.close()
   const cset2 = r('updateAssistantChangeItem', await updateAssistantChangeItem(admin, cset.items[0]!.id, { version: cset.items[0]!.version, fields: { title: 'Trucar al client dijous' } })) as { version: number, items: { id: string }[] }
   r('getAssistantChangeSet', await getAssistantChangeSet(admin, cset.id))
   r('applyAssistantChangeSet', await applyAssistantChangeSet(admin, cset.id, { itemIds: cset2.items.map(i => i.id), version: cset2.version }, serviceExecutor))
@@ -579,7 +681,8 @@ beforeAll(async () => {
   r('confirmAssistantAction', await confirmAssistantAction(admin, aAct1!.id, serviceExecutor))
   delete process.env.AI_API_KEY; delete process.env.AI_PRICE_INPUT; delete process.env.AI_PRICE_OUTPUT
   delete process.env.CALENDAR_ENCRYPTION_KEY; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET
-})
+  // One call per route (issuing renders a PDF with a stand-in binary): longer than vitest's default 10 s hook limit.
+}, 60_000)
 
 // Self-describing documents: kept open on purpose.
 const OPEN = new Set<Op>(['openapi', 'exportData', 'exportQuickList'])

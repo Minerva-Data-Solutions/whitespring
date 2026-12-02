@@ -81,7 +81,12 @@ export async function storeFile(data: Buffer, name: string, opts: StoreOptions =
   return storeStream(Readable.from([data]), name, MAX_FILE_BYTES, opts)
 }
 
-export interface StoreOptions { policy?: UploadPolicy, actor?: Actor }
+export interface StoreOptions {
+  policy?: UploadPolicy
+  actor?: Actor
+  /** false for bytes the server generated itself (an invoice PDF): no antivirus round trip. */
+  scan?: boolean
+}
 
 /** Free space on the files volume must stay above the upload limit plus a margin; otherwise 507 before writing. */
 export async function assertDiskSpace(needed = MAX_FILE_BYTES) {
@@ -150,7 +155,7 @@ export async function storeStream(stream: Readable, name: string, limit = MAX_FI
     }
     if (!mimeType) fail(400, 'file_type_not_allowed')
     let scanStatus: StoredFile['scanStatus'] = 'not_scanned'
-    const clamd = clamdConfig()
+    const clamd = opts.scan === false ? null : clamdConfig()
     if (clamd) {
       const verdict = await scanFile(`${path}.part`, clamd)
       if (verdict.status === 'infected') {

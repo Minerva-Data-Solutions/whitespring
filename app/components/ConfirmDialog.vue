@@ -26,6 +26,13 @@ function answer(ok: boolean) {
     <form v-if="pending" class="modal-box max-w-md flex flex-col gap-4" @submit.prevent="answer(true)">
       <h2 id="confirm-title">{{ pending.title }}</h2>
       <p v-if="pending.text" class="muted">{{ pending.text }}</p>
+      <dl v-if="pending.rows?.length" class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-sm border-y border-base-300 py-3">
+        <template v-for="(r, i) in pending.rows" :key="i">
+          <dt :class="r.strong ? 'font-semibold' : 'muted'">{{ r.label }}</dt>
+          <dd class="num text-right" :class="{ 'font-semibold': r.strong }">{{ r.value }}</dd>
+        </template>
+      </dl>
+      <p v-for="(n, i) in pending.notes ?? []" :key="`n${i}`" role="note" class="alert alert-warning text-sm">{{ n }}</p>
       <label v-if="pending.reason" class="form-control">
         <span class="label">{{ pending.reason.label }}</span>
         <input v-model="reason" :required="pending.reason.required" maxlength="500" class="input input-sm w-full" :aria-describedby="pending.reason.help ? 'confirm-reason-help' : undefined">

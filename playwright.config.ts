@@ -1,6 +1,7 @@
 // Accessibility and keyboard suite (us-diari OR-8, decision 05). Separate from vitest: a production build served
 // against its own database (`whitespring_e2e`, recreated by e2e/seed.ts), one session per role.
 // Run: `bun run test:e2e` (needs `bun run test:db:up` and, once, `bunx playwright install chromium`).
+import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 import { generateVapidKeys } from './server/services/push/vapid'
 
@@ -28,6 +29,9 @@ const appServer = (port: number, env: Record<string, string>, ready = '/health')
   env: {
     DATABASE_URL: DB, PORT: String(port), HOST: '127.0.0.1', APP_URL: `http://127.0.0.1:${port}`, WHITESPRING_SCHEDULER: 'off',
     BETTER_AUTH_SECRET: 'e2e-only-secret-not-for-production-0123456789', FILES_DIR: '.data/e2e-files', NODE_ENV: 'production',
+    // Invoice and quote PDFs (accounting OR-5): the stand-in Typst by default (same bytes for the same data, no install
+    // needed); E2E_TYPST_BIN runs the suite with a real binary. e2e/seed.ts issues with the same one.
+    TYPST_BIN: process.env.E2E_TYPST_BIN || resolve('tests/fixtures/fake-typst.mjs'),
     ...env,
   },
 })
@@ -90,6 +94,9 @@ export default defineConfig({
     // Project templates (project-templates OR-6): save, preview and create with the keyboard only.
     { name: 'templates', testMatch: /templates\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.35' } } },
     { name: 'templates-mobile', testMatch: /templates\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.36' } } },
+    // Accounting (accounting-invoicing OR-11): an invoice from draft to payment and a quote's billing plan, keyboard only.
+    { name: 'accounting', testMatch: /accounting\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.37' } } },
+    { name: 'accounting-mobile', testMatch: /accounting\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.38' } } },
     // Project drafts (ui-review projectes ronda 4): cancelling «discard changes» keeps the work; failures keep a retry.
     { name: 'project-drafts', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.40' } } },
     { name: 'project-drafts-mobile', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.41' } } },

@@ -7,17 +7,42 @@ RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
 RUN bunx nuxt prepare && bun run build
 
+# Typst CLI (Apache-2.0), pinned and checked, for invoice and quote PDFs (accounting 09, accounting-invoicing OR-5).
+# Fetched and unpacked in a throwaway stage: only the static musl binary reaches the runtime image. Changing
+# TYPST_VERSION needs the two checksums of that release (`gh release view v<version> --repo typst/typst --json assets`).
+FROM node:26.13.0-trixie-slim AS typst
+ARG TARGETARCH
+ARG TYPST_VERSION=0.15.1
+ARG TYPST_SHA256_AMD64=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+ARG TYPST_SHA256_ARM64=5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils && rm -rf /var/lib/apt/lists/* \
+ && case "${TARGETARCH:-amd64}" in \
+      amd64) arch=x86_64; sum="$TYPST_SHA256_AMD64" ;; \
+      arm64) arch=aarch64; sum="$TYPST_SHA256_ARM64" ;; \
+      *) echo "no Typst build for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL -o /tmp/typst.tar.xz "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${arch}-unknown-linux-musl.tar.xz" \
+ && echo "${sum}  /tmp/typst.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/typst.tar.xz -C /tmp \
+ && install -m 755 "/tmp/typst-${arch}-unknown-linux-musl/typst" /usr/local/bin/typst \
+ && /usr/local/bin/typst --version
+
 FROM node:26.13.0-trixie-slim AS runtime
 ENV NODE_ENV=production \
     NUXT_TELEMETRY_DISABLED=1 \
     HOST=0.0.0.0 \
     PORT=3000 \
     FILES_DIR=/data/files \
-    MIGRATIONS_DIR=/app/migrations
+    MIGRATIONS_DIR=/app/migrations \
+    TYPST_BIN=/usr/local/bin/typst \
+    PDF_ASSETS_DIR=/app/pdf
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/server/database/migrations ./migrations
+# Invoice PDFs: the template and its fonts (read at runtime, outside the server bundle) and the Typst binary.
+COPY --from=build --chown=node:node /app/server/pdf ./pdf
+COPY --from=typst /usr/local/bin/typst /usr/local/bin/typst
 # The Codex CLI (Apache-2.0), pinned, for the assistant's optional «your own ChatGPT» way (agent-chat 08). It only runs
 # when CODEX_ENABLED=on and ENCRYPTION_KEY are set; build with --build-arg CODEX_VERSION= to leave it out.
 # Codex is a native binary that trusts the system's CA store, which the slim image lacks (Node brings its own): without

@@ -28,9 +28,10 @@ const NOT_PROPOSABLE_TAGS = new Set(['Proposals'])
 
 export type ProposalInput = z.infer<typeof ProposalInput>
 
-type Permission = 'publish' | 'finance' | 'automation'
+type Permission = 'publish' | 'finance' | 'automation' | 'accounting'
 // `automation` depends on the rule (admin, or owner of its project): checked per operation in `approvable`.
-const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : true)
+// `accounting` (v0.26.0): the accounting flag, never `canViewFinance`.
+const hasPermission = (a: Actor, p: Permission) => (p === 'publish' ? a.canPublish : p === 'finance' ? a.canViewFinance : p === 'accounting' ? a.canManageAccounting : true)
 const shapeOf = (s: z.ZodType | undefined) => (s && 'shape' in s ? (s as z.ZodObject).shape as Record<string, z.ZodType> : undefined)
 
 function contractOf(name: string): Contract | undefined {
@@ -130,7 +131,7 @@ function canSeeRow(actor: Actor): SQL {
   const own = or(eq(proposals.proposedBy, actor.userId),
     sql`exists (select 1 from ${user} where ${user.id} = ${proposals.proposedBy} and ${user.agentOwnerId} = ${actor.userId})`)!
   if (actor.kind !== 'person' || actor.role === 'client') return own
-  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null, 'automation'].filter(Boolean) as string[]
+  const perms = [actor.canPublish ? 'publish' : null, actor.canViewFinance ? 'finance' : null, 'automation', actor.canManageAccounting ? 'accounting' : null].filter(Boolean) as string[]
   const permsOk = sql`${proposals.required} <@ ${sql.raw(`ARRAY[${perms.map(p => `'${p}'`).join(',')}]::text[]`)}`
   const projectOk = or(sql`${proposals.projectId} is null`, sql`${proposals.projectId} in (${visibleProjectIds(actor)})`)
   // Rules: admins, or the owner of the rule's project.
@@ -373,7 +374,10 @@ export async function approveProposal(actor: Actor, id: string, input: { version
   return getProposal(actor, id)
 }
 
-/** Who is told about a new proposal: the project owner if they could approve it, otherwise the admins who can. */
+/**
+ * Who is told about a new proposal: the project owner if they could approve it, otherwise the admins who can (for an
+ * accounting proposal, everyone with the accounting flag who can).
+ */
 export async function proposalApprovers(id: string): Promise<string[]> {
   const db = getDb()
   const [p] = await db.select().from(proposals).where(eq(proposals.id, id))
@@ -388,10 +392,14 @@ export async function proposalApprovers(id: string): Promise<string[]> {
     const [proj] = await db.select({ ownerId: projects.ownerId }).from(projects).where(eq(projects.id, p.projectId))
     if (proj?.ownerId && await can(proj.ownerId)) return [proj.ownerId]
   }
-  const admins = await db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
-    .where(and(eq(user.role, 'admin'), eq(user.kind, 'person'), or(eq(user.banned, false), sql`${user.banned} is null`)))
+  // Accounting proposals (v0.26.0 OR-10) go to whoever holds the accounting flag, admin or not; the rest to the admins.
+  const who = (p.required as Permission[]).includes('accounting')
+    ? or(eq(user.role, 'admin'), eq(internalMemberships.canManageAccounting, true))
+    : eq(user.role, 'admin')
+  const candidates = await db.select({ id: user.id }).from(user).innerJoin(internalMemberships, eq(internalMemberships.userId, user.id))
+    .where(and(who, eq(user.kind, 'person'), or(eq(user.banned, false), sql`${user.banned} is null`)))
   const out: string[] = []
-  for (const a of admins) if (await can(a.id)) out.push(a.id)
+  for (const a of candidates) if (await can(a.id)) out.push(a.id)
   return out
 }
 

@@ -59,5 +59,5 @@ export async function searchToolsInThread(actor: Actor, threadId: string, query:
 
 export const WAITING = {
   destructive: 'The person confirms or rejects it in the thread. Do not call it again.',
-  approval: 'Amounts or what the client sees: the person confirms it in the thread. Do not call it again.',
+  approval: 'Amounts, accounting documents or what the client sees: the person confirms it in the thread. Do not call it again.',
 }

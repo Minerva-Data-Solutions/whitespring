@@ -39,8 +39,10 @@ L'administració **no és especial** pel que fa al contingut.
 | Registrar hores pròpies | Sí | Sí |
 | Crear, editar o eliminar hores d'una altra persona | Amb permís «Edita hores alienes»: motiu obligatori, auditat, i només en projectes que veu | Igual |
 | Planificar blocs per a una altra persona | En tasques que veu | Igual |
+| Comptabilitat: factures, pressupostos, cobraments, catàleg (v0.26.0) | Amb la marca «Comptabilitat» (per defecte) | Amb la marca (comptable) |
+| Configuració de comptabilitat: dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius, sèries (v0.26.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 
-Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes». Els membres no en tenen cap.
+Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
 ## Accés perdut i conflictes
 
@@ -61,7 +63,7 @@ Les noves administracions tenen per defecte els permisos «Imports», «Publicac
 - Restabliment de contrasenya (v0.5.0): amb SMTP, des de «He oblidat la contrasenya» (mateixa resposta per a qualsevol adreça); sempre, l'administració pot generar un enllaç d'un sol ús d'1 h per a qualsevol persona amb contrasenya, i qui té «Publicació», per als usuaris de client. Restablir tanca totes les sessions; tot queda auditat. Els agents no en tenen.
 - No s'utilitza el plugin `admin` de Better Auth perquè exposa la suplantació d'usuaris (`impersonate-user`), que trencaria la privacitat de l'àrea personal.
 - CSRF: les mutacions de `/api/v1` rebutgen `Origin` aliè i `Sec-Fetch-Site: cross-site`. Better Auth protegeix `/api/auth`.
-- Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions i feed ICS (en memòria, vàlid per a una sola rèplica).
+- Límit de peticions: inici de sessió (Better Auth, emmagatzemat a BD, només en producció), acceptació d'invitacions, feed ICS i, des de la v0.26.0, els enllaços públics `/d/<token>` (30 per minut i IP) i `/u/<token>` (20) (en memòria, vàlid per a una sola rèplica).
 
 ## Tokens d'API
 
@@ -99,7 +101,7 @@ Decisió: [comptes de servei](../product/plans/acces-api/decisions/03-comptes-de
 | Responsable de tasques | Sí |
 | Responsable de projecte, propietari de blocs, temporitzador i hores pròpies | No (`invalid_user` / `agent_not_allowed`) |
 | Planificar blocs o editar hores d'una persona | Amb les mateixes regles i permisos que una persona |
-| Imports, publicació, edita hores alienes | Desactivats per defecte; l'administració els activa un per un (auditat) |
+| Imports, publicació, edita hores alienes, comptabilitat (v0.26.0) | Desactivats per defecte; l'administració els activa un per un (auditat) |
 | Llistes de persones | No hi surt per defecte (`GET /users?kind=agent|all` sí); als selectors de responsable i participants surt amb l'etiqueta «agent» |
 
 ## Propostes d'agents (v0.7.0)
@@ -109,13 +111,14 @@ Decisió: [propostes amb aprovació](../product/plans/agents-actius/decisions/01
 - **Accions que surten fora** (marca `approval` al contracte; l'OpenAPI ho diu a cada ruta):
   - **Publicació:** moure un projecte a una altra àrea (v0.16.0), publicar o retirar actualitzacions i versions, el portal del projecte (activar-lo i els seus textos), publicar l'objectiu i l'estat, compartir fites, comentar al fil «client» d'un lliurable o d'una sol·licitud, canviar l'estat d'una sol·licitud i registrar-ne una en nom del client.
   - **Imports:** pressupost (inicial i revisions), tarifes internes, preus per hora, tipus de contracte i arrodoniment, costos directes (i marcar-los repercutibles), crear un projecte amb import, i el tancament del mes (l'import del mes de preu tancat, tancar, marcar i desfer «enviat»; v0.17.0).
+  - **Comptabilitat** (v0.26.0, classe `accounting`): emetre factures i rectificatives, enviar factures i pressupostos, acceptar i rebutjar pressupostos, registrar i esborrar cobraments, crear enllaços signats i facturar un tancament del mes. L'aprova qui té la marca de comptabilitat, no qui només té «Imports».
 - Un **agent** que en crida una rep `403 approval_required`, amb `data.proposeWith` a punt per a `POST /proposals`. També a MCP, fins i tot amb `dryRun`. Les persones (sessió o token personal) les fan directament, com abans.
 - **Qui veu una proposta:** qui l'ha feta, la persona responsable de l'agent (`agent_owner_id`), i qualsevol persona que té tots els permisos que demana i veu el projecte afectat. Per a la resta, 404.
 - **Qui l'aprova, l'edita o la rebutja:** una persona (mai un agent ni qui l'ha proposada) que en aquell moment té tots els permisos necessaris i veu tots els projectes que toca. Es torna a comprovar en aprovar, i cada pas el torna a comprovar la seva ruta.
 - **Editar:** només els textos (`title`, `body`, `reason`, `description`, `clientObjective`, `note`, `comment`) que la proposta ja porta. Ids, imports, dates i estats no es poden tocar. Cada canvi queda a `proposal_edits` (només s'hi afegeix).
 - **Execució:** en ordre, per la ruta HTTP de cada operació, com l'aprovador en nom de l'agent. L'auditoria de cada acció porta `viaProposal` i `proposedBy`. El primer error atura la proposta («fallida»), sense desfer els passos anteriors.
 - **Caducitat:** 7 dies sense resposta → «caducada», i no s'executa mai.
-- **Avisos:** la proposta nova avisa el responsable del projecte si la pot aprovar, i si no, els admins que la poden aprovar. El resultat avisa la persona responsable de l'agent. Només porten el títol.
+- **Avisos:** la proposta nova avisa el responsable del projecte si la pot aprovar, i si no, els admins que la poden aprovar (una de comptabilitat, totes les persones amb la marca, admins inclosos). El resultat avisa la persona responsable de l'agent. Només porten el títol.
 
 ## Converses amb agents (v0.7.0)
 
@@ -363,6 +366,58 @@ Decisions: [tancar i reobrir](../product/plans/month-close/decisions/03-tancar-i
 - **Portal:** el client no en veu res.
 - **Auditoria:** `month_close.close`, `.reopen` (amb el motiu i els totals), `.sent`, `.unsent`, `.fixed_amount` i
   `direct_cost.rebillable`.
+- **Factura des del tancament (v0.26.0):** només la marca de comptabilitat (no cal «Imports»: els imports ja els va
+  congelar qui va tancar). Amb una factura emesa viva, reobrir, desfer «enviat» i marcar-lo a mà responen
+  `409 has_invoice`.
+
+## Comptabilitat (v0.26.0)
+
+Decisions: [permisos de comptabilitat](../product/plans/accounting/decisions/14-permisos-de-comptabilitat.md), [agents i IA](../product/plans/accounting/decisions/10-agents-i-ia.md).
+
+- **La marca `canManageAccounting`** (`internal_memberships.can_manage_accounting`, a `/me`): tot el mòdul la demana al
+  servidor (`requireAccounting`); sense, totes les rutes responen `403 accounting_forbidden`, també amb «Imports»
+  (`canViewFinance`) o per a un admin a qui l'han treta. Els admins la tenen per defecte (també en promoure algú a
+  admin); un **comptable** és un membre amb la marca, que l'admin dona a Persones o a la invitació. Els agents la reben
+  agent per agent (`PATCH /agents/{id}`). Cada canvi queda a l'auditoria (`user.accounting_flag`).
+- **Què veu el comptable:** factures, pressupostos, cobraments, catàleg i les societats (`GET /legal-entities`). Dels
+  clients, el nom i les dades fiscals (`GET /accounting/clients`, sense dependre de les àrees); del projecte i del
+  plantejat, només l'id i el nom. Cap ruta de comptabilitat retorna contingut de projectes, i la marca no obre cap àrea.
+  Les línies d'una factura feta des d'un tancament porten el nom del projecte: la factura és per al client.
+- **Configuració** (dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius i sèries): un
+  admin, persona, amb la marca (`adminOnly` + `personOnly`). A `PUT /legal-entities/{id}` (sessió d'admin), el nom, la
+  moneda i l'estat continuen sent d'admin, però les dades fiscals, la plantilla i els impostos per defecte també demanen
+  la marca (`403 accounting_forbidden`). La resta amb la marca la llegeix. El catàleg el gestiona qualsevol amb la marca, agents inclosos.
+- **Un pressupost enviat no canvia de client** (`400 client_fixed`), i una factura feta des d'un pressupost o d'un
+  tancament tampoc (`400 linked_invoice_fixed`): un enllaç compartit mai obre les dades d'un altre client.
+- **Dades fiscals del client:** van amb el client (`PUT /clients/{id}`, qui ja podia editar clients); són internes i mai
+  surten al portal.
+- **Agents i assistents OAuth** (amb la marca): directes crear, editar i esborrar esborranys de factura i de pressupost,
+  rectificatives en esborrany, catàleg, pla de fites, la factura des d'un pressupost, revocar enllaços, enllaços de
+  pujada, «Proposa línies», el càlcul, les vistes prèvies (`preview: true` d'emetre) i les lectures. Emetre, enviar,
+  acceptar o rebutjar un pressupost, crear i esborrar cobraments, crear enllaços signats i facturar un tancament
+  responen `403 approval_required` i es proposen (classe `accounting`). La proposta la veu i l'aprova una persona amb la
+  marca; amb només «Imports», 404. Guanyar un plantejat en acceptar un pressupost demana a més el permís d'imports.
+  Quan s'aprova un enllaç proposat, la URL és al resultat de la proposta. Les eines MCP `Accounting` no surten a qui no
+  té la marca.
+- **Confirmacions de l'assistent** (`confirm: 'destructive'`): esborrar un esborrany de factura o de pressupost,
+  esborrar un cobrament, revocar un enllaç signat i arxivar un article del catàleg.
+- **Immutabilitat:** una factura emesa no s'edita ni s'esborra per ningú (`409 invoice_locked`), ni admin ni proposta
+  aprovada; es corregeix amb una rectificativa.
+- **Rutes públiques**, fora de `/api/v1` i sense sessió (el token és la credencial, només se'n desa el hash i es
+  mostra un sol cop):
+  - `/d/<token>`: el PDF d'una factura emesa o anul·lada, o de la revisió enviada d'un pressupost; caduca (1–30 dies) i
+    es pot revocar. Desconegut, caducat o revocat → el mateix 404. `private, no-store`, `noindex`, `no-referrer`,
+    `frame-ancestors 'none'`. 30 peticions/minut per IP.
+  - `/u/<token>`: una pàgina sense cap script ni cap dada del plantejat per pujar-hi un fitxer, un sol cop, en 30
+    minuts, amb la política de tipus de les pujades de client, 50 MB i antivirus (si està configurat i no respon, es
+    rebutja). 20 peticions/minut per IP. L'auditoria (`upload_link.use`) atribueix la pujada a qui va crear l'enllaç.
+- **Auditoria:** `invoice.create`, `.delete`, `.issue`, `.credit_note`, `.cancel`, `.send` (nombre d'adreces, mai les
+  adreces), `.payment`, `.payment_delete`; `quote.create`, `.delete`, `.revise`, `.send`, `.accept`, `.reject`,
+  `.billing_plan`; `share_link.create`, `.revoke`; `upload_link.create`, `.use`; `series.update`; `tax_rate.*`,
+  `tax_exemption.*`, `catalog_item.*`, `bank_account.*`, `legal_entity.logo`, `legal_entity.fiscal` (quins camps, no els valors). Sense
+  imports ni dades de client als logs.
+- **Avisos:** `invoice_overdue`, a cada persona activa amb la marca, sense import al títol.
+- **Portal:** el client no en veu res.
 
 ## Xat amb l'assistent (v0.21.0)
 

@@ -1,10 +1,12 @@
 // In-process schedule for notifications (us-diari 02): every 5 minutes, long-session alerts; from 07:00 local time, the
 // daily due-soon digest (idempotent per day, so repeated runs and several replicas never send twice); from 08:00 on the
-// first working day of a month, the month-close notices (once per month). No external cron.
+// first working day of a month, the month-close notices (once per month); from 08:00, overdue invoices (once per
+// invoice). No external cron.
 import { toZoned } from '../../shared/utils/tz'
 import { runDueDigest, runLongSessionCheck } from '../services/notifications'
 import { runGoalNotices } from '../services/goals/notices'
 import { runMonthCloseNotices } from '../services/month-close-notices'
+import { runInvoiceOverdueNotices } from '../services/accounting/overdue-notices'
 import { runHourBankNotices } from '../services/hour-bank-notices'
 import { runCapacityNotices } from '../services/capacity/notices'
 import { runNextStepNotices } from '../services/pipeline/next-steps'
@@ -28,6 +30,7 @@ export default defineNitroPlugin(() => {
       await runMonthCloseNotices()
       await runHourBankNotices()
       await runCapacityNotices()
+      await runInvoiceOverdueNotices()
       const { timezone } = await getSettings()
       if (toZoned(new Date(), timezone).minutes >= 7 * 60) await runDueDigest()
     }

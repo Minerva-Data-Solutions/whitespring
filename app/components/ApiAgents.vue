@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Admin: create, rename, (de)activate agents, set their sensitive flags and manage their tokens.
-interface Agent { id: string, name: string, banned: boolean | null, canViewFinance: boolean, canPublish: boolean, canEditOthersTime: boolean, ownerId: string | null }
+interface Agent { id: string, name: string, banned: boolean | null, canViewFinance: boolean, canPublish: boolean, canEditOthersTime: boolean, canManageAccounting: boolean, ownerId: string | null }
 
 const { t } = useI18n()
 const toasts = useToasts()
@@ -72,6 +72,7 @@ async function copy(text: string) {
           <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canViewFinance`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canViewFinance`, !!a.canViewFinance)" :aria-busy="busy(`${a.id}:canViewFinance`)" @change="ask($event, `${a.id}:canViewFinance`, (canViewFinance: boolean) => patch(a.id, { canViewFinance }))">{{ t('settings.finance') }}</label>
           <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canPublish`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canPublish`, !!a.canPublish)" :aria-busy="busy(`${a.id}:canPublish`)" @change="ask($event, `${a.id}:canPublish`, (canPublish: boolean) => patch(a.id, { canPublish }))">{{ t('settings.publish') }}</label>
           <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canEditOthersTime`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canEditOthersTime`, !!a.canEditOthersTime)" :aria-busy="busy(`${a.id}:canEditOthersTime`)" @change="ask($event, `${a.id}:canEditOthersTime`, (canEditOthersTime: boolean) => patch(a.id, { canEditOthersTime }))">{{ t('settings.editTime') }}</label>
+          <label class="flex items-center gap-1 text-sm" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:canManageAccounting`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${a.id}:canManageAccounting`, !!a.canManageAccounting)" :aria-busy="busy(`${a.id}:canManageAccounting`)" @change="ask($event, `${a.id}:canManageAccounting`, (canManageAccounting: boolean) => patch(a.id, { canManageAccounting }))">{{ t('settings.accounting') }}</label>
           <label class="flex items-center gap-1 text-sm">{{ t('api.agentOwner') }}
             <select class="select select-sm w-auto" :class="{ 'opacity-60 pointer-events-none': busy(`${a.id}:ownerId`) }" :value="shown(`${a.id}:ownerId`, a.ownerId ?? '')" :aria-busy="busy(`${a.id}:ownerId`)" @change="ask($event, `${a.id}:ownerId`, (ownerId: string) => patch(a.id, { ownerId: ownerId || null }))">
               <option value="">{{ t('api.agentOwnerAdmins') }}</option>

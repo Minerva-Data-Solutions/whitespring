@@ -85,6 +85,13 @@ bun run vapid                  # prints a VAPID key pair for optional push notif
 `bun run db:generate` creates a migration from `server/database/schema/*`. Constraints Drizzle cannot express live in
 `server/database/migrations/0001_constraints.sql`.
 
+Invoice PDFs are rendered by the [Typst](https://github.com/typst/typst) CLI 0.15.1 (Apache-2.0), which the Docker image
+ships pinned. To issue invoices or preview their PDFs in local development, install that version
+(`brew install typst`, `cargo install typst-cli --version 0.15.1 --locked`, or a release binary) and either keep it on the
+`PATH` or point `TYPST_BIN` at it. The template and fonts are read from `server/pdf` (`PDF_ASSETS_DIR` to override).
+Without the binary the app runs, but issuing and downloading PDFs answer `503 pdf_unavailable`. Tests use a stand-in
+binary; `TYPST_REAL_BIN=/path/to/typst bun run test tests/invoice-pdf.test.ts` also renders with the real one.
+
 ## Layout
 
 | Path | Holds |

@@ -330,6 +330,13 @@
       "when": 1796164301912,
       "tag": "0046_installable_app",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796212937715,
+      "tag": "0047_accounting",
+      "breakpoints": true
     }
   ]
 }

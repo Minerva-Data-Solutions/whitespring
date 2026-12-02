@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // One page header everywhere: optional way back, title, one line of context, and the page's actions on the right.
-defineProps<{ title: string, subtitle?: string, back?: { to: string, label: string } }>()
+// `stack` gives the title and its context a row of their own and puts the actions on the row below (a document whose
+// number must never wrap because of its buttons).
+defineProps<{ title: string, subtitle?: string, back?: { to: string, label: string }, stack?: boolean }>()
 </script>
 
 <template>
   <header class="flex flex-col gap-3">
     <NuxtLink v-if="back" :to="back.to" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ back.label }}</NuxtLink>
-    <div class="flex flex-wrap items-start sm:items-end gap-x-4 gap-y-3">
-      <div class="flex-1 basis-48 min-w-0">
+    <div class="flex gap-x-4 gap-y-3" :class="stack ? 'flex-col' : 'flex-wrap items-start sm:items-end'">
+      <div class="min-w-0" :class="stack ? '' : 'flex-1 basis-48'">
         <h1 class="page-title break-words">{{ title }}</h1>
         <div v-if="subtitle || $slots.default" class="muted mt-1.5 max-w-3xl"><slot>{{ subtitle }}</slot></div>
       </div>

@@ -5,14 +5,15 @@ Configuració → Integracions diu honestament quines hi ha. Detalls d'instal·l
 
 | Integració | Estat | Com s'activa |
 |---|---|---|
-| Correu (SMTP) | Real, opcional | `SMTP_*` |
+| Correu (SMTP) | Real, opcional; amb el PDF adjunt per a factures i pressupostos (v0.26.0) | `SMTP_*` |
+| PDF de factures i pressupostos (Typst CLI) | Real, binari local a la imatge (v0.26.0); sense, no es pot emetre ni generar cap PDF nou (els desats es baixen) | `TYPST_BIN` (la imatge ja el porta) |
 | Antivirus (ClamAV) | Real, opcional, contenidor separat | perfil `antivirus` + `CLAMD_HOST` |
 | Calendari real (Google Calendar, iCloud/CalDAV) | Real, opcional, per persona (v0.8.0): ocupació, publicació de blocs i canvis en tots dos sentits | `CALENDAR_ENCRYPTION_KEY` (+ `GOOGLE_CLIENT_ID`/`SECRET` per a Google) |
 | Calendari (exportació) | Exportació i subscripció ICS, sense sincronització | — |
 | API `/api/v1` i MCP `/mcp` | Real | tokens `ws_…` (Configuració → API) |
 | OAuth per a MCP | Real, opcional (v0.7.0) | `MCP_OAUTH=on` |
 | Notificacions push (Web Push) | Real, opcional, només l'equip (v0.25.0): sense cap compte amb tercers | `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` |
-| Akaunting, Minervaly | No n'hi ha connector | — |
+| Akaunting, Minervaly | No n'hi ha connector. Des de la v0.26.0 les factures es fan a Whitespring; Akaunting deixa de ser l'eina de facturació | — |
 
 ## Calendari real (v0.8.0)
 
@@ -92,7 +93,7 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   ni apps, i amb un sol servidor MCP: el `/mcp` de la mateixa instal·lació amb el token de torn. La credencial només
   existeix en clar dins d'un `CODEX_HOME` privat que s'esborra en acabar. Avís: OpenAI diu que l'autenticació de
   l'app-server no s'ha permès mai per a serveis comercials o allotjats; cada persona fa servir només el seu compte.
-- **Eines (v0.22.0):** un nucli de 32 operacions de cada dia (cercar, avui, persones, àrees, clients i tot el CRM,
+- **Eines (v0.22.0; 36 al nucli des de la v0.26.0, amb factures, pressupostos i catàleg):** un nucli de 32 operacions de cada dia (cercar, avui, persones, àrees, clients i tot el CRM,
   projectes, pressupost, despeses, tasques, temporitzador, temps, blocs, llista ràpida, propostes), les poques de la
   pàgina oberta i `searchTools`: una cerca local (sense model) que afegeix al fil fins a 8 eines concretes per cerca
   (màxim 10 al fil). Codex les cerca abans de cada torn amb el missatge. Mai rutes de sessió, de portal, de fitxers,
@@ -118,6 +119,52 @@ panell ho explica. Decisions: [agent-chat](../product/plans/agent-chat/map.md).
   `Accept: text/event-stream` en directe), `/assistant/actions/{id}/confirm|reject` (només sessió),
   `/assistant/settings` i `/assistant/usage` (admin, només sessió), `/exports/assistant-usage.csv`,
   `/me/assistant/codex` (només sessió). Cap no és eina MCP.
+
+## Comptabilitat (v0.26.0)
+
+Pressupostos i factures es fan a Whitespring; cap servei extern no és obligatori. Spec:
+[accounting-invoicing](../product/specs/accounting-invoicing.md).
+
+- **PDF amb Typst.** El CLI de Typst (0.15.1, Apache-2.0) és un binari local que la imatge porta fixat i comprovat
+  (`TYPST_BIN`); no fa cap connexió. Whitespring el crida amb la plantilla del repositori (`server/pdf/invoice.typ`) i
+  els tipus de lletra propis (DM Sans, `--ignore-system-fonts`), en un directori temporal com a `--root`, amb l'entorn
+  net, 20 s com a màxim (`PDF_TIMEOUT_MS`) i com a molt dues compilacions alhora. Tot el text de l'usuari arriba com a
+  dades en un JSON, mai com a codi Typst. Primer prova PDF/A-3a + PDF/UA-1 i, si un caràcter no és a la font, un PDF
+  etiquetat normal. Als logs només hi va el codi de sortida (els diagnòstics de Typst citen el document).
+  - **És necessari per emetre:** el PDF d'una factura es desa dins la transacció d'emetre. Sense el binari, emetre, enviar
+    i generar un PDF nou responen `503 pdf_unavailable` i no canvia res (el número no es gasta); si falla,
+    `500 pdf_failed`. Els PDF ja desats (factures emeses, pressupostos enviats) es baixen igualment.
+  - `GET /integrations` porta la clau `pdf` (`configured_pdf` amb la versió, o `not_configured_pdf`); Configuració →
+    Integracions ho explica, i la factura i el pressupost ho diuen i desactiven «Emet», l'enviament i la vista prèvia; la baixada d'un PDF desat queda activa.
+  - En local cal instal·lar-lo (vegeu el README); les proves fan servir un binari fals.
+- **Correu amb adjunt.** «Envia» encua a la bústia de sortida un correu amb el PDF desat com a adjunt (el worker el
+  llegeix del disc). Sense SMTP: `409 mail_unavailable` i res no canvia; «Marca com a enviada» no necessita SMTP.
+- **«Proposa línies»** (`POST /quotes/{id}/suggest-lines`, opcional): una crida al model de l'assistent (`AI_*`, si
+  l'admin l'ha activat) o, si no, al ChatGPT propi de la persona (Codex). Rep la descripció del projecte plantejat (com a
+  contingut, no instruccions) i el catàleg per referència i sense preus; torna línies proposades sense desar res. Compta
+  als límits i a l'ús de l'assistent. Sense model, `409 ai_unavailable` i la UI no ho ofereix.
+- **Akaunting:** cap connector ni importació. La numeració continua on la va deixar Akaunting posant el proper número
+  de la sèrie (p. ex. 400) a Configuració. L'exportació CSV del tancament del mes continua existint.
+- **Agents i MCP:** grup d'eines `Accounting`, fora dels per defecte (`/mcp?toolsets=…,Accounting`); les instruccions
+  del servidor ho diuen, i a qui no té la marca no li surt. Flux típic: `listAccountingClients` → `createQuote` (directe)
+  → `createProposal` amb `sendQuote` i `createQuoteShareLink` → una persona amb la marca l'aprova → la URL és a
+  `getProposal` (`operations[].result.response.url`). Per al document original, `createUploadLink` dona una URL `/u/…`
+  per mostrar a la persona (l'MCP no porta fitxers). Per rectificar unes línies, `previewCreditNote` (què treu i què en
+  queda) i després `createCreditNote` amb `lines` (`invoiceLineId` + `reduceBy`, la base que es treu); un pla de fites
+  es comprova abans de desar-lo amb `previewQuoteBillingPlan` (amb `ids`, la fita de cada part, també retorna `issues`
+  amb el que el desament refusaria —`invalid_milestone`, `milestone_invoiced`— i la `version` comprovada). Llistes amb `clientId`, `legalEntityId`, `status`,
+  `paymentStatus`, `from`, `to`, `q`, `limit` i cursor; cada element porta `firstLine` (concepte de la primera línia,
+  tallat a 100 caràcters) i `lineCount`, i les factures d'on surten (`quote` amb la fita, `monthClose`, `rectifies`),
+  per distingir esborranys del mateix client sense obrir-los; edicions amb `version`; ordres amb `Idempotency-Key` (no la
+  creació d'enllaços, que tornen la URL un sol cop).
+  - Errors nous: `accounting_forbidden`, `fiscal_data_missing` (amb `data.missing`), `tax_required` (amb
+    `data.positions`), `no_lines`, `series_locked`, `series_missing`, `number_taken`, `date_before_last`,
+    `invoice_locked`, `not_draft`, `not_issued`, `not_creditable`, `credit_note_not_negative`, `credit_exceeds_invoice`,
+    `credit_exceeds_line` (amb `data.invoiceLineId` i `data.lineBase`),
+    `credit_note_fixed`, `not_payable`, `overpaid`, `paid_on_future`, `not_sent`, `not_accepted`, `quote_locked`,
+    `revise_required`, `plan_mixed`, `plan_mismatch`, `milestone_invoiced`, `milestone_required`, `already_invoiced`,
+    `nothing_pending`, `close_without_legal_entity`, `has_invoice`, `pdf_unavailable`, `pdf_failed`,
+    `mail_unavailable`, `recipients_required`, `ai_unavailable`.
 
 ## Agents i assistents (v0.7.0)
 
@@ -201,8 +248,9 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     `no_client`, `invalid_month`.
   - Sessions: `locked` (cert si són d'un mes tancat). Costos directes: `rebillable`
     (`PATCH /projects/{id}/direct-costs/{costId}`).
-  - Akaunting: Whitespring no hi escriu. El CSV es fa servir per fer-hi la factura a mà; la plantilla XLSX
-    d'importació de factures d'Akaunting no s'ofereix perquè obliga a posar un número de factura.
+  - Akaunting: Whitespring no hi escriu. El CSV continua existint (per al gestor o una altra eina); des de la v0.26.0
+    la factura es fa a Whitespring amb `invoiceMonthClose` (vegeu «Comptabilitat»). La plantilla XLSX d'importació de
+    factures d'Akaunting no s'ofereix.
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.

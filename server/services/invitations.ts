@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientAccounts, invitations, user } from '../database/schema'
+import { clientAccounts, internalMemberships, invitations, user } from '../database/schema'
 import { ensureInternalProfile, requireAdmin, type Actor, type InternalRole } from './access/actor'
 import { audit } from './audit'
 import { createAccount } from './auth'
@@ -14,24 +14,26 @@ export const inviteLink = (token: string) => `${(process.env.APP_URL ?? 'http://
 export const civilDay = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Admin invites an internal member. The raw token is returned once and never stored. */
-export async function createInvitation(actor: Actor, input: { email?: string | null, role: InternalRole }) {
+export async function createInvitation(actor: Actor, input: { email?: string | null, role: InternalRole, canManageAccounting?: boolean }) {
   requireAdmin(actor)
   const { token, tokenHash } = newToken()
   const email = input.email?.trim().toLowerCase() || null
   return getDb().transaction(async (tx) => {
     const [inv] = await tx.insert(invitations).values({
       tokenHash, email, role: input.role, expiresAt: new Date(Date.now() + 7 * DAY), createdBy: actor.userId,
+      // Admins always get the accounting flag (ensureInternalProfile); a member only when the admin ticks it.
+      canManageAccounting: input.role === 'admin' || !!input.canManageAccounting,
     }).returning({ id: invitations.id, expiresAt: invitations.expiresAt })
     // Optional email (us-diari 01): the link is still returned so it can be shared by hand.
     const emailed = email ? await enqueueMail(tx, 'invite', email, { link: inviteLink(token), date: civilDay(inv!.expiresAt) }) : false
-    await audit(tx, actor, 'invitation.create', 'invitation', inv!.id, { role: input.role, emailed })
+    await audit(tx, actor, 'invitation.create', 'invitation', inv!.id, { role: input.role, canManageAccounting: input.role === 'admin' || !!input.canManageAccounting, emailed })
     return { id: inv!.id, token, expiresAt: inv!.expiresAt, emailed }
   })
 }
 
 export async function listPendingInvitations(actor: Actor) {
   requireAdmin(actor)
-  return getDb().select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt, createdAt: invitations.createdAt })
+  return getDb().select({ id: invitations.id, email: invitations.email, role: invitations.role, canManageAccounting: invitations.canManageAccounting, expiresAt: invitations.expiresAt, createdAt: invitations.createdAt })
     .from(invitations)
     .where(and(eq(invitations.scope, 'internal'), isNull(invitations.usedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
     .orderBy(desc(invitations.createdAt))
@@ -111,6 +113,7 @@ export async function acceptInvitation(input: { token: string, name: string, ema
         return
       }
       await ensureInternalProfile(tx, userId!, inv.role as InternalRole)
+      if (inv.canManageAccounting) await tx.update(internalMemberships).set({ canManageAccounting: true, updatedAt: new Date() }).where(eq(internalMemberships.userId, userId!))
       await audit(tx, userId!, inv.createdBy ? 'invitation.accept' : 'bootstrap.admin_created', 'user', userId!, { role: inv.role })
     })
   }

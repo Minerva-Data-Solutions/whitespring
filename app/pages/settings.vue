@@ -44,7 +44,7 @@ useHead({ title: () => `${current.value.label} · ${t('settings.title')}` })
 // One change at a time per control, shown as asked while it is on its way (useAsked).
 const { ask, shown, busy, busyUnder, saved, anyBusy } = useAsked()
 const { data: areas, refresh: refreshAreas, error: areasError } = await useFetch('/api/v1/areas')
-const { data: users, refresh: refreshUsers, error: usersError } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
+const { data: users, refresh: refreshUsers, error: usersError } = await useFetch<{ id: string, name: string, kind?: string, email?: string | null, role?: string, banned?: boolean | null, canViewFinance?: boolean | null, canPublish?: boolean | null, canEditOthersTime?: boolean | null, canManageAccounting?: boolean | null }[]>('/api/v1/users', { query: { kind: 'all' } })
 const people = computed(() => users.value?.filter(u => u.kind !== 'agent') ?? [])
 /** Whose schedule and absences «Temps» shows: one's own; the admin may pick anyone (capacity, v0.19.0). */
 const capacityWho = ref(me.value?.id ?? '')
@@ -100,14 +100,17 @@ async function setAreaMember(areaId: string, userId: string, member: boolean) {
 const addTo = reactive<Record<string, string>>({})
 
 // ---- people
-const invite = reactive({ email: '', role: 'member' as 'member' | 'admin' })
+const invite = reactive({ email: '', role: 'member' as 'member' | 'admin', canManageAccounting: false })
 const inviteLink = ref('')
+// An admin always has accounting: the box shows it ticked and locked.
+watch(() => invite.role, (r) => { if (r === 'admin') invite.canManageAccounting = true })
 async function createInvite() {
   try {
-    const res = await $fetch<{ token: string, emailed: boolean }>('/api/v1/invitations', { method: 'POST', body: { email: invite.email || null, role: invite.role } })
+    const res = await $fetch<{ token: string, emailed: boolean }>('/api/v1/invitations', { method: 'POST', body: { email: invite.email || null, role: invite.role, canManageAccounting: invite.canManageAccounting } })
     inviteLink.value = `${location.origin}/invite/${res.token}`
     if (res.emailed) toasts.success(t('settings.inviteEmailed'))
     invite.email = ''
+    invite.canManageAccounting = false
     await refreshInvites()
   }
   catch (e) { toasts.error(e) }
@@ -274,6 +277,8 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <label class="form-control"><span class="label">{{ t('settings.inviteRole') }}</span>
             <select v-model="invite.role" class="select select-sm"><option value="member">{{ t('settings.roleMember') }}</option><option value="admin">{{ t('settings.roleAdmin') }}</option></select>
           </label>
+          <!-- Admins always get accounting; a member only when ticked (accounting 14). -->
+          <label class="flex items-center gap-2 cursor-pointer text-sm min-h-8"><input v-model="invite.canManageAccounting" type="checkbox" class="checkbox checkbox-sm" :disabled="invite.role === 'admin'">{{ t('settings.accounting') }}</label>
           <button class="btn btn-primary btn-sm">{{ t('settings.invite') }}</button>
           </div>
         </div>
@@ -286,7 +291,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       <div v-else-if="invitations?.length" class="card bg-base-100">
         <div class="card-body">
           <h2 class="section-title">{{ t('settings.invitations') }}</h2>
-          <ul class="rows"><li v-for="i in invitations" :key="i.id" class="flex gap-3 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}</span><span class="muted">{{ t('settings.expires') }} {{ day(i.expiresAt) }}</span><button class="btn btn-ghost btn-sm" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
+          <ul class="rows"><li v-for="i in invitations" :key="i.id" class="flex gap-3 text-sm items-center"><span class="flex-1">{{ i.email ?? '—' }} · {{ i.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleMember') }}<template v-if="i.role !== 'admin' && i.canManageAccounting"> · {{ t('settings.accounting') }}</template></span><span class="muted">{{ t('settings.expires') }} {{ day(i.expiresAt) }}</span><button class="btn btn-ghost btn-sm" @click="revokeInvite(i.id)">{{ t('settings.revoke') }}</button></li></ul>
         </div>
       </div>
       <!-- The team as rows, not a table: every permission carries its name, and a row wraps on a narrow screen
@@ -309,6 +314,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
                 <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canViewFinance`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canViewFinance`, !!u.canViewFinance)" :aria-busy="busy(`${u.id}:canViewFinance`)" @change="ask($event, `${u.id}:canViewFinance`, (canViewFinance: boolean) => patchUser(u.id, { canViewFinance }))">{{ t('settings.finance') }}</label>
                 <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canPublish`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canPublish`, !!u.canPublish)" :aria-busy="busy(`${u.id}:canPublish`)" @change="ask($event, `${u.id}:canPublish`, (canPublish: boolean) => patchUser(u.id, { canPublish }))">{{ t('settings.publish') }}</label>
                 <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canEditOthersTime`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canEditOthersTime`, !!u.canEditOthersTime)" :aria-busy="busy(`${u.id}:canEditOthersTime`)" @change="ask($event, `${u.id}:canEditOthersTime`, (canEditOthersTime: boolean) => patchUser(u.id, { canEditOthersTime }))">{{ t('settings.editTime') }}</label>
+                <label class="flex items-center gap-2 cursor-pointer" :class="{ 'opacity-60 pointer-events-none': busy(`${u.id}:canManageAccounting`) }"><input type="checkbox" class="checkbox checkbox-sm" :checked="shown(`${u.id}:canManageAccounting`, !!u.canManageAccounting)" :aria-busy="busy(`${u.id}:canManageAccounting`)" @change="ask($event, `${u.id}:canManageAccounting`, (canManageAccounting: boolean) => patchUser(u.id, { canManageAccounting }))">{{ t('settings.accounting') }}</label>
               </fieldset>
               <div class="flex flex-wrap gap-1 ml-auto">
                 <ResetLinkButton v-if="!u.banned" :user-id="u.id" :name="u.name" />
@@ -463,7 +469,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
         <li v-for="i in integrations" :key="i.key" class="flex flex-wrap items-start gap-x-4 gap-y-1">
           <div class="flex-1 min-w-56">
             <div class="font-semibold">{{ t(`settings.integration.${i.key}`) }}</div>
-            <div class="text-sm muted mt-0.5">{{ t(`settings.integration.${i.status}`) }}</div>
+            <div class="text-sm muted mt-0.5">{{ t(`settings.integration.${i.status}`, { version: i.version ?? '' }) }}</div>
           </div>
           <span class="badge badge-sm status-pill whitespace-nowrap" :class="integrationState(i.status) === 'on' ? 'pstatus-active' : integrationState(i.status) === 'partial' ? 'pstatus-on_hold' : 'pstatus-draft'">{{ t(`settings.integrationState.${integrationState(i.status)}`) }}</span>
         </li>

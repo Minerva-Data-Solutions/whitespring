@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { TemplateChoice } from '~/components/TemplatePicker.vue'
+import type { QuoteStatus } from '~/utils/documents'
 // A client's planned projects (clients-pipeline 05): put one forward, mark it sent (and, if the client is still early,
 // offer to move it to «Proposal sent»), won (creates the real project) or lost (with a reason). The amount fields exist
-// only for people with the finance permission: the API neither returns nor accepts them otherwise.
+// only for people with the finance permission: the API neither returns nor accepts them otherwise. With the accounting
+// flag (accounting-invoicing OR-8), each one lists its quotes (from the accounting routes) and offers «Crea un pressupost».
+// Each one shows its «Document de la proposta» (OR-10); generating an upload link needs the accounting flag.
 interface Planned { id: string, name: string, descriptionHtml: string | null, description: string | null, status: 'idea' | 'sent' | 'won' | 'lost', estimatedAmount?: string | null, currency: string, estimatedMinutes: number | null, expectedOn: string | null, sentOn: string | null, lostReason: string | null, lostNote: string | null, projectId: string | null, version: number }
 const props = defineProps<{ client: { id: string, stage: string, version: number, salesOwnerId: string | null } }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -10,6 +13,21 @@ const { t, locale } = useI18n()
 const toasts = useToasts()
 const me = useMe()
 const finance = computed(() => !!me.value?.canViewFinance)
+const accounting = computed(() => !!me.value?.canManageAccounting)
+interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, currency: string, total: string | null, complete: boolean, plannedProject: { id: string } | null }
+// Only asked for with the flag: without it the route answers 403.
+const { data: quotes } = await useFetch<{ items: QuoteItem[] }>('/api/v1/quotes', { query: { clientId: props.client.id, limit: 200 }, default: () => ({ items: [] }), immediate: accounting.value })
+const quotesOf = (p: Planned) => quotes.value.items.filter(q => q.plannedProject?.id === p.id)
+const creatingQuote = ref<string | null>(null)
+async function createQuote(p: Planned) {
+  creatingQuote.value = p.id
+  try {
+    const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.client.id, plannedProjectId: p.id, currency: p.currency } })
+    await navigateTo(docLink(`/accounting/quotes/${q.id}`, `/clients/${props.client.id}`))
+  }
+  catch (e) { toasts.error(e) }
+  finally { creatingQuote.value = null }
+}
 const REASONS = ['price', 'timing', 'competitor', 'no_response', 'other'] as const
 const { data: items, refresh, error } = await useFetch<Planned[]>(`/api/v1/clients/${props.client.id}/planned-projects`, { default: () => [] })
 const { data: areas } = await useFetch<{ id: string, name: string, kind: string, archivedAt: string | null }[]>('/api/v1/areas', { default: () => [] })
@@ -110,6 +128,14 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
             <NuxtLink v-if="p.projectId" :to="`/projects/${p.projectId}`" class="link">{{ t('planned.openProject') }}</NuxtLink>
           </p>
           <div v-if="p.descriptionHtml && editing !== p.id" class="prose prose-sm max-w-none" v-html="p.descriptionHtml" />
+          <ul v-if="accounting && quotesOf(p).length" class="text-sm flex flex-wrap gap-x-4 gap-y-1" :aria-label="t('planned.quotes', { name: p.name })">
+            <li v-for="q in quotesOf(p)" :key="q.id" class="inline-flex items-center gap-2">
+              <NuxtLink :to="docLink(`/accounting/quotes/${q.id}`, `/clients/${client.id}`)" class="link">{{ q.number ? `${q.number}${q.revision > 1 ? ` · v${q.revision}` : ''}` : t('accounting.quotes.draftTitle') }}</NuxtLink>
+              <QuoteStatusBadge :status="q.status" :expired="q.expired" small />
+              <span class="num">{{ q.complete ? formatMoney(q.total, q.currency, locale) : t('accounting.quotes.incomplete') }}</span>
+            </li>
+          </ul>
+          <PlannedDocument :planned-id="p.id" :name="p.name" :can-link="accounting" />
           <form v-if="editing === p.id" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveEdit(p)">
             <PlannedFields v-model="edit" :finance="finance" />
             <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing = null">{{ t('common.cancel') }}</button></div>
@@ -120,6 +146,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
               <button type="button" class="btn btn-xs" :aria-expanded="acting?.id === p.id && acting.kind === 'win'" @click="startAct(p, 'win')" :aria-label="`${t('planned.win')}: ${p.name}`"><AppIcon name="check" :size="14" />{{ t('planned.win') }}</button>
               <button type="button" class="btn btn-ghost btn-xs" :aria-expanded="acting?.id === p.id && acting.kind === 'lose'" @click="startAct(p, 'lose')" :aria-label="`${t('planned.lose')}: ${p.name}`">{{ t('planned.lose') }}</button>
               <button type="button" class="btn btn-ghost btn-xs" @click="startEdit(p)" :aria-label="`${t('common.edit')}: ${p.name}`">{{ t('common.edit') }}</button>
+              <button v-if="accounting" type="button" class="btn btn-ghost btn-xs" :disabled="creatingQuote === p.id" @click="createQuote(p)" :aria-label="`${t('planned.createQuote')}: ${p.name}`"><AppIcon name="invoice" :size="14" />{{ t('planned.createQuote') }}</button>
             </template>
             <button v-if="p.status !== 'won'" type="button" class="btn btn-ghost btn-xs" @click="archive(p)" :aria-label="`${t('planned.archive')}: ${p.name}`">{{ t('planned.archive') }}</button>
           </div>

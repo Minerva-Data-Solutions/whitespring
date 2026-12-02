@@ -6,7 +6,7 @@ interface Step {
   result: { status: 'done' } | { status: 'failed', httpStatus: number, code: string } | { status: 'skipped' } | null
 }
 interface Detail {
-  id: string, title: string, reason: string, status: string, required: ('publish' | 'finance' | 'automation')[], version: number
+  id: string, title: string, reason: string, status: string, required: ('publish' | 'finance' | 'automation' | 'accounting')[], version: number
   projectId: string | null, projectName: string | null, proposedByName: string, proposedByKind: 'person' | 'agent', viaClient: string | null
   decidedByName: string | null, decidedAt: string | null, decisionComment: string | null, failedStep: number | null
   expiresAt: string, createdAt: string, canApprove: boolean, operations: Step[]
