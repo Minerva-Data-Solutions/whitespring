@@ -172,6 +172,39 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## App instal·lable (mapa [installable-app](../product/plans/installable-app/map.md), v0.25.0, sense publicar)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Què pot fer una PWA a cada plataforma](../product/plans/installable-app/decisions/01-que-pot-fer-una-pwa-a-cada-plataforma.md) | INICIAL (recerca) | s'instal·la sense service worker; a iOS i Safari, a mà; cap widget; dreceres a tot arreu menys a iOS; insígnia a iOS, macOS i Windows; l'app instal·lada a iOS té sessió pròpia |
+| [Service worker i manifest amb Nuxt](../product/plans/installable-app/decisions/02-service-worker-i-manifest-amb-nuxt.md) | INICIAL (recerca) | worker escrit a mà, sense `@vite-pwa/nuxt`; no accelera res; manifest des d'una ruta Nitro; una sola app (`id` i `scope` `/`) |
+| [Web Push sense serveis externs](../product/plans/installable-app/decisions/03-web-push-sense-serveis-externs.md) | INICIAL (recerca) | VAPID sense comptes de tercers; `web-push` descartat (MPL-2.0); codi propi amb `node:crypto`; llista tancada d'amfitrions |
+| [Widgets i apps natives](../product/plans/installable-app/decisions/04-widgets-i-apps-natives.md) | INICIAL (recerca) | un widget vol codi natiu; res natiu en aquesta versió |
+| [Què funciona sense connexió](../product/plans/installable-app/decisions/05-que-funciona-sense-connexio.md) | CONFIRMAT (2026-12-01) | l'app només diu que no hi ha connexió (pàgina pròpia i franja); cap dada al dispositiu; el worker a tot arreu només si costa menys de 100 ms en un mòbil real |
+| [Notificacions push](../product/plans/installable-app/decisions/06-notificacions-push.md) | CONFIRMAT (2026-12-01) | push opcional per a l'equip, acceptat el pas xifrat per Apple, Google, Mozilla o Microsoft; mana sobre el llindar de rendiment; mateix titular que la campaneta; interruptor per tipus, amb nou d'activats d'entrada |
+| [Identitat de l'app instal·lada](../product/plans/installable-app/decisions/07-identitat-de-l-app-instal-lada.md) | CONFIRMAT (2026-12-01) | la icona la puja l'administració, o la marca neutra de Whitespring; la finestra pren el to de la superfície; nom curt opcional (INICIAL) |
+| [El portal de client també s'instal·la?](../product/plans/installable-app/decisions/08-el-portal-de-client-tambe-s-instal-la.md) | CONFIRMAT (2026-12-01) | una sola app per a tothom; el push per a clients, més endavant |
+| [Apps natives i widgets després de la PWA](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md) | CONFIRMAT (2026-12-01) | es decideix amb ús real, unes quatre setmanes després; l'equip fa servir iPhone i Mac |
+| Decisions de spec ([spec](../product/specs/installable-app.md#decisions-locked)) | INICIAL | `start_url` `/today`; dreceres Avui, Tasques, Planificació i Temps; insígnia = avisos sense llegir; avís de versió nova que mai recarrega sol; icona com a quatre PNG en base64 (1 MB en total), validats per la capçalera; dispositiu lligat a la sessió; `push` nul·lable per tipus |
+| `PWA_WORKER` per defecte `push` | INICIAL (acordat amb el propietari, 2026-12-01) | la mesura en un iPhone real encara no s'ha fet: fins llavors el worker només es registra als dispositius amb el push activat; `all` quan la mesura passi el llindar de 100 ms ([verification.md](verification.md)) |
+| El mode del worker viatja a `settings/public` | INICIAL | `pwaWorker` surt de `PWA_WORKER` al servidor i l'app ja demana aquesta ruta en carregar: cap petició més. Un valor desconegut és `push`; mai es registra en desenvolupament; `off`, o `push` sense subscripció, esborra el worker i la seva memòria cau |
+| Què compta com a «sense connexió» | INICIAL | l'esdeveniment `offline` compta de seguida; una petició que falla a la xarxa només si `/health` tampoc respon; es reintenta cada 5 s. Així una sola adreça bloquejada no fa ballar la franja |
+| Recàrrega en tornar la xarxa | INICIAL | amb un diàleg obert o un formulari amb canvis no es rellegeix res: la franja ofereix «Actualitza les dades» |
+| El worker respon totes les navegacions | INICIAL | també una baixada oberta com a pàgina sota `/api/`: saltar-ne algunes amb *navigation preload* enviaria la petició dos cops. Mai intercepta `fetch` ni desa cap resposta; la pàgina `/offline` es desa en instal·lar el worker (canviar el nom de marca demana pujar `CACHE` a `sw.js`) |
+| Entrada «Instal·la l'app» com a botó d'icona | INICIAL | a la fila del compte, no com a fila del menú: una fila sencera amagava «Tanca la sessió» sota la barra del mòbil |
+| Adreça d'icona antiga | INICIAL | redirigeix (302, sense memòria cau) a la icona vigent o a la de Whitespring, en lloc de 404: una app instal·lada abans del canvi no es queda sense icona |
+| Hash i mides de la icona | INICIAL | 16 caràcters hexadecimals del sha256 dels quatre fitxers; la imatge ha de ser quadrada i de 512 px o més; el navegador en fa les quatre mides; `GET /settings` diu `appIconUpdatedAt`, mai el hash; treure-la no és `confirm: 'destructive'` (ruta només de sessió, la UI ho pregunta) |
+| Registrar un dispositiu només amb sessió | INICIAL | `auth: 'session'` i `personOnly`: un token rep `403 token_not_allowed`; no és una eina MCP. Llistar, provar i treure, sí |
+| Un dispositiu per sessió i fins a 10 per persona | INICIAL | un `endpoint` nou de la mateixa sessió substitueix l'anterior; un que era d'una altra persona torna a començar; `409 too_many_push_devices` |
+| El push viu el que viu la sessió | INICIAL (conseqüència de lligar el dispositiu a la sessió; pendent de revisar amb el propietari) | la sessió de Better Auth dura 7 dies i es renova amb l'ús: un mòbil que no obre l'app en una setmana deixa de rebre push fins que la persona torna a entrar |
+| Notificació de prova fora de la cua | INICIAL | s'envia a l'instant amb `TTL` de 60 s i sense avís a la campaneta; respon `sent`, `gone` o `failed` amb un codi |
+| Codis d'estat del push | INICIAL | `push_not_configured` és 409; `push_endpoint_not_allowed` i `invalid_subscription_keys`, 400 |
+| Un avís ja llegit o caducat no s'envia | INICIAL | la fila es tanca com a `failed` amb `already_read` o `expired`; l'estat `gone` no es desa mai (el `404`/`410` esborra el dispositiu i la fila) |
+| `app_badge` dues vegades al missatge | INICIAL | dins de `notification` (exemple de WebKit) i al primer nivell (altres esborranys); un iPhone real dirà quin compta |
+| `VAPID_SUBJECT` per defecte `APP_URL` | INICIAL | unes claus a mitges o que no casen compten com a apagat i Integracions ho diu (`invalid_push_keys`) |
+| `WHITESPRING_SCHEDULER=off` també atura la cua de push | INICIAL | el servidor de les proves e2e no contacta mai cap servei de push |
+| Compressió de l'HTML i de l'API | INICIAL | no es fa a l'app; es pot activar al proxy ([deployment.md](deployment.md)) i és decisió de qui opera la instal·lació |
+
 ## Assistent en modal i revisió de Projectes i Avui (v0.24.0, fast path)
 
 | Decisió | Estat | Resum |

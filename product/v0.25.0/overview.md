@@ -7,6 +7,9 @@ cada instal·lació, diu quan no hi ha connexió i pot avisar amb notificacions 
 |---|---|---|---|
 | `installable-app` | [mapa](../plans/installable-app/map.md) | [brief](../features/installable-app.md) | [spec](../specs/installable-app.md) |
 
+**Estat:** construïda i sense publicar. Falten les proves en dispositius reals i la mesura del service worker
+([verification](../../docs/verification.md)); `PWA_WORKER` queda en `push` fins que es mesuri.
+
 ## Constraints
 
 - Cap dada privada al dispositiu: el service worker només desa la pàgina «Sense connexió».
