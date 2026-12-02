@@ -528,6 +528,40 @@ Per ordre de risc:
 - **Done means:** amb el període tancat, crear, confirmar, arxivar o canviar un camp fiscal d'una despesa anterior
   respon `409 period_closed`, i pagar-la i afegir-hi justificants funciona.
 - **Checklist:** `tests/expenses-period.test.ts`.
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Sense migració (la columna `expenses_closed_until` ja hi era). Servei `server/services/accounting/expenses-period.ts`:
+    `GET` i `PUT /legal-entities/{id}/expenses-period` (`closedUntil` o `null`, `reason` obligatori; el `PUT` és
+    `adminOnly` + `personOnly` + `requireAccountingAdmin`, el `GET` és de qualsevol amb la marca, agents inclosos). Les
+    societats no tenen `version`: com `PUT /legal-entities/{id}`, sense; dues persones alhora queden totes dues a
+    l'auditoria. Una data futura → `400 closed_until_future` (codi nou): no es pot haver liquidat el que no ha passat.
+    Resposta `ExpensesPeriod` amb `lastChange` (qui, quan, motiu) llegit de l'auditoria `expenses_period.update`
+    (`from`, `to`, `reason`).
+  - Bloqueig: tota escriptura de despeses llegeix la data amb la fila de la societat `FOR SHARE` i el `PUT` la pren
+    `FOR UPDATE`: un tancament espera que acabi l'escriptura en curs (prova). `409 period_closed` porta `closedUntil`.
+  - Camps fiscals = els que surten al llibre o canvien l'impost deduïble: proveïdor, categoria, justificant, número,
+    data del document i de l'operació, moneda, canvi i font i dia del canvi, retenció, projecte i «repercutible», i les
+    línies. Es comparen els **valors calculats** (columnes i línies desades) amb els que hi havia: reenviar el mateix
+    formulari (la UI envia sempre les línies) no és un canvi. Concepte, venciment i notes no són fiscals. La comprovació
+    va abans de prendre el número i del cost directe (mai `period_locked` en lloc de `period_closed`). Data antiga i
+    nova; la societat d'una despesa no es pot canviar (només en crear-la).
+  - Confirmar una despesa del període tancat → `409` sempre (encara que el cos en canviï la data). Arxivar i restaurar
+    només es bloquegen si és `recorded`: una «per confirmar» no és a cap llibre i es pot arxivar (p. ex. una renovació
+    que no arribarà) o restaurar.
+  - Planificador: una renovació amb data dins el període tancat **no es crea** (el període no rep res de nou, ni «per
+    confirmar»): avança la data, auditoria `recurring_expense.renew` amb `expenseId: null` i `skipped: 'period_closed'`,
+    i avís. Avís nou `expense_recurring_failed` (a `TEAM_NOTIFICATION_KINDS`, preferències i i18n; **no** a
+    `PUSH_DEFAULT_KINDS`, que continuen sent 12), un cop per renovació (`dedupeKey` per recurrent i data), també quan una
+    plantilla ja no es resol: aquesta es continua reintentant cada execució, però el primer cop de cada renovació deixa
+    `recurring_expense.renew_failed` (només el codi) i és l'únic que escriu a `console.error`.
+  - `Expense.periodClosedUntil` (fitxa): el dia de tancament si la despesa hi cau, si no `null`.
+  - UI: Configuració › «Període tancat» (`AccountingExpensesPeriod`, després de Retencions; índex de seccions): estat
+    en text, últim canvi (qui, quan, motiu) i, per a l'admin, data (com a molt avui) + motiu amb «Tanca fins a aquesta
+    data» i «Obre-ho tot». A la fitxa, avís amb el cadenat; el formulari deixa els camps fiscals desactivats i en desar
+    envia només concepte, venciment i notes; «Arxiva» / «Restaura» no surten en una registrada; una «per confirmar» del
+    període és de només lectura i l'avís diu d'arxivar-la o reobrir el període. Pagament i justificants, igual.
+  - De passada: `app/components/ProjectPicker.vue` estava tallat des de l'OR-5 (al commit li faltaven les últimes línies
+    de la plantilla; Vite donava 500 a la fitxa de despesa i al formulari). S'ha completat com `SupplierPicker` (missatges,
+    «n'hi ha més», ajuda, error i anunci).
 
 ### OR-8 — Exportacions i resum
 
@@ -537,6 +571,29 @@ Per ordre de risc:
 - **Done means:** baixo el llibre del trimestre amb una fila per línia d'impost i les retencions per perceptor, i el
   resum mostra el total anual d'atencions.
 - **Checklist:** `tests/expense-exports.test.ts` (columnes, fórmules neutralitzades, incompletes, arxivades).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Servei `server/services/accounting/expense-exports.ts`; rutes `GET /expenses/register`, `/expenses/withholdings`
+    (`produces: 'text/csv'`, JSON amb `format=json`, `Content-Disposition` amb `expense-register-<from>-<to>.csv` i
+    `expense-withholdings-<any>[-q<n>].csv`) i `/expenses/summary` (JSON; per tant, també eina MCP). Lectura amb la marca,
+    agents amb token de lectura inclosos. Les dues de fitxer no són eines MCP (com totes les `produces`); l'OpenAPI
+    documenta les dues respostes quan una ruta de fitxer té esquema.
+  - Període per **data del document** (com la llista i el període tancat), no per data d'entrada. Ordre del llibre: número
+    de registre (`collate "C"`; amb el patró per defecte és l'ordre d'entrada), després la línia.
+  - Llibre: una fila per línia d'impost amb les columnes de l'asset 15 §4 + categoria, % i import de la retenció, total,
+    moneda de la societat i l'original (base i quota del document), canvi, font i dia, `incomplete` i `archived`. Cada
+    línia es converteix com els totals desats (`computeExpenseTotals`). La retenció (import) i el total són de la despesa:
+    només a la primera línia (una suma de la columna quadra); el nom i el % de la retenció, a totes. Incompleta: imports
+    de la societat buits (mai 0). Capçaleres CSV en anglès `snake_case`, claus JSON en `camelCase`.
+  - Retencions: per proveïdor, tipus i percentatge (si el % d'un tipus ha canviat, surten dues files), base convertida
+    despesa per despesa, `count` i `incompleteCount` (les que no tenen canvi no sumen). `quarter` opcional (sense, l'any
+    sencer, útil per als resums anuals). Per data del document: **punt per al gestor** (la retenció es merita en pagar).
+  - Resum: per categoria (només registrades, actives i completes), totals, total anual de les `entertainment` (any de
+    `to`, si no l'actual) i recomptes d'incompletes i per confirmar del període.
+  - UI: a Despeses, menú «Exporta» (desplegable `<details>`, enllaços de baixada amb la sessió) amb el llibre de la
+    societat i les dates dels filtres (i les arxivades si el filtre les inclou) i les retencions del trimestre on cau la
+    data «fins a» (o «des de», o avui); amb diverses societats i cap al filtre, demana triar-ne una. Sota els totals,
+    «Per categoria» (`ExpenseCategorySummary`, plegat; es carrega en obrir-lo): taula amb el total, el d'atencions de
+    l'any amb la nota que el límit de l'1 % l'aplica el gestor, i les incompletes i per confirmar.
 
 ### OR-9 — Agents i assistent
 

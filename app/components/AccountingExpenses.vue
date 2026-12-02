@@ -6,6 +6,9 @@
 // and says how many incomplete expenses (another currency without a rate) are left out — never counted as 0.
 // «Sense justificant» (OR-4) is said in text on rows without a receipt, and «Només sense justificant» filters them.
 // «Per confirmar» (OR-6, made by a recurring expense) is said on the row and «Només per confirmar» filters them.
+// «Exporta» (OR-8) links to the purchase ledger (CSV) of the filtered company and dates, and to the withholdings of the
+// quarter those dates end in (or today's); with several companies and none filtered it asks to pick one. «Per
+// categoria» (ExpenseCategorySummary) shows the server's summary for the same company and dates.
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
 
 interface Named { id: string, name: string }
@@ -65,6 +68,19 @@ async function loadMore() {
 }
 const who = (i: Item) => i.supplier?.name ?? i.description ?? i.category.name
 const linkName = (i: Item) => [i.registerNumber, who(i), day(i.issueDate)].filter(Boolean).join(' · ')
+// ---- exports and the per-category summary: one company (the filtered one, or the only one) and the list's dates
+const tz = useTz()
+const exportEntity = computed(() => filters.value.legalEntityId || (entities.value.length === 1 ? entities.value[0]!.id : ''))
+const registerHref = computed(() => {
+  const f = filters.value
+  const q = new URLSearchParams({ legalEntityId: exportEntity.value, ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}), ...(f.includeArchived ? { includeArchived: 'true' } : {}) })
+  return `/api/v1/expenses/register?${q}`
+})
+const quarter = computed(() => {
+  const day = filters.value.to || filters.value.from || todayInTz(tz.value)
+  return { year: Number(day.slice(0, 4)), quarter: Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1 }
+})
+const withholdingsHref = computed(() => `/api/v1/expenses/withholdings?${new URLSearchParams({ legalEntityId: exportEntity.value, year: String(quarter.value.year), quarter: String(quarter.value.quarter) })}`)
 const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
 </script>
 
@@ -73,7 +89,20 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
     <div class="card-body doc-list gap-4">
       <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
-        <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <details class="relative group" @keydown.esc="($event.currentTarget as HTMLDetailsElement).open = false">
+            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.title') }}</summary>
+            <div class="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
+              <template v-if="exportEntity">
+                <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
+                <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>
+                <p class="text-meta muted">{{ filters.from || filters.to ? t('accounting.expenses.exports.helpDates') : t('accounting.expenses.exports.helpAll') }}</p>
+              </template>
+              <p v-else class="text-sm">{{ t('accounting.expenses.exports.pickEntity') }}</p>
+            </div>
+          </details>
+          <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
+        </div>
         <p class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
       </div>
 
@@ -163,6 +192,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
         </dl>
         <p v-if="page.summary.incompleteCount" class="text-sm"><AppIcon name="warn" :size="16" class="inline align-text-bottom" /> {{ t('accounting.expenses.summary.incomplete', { n: page.summary.incompleteCount }, page.summary.incompleteCount) }}</p>
       </section>
+      <ExpenseCategorySummary v-if="exportEntity" :legal-entity-id="exportEntity" :from="filters.from" :to="filters.to" />
     </div>
   </section>
 </template>

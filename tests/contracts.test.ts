@@ -97,6 +97,8 @@ import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } f
 import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
+import { getExpensesPeriod, setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
@@ -228,6 +230,14 @@ beforeAll(async () => {
   r('listRecurringExpenses', await listRecurringExpenses(admin, {}))
   const recMade = (await listExpenses(admin, { status: ['to_confirm'] })).items[0]!
   r('confirmExpense', await confirmExpense(admin, recMade.id, routes.confirmExpense.body.parse({ documentNumber: 'R-1', version: recMade.version })))
+  // Accounting expenses OR-7: the closed period (closed, read, opened again so the rest of the run is not affected).
+  r('setExpensesPeriod', await setExpensesPeriod(admin, ent.id, routes.setExpensesPeriod.body.parse({ closedUntil: '2026-05-31', reason: 'T1 presentat' })))
+  r('getExpensesPeriod', await getExpensesPeriod(admin, ent.id))
+  await setExpensesPeriod(admin, ent.id, { closedUntil: null, reason: 'Prova' })
+  // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
+  r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
+  r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))
+  r('expenseSummary', await expenseSummary(admin, { legalEntityId: ent.id }))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.
   const invBody = { legalEntityId: ent.id, clientId: client.id, issueDate: '2026-06-01', discount: { kind: 'percent', value: '5' }, lines: [
     { catalogItemId: item.id, quantity: '2', taxRateId: taxRate.id }, { description: 'Lliure', quantity: '1', unitPrice: '10', taxExemptionId: exemption.id },

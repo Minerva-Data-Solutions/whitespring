@@ -10,6 +10,9 @@
 // (OR-5) is named under the title (text only: the accountant may not see the project). An expense «per confirmar» (OR-6,
 // made by a recurring expense) says so on top, and the form's main button is «Confirma»: it sends the form (changed or
 // not) to POST /expenses/{id}/confirm, which records it with its register number. Only with the accounting flag.
+// Dated in its company's closed period (OR-7, `periodClosedUntil`), a notice says so: the form keeps the fiscal fields
+// read only (payment, receipts, description, due date and notes still change), «Arxiva»/«Restaura» are not offered for a
+// recorded one, and one still to confirm can only be archived (confirming it would be refused).
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -21,6 +24,8 @@ const { confirm } = useConfirm()
 const { day, when, money } = useFormat()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
+/** A recorded expense in a closed period cannot be archived or restored (OR-7); one still to confirm can. */
+const ledgerClosed = computed(() => !!expense.value?.periodClosedUntil && expense.value.status === 'recorded')
 const { data: expense, error, refresh } = await useFetch<Expense>(() => `/api/v1/expenses/${id.value}` as string)
 const title = computed(() => {
   const e = expense.value
@@ -138,8 +143,10 @@ async function unpay() {
           <span v-if="!expense.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
         </span>
         <template #actions>
-          <button v-if="expense.archivedAt" ref="headerAction" type="button" class="btn btn-sm" @click="restore">{{ t('accounting.expenses.restore') }}</button>
-          <button v-else ref="headerAction" type="button" class="btn btn-sm" @click="openArchive">{{ t('accounting.expenses.archive') }}</button>
+          <template v-if="!ledgerClosed">
+            <button v-if="expense.archivedAt" ref="headerAction" type="button" class="btn btn-sm" @click="restore">{{ t('accounting.expenses.restore') }}</button>
+            <button v-else ref="headerAction" type="button" class="btn btn-sm" @click="openArchive">{{ t('accounting.expenses.archive') }}</button>
+          </template>
         </template>
       </PageHeader>
 
@@ -147,7 +154,11 @@ async function unpay() {
         <AppIcon name="lock" :size="18" />
         <span>{{ t('accounting.expenses.archivedHelp', { when: when(expense.archivedAt), reason: expense.archiveReason ?? '' }) }}</span>
       </div>
-      <div v-if="expense.status === 'to_confirm' && !expense.archivedAt" role="status" class="alert">
+      <div v-if="expense.periodClosedUntil" role="status" class="alert">
+        <AppIcon name="lock" :size="18" />
+        <span>{{ t(expense.status === 'to_confirm' ? 'accounting.expenses.periodClosedToConfirm' : 'accounting.expenses.periodClosed', { date: day(expense.periodClosedUntil) }) }}</span>
+      </div>
+      <div v-if="expense.status === 'to_confirm' && !expense.archivedAt && !expense.periodClosedUntil" role="status" class="alert">
         <AppIcon name="help" :size="18" />
         <span>{{ t('accounting.expenses.toConfirmHelp') }} <button type="button" class="link" @click="goConfirm">{{ t('accounting.expenses.goConfirm') }}</button></span>
       </div>
@@ -184,7 +195,8 @@ async function unpay() {
       <ReceiptList :expense-id="expense.id" :readonly="!!expense.archivedAt" />
 
       <ExpenseForm
-        :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :readonly="!!expense.archivedAt" :on-save="save"
+        :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :on-save="save"
+        :readonly="!!expense.archivedAt || (expense.status === 'to_confirm' && !!expense.periodClosedUntil)" :fiscal-locked="!!expense.periodClosedUntil"
         :submit-label="expense.status === 'to_confirm' ? t('accounting.expenses.confirm') : undefined"
         @dirty="dirty = $event" @rebase="expense = $event"
       />

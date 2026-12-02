@@ -186,3 +186,15 @@ const describedBy = computed(() => [props.help ? `${uid}-help` : '', props.error
             <span class="flex-1 min-w-0 truncate">{{ o.name }}</span>
             <span v-if="o.client" class="text-meta muted truncate max-w-[45%] shrink-0">{{ o.client }}</span>
             <template v-if="o.id === model"><AppIcon name="check" :size="14" /><span class="sr-only">{{ t('accounting.projectPicker.chosen') }}</span></template>
+          </li>
+        </ul>
+        <div v-if="failed" class="px-2.5 py-2" @pointerdown.prevent><LoadError compact :text="t('accounting.projectPicker.failed')" @retry="refresh()" /></div>
+        <p v-else-if="message" class="px-2.5 py-2 text-sm muted">{{ message }}</p>
+        <p v-if="more && open && !failed" :id="`${uid}-more`" class="px-2.5 pt-1 pb-2 text-meta muted border-t border-[var(--line)] mt-1">{{ t('accounting.projectPicker.more') }}</p>
+      </div>
+    </div>
+    <p v-if="help" :id="`${uid}-help`" class="text-meta muted">{{ help }}</p>
+    <p class="sr-only" role="status">{{ announce }}</p>
+    <p v-if="error" :id="`${uid}-error`" class="text-meta text-error font-semibold">{{ error }}</p>
+  </div>
+</template>

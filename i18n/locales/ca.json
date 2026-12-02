@@ -1927,6 +1927,8 @@
     "duplicate_expense": "Aquesta despesa ja està registrada: mateix proveïdor i número de document.",
     "expense_archived": "Aquesta despesa està arxivada: restaura-la per canviar-la.",
     "not_to_confirm": "Aquesta despesa ja està registrada: només es confirmen les que ha creat una despesa recurrent.",
+    "period_closed": "Aquesta data és d'un període de despeses tancat: no s'hi pot registrar, confirmar, arxivar ni restaurar cap despesa, ni canviar-ne les dades fiscals. El pagament, les notes i els justificants sí. Per reobrir-lo, Configuració › Període tancat.",
+    "closed_until_future": "El període tancat no pot acabar més endavant d'avui.",
     "next_on_past": "La propera data no pot ser anterior a avui.",
     "not_archived": "Aquesta despesa no està arxivada.",
     "already_paid": "Aquesta despesa ja està marcada com a pagada. Si les dades no són bones, desfés el pagament i torna-la a marcar.",
@@ -2454,6 +2456,8 @@
       "toConfirm": "Per confirmar",
       "onlyToConfirm": "Només per confirmar",
       "toConfirmHelp": "Creada per una despesa recurrent amb l'import estimat: no té número ni compta als totals. Escriu-hi les dades reals del document i confirma-la.",
+      "periodClosed": "Període tancat fins al {date}: les dades fiscals d'aquesta despesa (data, proveïdor, justificant, número, categoria, imports, moneda, retenció i projecte) són de només lectura i no es pot arxivar. El pagament, els justificants, la descripció, el venciment i les notes sí que es poden canviar.",
+      "periodClosedToConfirm": "Període tancat fins al {date}: aquesta despesa per confirmar ja no es pot confirmar. Si no s'ha de registrar, arxiva-la; si sí, cal reobrir el període a Configuració › Període tancat.",
       "confirm": "Confirma",
       "goConfirm": "Ves a «Confirma»",
       "confirmed": "Despesa confirmada amb el número {number}.",
@@ -2561,6 +2565,22 @@
         "title": "Totals de la selecció",
         "count": "Despeses",
         "incomplete": "{n} despesa incompleta (sense canvi) no hi compta. | {n} despeses incompletes (sense canvi) no hi compten."
+      },
+      "exports": {
+        "title": "Exporta",
+        "register": "Llibre de factures rebudes (CSV)",
+        "withholdings": "Retencions del {quarter}T {year} (CSV)",
+        "helpDates": "Amb la societat i les dates dels filtres. Només despeses registrades; les arxivades, si les inclous al filtre.",
+        "helpAll": "Sense dates al filtre, el llibre porta totes les despeses registrades de la societat. Les retencions, del trimestre d'avui.",
+        "pickEntity": "Tria una societat als filtres per exportar-ne el llibre i les retencions."
+      },
+      "byCategory": {
+        "title": "Per categoria",
+        "none": "Cap despesa registrada i completa en aquest període.",
+        "entertainmentKind": "atencions",
+        "entertainment": "Atencions a clients del {year}: {cost} ({n} despesa). | Atencions a clients del {year}: {cost} ({n} despeses).",
+        "entertainmentHelp": "El límit de l'1 % l'aplica el gestor.",
+        "toConfirm": "{n} per confirmar no hi compta. | {n} per confirmar no hi compten."
       }
     },
     "recurring": {
@@ -2635,6 +2655,22 @@
       "none": "Encara no hi ha cap retenció.",
       "kind": "Tipus",
       "kinds": { "professional": "Professionals", "rent": "Lloguer", "non_resident": "No residents", "other": "Altres" }
+    },
+    "period": {
+      "title": "Període tancat",
+      "help": "Les despeses fins a aquest dia ja les ha liquidat el gestor: no s'hi pot registrar, confirmar, arxivar ni restaurar cap despesa, ni canviar-ne les dades fiscals (data, proveïdor, justificant, número, categoria, línies, retenció, moneda, canvi i projecte). El pagament, les notes i els justificants es poden continuar canviant.",
+      "open": "Obert: cap despesa està tancada.",
+      "closedUntil": "Tancat fins al {date} (inclòs).",
+      "lastChange": "Últim canvi: {who}, {when}. Motiu: {reason}",
+      "someone": "algú",
+      "change": "Canvia el període tancat",
+      "until": "Tancat fins al",
+      "untilHelp": "Normalment, l'últim dia del trimestre presentat. Avui com a molt.",
+      "reason": "Motiu",
+      "reasonPlaceholder": "Per exemple: tercer trimestre presentat",
+      "close": "Tanca fins a aquesta data",
+      "reopen": "Obre-ho tot",
+      "reopenHelp": "Escriu el motiu per obrir-lo."
     },
     "clientPicker": {
       "placeholder": "Escriu per cercar un client",
@@ -3402,6 +3438,7 @@
     "expense_payable_overdue": "Despesa vençuda per pagar: {title}",
     "expense_recurring_due": "Despesa recurrent a punt de renovar-se: {title}",
     "expense_to_confirm": "Despesa recurrent per confirmar: {title}",
+    "expense_recurring_failed": "No s'ha pogut crear la despesa recurrent: {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "prefsPush": "Avisos per correu i al dispositiu",
@@ -3432,6 +3469,7 @@
       "expense_payable_overdue": "Despeses vençudes per pagar (un cop per despesa, si tens la marca de comptabilitat)",
       "expense_recurring_due": "Despeses recurrents que es renoven aviat (els dies d'avís de cada una, si tens la marca de comptabilitat)",
       "expense_to_confirm": "Despeses recurrents creades i per confirmar amb l'import real (si tens la marca de comptabilitat)",
+      "expense_recurring_failed": "Una despesa recurrent no s'ha pogut crear (plantilla que ja no val o període tancat), un cop per renovació, si tens la marca de comptabilitat",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",

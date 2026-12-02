@@ -11,6 +11,9 @@
 // A project (OR-5) makes the expense that project's direct cost, kept in step in every write (`expense-direct-costs.ts`).
 // A recurring expense (OR-6, `recurring.ts`) makes `to_confirm` expenses: no number, no direct cost, outside the totals,
 // until a person confirms them (POST /expenses/{id}/confirm) with the real amounts.
+// A closed period (OR-7, `expenses-period.ts`) locks what the tax adviser has filed: creating, confirming, archiving or
+// restoring an expense dated in it, or changing its fiscal fields, is 409 period_closed; payment, notes, review and
+// receipts are not fiscal. Every write reads the company row `FOR SHARE`, so it serialises with a change of the period.
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -29,6 +32,7 @@ import { afterCursor, Currency, pageOf, Percent, pickEntity, today } from './doc
 import { checkExpenseProject, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
+import { assertPeriodOpen, closedUntilOf } from './expenses-period'
 import { seriesOf, takeNumber } from './series'
 import { scaled, unscaled } from './totals'
 
@@ -261,15 +265,36 @@ function storedTotals(r: Resolved) {
   }
 }
 
+/** The stored rows of the computed lines. */
+const lineRows = (expenseId: string, r: Resolved) => r.lines.map((l, i) => {
+  const o = r.totals.lines[i]!
+  return {
+    expenseId, position: i, base: fromCents(l.base), taxRateId: l.taxRateId, percent: o.percent === null ? null : dec3(o.percent),
+    tax: fromCents(o.tax), regime: l.regime, deductiblePercent: l.deductiblePercent, deductible: fromCents(o.deductible),
+  }
+})
+
 async function writeLines(tx: DbOrTx, expenseId: string, r: Resolved) {
   await tx.delete(expenseTaxLines).where(eq(expenseTaxLines.expenseId, expenseId))
-  await tx.insert(expenseTaxLines).values(r.lines.map((l, i) => {
-    const o = r.totals.lines[i]!
-    return {
-      expenseId, position: i, base: fromCents(l.base), taxRateId: l.taxRateId, percent: o.percent === null ? null : dec3(o.percent),
-      tax: fromCents(o.tax), regime: l.regime, deductiblePercent: l.deductiblePercent, deductible: fromCents(o.deductible),
-    }
-  }))
+  await tx.insert(expenseTaxLines).values(lineRows(expenseId, r))
+}
+
+/**
+ * The fiscal fields of an expense (OR-7): what the purchase ledger and the deductible tax are made of. A closed period
+ * locks them; the payment, the due date, the description, the notes and the review are not among them.
+ */
+const FISCAL_FIELDS = [
+  'supplierId', 'categoryId', 'documentKind', 'documentNumber', 'issueDate', 'operationDate', 'currency', 'exchangeRate', 'rateSource', 'rateDate',
+  'projectId', 'rebillable', 'withholdingTypeId', 'withholdingPercent', 'withholdingBase', 'documentTotal', 'baseTotal', 'taxTotal', 'selfAssessedTax',
+  'deductibleTax', 'nonDeductibleTax', 'withholdingAmount', 'total', 'payable', 'cost',
+] as const satisfies readonly (keyof Expense)[]
+const LINE_FIELDS = ['base', 'taxRateId', 'percent', 'tax', 'regime', 'deductiblePercent', 'deductible'] as const
+
+/** Whether `next` (computed from a patch) changes a fiscal field or a tax line of `cur`: sending the same values does not. */
+function fiscalChange(cur: Expense, next: Pick<Expense, typeof FISCAL_FIELDS[number]>, stored: StoredLine[], r: Resolved) {
+  if (FISCAL_FIELDS.some(k => next[k] !== cur[k])) return true
+  const rows = lineRows(cur.id, r)
+  return rows.length !== stored.length || rows.some((l, i) => LINE_FIELDS.some(k => l[k] !== stored[i]![k]))
 }
 
 /** The computed part of a response: lines in the document currency, withholding and totals. */
@@ -329,6 +354,7 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
     categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projectNameFor(actor),
+    closedUntil: legalEntities.expensesClosedUntil,
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId))
     .leftJoin(projects, eq(projects.id, expenses.projectId)).where(eq(expenses.id, e.id))
@@ -354,6 +380,7 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
     project: e.projectId ? { id: e.projectId, name: p!.projectName } : null, rebillable: e.rebillable, directCostId: e.directCostId,
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
+    periodClosedUntil: p!.closedUntil && e.issueDate <= p!.closedUntil ? p!.closedUntil : null,
     createdBy: e.createdBy, version: e.version, createdAt: e.createdAt, updatedAt: e.updatedAt,
   }
 }
@@ -429,6 +456,7 @@ export async function createExpense(actor: Actor, input: z.output<typeof Expense
  */
 export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus, recurringExpenseId?: string } = {}) {
   const entity = await pickEntity(tx, input.legalEntityId)
+  assertPeriodOpen(await closedUntilOf(tx, entity.id), input.issueDate)
   const status = opts.status ?? 'recorded'
   const currency = input.currency ?? entity.currency
   const r = await resolve(tx, entity, {
@@ -506,7 +534,8 @@ export async function confirmExpense(actor: Actor, expenseId: string, patch: z.o
 async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeof ExpensePatch>, confirm: boolean) {
   const { version, lines: lineInput, ...set } = patch
   const expenseId = cur.id
-  const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId))
+  // The company row `FOR SHARE`: its closed period cannot move until this write ends (OR-7).
+  const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId)).for('share')
   const stored = await linesOf(tx, expenseId)
   const pick = <K extends keyof typeof set & keyof Expense>(k: K) => (set[k] === undefined ? cur[k] : set[k]) as Expense[K]
   const withholdingTypeId = set.withholdingTypeId === undefined ? cur.withholdingTypeId : set.withholdingTypeId
@@ -520,16 +549,20 @@ async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeo
   const documentNumber = pick('documentNumber')
   const projectId = pick('projectId')
   if (projectId && projectId !== cur.projectId) await checkExpenseProject(tx, actor, projectId, entity!.currency)
+  const fields = {
+    supplierId: r.supplierId, categoryId: r.category.id, description: pick('description'), documentKind: pick('documentKind'), documentNumber,
+    issueDate: pick('issueDate'), operationDate: pick('operationDate'), dueDate: pick('dueDate'), notes: pick('notes'), currency: pick('currency'),
+    ...rateOf(r.exchangeRate, set, cur), ...storedTotals(r), projectId, rebillable: !!projectId && pick('rebillable'),
+  }
+  // A closed period (OR-7): confirming, or changing a fiscal field, of an expense dated in it (before or after) is
+  // refused before the number is taken and before its direct cost moves (so it is never period_locked instead).
+  if (confirm || fiscalChange(cur, fields, stored, r)) assertPeriodOpen(entity!.expensesClosedUntil, cur.issueDate, fields.issueDate)
   // Confirming records it: the next number of the company's series, as when registering one. What an agent confirms
   // (it read the real amounts) waits for a person's review, as what it registers.
   const recorded = confirm
     ? { status: 'recorded' as const, registerNumber: await takeNumber(tx, await seriesOf(tx, entity!.id, 'expense', true), await today(tx)), ...(needsReviewFor(actor) ? { needsReview: true } : {}) }
     : {}
-  const next = {
-    supplierId: r.supplierId, categoryId: r.category.id, description: pick('description'), documentKind: pick('documentKind'), documentNumber,
-    issueDate: pick('issueDate'), operationDate: pick('operationDate'), dueDate: pick('dueDate'), notes: pick('notes'), currency: pick('currency'),
-    ...rateOf(r.exchangeRate, set, cur), ...storedTotals(r), projectId, rebillable: !!projectId && pick('rebillable'), ...recorded,
-  }
+  const next = { ...fields, ...recorded }
   const updated = await guarded(tx, { legalEntityId: cur.legalEntityId, supplierId: r.supplierId, documentNumber, id: expenseId }, async (sp) => {
     const [row] = await sp.update(expenses).set({ ...next, version: version + 1, updatedAt: new Date() }).where(eq(expenses.id, expenseId)).returning()
     return row!
@@ -557,6 +590,15 @@ export async function resolveExpenseTemplate(db: DbOrTx, legalEntityId: string |
   return { entity, categoryId: r.category.id, withholdingTypeId: r.withholding?.typeId ?? null, documentTotal: fromCents(r.totals.documentTotal) }
 }
 
+/**
+ * Archiving or restoring a recorded expense dated in a closed period changes the filed ledger: 409 period_closed. One
+ * still «to confirm» never counted anywhere, so it can be archived (e.g. a renewal that will not come) or restored.
+ */
+async function assertLedgerOpen(tx: Tx, cur: Expense) {
+  const closedUntil = await closedUntilOf(tx, cur.legalEntityId)
+  if (cur.status === 'recorded') assertPeriodOpen(closedUntil, cur.issueDate)
+}
+
 /** Archive (with a reason): it leaves the totals and lists; its register number is never given again. */
 export async function archiveExpense(actor: Actor, expenseId: string, input: z.output<typeof ArchiveExpenseInput>) {
   requireAccounting(actor)
@@ -564,6 +606,7 @@ export async function archiveExpense(actor: Actor, expenseId: string, input: z.o
     const cur = await load(tx, expenseId, true)
     if (cur.archivedAt) fail(409, 'expense_archived')
     if (cur.version !== input.version) fail(409, 'stale')
+    await assertLedgerOpen(tx, cur)
     const [archived] = await tx.update(expenses).set({ archivedAt: new Date(), archivedBy: actor.userId, archiveReason: input.reason, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(expenses.id, expenseId)).returning()
     // Its direct cost leaves the project with it (409 period_locked if that month is closed).
@@ -580,6 +623,7 @@ export async function restoreExpense(actor: Actor, expenseId: string, input: { v
     const cur = await load(tx, expenseId, true)
     if (!cur.archivedAt) fail(409, 'not_archived')
     if (cur.version !== input.version) fail(409, 'stale')
+    await assertLedgerOpen(tx, cur)
     const restored = await guarded(tx, { legalEntityId: cur.legalEntityId, supplierId: cur.supplierId, documentNumber: cur.documentNumber, id: expenseId }, async (sp) => {
       const [row] = await sp.update(expenses).set({ archivedAt: null, archivedBy: null, archiveReason: null, version: cur.version + 1, updatedAt: new Date() })
         .where(eq(expenses.id, expenseId)).returning()

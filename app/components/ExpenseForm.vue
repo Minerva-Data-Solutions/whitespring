@@ -14,6 +14,10 @@
 // «Altres dades» also holds the project (OR-5, ProjectPicker over GET /accounting/projects) and «Repercutible al client»,
 // enabled only with a project: the server keeps the project's direct cost in step. A refusal about it (closed month,
 // another currency, not a company project) is said under the field, and «Altres dades» opens to show it.
+//
+// `fiscalLocked` (OR-7, the expense is dated in its company's closed period): the fiscal fields (supplier, dates,
+// category, document kind and number, total and lines, currency and rate, withholding, project) are shown read only and
+// saving sends only the description, the due date and the notes; the page says why.
 import { EXPENSE_DOCUMENT_KINDS, RATE_SOURCES, blankTaxLine, editLineOf, taxLineBody, type EditTaxLine, type Expense, type ExpenseCalculation } from '~/utils/expenses'
 
 interface Entity { id: string, name: string, currency: string, active: boolean }
@@ -31,6 +35,8 @@ const props = defineProps<{
   readonly?: boolean
   /** The main button's text instead of «Desa» / «Registra», and it also sends an unchanged form (confirming, OR-6). */
   submitLabel?: string
+  /** Dated in a closed period (OR-7): only the description, the due date and the notes can change. */
+  fiscalLocked?: boolean
 }>()
 const emit = defineEmits<{ dirty: [dirty: boolean], rebase: [current: Expense] }>()
 const { t, locale } = useI18n()
@@ -207,7 +213,7 @@ async function submit() {
   const b = body()
   sent = JSON.stringify(b)
   const before = props.expense
-  await props.onSave(b)
+  await props.onSave(props.fiscalLocked ? { description: b.description, dueDate: b.dueDate, notes: b.notes } : b)
   if (props.expense === before) sent = null
 }
 const lineError = computed(() => {
@@ -335,41 +341,45 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
                 <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.name }}</option>
               </select>
             </label>
-            <SupplierPicker v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :current="expense?.supplier ?? null" :placeholder="t('accounting.expenses.supplierPlaceholder')" field-class="w-full" />
+            <fieldset :disabled="fiscalLocked" class="min-w-0">
+              <SupplierPicker v-model="form.supplierId" :label="t('accounting.expenses.supplier')" :current="expense?.supplier ?? null" :placeholder="t('accounting.expenses.supplierPlaceholder')" field-class="w-full" />
+            </fieldset>
             <label class="form-control"><span class="label">{{ t('accounting.expenses.issueDate') }}</span>
-              <input v-model="form.issueDate" type="date" required class="input input-sm w-full">
+              <input v-model="form.issueDate" type="date" required :disabled="fiscalLocked" class="input input-sm w-full">
             </label>
             <label class="form-control"><span class="label">{{ t('accounting.expenses.category') }}</span>
-              <select v-model="form.categoryId" class="select select-sm w-full" aria-describedby="expense-category-help">
+              <select v-model="form.categoryId" :disabled="fiscalLocked" class="select select-sm w-full" aria-describedby="expense-category-help">
                 <option value="">{{ t('accounting.expenses.pickCategory') }}</option>
                 <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
               </select>
               <span id="expense-category-help" class="text-meta muted">{{ t('accounting.expenses.categoryHelp') }}</span>
             </label>
             <label class="form-control"><span class="label">{{ t('accounting.expenses.documentKind') }}</span>
-              <select v-model="form.documentKind" class="select select-sm w-full" aria-describedby="expense-kind-help">
+              <select v-model="form.documentKind" :disabled="fiscalLocked" class="select select-sm w-full" aria-describedby="expense-kind-help">
                 <option v-for="k in EXPENSE_DOCUMENT_KINDS" :key="k" :value="k">{{ t(`accounting.expenses.kinds.${k}`) }}</option>
               </select>
               <span id="expense-kind-help" class="text-meta muted">{{ t('accounting.expenses.documentKindHelp') }}</span>
             </label>
             <label v-if="!form.breakdown" class="form-control"><span class="label">{{ currency ? t('accounting.expenses.totalIn', { currency }) : t('accounting.expenses.total') }}</span>
-              <input v-model="form.total" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-full num" aria-describedby="expense-total-help">
+              <input v-model="form.total" required inputmode="decimal" :pattern="AMOUNT_PATTERN" :disabled="fiscalLocked" class="input input-sm w-full num" aria-describedby="expense-total-help">
               <span id="expense-total-help" class="text-meta muted">{{ t('accounting.expenses.totalHelp') }}</span>
             </label>
             <label class="form-control" :class="{ 'sm:col-span-2': form.breakdown }"><span class="label">{{ t('accounting.expenses.description') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
               <input v-model="form.description" maxlength="500" class="input input-sm w-full">
             </label>
             <label class="sm:col-span-2 flex items-center gap-2 text-sm cursor-pointer">
-              <input v-model="form.breakdown" type="checkbox" class="checkbox checkbox-sm">{{ t('accounting.expenses.breakdown') }}
+              <input v-model="form.breakdown" type="checkbox" :disabled="fiscalLocked" class="checkbox checkbox-sm">{{ t('accounting.expenses.breakdown') }}
             </label>
           </div>
         </div>
       </section>
 
-      <TaxLinesEditor
-        v-if="form.breakdown" v-model="lines" :currency="currency" :rates="rates" :amounts="calcState === 'idle' ? preview?.lines ?? null : null"
-        :category-percent="categoryPercentOf(form.categoryId)" :line-error="lineError"
-      />
+      <fieldset v-if="form.breakdown" :disabled="fiscalLocked" class="min-w-0">
+        <TaxLinesEditor
+          v-model="lines" :currency="currency" :rates="rates" :amounts="calcState === 'idle' ? preview?.lines ?? null : null"
+          :category-percent="categoryPercentOf(form.categoryId)" :line-error="lineError"
+        />
+      </fieldset>
 
       <details class="card bg-base-100 group" :open="otherOpen" @toggle="otherOpen = ($event.target as HTMLDetailsElement).open">
         <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer rounded-box px-[1.125rem] sm:px-6 py-4 flex items-center gap-3">
@@ -380,6 +390,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
           </span>
         </summary>
         <div class="grid sm:grid-cols-2 gap-3 px-[1.125rem] sm:px-6 pb-5 pt-1">
+          <fieldset :disabled="fiscalLocked" class="contents">
           <label class="form-control"><span class="label">{{ t('accounting.expenses.documentNumber') }}</span>
             <input v-model="form.documentNumber" maxlength="100" class="input input-sm w-full">
           </label>
@@ -425,6 +436,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
             </label>
             <span id="expense-rebillable-help" class="text-meta muted">{{ t('accounting.expenses.rebillableHelp') }}</span>
           </div>
+          </fieldset>
           <label class="form-control"><span class="label">{{ t('accounting.expenses.dueDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
             <input v-model="form.dueDate" type="date" class="input input-sm w-full">
           </label>

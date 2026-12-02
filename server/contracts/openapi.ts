@@ -26,8 +26,9 @@ function operation(name: string, c: Contract): ZodOpenApiOperationObject {
     ...(c.params ? ['not_found'] : []),
     ...(c.errors ?? []),
   ]
+  // A file route with a response schema also answers JSON with `format=json` (the expense exports, OR-8).
   const success = c.produces
-    ? { description: 'File download', content: { [c.produces]: { schema: z.string() } } }
+    ? { description: c.response ? 'File download, or JSON with `format=json`' : 'File download', content: { [c.produces]: { schema: z.string() }, ...(c.response ? { 'application/json': { schema: c.response } } : {}) } }
     : { description: 'OK', ...(c.response ? { content: { 'application/json': { schema: c.response } } } : {}) }
   const notes = [
     c.auth === 'session' ? 'Browser session only: API tokens are refused (403 `token_not_allowed`).' : '',

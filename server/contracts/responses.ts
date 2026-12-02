@@ -254,6 +254,7 @@ export const Expense = z.object({
   directCostId: n(id).meta({ description: 'The project\'s direct cost this expense keeps in step (recorded, active and complete, with a project); null otherwise' }),
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
+  periodClosedUntil: n(date).meta({ description: 'Set when the expense is dated in its company\'s closed period (the last closed day): its fiscal fields, archiving and restoring answer 409 period_closed; payment, notes, review and receipts still change. null otherwise' }),
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Expense' })
 export const ExpenseSaved = Expense.extend({
@@ -292,6 +293,52 @@ export const RecurringExpense = z.object({
   noticeDays: z.number().int().meta({ description: 'Days before `nextOn` the accounting people are told (0 = only when it is made)' }),
   ...expenseProject, active: z.boolean(), createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'RecurringExpense' })
+/** Accounting expenses OR-7: the closed period of a company's expenses. */
+export const ExpensesPeriod = z.object({
+  legalEntityId: id,
+  closedUntil: n(date).meta({ description: 'Expenses dated on or before this day are closed (fiscal fields locked); null = open' }),
+  lastChange: n(z.object({
+    at: dt, by: n(Named.extend({ id: uid })).meta({ description: 'Who moved it' }), reason: z.string(),
+  })).meta({ description: 'The last time it was moved (from the audit trail); null if never' }),
+}).meta({ id: 'ExpensesPeriod' })
+/** Accounting expenses OR-8: the purchase ledger (one row per tax line), withholdings by payee and the summary. */
+const kindOf = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
+export const ExpenseRegisterRow = z.object({
+  registerNumber: z.string().meta({ description: 'Register number of the expense (order of entry)' }), issueDate: date, operationDate: n(date),
+  supplierName: n(z.string()), supplierTaxId: n(z.string()), supplierCountry: n(z.string()), documentNumber: n(z.string()), documentKind: kindOf,
+  category: z.string(), line: z.number().int().meta({ description: 'Tax line of the expense, from 1' }),
+  regime: z.enum(['normal', 'reverse_charge', 'exempt', 'not_subject']).meta({ description: 'reverse_charge: the tax is self-assessed (not paid to the supplier)' }),
+  percent: n(percent).meta({ description: 'Tax rate of the line; null when a normal line has none' }),
+  base: n(money).meta({ description: 'Company currency; null while incomplete' }), tax: n(money), deductibleTax: n(money), nonDeductibleTax: n(money),
+  withholdingType: n(z.string()), withholdingPercent: n(percent),
+  withholdingAmount: n(money).meta({ description: 'The expense\'s withholding, on its first line only (so a column adds up); company currency' }),
+  total: n(money).meta({ description: 'The expense\'s total (base + tax paid), on its first line only; company currency' }),
+  currency: z.string().meta({ description: 'The company\'s currency' }), documentCurrency: z.string(),
+  documentBase: money.meta({ description: 'Document currency' }), documentTax: money.meta({ description: 'Document currency' }),
+  exchangeRate: n(rate8), rateSource: n(z.enum(['ecb', 'central_bank', 'customs', 'bank', 'manual'])), rateDate: n(date),
+  incomplete: z.boolean().meta({ description: 'Another currency without a rate: no company-currency amounts' }), archived: z.boolean(),
+}).meta({ id: 'ExpenseRegisterRow' })
+export const ExpenseWithholdingRow = z.object({
+  supplierId: n(id), supplierName: n(z.string()), supplierTaxId: n(z.string()), supplierCountry: n(z.string()),
+  withholdingTypeId: id, withholdingType: z.string(), kind: z.enum(['professional', 'rent', 'non_resident', 'other']), percent,
+  base: money.meta({ description: 'Sum of the withholding bases, company currency' }), amount: money.meta({ description: 'Sum withheld, company currency' }),
+  currency: z.string(), count: z.number().int().meta({ description: 'Expenses added up' }),
+  incompleteCount: z.number().int().meta({ description: 'Expenses of this payee and type left out for lack of an exchange rate' }), from: date, to: date,
+}).meta({ id: 'ExpenseWithholdingRow' })
+const categoryTotals = {
+  count: z.number().int(), baseTotal: money, deductibleTax: money, nonDeductibleTax: money,
+  cost: money.meta({ description: 'Base + non-deductible tax' }),
+}
+export const ExpenseSummary = z.object({
+  legalEntityId: id, currency: z.string().meta({ description: 'The company\'s currency' }), from: n(date), to: n(date),
+  categories: z.array(z.object({ category: z.object({ id, name: z.string(), kind: z.enum(['general', 'entertainment']) }), ...categoryTotals }))
+    .meta({ description: 'Recorded, active and complete expenses of the period, per category' }),
+  totals: z.object(categoryTotals),
+  entertainment: z.object({ year: z.number().int(), ...categoryTotals })
+    .meta({ description: 'The whole year (of `to`, default this year) of the entertainment categories: the base of the 1 % limit, which the tax adviser applies' }),
+  incompleteCount: z.number().int().meta({ description: 'Recorded expenses of the period left out for lack of an exchange rate' }),
+  toConfirmCount: z.number().int().meta({ description: 'Expenses of the period still to confirm (not counted)' }),
+}).meta({ id: 'ExpenseSummary' })
 /** Accounting OR-8: quotes, their revisions and billing plan. */
 const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
 const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })

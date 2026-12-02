@@ -6,11 +6,14 @@
 // expense per renewal even with two scheduler runs at once (the row is taken `FOR UPDATE SKIP LOCKED` and
 // `(recurring_expense_id, issue_date)` is unique). Anyone with the accounting flag, agents included, manages them
 // directly (registering moves no money). Archived with `active = false`, never deleted.
+// A renewal dated in a closed period (OR-7) is not made: the date moves on, the trail says so and the accounting people
+// hear it (`expense_recurring_failed`), as when a template no longer resolves (that one is retried every run, but told
+// and logged once per renewal).
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
 import {
-  EXPENSE_DOCUMENT_KINDS, expenseCategories, expenses, legalEntities, projects, RECURRING_PERIOD_UNITS, recurringExpenses, suppliers, TAX_REGIMES,
+  auditEvents, EXPENSE_DOCUMENT_KINDS, expenseCategories, expenses, legalEntities, projects, RECURRING_PERIOD_UNITS, recurringExpenses, suppliers, TAX_REGIMES,
   type RecurringLineTemplate, type RecurringPeriodUnit,
 } from '../../database/schema'
 import type { Actor } from '../access/actor'
@@ -24,6 +27,7 @@ import { requireAccounting } from './access'
 import { Currency, Percent, today } from './documents'
 import { checkExpenseProject, projectNameFor } from './expense-direct-costs'
 import { ExpenseInput, insertExpense, resolveExpenseTemplate } from './expenses'
+import { closedUntilOf } from './expenses-period'
 import { accountingPeople, morningOf } from './overdue-notices'
 import { scaled, unscaled } from './totals'
 
@@ -227,8 +231,27 @@ const MAX_CATCH_UP = 24
  */
 const creatorOf = (userId: string): Actor => ({ userId, role: 'member', kind: 'person', canViewFinance: false, canPublish: false, canEditOthersTime: false, canManageAccounting: true })
 
-/** One renewal of a due recurring expense, in its own transaction; null when there is none (not due, or taken). */
-async function renewOnce(recurringId: string, day: string) {
+/** Its notices' title: the supplier, else the concept, else the category; never amounts. */
+async function titleOf(db: DbOrTx, r: Pick<Row, 'supplierId' | 'description' | 'categoryId'>) {
+  const [s] = r.supplierId ? await db.select({ name: suppliers.name }).from(suppliers).where(eq(suppliers.id, r.supplierId)) : []
+  if (s?.name ?? r.description) return (s?.name ?? r.description)!
+  const [c] = await db.select({ name: expenseCategories.name }).from(expenseCategories).where(eq(expenseCategories.id, r.categoryId))
+  return c!.name
+}
+
+/** Tell the accounting people that the renewal of `nextOn` was not made, once per renewal. */
+async function notifyFailed(db: DbOrTx, r: Row, nextOn: string) {
+  const title = await titleOf(db, r)
+  for (const p of await accountingPeople(db)) {
+    await notify(db, { userId: p.id, kind: 'expense_recurring_failed', title, resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring', dedupeKey: `expense-recurring-failed:${r.id}:${nextOn}` })
+  }
+}
+
+/**
+ * One renewal of a due recurring expense, in its own transaction; null when there is none (not due, or taken).
+ * `expenseId` is null when the renewal fell in a closed period and was skipped.
+ */
+async function renewOnce(recurringId: string, day: string): Promise<{ expenseId: string | null } | null> {
   return getDb().transaction(async (tx) => {
     const [r] = await tx.select().from(recurringExpenses)
       .where(and(eq(recurringExpenses.id, recurringId), eq(recurringExpenses.active, true), sql`${recurringExpenses.nextOn} <= ${day}::date`))
@@ -238,6 +261,14 @@ async function renewOnce(recurringId: string, day: string) {
     // Already made (e.g. `next_on` was set back by hand): only move on.
     const [made] = await tx.select({ id: expenses.id }).from(expenses).where(and(eq(expenses.recurringExpenseId, r.id), eq(expenses.issueDate, r.nextOn)))
     let expenseId = made?.id ?? null
+    // In a closed period (OR-7) the expense is not made (confirming it would be refused anyway): move on and tell.
+    const closedUntil = made ? null : await closedUntilOf(tx, r.legalEntityId)
+    if (closedUntil && r.nextOn <= closedUntil) {
+      await tx.update(recurringExpenses).set({ nextOn, version: r.version + 1, updatedAt: new Date() }).where(eq(recurringExpenses.id, r.id))
+      await audit(tx, null, 'recurring_expense.renew', 'recurring_expense', r.id, { issueDate: r.nextOn, nextOn, expenseId: null, skipped: 'period_closed' })
+      await notifyFailed(tx, r, r.nextOn)
+      return { expenseId: null }
+    }
     if (!made) {
       const e = await insertExpense(tx, creatorOf(r.createdBy), ExpenseInput.parse({
         legalEntityId: r.legalEntityId, supplierId: r.supplierId, categoryId: r.categoryId, description: r.description, documentKind: r.documentKind,
@@ -252,7 +283,27 @@ async function renewOnce(recurringId: string, day: string) {
     }
     await tx.update(recurringExpenses).set({ nextOn, version: r.version + 1, updatedAt: new Date() }).where(eq(recurringExpenses.id, r.id))
     await audit(tx, null, 'recurring_expense.renew', 'recurring_expense', r.id, { issueDate: r.nextOn, nextOn, expenseId })
-    return expenseId
+    return { expenseId }
+  })
+}
+
+/**
+ * A renewal that failed (its template no longer resolves): the first time for this renewal, the trail records it
+ * (`recurring_expense.renew_failed`, the code only), the accounting people hear it and the log says it; the next runs
+ * try again silently. The row is held so two runs at once tell it once.
+ */
+async function reportFailure(recurringId: string, code: string) {
+  await getDb().transaction(async (tx) => {
+    const [r] = await tx.select().from(recurringExpenses).where(eq(recurringExpenses.id, recurringId)).for('update', { skipLocked: true })
+    if (!r) return
+    const [told] = await tx.select({ id: auditEvents.id }).from(auditEvents).where(and(
+      eq(auditEvents.action, 'recurring_expense.renew_failed'), eq(auditEvents.resourceType, 'recurring_expense'), eq(auditEvents.resourceId, r.id),
+      sql`${auditEvents.changes}->>'issueDate' = ${r.nextOn}`,
+    )).limit(1)
+    if (told) return
+    await audit(tx, null, 'recurring_expense.renew_failed', 'recurring_expense', r.id, { issueDate: r.nextOn, code })
+    await notifyFailed(tx, r, r.nextOn)
+    console.error('[recurring-expenses] renewal failed', code)
   })
 }
 
@@ -260,7 +311,8 @@ async function renewOnce(recurringId: string, day: string) {
  * Run by the scheduler, from 08:00 local time. Due recurring expenses make their `to_confirm` expense (every renewal
  * missed while the scheduler was down, up to 24 each run) and move on; then those `notice_days` or fewer before their
  * next date are announced, once per renewal. A template that no longer resolves (an archived category, a rate out of
- * force) is skipped and logged by its code, and tried again on the next run. Returns what it did.
+ * force) is skipped and tried again on the next run; the first failure of each renewal is told and logged by its code.
+ * A renewal dated in a closed period is skipped for good. Returns what it did.
  */
 export async function runRecurringExpenses(now = new Date()) {
   const db = getDb()
@@ -274,11 +326,12 @@ export async function runRecurringExpenses(now = new Date()) {
       for (let i = 0; i < MAX_CATCH_UP; i++) {
         const made = await renewOnce(recurringId, day)
         if (made === null) break
-        created++
+        if (made.expenseId) created++
       }
     }
     catch (err) {
-      console.error('[recurring-expenses] renewal failed', (err as { data?: { code?: string } }).data?.code ?? (err as Error).name)
+      const code = (err as { data?: { code?: string } }).data?.code ?? (err as Error).name
+      await reportFailure(recurringId, code).catch(() => console.error('[recurring-expenses] renewal failed', code))
     }
   }
 
