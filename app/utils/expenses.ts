@@ -31,7 +31,7 @@ export interface Expense extends ExpenseTotals {
   supplier: { id: string, name: string, taxId: string | null } | null, category: { id: string, name: string, kind: 'general' | 'entertainment' },
   description: string | null, documentKind: ExpenseDocumentKind, documentNumber: string | null, issueDate: string, operationDate: string | null,
   dueDate: string | null, notes: string | null, currency: string, exchangeRate: string | null, rateSource: typeof RATE_SOURCES[number] | null, rateDate: string | null,
-  needsReview: boolean, archivedAt: string | null, archiveReason: string | null, createdAt: string, updatedAt: string
+  needsReview: boolean, reviewedAt: string | null, archivedAt: string | null, archiveReason: string | null, createdAt: string, updatedAt: string
   /** The company's last closed day when the expense is dated in its closed period (OR-7): fiscal fields locked. */
   periodClosedUntil: string | null
   paymentStatus: ExpensePaymentStatus, paidOn: string | null, paymentMethod: PaymentMethod | null, bankAccount: { id: string, name: string } | null, chargedAmount: string | null

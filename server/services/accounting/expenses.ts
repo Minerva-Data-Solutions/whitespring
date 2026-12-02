@@ -4,7 +4,8 @@
 // the totals are the server's (`expense-totals.ts`); the UI never computes, it calls POST /accounting/expense-preview.
 // A recorded expense takes the next register number of its company's `expense` series in the same transaction that
 // holds the series row (consecutive, never lost). Anyone with the accounting flag, agents included, registers directly
-// (registering moves no money); what an agent registers is born «to review». Archived, never deleted.
+// (registering moves no money); what an agent registers is born «to review» until a person marks it reviewed (OR-9).
+// Archived, never deleted.
 // Paying (OR-3) is a date and a method on the expense itself (no partial payments); the payment state is derived when
 // reading: paid ⇔ `paid_on`; overdue = unpaid and its due date before today (installation time zone).
 // Receipts (OR-4) live in `expense-files.ts`; `hasReceipt` is derived (a receipt that was not withdrawn).
@@ -21,7 +22,7 @@ import {
   bankAccounts, EXPENSE_DOCUMENT_KINDS, EXPENSE_STATUSES, expenseCategories, expenses, expenseTaxLines, legalEntities, PAYMENT_METHODS, projects, RATE_SOURCES,
   suppliers, TAX_REGIMES, taxRates, withholdingTypes, type ExpenseStatus,
 } from '../../database/schema'
-import type { Actor } from '../access/actor'
+import { actsAsAssistant, requirePerson, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound, pgCode } from '../errors'
 import { onceByKey } from '../idempotency'
@@ -85,7 +86,7 @@ export const ExpenseInput = z.object({
   rateSource: fields.rateSource.optional(), rateDate: fields.rateDate.optional(), withholdingTypeId: fields.withholdingTypeId.optional(),
   withholdingBase: fields.withholdingBase.optional(),
   projectId: projectFields.projectId.optional(), rebillable: projectFields.rebillable.optional(),
-  lines: lines.meta({ description: 'Tax lines in the document currency: one per rate (base, rate or percentage, tax as printed, regime). A ticket without a breakdown is one line with the total as base and no percentage' }),
+  lines: lines.meta({ description: 'Tax lines in the document currency: one per rate (base, rate or percentage, tax as printed, regime). A ticket without a breakdown is one line with the total as base and no percentage. A foreign supplier\'s invoice without tax (e.g. software from the EU or the US) is usually `regime: reverse_charge`: the server computes the tax you self-assess, which is not paid to the supplier and is deductible' }),
 })
 export const ExpensePatch = z.object({ ...fields, ...projectFields }).partial().extend({
   lines: lines.optional().meta({ description: 'The full list of tax lines: it replaces the saved ones. Send it again to apply a new category\'s deductible share' }),
@@ -632,6 +633,30 @@ export async function restoreExpense(actor: Actor, expenseId: string, input: { v
     const row = await syncExpenseDirectCost(tx, actor, restored)
     await audit(tx, actor, 'expense.restore', 'expense', expenseId, { registerNumber: cur.registerNumber })
     return view(tx, actor, row)
+  })
+}
+
+// ---- review (OR-9)
+
+/**
+ * POST /expenses/{id}/review: a person checked what an agent registered (against the receipt) and marks it reviewed.
+ * People only (the contract is `personOnly`; agents and assistants get 403 here too). Not a fiscal field: allowed with
+ * the period closed. Only one «to review» (409 not_needing_review); an archived expense does not change; editing it later
+ * never puts it back «to review». Optimistic `version`.
+ */
+export async function reviewExpense(actor: Actor, expenseId: string, input: { version: number }) {
+  requireAccounting(actor)
+  requirePerson(actor)
+  if (actsAsAssistant(actor)) fail(403, 'assistant_not_allowed')
+  return getDb().transaction(async (tx) => {
+    const cur = await load(tx, expenseId, true)
+    if (cur.archivedAt) fail(409, 'expense_archived')
+    if (!cur.needsReview) fail(409, 'not_needing_review')
+    if (cur.version !== input.version) fail(409, 'stale')
+    const [row] = await tx.update(expenses).set({ needsReview: false, reviewedBy: actor.userId, reviewedAt: new Date(), version: cur.version + 1, updatedAt: new Date() })
+      .where(eq(expenses.id, expenseId)).returning()
+    await audit(tx, actor, 'expense.review', 'expense', expenseId, { registerNumber: cur.registerNumber })
+    return view(tx, actor, row!)
   })
 }
 

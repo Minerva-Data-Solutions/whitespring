@@ -13,6 +13,9 @@
 // Dated in its company's closed period (OR-7, `periodClosedUntil`), a notice says so: the form keeps the fiscal fields
 // read only (payment, receipts, description, due date and notes still change), «Arxiva»/«Restaura» are not offered for a
 // recorded one, and one still to confirm can only be archived (confirming it would be refused).
+// Registered by an agent (OR-9, `needsReview`), a notice asks a person to check it against the receipt, with «Marca com a
+// revisada» (POST /expenses/{id}/review, people only); like paying, it changes the version and keeps the form's edits,
+// and the focus goes to «revisada el …» in the header.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -109,6 +112,22 @@ async function restore() {
   catch (err) { toasts.error(err) }
 }
 
+// ---- review (OR-9): the notice leaves; the focus goes to the «revisada el …» line that takes its place
+const reviewing = ref(false)
+const reviewedNote = ref<HTMLElement>()
+async function review() {
+  const e = expense.value
+  if (!e || reviewing.value) return
+  reviewing.value = true
+  try {
+    expense.value = await $fetch<Expense>(`/api/v1/expenses/${e.id}/review` as string, { method: 'POST', body: { version: e.version } })
+    toasts.success(t('accounting.expenses.reviewedToast'))
+    void nextTick(() => reviewedNote.value?.focus())
+  }
+  catch (err) { toasts.error(err) }
+  finally { reviewing.value = false }
+}
+
 // ---- payment (OR-3): the focus goes back to the payment button once the state changes
 const payDialog = ref<{ open: () => Promise<void> } | null>(null)
 const payAction = ref<HTMLButtonElement>()
@@ -140,6 +159,7 @@ async function unpay() {
           <span v-if="expense.archivedAt" class="badge badge-sm status-pill pstatus-archived">{{ t('accounting.expenses.archivedBadge') }}</span>
           <span v-if="expense.status === 'to_confirm'" class="badge badge-sm status-pill pstatus-draft">{{ t('accounting.expenses.toConfirm') }}</span>
           <span v-if="expense.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
+          <span v-else-if="expense.reviewedAt" ref="reviewedNote" tabindex="-1">· {{ t('accounting.expenses.reviewedOn', { when: when(expense.reviewedAt) }) }}</span>
           <span v-if="!expense.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
         </span>
         <template #actions>
@@ -161,6 +181,11 @@ async function unpay() {
       <div v-if="expense.status === 'to_confirm' && !expense.archivedAt && !expense.periodClosedUntil" role="status" class="alert">
         <AppIcon name="help" :size="18" />
         <span>{{ t('accounting.expenses.toConfirmHelp') }} <button type="button" class="link" @click="goConfirm">{{ t('accounting.expenses.goConfirm') }}</button></span>
+      </div>
+      <div v-if="expense.needsReview && !expense.archivedAt" role="status" class="alert">
+        <AppIcon name="help" :size="18" />
+        <span>{{ t('accounting.expenses.reviewHelp') }}</span>
+        <button type="button" class="btn btn-sm btn-primary" :aria-busy="reviewing || undefined" @click="review">{{ t('accounting.expenses.markReviewed') }}</button>
       </div>
       <div v-if="duplicates.length" role="status" class="alert alert-warning">
         <AppIcon name="warn" :size="18" />

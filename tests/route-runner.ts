@@ -26,7 +26,11 @@ import { createQuote, getQuote, updateQuote } from '../server/services/accountin
 import { sendQuote } from '../server/services/accounting/quote-actions'
 import { createShareLink } from '../server/services/accounting/share-links'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
-import { createUploadLink } from '../server/services/accounting/upload-links'
+import { createExpenseUploadLink, createUploadLink } from '../server/services/accounting/upload-links'
+import { createSupplier, listSuppliers } from '../server/services/accounting/suppliers'
+import { createExpense, getExpense, listExpenses, reviewExpense, updateExpense } from '../server/services/accounting/expenses'
+import { setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -63,6 +67,17 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   createQuoteShareLink: (a, p, _q, b) => createShareLink(a, 'quote', p.id, b),
   suggestQuoteLines: (a, p) => suggestQuoteLines(a, p.id),
   createUploadLink: (a, p) => createUploadLink(a, p.id),
+  // Accounting expenses (v0.27.0 OR-9): an agent registers a receipt; a person reviews it.
+  listSuppliers: (a, _p, q) => listSuppliers(a, q),
+  createSupplier: (a, _p, _q, b, k) => createSupplier(a, b, k),
+  listAccountingProjects: (a, _p, q) => listAccountingProjects(a, q),
+  listExpenses: (a, _p, q) => listExpenses(a, q),
+  createExpense: (a, _p, _q, b, k) => createExpense(a, b, k),
+  getExpense: (a, p) => getExpense(a, p.id),
+  updateExpense: (a, p, _q, b) => updateExpense(a, p.id, b),
+  reviewExpense: (a, p, _q, b) => reviewExpense(a, p.id, b),
+  createExpenseUploadLink: (a, p) => createExpenseUploadLink(a, p.id),
+  setExpensesPeriod: (a, p, _q, b) => setExpensesPeriod(a, p.id, b),
 }
 
 export const calls: string[] = []

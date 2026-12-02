@@ -249,8 +249,8 @@ describe('OR-2 the tool loop (via 1)', () => {
     const t = await createThread(mia, {})
     const a = await actorFromBearer(`Bearer ${(await issueTurnToken(mia.userId, t.id, 'api')).token}`)
     const names = assistantTools(a, []).map(x => x.name)
-    // Invoices, quotes and the catalogue only with the accounting flag (v0.26.0 OR-10).
-    const accounting = ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems']
+    // Invoices, quotes and the catalogue only with the accounting flag (v0.26.0 OR-10); expenses too (v0.27.0 OR-9).
+    const accounting = ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems', 'createExpense', 'listExpenses']
     for (const n of CORE_TOOLS) expect(names.includes(n), n).toBe(!accounting.includes(n))
     expect(names).not.toContain('approveProposal')
     expect(names.some(n => /Assistant/.test(n))).toBe(false)
@@ -874,7 +874,7 @@ describe('v0.22.0 OR-1 one sentence, the whole meeting', () => {
     expect(after!.stage).toBe('proposal_sent')
     expect(await getDb().select().from(plannedT)).toHaveLength(0) // the amount waits on a card
     expect(r.thread.actions.map(a => [a.kind, a.operation])).toEqual([['approval', 'createPlannedProject']])
-    expect(model.requests[0]!.body.tools.length).toBeLessThanOrEqual(40)
+    expect(model.requests[0]!.body.tools.length).toBeLessThanOrEqual(42) // core 38 (with accounting) + the client page's 2 + searchTools
   })
 })
 

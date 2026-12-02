@@ -4,13 +4,12 @@
 // accounting flag (notified) approves, and the agent reads the link's URL in the proposal. Each tool call goes through
 // the MCP server (server/mcp/server.ts) and then through the same contract pipeline and services as the HTTP routes
 // (tests/route-runner.ts), with the agent's real token.
-import { createMcpHandler } from '@modelcontextprotocol/server'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
 import { internalMemberships } from '../server/database/schema'
-import { buildServer, instructions } from '../server/mcp/server'
+import { instructions } from '../server/mcp/server'
 import { DEFAULT_TOOLSETS, parseToolsets, toolsFor } from '../server/mcp/tools'
 import { actorFromBearer, loadActor } from '../server/services/access/actor'
 import { createCatalogItem } from '../server/services/accounting/catalog'
@@ -22,7 +21,8 @@ import { createPlanned } from '../server/services/pipeline/planned-projects'
 import { approveProposal } from '../server/services/proposals'
 import { saveLegalEntity } from '../server/services/settings'
 import { expectFail, makeUser, resetDb } from './helpers'
-import { serviceExecutor, serviceRunner } from './route-runner'
+import { connect } from './mcp-client'
+import { serviceExecutor } from './route-runner'
 
 beforeEach(resetDb)
 
@@ -49,39 +49,6 @@ async function world() {
   await updateAgent(admin, bot.agent.id, { canManageAccounting: true })
   const plain = await createAgent(admin, { name: 'Sense marca', scope: 'write', expiresInDays: null })
   return { admin, accountant, financeOnly, minerva, client, planned, page, bot: bot.token!, plain: plain.token! }
-}
-
-/** An MCP client for one token and toolsets, talking JSON-RPC to the real MCP server. */
-async function connect(token: string, toolsets: string) {
-  const actor = await actorFromBearer(`Bearer ${token}`)
-  const fetch = async (path: string, init: { method: string, headers: Record<string, string>, body?: string }) => {
-    const headers = Object.fromEntries(Object.entries(init.headers).map(([k, v]) => [k.toLowerCase(), v]))
-    const r = await serviceRunner({ method: init.method, path, body: init.body ? JSON.parse(init.body) : undefined, headers }, token)
-    return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'content-type': 'application/json' } })
-  }
-  const handler = createMcpHandler(() => buildServer({ actor, token, toolsets: parseToolsets(toolsets), fetch }), { legacy: 'stateless' })
-  let id = 0
-  async function rpc(method: string, params: Record<string, unknown> = {}) {
-    const res = await handler.fetch(new Request('http://localhost/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
-    }), { authInfo: { token, clientId: actor.userId, scopes: ['write'] } } as never)
-    const text = await res.text()
-    const data = text.split('\n').find(l => l.startsWith('data: '))
-    const msg = JSON.parse(data ? data.slice(6) : text) as { result?: Record<string, unknown>, error?: unknown }
-    if (msg.error) throw new Error(JSON.stringify(msg.error))
-    return msg.result!
-  }
-  return {
-    rpc,
-    tools: async () => ((await rpc('tools/list')).tools as { name: string, description: string, inputSchema: { properties: Record<string, { description?: string }> } }[]),
-    call: async (name: string, args: Record<string, unknown> = {}) => {
-      const r = await rpc('tools/call', { name, arguments: args }) as { isError?: boolean, content: { text: string }[], structuredContent?: Record<string, unknown> }
-      const out = JSON.parse(r.content[0]!.text) as any
-      return r.isError ? { error: out.error as Record<string, any> } : { ok: out }
-    },
-  }
 }
 
 describe('accounting over MCP (OR-10)', () => {

@@ -604,6 +604,30 @@ Per ordre de risc:
 - **Done means:** un agent amb la marca crea el proveïdor i la despesa per revisar i rep l'enllaç; l'assistent troba les
   eines amb les frases típiques i deixa pendent arxivar.
 - **Checklist:** `tests/expenses-agents.test.ts`, `assistant-coverage.test.ts`, `assistant.test.ts`, `contracts.test`.
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Sense migració (les columnes de revisió ja hi eren). `POST /expenses/{id}/review` (`reviewExpense`): `personOnly`
+    (agent → `403 agent_not_allowed`, assistent intern o OAuth → `403 assistant_not_allowed`; el servei ho torna a
+    comprovar), `version` al cos (puja), sense `Idempotency-Key` (marcar-la dos cops ja és `409`). Ordre: arxivada
+    (`expense_archived`) → no és per revisar (`409 not_needing_review`, codi nou) → `stale`. No és camp fiscal: funciona
+    amb el període tancat. Auditoria `expense.review` (només el número de registre). Cap `approval` ni `confirm`.
+  - Una despesa d'una persona mai és per revisar; editar-la (també un agent) no la hi torna; confirmar-la un agent sí
+    (OR-6). Com que `reviewExpense` és `personOnly`, no és eina MCP ni de l'assistent.
+  - Eines: `createExpense` diu que les dades les llegeix l'agent (sense OCR), que els imports són cadenes decimals, quins
+    justificants dedueixen, que neix «per revisar» i que el justificant va per `createExpenseUploadLink` o, amb un token
+    HTTP, per `POST /expenses/{id}/files`; `lines` explica la inversió del subjecte passiu; `payExpense` diu que no mou
+    diners; `listExpenses`, el filtre `needsReview`; `uploadExpenseFile`, que per MCP cal l'enllaç. Les instruccions del
+    servidor MCP hi afegeixen el recorregut de la foto.
+  - Assistent: nucli de 38 (`createExpense`, `listExpenses`; sense la marca, 32 com abans; el límit d'eines d'un torn
+    amb pàgina de client passa de 40 a 42). Sinònims: «despesa» → `expense` (i `cost`), proveïdor, tiquet, justificant,
+    subscripció/recurrent, confirma, retenció, categoria, llibre/rebudes/exporta/resum, i «pagat/pagada» → també
+    `expense` («he pagat la factura» és `payExpense`; «cobrada» continua sent `createInvoicePayment`). El llibre i les
+    retencions són fitxers (no eines): «exporta el llibre de rebudes» troba `expenseSummary`.
+  - Proves: `tests/expenses-agents.test.ts` (recorregut MCP sencer amb l'enllaç `/u/`, revisió, permisos, cap
+    `approval`, assistent intern); el client MCP de proves és ara `tests/mcp-client.ts` (el fa servir també
+    `accounting-mcp.test.ts`); `route-runner.ts` porta les rutes de despeses que fan servir.
+  - UI: a la fitxa, avís «L'ha registrada un agent…» amb «Marca com a revisada» (manté les edicions del formulari com
+    pagar) i, un cop revisada, «revisada el …» a la capçalera, on va el focus. El filtre «Només per revisar» i la marca
+    «Per revisar» (text) de la llista ja hi eren des de l'OR-2.
 
 ### OR-10 — Accessibilitat, teclat i mòbil
 

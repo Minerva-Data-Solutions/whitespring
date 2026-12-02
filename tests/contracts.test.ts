@@ -99,7 +99,7 @@ import { createWithholdingType, listWithholdingTypes, updateWithholdingType } fr
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { getExpensesPeriod, setExpensesPeriod } from '../server/services/accounting/expenses-period'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
-import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
+import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -213,6 +213,9 @@ beforeAll(async () => {
   const expPaid = r('payExpense', await payExpense(admin, exp.id, routes.payExpense.body.parse({ method: 'card', chargedAmount: '12.30', version: expBack.version }))) as { version: number }
   r('unpayExpense', await unpayExpense(admin, exp.id, { version: expPaid.version }))
   r('getExpense', await getExpense(admin, exp.id))
+  // OR-9: what an assistant registers through OAuth waits for a person's review.
+  const viaOauth = await createExpense({ ...admin, oauth: { grantId: crypto.randomUUID(), clientName: 'Claude' } }, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-02', lines: [{ base: '8.50' }] }))
+  r('reviewExpense', await reviewExpense(admin, viaOauth.id, { version: viaOauth.version }))
   r('listExpenses', await listExpenses(admin, { includeArchived: true }))
   // Accounting expenses OR-4: a receipt through the multipart route (it reads the body itself), the list and a link.
   const receiptForm = new FormData()

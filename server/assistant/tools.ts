@@ -8,8 +8,8 @@ import type { Actor } from '../services/access/actor'
 import { inputSchemaFor, toolsFor, TOOLSETS, type Tool } from '../mcp/tools'
 
 /**
- * The core: what people ask for every day (v0.22.0: 32; v0.26.0: 36 with invoices, quotes and the catalogue, offered only
- * with the accounting flag). A test fails if a name stops existing or being eligible.
+ * The core: what people ask for every day (v0.22.0: 32; v0.26.0: 36 with invoices, quotes and the catalogue; v0.27.0: 38
+ * with expenses; accounting only with the accounting flag). A test fails if a name stops existing or being eligible.
  */
 export const CORE_TOOLS = [
   'search', 'today', 'myAttention', 'listUsers', 'listAreas',
@@ -19,7 +19,7 @@ export const CORE_TOOLS = [
   'listTasks', 'getTask', 'createTask', 'updateTask',
   'startTimer', 'stopTimer', 'createEntry', 'addWorkedTime', 'createBlock',
   'createQuickItem', 'listProposals',
-  'listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems',
+  'listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems', 'createExpense', 'listExpenses',
 ] as const
 
 export const SEARCH_TOOLS = 'searchTools'
@@ -53,7 +53,7 @@ const SYNONYMS: Record<string, string[]> = {
   client: ['client'], clients: ['client'], contacte: ['contact'], contactes: ['contact'], projecte: ['project'], projectes: ['project'],
   tasca: ['task'], tasques: ['task'], subtasca: ['task'], reunio: ['activity', 'meeting'], trucada: ['activity', 'call'], nota: ['note', 'activity'],
   correu: ['email', 'activity'], etapa: ['stage'], pas: ['step'], passos: ['step'], plantejat: ['planned'], proposta: ['proposal'],
-  pressupost: ['budget', 'quote'], pressupostos: ['budget', 'quote'], despesa: ['cost'], despeses: ['cost'], tarifa: ['rate'], preu: ['rate', 'price'], hores: ['time', 'entry', 'hour'],
+  pressupost: ['budget', 'quote'], pressupostos: ['budget', 'quote'], despesa: ['expense', 'cost'], despeses: ['expense', 'cost'], tarifa: ['rate'], preu: ['rate', 'price'], hores: ['time', 'entry', 'hour'],
   temps: ['time', 'entry'], temporitzador: ['timer'], bloc: ['block'], blocs: ['block'], planificacio: ['planning', 'block'],
   capacitat: ['capacity'], objectiu: ['goal'], objectius: ['goal'], fita: ['milestone'], fites: ['milestone'], llista: ['quick'],
   absencia: ['absence'], vacances: ['absence'], festiu: ['holiday'], jornada: ['schedule'], lliurable: ['deliverable'],
@@ -64,6 +64,13 @@ const SYNONYMS: Record<string, string[]> = {
   cobra: ['payment'], registra: ['create', 'add'], emet: ['issue'], emetre: ['issue'], envia: ['send'], enviar: ['send'], rectifica: ['credit', 'note'],
   rectificativa: ['credit', 'note'], enllac: ['link', 'share'], cataleg: ['catalog'], article: ['catalog', 'item'], articles: ['catalog', 'item'],
   linies: ['line'], proposa: ['suggest'], pujada: ['upload'], puja: ['upload'],
+  // Expenses (v0.27.0): a supplier's invoice or a ticket is an expense («he pagat»: what we paid; «cobrat» is an invoice);
+  // a subscription is a recurring expense.
+  proveidor: ['supplier'], proveidors: ['supplier'], tiquet: ['expense', 'receipt'], tiquets: ['expense', 'receipt'], rebut: ['expense', 'receipt'],
+  justificant: ['receipt', 'upload'], justificants: ['receipt', 'upload'], pagat: ['pay', 'paid', 'expense'], pagada: ['pay', 'paid', 'expense'], paga: ['pay'], pagar: ['pay'],
+  subscripcio: ['recurring', 'expense'], subscripcions: ['recurring', 'expense'], recurrent: ['recurring'], recurrents: ['recurring'],
+  confirma: ['confirm'], retencio: ['withholding'], retencions: ['withholding'], categoria: ['category'], categories: ['category'],
+  llibre: ['register', 'ledger'], rebudes: ['expense', 'received'], exporta: ['export', 'summary'], resum: ['summary'],
   arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
