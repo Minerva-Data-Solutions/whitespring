@@ -1,6 +1,6 @@
 // Installation, people, areas, invitations and audit.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, char, check, date, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, char, check, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { session, user } from './auth'
 import { clientAccounts } from './work'
@@ -67,10 +67,16 @@ export const legalEntities = pgTable('legal_entities', {
   foreignExemptionId: uuid('foreign_exemption_id').references((): AnyPgColumn => taxExemptions.id),
   /** Expenses closed until this day (v0.27.0, accounting-expenses): fiscal fields of earlier expenses are locked. Null = open. */
   expensesClosedUntil: date('expenses_closed_until', { mode: 'string' }),
+  // Depreciation (v0.28.0, accounting-assets): how the first and the disposal month count (`daily`: by days;
+  // `whole_month`: whole), and the expense cost from which converting it into an asset is suggested (null = never).
+  assetProration: text('asset_proration', { enum: ['daily', 'whole_month'] }).notNull().default('daily'),
+  assetSuggestThreshold: numeric('asset_suggest_threshold', { precision: 14, scale: 2 }),
   ...stamps(),
 }, t => [
   check('legal_entities_accent_color', sql`${t.accentColor} is null or ${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),
   check('legal_entities_default_due_days', sql`${t.defaultDueDays} between 0 and 365`),
+  check('legal_entities_asset_proration', sql`${t.assetProration} in ('daily', 'whole_month')`),
+  check('legal_entities_asset_suggest_threshold', sql`${t.assetSuggestThreshold} is null or ${t.assetSuggestThreshold} > 0`),
 ])
 
 export const internalMemberships = pgTable('internal_memberships', {

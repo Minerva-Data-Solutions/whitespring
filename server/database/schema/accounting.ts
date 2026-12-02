@@ -73,7 +73,7 @@ export const taxExemptions = pgTable('tax_exemptions', {
 ])
 
 /** `expense` (v0.27.0, accounting-expenses): the register number of recorded expenses (book of received invoices). */
-export const SERIES_KINDS = ['invoice', 'credit_note', 'quote', 'expense'] as const
+export const SERIES_KINDS = ['invoice', 'credit_note', 'quote', 'expense', 'asset'] as const
 export type SeriesKind = typeof SERIES_KINDS[number]
 
 /**
@@ -96,7 +96,7 @@ export const numberSeries = pgTable('number_series', {
 }, t => [
   uniqueIndex('number_series_entity_kind').on(t.legalEntityId, t.kind),
   check('number_series_next_number', sql`${t.nextNumber} >= 1`),
-  check('number_series_kind', sql`${t.kind} in ('invoice', 'credit_note', 'quote', 'expense')`),
+  check('number_series_kind', sql`${t.kind} in ('invoice', 'credit_note', 'quote', 'expense', 'asset')`),
 ])
 
 export const DOCUMENT_UNITS = ['hour', 'day', 'month', 'unit'] as const
@@ -730,4 +730,31 @@ export const recurringExpenses = pgTable('recurring_expenses', {
   check('recurring_expenses_notice_days', sql`${t.noticeDays} between 0 and 30`),
   check('recurring_expenses_document_kind', sql`${t.documentKind} in ('full', 'simplified_qualified', 'simplified', 'ticket', 'none')`),
   check('recurring_expenses_rebillable', sql`not ${t.rebillable} or ${t.projectId} is not null`),
+])
+
+// ---- assets and depreciation (v0.28.0, accounting-assets)
+
+export const ASSET_CATEGORY_KINDS = ['tangible', 'intangible'] as const
+export type AssetCategoryKind = typeof ASSET_CATEGORY_KINDS[number]
+
+/**
+ * Asset categories (OR-1): shared by the installation. The migration creates six generic ones as editable data (nothing
+ * of a country, no ranges). `default_life_months` is proposed for new assets; `min_years`–`max_years` (both optional) is
+ * the range outside which an asset's life warns without blocking. Archived with `active = false`, never deleted.
+ */
+export const assetCategories = pgTable('asset_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ASSET_CATEGORY_KINDS }).notNull().default('tangible'),
+  defaultLifeMonths: integer('default_life_months').notNull(),
+  minYears: integer('min_years'),
+  maxYears: integer('max_years'),
+  position: integer('position').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  check('asset_categories_kind', sql`${t.kind} in ('tangible', 'intangible')`),
+  check('asset_categories_life', sql`${t.defaultLifeMonths} between 1 and 1200`),
+  check('asset_categories_years', sql`(${t.minYears} is null or ${t.minYears} between 1 and 100) and (${t.maxYears} is null or ${t.maxYears} between 1 and 100) and (${t.minYears} is null or ${t.maxYears} is null or ${t.minYears} <= ${t.maxYears})`),
 ])

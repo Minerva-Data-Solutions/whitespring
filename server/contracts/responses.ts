@@ -36,6 +36,7 @@ export const ClientListItem = z.object({ id, name: z.string(), status: z.enum(['
 export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z.string()), phone: n(z.string()), role: n(z.string()), ...stamps }).meta({ id: 'Contact' })
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
 
+const AssetProration = z.enum(['daily', 'whole_month']).meta({ description: 'How the first month and the disposal month of an asset depreciate: daily (by days) or whole_month (whole)' })
 export const LegalEntity = z.object({
   id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(),
   legalName: n(z.string()), ...address, registryText: n(z.string()).meta({ description: 'Registry line printed on documents' }),
@@ -44,6 +45,7 @@ export const LegalEntity = z.object({
   defaultTaxRateId: n(id).meta({ description: 'Tax rate proposed for clients of the company\'s country; null = none proposed' }),
   foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
   expensesClosedUntil: n(date).meta({ description: 'Expenses dated on or before this day have their fiscal fields locked; null = open' }),
+  assetProration: AssetProration, assetSuggestThreshold: n(money).meta({ description: 'Expense cost (company currency) from which converting it into an asset is suggested; null = never' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
 /** Accounting (v0.26.0, accounting-invoicing OR-1). */
@@ -62,7 +64,7 @@ export const TaxExemption = z.object({
   isForeignDefault: z.boolean().meta({ description: 'The reason proposed for clients of other countries' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'TaxExemption', description: 'A reason for «no tax» on a line' })
 export const NumberSeries = z.object({
-  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote', 'expense']).meta({ description: 'expense: the register number of recorded expenses' }), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
+  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote', 'expense', 'asset']).meta({ description: 'expense: the register number of recorded expenses; asset: the inventory number of assets' }), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
   lastYear: n(z.number().int()).meta({ description: 'Year of the last number issued' }), issuedCount: z.number().int().meta({ description: 'Documents issued with this series' }),
   locked: z.boolean().meta({ description: 'It has issued something: the next number only goes up, with a reason' }),
   nextPreview: z.string().meta({ description: 'The number the next document issued today would get' }), version: z.number().int(), ...stamps,
@@ -301,6 +303,32 @@ export const ExpensesPeriod = z.object({
     at: dt, by: n(Named.extend({ id: uid })).meta({ description: 'Who moved it' }), reason: z.string(),
   })).meta({ description: 'The last time it was moved (from the audit trail); null if never' }),
 }).meta({ id: 'ExpensesPeriod' })
+/** Accounting assets (v0.28.0, accounting-assets OR-1): asset categories and each company's depreciation settings. */
+export const AssetCategory = z.object({
+  id, name: z.string(), kind: z.enum(['tangible', 'intangible']),
+  defaultLifeMonths: z.number().int().meta({ description: 'Useful life proposed for new assets, in months' }),
+  minYears: n(z.number().int()).meta({ description: 'Shortest accepted life in years; null = no lower bound' }),
+  maxYears: n(z.number().int()).meta({ description: 'Longest accepted life in years; null = no upper bound' }),
+  position: z.number().int(), active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'AssetCategory' })
+export const AssetSettings = z.object({
+  legalEntityId: id, currency: z.string().meta({ description: 'The company\'s currency: its assets and the threshold are in it' }),
+  proration: AssetProration, suggestThreshold: n(money).meta({ description: 'Expense cost from which converting it into an asset is suggested; null = never' }),
+}).meta({ id: 'AssetSettings' })
+/** Accounting assets OR-2: a depreciation schedule (never stored: computed on every read). */
+const month = z.string().regex(/^\d{4}-\d{2}$/).meta({ description: 'A civil month, YYYY-MM' })
+export const AssetScheduleRow = z.object({
+  month, quota: money.meta({ description: 'Depreciation of the month' }), accumulated: money.meta({ description: 'Accumulated at the end of the month (what was depreciated before Whitespring included)' }),
+  netBookValue: money.meta({ description: 'Cost − accumulated at the end of the month' }),
+}).meta({ id: 'AssetScheduleRow' })
+export const AssetWarning = z.object({
+  code: z.literal('life_out_of_range'), minYears: n(z.number().int()), maxYears: n(z.number().int()),
+}).meta({ id: 'AssetWarning', description: 'Saved anyway: the life in years is outside the category\'s range' })
+export const AssetPreview = z.object({
+  legalEntityId: id, currency: z.string(), proration: AssetProration, depreciable: money.meta({ description: 'Cost − residual: what the quotas add up to' }),
+  monthlyQuota: money.meta({ description: 'The quota of a whole month, (cost − residual) ÷ life rounded to the cent; the rows may differ by a cent and the first and last months by days' }),
+  endMonth: n(month).meta({ description: 'The last month with a row' }), rows: z.array(AssetScheduleRow), warnings: z.array(AssetWarning),
+}).meta({ id: 'AssetPreview' })
 /** Accounting expenses OR-8: the purchase ledger (one row per tax line), withholdings by payee and the summary. */
 const kindOf = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 export const ExpenseRegisterRow = z.object({

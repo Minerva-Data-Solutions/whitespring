@@ -233,6 +233,29 @@ Per ordre de risc:
   llindar; sense la marca, `403`.
 - **Checklist:** `tests/asset-categories.test.ts` (rangs, arxivar, permisos, agent, sèrie de les societats noves i
   existents); `contracts.test`; tipus; i18n.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Migració `0049_accounting_assets` (taula `asset_categories`, `legal_entities.asset_proration` i
+    `asset_suggest_threshold` amb `CHECK` —prorrata coneguda, llindar > 0—, `CHECK` de `number_series.kind` amb `asset`)
+    amb dues sentències de dades afegides a mà: les sis categories (`position` 1–6, sense rangs) i la sèrie `asset`
+    (`A-{N:4}`, sense reinici anual, `ON CONFLICT DO NOTHING`) de cada societat. `files.owner_type` + `asset` només és
+    al tipus de Drizzle (la columna no té `CHECK`). `assets` i `asset_revisions` no hi són: les crea l'OR-3 regenerant la
+    0049 (les sentències de dades continuen al final). La prova executa les sentències de dades tal com surten del fitxer.
+  - `createDefaultSeries` crea també la sèrie `asset`; surt a Configuració › Sèries com a «Actius (número d'inventari)».
+    `LegalEntity` porta `assetProration` i `assetSuggestThreshold` (lectura; es canvien només per `asset-settings`).
+  - Categories: `defaultLifeMonths` obligatori en crear (1–1200), `kind` per defecte `tangible`, `minYears`/`maxYears`
+    opcionals (1–100). Mínim > màxim → `400 invalid_year_range` (codi nou), comprovat també contra el valor desat quan
+    el `PATCH` en canvia només un extrem. Auditoria `asset_category.create|update|archive|restore` (tipus o noms de
+    camps). Arxivar porta `confirmIf` destructiu (afegit a la llista tancada de `tests/assistant.test.ts`).
+  - `GET|PUT /legal-entities/{id}/asset-settings`: resposta `{ legalEntityId, currency, proration, suggestThreshold }`.
+    El `PUT` porta els dos camps (llindar `null` = sense suggeriment), sense `version` (com el període tancat), agafa la
+    fila de la societat `FOR UPDATE` i, si no canvia res, no audita. Auditoria `asset_settings.update` amb la prorrata
+    (de/a) i els noms de camps, mai l'import del llindar.
+  - **Pendent per a l'OR-6:** el `409 period_closed` en canviar la prorrata amb actius que amortitzen en un mes tancat
+    (encara no hi ha actius); hi ha un `TODO(accounting-assets OR-6)` a `setAssetSettings`.
+  - UI: `AccountingAssetSettings` («Amortització», a la societat triada, després de «Període tancat»: ràdios de prorrata i
+    llindar en la moneda de la societat; qui no és admin en veu el resum) i `AccountingAssetCategories` («Categories
+    d'actiu», comunes, després de les de despesa; vida en mesos i anys, rang, arxivar amb confirmació). Totes dues a
+    l'índex de seccions de Configuració.
 
 ### OR-2 — Quadre
 
@@ -244,6 +267,29 @@ Per ordre de risc:
   quotes i el valor net surten com diu la regla i la suma és exacta.
 - **Checklist:** `tests/asset-schedule.test.ts` (pur, taula de casos; 1 mes de vida; residual; febrer de traspàs;
   revisió que deixa 0 mesos; residual pujat per sobre del valor net → 0).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `asset-schedule.ts`: `assetSchedule({ cost, residualValue, lifeMonths, inServiceOn, proration, openingAccumulated?,
+    openingAsOf?, revisions?, disposedOn? })` (cèntims `BigInt`) retorna `rows` (`month`, `quota`, `accumulated`,
+    `netBookValue`), `endMonth`, `nominalMonthlyQuota` i les funcions `accumulatedAt(mes)`, `quotaIn(mes)`,
+    `depreciationBetween(de, a)`, `residualAt(mes)`, `netBookValueAt(data)`, `statusAt(data)` i
+    `disposalResult(import)`. Fraccions exactes (racionals `BigInt`), sense cap float.
+  - Les files van del primer mes que amortitza Whitespring (l'inici, o el mes següent a `openingAsOf`) fins al final de
+    la vida o la baixa. Un tram sense res per repartir (residual pujat per sobre del valor net, o un actiu anterior ja
+    amortitzat del tot) deixa una fila amb quota 0 al seu primer mes i s'acaba. Una revisió posterior al final de la
+    vida obre un tram nou (amb files a 0 entremig).
+  - Valors a una data: l'acumulat d'un mes compta la quota del mes sencer; abans de l'inici és 0, però abans
+    d'`openingAsOf` d'un actiu anterior és `null` (desconegut ≠ 0). Després de la data de baixa el valor net és 0 (l'actiu
+    ja no hi és); el resultat de la baixa fa servir el valor net del dia de la baixa. `statusAt`: `disposed` si la
+    baixa és ≤ la data, `fully_depreciated` si l'acumulat ≥ cost − residual vigent; l'arxivat el posa el servei.
+  - Una revisió que no és posterior al mes d'inici (o al d'`openingAsOf`) o a l'anterior llança `RangeError`: els serveis
+    (OR-5) han de validar abans i respondre `400 invalid_revision`.
+  - `POST /accounting/asset-preview`: `legalEntityId` (activa, si no `400 invalid_legal_entity`), `cost` > 0,
+    `residualValue?`, `lifeMonths`, `inServiceOn`, `opening? { accumulated, asOf }`, `categoryId?`; la prorrata és la
+    de la societat. Respon `currency`, `proration`, `depreciable`, `monthlyQuota` (la nominal, arrodonida al cèntim),
+    `endMonth`, `rows` i `warnings`. Codis nous: `invalid_residual` (residual ≥ cost) i `invalid_opening` (data que no
+    és final de mes o anterior a l'inici, o acumulat > cost − residual); categoria inexistent → `invalid_category`.
+    `lifeWarnings` (a `asset-categories.ts`) i `assertOpening`/`scheduleRows` (a `asset-preview.ts`) són per a l'OR-3.
+    Sense `approval` ni `confirm`: surt com a eina MCP.
 
 ### OR-3 — Actiu
 

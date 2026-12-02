@@ -98,6 +98,9 @@ import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../s
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { getExpensesPeriod, setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { createAssetCategory, listAssetCategories, updateAssetCategory } from '../server/services/accounting/asset-categories'
+import { getAssetSettings, setAssetSettings } from '../server/services/accounting/asset-settings'
+import { previewAsset } from '../server/services/accounting/asset-preview'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -237,6 +240,13 @@ beforeAll(async () => {
   r('setExpensesPeriod', await setExpensesPeriod(admin, ent.id, routes.setExpensesPeriod.body.parse({ closedUntil: '2026-05-31', reason: 'T1 presentat' })))
   r('getExpensesPeriod', await getExpensesPeriod(admin, ent.id))
   await setExpensesPeriod(admin, ent.id, { closedUntil: null, reason: 'Prova' })
+  // Accounting assets (v0.28.0 OR-1): categories and the company's depreciation settings.
+  const assetCat = r('createAssetCategory', await createAssetCategory(admin, routes.createAssetCategory.body.parse({ name: 'Equips', defaultLifeMonths: 48, minYears: 3, maxYears: 6 }))) as { id: string, version: number }
+  r('updateAssetCategory', await updateAssetCategory(admin, assetCat.id, { maxYears: null, version: assetCat.version }))
+  r('listAssetCategories', await listAssetCategories(admin, {}))
+  r('setAssetSettings', await setAssetSettings(admin, ent.id, routes.setAssetSettings.body.parse({ proration: 'whole_month', suggestThreshold: '300' })))
+  r('getAssetSettings', await getAssetSettings(admin, ent.id))
+  r('previewAsset', await previewAsset(admin, routes.previewAsset.body.parse({ legalEntityId: ent.id, cost: '1200', lifeMonths: 48, inServiceOn: '2026-01-15', categoryId: assetCat.id, opening: { accumulated: '100', asOf: '2026-03-31' } })))
   // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
   r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))

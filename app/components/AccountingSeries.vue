@@ -2,7 +2,7 @@
 // Accounting → Configuració (OR-2): the issuing company's numbering series (invoices, credit notes, quotes). The number
 // the next document would get comes from the API (`preview: true`): the page never formats numbers itself. Once a
 // series has issued something, the API only lets the next number go up, with a reason.
-interface Series { id: string, kind: 'invoice' | 'credit_note' | 'quote', pattern: string, nextNumber: number, resetYearly: boolean, issuedCount: number, locked: boolean, nextPreview: string, version: number }
+interface Series { id: string, kind: 'invoice' | 'credit_note' | 'quote' | 'expense' | 'asset', pattern: string, nextNumber: number, resetYearly: boolean, issuedCount: number, locked: boolean, nextPreview: string, version: number }
 interface Draft { pattern: string, nextNumber: number, resetYearly: boolean, reason: string, preview: string, problem: string, saving: boolean }
 
 const props = defineProps<{ entityId: string, canEdit: boolean }>()
