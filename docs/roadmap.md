@@ -61,10 +61,14 @@ en quatre versions:
    exportables; període tancat per societat; per API, MCP i l'assistent, les dels agents per revisar
    ([brief](../product/features/accounting-expenses.md),
    [spec](../product/specs/accounting-expenses.md)).
-3. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
-4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
+3. **v0.28.0 `accounting-assets`** (en construcció, 2026-12-03): actius des d'una despesa o a mà, quadre d'amortització
+   lineal i informatiu (prorrata per dies o mes sencer), revisions cap endavant, baixa amb resultat, actius anteriors,
+   període tancat, registre d'actius i quadre exportables, per API, MCP i l'assistent
+   ([brief](../product/features/accounting-assets.md), [spec](../product/specs/accounting-assets.md)).
+4. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
+5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
-Després: salut dels projectes (v0.28.0, [mapa `project-health`](../product/plans/project-health/map.md)).
+Després: salut dels projectes (v0.29.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 

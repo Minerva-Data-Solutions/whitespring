@@ -1,0 +1,339 @@
+# Comptabilitat 4a: actius i amortitzacions — spec
+
+## Version & scope
+
+**v0.28.0** · brief [features/accounting-assets.md](../features/accounting-assets.md) · mapa
+[accounting](../plans/accounting/map.md).
+
+**Dins:** R1–R14 del brief.
+
+**Fora** (del [mapa](../plans/accounting/map.md), Out of scope i fases següents):
+- nòmines i tarifes de cost (fase posterior); tresoreria (fase 3);
+- altres mètodes (degressiu, per unitats), deteriorament, revaloració, quadre fiscal apart de l'informatiu, càlcul de
+  la regularització de l'IVA/IGI, lliure amortització automàtica;
+- assentaments comptables, llibre oficial de béns d'inversió, presentació d'impostos;
+- imputar un actiu a un projecte; avisos nous.
+
+## Decisions locked
+
+Tiquets:
+- [12 Actius, amortitzacions i nòmines](../plans/accounting/decisions/12-actius-amortitzacions-i-nomines.md): lineal i
+  informatiu, categories configurables, baixa amb data.
+- [18 Detall de la fase d'actius](../plans/accounting/decisions/18-detall-de-la-fase-d-actius.md): les 24 respostes
+  (CONFIRMAT 2026-12-03); aquí, «preg. N».
+- [14 Permisos](../plans/accounting/decisions/14-permisos-de-comptabilitat.md): `canManageAccounting`.
+- Recerca: [17 Actius i amortitzacions a Andorra i Espanya](../plans/accounting/decisions/17-actius-i-amortitzacions-a-andorra-i-espanya.md).
+
+Decisions de spec, INICIALS (el propietari va demanar que es prenguessin «pensant com penso jo», 2026-12-03):
+- **Accés.** Tot passa per `requireAccounting(actor)`; la configuració de la societat (prorrata i llindar) per
+  `requireAccountingAdmin` + `personOnly`. Categories d'actiu: qualsevol amb la marca, agents inclosos (com les de
+  despesa). Cap ruta toca projectes.
+- **Moneda.** Un actiu és a la moneda de la seva societat (`legal_entities.currency`); el cost d'una despesa en una
+  altra moneda ja és convertit (`expenses.cost`). Sense conversions noves.
+- **Categories d'actiu** (`asset_categories`, comunes a la instal·lació): `name`, `kind` (`tangible` | `intangible`),
+  `default_life_months` (1–1200), `min_years` i `max_years` (enters opcionals, 1–100, mín ≤ màx), `position`,
+  `active`, `version`. La migració en crea sis (dades editables, sense res d'un país): Equips informàtics (material,
+  48 mesos), Programari (intangible, 60), Mobiliari (material, 72), Instal·lacions (material, 96), Vehicles (material,
+  72), Altres (material, 60), sense rangs. Arxivar amb `active: false`, mai esborrar.
+- **Configuració de la societat** (`legal_entities`): `asset_proration` (`daily` | `whole_month`, per defecte
+  `daily`) i `asset_suggest_threshold` (numeric(14,2), nul = sense suggeriment). Ruta pròpia
+  `GET|PUT /legal-entities/{id}/asset-settings`; canviar la prorrata recalcula els quadres (que no es desen): per això
+  amb el període tancat de la societat posat, canviar-la respon `409 period_closed` si la societat té actius que
+  amortitzen en un mes tancat.
+- **Actiu** (`assets`):
+  - Identitat: `legal_entity_id`, `inventory_number` (sèrie nova `number_series.kind = 'asset'`, patró `A-{N:4}`, sense
+    reinici anual, creada per la migració per a cada societat i en crear-ne una; s'assigna en crear l'actiu, amb el
+    mateix `SELECT … FOR UPDATE`; arxivar no l'allibera), `name`, `category_id`, `expense_id` (opcional, FK).
+  - Amortització: `acquired_on`, `in_service_on` (inici; per defecte `acquired_on`), `cost` (numeric(14,2), > 0),
+    `residual_value` (≥ 0 i < cost, per defecte 0), `life_months` (1–1200; per defecte el de la categoria). Són els
+    valors inicials; les revisions els canvien cap endavant.
+  - Actius anteriors (preg. 18): `opening_accumulated` (≥ 0 i ≤ cost − residual) i `opening_as_of` (l'últim dia d'un
+    mes, ≥ `in_service_on`), tots dos o cap.
+  - Fitxa: `assigned_user_id` (una persona interna activa; si no, `400 invalid_user`), `serial_number`, `location`,
+    `notes`, `investment_good` (bool) i `regularization_until` (date, opcional).
+  - Baixa: `disposed_on`, `disposal_kind` (`sale` | `scrap` | `loss` | `donation`), `disposal_proceeds` (opcional),
+    `disposal_invoice_id` (opcional: una factura emesa de la mateixa societat; si no, `400 invalid_invoice`),
+    `disposal_notes`, `disposed_by`.
+  - `archived_at`/`archived_by`/`archive_reason`, `created_by`, `version`, timestamps.
+  - Estat derivat: `archived` > `disposed` > `fully_depreciated` (acumulat = cost − residual vigent) > `active`.
+- **Revisions** (`asset_revisions`, preg. 14): `asset_id`, `effective_month` (date, primer dia d'un mes), `life_months`
+  (vida total nova, comptada des de l'inici), `residual_value`, `reason` (obligatori), `created_by`, `created_at`;
+  única per `(asset_id, effective_month)`. Han de ser posteriors a l'inici, a l'última revisió i a la data de tall, i
+  anteriors a la baixa (si no, `400 invalid_revision`). No s'editen ni s'esborren: un error es corregeix amb una altra.
+- **Quadre** (funcions pures a `server/services/accounting/asset-schedule.ts`, cèntims `BigInt`, preg. 10–11 i 16):
+  - Unitat: el mes civil. Fracció d'un mes: amb `daily`, el primer mes compta els dies des de `in_service_on`
+    (inclòs) fins a final de mes ÷ dies del mes, i el mes de la baixa, els dies fins a `disposed_on` (inclòs) ÷ dies
+    del mes; amb `whole_month`, tots dos compten sencers. La resta de mesos, 1.
+  - Tram: amortitzable = cost − residual vigent; vida en mesos L. La vida «consumida» és la suma de fraccions des de
+    l'inici. L'acumulat objectiu al final de cada mes és `round(amortitzable × consumida ÷ L)` (meitat lluny de zero),
+    limitat a l'amortitzable; la quota del mes és la diferència amb el mes anterior. Així el total és exacte i el mes
+    següent a l'últim sencer absorbeix el que queda (amb `daily` i un inici a mig mes, L + 1 mesos amb quota).
+  - Revisió al mes E: l'acumulat fins al mes anterior es manté; queda `(cost − residual nou) − acumulat` per repartir
+    en `L nova − consumida` mesos, amb la mateixa regla d'acumulat objectiu des d'E. Si no queden mesos, tot va al mes
+    E; si queda un import negatiu, quota 0 (mai amortització negativa).
+  - Actiu anterior: la vida consumida a `opening_as_of` es calcula com si s'hagués amortitzat des de l'inici; a partir
+    del mes següent es reparteix `(cost − residual) − opening_accumulated` com en una revisió.
+  - Valor net a una data = cost − acumulat fins a aquell mes (o fins a la data de baixa). Resultat de la baixa =
+    `disposal_proceeds` (o 0) − valor net a `disposed_on`.
+  - Mai es desa: la fitxa, la llista, el resum i les exportacions el calculen.
+- **Avís de rang** (preg. 8): crear o editar amb una vida (en anys, `life_months ÷ 12`) fora de `min_years`–`max_years`
+  de la categoria desa igual i torna `warnings: [{ code: 'life_out_of_range', minYears, maxYears }]`; també una revisió.
+- **Des d'una despesa** (preg. 2–6): `POST /expenses/{id}/assets` amb `assets: [{ name, categoryId, cost?, inServiceOn?,
+  lifeMonths?, residualValue?, assignedUserId?, serialNumber?, location? }]` (1–20), en una transacció i amb
+  `Idempotency-Key`. Cada actiu hereta la societat, `acquired_on = issue_date`, `in_service_on` (per defecte
+  `issue_date`) i `expense_id`. `cost` per defecte, si només n'hi ha un: el cost de la despesa menys el ja convertit;
+  amb diversos, obligatori. La suma dels actius no arxivats de la despesa no pot passar de `expenses.cost` →
+  `409 asset_cost_exceeds_expense` amb `available`. La despesa ha de ser registrada (`409 expense_not_recorded`), no
+  arxivada (`409 expense_archived`), completa (`409 expense_incomplete`) i sense projecte (`409 expense_has_project`).
+  A l'altra banda: posar projecte a una despesa amb actius no arxivats, o arxivar-la, `409 expense_has_assets`; reduir
+  el seu cost per sota del convertit, `409 asset_cost_exceeds_expense`.
+- **Despesa i resum** (preg. 5): `Expense` porta `assets` (`id`, `inventoryNumber`, `name`), `capitalizedCost` i
+  `assetSuggested` (llindar de la societat posat, despesa registrada i completa, sense projecte ni actius, cost ≥
+  llindar). La despesa continua igual al llibre de rebudes. `GET /expenses/summary` afegeix `investments` (cost
+  convertit de les despeses del període) i `depreciation` (`total` i `byCategory` de categories d'actiu: suma de les
+  quotes dels actius no arxivats de la societat als mesos que toquen el període), i el `cost` de cada categoria de
+  despesa i del total exclou la part convertida.
+- **Edició i període tancat** (preg. 15): camps fiscals d'un actiu = `cost`, `residual_value`, `life_months`,
+  `acquired_on`, `in_service_on`, `opening_*`. Amb `legal_entities.expenses_closed_until` posat:
+  - crear, arxivar, restaurar o canviar un camp fiscal amb l'inici de l'amortització a Whitespring (`in_service_on`, o
+    el dia després d'`opening_as_of`) ≤ la data de tancament (abans o després del canvi) → `409 period_closed`;
+  - una revisió amb `effective_month` ≤ la data, o donar de baixa o desfer-la amb `disposed_on` ≤ la data → el mateix.
+  - La resta de camps (nom, categoria, persona, sèrie, ubicació, notes, bé d'inversió, fitxers) sempre.
+  - Corregir els valors inicials és una edició mentre cap mes afectat no és tancat; canviar una estimació un cop
+    començada és una revisió. Un actiu donat de baixa no accepta canvis fiscals ni revisions (`409 asset_disposed`).
+- **Baixa** (preg. 17): `POST /assets/{id}/disposal` (`disposedOn` ≥ inici, `kind`, `proceeds?`, `invoiceId?`,
+  `notes?`, `version`) i `DELETE /assets/{id}/disposal` (desfer; `version`). Totes dues porten `confirm: 'destructive'`
+  per a l'assistent. `409 already_disposed` / `not_disposed`.
+- **Arxivar** un error: `POST /assets/{id}/archive` (`reason`, `version`, `confirm: 'destructive'`) i `/restore`; un
+  arxivat surt de tot (llistes per defecte, resum, exportacions) i no compta al límit de la despesa.
+- **Fitxers** (preg. 19): `files.owner_type = 'asset'` (la garantia, una foto del número de sèrie). Mateix servei que
+  els justificants: `POST /assets/{id}/files` (multipart), `GET /assets/{id}/files`, `GET` i `DELETE /asset-files/{id}`
+  (retirar = desvincular, `confirm: 'destructive'`). Els justificants de compra són els de la despesa i la fitxa hi
+  enllaça.
+- **Exportacions** (`produces: 'text/csv'` + `response`, JSON amb `format=json`, i per tant eines MCP des de la
+  v0.27.1; `toCsv` neutralitza fórmules):
+  - `GET /assets/register?legalEntityId&year`: un actiu per fila, els que han amortitzat o s'han donat de baixa dins
+    l'any o tenen valor net a l'inici: número d'inventari, nom, categoria, adquisició, inici, cost, residual i vida
+    vigents, acumulat a l'inici de l'any, amortització de l'any, acumulat i valor net a final d'any (o a la baixa),
+    baixa (data, tipus, import, resultat), bé d'inversió i fi de la regularització, número de registre de la despesa i
+    proveïdor.
+  - `GET /assets/schedule?legalEntityId&from&to` (mesos `YYYY-MM`): una fila per actiu i mes amb quota, acumulat i
+    valor net.
+- **Agents i assistent** (preg. 22): etiqueta `Accounting`, tot directe per a un agent amb la marca (no mou diners), cap
+  `approval`. `confirm: 'destructive'`: baixa, desfer-la, arxivar, retirar un fitxer i arxivar una categoria
+  (`confirmIf`). Res al nucli de l'assistent; `searchTools` amb frases («registra un actiu», «converteix la despesa en
+  actiu», «dona de baixa el portàtil», «quadre d'amortització», «registre d'actius»). Les instruccions del servidor MCP
+  hi afegeixen una frase.
+- **Avisos** (preg. 23): cap.
+- **Auditoria.** `asset.create` (inventari, societat, origen), `asset.update` (noms de camps), `asset.revise`,
+  `asset.dispose`, `asset.undispose`, `asset.archive`, `asset.restore`, `asset.file_add`, `asset.file_detach`,
+  `asset_category.*`, `asset_settings.update`. Mai imports ni noms de persones als `console.error`.
+- **Navegació** (preg. 24). Pestanyes de Comptabilitat: Factures · Pressupostos · Despeses · Proveïdors · Recurrents ·
+  **Actius** · Catàleg · Configuració (amb **Categories d'actiu** i, a la societat, **Amortització**: prorrata i
+  llindar). Fitxa de despesa: «Converteix en actiu» (diàleg amb una fila per actiu, el cost repartit a parts iguals
+  per defecte, cèntims a la primera), un avís quan `assetSuggested` i la llista d'actius que en surten. «Nou actiu» a
+  la paleta d'ordres.
+
+## User stories & flows
+
+1. **Tres portàtils.** Despesa registrada (3.600 €) → «Converteix en actiu» → tres files (1.200 € cadascuna, Equips
+   informàtics, persona) → tres actius `A-0001…0003` amb quota de 25 € al mes (48 mesos, inici a mig mes: el primer
+   mes, per dies).
+2. **Actius d'abans.** Actius → Nou actiu: dades d'adquisició, cost, vida, «Ja estava en ús» amb l'acumulat a
+   31/12/2026 → el quadre comença al gener de 2027.
+3. **Venda.** Fitxa → «Dona de baixa»: venda, data, import, factura emesa → resultat i valor net a zero; «Desfés la
+   baixa» si s'ha equivocat.
+4. **Canvi d'estimació.** Fitxa → «Revisa la vida útil»: des del mes, vida nova, motiu → el quadre canvia d'aquell
+   mes endavant.
+5. **Gestor.** Actius → «Exporta» → registre de l'any (CSV) i quadre; Configuració → Període tancat.
+6. **Agent.** `createExpense` d'un equip → `convertExpenseToAssets` (o el nom que doni el contracte) → actiu.
+
+## Architecture touchpoints
+
+- `server/database/schema/accounting.ts` (taules noves, `SERIES_KINDS` + `asset`), `core.ts` (`legal_entities`),
+  `portal.ts` (`files.owner_type`), migració `0049_accounting_assets.sql` (categories inicials i sèrie `asset` de
+  cada societat com a dades afegides a mà).
+- `server/services/accounting/`: `asset-schedule.ts` (pur), `asset-categories.ts`, `assets.ts`, `asset-files.ts`
+  (o el servei de justificants generalitzat), `asset-exports.ts`, `asset-settings.ts`; `expenses.ts` (guardes i camps
+  nous), `expense-exports.ts` (resum), `series.ts` (`asset`).
+- `server/contracts/routes.ts` i `responses.ts`, `server/mcp/server.ts` (instruccions), `server/assistant/tools.ts`
+  (sinònims).
+- `app/pages/accounting/assets/` (`index`, `new`, `[id]`), components `AssetForm`, `AssetSchedule`,
+  `DisposeAssetDialog`, `ReviseAssetDialog`, `ConvertToAssetsDialog`, `AccountingAssetCategories`,
+  `AccountingAssetSettings`; `SearchPicker` (reutilitzat); i18n `ca.json`.
+
+## API
+
+Totes sota `/api/v1`, etiqueta `Accounting`, `auth: 'any'` i `requireAccounting`, llevat que s'indiqui.
+
+| Ruta | Què |
+|---|---|
+| `GET` `POST /asset-categories`, `PATCH /asset-categories/{id}` | categories (arxivar amb `active`) |
+| `GET` `PUT /legal-entities/{id}/asset-settings` | prorrata i llindar (el `PUT`, admin de comptabilitat, persona) |
+| `POST /accounting/asset-preview` | quadre d'un actiu sense desar |
+| `GET` `POST /assets`, `GET` `PATCH /assets/{id}` | actius (el `GET` d'un porta el quadre) |
+| `POST /expenses/{id}/assets` | convertir una despesa en actius |
+| `POST /assets/{id}/revisions` | revisió de vida útil o residual |
+| `POST` `DELETE /assets/{id}/disposal` | baixa i desfer-la |
+| `POST /assets/{id}/archive` · `/restore` | arxivar un error |
+| `GET` `POST /assets/{id}/files`, `GET` `DELETE /asset-files/{id}` | fitxers de l'actiu |
+| `GET /assets/register`, `GET /assets/schedule` | exportacions |
+
+Llista d'actius amb `legalEntityId`, `categoryId`, `status`, `assignedUserId`, `expenseId`, `q` (nom, inventari,
+sèrie), `includeArchived`, `limit` i cursor, i un `summary` (cost, acumulat, valor net i quota del mes en curs per
+moneda). Edicions amb `version` (`409 stale`); creacions amb `Idempotency-Key`. Codis nous: `asset_cost_exceeds_expense`,
+`expense_not_recorded`, `expense_incomplete`, `expense_has_project`, `expense_has_assets`, `asset_disposed`,
+`already_disposed`, `not_disposed`, `asset_archived`, `invalid_opening`, `invalid_revision`, `invalid_user`,
+`invalid_invoice` (si no existeix ja); reutilitzats: `period_closed`, `invalid_category`, `not_archived`,
+`expense_archived`.
+
+## Schema
+
+- `asset_categories`, `assets`, `asset_revisions` (camps a «Decisions locked»).
+- `legal_entities` + `asset_proration`, `asset_suggest_threshold`.
+- `number_series.kind` + `asset`; `files.owner_type` + `asset`.
+- Restriccions: únic `(legal_entity_id, inventory_number)`; `CHECK` cost > 0, 0 ≤ residual < cost, vida 1–1200,
+  `opening_*` tots dos o cap, baixa (`disposed_on` ⇔ `disposal_kind`), proceeds ≥ 0; únic `(asset_id,
+  effective_month)` i `CHECK` dia 1; FK de `expense_id` i `disposal_invoice_id`.
+
+## Behaviors
+
+Per ordre de risc:
+
+1. Sense `canManageAccounting`, totes les rutes d'actius responen `403`, també amb `canViewFinance` o un agent sense la
+   marca.
+2. El quadre és exacte: la suma de quotes és cost − residual al cèntim, amb inici a mig mes (`daily` i
+   `whole_month`), revisions, actius anteriors i baixa a mig mes; mai negatiu; prova pura.
+3. Convertir una despesa no pot passar del seu cost (dues conversions alhora tampoc); mai amb projecte, incompleta,
+   arxivada o per confirmar; després, la despesa no pot agafar projecte, arxivar-se ni baixar de cost.
+4. Amb el període tancat, res que canviï una quota d'un mes tancat (crear, editar, revisar, baixa, arxivar, prorrata)
+   passa (`409 period_closed`); els camps no fiscals, sí.
+5. Dues altes alhora d'una societat reben números d'inventari consecutius.
+6. El resum de despeses treu del cost la part convertida, la posa a `investments` i hi suma l'amortització del
+   període.
+7. La baixa calcula el resultat i para el quadre; desfer-la el torna.
+8. Una vida fora de rang avisa sense bloquejar.
+9. El registre de l'any té l'acumulat inicial, l'amortització de l'any i el valor net que quadren entre si i amb el
+   quadre; JSON i CSV iguals; neutralitza fórmules; també per MCP.
+10. Un agent amb la marca ho pot fer tot sense proposta; l'assistent deixa pendent la baixa i arxivar.
+11. Un fitxer retirat no s'esborra del disc.
+12. Les pantalles d'actius i el diàleg de conversió es fan només amb el teclat i al mòbil, sense errors d'axe (A19).
+
+## Build tickets
+
+### OR-1 — Categories i configuració
+
+- **Goal:** les categories d'actiu i l'ajust d'amortització de cada societat existeixen per API i UI.
+- **Scope:** migració `0049` (`asset_categories` amb les sis inicials, `legal_entities.asset_proration` i
+  `asset_suggest_threshold`, `number_series.kind` + `asset` i la sèrie de cada societat, `files.owner_type` + `asset`);
+  `createDefaultSeries` amb `asset`; serveis i rutes de categories i `asset-settings`; Configuració › «Categories
+  d'actiu» i, a la societat, «Amortització».
+- **Deps:** cap (v0.27.1 publicada).
+- **Done means:** amb la marca creo, edito i arxivo categories; un admin de comptabilitat canvia la prorrata i el
+  llindar; sense la marca, `403`.
+- **Checklist:** `tests/asset-categories.test.ts` (rangs, arxivar, permisos, agent, sèrie de les societats noves i
+  existents); `contracts.test`; tipus; i18n.
+
+### OR-2 — Quadre
+
+- **Goal:** el servidor calcula el quadre mensual de qualsevol actiu.
+- **Scope:** `asset-schedule.ts` (pur: fraccions, acumulat objectiu, revisions, anteriors, baixa, estat, valor net a
+  una data, resultat); `POST /accounting/asset-preview`.
+- **Deps:** OR-1.
+- **Done means:** per a un inici a mig mes amb `daily` i `whole_month`, una revisió, un actiu anterior i una baixa, les
+  quotes i el valor net surten com diu la regla i la suma és exacta.
+- **Checklist:** `tests/asset-schedule.test.ts` (pur, taula de casos; 1 mes de vida; residual; febrer de traspàs;
+  revisió que deixa 0 mesos; residual pujat per sobre del valor net → 0).
+
+### OR-3 — Actiu
+
+- **Goal:** un actiu es registra a mà, es llista, s'edita i s'arxiva.
+- **Scope:** `assets` i `asset_revisions` (taula; les rutes de revisió a l'OR-5); crear (número d'inventari, avís de
+  rang, actius anteriors), llegir (amb quadre), llistar (filtres, cursor, `summary`), editar (`version`), arxivar i
+  restaurar; pestanya «Actius» (llista amb peu de totals) i fitxa amb `AssetForm` i `AssetSchedule`; «Nou actiu» a la
+  paleta.
+- **Deps:** OR-2.
+- **Done means:** per API i UI registro un actiu nou i un d'anterior, veig la quota i el valor net, l'assigno a una
+  persona, l'edito i l'arxivo.
+- **Checklist:** `tests/assets.test.ts` (inventari concurrent, `invalid_user`, `invalid_opening`, avís de rang, estats,
+  `stale`, arxivar).
+
+### OR-4 — Des d'una despesa
+
+- **Goal:** una despesa es converteix en un o més actius i el resum de despeses ho reflecteix.
+- **Scope:** `POST /expenses/{id}/assets`; guardes a `expenses.ts` (projecte, arxivar, cost); camps nous d'`Expense`;
+  `assetSuggested`; resum amb `investments` i `depreciation`; diàleg «Converteix en actiu» i avís a la fitxa de
+  despesa.
+- **Deps:** OR-3.
+- **Done means:** converteixo una despesa en tres actius, no puc passar del cost ni posar-li projecte, i el resum treu
+  el cost convertit i hi suma l'amortització.
+- **Checklist:** `tests/asset-from-expense.test.ts` (límit concurrent, guardes, idempotència, resum, suggeriment).
+
+### OR-5 — Revisions i baixa
+
+- **Goal:** la vida útil i el residual es revisen cap endavant, i un actiu es dona de baixa i es pot desfer.
+- **Scope:** `POST /assets/{id}/revisions`; `POST` i `DELETE /assets/{id}/disposal`; resultat; factura de venda;
+  `ReviseAssetDialog`, `DisposeAssetDialog`.
+- **Deps:** OR-3.
+- **Done means:** una revisió canvia el quadre només d'aquell mes endavant; una venda amb factura mostra el resultat i
+  desfer-la torna l'actiu actiu.
+- **Checklist:** `tests/asset-disposal.test.ts` (revisions invàlides, `asset_disposed`, factura d'una altra societat,
+  desfer).
+
+### OR-6 — Període tancat
+
+- **Goal:** el període tancat de la societat protegeix també l'amortització.
+- **Scope:** la regla de «Edició i període tancat» a crear, editar, revisar, baixa, desfer, arxivar, restaurar i a la
+  prorrata de la societat.
+- **Deps:** OR-4, OR-5.
+- **Done means:** amb el període tancat, cap canvi que mogui una quota d'un mes tancat passa i els camps no fiscals sí;
+  un tancament i una edició alhora no es creuen.
+- **Checklist:** `tests/assets-period.test.ts`.
+
+### OR-7 — Fitxers
+
+- **Goal:** un actiu té els seus fitxers i enllaça els justificants de la despesa.
+- **Scope:** `files.owner_type = 'asset'`; pujar, llistar, baixar i retirar (reutilitzant el servei de justificants);
+  llista de fitxers a la fitxa.
+- **Deps:** OR-3.
+- **Done means:** pujo la garantia d'un actiu, la baixo i la retiro sense que s'esborri del disc.
+- **Checklist:** `tests/asset-files.test.ts`.
+
+### OR-8 — Exportacions
+
+- **Goal:** el gestor baixa el registre d'actius i el quadre.
+- **Scope:** `GET /assets/register` i `GET /assets/schedule` (CSV i JSON, una sola lectura coherent com les de
+  despeses); «Exporta» a la llista.
+- **Deps:** OR-5.
+- **Done means:** el registre de l'any quadra amb el quadre i el resum; CSV i JSON diuen el mateix; per MCP surten com
+  a eines en JSON.
+- **Checklist:** `tests/asset-exports.test.ts`.
+
+### OR-9 — Agents i assistent
+
+- **Goal:** un agent amb la marca gestiona actius per MCP i l'assistent els troba.
+- **Scope:** resums de les eines, `confirm`, instruccions MCP, sinònims de `searchTools` i frases a
+  `tests/assistant-coverage.test.ts`; llistes tancades (`assistant.test`, `proposals.test`, `route-runner`).
+- **Deps:** OR-8.
+- **Done means:** per MCP, un agent converteix una despesa en actiu, el revisa i el dona de baixa sense proposta;
+  l'assistent deixa pendent la baixa.
+- **Checklist:** `tests/assets-agents.test.ts`.
+
+### OR-10 — Accessibilitat, teclat i mòbil
+
+- **Goal:** A19 per a les pantalles noves.
+- **Scope:** `e2e/accounting-assets.spec.ts` (recorregut amb teclat: convertir una despesa, revisar, donar de baixa,
+  exportar), vistes noves a `e2e/a11y.spec.ts`, dades a `e2e/seed.ts`, projectes a `playwright.config.ts`.
+- **Deps:** OR-9.
+- **Done means:** els recorreguts es fan només amb el teclat a escriptori i a 375 px, sense errors d'axe ni scroll
+  horitzontal; tota la suite e2e passa (o només falla el que ja fallava a `main`).
+- **Checklist:** build de producció + Playwright.
+
+### OR-11 — Docs i verificació
+
+- **Goal:** els docs diuen el que fa la v0.28.0.
+- **Scope:** `docs/product-spec.md`, `data-model.md`, `permissions.md`, `integrations.md`, `deployment.md` («Upgrading
+  to v0.28.0»), `verification.md`, `decisions.md`, `roadmap.md`, AGENTS.md, changelog.
+- **Deps:** OR-10.
+- **Done means:** cada comportament nou té el seu lloc als docs i la verificació diu quines proves l'han cobert.
+- **Checklist:** `bun run test`, `bun run typecheck`.
