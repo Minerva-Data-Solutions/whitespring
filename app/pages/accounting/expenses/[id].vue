@@ -3,7 +3,9 @@
 // one, with the server's totals. «Desa» sends the edits with the version they were read at; `409 stale` (someone saved
 // it meanwhile) reads the current version and the form asks only about what both changed. «Arxiva» asks for a reason
 // (it leaves the lists and totals, never deleted, and keeps its number); an archived expense is read only until
-// «Restaura». A possible duplicate is said with a link to the other expense. Only with the accounting flag.
+// «Restaura». A possible duplicate is said with a link to the other expense. «Pagament» (OR-3) shows the derived state
+// as text, the due date and how it was paid; «Marca com a pagada» opens PayExpenseDialog and «Desfés el pagament» asks
+// first. Paying changes the version but keeps the form's unsaved edits. Only with the accounting flag.
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -11,7 +13,8 @@ const route = useRoute()
 const me = useMe()
 const toasts = useToasts()
 const message = useErrorMessage()
-const { day, when } = useFormat()
+const { confirm } = useConfirm()
+const { day, when, money } = useFormat()
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 const id = computed(() => String(route.params.id))
 const { data: expense, error, refresh } = await useFetch<Expense>(() => `/api/v1/expenses/${id.value}` as string)
@@ -86,6 +89,25 @@ async function restore() {
   }
   catch (err) { toasts.error(err) }
 }
+
+// ---- payment (OR-3): the focus goes back to the payment button once the state changes
+const payDialog = ref<{ open: () => Promise<void> } | null>(null)
+const payAction = ref<HTMLButtonElement>()
+const focusPay = () => void nextTick(() => payAction.value?.focus())
+function paid(saved: Expense) {
+  expense.value = saved
+  focusPay()
+}
+async function unpay() {
+  const e = expense.value
+  if (!e || !await confirm({ title: t('accounting.expenses.payment.undoTitle'), text: t('accounting.expenses.payment.undoText'), confirmLabel: t('accounting.expenses.payment.undo'), danger: true })) return
+  try {
+    expense.value = await $fetch<Expense>(`/api/v1/expenses/${e.id}/pay` as string, { method: 'DELETE', query: { version: e.version } })
+    toasts.success(t('accounting.expenses.payment.undone'))
+    focusPay()
+  }
+  catch (err) { toasts.error(err) }
+}
 </script>
 
 <template>
@@ -115,6 +137,29 @@ async function restore() {
           <NuxtLink v-for="d in duplicates" :key="d" :to="`/accounting/expenses/${d}`" class="link ml-1">{{ t('accounting.expenses.openOther') }}</NuxtLink>
         </span>
       </div>
+
+      <section class="card bg-base-100" aria-labelledby="h-expense-payment">
+        <div class="card-body gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="h-expense-payment" class="section-title flex flex-wrap items-center gap-2">{{ t('accounting.expenses.payment.title') }} <ExpensePaymentBadge :status="expense.paymentStatus" small /></h2>
+            <template v-if="!expense.archivedAt">
+              <button v-if="expense.paidOn" ref="payAction" type="button" class="btn btn-sm" @click="unpay">{{ t('accounting.expenses.payment.undo') }}</button>
+              <button v-else ref="payAction" type="button" class="btn btn-sm btn-primary" @click="payDialog?.open()">{{ t('accounting.expenses.payment.pay') }}</button>
+            </template>
+          </div>
+          <div class="text-sm flex flex-col gap-1">
+            <p>{{ expense.dueDate ? t('accounting.expenses.payment.dueOn', { date: day(expense.dueDate) }) : t('accounting.expenses.payment.noDue') }}</p>
+            <template v-if="expense.paidOn">
+              <p>{{ t('accounting.expenses.payment.paidLine', { date: day(expense.paidOn), method: t(`accounting.payments.methods.${expense.paymentMethod}`) }) }}
+                <span v-if="expense.bankAccount">{{ t('accounting.expenses.payment.fromAccount', { account: expense.bankAccount.name }) }}</span></p>
+              <p v-if="expense.chargedAmount" class="num">{{ t('accounting.expenses.payment.charged', { amount: money(expense.chargedAmount, expense.companyCurrency) }) }}</p>
+            </template>
+            <p v-else class="muted">{{ t('accounting.expenses.payment.notPaid') }}</p>
+            <p v-if="expense.archivedAt" class="muted">{{ t('accounting.expenses.payment.archivedHelp') }}</p>
+          </div>
+        </div>
+      </section>
+      <PayExpenseDialog ref="payDialog" :expense="expense" @saved="paid" />
 
       <ExpenseForm
         :key="expense.id" :expense="expense" :saving="saving" :save-error="saveError" :readonly="!!expense.archivedAt" :on-save="save"

@@ -2,14 +2,16 @@
 // Accounting → Despeses (accounting-expenses OR-2): every expense, newest first, with «Carrega'n més» (the API's
 // cursor). «Nova despesa» opens the form; the search is always there and the rest of the filters sit behind «Filtres».
 // Each row: register number and supplier (or description), category, state (to review, incomplete, archived), date and
-// amount. The footer adds up everything that matches (all pages) in each company's currency, as the server summed it,
+// amount, with the payment state as text and the due date (OR-3; «Pagament» filters by it). The footer adds up everything that matches (all pages) in each company's currency, as the server summed it,
 // and says how many incomplete expenses (another currency without a rate) are left out — never counted as 0.
+import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
+
 interface Named { id: string, name: string }
 interface Item {
   id: string, registerNumber: string | null, status: 'to_confirm' | 'recorded', legalEntity: Named, supplier: Named | null, category: Named,
   description: string | null, documentKind: string, documentNumber: string | null, issueDate: string, currency: string, companyCurrency: string,
   documentTotal: string, total: string | null, payable: string | null, cost: string | null, deductibleTax: string | null, complete: boolean,
-  needsReview: boolean, archivedAt: string | null
+  needsReview: boolean, archivedAt: string | null, dueDate: string | null, paidOn: string | null, paymentStatus: ExpensePaymentStatus
 }
 interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
 interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
@@ -18,14 +20,14 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
 const filtersOpen = ref(false)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'needsReview', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (['legalEntityId', 'supplierId', 'categoryId', 'payment', 'needsReview', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
 })
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', payment: '', needsReview: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -81,6 +83,12 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </label>
+        <label class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.expenses.payment.filter') }}</span>
+          <select v-model="filters.payment" class="select select-sm w-full">
+            <option value="">{{ t('accounting.expenses.payment.any') }}</option>
+            <option v-for="p in EXPENSE_PAYMENT_STATUSES" :key="p" :value="p">{{ p === 'pending' ? t('accounting.expenses.payment.pendingFilter') : t(`accounting.expenses.payment.status.${p}`) }}</option>
+          </select>
+        </label>
         <label v-if="entities.length > 1" class="form-control w-full sm:w-52"><span class="label">{{ t('accounting.entity') }}</span>
           <select v-model="filters.legalEntityId" class="select select-sm w-full">
             <option value="">{{ t('accounting.invoices.anyEntity') }}</option>
@@ -121,12 +129,13 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
                 <div v-if="entities.length > 1" class="text-meta muted">{{ i.legalEntity.name }}</div>
               </div>
               <div class="doc-row-state">
+                <ExpensePaymentBadge v-if="!i.archivedAt" :status="i.paymentStatus" small />
                 <span v-if="i.archivedAt" class="badge badge-sm status-pill pstatus-archived">{{ t('accounting.expenses.archivedBadge') }}</span>
                 <span v-if="i.status === 'to_confirm'" class="badge badge-sm status-pill pstatus-draft">{{ t('accounting.expenses.toConfirm') }}</span>
                 <span v-if="i.needsReview" class="badge badge-sm badge-outline">{{ t('accounting.expenses.needsReview') }}</span>
                 <span v-if="!i.complete" class="badge badge-sm badge-warning">{{ t('accounting.expenses.incomplete') }}</span>
               </div>
-              <div class="doc-row-dates text-meta muted"><span>{{ day(i.issueDate) }}</span></div>
+              <div class="doc-row-dates text-meta muted"><span>{{ day(i.issueDate) }}</span><span v-if="i.dueDate && !i.paidOn">{{ t('accounting.expenses.payment.dueOn', { date: day(i.dueDate) }) }}</span></div>
               <div class="doc-row-amount">
                 <div class="num font-semibold">{{ i.complete ? money(i.total, i.companyCurrency) : money(i.documentTotal, i.currency) }}</div>
                 <div v-if="i.currency !== i.companyCurrency && i.complete" class="text-meta muted num">{{ money(i.documentTotal, i.currency) }}</div>

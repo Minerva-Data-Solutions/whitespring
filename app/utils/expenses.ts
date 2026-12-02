@@ -7,6 +7,11 @@ export type ExpenseDocumentKind = typeof EXPENSE_DOCUMENT_KINDS[number]
 export const TAX_REGIMES = ['normal', 'reverse_charge', 'exempt', 'not_subject'] as const
 export type TaxRegime = typeof TAX_REGIMES[number]
 export const RATE_SOURCES = ['ecb', 'central_bank', 'customs', 'bank', 'manual'] as const
+/** The server derives it (OR-3): paid ⇔ a payment day; overdue = unpaid past its due date. */
+export const EXPENSE_PAYMENT_STATUSES = ['pending', 'paid', 'overdue'] as const
+export type ExpensePaymentStatus = typeof EXPENSE_PAYMENT_STATUSES[number]
+export const PAYMENT_METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const
+export type PaymentMethod = typeof PAYMENT_METHODS[number]
 
 export interface ExpenseTaxLine {
   position: number, base: string, regime: TaxRegime, taxRateId: string | null, percent: string | null, tax: string,
@@ -27,6 +32,7 @@ export interface Expense extends ExpenseTotals {
   description: string | null, documentKind: ExpenseDocumentKind, documentNumber: string | null, issueDate: string, operationDate: string | null,
   dueDate: string | null, notes: string | null, currency: string, exchangeRate: string | null, rateSource: typeof RATE_SOURCES[number] | null, rateDate: string | null,
   needsReview: boolean, archivedAt: string | null, archiveReason: string | null, createdAt: string, updatedAt: string
+  paymentStatus: ExpensePaymentStatus, paidOn: string | null, paymentMethod: PaymentMethod | null, bankAccount: { id: string, name: string } | null, chargedAmount: string | null
 }
 export interface ExpenseSaved extends Expense { warnings: { code: 'possible_duplicate', expenseId: string }[] }
 

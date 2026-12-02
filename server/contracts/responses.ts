@@ -230,13 +230,18 @@ export const ExpenseCalculation = z.object({
 }).meta({ id: 'ExpenseCalculation', description: 'An expense as it would be computed: nothing is saved' })
 const ExpenseStatus = z.enum(['to_confirm', 'recorded']).meta({ description: 'recorded: in the register, with a number · to_confirm: made by a recurring expense, waiting for the real amounts' })
 const ExpenseDocumentKind = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
+const ExpensePaymentStatus = z.enum(['pending', 'paid', 'overdue']).meta({ description: 'Derived: paid (it has `paidOn`) · overdue (not paid and its due date before today, installation time zone) · pending' })
+const expensePaymentListed = { dueDate: n(date), paidOn: n(date).meta({ description: 'Day it was paid; null while unpaid' }), paymentStatus: ExpensePaymentStatus }
 export const Expense = z.object({
   id, registerNumber: n(z.string()).meta({ description: 'Correlative per company (register of received invoices); null while to confirm' }), status: ExpenseStatus,
   legalEntity: Named, companyCurrency: z.string(), supplier: n(z.object({ id, name: z.string(), taxId: n(z.string()) })),
   category: z.object({ id, name: z.string(), kind: z.enum(['general', 'entertainment']) }), description: n(z.string()),
-  documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, operationDate: n(date), dueDate: n(date), notes: n(z.string()),
+  documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, operationDate: n(date), dueDate: n(date).meta({ description: 'When it has to be paid' }), notes: n(z.string()),
   currency: z.string().meta({ description: 'Currency of the document' }), exchangeRate: n(rate8).meta({ description: '1 unit of the document currency in the company\'s; null in the company\'s currency or while unknown' }),
   rateSource: n(z.enum(['ecb', 'central_bank', 'customs', 'bank', 'manual'])), rateDate: n(date), ...expenseTotals,
+  paymentStatus: ExpensePaymentStatus, paidOn: n(date).meta({ description: 'Day it was paid; null while unpaid' }),
+  paymentMethod: n(z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other'])), bankAccount: n(Named).meta({ description: 'Account it was paid from' }),
+  chargedAmount: n(money).meta({ description: 'What the bank charged, in the company\'s currency (informative)' }),
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
   createdBy: uid, version: z.number().int(), ...stamps,
@@ -249,7 +254,7 @@ export const ExpenseListItem = z.object({
   id, registerNumber: n(z.string()), status: ExpenseStatus, legalEntity: Named, supplier: n(Named), category: Named, description: n(z.string()),
   documentKind: ExpenseDocumentKind, documentNumber: n(z.string()), issueDate: date, currency: z.string(), companyCurrency: z.string(),
   documentTotal: money.meta({ description: 'Document currency' }), total: n(money).meta({ description: 'Company currency; null while incomplete' }),
-  payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), needsReview: z.boolean(), archivedAt: n(dt),
+  payable: n(money), cost: n(money), deductibleTax: n(money), complete: z.boolean(), ...expensePaymentListed, needsReview: z.boolean(), archivedAt: n(dt),
   version: z.number().int(), ...stamps,
 }).meta({ id: 'ExpenseListItem' })
 export const ExpenseList = z.object({

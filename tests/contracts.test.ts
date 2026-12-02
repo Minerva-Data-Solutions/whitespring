@@ -95,7 +95,7 @@ import { createCatalogItem, listCatalogItems, updateCatalogItem } from '../serve
 import { createExpenseCategory, listExpenseCategories, updateExpenseCategory } from '../server/services/accounting/expense-categories'
 import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../server/services/accounting/suppliers'
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
-import { archiveExpense, createExpense, getExpense, listExpenses, previewExpense, restoreExpense, updateExpense } from '../server/services/accounting/expenses'
+import { archiveExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
 import { createCreditNote, issueInvoice, previewCreditNote } from '../server/services/accounting/issue'
 import { createInvoicePayment, listInvoicePayments } from '../server/services/accounting/payments'
@@ -199,7 +199,9 @@ beforeAll(async () => {
   await createExpense(admin, routes.createExpense.body.parse({ legalEntityId: ent.id, categoryId: expCat.id, documentKind: 'ticket', issueDate: '2026-06-01', currency: 'USD', lines: [{ base: '9.99' }] }))
   const expUpd = r('updateExpense', await updateExpense(admin, exp.id, { notes: 'Revisada', version: exp.version })) as { version: number }
   const expArch = r('archiveExpense', await archiveExpense(admin, exp.id, { reason: 'Prova', version: expUpd.version })) as { version: number }
-  r('restoreExpense', await restoreExpense(admin, exp.id, { version: expArch.version }))
+  const expBack = r('restoreExpense', await restoreExpense(admin, exp.id, { version: expArch.version })) as { version: number }
+  const expPaid = r('payExpense', await payExpense(admin, exp.id, routes.payExpense.body.parse({ method: 'card', chargedAmount: '12.30', version: expBack.version }))) as { version: number }
+  r('unpayExpense', await unpayExpense(admin, exp.id, { version: expPaid.version }))
   r('getExpense', await getExpense(admin, exp.id))
   r('listExpenses', await listExpenses(admin, { includeArchived: true }))
   // Accounting OR-3: invoice drafts (a rate, a «no tax» reason and a line without either) and the calculation.

@@ -306,12 +306,12 @@ describe('OR-6 my devices', () => {
 })
 
 describe('OR-6 what is pushed', () => {
-  it('until the person chooses, push is on for the nine kinds that ask for action and off for the rest', async () => {
+  it('until the person chooses, push is on for the ten kinds that ask for action and off for the rest', async () => {
     const ana = await makeUser('member', 'Ana')
     const prefs = await getNotificationPreferences(ana)
     expect(prefs.map(p => p.kind)).toEqual([...TEAM_NOTIFICATION_KINDS])
     expect(prefs.filter(p => p.push).map(p => p.kind).sort()).toEqual([...PUSH_DEFAULT_KINDS].sort())
-    expect(PUSH_DEFAULT_KINDS).toHaveLength(9)
+    expect(PUSH_DEFAULT_KINDS).toHaveLength(10)
     expect(prefs.every(p => p.email && p.inApp)).toBe(true)
   })
 

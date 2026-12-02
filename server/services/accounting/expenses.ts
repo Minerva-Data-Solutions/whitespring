@@ -5,12 +5,14 @@
 // A recorded expense takes the next register number of its company's `expense` series in the same transaction that
 // holds the series row (consecutive, never lost). Anyone with the accounting flag, agents included, registers directly
 // (registering moves no money); what an agent registers is born «to review». Archived, never deleted.
+// Paying (OR-3) is a date and a method on the expense itself (no partial payments); the payment state is derived when
+// reading: paid ⇔ `paid_on`; overdue = unpaid and its due date before today (installation time zone).
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import {
-  EXPENSE_DOCUMENT_KINDS, EXPENSE_STATUSES, expenseCategories, expenses, expenseTaxLines, legalEntities, RATE_SOURCES, suppliers, TAX_REGIMES,
-  taxRates, withholdingTypes, type ExpenseStatus,
+  bankAccounts, EXPENSE_DOCUMENT_KINDS, EXPENSE_STATUSES, expenseCategories, expenses, expenseTaxLines, legalEntities, PAYMENT_METHODS, RATE_SOURCES, suppliers,
+  TAX_REGIMES, taxRates, withholdingTypes, type ExpenseStatus,
 } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -82,9 +84,22 @@ export const ArchiveExpenseInput = z.object({
   version: z.number().int().positive(),
   reason: z.string().trim().min(1).max(500).meta({ description: 'Why it is archived (kept with it)' }),
 })
+export const PayExpenseInput = z.object({
+  paidOn: dateOnly.optional().meta({ description: 'Day it was paid; default today (installation time zone). Never in the future (400 paid_on_future)' }),
+  method: z.enum(PAYMENT_METHODS).meta({ description: 'How it was paid' }),
+  bankAccountId: id.nullish().meta({ description: 'Account it was paid from: an active account of the company that received the expense (GET /legal-entities/{id}/bank-accounts), else 400 invalid_bank_account' }),
+  chargedAmount: money.refine(v => /[1-9]/.test(v), { message: 'must be greater than 0' }).nullish()
+    .meta({ description: 'What the bank actually charged, in the company\'s currency (e.g. a foreign-currency invoice with its fees); informative, the totals do not change' }),
+  version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
+})
+export const UnpayExpenseQuery = z.object({ version: z.coerce.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }) })
+/** Derived payment state; the list filter takes the same values (`pending` = everything unpaid, overdue included). */
+export const EXPENSE_PAYMENT_STATES = ['pending', 'paid', 'overdue'] as const
+export type ExpensePaymentState = typeof EXPENSE_PAYMENT_STATES[number]
 const flag = z.enum(['true', 'false']).optional().transform(v => (v === undefined ? undefined : v === 'true'))
 export const ExpenseListQuery = z.object({
   legalEntityId: id.optional(), supplierId: id.optional(), categoryId: id.optional(), status: csvList(EXPENSE_STATUSES),
+  payment: csvList(EXPENSE_PAYMENT_STATES).meta({ description: 'Comma-separated: pending (not paid, overdue ones included) · paid · overdue (not paid and its due date before today)' }),
   needsReview: flag.meta({ description: 'true: only those to review (registered by an agent); false: only reviewed or by a person' }),
   incomplete: flag.meta({ description: 'true: only those in another currency without a rate; false: only complete ones' }),
   includeArchived: flag.meta({ description: 'true: archived ones too (marked `archivedAt`)' }),
@@ -264,6 +279,18 @@ function totalsView(r: Pick<Resolved, 'lines' | 'withholding' | 'totals'>) {
 
 // ---- reading
 
+/** The payment state of a row on the day `on` (YYYY-MM-DD, installation time zone). */
+export const paymentStatusOf = (e: Pick<Expense, 'paidOn' | 'dueDate'>, on: string): ExpensePaymentState =>
+  e.paidOn ? 'paid' : e.dueDate && e.dueDate < on ? 'overdue' : 'pending'
+/** The same, as SQL: one definition for the list, its filter and the overdue notices. */
+const unpaid = sql`${expenses.paidOn} is null`
+export const overdueOn = (on: string) => sql`(${unpaid} and ${expenses.dueDate} < ${on}::date)`
+const paymentStatusSql = (on: string) => sql<ExpensePaymentState>`case when ${expenses.paidOn} is not null then 'paid' when ${overdueOn(on)} then 'overdue' else 'pending' end`
+function paymentFilter(on: string, values: readonly ExpensePaymentState[] | undefined) {
+  if (!values?.length) return undefined
+  return or(...values.map(v => (v === 'paid' ? isNotNull(expenses.paidOn) : v === 'pending' ? unpaid : overdueOn(on))))
+}
+
 async function linesOf(db: DbOrTx, expenseId: string) {
   return db.select().from(expenseTaxLines).where(eq(expenseTaxLines.expenseId, expenseId)).orderBy(asc(expenseTaxLines.position))
 }
@@ -287,9 +314,9 @@ async function load(db: DbOrTx, expenseId: string, lock = false) {
 async function view(db: DbOrTx, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
-    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind,
+    categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name,
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
-    .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).where(eq(expenses.id, e.id))
+    .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId)).where(eq(expenses.id, e.id))
   const stored = await linesOf(db, e.id)
   const lines = stored.map(l => ({ taxRateId: l.taxRateId, base: toCents(l.base), regime: l.regime, percent: l.percent, tax: toCents(l.tax), deductiblePercent: l.deductiblePercent }))
   const withholding = e.withholdingTypeId ? { typeId: e.withholdingTypeId, percent: e.withholdingPercent!, base: e.withholdingBase! } : null
@@ -306,6 +333,8 @@ async function view(db: DbOrTx, e: Expense) {
     operationDate: e.operationDate, dueDate: e.dueDate, notes: e.notes,
     currency: e.currency, exchangeRate: e.exchangeRate, rateSource: e.rateSource, rateDate: e.rateDate,
     ...totalsView({ lines, withholding, totals }),
+    paymentStatus: paymentStatusOf(e, await today(db)), paidOn: e.paidOn, paymentMethod: e.paymentMethod,
+    bankAccount: e.bankAccountId ? { id: e.bankAccountId, name: p!.bankAccountName! } : null, chargedAmount: e.chargedAmount,
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
     createdBy: e.createdBy, version: e.version, createdAt: e.createdAt, updatedAt: e.updatedAt,
@@ -487,6 +516,52 @@ export async function restoreExpense(actor: Actor, expenseId: string, input: { v
   })
 }
 
+// ---- payment
+
+/**
+ * POST /expenses/{id}/pay: paid on a day (never in the future), with a method and, optionally, the account of the same
+ * company it left from and what the bank charged. The row is held `FOR UPDATE`, so two payments at once give one
+ * 409 already_paid. Allowed with the period closed (OR-7): paying is not a fiscal field.
+ */
+export async function payExpense(actor: Actor, expenseId: string, input: z.output<typeof PayExpenseInput>, key?: string) {
+  requireAccounting(actor)
+  return onceByKey(actor.userId, key, 'expenses.pay', async (tx) => {
+    const cur = await load(tx, expenseId, true)
+    if (cur.archivedAt) fail(409, 'expense_archived')
+    if (cur.paidOn) fail(409, 'already_paid')
+    if (cur.version !== input.version) fail(409, 'stale')
+    const day = await today(tx)
+    const paidOn = input.paidOn ?? day
+    if (paidOn > day) fail(400, 'paid_on_future')
+    if (input.bankAccountId) {
+      const [b] = await tx.select({ legalEntityId: bankAccounts.legalEntityId, active: bankAccounts.active }).from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId))
+      if (!b || b.legalEntityId !== cur.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
+    }
+    const [row] = await tx.update(expenses).set({
+      paidOn, paymentMethod: input.method, bankAccountId: input.bankAccountId ?? null, chargedAmount: input.chargedAmount ? fromCents(toCents(input.chargedAmount)) : null,
+      version: cur.version + 1, updatedAt: new Date(),
+    }).where(eq(expenses.id, expenseId)).returning()
+    // Never amounts: the day, the method and the account.
+    await audit(tx, actor, 'expense.pay', 'expense', expenseId, { registerNumber: cur.registerNumber, paidOn, method: input.method, bankAccountId: input.bankAccountId ?? null })
+    return view(tx, row!)
+  })
+}
+
+/** DELETE /expenses/{id}/pay: it was not paid after all (or not that way); pending again, audited with what it was. */
+export async function unpayExpense(actor: Actor, expenseId: string, input: z.output<typeof UnpayExpenseQuery>) {
+  requireAccounting(actor)
+  return getDb().transaction(async (tx) => {
+    const cur = await load(tx, expenseId, true)
+    if (cur.archivedAt) fail(409, 'expense_archived')
+    if (!cur.paidOn) fail(409, 'not_paid')
+    if (cur.version !== input.version) fail(409, 'stale')
+    const [row] = await tx.update(expenses).set({ paidOn: null, paymentMethod: null, bankAccountId: null, chargedAmount: null, version: cur.version + 1, updatedAt: new Date() })
+      .where(eq(expenses.id, expenseId)).returning()
+    await audit(tx, actor, 'expense.unpay', 'expense', expenseId, { registerNumber: cur.registerNumber, paidOn: cur.paidOn, method: cur.paymentMethod })
+    return view(tx, row!)
+  })
+}
+
 /**
  * POST /accounting/expense-preview: the totals of an expense that is not saved (yet); nothing is written. With
  * `expenseId`, the saved expense fills what the body omits and keeps what it already had.
@@ -519,12 +594,14 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
   requireAccounting(actor)
   const db = getDb()
   const limit = f.limit ?? 50
+  const day = await today(db)
   const q = f.q?.trim().replace(/[\\%_]/g, m => `\\${m}`)
   const where: (SQL | undefined)[] = [
     f.legalEntityId ? eq(expenses.legalEntityId, f.legalEntityId) : undefined,
     f.supplierId ? eq(expenses.supplierId, f.supplierId) : undefined,
     f.categoryId ? eq(expenses.categoryId, f.categoryId) : undefined,
     f.status?.length ? inArray(expenses.status, f.status) : undefined,
+    paymentFilter(day, f.payment),
     f.needsReview === undefined ? undefined : eq(expenses.needsReview, f.needsReview),
     f.incomplete === undefined ? undefined : f.incomplete ? isNull(expenses.total) : isNotNull(expenses.total),
     f.includeArchived ? undefined : isNull(expenses.archivedAt),
@@ -541,6 +618,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     description: expenses.description, documentKind: expenses.documentKind, documentNumber: expenses.documentNumber, issueDate: expenses.issueDate,
     currency: expenses.currency, companyCurrency: legalEntities.currency, documentTotal: expenses.documentTotal, total: expenses.total, payable: expenses.payable,
     cost: expenses.cost, deductibleTax: expenses.deductibleTax, needsReview: expenses.needsReview, archivedAt: expenses.archivedAt,
+    dueDate: expenses.dueDate, paidOn: expenses.paidOn, paymentStatus: paymentStatusSql(day),
     version: expenses.version, createdAt: expenses.createdAt, updatedAt: expenses.updatedAt, at: sql<string>`${expenses.createdAt}::text`,
   }).from(expenses)
     .innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
@@ -566,7 +644,8 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
       supplier: r.supplierId ? { id: r.supplierId, name: r.supplierName! } : null, category: { id: r.categoryId, name: r.categoryName },
       description: r.description, documentKind: r.documentKind, documentNumber: r.documentNumber, issueDate: r.issueDate,
       currency: r.currency, companyCurrency: r.companyCurrency, documentTotal: r.documentTotal, total: r.total, payable: r.payable, cost: r.cost,
-      deductibleTax: r.deductibleTax, complete: r.total !== null, needsReview: r.needsReview, archivedAt: r.archivedAt,
+      deductibleTax: r.deductibleTax, complete: r.total !== null, dueDate: r.dueDate, paidOn: r.paidOn, paymentStatus: r.paymentStatus,
+      needsReview: r.needsReview, archivedAt: r.archivedAt,
       version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
     })),
     nextCursor,

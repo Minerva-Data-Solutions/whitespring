@@ -350,6 +350,32 @@ Per ordre de risc:
 - **Done means:** marco una despesa pagada amb compte i import carregat i la desfaig; una de pendent vençuda avisa un
   cop a cada persona amb la marca, també per push.
 - **Checklist:** `tests/expense-payments.test.ts` (compte d'una altra societat, doble pagament, avís un sol cop).
+- **Fet (2026-12-02).** Decisions de construcció, INICIALS:
+  - Sense migració: les columnes de pagament ja hi eren (OR-2) i `notifications.kind` no té `CHECK`.
+  - `POST /expenses/{id}/pay`: `paidOn` opcional (per defecte avui, mai futur: `400 paid_on_future`, el mateix codi que
+    els cobraments, amb el text ampliat), `method`, `bankAccountId` (actiu i de la mateixa societat; qualsevol moneda,
+    perquè una factura en USD es pot pagar des del compte en EUR), `chargedAmount` (> 0, moneda de la societat,
+    informatiu: no toca els totals), `version` al cos i `Idempotency-Key`. Ordre de les comprovacions: arxivada
+    (`expense_archived`), estat (`already_paid` / `not_paid`), `version` (`stale`). Pagar i desfer pugen la `version`.
+  - `DELETE /expenses/{id}/pay` porta `version` a la query (obligatòria, com `unmarkMonthCloseSent`) i
+    `confirm: 'destructive'`. Cap de les dues és `approval` (registrar un pagament no mou diners): `payExpense` és a
+    `NOT_OUTWARD` de `tests/proposals.test.ts` perquè el cos té un import.
+  - Una despesa «per confirmar» també es pot marcar pagada (una subscripció es cobra abans de confirmar-la); l'avís, no.
+  - Estat derivat `paymentStatus` (`pending` | `paid` | `overdue`) a la fitxa i a la llista (amb `dueDate` i `paidOn`);
+    la fitxa porta també `paymentMethod`, `bankAccount` (id i nom) i `chargedAmount`. Filtre `payment` (llista separada
+    per comes): `pending` = totes les no pagades, vençudes incloses; `overdue` = no pagades amb venciment anterior a avui
+    (zona de la instal·lació). Una definició SQL (`overdueOn`) per a la llista, el filtre i l'avís.
+  - Avís `expense_payable_overdue` (`server/services/accounting/expense-notices.ts`, al planificador després del de
+    factures): només `recorded` i no arxivades; títol = proveïdor, si no el concepte, si no la categoria; `dedupeKey`
+    `expense-overdue:<id>` (un cop per despesa i persona, encara que es desfaci el pagament). Destinataris i hora
+    compartits amb el de factures (`accountingPeople`, `morningOf` a `overdue-notices.ts`). Push per defecte (deu tipus a
+    `PUSH_DEFAULT_KINDS`), al grup «La teva feina» de les preferències.
+  - Auditoria: `expense.pay` (número, dia, mètode, compte) i `expense.unpay` (número, dia i mètode que tenia); mai
+    imports.
+  - UI: a la fitxa, secció «Pagament» entre els avisos i el formulari (estat en text, venciment, com s'ha pagat) amb
+    «Marca com a pagada» (`PayExpenseDialog`, compte per defecte de la societat preseleccionat) o «Desfés el pagament»
+    (confirmació); el focus torna al botó i les edicions sense desar del formulari es conserven. A la llista,
+    `ExpensePaymentBadge` (no a les arxivades), «Venciment: …» mentre no està pagada i el filtre «Pagament».
 
 ### OR-4 — Justificants
 
