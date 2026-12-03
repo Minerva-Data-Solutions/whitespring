@@ -101,6 +101,7 @@ import { getExpensesPeriod, setExpensesPeriod } from '../server/services/account
 import { createAssetCategory, listAssetCategories, updateAssetCategory } from '../server/services/accounting/asset-categories'
 import { getAssetSettings, setAssetSettings } from '../server/services/accounting/asset-settings'
 import { previewAsset } from '../server/services/accounting/asset-preview'
+import { archiveAsset, createAsset, getAsset, listAssets, restoreAsset, updateAsset } from '../server/services/accounting/assets'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -119,7 +120,7 @@ import { createRecurringExpense, getRecurringExpense, listRecurringExpenses, run
 import { today as accountingToday } from '../server/services/accounting/documents'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
-import { files as filesTable } from '../server/database/schema'
+import { assets, files as filesTable } from '../server/database/schema'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -247,6 +248,15 @@ beforeAll(async () => {
   r('setAssetSettings', await setAssetSettings(admin, ent.id, routes.setAssetSettings.body.parse({ proration: 'whole_month', suggestThreshold: '300' })))
   r('getAssetSettings', await getAssetSettings(admin, ent.id))
   r('previewAsset', await previewAsset(admin, routes.previewAsset.body.parse({ legalEntityId: ent.id, cost: '1200', lifeMonths: 48, inServiceOn: '2026-01-15', categoryId: assetCat.id, opening: { accumulated: '100', asOf: '2026-03-31' } })))
+  // Accounting assets OR-3: an asset already in use, assigned to a person, edited, archived and restored, and a disposed one.
+  const asset = r('createAsset', await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Portàtil', categoryId: assetCat.id, acquiredOn: '2026-01-15', cost: '1200', residualValue: '100', serialNumber: 'C02', opening: { accumulated: '100', asOf: '2026-03-31' }, assignedUserId: admin.userId, investmentGood: true, regularizationUntil: '2030-12-31' }))) as { id: string, version: number }
+  const assetUpd = r('updateAsset', await updateAsset(admin, asset.id, { location: 'Oficina', lifeMonths: 120, version: asset.version })) as { version: number }
+  const assetArch = r('archiveAsset', await archiveAsset(admin, asset.id, { reason: 'Prova', version: assetUpd.version })) as { version: number }
+  r('restoreAsset', await restoreAsset(admin, asset.id, { version: assetArch.version }))
+  await getDb().update(assets).set({ disposedOn: '2026-06-30', disposalKind: 'sale', disposalProceeds: '500', disposalNotes: 'Venut', disposedBy: admin.userId }).where(eq(assets.id, asset.id))
+  r('getAsset', await getAsset(admin, asset.id))
+  await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Furgoneta', categoryId: assetCat.id, acquiredOn: '2090-01-01', cost: '9000', opening: { accumulated: '100', asOf: '2099-12-31' } }))
+  r('listAssets', await listAssets(admin, { includeArchived: true }))
   // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
   r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))

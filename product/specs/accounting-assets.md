@@ -303,6 +303,46 @@ Per ordre de risc:
   persona, l'edito i l'arxivo.
 - **Checklist:** `tests/assets.test.ts` (inventari concurrent, `invalid_user`, `invalid_opening`, avís de rang, estats,
   `stale`, arxivar).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Esquema: `assets` i `asset_revisions` amb totes les columnes de «Decisions locked» (també les de baixa, `expense_id`
+    i `disposal_invoice_id`) i els `CHECK` de l'apartat Schema; `opening_as_of ≥ in_service_on` i l'acumulat ≤ cost −
+    residual també a la BD. `cost`, residual i acumulat `numeric(14,2)`. La 0049 s'ha regenerat (les dues sentències de
+    dades continuen al final, tal com eren).
+  - `server/services/accounting/assets.ts`: crear (`Idempotency-Key`; la fila de la societat `FOR SHARE`; el número es
+    pren amb `seriesOf(…, 'asset', true)` + `takeNumber` a la mateixa transacció; per defecte, inici = adquisició, vida =
+    la de la categoria, residual 0), llegir (quadre amb les revisions i la prorrata de la societat, i els derivats
+    d'avui: `status`, `currentLifeMonths`, `currentResidualValue`, `depreciable`, `monthlyQuota` —la nominal de l'inici—,
+    `currentMonthDepreciation`, `accumulated`, `netBookValue`, `endMonth`; vistes de despesa, categoria, persona i baixa
+    amb el resultat), llistar, editar, arxivar i restaurar. `assetScheduleOf` és exportada per a l'OR-4 i l'OR-8;
+    `insertAsset(tx, actor, input, { expenseId })` és el punt d'entrada de la conversió (OR-4).
+  - Categoria: activa en crear; en editar, la que ja tenia s'accepta encara que s'hagi arxivat (com a despeses). Persona:
+    `requireInternalUser(…, { personOnly: true })` (agents, desactivats o desconeguts → `400 invalid_user`); en editar,
+    la que ja tenia es manté encara que s'hagi desactivat.
+  - `regularization_until` només es desa amb `investmentGood` (si no, `null`, com `rebillable` sense projecte).
+  - Edició: camps fiscals = `FISCAL_FIELDS` (`cost`, `residualValue`, `lifeMonths`, `acquiredOn`, `inServiceOn`,
+    `opening*`); enviar els mateixos valors no és un canvi. Un canvi fiscal en un actiu donat de baixa → `409
+    asset_disposed`; si deixa una revisió abans del nou inici → `400 invalid_revision`. Avís de rang en crear i en editar
+    quan el `PATCH` porta `lifeMonths` o `categoryId`. Un arxivat no canvia (`409 asset_archived`).
+  - **Per a l'OR-6:** totes les escriptures que mouen una quota (crear, canvi fiscal, arxivar, restaurar) passen per
+    `assertScheduleWritable(entity, abans, després)` amb la societat `FOR SHARE`; ara és buida amb un
+    `TODO(accounting-assets OR-6)`.
+  - Llista: l'estat és derivat, així que els filtres de BD s'apliquen primer, es calculen els quadres de tot el que
+    coincideix una vegada (resum i filtre d'estat) i la pàgina es llegeix per id amb el cursor de sempre. Arxivats només
+    amb `includeArchived` o `status=archived`. `summary.totals` per moneda només dels no arxivats ni donats de baixa (cost,
+    acumulat, valor net i quota del mes); un actiu anterior amb `opening_as_of` encara per arribar no té valor conegut avui
+    (`null`) i només compta a `summary.unknownCount`.
+  - Auditoria: `asset.create` (inventari, societat, `origin: manual|expense`), `asset.update` (inventari i noms de camps
+    enviats), `asset.archive`, `asset.restore` (inventari). Codis nous: `asset_archived`, `asset_disposed`,
+    `invalid_revision` (traduïts).
+  - UI: pestanya «Actius» (després de «Recurrents»; `AccountingAssets`: cerca, filtres de categoria, estat, persona,
+    societat i arxivats; files amb l'estat en text —`AssetStatusBadge`—, el valor net d'avui i la quota del mes; peu amb
+    els totals del servidor i l'avís dels desconeguts). `AssetForm` (dades amb vida en anys + mesos, «Ja estava en ús»,
+    fitxa; vista prèvia del servidor mentre s'escriu, i el quadre del mateix actiu mentre no es toca res fiscal) i
+    `AssetSchedule` (anys plegables amb `<details>`, l'any en curs obert, taula per mesos amb el total de l'any). En una
+    fitxa desada, «Desa» envia només els camps canviats: després d'un `409 stale` la pàgina recarrega l'actiu, el
+    formulari manté les edicions i avisa (sense el panell de conflictes de despeses). `SearchPicker` té la font `people`
+    (`/users`, filtrada al navegador perquè la ruta no cerca; als formularis, només persones actives). «Nou actiu» a la
+    paleta. Sense botons de conversió, revisions, baixa ni fitxers (tiquets posteriors).
 
 ### OR-4 — Des d'una despesa
 

@@ -1,5 +1,5 @@
 {
-  "id": "0fbf8d9c-91a5-46af-bf5a-fc047b9e5efa",
+  "id": "15013cd6-df9e-442b-a632-94cb923009ac",
   "prevId": "82c2903b-588f-4a4d-8626-00e53521081b",
   "version": "7",
   "dialect": "postgresql",
@@ -12726,6 +12726,568 @@
         "asset_categories_years": {
           "name": "asset_categories_years",
           "value": "(\"asset_categories\".\"min_years\" is null or \"asset_categories\".\"min_years\" between 1 and 100) and (\"asset_categories\".\"max_years\" is null or \"asset_categories\".\"max_years\" between 1 and 100) and (\"asset_categories\".\"min_years\" is null or \"asset_categories\".\"max_years\" is null or \"asset_categories\".\"min_years\" <= \"asset_categories\".\"max_years\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.asset_revisions": {
+      "name": "asset_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_month": {
+          "name": "effective_month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "life_months": {
+          "name": "life_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "residual_value": {
+          "name": "residual_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "asset_revisions_month": {
+          "name": "asset_revisions_month",
+          "columns": [
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "effective_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "asset_revisions_asset_id_assets_id_fk": {
+          "name": "asset_revisions_asset_id_assets_id_fk",
+          "tableFrom": "asset_revisions",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "asset_revisions_created_by_user_id_fk": {
+          "name": "asset_revisions_created_by_user_id_fk",
+          "tableFrom": "asset_revisions",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "asset_revisions_first_day": {
+          "name": "asset_revisions_first_day",
+          "value": "extract(day from \"asset_revisions\".\"effective_month\") = 1"
+        },
+        "asset_revisions_life": {
+          "name": "asset_revisions_life",
+          "value": "\"asset_revisions\".\"life_months\" between 1 and 1200"
+        },
+        "asset_revisions_residual": {
+          "name": "asset_revisions_residual",
+          "value": "\"asset_revisions\".\"residual_value\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assets": {
+      "name": "assets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "legal_entity_id": {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inventory_number": {
+          "name": "inventory_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acquired_on": {
+          "name": "acquired_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "in_service_on": {
+          "name": "in_service_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost": {
+          "name": "cost",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "residual_value": {
+          "name": "residual_value",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "life_months": {
+          "name": "life_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opening_accumulated": {
+          "name": "opening_accumulated",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opening_as_of": {
+          "name": "opening_as_of",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "assigned_user_id": {
+          "name": "assigned_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "serial_number": {
+          "name": "serial_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "investment_good": {
+          "name": "investment_good",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "regularization_until": {
+          "name": "regularization_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposed_on": {
+          "name": "disposed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposal_kind": {
+          "name": "disposal_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposal_proceeds": {
+          "name": "disposal_proceeds",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposal_invoice_id": {
+          "name": "disposal_invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposal_notes": {
+          "name": "disposal_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposed_by": {
+          "name": "disposed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_by": {
+          "name": "archived_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archive_reason": {
+          "name": "archive_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assets_inventory_number": {
+          "name": "assets_inventory_number",
+          "columns": [
+            {
+              "expression": "legal_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inventory_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_category": {
+          "name": "assets_category",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_expense": {
+          "name": "assets_expense",
+          "columns": [
+            {
+              "expression": "expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_assigned_user": {
+          "name": "assets_assigned_user",
+          "columns": [
+            {
+              "expression": "assigned_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assets_created": {
+          "name": "assets_created",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assets_legal_entity_id_legal_entities_id_fk": {
+          "name": "assets_legal_entity_id_legal_entities_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "legal_entities",
+          "columnsFrom": [
+            "legal_entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_category_id_asset_categories_id_fk": {
+          "name": "assets_category_id_asset_categories_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "asset_categories",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_expense_id_expenses_id_fk": {
+          "name": "assets_expense_id_expenses_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "expenses",
+          "columnsFrom": [
+            "expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_assigned_user_id_user_id_fk": {
+          "name": "assets_assigned_user_id_user_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "user",
+          "columnsFrom": [
+            "assigned_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_disposal_invoice_id_invoices_id_fk": {
+          "name": "assets_disposal_invoice_id_invoices_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "disposal_invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_disposed_by_user_id_fk": {
+          "name": "assets_disposed_by_user_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "user",
+          "columnsFrom": [
+            "disposed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_archived_by_user_id_fk": {
+          "name": "assets_archived_by_user_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "user",
+          "columnsFrom": [
+            "archived_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assets_created_by_user_id_fk": {
+          "name": "assets_created_by_user_id_fk",
+          "tableFrom": "assets",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assets_cost": {
+          "name": "assets_cost",
+          "value": "\"assets\".\"cost\" > 0"
+        },
+        "assets_residual": {
+          "name": "assets_residual",
+          "value": "\"assets\".\"residual_value\" >= 0 and \"assets\".\"residual_value\" < \"assets\".\"cost\""
+        },
+        "assets_life": {
+          "name": "assets_life",
+          "value": "\"assets\".\"life_months\" between 1 and 1200"
+        },
+        "assets_opening": {
+          "name": "assets_opening",
+          "value": "(\"assets\".\"opening_accumulated\" is null) = (\"assets\".\"opening_as_of\" is null) and (\"assets\".\"opening_accumulated\" is null or (\"assets\".\"opening_accumulated\" >= 0 and \"assets\".\"opening_accumulated\" <= \"assets\".\"cost\" - \"assets\".\"residual_value\" and \"assets\".\"opening_as_of\" >= \"assets\".\"in_service_on\"))"
+        },
+        "assets_disposal": {
+          "name": "assets_disposal",
+          "value": "(\"assets\".\"disposed_on\" is null) = (\"assets\".\"disposal_kind\" is null) and (\"assets\".\"disposed_on\" is null) = (\"assets\".\"disposed_by\" is null) and (\"assets\".\"disposed_on\" is not null or (\"assets\".\"disposal_proceeds\" is null and \"assets\".\"disposal_invoice_id\" is null and \"assets\".\"disposal_notes\" is null))"
+        },
+        "assets_disposal_kind": {
+          "name": "assets_disposal_kind",
+          "value": "\"assets\".\"disposal_kind\" is null or \"assets\".\"disposal_kind\" in ('sale', 'scrap', 'loss', 'donation')"
+        },
+        "assets_disposal_proceeds": {
+          "name": "assets_disposal_proceeds",
+          "value": "\"assets\".\"disposal_proceeds\" is null or \"assets\".\"disposal_proceeds\" >= 0"
+        },
+        "assets_archived": {
+          "name": "assets_archived",
+          "value": "(\"assets\".\"archived_at\" is null) = (\"assets\".\"archived_by\" is null) and (\"assets\".\"archived_at\" is null or \"assets\".\"archive_reason\" is not null)"
         }
       },
       "isRLSEnabled": false

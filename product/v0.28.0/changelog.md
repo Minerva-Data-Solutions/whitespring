@@ -15,3 +15,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   - **Quadre:** càlcul lineal mensual al servidor, exacte al cèntim (acumulat objectiu arrodonit), amb inici a mig mes,
     revisions de vida i residual, actius que ja eren en ús i baixa a mig mes; vista prèvia sense desar
     (`POST /accounting/asset-preview`) amb avís de vida fora del rang de la categoria.
+  - **Actius:** taules `assets` i `asset_revisions` (amb les columnes de baixa i d'origen des del principi); registrar un
+    actiu nou o un que ja era en ús (amortització anterior fins a final d'un mes) amb el número d'inventari següent de la
+    societat, consecutiu encara que se'n registrin dos alhora; fitxa amb el quadre calculat en llegir-la, l'estat
+    (en amortització, amortitzat, donat de baixa, arxivat), l'acumulat i el valor net d'avui i la persona que el té;
+    llista amb filtres, cursor i totals dels actius en ús per moneda; editar amb `version` (els camps fiscals no canvien
+    en un actiu donat de baixa); arxivar un error amb motiu i restaurar-lo (`GET|POST /assets`, `GET|PATCH /assets/{id}`,
+    `POST /assets/{id}/archive|restore`). Pestanya «Actius» a Comptabilitat, fitxa amb la vista prèvia del quadre mentre
+    s'escriu i «Nou actiu» a la paleta d'ordres.
+
+### Changed
+
+- `SearchPicker` també tria persones de l'equip (`/users`), filtrades al navegador.

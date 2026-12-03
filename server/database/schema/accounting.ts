@@ -758,3 +758,85 @@ export const assetCategories = pgTable('asset_categories', {
   check('asset_categories_life', sql`${t.defaultLifeMonths} between 1 and 1200`),
   check('asset_categories_years', sql`(${t.minYears} is null or ${t.minYears} between 1 and 100) and (${t.maxYears} is null or ${t.maxYears} between 1 and 100) and (${t.minYears} is null or ${t.maxYears} is null or ${t.minYears} <= ${t.maxYears})`),
 ])
+
+export const ASSET_DISPOSAL_KINDS = ['sale', 'scrap', 'loss', 'donation'] as const
+export type AssetDisposalKind = typeof ASSET_DISPOSAL_KINDS[number]
+/** Derived when reading (never stored): archived > disposed > fully_depreciated > active. */
+export const ASSET_STATUSES = ['active', 'fully_depreciated', 'disposed', 'archived'] as const
+export type AssetStatus = typeof ASSET_STATUSES[number]
+
+/**
+ * Assets (OR-3): what a company owns and depreciates, in its currency. `inventory_number` comes from the company's
+ * `asset` series when it is created (never given again, archived or not). `cost`, `residual_value` and `life_months` are
+ * the initial values; revisions (`asset_revisions`) change them from a month on. An asset that was already in use
+ * (`opening_*`, both or neither) brings what was depreciated before. Disposal columns (OR-5) and `expense_id` (OR-4) exist
+ * from the start. The schedule is never stored (`services/accounting/asset-schedule.ts`). Archived, never deleted.
+ */
+export const assets = pgTable('assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  inventoryNumber: text('inventory_number').notNull(),
+  name: text('name').notNull(),
+  categoryId: uuid('category_id').notNull().references(() => assetCategories.id),
+  expenseId: uuid('expense_id').references(() => expenses.id),
+  acquiredOn: date('acquired_on', { mode: 'string' }).notNull(),
+  inServiceOn: date('in_service_on', { mode: 'string' }).notNull(),
+  cost: numeric('cost', { precision: 14, scale: 2 }).notNull(),
+  residualValue: numeric('residual_value', { precision: 14, scale: 2 }).notNull().default('0'),
+  lifeMonths: integer('life_months').notNull(),
+  openingAccumulated: numeric('opening_accumulated', { precision: 14, scale: 2 }),
+  openingAsOf: date('opening_as_of', { mode: 'string' }),
+  assignedUserId: text('assigned_user_id').references(() => user.id),
+  serialNumber: text('serial_number'),
+  location: text('location'),
+  notes: text('notes'),
+  investmentGood: boolean('investment_good').notNull().default(false),
+  regularizationUntil: date('regularization_until', { mode: 'string' }),
+  disposedOn: date('disposed_on', { mode: 'string' }),
+  disposalKind: text('disposal_kind', { enum: ASSET_DISPOSAL_KINDS }),
+  disposalProceeds: numeric('disposal_proceeds', { precision: 14, scale: 2 }),
+  disposalInvoiceId: uuid('disposal_invoice_id').references(() => invoices.id),
+  disposalNotes: text('disposal_notes'),
+  disposedBy: text('disposed_by').references(() => user.id),
+  archivedAt: ts('archived_at'),
+  archivedBy: text('archived_by').references(() => user.id),
+  archiveReason: text('archive_reason'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  version: integer('version').notNull().default(1),
+  ...stamps(),
+}, t => [
+  uniqueIndex('assets_inventory_number').on(t.legalEntityId, t.inventoryNumber),
+  index('assets_category').on(t.categoryId),
+  index('assets_expense').on(t.expenseId),
+  index('assets_assigned_user').on(t.assignedUserId),
+  index('assets_created').on(t.createdAt, t.id),
+  check('assets_cost', sql`${t.cost} > 0`),
+  check('assets_residual', sql`${t.residualValue} >= 0 and ${t.residualValue} < ${t.cost}`),
+  check('assets_life', sql`${t.lifeMonths} between 1 and 1200`),
+  check('assets_opening', sql`(${t.openingAccumulated} is null) = (${t.openingAsOf} is null) and (${t.openingAccumulated} is null or (${t.openingAccumulated} >= 0 and ${t.openingAccumulated} <= ${t.cost} - ${t.residualValue} and ${t.openingAsOf} >= ${t.inServiceOn}))`),
+  check('assets_disposal', sql`(${t.disposedOn} is null) = (${t.disposalKind} is null) and (${t.disposedOn} is null) = (${t.disposedBy} is null) and (${t.disposedOn} is not null or (${t.disposalProceeds} is null and ${t.disposalInvoiceId} is null and ${t.disposalNotes} is null))`),
+  check('assets_disposal_kind', sql`${t.disposalKind} is null or ${t.disposalKind} in ('sale', 'scrap', 'loss', 'donation')`),
+  check('assets_disposal_proceeds', sql`${t.disposalProceeds} is null or ${t.disposalProceeds} >= 0`),
+  check('assets_archived', sql`(${t.archivedAt} is null) = (${t.archivedBy} is null) and (${t.archivedAt} is null or ${t.archiveReason} is not null)`),
+])
+
+/**
+ * Revisions of an asset's useful life or residual value (OR-5, preg. 14): from `effective_month` (the first day of a
+ * month) on, the total life (counted from the start of use) and the residual are these. Never edited nor deleted: a
+ * mistake is corrected with another one. One per asset and month.
+ */
+export const assetRevisions = pgTable('asset_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  assetId: uuid('asset_id').notNull().references(() => assets.id),
+  effectiveMonth: date('effective_month', { mode: 'string' }).notNull(),
+  lifeMonths: integer('life_months').notNull(),
+  residualValue: numeric('residual_value', { precision: 14, scale: 2 }).notNull(),
+  reason: text('reason').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  uniqueIndex('asset_revisions_month').on(t.assetId, t.effectiveMonth),
+  check('asset_revisions_first_day', sql`extract(day from ${t.effectiveMonth}) = 1`),
+  check('asset_revisions_life', sql`${t.lifeMonths} between 1 and 1200`),
+  check('asset_revisions_residual', sql`${t.residualValue} >= 0`),
+])

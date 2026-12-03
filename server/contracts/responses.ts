@@ -329,6 +329,60 @@ export const AssetPreview = z.object({
   monthlyQuota: money.meta({ description: 'The quota of a whole month, (cost − residual) ÷ life rounded to the cent; the rows may differ by a cent and the first and last months by days' }),
   endMonth: n(month).meta({ description: 'The last month with a row' }), rows: z.array(AssetScheduleRow), warnings: z.array(AssetWarning),
 }).meta({ id: 'AssetPreview' })
+/** Accounting assets OR-3: an asset, its schedule and what is derived from it on every read. */
+const AssetStatus = z.enum(['active', 'fully_depreciated', 'disposed', 'archived'])
+  .meta({ description: 'Derived: archived > disposed (its disposal date is today or earlier) > fully_depreciated (accumulated = cost − residual in force) > active' })
+const assetToday = {
+  accumulated: n(money).meta({ description: 'Accumulated depreciation today (installation time zone), what was depreciated before Whitespring included; null = unknown (an asset already in use whose opening date is still ahead)' }),
+  netBookValue: n(money).meta({ description: 'Cost − accumulated today; 0 once disposed; null = unknown' }),
+  currentMonthDepreciation: money.meta({ description: 'The quota of the current month (0 outside the schedule)' }),
+  endMonth: n(month).meta({ description: 'The last month of the schedule (the end of the life, or the disposal)' }),
+}
+export const AssetRevision = z.object({
+  id, effectiveMonth: date.meta({ description: 'First day of the month it applies from' }), lifeMonths: z.number().int().meta({ description: 'New total life, counted from the start of use' }),
+  residualValue: money, reason: z.string(), createdBy: uid, createdAt: dt,
+}).meta({ id: 'AssetRevision' })
+export const Asset = z.object({
+  id, inventoryNumber: z.string().meta({ description: 'From the company\'s asset series (e.g. A-0001); never given again' }), name: z.string(), status: AssetStatus,
+  legalEntity: Named, currency: z.string().meta({ description: 'The company\'s currency: every amount of the asset is in it' }), proration: AssetProration,
+  category: z.object({ id, name: z.string(), kind: z.enum(['tangible', 'intangible']) }),
+  expense: n(z.object({ id, registerNumber: n(z.string()), issueDate: date, supplierName: n(z.string()) })).meta({ description: 'The expense it was made from (its receipts are there)' }),
+  acquiredOn: date, inServiceOn: date.meta({ description: 'Start of use: depreciation starts that day' }),
+  cost: money, residualValue: money.meta({ description: 'Initial residual value (revisions may change it from a month on: `currentResidualValue`)' }),
+  lifeMonths: z.number().int().meta({ description: 'Initial useful life in months (`currentLifeMonths` is the one in force)' }),
+  opening: n(z.object({ accumulated: money, asOf: date })).meta({ description: 'An asset already in use: what was depreciated before Whitespring, up to `asOf` (the schedule starts the month after)' }),
+  currentLifeMonths: z.number().int(), currentResidualValue: money, depreciable: money.meta({ description: 'Cost − residual in force: what the quotas add up to' }),
+  monthlyQuota: money.meta({ description: 'The quota of a whole month at the start, (cost − residual) ÷ life; the first and last months go by days and revisions change it' }),
+  ...assetToday,
+  assignedUser: n(z.object({ id: uid, name: z.string() })).meta({ description: 'The person who has it' }),
+  serialNumber: n(z.string()), location: n(z.string()), notes: n(z.string()),
+  investmentGood: z.boolean().meta({ description: 'Investment good for the VAT/IGI regularisation (informative)' }), regularizationUntil: n(date),
+  disposal: n(z.object({
+    disposedOn: date, kind: z.enum(['sale', 'scrap', 'loss', 'donation']), proceeds: n(money), invoice: n(z.object({ id, number: n(z.string()) })).meta({ description: 'The sale invoice' }),
+    notes: n(z.string()), disposedBy: uid, netBookValue: n(money).meta({ description: 'Net book value on the disposal day' }),
+    result: n(money).meta({ description: 'Proceeds (or 0) − net book value on the disposal day: a gain if positive, a loss if negative' }),
+  })).meta({ description: 'The disposal; null while it is still owned' }),
+  schedule: z.array(AssetScheduleRow).meta({ description: 'One row per month, computed now (never stored)' }),
+  revisions: z.array(AssetRevision).meta({ description: 'Changes of life or residual from a month on, oldest first' }),
+  archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()), createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Asset' })
+export const AssetSaved = Asset.extend({ warnings: z.array(AssetWarning) }).meta({ id: 'AssetSaved' })
+export const AssetListItem = z.object({
+  id, inventoryNumber: z.string(), name: z.string(), status: AssetStatus, legalEntity: Named, currency: z.string(), category: Named,
+  assignedUser: n(z.object({ id: uid, name: z.string() })), serialNumber: n(z.string()), location: n(z.string()),
+  expense: n(z.object({ id, registerNumber: n(z.string()) })), acquiredOn: date, inServiceOn: date, cost: money, ...assetToday,
+  disposedOn: n(date), archivedAt: n(dt), version: z.number().int(), ...stamps,
+}).meta({ id: 'AssetListItem' })
+export const AssetList = z.object({
+  items: z.array(AssetListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+  summary: z.object({
+    totals: z.array(z.object({
+      currency: z.string().meta({ description: 'The company\'s currency' }), count: z.number().int(), cost: money, accumulated: money, netBookValue: money,
+      currentMonthDepreciation: money,
+    })).meta({ description: 'Matching assets still owned (not archived, not disposed), all pages, by the company\'s currency, today' }),
+    unknownCount: z.number().int().meta({ description: 'Matching assets left out of the totals because their value today is unknown (already in use, opening date still ahead)' }),
+  }),
+}).meta({ id: 'AssetList' })
 /** Accounting expenses OR-8: the purchase ledger (one row per tax line), withholdings by payee and the summary. */
 const kindOf = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 export const ExpenseRegisterRow = z.object({
