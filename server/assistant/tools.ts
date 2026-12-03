@@ -84,11 +84,19 @@ const SYNONYMS: Record<string, string[]> = {
   // The accounting dashboard (v0.29.0 OR-4): «com anem», «resum de comptabilitat», «pendent de cobrar», «saldo».
   comptabilitat: ['accounting', 'dashboard'], anem: ['dashboard'], saldo: ['balance', 'dashboard'], saldos: ['balance', 'dashboard'],
   pendent: ['pending', 'dashboard'], cobrar: ['collect', 'receivable'], compte: ['account'], comptes: ['account'],
+  // Treasury (v0.29.0 OR-7): a bank, cash or card account; «transferència»/«traspàs» between two of them and an «ajust»
+  // (a bank fee) are manual movements; «passa 500 € del banc a la targeta» is a transfer. «banc» is a bank account here
+  // (the hour bank is «banc d'hores» or «bossa d'hores»: «hores» → hour).
+  passa: ['transfer'], transferencia: ['transfer', 'treasury', 'movement'], transferencies: ['transfer', 'treasury', 'movement'], transfereix: ['transfer', 'treasury', 'movement'],
+  traspas: ['transfer', 'treasury', 'movement'], traspassos: ['transfer', 'treasury', 'movement'], traspassa: ['transfer', 'treasury', 'movement'],
+  comissio: ['fee', 'adjustment', 'treasury', 'movement'], comissions: ['fee', 'adjustment', 'treasury', 'movement'], ajust: ['adjustment', 'treasury', 'movement'],
+  ajustos: ['adjustment', 'treasury', 'movement'], ajusta: ['adjustment', 'treasury', 'movement'], moviment: ['movement'], moviments: ['movement', 'list'],
+  tresoreria: ['treasury', 'account'], caixa: ['cash', 'account'], targeta: ['card', 'account'], targetes: ['card', 'account'],
   desfes: ['undo'], desfer: ['undo'], fitxer: ['file'], fitxers: ['file'], garantia: ['file', 'asset'], nou: ['create'], nova: ['create'],
   arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
-  economia: ['finance'], marge: ['finance'], banc: ['hour', 'bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+  economia: ['finance'], marge: ['finance'], banc: ['bank'], bancs: ['bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
   notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
 /**

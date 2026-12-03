@@ -41,6 +41,7 @@ import { convertExpenseToAssets } from '../server/services/accounting/expense-as
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
 import { accountingDashboard } from '../server/services/accounting/dashboard'
 import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
+import { listBankAccounts } from '../server/services/accounting/config'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -120,6 +121,8 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   deleteTreasuryMovement: (a, p) => deleteTreasuryMovement(a, p.id),
   // Accounting treasury (v0.29.0 OR-4): the dashboard.
   accountingDashboard: (a, _p, q) => accountingDashboard(a, q),
+  // Accounting treasury (v0.29.0 OR-7): the accounts with their balances, as an agent reads them.
+  listBankAccounts: (a, p, q) => listBankAccounts(a, p.id, q),
 }
 
 export const calls: string[] = []

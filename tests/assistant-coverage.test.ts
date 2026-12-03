@@ -108,6 +108,15 @@ const CASES: [string, string, string][] = [
   // The accounting dashboard (v0.29.0 OR-4).
   ['Com anem aquest trimestre?', 'accountingDashboard', 'accounting dashboard quarter'],
   ['Quant tenim pendent de cobrar?', 'accountingDashboard', 'accounting receivables pending'],
+  // Treasury (v0.29.0 OR-7): balances, movements, transfers and adjustments.
+  ['Passa 500 € del banc a la targeta', 'createTreasuryMovement', 'transfer between treasury accounts'],
+  ['Apunta la comissió del banc', 'createTreasuryMovement', 'treasury adjustment bank fee'],
+  ['Quin saldo tinc al banc?', 'getBankAccount', 'bank account balance'],
+  ['Quins comptes tenim?', 'listBankAccounts', 'list bank accounts'],
+  ['Moviments del compte', 'listAccountMovements', 'account movements'],
+  ['Exporta els moviments de la caixa', 'exportAccountMovements', 'export account movements'],
+  ['Esborra la transferència d\'ahir', 'deleteTreasuryMovement', 'delete treasury movement'],
+  ['Exporta les factures emeses del trimestre', 'exportInvoiceRegister', 'issued invoices register quarter'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
@@ -123,6 +132,24 @@ describe('OR-1 the chat reaches everything', () => {
       expect(found(q)[0], `${q}: ${found(q).join()}`).toBe('accountingDashboard')
     expect(found('cobraments del trimestre')[0]).toBe('exportPaymentRegister')
     expect([found('del'), found('com les dels')]).toEqual([[], []])
+  })
+
+  it('treasury in Catalan: a transfer, a bank fee, a balance and an account\'s movements lead with their tool', () => {
+    const first: [string, string][] = [
+      ['transferència del banc a la targeta', 'createTreasuryMovement'], ['traspàs a la caixa', 'createTreasuryMovement'],
+      ['apunta la comissió del banc', 'createTreasuryMovement'], ['ajust del compte', 'createTreasuryMovement'],
+      ['esborra la transferència', 'deleteTreasuryMovement'], ['moviments del compte', 'listAccountMovements'],
+      ['moviments de la caixa', 'listAccountMovements'], ['exporta els moviments del compte', 'exportAccountMovements'],
+      ['exporta les factures emeses del trimestre', 'exportInvoiceRegister'], ['com anem aquest trimestre', 'accountingDashboard'],
+    ]
+    for (const [q, tool] of first) expect(found(q)[0], `${q}: ${found(q).join()}`).toBe(tool)
+    const within: [string, string][] = [
+      ['passa 500 € del banc a la targeta', 'createTreasuryMovement'], ['quin saldo tinc al banc', 'getBankAccount'],
+      ['saldo de la targeta', 'getBankAccount'], ['comptes de tresoreria', 'listBankAccounts'], ['quins comptes tenim', 'listBankAccounts'],
+    ]
+    for (const [q, tool] of within) expect(found(q), q).toContain(tool)
+    // «banc d'hores» is still the hour bank.
+    expect(found('banc d\'hores')[0]).toBe('getHourBank')
   })
 
   it('the core has the CRM and stays small (≈30 tools, ≤ 48 with what is found)', () => {
