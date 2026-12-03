@@ -348,7 +348,7 @@ canvi i no presenta models d'impostos; tipus, retencions i categories són confi
   per defecte, renovació que no s'ha pogut crear. Al títol, el proveïdor o el concepte, mai imports.
 - Spec: [accounting-expenses](../product/specs/accounting-expenses.md).
 
-### Comptabilitat: actius i amortitzacions (v0.28.0, construïda, sense publicar)
+### Comptabilitat: actius i amortitzacions (v0.28.0, publicada 2026-12-03)
 El que té l'empresa i quant val, amb el mateix registre de gestió i la mateixa marca: equips, programari, mobiliari.
 L'amortització és **lineal i informativa**: cap taula legal al codi (vides i rangs són configuració), cap altre mètode,
 cap assentament, i la regularització de l'impost d'un bé d'inversió només s'anota, no es calcula.

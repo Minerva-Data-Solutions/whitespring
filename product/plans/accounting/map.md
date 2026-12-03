@@ -34,7 +34,7 @@ tiquet des d'una foto).
   membres només s'ofereixen i s'accepten a qui els veu (l'spec deia que n'hi havia prou amb la marca); una renovació
   recurrent dins el període tancat no es crea i avisa (`expense_recurring_failed`, avís nou). Detall a cada «Fet» de
   l'[spec](../../specs/accounting-expenses.md#build-tickets).
-- Fase 4a (actius) construïda, sense publicar (2026-12-03): v0.28.0, OR-1–OR-11. Respecte a l'spec: el registre de l'any
+- Fase 4a (actius) publicada (2026-12-03): v0.28.0, OR-1–OR-11. Respecte a l'spec: el registre de l'any
   també porta els actius comprats o posats en ús dins l'any; convertir una despesa datada dins el període tancat es
   refusa (el seu cost passaria a inversions); pujar el cost d'un actiu o restaurar-lo també ha de cabre a la despesa; els
   errors de les eines MCP porten els detalls escalars. Detall a cada «Fet» de l'[spec](../../specs/accounting-assets.md#build-tickets).
