@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authorize, needsApproval } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { auditEvents, internalMemberships, treasuryMovements } from '../server/database/schema'
+import { auditEvents, bankAccounts, internalMemberships, treasuryMovements } from '../server/database/schema'
 import { inputSchemaFor, toolsFor } from '../server/mcp/tools'
 import { actorFromBearer, loadActor, type Actor } from '../server/services/access/actor'
 import { createBankAccount, listBankAccounts, updateBankAccount } from '../server/services/accounting/config'
@@ -136,11 +136,11 @@ describe('balance and movements (behaviour 5)', () => {
     await paidExpense(w, '2026-11-03', w.usd.id, { chargedAmount: '43.10' })
     expect(await getBankAccount(w.accountant, w.usd.id)).toMatchObject({ balance: '0.00', currencyMismatch: 1 })
     expect((await listAccountMovements(w.accountant, w.usd.id, NOV)).movements).toEqual([])
-    // An account whose currency changed after a payment in euros arrived.
+    // An account whose currency changed after a payment in euros arrived (before v0.29.0 the API allowed it; now it is
+    // 409 currency_in_use, tests/treasury-accounts.test.ts).
     const inv = await invoice(w)
     await payInvoice(w, inv.id, '104.50', '2026-11-05', w.cash.id)
-    const cash = await getBankAccount(w.accountant, w.cash.id)
-    await updateBankAccount(w.admin, w.cash.id, { currency: 'USD', version: cash.version })
+    await getDb().update(bankAccounts).set({ currency: 'USD' }).where(eq(bankAccounts.id, w.cash.id))
     expect(await getBankAccount(w.accountant, w.cash.id)).toMatchObject({ balance: '50.00', currencyMismatch: 1 })
   })
 

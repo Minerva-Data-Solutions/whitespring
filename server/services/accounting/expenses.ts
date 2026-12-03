@@ -696,7 +696,8 @@ export async function payExpense(actor: Actor, expenseId: string, input: z.outpu
     const paidOn = input.paidOn ?? day
     if (paidOn > day) fail(400, 'paid_on_future')
     if (input.bankAccountId) {
-      const [b] = await tx.select({ legalEntityId: bankAccounts.legalEntityId, active: bankAccounts.active }).from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId))
+      // FOR SHARE: changing the account's currency meanwhile waits (fixed once it has a movement).
+      const [b] = await tx.select({ legalEntityId: bankAccounts.legalEntityId, active: bankAccounts.active }).from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId)).for('share')
       if (!b || b.legalEntityId !== cur.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
     }
     const [row] = await tx.update(expenses).set({

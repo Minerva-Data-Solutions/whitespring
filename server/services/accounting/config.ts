@@ -18,7 +18,7 @@ import { dateOnly, signedMoney } from '../../utils/schemas'
 import { requireAccounting, requireAccountingAdmin } from './access'
 import { today } from './documents'
 import { snapshot } from './expense-exports'
-import { companyBalances } from './treasury'
+import { accountHasMovements, companyBalances } from './treasury'
 
 /** IBAN without spaces, upper case, with a valid ISO 13616 check (mod 97). */
 export const normalizeIban = (raw: string) => raw.replace(/\s+/g, '').toUpperCase()
@@ -120,6 +120,8 @@ export async function updateBankAccount(actor: Actor, id: string, patch: z.outpu
     const [cur] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, id)).for('update')
     if (!cur) notFound()
     if (cur!.version !== version) fail(409, 'stale')
+    // The currency is fixed once anything moves through the account (accounting-treasury OR-4).
+    if (set.currency !== undefined && set.currency !== cur!.currency && await accountHasMovements(tx, id)) fail(409, 'currency_in_use')
     const kind = set.kind ?? cur!.kind
     checkKind(kind, set.iban !== undefined ? set.iban : cur!.iban, set.isDefault)
     const active = set.active ?? cur!.active

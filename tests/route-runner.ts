@@ -39,6 +39,7 @@ import { listAssetFiles, detachAssetFile } from '../server/services/accounting/a
 import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
+import { accountingDashboard } from '../server/services/accounting/dashboard'
 import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
@@ -117,6 +118,8 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   exportAccountMovements: (a, p, { format: _f, ...q }) => listAccountMovements(a, p.id, q),
   createTreasuryMovement: (a, p, _q, b, k) => createTreasuryMovement(a, p.id, b, k),
   deleteTreasuryMovement: (a, p) => deleteTreasuryMovement(a, p.id),
+  // Accounting treasury (v0.29.0 OR-4): the dashboard.
+  accountingDashboard: (a, _p, q) => accountingDashboard(a, q),
 }
 
 export const calls: string[] = []

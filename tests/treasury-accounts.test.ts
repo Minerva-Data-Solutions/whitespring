@@ -7,11 +7,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { authorize } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
 import { getDb } from '../server/database'
-import { auditEvents, bankAccounts, instanceSettings, internalMemberships } from '../server/database/schema'
+import { auditEvents, bankAccounts, instanceSettings, internalMemberships, invoicePayments, invoices } from '../server/database/schema'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createBankAccount, listBankAccounts, updateBankAccount } from '../server/services/accounting/config'
+import { createExpenseCategory } from '../server/services/accounting/expense-categories'
+import { archiveExpense, createExpense, payExpense } from '../server/services/accounting/expenses'
 import { createInvoice, updateInvoice } from '../server/services/accounting/invoices'
 import { createQuote } from '../server/services/accounting/quotes'
+import { createTreasuryMovement, deleteTreasuryMovement } from '../server/services/accounting/treasury'
 import { createAgent, updateAgent } from '../server/services/agents'
 import { saveClient } from '../server/services/clients'
 import { civilDate } from '../server/services/projects'
@@ -102,6 +105,50 @@ describe('the IBAN follows the kind', () => {
     expect(update.changes).toEqual({ fields: ['openingBalance', 'openingDate'] })
     const text = JSON.stringify(events.map(e => e.changes))
     for (const secret of ['75.25', '-75', '10.00', 'AD12']) expect(text).not.toContain(secret)
+  })
+})
+
+describe('the currency is fixed once something moves (OR-4)', () => {
+  it('an account with a payment, a paid expense, a transfer or an adjustment refuses another currency (409 currency_in_use)', async () => {
+    const w = await world()
+    const bank = await createBankAccount(w.admin, w.minerva.id, create({ name: 'Banc', iban: IBAN }))
+    const cash = await createBankAccount(w.admin, w.minerva.id, create({ name: 'Caixa', kind: 'cash' }))
+    const card = await createBankAccount(w.admin, w.minerva.id, create({ name: 'Targeta', kind: 'card' }))
+    const spare = await createBankAccount(w.admin, w.minerva.id, create({ name: 'Sobrer', kind: 'cash' }))
+    const toUsd = async (id: string) => {
+      const [a] = await getDb().select().from(bankAccounts).where(eq(bankAccounts.id, id))
+      return updateBankAccount(w.admin, id, patch({ currency: 'USD', version: a!.version }))
+    }
+    // Nothing moved yet: the currency still changes (and back), and repeating it is no change at all.
+    expect((await toUsd(spare.id)).currency).toBe('USD')
+    // A transfer fixes both accounts (the one it arrives to too).
+    const t = await createTreasuryMovement(w.accountant, w.minerva.id, routes.createTreasuryMovement.body.parse({ kind: 'transfer', accountId: bank.id, toAccountId: cash.id, amount: '10', movedOn: '2026-01-02' }))
+    await expectFail(toUsd(bank.id), 409, 'currency_in_use')
+    await expectFail(toUsd(cash.id), 409, 'currency_in_use')
+    // Deleting the movement frees it again.
+    await deleteTreasuryMovement(w.accountant, t.id)
+    expect((await toUsd(cash.id)).currency).toBe('USD')
+    // An adjustment.
+    await createTreasuryMovement(w.accountant, w.minerva.id, routes.createTreasuryMovement.body.parse({ kind: 'adjustment', accountId: bank.id, amount: '-1', concept: 'Comissió', movedOn: '2026-01-02' }))
+    await expectFail(toUsd(bank.id), 409, 'currency_in_use')
+    // A paid expense, also once archived.
+    const category = await createExpenseCategory(w.admin, { name: 'Material' })
+    const e = await createExpense(w.accountant, routes.createExpense.body.parse({ legalEntityId: w.minerva.id, categoryId: category.id, documentKind: 'simplified', issueDate: '2026-01-02', lines: [{ base: '5' }] }))
+    const paid = await payExpense(w.accountant, e.id, routes.payExpense.body.parse({ method: 'card', version: e.version, paidOn: '2026-01-02', bankAccountId: card.id }))
+    await archiveExpense(w.accountant, e.id, { version: paid.version, reason: 'Duplicada' })
+    await expectFail(toUsd(card.id), 409, 'currency_in_use')
+    // Other edits of an account with movements are fine, and so is sending the same currency.
+    const [b] = await getDb().select().from(bankAccounts).where(eq(bankAccounts.id, bank.id))
+    expect((await updateBankAccount(w.admin, bank.id, patch({ name: 'Banc principal', currency: 'EUR', version: b!.version }))).name).toBe('Banc principal')
+    expect(routes.updateBankAccount.errors).toContain('currency_in_use')
+  })
+
+  it('a payment of an invoice fixes it too', async () => {
+    const w = await world()
+    const bank = await createBankAccount(w.admin, w.minerva.id, create({ name: 'Banc', iban: IBAN }))
+    const [inv] = await getDb().insert(invoices).values({ legalEntityId: w.minerva.id, clientId: w.client.id, currency: 'EUR', createdBy: w.admin.userId }).returning()
+    await getDb().insert(invoicePayments).values({ invoiceId: inv!.id, paidOn: '2026-01-02', amount: '1.00', method: 'transfer', bankAccountId: bank.id, createdBy: w.admin.userId })
+    await expectFail(updateBankAccount(w.admin, bank.id, patch({ currency: 'USD', version: bank.version })), 409, 'currency_in_use')
   })
 })
 

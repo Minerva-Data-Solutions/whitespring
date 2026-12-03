@@ -183,6 +183,18 @@ export async function accountMovements(db: DbOrTx, accountId: string, from: stri
   return { balanceBefore: before!.balance, balanceAfter: fromCents(running), movements }
 }
 
+/**
+ * Whether anything moves through an account (a payment, an expense paid from it — archived or to confirm too —, a
+ * transfer or an adjustment): its currency is then fixed, or what is there would add up in another currency.
+ */
+export async function accountHasMovements(db: DbOrTx, accountId: string) {
+  const { rows } = await db.execute<{ used: boolean }>(sql`select (
+    exists (select 1 from invoice_payments where bank_account_id = ${accountId})
+    or exists (select 1 from expenses where bank_account_id = ${accountId})
+    or exists (select 1 from treasury_movements where account_id = ${accountId} or to_account_id = ${accountId})) as used`)
+  return rows[0]!.used
+}
+
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const dayIndex = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
 

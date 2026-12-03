@@ -106,6 +106,7 @@ import { convertExpenseToAssets } from '../server/services/accounting/expense-as
 import { detachAssetFile, listAssetFiles, receiveAssetFile } from '../server/services/accounting/asset-files'
 import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
+import { accountingDashboard } from '../server/services/accounting/dashboard'
 import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
@@ -324,6 +325,9 @@ beforeAll(async () => {
   r('listAccountMovements', await listAccountMovements(admin, bank.id, { from: paidOn, to: paidOn }))
   r('exportAccountMovements', await listAccountMovements(admin, till.id, { from: paidOn, to: paidOn }))
   r('deleteTreasuryMovement', await deleteTreasuryMovement(admin, fee.id))
+  // Accounting treasury OR-4: the dashboard, both bases (an issued invoice, its credit note, a payment, accounts).
+  r('accountingDashboard', await accountingDashboard(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12' }))
+  r('accountingDashboard', await accountingDashboard(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12', basis: 'cash', currency: 'USD' }))
   // Accounting OR-8: a quote from a planned project, revised, sent, accepted and invoiced by milestone.
   const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }

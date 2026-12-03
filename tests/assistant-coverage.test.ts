@@ -105,6 +105,9 @@ const CASES: [string, string, string][] = [
   // Sales registers (v0.29.0 OR-6): JSON tools with the accounting flag.
   ['Passa el registre de factures emeses del trimestre al gestor', 'exportInvoiceRegister', 'invoice register issued quarter'],
   ['Quins cobraments hem tingut aquest trimestre?', 'exportPaymentRegister', 'payment register quarter'],
+  // The accounting dashboard (v0.29.0 OR-4).
+  ['Com anem aquest trimestre?', 'accountingDashboard', 'accounting dashboard quarter'],
+  ['Quant tenim pendent de cobrar?', 'accountingDashboard', 'accounting receivables pending'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
@@ -113,6 +116,13 @@ describe('OR-1 the chat reaches everything', () => {
       expect(found(q)[0], q).toBe(tool)
     for (const [q, tool] of [['cobraments del trimestre', 'exportPaymentRegister'], ['factures del trimestre', 'exportInvoiceRegister']] as const)
       expect(found(q), q).toContain(tool)
+  })
+
+  it('the accounting dashboard in Catalan comes first; «del» is not «delete»', () => {
+    for (const q of ['com anem aquest trimestre', 'resum de comptabilitat', 'quant tinc pendent de cobrar', 'saldo dels comptes'])
+      expect(found(q)[0], `${q}: ${found(q).join()}`).toBe('accountingDashboard')
+    expect(found('cobraments del trimestre')[0]).toBe('exportPaymentRegister')
+    expect([found('del'), found('com les dels')]).toEqual([[], []])
   })
 
   it('the core has the CRM and stays small (≈30 tools, ≤ 48 with what is found)', () => {

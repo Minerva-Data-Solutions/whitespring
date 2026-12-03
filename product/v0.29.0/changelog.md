@@ -28,6 +28,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   (no mouen diners); l'assistent deixa pendent esborrar-los. Auditat sense imports. Pàgina nova
   `/accounting/accounts/{id}` amb el saldo, els moviments del període, «Transferència», «Ajust» i «Exporta»;
   Configuració › Comptes hi enllaça cada compte amb el seu saldo d'avui.
+- Inici de comptabilitat, per API (OR-4): `GET /accounting/dashboard` dona en una sola lectura el resum d'una societat
+  per a un període de mesos (per defecte, de gener al mes actual; com a molt 36, `400 invalid_month_range`), a una
+  moneda (per defecte la de la societat; res no es converteix) i per **meritació** (factures emeses menys rectificatives
+  per data de factura; cost de les despeses sense la part en actius, més l'amortització) o per **caixa** (cobraments i
+  despeses pagades pel dia que es van moure, més els ajustos dels comptes; les transferències mai): ingressos, despeses
+  i resultat, cada mes (amb les entrades i sortides de caixa), el que queda per cobrar i per pagar avui (obert, vençut i
+  vençut per antiguitat: 1–30, 31–60, 61–90 i més de 90 dies, igual que els filtres de vençudes de les llistes), despeses
+  per categoria, ingressos per client (els cinc primers i la resta), el saldo de cada compte, els cobraments i pagaments
+  sense compte, les últimes factures, despeses i cobraments, i les monedes que té. Les despeses incompletes es compten,
+  no se sumen; amb una altra moneda, les despeses no s'apliquen i ho diu (`expensesApply`). És l'eina MCP
+  `accountingDashboard`; l'assistent la troba amb «com anem», «resum de comptabilitat», «pendent de cobrar» o «saldo».
 - Gràfics (OR-5a): biblioteca **Unovis** 1.8.1 (`@unovis/ts`, `@unovis/vue`, Apache-2.0) i tres components de dades:
   `ChartMonthlyBars` (barres per mes d'una a tres sèries i una línia opcional, com ingressos, despeses i resultat),
   `ChartHorizontalBars` (una barra per categoria o client, de més a menys) i `ChartCard` (títol, resum en una frase,
@@ -46,6 +57,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   adreces noves (OR-1).
 - Les exportacions CSV ja no posen un apòstrof davant d'un número negatiu (`-209.00`): només un text que comença per
   `=`, `+`, `-` o `@` i que no és un número es neutralitza (OR-6).
+- La moneda d'un compte ja no es pot canviar quan hi ha passat algun cobrament, despesa pagada, transferència o ajust
+  (`409 currency_in_use`, OR-4).
+- La cerca d'eines de l'assistent ignora paraules buides («del», «les», «com», «aquest»…): «del» ja no puntua com a
+  «delete» (OR-4).
 - Els comptes que ja existien passen a ser bancs amb saldo inicial 0 el dia que es van crear. Les factures i els
   pressupostos només accepten i ofereixen comptes de tipus banc (`400 invalid_bank_account`), i només un banc pot ser el
   compte per defecte; un banc sense IBAN és `400 validation_error` (OR-2).

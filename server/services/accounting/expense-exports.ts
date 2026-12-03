@@ -188,6 +188,21 @@ export const expenseWithholdingsCsv = (rows: Awaited<ReturnType<typeof expenseWi
 
 const sumOf = (c: AnyColumn) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 2)::text`
 
+/**
+ * The expenses a summary adds up (shared with the accounting dashboard): recorded, not archived and complete (an
+ * incomplete one has no amount in the company's currency: it is counted apart), of one company, by document date.
+ */
+export const countedExpenses = (legalEntityId: string, from?: string, to?: string) =>
+  and(eq(expenses.legalEntityId, legalEntityId), eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), isNotNull(expenses.total), between(from, to))
+/** An expense's cost without the part turned into assets (accounting-assets OR-4): that part is an investment. */
+export const expenseCostSql = sql<string>`(${expenses.cost} - ${capitalizedSql})`
+/** The part of the counted expenses of a period turned into assets (not archived): how many assets and their cost. */
+export async function investmentsOf(db: DbOrTx, legalEntityId: string, from?: string, to?: string) {
+  const [r] = await db.select({ count: sql<number>`count(*)::int`, cost: sumOf(assets.cost) }).from(assets)
+    .innerJoin(expenses, eq(expenses.id, assets.expenseId)).where(and(countedExpenses(legalEntityId, from, to), isNull(assets.archivedAt)))
+  return r!
+}
+
 export async function expenseSummary(actor: Actor, q: z.output<typeof ExpenseSummaryQuery>) {
   requireAccounting(actor)
   return snapshot(db => summaryOf(db, q))
@@ -197,29 +212,26 @@ async function summaryOf(db: DbOrTx, q: z.output<typeof ExpenseSummaryQuery>) {
   const company = await companyOf(db, q.legalEntityId)
   const day = await today(db)
   const year = Number((q.to ?? day).slice(0, 4))
-  const counted = (range: SQL | undefined) => and(eq(expenses.legalEntityId, company.id), eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), isNotNull(expenses.total), range)
   const totals = {
     count: sql<number>`count(*)::int`, baseTotal: sumOf(expenses.baseTotal), deductibleTax: sumOf(expenses.deductibleTax),
-    // The cost without the part turned into assets (OR-4): that part is an investment.
-    nonDeductibleTax: sumOf(expenses.nonDeductibleTax), cost: sql<string>`coalesce(sum(${expenses.cost} - ${capitalizedSql}), 0)::numeric(18, 2)::text`,
+    nonDeductibleTax: sumOf(expenses.nonDeductibleTax), cost: sql<string>`coalesce(sum(${expenseCostSql}), 0)::numeric(18, 2)::text`,
   }
   const categories = await db.select({ id: expenseCategories.id, name: expenseCategories.name, kind: expenseCategories.kind, ...totals })
     .from(expenses).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
-    .where(counted(between(q.from, q.to)))
+    .where(countedExpenses(company.id, q.from, q.to))
     .groupBy(expenseCategories.id).orderBy(asc(expenseCategories.position), asc(expenseCategories.name))
-  const [all] = await db.select(totals).from(expenses).where(counted(between(q.from, q.to)))
+  const [all] = await db.select(totals).from(expenses).where(countedExpenses(company.id, q.from, q.to))
   const [entertainment] = await db.select(totals).from(expenses).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
-    .where(and(counted(between(`${year}-01-01`, `${year}-12-31`)), eq(expenseCategories.kind, 'entertainment')))
+    .where(and(countedExpenses(company.id, `${year}-01-01`, `${year}-12-31`), eq(expenseCategories.kind, 'entertainment')))
   const countWhere = (where: SQL | undefined) => db.select({ n: sql<number>`count(*)::int` }).from(expenses).where(where).then(r => r[0]!.n)
   const scope = and(eq(expenses.legalEntityId, company.id), isNull(expenses.archivedAt), between(q.from, q.to))
-  const [investments] = await db.select({ count: sql<number>`count(*)::int`, cost: sumOf(assets.cost) }).from(assets)
-    .innerJoin(expenses, eq(expenses.id, assets.expenseId)).where(and(counted(between(q.from, q.to)), isNull(assets.archivedAt)))
+  const investments = await investmentsOf(db, company.id, q.from, q.to)
   return {
     legalEntityId: company.id, currency: company.currency, from: q.from ?? null, to: q.to ?? null,
     categories: categories.map(({ id: categoryId, name, kind, ...t }) => ({ category: { id: categoryId, name, kind }, ...t })),
     totals: all!,
     entertainment: { year, ...entertainment! },
-    investments: investments!,
+    investments,
     depreciation: await depreciationOf(db, company.id, q.from ? monthOf(q.from) : null, monthOf(q.to ?? day)),
     incompleteCount: await countWhere(and(scope, eq(expenses.status, 'recorded'), isNull(expenses.total))),
     toConfirmCount: await countWhere(and(scope, eq(expenses.status, 'to_confirm'))),

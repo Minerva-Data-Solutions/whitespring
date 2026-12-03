@@ -103,7 +103,8 @@ export async function createInvoicePayment(actor: Actor, invoiceId: string, inpu
     const paidOn = input.paidOn ?? day
     if (paidOn > day) fail(400, 'paid_on_future')
     if (input.bankAccountId) {
-      const [b] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId))
+      // Held FOR SHARE: changing the account's currency meanwhile waits (its currency is fixed once it has a movement).
+      const [b] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId)).for('share')
       if (!b || b.legalEntityId !== inv.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
       if (b!.currency !== inv.currency) fail(400, 'currency_mismatch')
     }

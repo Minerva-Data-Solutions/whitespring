@@ -324,6 +324,70 @@ Per ordre de risc:
 - **Done means:** amb un joc de factures, rectificatives, cobraments, despeses (pagades, vençudes, incompletes, amb
   actius), ajustos i transferències, cada xifra coincideix al cèntim amb el càlcul a mà, per meritació i per caixa.
 - **Checklist:** `tests/accounting-dashboard.test.ts` (cada xifra, monedes, períodes, límits, permisos).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `server/services/accounting/dashboard.ts` (`accountingDashboard`): una lectura `REPEATABLE READ` de només lectura
+    (`snapshot`); les sumes les fa PostgreSQL agrupant per mes, categoria o client (una sola consulta `UNION ALL` per a
+    tots els fluxos mensuals); en JS només se sumen els mesos, en `BigInt` cèntims. Reutilitza, sense copiar: de
+    `expense-exports.ts`, `countedExpenses` (registrades, no arxivades i completes per data de document),
+    `expenseCostSql` (cost menys la part en actius) i `investmentsOf`, que ara fa servir també el resum de despeses;
+    d'`assets.ts`, `depreciationByMonth` (nova, comparteix amb `depreciationOf` la lectura dels actius i els quadres:
+    els mesos sumen al cèntim el total del resum); `paymentState` i `overdueOn` (les mateixes regles que les llistes);
+    `accountBalances` de `treasury.ts`.
+  - **Una factura anul·lada sí que compta a meritació.** A Whitespring una factura només s'anul·la amb la seva
+    rectificativa sencera, que ja la resta el mes que s'emet: deixar fora també la factura la restaria dues vegades
+    (l'any donaria −base). Així la factura suma el seu mes i la rectificativa la treu el seu, i els ingressos del període
+    són exactament la base del registre de factures emeses (OR-6). Els esborranys mai. Les rectificatives ja tenen
+    `net_total` negatiu (comprovat).
+  - **Caixa:** cobraments de qualsevol factura de la moneda (també d'una anul·lada: els diners van entrar) i ajustos de
+    qualsevol data (també d'abans de la data inicial del compte: són diners que es van moure; el saldo, en canvi, no els
+    compta). Amb una altra moneda a caixa, les despeses són només els ajustos negatius dels comptes d'aquella moneda (una
+    comissió en dòlars és una sortida en dòlars); a meritació, 0. `expensesApply` diu si s'apliquen els registres de
+    despesa.
+  - `incompleteExpenses` depèn del criteri: a meritació, les registrades sense total amb data de document al període;
+    a caixa, les pagades al període sense import carregat ni a pagar. Amb una altra moneda, 0. `unknownDepreciation`:
+    actius amb part de l'amortització del període desconeguda (història d'abans de Whitespring), com `unknownCount`.
+  - Per cobrar i per pagar porten també `total` i `count` (obert + vençut) perquè la UI no sumi. Per pagar és sempre a
+    la moneda de la societat i compta a part les despeses sense pagar d'import desconegut (`incompleteCount`). L'edat és
+    dies des del venciment fins avui.
+  - `expensesByCategory` són els registres de despesa (sense amortització ni ajustos, que són a `figures`): a meritació,
+    categories + `depreciation` = `expenses`; a caixa, categories + `adjustmentsOut` = `expenses`. Categories amb import 0
+    fora. `incomeByClient`: el nom actual del client; «altres» només si n'hi ha més de cinc.
+  - `latest`: factures i rectificatives emeses o anul·lades per data de factura; despeses per data de document (només a
+    la moneda de la societat; l'import és `null` si és incompleta, mai 0); cobraments per data de cobrament. `unassigned`
+    compta els de tota la societat al període, de qualsevol moneda. `currencies`: les de les factures no esborrany, les
+    dels comptes actius (perquè es puguin veure els ajustos d'un compte en dòlars) i la de la societat.
+  - Societat per defecte: la primera activa per nom (l'ordre del selector); sense cap d'activa, la primera; cap ni una o
+    un id desconegut, `404 not_found`. Una societat arxivada es pot llegir donant-ne l'id.
+  - Ruta `GET /accounting/dashboard` (`accountingDashboard`, eina MCP `Accounting` automàtica). Assistent: sinònims
+    `comptabilitat`, `anem`, `saldo(s)`, `pendent`, `cobrar`, `compte(s)` i paraules buides (`del`, `dels`, `les`, `com`,
+    `per`, `aquest`, `tinc`…): «com anem aquest trimestre», «resum de comptabilitat», «quant tinc pendent de cobrar» i
+    «saldo dels comptes» porten primer l'inici, i «cobraments del trimestre» ja porta primer el registre de cobraments.
+  - Guarda de l'OR-3: `PATCH /bank-accounts/{id}` no canvia la moneda d'un compte amb algun moviment (cobrament,
+    despesa —també arxivada o per confirmar—, transferència d'entrada o sortida, ajust): `409 currency_in_use` (el codi
+    de la moneda de la societat; el text ara serveix per a tots dos). Registrar un cobrament i pagar una despesa llegeixen
+    el compte `FOR SHARE`, perquè un canvi de moneda simultani esperi.
+  - **Forma de la resposta** (per a l'OR-5b; imports en strings decimals):
+    ```
+    { legalEntity: { id, name, currency }, from: 'YYYY-MM', to: 'YYYY-MM', basis: 'accrual' | 'cash', currency, today,
+      expensesApply: boolean,
+      figures: { income, expenses, result, depreciation (null a caixa), investments (null a caixa),
+                 adjustmentsIn (null a meritació), adjustmentsOut (null a meritació) },
+      incompleteExpenses: int, unknownDepreciation: int,
+      months: [{ month, income, expenses, result, cashIn, cashOut, net }],      // tots els mesos, 0 on no n'hi ha
+      receivables: { currency, total, count, open, openCount, overdue, overdueCount,
+                     aging: [{ fromDays: 1|31|61|91, toDays: 30|60|90|null, amount, count }] },
+      payables: { …el mateix…, currency: la de la societat, incompleteCount },
+      expensesByCategory: [{ category: { id, name }, amount }],                 // de més a menys
+      incomeByClient: [{ clientId | null, name | null, amount }],               // 5 + «altres» (null)
+      accounts: [{ id, name, kind, currency, balance }],                        // actius, per nom, saldo d'avui
+      unassigned: { payments, expenses },
+      latest: { invoices: [{ id, kind, number, date, name, amount, state: unpaid|partial|paid|overdue|cancelled|issued }],
+                expenses: [{ id, number, date, name, amount | null, state: pending|paid|overdue }],
+                payments: [{ id, invoiceId, number, date, name, amount, method }] },
+      currencies: ['EUR', …] }
+    ```
+    Enllaços per a la UI: per cobrar vençut → `/accounting/sales?tab=invoices&paymentStatus=overdue`; per pagar vençut →
+    despeses amb `payment=overdue`; incompletes → despeses amb `incomplete=true`.
 
 ### OR-5 — Gràfics i pàgina d'Inici
 

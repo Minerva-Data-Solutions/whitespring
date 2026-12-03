@@ -87,6 +87,60 @@ export const TreasuryMovement = z.object({
   accountId: id.meta({ description: 'Adjustment: the account; transfer: the account it leaves' }), toAccountId: n(id).meta({ description: 'Transfer: the account it arrives to' }),
   movedOn: date, amount: money.meta({ description: 'Transfer: > 0; adjustment: with sign' }), concept: n(z.string()), createdBy: uid, createdAt: dt,
 }).meta({ id: 'TreasuryMovement' })
+/** Accounting treasury OR-4: the accounting dashboard (GET /accounting/dashboard). */
+const AgingBucket = z.object({
+  fromDays: z.number().int(), toDays: n(z.number().int()).meta({ description: 'null = no upper limit (more than 90 days)' }),
+  amount: money, count: z.number().int(),
+})
+const Outstanding = {
+  total: money.meta({ description: 'open + overdue' }), count: z.number().int(),
+  open: money.meta({ description: 'Pending and not past its due date (or without one)' }), openCount: z.number().int(),
+  overdue: money.meta({ description: 'Pending and past its due date: what the list shows with its overdue filter' }), overdueCount: z.number().int(),
+  aging: z.array(AgingBucket).meta({ description: 'The overdue part by days past the due date: 1–30, 31–60, 61–90, more than 90' }),
+}
+const DashboardBasis = z.enum(['accrual', 'cash'])
+export const AccountingDashboard = z.object({
+  legalEntity: z.object({ id, name: z.string(), currency: z.string() }),
+  from: z.string().meta({ description: 'First month, YYYY-MM' }), to: z.string().meta({ description: 'Last month, YYYY-MM' }),
+  basis: DashboardBasis, currency: z.string().meta({ description: 'Every amount except `payables` and `accounts` is in this currency (nothing converted)' }),
+  today: date.meta({ description: 'The day receivables, payables and balances are taken (installation time zone)' }),
+  expensesApply: z.boolean().meta({ description: 'false when `currency` is not the company\'s: expenses only exist in the company\'s currency, so expense figures are 0 because they do not apply (say so; do not read it as «no expenses»)' }),
+  figures: z.object({
+    income: money.meta({ description: 'accrual: base of issued invoices − credit notes by invoice date · cash: payments received + positive account adjustments' }),
+    expenses: money.meta({ description: 'accrual: cost of recorded expenses by document date without the part turned into assets, + depreciation · cash: expenses paid (what the bank charged, else what was payable) + negative account adjustments' }),
+    result: money.meta({ description: 'income − expenses' }),
+    depreciation: n(money).meta({ description: 'accrual: depreciation of the company\'s assets in the period (part of `expenses`); null in cash' }),
+    investments: n(money).meta({ description: 'accrual: the part of the period\'s expenses turned into assets (not in `expenses`, informative); null in cash' }),
+    adjustmentsIn: n(money).meta({ description: 'cash: positive account adjustments (part of `income`); null in accrual' }),
+    adjustmentsOut: n(money).meta({ description: 'cash: negative account adjustments as a positive amount (part of `expenses`); null in accrual' }),
+  }),
+  incompleteExpenses: z.number().int().meta({ description: 'Expenses of the period without an amount in the company\'s currency yet (no exchange rate): not in any figure' }),
+  unknownDepreciation: z.number().int().meta({ description: 'accrual: assets whose depreciation in the period is unknown (history before Whitespring): not in `depreciation`' }),
+  months: z.array(z.object({
+    month: z.string().meta({ description: 'YYYY-MM; every month of the period, zeros included' }),
+    income: money, expenses: money, result: money.meta({ description: 'Of the chosen basis' }),
+    cashIn: money, cashOut: money, net: money.meta({ description: 'Always cash: the cash-flow chart' }),
+  })),
+  receivables: z.object({ currency: z.string(), ...Outstanding }).meta({ description: 'Today: what issued invoices of `currency` still owe' }),
+  payables: z.object({ currency: z.string().meta({ description: 'The company\'s currency' }), ...Outstanding, incompleteCount: z.number().int().meta({ description: 'Unpaid expenses whose amount is not known yet: not added' }) })
+    .meta({ description: 'Today: what the recorded, unpaid expenses still owe (payable amount)' }),
+  expensesByCategory: z.array(z.object({ category: z.object({ id, name: z.string() }), amount: money }))
+    .meta({ description: 'Expense records of the period per category (basis\'s amount), largest first; depreciation and adjustments are not in it' }),
+  incomeByClient: z.array(z.object({ clientId: n(id).meta({ description: 'null: every other client together' }), name: n(z.string()), amount: money }))
+    .meta({ description: 'Income of the period per client (basis\'s amount): the first five and the rest as one row' }),
+  accounts: z.array(z.object({ id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']), currency: z.string(), balance: accountBalance }))
+    .meta({ description: 'Every active account of the company, any currency, with today\'s balance in its own currency' }),
+  unassigned: z.object({ payments: z.number().int(), expenses: z.number().int() }).meta({ description: 'Payments and paid expenses of the period with no account: they move no balance' }),
+  latest: z.object({
+    invoices: z.array(z.object({
+      id, kind: z.enum(['invoice', 'credit_note']), number: z.string(), date, name: n(z.string()), amount: money.meta({ description: 'Total' }),
+      state: z.enum(['unpaid', 'partial', 'paid', 'overdue', 'cancelled', 'issued']).meta({ description: 'Invoice: its payment state (or cancelled) · credit note: issued' }),
+    })),
+    expenses: z.array(z.object({ id, number: z.string(), date, name: z.string(), amount: n(money).meta({ description: 'Total in the company\'s currency; null while incomplete' }), state: z.enum(['pending', 'paid', 'overdue']) })),
+    payments: z.array(z.object({ id, invoiceId: id, number: z.string(), date, name: n(z.string()), amount: money, method: z.string() })),
+  }).meta({ description: 'The last five issued invoices and credit notes, recorded expenses (company currency, empty when it does not apply) and payments' }),
+  currencies: z.array(z.string()).meta({ description: 'Currencies it can be read in: those of the company\'s issued invoices and active accounts, and its own' }),
+}).meta({ id: 'AccountingDashboard' })
 const percent = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Exact percentage, decimal string with 3 decimals (e.g. "4.500"); "0.000" is a real 0 % rate' })
 export const TaxRate = z.object({
   id, legalEntityId: id, name: z.string(), percent, validFrom: n(date).meta({ description: 'First day it applies; null = always' }),
