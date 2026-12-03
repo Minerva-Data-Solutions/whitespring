@@ -1,7 +1,7 @@
 // v0.28.0 accounting-assets OR-2: the depreciation schedule (pure, BigInt cents). Each case states the rule of the spec
 // («Quadre») it checks; the last block checks, over many generated assets, that the sum is always exact and never negative.
 import { describe, expect, it } from 'vitest'
-import { assetSchedule, isMonthEnd, roundDiv, type AssetScheduleInput } from '../server/services/accounting/asset-schedule'
+import { assetSchedule, isMonthEnd, lifeConsumedThrough, roundDiv, type AssetScheduleInput } from '../server/services/accounting/asset-schedule'
 
 const c = (amount: string) => BigInt(Math.round(Number(amount) * 100)) // test inputs only: whole cents
 const base = (over: Partial<AssetScheduleInput> = {}): AssetScheduleInput => ({ cost: c('1200'), residualValue: 0n, lifeMonths: 48, inServiceOn: '2026-01-01', proration: 'daily', ...over })
@@ -225,5 +225,70 @@ describe('the sum is always exact', () => {
       if (!input.disposedOn) expect(last.accumulated, label).toBe(cost - residualAtEnd > last.accumulated - last.quota ? cost - residualAtEnd : last.accumulated)
       expect(last.accumulated <= cost, label).toBe(true)
     }
+  })
+})
+
+// Nasty judge r3: the life consumed at an opening date was a loop over every month since the start, with fractions that
+// were never reduced (1900 → 9999 took seconds). It is computed directly now; a brute-force sum is the reference.
+describe('the life consumed at an opening date (nasty judge r3)', () => {
+  const days = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
+  /** Month by month, as the schedule used to: whole months 1, the start and disposal months by days with `daily`. */
+  function bruteForce(inServiceOn: string, through: string, proration: 'daily' | 'whole_month', disposedOn: string | null) {
+    let n = 0n
+    let d = 1n
+    let y = Number(inServiceOn.slice(0, 4))
+    let m = Number(inServiceOn.slice(5, 7))
+    for (;;) {
+      const ym = `${y}-${String(m).padStart(2, '0')}`
+      if (ym > through.slice(0, 7)) break
+      const dm = days(y, m)
+      const from = ym === inServiceOn.slice(0, 7) ? Number(inServiceOn.slice(8, 10)) : 1
+      const to = disposedOn && ym === disposedOn.slice(0, 7) ? Number(disposedOn.slice(8, 10)) : dm
+      const [fn, fd] = proration === 'whole_month' ? [1n, 1n] : [BigInt(Math.max(0, to - from + 1)), BigInt(dm)]
+      n = n * fd + fn * d
+      d = d * fd
+      if (++m > 12) { m = 1; y++ }
+    }
+    return { n, d }
+  }
+  it('equals the month-by-month sum over generated short ranges', () => {
+    let seed = 7
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+    const pad = (x: number) => String(x).padStart(2, '0')
+    for (let k = 0; k < 500; k++) {
+      const y = 1990 + rnd(40)
+      const m = 1 + rnd(12)
+      const inServiceOn = `${y}-${pad(m)}-${pad(1 + rnd(days(y, m)))}`
+      const endI = y * 12 + m - 1 + rnd(40)
+      const ey = Math.floor(endI / 12)
+      const em = (endI % 12) + 1
+      const through = `${ey}-${pad(em)}-${pad(days(ey, em))}`
+      const disI = y * 12 + m - 1 + rnd(50)
+      const dy = Math.floor(disI / 12)
+      const dm = (disI % 12) + 1
+      const disposedOn = rnd(3) === 0 ? `${dy}-${pad(dm)}-${pad(1 + rnd(days(dy, dm)))}` : null
+      const proration = rnd(2) ? 'daily' as const : 'whole_month' as const
+      const label = JSON.stringify({ inServiceOn, through, proration, disposedOn })
+      const got = lifeConsumedThrough(inServiceOn, through, proration, disposedOn && disposedOn >= inServiceOn ? disposedOn : null)
+      const want = bruteForce(inServiceOn, through, proration, disposedOn && disposedOn >= inServiceOn ? disposedOn : null)
+      expect(got.n * want.d, label).toBe(want.n * got.d)
+    }
+  })
+  it('an asset in use since 1900 with its opening in 2199 is computed at once', () => {
+    const t0 = performance.now()
+    const s = assetSchedule(base({ inServiceOn: '1900-01-15', openingAccumulated: c('100'), openingAsOf: '2199-11-30', disposedOn: '2199-12-20' }))
+    const t1 = performance.now()
+    // A 1200-month life by days with a mid-month start: 1201 rows whose fractions stay small.
+    const long = assetSchedule(base({ inServiceOn: '1900-01-15', lifeMonths: 1200 }))
+    const t2 = performance.now()
+    // Without the API's bounds (pure function): the year 9999 is no slower.
+    const far = assetSchedule(base({ inServiceOn: '1900-01-15', openingAccumulated: c('100'), openingAsOf: '9999-11-30' }))
+    const t3 = performance.now()
+    expect(t1 - t0).toBeLessThan(100)
+    expect(t2 - t1).toBeLessThan(100)
+    expect(t3 - t2).toBeLessThan(100)
+    expect(s.rows).toEqual([{ month: '2199-12', quota: 110000n, accumulated: 120000n, netBookValue: 0n }])
+    expect([long.rows.length, long.rows.reduce((a, r) => a + r.quota, 0n)]).toEqual([1201, 120000n])
+    expect(far.rows).toEqual([{ month: '9999-12', quota: 110000n, accumulated: 120000n, netBookValue: 0n }])
   })
 })

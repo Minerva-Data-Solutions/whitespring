@@ -2,11 +2,13 @@
 // «Revisa la vida útil» (accounting-assets OR-5): from a month on, a new total life (counted from the start of use) and/or
 // residual value, with a reason. What was depreciated before that month stays. The month starts at the earliest one the
 // server accepts (after the start or opening month, the last revision and the company's closed period) or this month;
-// the life and residual start at the ones in force and only what changed is sent. The server checks everything and
+// the life and residual start at the ones in force in that month (`revisionBase`: the last revision's, even one still to
+// come, or the initial ones; not today's) and both are always sent (nasty judge r3), so going back to an earlier value is
+// a change like any other. The server checks everything and
 // answers the asset with its new schedule (and a `life_out_of_range` warning, which the page shows). Before that, while
 // the person types, the same POST with `preview: true` (debounced, no reason needed; an older answer is dropped) says
 // what the revision would change: the quota of that month and the last month, now and after, and a life out of range.
-import { fiscalClosed, firstRevisionMonth, type Asset, type AssetSaved } from '~/utils/assets'
+import { fiscalClosed, firstRevisionMonth, revisionBase, revisionBody, type Asset, type AssetSaved } from '~/utils/assets'
 
 const props = defineProps<{ asset: Asset }>()
 const emit = defineEmits<{ saved: [asset: AssetSaved] }>()
@@ -20,26 +22,19 @@ const dialog = ref<HTMLDialogElement>()
 const form = reactive({ open: false, effectiveMonth: '', lifeMonths: '', residualValue: '', reason: '', busy: false })
 const error = ref('')
 const minMonth = computed(() => firstRevisionMonth(props.asset))
+/** The life and residual in force in the month the revision applies. */
+const base = computed(() => revisionBase(props.asset))
 
 defineExpose({ open })
 function open() {
-  const a = props.asset
   const thisMonth = todayInTz(tz.value).slice(0, 7)
   error.value = ''
-  Object.assign(form, { open: true, effectiveMonth: thisMonth > minMonth.value ? thisMonth : minMonth.value, lifeMonths: String(a.currentLifeMonths), residualValue: a.currentResidualValue, reason: '', busy: false })
+  Object.assign(form, { open: true, effectiveMonth: thisMonth > minMonth.value ? thisMonth : minMonth.value, lifeMonths: String(base.value.lifeMonths), residualValue: base.value.residualValue, reason: '', busy: false })
   void nextTick(() => dialog.value?.showModal())
 }
 
-/** What changes (only those fields are sent), or null when nothing does. */
-function changes() {
-  const a = props.asset
-  const life = Number(form.lifeMonths)
-  const residual = toApiAmount(form.residualValue) || '0'
-  const body: Record<string, unknown> = { effectiveMonth: form.effectiveMonth, version: a.version }
-  if (life !== a.currentLifeMonths) body.lifeMonths = life
-  if (Number(residual) !== Number(a.currentResidualValue)) body.residualValue = residual
-  return body.lifeMonths === undefined && body.residualValue === undefined ? null : body
-}
+/** The revision as typed (both fields), or null when both are the ones already in force that month. */
+const changes = () => revisionBody(props.asset, form)
 
 // ---- what it would change (POST …/revisions with `preview`; writes nothing)
 const preview = shallowRef<AssetSaved | null>(null)
@@ -120,11 +115,11 @@ async function save() {
         <div class="grid grid-cols-2 gap-3 items-start">
           <label class="form-control"><span class="label">{{ t('accounting.assets.revise.life') }}</span>
             <input v-model="form.lifeMonths" required inputmode="numeric" pattern="\d{1,4}" maxlength="4" class="input input-sm w-full num" aria-describedby="revise-life-help">
-            <span id="revise-life-help" class="text-meta muted">{{ t('accounting.assets.revise.lifeHelp', { months: asset.currentLifeMonths }) }}</span>
+            <span id="revise-life-help" class="text-meta muted">{{ t('accounting.assets.revise.lifeHelp', { months: base.lifeMonths }) }}</span>
           </label>
           <label class="form-control"><span class="label">{{ t('accounting.assets.revise.residual', { currency: asset.currency }) }}</span>
             <input v-model="form.residualValue" inputmode="decimal" :pattern="AMOUNT_PATTERN" placeholder="0" class="input input-sm w-full num" aria-describedby="revise-residual-help">
-            <span id="revise-residual-help" class="text-meta muted">{{ t('accounting.assets.revise.residualHelp', { amount: money(asset.currentResidualValue, asset.currency) }) }}</span>
+            <span id="revise-residual-help" class="text-meta muted">{{ t('accounting.assets.revise.residualHelp', { amount: money(base.residualValue, asset.currency) }) }}</span>
           </label>
         </div>
         <section class="rounded-box border-[1.5px] border-base-content p-3 flex flex-col gap-1.5" aria-labelledby="revise-preview-title">

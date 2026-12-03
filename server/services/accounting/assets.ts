@@ -42,17 +42,28 @@ import { seriesOf, takeNumber } from './series'
 
 // ---- inputs
 
+// The dates an asset accepts (nasty judge r3, INICIAL): 1900-01-01 to 2199-12-31, at the API edge (400 validation_error).
+// Wide enough for any real asset and an opening decades later; beyond it the input is a typo, not an asset.
+export const ASSET_DATE_MIN = '1900-01-01'
+export const ASSET_DATE_MAX = '2199-12-31'
+const inRange = (d: string) => d >= ASSET_DATE_MIN && d <= ASSET_DATE_MAX
+const rangeMessage = { message: `between ${ASSET_DATE_MIN} and ${ASSET_DATE_MAX}` }
+/** A civil date an asset accepts. */
+export const assetDate = dateOnly.refine(inRange, rangeMessage)
+/** A month (`YYYY-MM`) an asset accepts. */
+const assetMonth = yearMonth.refine(m => inRange(`${m}-01`), rangeMessage)
+
 export const AssetOpening = z.object({
   accumulated: money.meta({ description: 'Depreciation accumulated before Whitespring, decimal string, at most cost − residual' }),
-  asOf: dateOnly.meta({ description: 'The day it was accumulated to: the last day of a month, on or after `inServiceOn` (e.g. the end of the last year closed elsewhere). The schedule starts the month after' }),
+  asOf: assetDate.meta({ description: 'The day it was accumulated to: the last day of a month, on or after `inServiceOn` (e.g. the end of the last year closed elsewhere), up to 2199-12-31. The schedule starts the month after' }),
 }).meta({ description: 'An asset already in use: what was depreciated before. Omit for a new asset' })
 const UserId = z.string().min(1).max(200)
 
 const fields = {
   name: text(200).meta({ description: 'What it is, e.g. «Portàtil MacBook Pro 14"»' }),
   categoryId: id.meta({ description: 'Asset category (GET /asset-categories): an active one. Its `defaultLifeMonths` is the life when none is sent' }),
-  acquiredOn: dateOnly.meta({ description: 'Day it was bought (the invoice date)' }),
-  inServiceOn: dateOnly.meta({ description: 'Start of use: depreciation starts that day. Default `acquiredOn`' }),
+  acquiredOn: assetDate.meta({ description: 'Day it was bought (the invoice date), 1900-01-01 to 2199-12-31' }),
+  inServiceOn: assetDate.meta({ description: 'Start of use: depreciation starts that day, 1900-01-01 to 2199-12-31. Default `acquiredOn`' }),
   cost: positiveMoney.meta({ description: 'Acquisition cost in the company\'s currency, decimal string, more than 0 (for an expense, its cost: base + non-deductible tax)' }),
   residualValue: money.meta({ description: 'Value left at the end of the life, less than the cost (400 invalid_residual); default 0' }),
   lifeMonths: LifeMonths.meta({ description: 'Useful life in months (1–1200); default the category\'s. Outside the category\'s range in years it is saved with a `life_out_of_range` warning' }),
@@ -392,7 +403,7 @@ async function rolledBack<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 export const AssetRevisionInput = z.object({
-  effectiveMonth: yearMonth.meta({ description: 'First month it applies to, YYYY-MM: after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
+  effectiveMonth: assetMonth.meta({ description: 'First month it applies to, YYYY-MM (up to 2199-12): after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
   lifeMonths: LifeMonths.optional().meta({ description: 'New total useful life in months, counted from the start of use (not what is left); default the one in force. Outside the category\'s range it is saved with a `life_out_of_range` warning' }),
   residualValue: money.optional().meta({ description: 'New residual value, less than the cost (400 invalid_residual); default the one in force' }),
   reason: z.string().trim().min(1).max(500).optional().meta({ description: 'Why the estimate changes, e.g. «Es renovarà abans»; required unless `preview`' }),
@@ -402,7 +413,7 @@ export const AssetRevisionInput = z.object({
   .refine(b => b.preview || b.reason !== undefined, { message: 'reason', path: ['reason'] })
 
 export const AssetDisposalInput = z.object({
-  disposedOn: dateOnly.meta({ description: 'Day it left the company: depreciation runs up to it (included). On or after the start of depreciation and not before the month of the last revision (400 invalid_disposal_date)' }),
+  disposedOn: assetDate.meta({ description: 'Day it left the company: depreciation runs up to it (included), up to 2199-12-31. On or after the start of depreciation and not before the month of the last revision (400 invalid_disposal_date)' }),
   kind: z.enum(ASSET_DISPOSAL_KINDS).meta({ description: 'sale · scrap (thrown away) · loss (lost or stolen) · donation' }),
   proceeds: money.nullish().meta({ description: 'What was obtained, in the company\'s currency; none = 0 for the result' }),
   invoiceId: id.nullish().meta({ description: 'The sale invoice: an issued invoice of the same company (400 invalid_invoice)' }),
@@ -429,8 +440,10 @@ export async function reviseAsset(actor: Actor, assetId: string, input: z.output
     const revisions = await revisionsOfAsset(tx, cur.id)
     const last = revisions.at(-1)
     if (input.effectiveMonth <= monthOf(cur.openingAsOf ?? cur.inServiceOn) || (last && input.effectiveMonth <= monthOf(last.effectiveMonth))) fail(400, 'invalid_revision')
-    const lifeMonths = input.lifeMonths ?? last?.lifeMonths ?? cur.lifeMonths
-    const residualValue = input.residualValue !== undefined ? dec(input.residualValue) : last?.residualValue ?? cur.residualValue
+    // The values in force that month: the last revision's (it is always before) or the initial ones.
+    const inForce = { lifeMonths: last?.lifeMonths ?? cur.lifeMonths, residualValue: last?.residualValue ?? cur.residualValue }
+    const lifeMonths = input.lifeMonths ?? inForce.lifeMonths
+    const residualValue = input.residualValue !== undefined ? dec(input.residualValue) : inForce.residualValue
     if (toCents(residualValue) >= toCents(cur.cost)) fail(400, 'invalid_residual')
     const effectiveMonth = `${input.effectiveMonth}-01`
     // A month so far ahead that the schedule cannot reach it is not a revision either.
@@ -438,9 +451,11 @@ export async function reviseAsset(actor: Actor, assetId: string, input: z.output
     assertPeriodOpen(entity.expensesClosedUntil, effectiveMonth)
     await tx.insert(assetRevisions).values({ assetId, effectiveMonth, lifeMonths, residualValue, reason: input.reason ?? '', createdBy: actor.userId })
     const [row] = await tx.update(assets).set({ version: cur.version + 1, updatedAt: new Date() }).where(eq(assets.id, assetId)).returning()
-    const fields = [...(input.lifeMonths !== undefined ? ['lifeMonths'] : []), ...(input.residualValue !== undefined ? ['residualValue'] : [])]
+    // What changes against the values in force (both may be sent; nasty judge r3); a life already in force does not warn again.
+    const lifeChanged = lifeMonths !== inForce.lifeMonths
+    const fields = [...(lifeChanged ? ['lifeMonths'] : []), ...(toCents(residualValue) !== toCents(inForce.residualValue) ? ['residualValue'] : [])]
     await audit(tx, actor, 'asset.revise', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, effectiveMonth: input.effectiveMonth, fields })
-    const warnings = input.lifeMonths !== undefined ? lifeWarnings(lifeMonths, await categoryFor(tx, cur.categoryId, cur.categoryId)) : []
+    const warnings = lifeChanged ? lifeWarnings(lifeMonths, await categoryFor(tx, cur.categoryId, cur.categoryId)) : []
     return { ...await view(tx, row!), warnings }
   }
   return input.preview ? rolledBack(run) : onceByKey(actor.userId, key, 'assets.revise', run)

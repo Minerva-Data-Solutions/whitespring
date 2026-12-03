@@ -115,6 +115,28 @@ describe('registering an asset', () => {
     expect((await createAsset(w.accountant, body(w))).inventoryNumber).toBe('A-0001')
   })
 
+  it('every date of an asset at the API edge is between 1900-01-01 and 2199-12-31 (nasty judge r3: 400 validation_error)', () => {
+    const id = '00000000-0000-4000-8000-000000000001'
+    const create = { legalEntityId: id, name: 'Portàtil', categoryId: id, acquiredOn: '2026-01-15', cost: '1200' }
+    const cases: [{ safeParse: (v: unknown) => { success: boolean } }, (d: string) => unknown][] = [
+      [routes.createAsset.body, d => ({ ...create, acquiredOn: d })],
+      [routes.createAsset.body, d => ({ ...create, inServiceOn: d })],
+      [routes.createAsset.body, d => ({ ...create, opening: { accumulated: '0', asOf: d } })],
+      [routes.updateAsset.body, d => ({ version: 1, acquiredOn: d })],
+      [routes.updateAsset.body, d => ({ version: 1, inServiceOn: d })],
+      [routes.updateAsset.body, d => ({ version: 1, opening: { accumulated: '0', asOf: d } })],
+      [routes.previewAsset.body, d => ({ legalEntityId: id, cost: '1', lifeMonths: 12, inServiceOn: d })],
+      [routes.previewAsset.body, d => ({ legalEntityId: id, cost: '1', lifeMonths: 12, inServiceOn: '1900-01-01', opening: { accumulated: '0', asOf: d } })],
+      [routes.convertExpenseToAssets.body, d => ({ assets: [{ name: 'x', categoryId: id, inServiceOn: d }] })],
+      [routes.disposeAsset.body, d => ({ version: 1, kind: 'scrap', disposedOn: d })],
+      [routes.reviseAsset.body, d => ({ version: 1, lifeMonths: 12, preview: true, effectiveMonth: d.slice(0, 7) })],
+    ]
+    for (const [schema, make] of cases) {
+      for (const ok of ['1900-01-01', '2199-12-31']) expect(schema.safeParse(make(ok)).success, JSON.stringify(make(ok))).toBe(true)
+      for (const bad of ['1899-12-31', '2200-01-01', '9999-12-31']) expect(schema.safeParse(make(bad)).success, JSON.stringify(make(bad))).toBe(false)
+    }
+  })
+
   it('a life outside the category\'s range is saved with a warning (also when edited)', async () => {
     const w = await world()
     const a = await createAsset(w.accountant, body(w, { lifeMonths: 24 }))

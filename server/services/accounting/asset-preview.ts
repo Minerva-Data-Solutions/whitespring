@@ -13,11 +13,11 @@ import { getDb } from '../../database'
 import { assetCategories, assets } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail } from '../errors'
-import { dateOnly, id, money, positiveMoney } from '../../utils/schemas'
+import { id, money, positiveMoney } from '../../utils/schemas'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { requireAccounting } from './access'
 import { LifeMonths, lifeWarnings } from './asset-categories'
-import { AssetOpening, assertAssetValues, revisedSchedule, revisionsOf, scheduleRows } from './assets'
+import { AssetOpening, assertAssetValues, assetDate, revisedSchedule, revisionsOf, scheduleRows } from './assets'
 import { monthOf } from './asset-schedule'
 import { pickEntity, today } from './documents'
 
@@ -26,7 +26,7 @@ export const AssetPreviewInput = z.object({
   cost: positiveMoney.meta({ description: 'Acquisition cost in the company currency, decimal string, more than 0' }),
   residualValue: money.optional().meta({ description: 'Value left at the end of the life, less than the cost; default 0' }),
   lifeMonths: LifeMonths.meta({ description: 'Useful life in months (1–1200), e.g. the category\'s `defaultLifeMonths`' }),
-  inServiceOn: dateOnly.meta({ description: 'Start of use: depreciation starts that day' }),
+  inServiceOn: assetDate.meta({ description: 'Start of use: depreciation starts that day, 1900-01-01 to 2199-12-31' }),
   opening: AssetOpening.optional(),
   categoryId: id.optional().meta({ description: 'Asset category: with it, a life outside its range in years comes back as a `life_out_of_range` warning' }),
   assetId: id.optional().meta({ description: 'Editing a saved asset of this company (400 invalid_asset otherwise): its revisions and disposal apply to the values sent, as saving them would keep them' }),

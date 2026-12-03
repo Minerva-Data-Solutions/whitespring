@@ -63,3 +63,32 @@ export function firstDisposalDay(a: Asset) {
   const floors = [depreciationStart(a), a.revisions.at(-1)?.effectiveMonth, a.periodClosedUntil ? addDays(a.periodClosedUntil, 1) : null]
   return floors.filter((d): d is string => !!d).sort().at(-1)!
 }
+
+/**
+ * The life and residual a new revision starts from: those in force in the month it applies, which is always after the
+ * last revision (`firstRevisionMonth`), so the last revision's (even one still to come) or the initial ones — what the
+ * server applies to a field left out (nasty judge r3). Not `currentLifeMonths`/`currentResidualValue`: those are today's.
+ */
+export function revisionBase(a: Pick<Asset, 'lifeMonths' | 'residualValue' | 'revisions'>) {
+  const last = a.revisions.at(-1)
+  return { lifeMonths: last?.lifeMonths ?? a.lifeMonths, residualValue: last?.residualValue ?? a.residualValue }
+}
+
+/** `'100.5'` → 10050n; null for anything that is not a plain amount (the server answers it). */
+function cents(amount: string) {
+  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(amount)
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? '').padEnd(2, '0')) : null
+}
+
+/**
+ * The body of a revision as typed (both fields always sent, an empty residual is 0), or null when both are the ones
+ * already in force that month (`revisionBase`): a revision that would change nothing.
+ */
+export function revisionBody(a: Pick<Asset, 'lifeMonths' | 'residualValue' | 'revisions' | 'version'>, typed: { effectiveMonth: string, lifeMonths: string, residualValue: string }) {
+  const base = revisionBase(a)
+  const lifeMonths = Number(typed.lifeMonths)
+  const residualValue = typed.residualValue.trim().replace(',', '.') || '0'
+  const sameResidual = cents(residualValue) !== null && cents(residualValue) === cents(base.residualValue)
+  if (lifeMonths === base.lifeMonths && sameResidual) return null
+  return { effectiveMonth: typed.effectiveMonth, lifeMonths, residualValue, version: a.version }
+}

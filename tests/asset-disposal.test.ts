@@ -84,20 +84,25 @@ describe('revisions', () => {
     // A life outside the category's range (3–5 years) is saved with a warning.
     const t = await revise(w.accountant, s, { effectiveMonth: '2027-09', lifeMonths: 24 })
     expect(t.warnings).toEqual([{ code: 'life_out_of_range', minYears: 3, maxYears: 5 }])
+    // Both fields sent, as the app does (nasty judge r3): only what differs from the values in force that month counts as
+    // changed, and a life already in force does not warn again.
+    const u = await revise(w.accountant, t, { effectiveMonth: '2027-10', lifeMonths: 24, residualValue: '0.00' })
+    expect([u.warnings, u.revisions.at(-1)!.lifeMonths, u.revisions.at(-1)!.residualValue]).toEqual([[], 24, '0.00'])
     // Audited with the month and the fields, never amounts.
     expect(await trail('asset.revise')).toEqual([
       { inventoryNumber: 'A-0001', effectiveMonth: '2027-01', fields: ['lifeMonths'] },
       { inventoryNumber: 'A-0001', effectiveMonth: '2027-06', fields: ['residualValue'] },
       { inventoryNumber: 'A-0001', effectiveMonth: '2027-09', fields: ['lifeMonths'] },
+      { inventoryNumber: 'A-0001', effectiveMonth: '2027-10', fields: ['residualValue'] },
     ])
   })
 
   it('refuses a month not after the start, the opening month or the last revision, and a residual not below the cost', async () => {
     const w = await world()
     let a = await laptop(w)
-    for (const effectiveMonth of ['2025-12', '2026-01', '9999-01']) await expectFail(revise(w.accountant, a, { effectiveMonth, lifeMonths: 36 }), 400, 'invalid_revision')
+    for (const effectiveMonth of ['2025-12', '2026-01']) await expectFail(revise(w.accountant, a, { effectiveMonth, lifeMonths: 36 }), 400, 'invalid_revision')
     await expectFail(revise(w.accountant, a, { effectiveMonth: '2026-02', residualValue: '1200' }), 400, 'invalid_residual')
-    for (const bad of [{ effectiveMonth: '2027-13', lifeMonths: 36 }, { effectiveMonth: '2027-01' }, { effectiveMonth: '2027-01', lifeMonths: 0 }, { effectiveMonth: '2027-01', lifeMonths: 36, reason: ' ' }]) {
+    for (const bad of [{ effectiveMonth: '2027-13', lifeMonths: 36 }, { effectiveMonth: '9999-01', lifeMonths: 36 }, { effectiveMonth: '2027-01' }, { effectiveMonth: '2027-01', lifeMonths: 0 }, { effectiveMonth: '2027-01', lifeMonths: 36, reason: ' ' }]) {
       expect(routes.reviseAsset.body.safeParse({ reason: 'x', version: 1, ...bad }).success, JSON.stringify(bad)).toBe(false)
     }
     // A month in the start month's place is the second month: fine.

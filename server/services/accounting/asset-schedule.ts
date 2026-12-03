@@ -110,16 +110,53 @@ export const isMonthEnd = (date: string) => dayOf(date) === daysInMonth(monthInd
 
 // ---- exact fractions
 
-interface Q { n: bigint, d: bigint }
-const q = (n: bigint | number, d: bigint | number = 1n): Q => ({ n: BigInt(n), d: BigInt(d) })
-const add = (a: Q, b: Q): Q => ({ n: a.n * b.d + b.n * a.d, d: a.d * b.d })
-const sub = (a: Q, b: Q): Q => ({ n: a.n * b.d - b.n * a.d, d: a.d * b.d })
+/** An exact fraction n ÷ d, always reduced (d > 0), so a long schedule never grows its numbers (nasty judge r3). */
+export interface Q { n: bigint, d: bigint }
+function gcd(a: bigint, b: bigint) { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a }
+function q(n: bigint | number, d: bigint | number = 1n): Q {
+  const [bn, bd] = [BigInt(n), BigInt(d)]
+  const g = gcd(bn, bd) || 1n
+  return { n: bn / g, d: bd / g }
+}
+const add = (a: Q, b: Q): Q => q(a.n * b.d + b.n * a.d, a.d * b.d)
+const sub = (a: Q, b: Q): Q => q(a.n * b.d - b.n * a.d, a.d * b.d)
 /** Sign of a − b (denominators are always positive). */
 const cmp = (a: Q, b: Q) => { const x = a.n * b.d - b.n * a.d; return x > 0n ? 1 : x < 0n ? -1 : 0 }
 
 /** n ÷ d (d > 0) rounded half away from zero. */
 export function roundDiv(n: bigint, d: bigint) {
   return n >= 0n ? (2n * n + d) / (2n * d) : -((-2n * n + d) / (2n * d))
+}
+
+interface FractionRule { startI: number, inServiceOn: string, proration: AssetProration, disposalI: number | null, disposedOn?: string | null }
+
+/** The fraction of month `i` that counts (the rule at the top of the file). */
+function monthFraction(i: number, r: FractionRule): Q {
+  if (r.proration === 'whole_month') return q(1)
+  const days = daysInMonth(i)
+  const from = i === r.startI ? dayOf(r.inServiceOn) : 1
+  const to = i === r.disposalI ? dayOf(r.disposedOn!) : days
+  return q(Math.max(0, to - from + 1), days)
+}
+
+/**
+ * The life consumed from `inServiceOn` to the end of the month of `through` (`YYYY-MM` or a date inside it), in months:
+ * the sum of the month fractions. Every month between the first and the last is whole, except a disposal month, so it
+ * is computed at once whatever the distance (an opening decades after the start; nasty judge r3).
+ */
+export function lifeConsumedThrough(inServiceOn: string, through: string, proration: AssetProration, disposedOn?: string | null): Q {
+  const rule: FractionRule = { startI: monthIndex(inServiceOn), inServiceOn, proration, disposalI: disposedOn ? monthIndex(disposedOn) : null, disposedOn }
+  const endI = monthIndex(through)
+  if (endI < rule.startI) return q(0)
+  let sum = monthFraction(rule.startI, rule)
+  if (endI === rule.startI) return sum
+  sum = add(sum, monthFraction(endI, rule))
+  let whole = endI - rule.startI - 1
+  if (rule.disposalI != null && rule.disposalI > rule.startI && rule.disposalI < endI) {
+    whole--
+    sum = add(sum, monthFraction(rule.disposalI, rule))
+  }
+  return add(sum, q(whole))
 }
 
 /** Longest loop: a life of 1200 months plus revisions far ahead; past this the input is not an asset. */
@@ -140,18 +177,11 @@ export function assetSchedule(input: AssetScheduleInput): AssetSchedule {
     if (r.i <= (opening ? opening.month : startI) || (k > 0 && r.i <= revisions[k - 1]!.i)) throw new RangeError('revision not after the start, the opening date or the previous revision')
   })
 
-  /** The fraction of month `i` that counts. */
-  function fraction(i: number): Q {
-    if (proration === 'whole_month') return q(1)
-    const days = daysInMonth(i)
-    const from = i === startI ? dayOf(input.inServiceOn) : 1
-    const to = i === disposalI ? dayOf(input.disposedOn!) : days
-    return q(Math.max(0, to - from + 1), days)
-  }
+  const rule: FractionRule = { startI, inServiceOn: input.inServiceOn, proration, disposalI, disposedOn: input.disposedOn }
+  const fraction = (i: number) => monthFraction(i, rule)
 
   // Life consumed before the first month Whitespring depreciates (an opening asset: as if from the start).
-  let consumed = q(0)
-  if (opening) for (let i = startI; i <= opening.month; i++) consumed = add(consumed, fraction(i))
+  let consumed = opening ? lifeConsumedThrough(input.inServiceOn, input.openingAsOf!, proration, input.disposedOn) : q(0)
   let acc = opening ? opening.accumulated : 0n
 
   // The stretch in force: what is left to spread from its start (`base`, `before`) over `life`.

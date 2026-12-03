@@ -635,3 +635,29 @@ Per ordre de risc:
   continua mostrant el quadre desat.
 - Proves: `assets-period.test.ts` (actiu d'una despesa del període tancat; moneda amb un actiu arxivat),
   `asset-disposal.test.ts` (cost per sota d'un residual revisat), `asset-preview.test.ts` (`assetId`).
+
+### Revisió del nasty judge (ronda 3, 2026-12-03)
+
+- **El diàleg de revisió parteix dels valors en vigor aquell mes, no dels d'avui.** Una revisió sempre és posterior a
+  l'última, així que el que hi ha en vigor el mes que triïs és el de l'última revisió (encara que sigui futura) o els
+  valors inicials: el mateix que aplica el servidor a un camp que no s'envia. `revisionBase` i `revisionBody`
+  (`app/utils/assets.ts`) en fan el càlcul; el diàleg comença amb aquests valors, els mostra com a «En vigor aquell mes»
+  i **envia sempre tots dos camps** (vida i residual), de manera que tornar a un valor anterior (p. ex. el d'avui, si hi
+  ha una revisió futura) és un canvi com qualsevol altre. INICIAL: si tots dos coincideixen amb els que ja hi ha en
+  vigor, el diàleg no ho envia («tots dos són els que ja hi ha en vigor aquell mes»): la revisió no canviaria res i
+  quedaria per sempre a l'historial. L'API la continua acceptant. El servidor, ara que en pot rebre tots dos, només
+  audita com a canviats (`fields`) els que difereixen dels valors en vigor, i només avisa d'una vida fora de rang si la
+  vida canvia.
+- **El consum de vida a la data d'obertura es calcula d'un cop** (`lifeConsumedThrough` a `asset-schedule.ts`): els mesos
+  entre el primer i l'últim són sencers (excepte el de la baixa), així que només es calculen les fraccions dels extrems.
+  Abans era un bucle mes a mes fora de `MAX_MONTHS` amb fraccions sense simplificar (d'una data del 1900 a una del 9999
+  trigava segons). Les fraccions ara es simplifiquen sempre (mcd), també al bucle del quadre.
+- **Dates admissibles a l'API** (INICIAL): totes les dates d'un actiu — adquisició, inici d'ús, data d'obertura, baixa i
+  mes d'una revisió — han d'estar entre **1900-01-01 i 2199-12-31** (`assetDate`/`ASSET_DATE_MIN`/`ASSET_DATE_MAX` a
+  `assets.ts`; també la vista prèvia i la conversió d'una despesa); fora, `400 validation_error` pel contracte Zod. Prou
+  ample per a qualsevol actiu real i una obertura dècades després; més enllà és un error d'escriptura. La data de
+  regularització (informativa) i la data de la despesa d'on surt un actiu no hi entren.
+- Proves: `asset-schedule.test.ts` (consum de vida contra una suma mes a mes per a 500 rangs generats; 1900 → 2199 i
+  1900 → 9999 en < 100 ms; vida de 1.200 mesos per dies), `assets.test.ts` (límits de dates a cada ruta),
+  `asset-revise-dialog.test.ts` (valors en vigor i cos de la revisió), `asset-disposal.test.ts` (tots dos camps: només
+  s'audita el que canvia).
