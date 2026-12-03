@@ -1,0 +1,58 @@
+<script setup lang="ts">
+// The frame of every chart (accounting-treasury OR-5a): title, a one-sentence summary that describes the drawing
+// (`aria-describedby`), a legend in text (a series is never told only by its colour), the drawing as one image with
+// its name, and «Mostra les dades» opening a real table with the same numbers. The drawing comes in its own chunk and
+// only in the browser: until it is on screen (and in the server's HTML) a placeholder of the same height holds its place,
+// so nothing moves when it arrives. Rendered on the server; it knows nothing of the chart library.
+import type { ChartLegendItem } from '~/utils/charts'
+
+const props = withDefaults(defineProps<{
+  title: string
+  /** One sentence that says what the chart shows (read with it). */
+  summary: string
+  legend?: ChartLegendItem[]
+  /** Height of the drawing in pixels: the placeholder keeps it. */
+  height: number
+  /** The drawing is on screen: the placeholder goes. */
+  ready?: boolean
+  /** Nothing to draw: the summary says so and there is no drawing nor table. */
+  empty?: boolean
+  headingLevel?: 2 | 3 | 4
+}>(), { legend: () => [], ready: false, empty: false, headingLevel: 2 })
+const { t } = useI18n()
+const uid = useId()
+const open = ref(false)
+const heading = computed(() => `h${props.headingLevel}`)
+const fill = (tone: ChartLegendItem['tone']) => (tone === 'ink' ? 'var(--color-base-content)' : `var(--tone-${tone})`)
+</script>
+
+<template>
+  <section class="card bg-base-100" :aria-labelledby="`${uid}-title`">
+    <div class="card-body gap-3">
+      <component :is="heading" :id="`${uid}-title`" class="card-title">{{ title }}</component>
+      <p :id="`${uid}-summary`" class="text-sm muted">{{ summary }}</p>
+      <template v-if="!empty">
+        <ul v-if="legend.length" class="flex flex-wrap gap-x-4 gap-y-1 text-meta" :aria-label="t('charts.legend')">
+          <li v-for="item in legend" :key="item.label" class="inline-flex items-center gap-1.5">
+            <span v-if="item.mark === 'line'" class="chart-key-line" :style="{ background: fill(item.tone) }" aria-hidden="true" />
+            <span v-else class="chart-key-bar" :style="{ background: fill(item.tone) }" aria-hidden="true" />
+            {{ item.label }}
+          </li>
+        </ul>
+        <div role="img" :aria-label="title" :aria-describedby="`${uid}-summary`" class="relative w-full" :style="{ height: `${height}px` }">
+          <div v-if="!ready" class="chart-placeholder absolute inset-0" aria-hidden="true" />
+          <slot />
+        </div>
+        <div>
+          <button type="button" class="btn btn-ghost btn-sm -ml-3" :aria-expanded="open" :aria-controls="`${uid}-data`" @click="open = !open">
+            <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': open }" />
+            {{ open ? t('charts.hideData') : t('charts.showData') }}
+          </button>
+          <div v-show="open" :id="`${uid}-data`" class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('charts.dataOf', { title })">
+            <slot name="table" />
+          </div>
+        </div>
+      </template>
+    </div>
+  </section>
+</template>

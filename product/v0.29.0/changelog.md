@@ -16,6 +16,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   un saldo inicial amb signe (`openingBalance`) a una data (`openingDate`, per defecte avui). L'IBAN només és obligatori
   per a un banc. Configuració › «Comptes» permet crear-los i editar-los (tipus, saldo i data inicial). Migració
   `0050_accounting_treasury` (també la taula `treasury_movements` per a l'OR-3).
+- Moviments i saldo dels comptes (OR-3): el saldo d'un compte és el saldo inicial més els cobraments rebuts, les
+  despeses pagades des d'ell (el que va carregar el banc, si no el que calia pagar), les transferències i els ajustos
+  des de la data inicial, a la moneda del compte (res no es converteix: el que és d'una altra moneda o d'abans de la
+  data inicial no compta i es diu quants n'hi ha). `GET /bank-accounts/{id}` (amb el saldo d'avui),
+  `GET /bank-accounts/{id}/movements` (un període, per defecte els últims 90 dies, com a molt 366, amb el saldo després
+  de cada moviment) i `…/movements/export` (CSV o JSON); la llista de comptes porta el saldo d'avui.
+  `POST /legal-entities/{id}/treasury-movements` anota una **transferència** entre dos comptes de la societat i la
+  mateixa moneda o un **ajust** (comissions, aportacions, correccions) d'un compte (`400 invalid_account`,
+  `400 moved_on_future`); `DELETE /treasury-movements/{id}` l'esborra. Els agents amb la marca els anoten directament
+  (no mouen diners); l'assistent deixa pendent esborrar-los. Auditat sense imports. Pàgina nova
+  `/accounting/accounts/{id}` amb el saldo, els moviments del període, «Transferència», «Ajust» i «Exporta»;
+  Configuració › Comptes hi enllaça cada compte amb el seu saldo d'avui.
+- Gràfics (OR-5a): biblioteca **Unovis** 1.8.1 (`@unovis/ts`, `@unovis/vue`, Apache-2.0) i tres components de dades:
+  `ChartMonthlyBars` (barres per mes d'una a tres sèries i una línia opcional, com ingressos, despeses i resultat),
+  `ChartHorizontalBars` (una barra per categoria o client, de més a menys) i `ChartCard` (títol, resum en una frase,
+  llegenda amb text, el dibuix com a imatge amb nom i «Mostra les dades» amb una taula de les mateixes xifres). Un mes
+  sense dada no té barra ni punt i a la taula surt «—», mai 0. Colors del tema en clar i fosc, sense animació si la
+  persona en demana menys, i sense desplaçament lateral a 375 px. La biblioteca només es carrega al navegador, en un
+  fragment a part, a les pàgines que dibuixen un gràfic (encara cap: l'Inici arriba amb l'OR-5b).
 
 ### Changed
 

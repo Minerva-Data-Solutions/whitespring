@@ -13,3 +13,10 @@ The repository also ships the DM Sans font files (Copyright 2014 The DM Sans Pro
 The Docker image additionally contains, as a separate third-party program outside the application bundle, the Typst
 CLI (https://github.com/typst/typst, Apache License 2.0), a pinned release binary used to render invoice and quote
 PDFs.
+
+The accounting charts bundle, in a client-only chunk loaded only by the pages that draw a chart, Unovis
+(@unovis/ts and @unovis/vue, https://github.com/f5/unovis, © 2022 F5, Inc., Apache License 2.0) and the parts of its
+dependencies it uses: d3 modules (Copyright 2010-2026 Mike Bostock, ISC License; d3-ease also Copyright 2001 Robert
+Penner, BSD 3-Clause License), stylis (Copyright (c) 2016-present Sultan Tarimo, MIT), striptags (Copyright (c) 2017
+Eric Norris, MIT) and throttle-debounce (Copyright (c) Ivan Nikolić, MIT). Unovis also depends on elkjs (Eclipse Public
+License 2.0), installed to build the application but not part of the bundle nor of the Docker image.

@@ -260,6 +260,60 @@ Per ordre de risc:
   ajust negatiu el baixa; esborrar-los ho desfà; l'exportació quadra amb la llista.
 - **Checklist:** `tests/treasury-movements.test.ts` (saldo, ordre, abans de l'obertura, monedes, societats, comptes
   arxivats, idempotència, permisos, agent); `contracts.test`, `assistant.test` (destructiu).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `server/services/accounting/treasury.ts` és l'amo dels saldos. Els moviments es llegeixen de les seves files en
+    **una consulta SQL** (`UNION ALL`, mai fila per fila): cobraments (`invoice_payments.bank_account_id`, +), despeses
+    `recorded` no arxivades pagades des del compte (−`charged_amount` si n'hi ha, si no −`payable`), transferències (−
+    a l'origen, + al destí) i ajustos (amb signe). Saldo a un dia = `opening_balance` + els que compten des
+    d'`opening_date` fins a aquell dia (abans de la data inicial: el saldo inicial); la suma la fa PostgreSQL en
+    `numeric` i el saldo corrent es porta en `BigInt` cèntims. Ordre: dia, després `created_at`, després id.
+  - **Moneda:** `charged_amount` i `payable` són a la moneda de la societat (spec de despeses), així que una despesa
+    pagada des d'un compte en una altra moneda **no hi suma** i es compta a `currencyMismatch`; també una despesa
+    incompleta (sense canvi) i sense import carregat, perquè no se'n sap l'import. Un cobrament ja exigeix la moneda de
+    la factura (`currency_mismatch` en registrar-lo), així que només hi cau si després es canvia la moneda del compte.
+    Els moviments manuals sempre compten (es creen a la moneda del compte).
+  - `beforeOpening` i `currencyMismatch` compten **tots** els moviments del compte (no només els del període), sense
+    repetir-ne cap (un d'abans de la data inicial només és `beforeOpening`). La llista de moviments només porta els que
+    compten; els altres es diuen amb aquests dos números.
+  - Interfície per a l'OR-4 (totes dins d'una lectura que ja tingui la transacció, p. ex. `snapshot`):
+    `accountBalances(db, legalEntityId, on)` → `[{ id, name, kind, currency, balance }]` dels comptes **actius** de la
+    societat per nom (qualsevol moneda, saldo a `on` a la del compte); `companyBalances(db, legalEntityId, on)` →
+    `Map<id, { id, balance, beforeOpening, currencyMismatch }>` de tots els comptes (arxivats inclosos), una consulta;
+    `accountMovements(db, accountId, from, to)` → `{ balanceBefore, balanceAfter, movements }` (cada moviment: `type`
+    `payment | expense | transfer_out | transfer_in | adjustment`, `id`, `date`, `amount` amb signe, `balance` després,
+    `concept`, `document` `{ kind, id, number }` o null, `counterAccount` `{ id, name }` o null, `createdAt`). El
+    `unassigned` de l'inici (cobraments i pagaments sense compte) no hi és: és de l'OR-4.
+  - Rutes: `GET /bank-accounts/{id}` (`getBankAccount`: el compte + `balance` d'avui + els dos comptadors),
+    `GET /bank-accounts/{id}/movements` (`listAccountMovements`) i `…/movements/export` (`exportAccountMovements`,
+    `produces: 'text/csv'` amb `response`: eina MCP en JSON) amb `from`/`to` opcionals: **per defecte els últims 90
+    dies fins avui** (`to` = avui, `from` = `to` − 89), com a molt 366 (`400 invalid_date_range`, el codi de l'OR-6).
+    La resposta porta el compte, el saldo i la data inicials, el període resolt, `balanceBefore` (final del dia abans de
+    `from`), `balanceAfter`, els comptadors i els moviments; tot en una lectura `REPEATABLE READ`. CSV: `date, type,
+    concept, document, counter_account, amount, balance, currency`. La llista de comptes (`listBankAccounts`) porta
+    `balance` d'avui (`R.TreasuryAccount`, una consulta per a tots); crear i editar un compte continuen tornant
+    `R.BankAccount`, sense saldo.
+  - `POST /legal-entities/{id}/treasury-movements` (`createTreasuryMovement`): cos **pla**, no una unió (és el que
+    millor entenen l'MCP i l'assistent), validat per `kind`: `accountId` (el compte d'un ajust o l'origen d'una
+    transferència, com la columna), `toAccountId` (només transferència), `movedOn` (per defecte avui; **mai futur**:
+    `400 moved_on_future`, codi nou, com els cobraments i els pagaments), `amount` (`signedMoney`; > 0 en una
+    transferència, ≠ 0 en un ajust) i `concept` (obligatori en un ajust). Comptes actius de la societat, dos de diferents
+    i de la mateixa moneda: si no, `400 invalid_account` (codi nou); es llegeixen `FOR SHARE`. Una data anterior a la
+    inicial s'accepta i queda a `beforeOpening`. `Idempotency-Key`. Sense `approval` (és a `NOT_OUTWARD` de
+    `proposals.test` perquè el cos té `amount`).
+  - `DELETE /treasury-movements/{id}` (`deleteTreasuryMovement`): `confirm: 'destructive'`, `404 not_found` (el codi de
+    sempre; no cal `movement_not_found`), també si el compte està arxivat (corregir un error no hi afegeix res).
+  - Auditoria: `treasury_movement.create|delete` amb `legalEntityId`, `kind`, `accountId`, `toAccountId` i `movedOn`;
+    mai l'import ni el concepte.
+  - UI: `/accounting/accounts/[id]` (404 sense la marca): capçalera amb nom, tipus, moneda, IBAN i «Arxivat»; targeta
+    «Saldo» (d'avui i inicial amb la data) amb els avisos en paraules; «Moviments» amb període (Últims 90 dies per
+    defecte · Aquest mes · Aquest trimestre · Trimestre passat · Aquest any · Any passat · Interval) i una taula (data,
+    moviment amb el document enllaçat, import amb signe i «Entrada/Sortida» per a lectors de pantalla, saldo), entre
+    «Saldo anterior» i «Saldo al final del període»; la taula es desplaça dins la seva regió, mai la pàgina.
+    «Transferència» i «Ajust» obren `TreasuryMovementDialog` (només amb el compte actiu; l'ajust tria el sentit amb
+    «Entrada / Sortida» en lloc d'escriure el signe); esborrar demana confirmació. «Exporta» baixa el CSV del període.
+    Configuració › Comptes enllaça cada compte a la seva pàgina i en mostra el saldo d'avui (fins a l'OR-5).
+  - Risc per a més endavant: `PATCH /bank-accounts/{id}` encara deixa canviar la moneda d'un compte amb moviments (els
+    cobraments passen a `currencyMismatch` i les transferències queden en una moneda que ja no és la del compte).
 
 ### OR-4 — Servei de l'inici
 
@@ -282,6 +336,43 @@ Per ordre de risc:
 - **Done means:** l'Inici ensenya totes les peces de la decisió 20 amb dades reals, a escriptori i a 375 px, en clar i
   fosc, i cada xifra porta a la seva llista.
 - **Checklist:** `bun run build`; prova de components si cal; captura per a la revisió.
+- **Fet (2026-12-03), OR-5a: gràfics.** La biblioteca i els components; la pàgina d'Inici és l'OR-5b. Decisions de
+  construcció, INICIALS:
+  - `@unovis/ts` i `@unovis/vue` 1.8.1 exactes (`bun.lock`), llicències a `NOTICE` (Unovis, d3, d3-ease, stylis,
+    striptags, throttle-debounce; `elkjs` EPL-2.0 com a excepció de build) i fila a AGENTS.md › Stack. Només imports
+    directes per subcamí (`@unovis/vue/components/grouped-bar`…, com recomana el paquet), mai els barrils: així MapLibre,
+    Leaflet, three i elkjs ni tan sols entren al graf de Vite. El connector `drop-orphan-maplibre-worker` de la recerca
+    queda a `nuxt.config.ts` com a xarxa per si un import futur el torna a portar.
+  - Components (dades d'entrada, res de crides): `ChartMonthlyBars` (`months`, 1–3 `bars`, `line` opcional, `currency`),
+    `ChartHorizontalBars` (`items` amb `label`, `amount` i `to` opcional; de més a menys en cèntims, o `keepOrder` per a
+    «altres» al final) i `ChartCard` (marc comú). El marc, el resum, la llegenda i la taula es pinten també al servidor;
+    el dibuix és `Chart*Plot.client.vue`, carregat amb `Lazy…`: un fragment propi (Unovis, ~138 kB min / 46 kB gzip,
+    compartit) més un de cada dibuix (42 kB i 1,6 kB), que només demana la pàgina que en fa servir un. Fins que arriba,
+    i a l'HTML del servidor, un espai de la mateixa alçada amb unes ratlles suaus (cap salt de maquetació).
+  - Imports com a strings decimals; `app/utils/charts.ts` els passa a número només per dibuixar, i sumes, màxims i
+    ordre van en cèntims (`#shared/utils/money`). Desconegut (`null`) no és 0: el mes no té barra (opacitat 0, perquè
+    Unovis dibuixaria la seva barra mínima de 2 px), la línia hi deixa un buit, la taula diu «—» i el resum diu quants
+    mesos no tenen dada. La línia és recta (`CurveType.Linear`): una corba suavitzada inventaria valors entre mesos.
+  - Accessibilitat: títol (`h2` per defecte, `headingLevel`), resum d'una frase calculat de les dades (`summary` el
+    pot substituir) lligat amb `aria-describedby` al dibuix (`role="img"` amb el títol com a nom), llegenda en text amb
+    marca de barra o de línia, i «Mostra les dades» (`aria-expanded`, `aria-controls`) obre una taula real
+    (`caption`, `th scope`, total) dins d'una regió amb focus que es desplaça sola si cal. El tooltip és un extra de
+    ratolí, fet amb nodes de text (mai HTML: els noms són text de persones).
+  - Estil «brutalisme suau»: cada sèrie és un to de la paleta (`--tone-*`: cel, rosa, sorra… o el que es demani) amb
+    contorn de tinta d'1,5 px, com els blocs de la planificació (el contorn dona el 3:1 sobre el paper en clar i en
+    fosc); la línia és tinta amb punts de paper. Les `--vis-*` apunten als tokens del tema a `.chart-plot` (main.css):
+    el canvi de tema no redibuixa. Amb `prefers-reduced-motion` Unovis rep `duration: 0` i el tooltip no fa transició.
+  - Responsiu: el dibuix omple l'amplada (ResizeObserver); amb poc espai es mostra una etiqueta de mes de cada _n_
+    (44 px per etiqueta), menys marques a l'eix d'imports i noms més curts a les barres horitzontals (14 caràcters per
+    sota de 480 px, 26 si no). Sense desplaçament lateral a 375 px. Mesos en català curt («gen.», «febr.»); si el
+    període travessa un any, el primer mes i cada gener porten l'any.
+  - Comprovat al build de producció amb els dos gràfics posats a una pàgina de prova (retirada després): cap fitxer de
+    `.output/public/_nuxt` conté `elk`, `maplibre`, `topojson`, `dagre`, `graphlib` ni `three`; `leaflet` només com a
+    selector CSS de l'estil global d'`@unovis/vue`; cap `maplibre-gl-worker`. A `.output/server` no hi ha cap línia de
+    codi d'Unovis ni de les seves dependències: només en surten els `package.json` (cap altre fitxer), perquè la
+    telemetria de Better Auth llegeix el `package.json` de cada dependència i el traçador de Nitro els copia tots (passa
+    igual amb qualsevol dependència; no és cosa dels gràfics).
+  - `vitest.config.ts` resol `#shared` com Nuxt, perquè les utilitats de l'app que en depenen es puguin provar.
 
 ### OR-6 — Exportacions de vendes
 

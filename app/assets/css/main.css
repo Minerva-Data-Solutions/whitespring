@@ -408,3 +408,38 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
 html { scroll-padding-top: 5rem; }
 @media (max-width: 1023.98px) { html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 .card-title { flex-wrap: wrap; }
+
+/* Charts (accounting-treasury OR-5a). Unovis paints with `--vis-*` variables, resolved when it paints: here they point at
+   the theme's tokens, so light and dark need no redraw (its own dark mode only knows `data-theme="dark"`). Bars are a
+   category tone with an ink outline, as the planning blocks: the outline gives the 3:1 against the paper, the tone tells
+   the series apart and the legend says which is which; a line is ink with paper dots. */
+.chart-plot {
+  --vis-font-family: var(--font-sans);
+  --vis-axis-font-family: var(--font-sans);
+  --vis-axis-tick-label-color: var(--muted);
+  --vis-axis-tick-label-font-size: 12px;
+  --vis-axis-label-color: var(--muted);
+  --vis-axis-grid-color: var(--line);
+  --vis-axis-grid-opacity: 1;
+  --vis-axis-tick-color: var(--line);
+  --vis-axis-domain-color: var(--color-base-content);
+  --vis-grouped-bar-stroke-color: var(--color-base-content);
+  --vis-grouped-bar-stroke-width: 1.5px;
+  --vis-grouped-bar-hover-stroke-color: var(--color-base-content);
+  --vis-grouped-bar-hover-stroke-width: 2.5px;
+  --vis-tooltip-background-color: var(--color-base-100);
+  --vis-tooltip-text-color: var(--color-base-content);
+  --vis-tooltip-border-color: var(--color-base-300);
+  --vis-tooltip-border-radius: var(--radius-field);
+  --vis-tooltip-box-shadow: 3px 3px 0 var(--shadow-ink);
+  --vis-tooltip-padding: 0.375rem 0.625rem;
+  --vis-tooltip-transition-duration: 150ms;
+}
+.chart-tooltip { font-size: 0.8125rem; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .chart-plot { --vis-tooltip-transition-duration: 0ms; } }
+/* Where the drawing goes until it arrives (and in the server's HTML): the same height, a few quiet rules. */
+.chart-placeholder { border-bottom: 1.5px solid var(--line); background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); opacity: .6; }
+/* Legend keys: a bar is its tone with the ink outline; a line is a short ink stroke with its dot. */
+.chart-key-bar { flex: none; width: 0.875rem; height: 0.875rem; border: 1.5px solid var(--color-base-content); border-radius: 3px; }
+.chart-key-line { flex: none; position: relative; width: 1.125rem; height: 2px; border-radius: 1px; }
+.chart-key-line::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; translate: -50% -50%; border: 2px solid var(--color-base-content); border-radius: 999px; background: var(--color-base-100); }
