@@ -40,6 +40,16 @@ tiquet des d'una foto).
   també porta els actius comprats o posats en ús dins l'any; convertir una despesa datada dins el període tancat es
   refusa (el seu cost passaria a inversions); pujar el cost d'un actiu o restaurar-lo també ha de cabre a la despesa; els
   errors de les eines MCP porten els detalls escalars. Detall a cada «Fet» de l'[spec](../../specs/accounting-assets.md#build-tickets).
+- Fase 3 (tresoreria i inici) construïda, sense publicar (2026-12-03): v0.29.0, OR-1–OR-9. Respecte a l'spec: a
+  meritació una factura anul·lada sí que compta (la seva rectificativa sencera ja la resta; l'spec la deixava fora i
+  l'hauria restada dues vegades); a caixa compten els cobraments de factures anul·lades i els ajustos de qualsevol data,
+  i amb una altra moneda, els ajustos negatius dels seus comptes; les monedes de l'inici inclouen les dels comptes
+  actius; només un banc pot ser el compte per defecte (`CHECK` nou); la moneda d'un compte amb moviments no es pot
+  canviar (`409 currency_in_use`, guarda nova); un moviment mai és futur (`400 moved_on_future`) i un d'esborrat
+  inexistent és `404 not_found` (no `movement_not_found`); per defecte la fitxa d'un compte mostra els últims 90 dies;
+  `opening_date` dels comptes existents a la zona de la instància (no `created_at::date`); el CSV ja no neutralitza un
+  número negatiu; a l'assistent «banc» és un compte bancari; per MCP un agent esborra un moviment directament (la
+  confirmació és de l'assistent intern). Detall a cada «Fet» de l'[spec](../../specs/accounting-treasury.md#build-tickets).
 - Base (v0.23.1):
   - `client_accounts` amb `legal_name`, `tax_id`, `email`, `locale`; **sense adreça postal, país ni correu de
     facturació**. `client_contacts` a part.
