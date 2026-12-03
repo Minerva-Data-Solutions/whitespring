@@ -3330,7 +3330,7 @@
       "expense": "Despesa {number}",
       "expenseNoNumber": "Despesa",
       "delete": "Esborra",
-      "deleteLabel": "Esborra el moviment del {date}",
+      "deleteLabel": "Esborra el moviment del {date}: {movement}",
       "deleteTitle": "Vols esborrar aquest moviment?",
       "deleteTransfer": "La transferència desapareix dels dos comptes i els saldos tornen a ser els d'abans. Queda a l'auditoria.",
       "deleteAdjustment": "L'ajust desapareix i el saldo torna a ser el d'abans. Queda a l'auditoria.",

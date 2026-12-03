@@ -1,0 +1,441 @@
+// accounting-treasury OR-8 (A19): the accounting home and treasury with the keyboard and a visible focus — the menu's
+// «Comptabilitat» group marks its entry on every detail page (the old `?tab=` links are in accounting.spec.ts); on the
+// home, the period, the currency and «Meritació | Caixa» change from the keyboard and every figure is the API's,
+// formatted; «Mostra les dades» opens a chart's table, and a figure (overdue receivables, a category) opens its list
+// with the filter shown; an account opened from Inici › Comptes takes a transfer and an adjustment through dialogs that
+// keep the focus (Esc closes them and gives it back), both balances move, the adjustment is deleted after a
+// confirmation and «Exporta» carries the period; Configuració › Comptes adds a cash box without an IBAN with an opening
+// balance and edits it; Vendes › Factures › «Exporta» carries the period in both registers. Desktop and 375 px, no
+// horizontal scroll; each run makes its own accounts (the same admin runs both projects).
+import { readFileSync } from 'node:fs'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as Record<string, string>
+const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+const focusText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
+const focusAria = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')
+const focusLabel = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement as HTMLInputElement | null
+  if (!el) return ''
+  return (el.labels?.[0]?.querySelector('span') ?? el.labels?.[0])?.textContent?.trim() ?? el.getAttribute('aria-label') ?? ''
+})
+async function focusShown(page: Page) {
+  expect(await page.evaluate(() => {
+    // A visually hidden radio draws its ring on the segmented control around it.
+    const el = document.activeElement as HTMLElement
+    const s = getComputedStyle(el.closest('.seg') ?? el)
+    return (s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'
+  }), 'visible focus').toBe(true)
+}
+/** Tab (or Shift+Tab) until `done`, at most `max` presses. */
+async function tabTo(page: Page, done: () => Promise<boolean>, { max = 150, back = false } = {}) {
+  for (let i = 0; i < max && !(await done()); i++) await page.keyboard.press(back ? 'Shift+Tab' : 'Tab')
+  expect(await done()).toBe(true)
+}
+const inside = (box: Locator) => box.evaluate(d => d.contains(document.activeElement))
+/** A modal keeps the focus: a full round of Tab never leaves it. */
+async function trapped(page: Page, dialog: Locator) {
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    expect(await inside(dialog), 'focus stays in the dialog').toBe(true)
+  }
+}
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+async function open(page: Page, path: string) {
+  await page.goto(path)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+}
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Andorra' }).format(new Date())
+const mobile = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1024
+/** As the page writes an amount (useFormat → Intl, Catalan). */
+const fmt = (page: Page, amount: string, currency: string) => page.evaluate(([a, c]) => new Intl.NumberFormat('ca', { style: 'currency', currency: c! }).format(a as unknown as number), [amount, currency])
+
+interface Figures { income: string, expenses: string, result: string }
+interface Outstanding { currency: string, total: string, overdue: string, overdueCount: number }
+interface Dashboard {
+  legalEntity: { id: string, name: string, currency: string }, from: string, to: string, currency: string, expensesApply: boolean, figures: Figures,
+  months: { month: string }[], receivables: Outstanding, expensesByCategory: { category: { id: string, name: string }, amount: string }[]
+}
+const dashboard = async (page: Page, q: Record<string, string> = {}) => {
+  const res = await page.request.get(`/api/v1/accounting/dashboard?${new URLSearchParams(q)}`)
+  expect(res.status()).toBe(200)
+  return await res.json() as Dashboard
+}
+/**
+ * The three figures and «Per cobrar» say what the API says, formatted as the page formats money. By role and name, not
+ * by position: each figure is a region named after it (the layout of the home may change; what it says may not).
+ */
+async function figuresMatch(page: Page, d: Dashboard, basis: 'accrual' | 'cash') {
+  const main = page.getByRole('main')
+  await expect(main.locator('[aria-busy="true"]')).toHaveCount(0)
+  await expect(main.getByRole('radio', { name: basis === 'cash' ? 'Caixa' : 'Meritació' })).toBeChecked()
+  const figure = (name: string) => main.getByRole('region', { name, exact: true })
+  const unsigned = (a: string) => fmt(page, a.replace(/^-/, ''), d.currency)
+  await expect(figure('Ingressos')).toContainText(await unsigned(d.figures.income))
+  await expect(figure('Despeses')).toContainText(!d.expensesApply && basis === 'accrual' ? '—' : await unsigned(d.figures.expenses))
+  await expect(figure('Resultat')).toContainText(await unsigned(d.figures.result))
+  const owed = figure('Per cobrar')
+  if (d.receivables.overdueCount) {
+    await expect(owed).toContainText(await fmt(page, d.receivables.total, d.receivables.currency))
+    await expect(owed).toContainText(await fmt(page, d.receivables.overdue, d.receivables.currency))
+  }
+}
+
+test('the «Comptabilitat» group marks its entry on every page and detail page; from the keyboard', async ({ page }) => {
+  const entity = (await (await page.request.get('/api/v1/legal-entities')).json() as { id: string, name: string }[]).find(e => e.name === 'Exemple Serveis')!
+  const pages: [string, string][] = [
+    ['/accounting', 'Inici'],
+    [`/accounting/accounts/${state.mainAccountId}`, 'Inici'],
+    [`/accounting/sales?legalEntityId=${entity.id}`, 'Vendes'],
+    [`/accounting/invoices/${state.issuedInvoiceId}`, 'Vendes'],
+    [`/accounting/quotes/${state.quoteId}`, 'Vendes'],
+    [`/accounting/expenses/${state.expenseId}`, 'Despeses'],
+    ['/accounting/expenses/new', 'Despeses'],
+    [`/accounting/assets/${state.assetId}`, 'Despeses'],
+    ['/accounting/settings', 'Configuració'],
+  ]
+  const group = page.getByRole('navigation', { name: 'Menú' }).getByRole('group', { name: 'Comptabilitat' })
+  for (const [path, entry] of pages) {
+    await open(page, path)
+    if (mobile(page)) await page.getByRole('button', { name: /^Més(?! accions)/ }).click() // a quote has «Més accions»
+    await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Configuració'])
+    for (const name of ['Inici', 'Vendes', 'Despeses', 'Configuració']) {
+      if (name === entry) await expect(group.getByRole('link', { name, exact: true }), `${path} → ${name}`).toHaveAttribute('aria-current', 'page')
+      else await expect(group.getByRole('link', { name, exact: true }), `${path} ≠ ${name}`).not.toHaveAttribute('aria-current')
+    }
+    await noSideScroll(page)
+  }
+
+  // From «Avui», the keyboard reaches each entry of the group (on a phone, behind «Més»).
+  await open(page, '/today')
+  if (mobile(page)) {
+    await tabTo(page, async () => (await focusText(page)).startsWith('Més'))
+    await focusShown(page)
+    await page.keyboard.press('Enter')
+  }
+  const inGroup = (name: string) => page.evaluate(n => document.activeElement?.closest('[role=group]')?.textContent?.includes('Comptabilitat') === true && document.activeElement?.textContent?.trim() === n, name)
+  await tabTo(page, () => inGroup('Despeses'))
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/accounting\/expenses$/)
+  await expect(page.getByRole('tab', { name: 'Despeses', exact: true })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('keyboard only: the home\'s period, currency and basis; every figure is the API\'s', async ({ page }) => {
+  await open(page, '/accounting')
+  await expect(page.getByRole('heading', { level: 1, name: 'Inici' })).toBeVisible()
+  const year = Number(today().slice(0, 4))
+  // This year by default, by accrual, in the company's currency.
+  await figuresMatch(page, await dashboard(page, { from: `${year}-01`, to: today().slice(0, 7), basis: 'accrual' }), 'accrual')
+
+  // The period: «Any passat» typed on the select.
+  await tabTo(page, async () => (await focusLabel(page)) === 'Període')
+  await focusShown(page)
+  await page.keyboard.type('Any passat')
+  await expect(page.getByRole('combobox', { name: 'Període' })).toHaveValue('lastYear')
+  await expect(page).toHaveURL(/[?&]period=lastYear/)
+  const lastYear = { from: `${year - 1}-01`, to: `${year - 1}-12` }
+  await figuresMatch(page, await dashboard(page, { ...lastYear, basis: 'accrual' }), 'accrual')
+
+  // The currency (the company has a cash box in dollars): expenses are only in euros, so they do not apply.
+  await tabTo(page, async () => (await focusLabel(page)) === 'Moneda', { max: 6 })
+  await focusShown(page)
+  await page.keyboard.type('USD')
+  await expect(page.getByRole('combobox', { name: 'Moneda' })).toHaveValue('USD')
+  const usd = await dashboard(page, { ...lastYear, basis: 'accrual', currency: 'USD' })
+  expect(usd.expensesApply).toBe(false)
+  await figuresMatch(page, usd, 'accrual')
+  await expect(page.getByRole('region', { name: 'Despeses', exact: true })).toContainText('No s\'hi apliquen')
+  await page.waitForTimeout(1100) // the select's type-ahead starts again after a pause
+  await page.keyboard.type('EUR')
+  await expect(page.getByRole('combobox', { name: 'Moneda' })).toHaveValue('EUR')
+
+  // «Meritació | Caixa»: two radio buttons, the arrow keys choose; what the basis means is said under them.
+  await tabTo(page, async () => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type === 'radio'), { max: 6 })
+  await expect(page.getByRole('radio', { name: 'Meritació' })).toBeFocused()
+  await focusShown(page)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Caixa' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Caixa' })).toBeFocused()
+  await expect(page.getByText(/^Caixa: els diners que han entrat i sortit/)).toBeVisible()
+  await expect(page).toHaveURL(/[?&]basis=cash/)
+  await figuresMatch(page, await dashboard(page, { ...lastYear, basis: 'cash' }), 'cash')
+  await expect(page.getByRole('region', { name: 'Flux de caixa', exact: true })).toBeVisible()
+  await noSideScroll(page)
+})
+
+test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens its list, filtered', async ({ page }) => {
+  await open(page, '/accounting')
+  const d = await dashboard(page, { from: `${today().slice(0, 4)}-01`, to: today().slice(0, 7), basis: 'accrual' })
+
+  // The cash flow's table has one row per month of the period.
+  const flow = page.getByRole('region', { name: 'Flux de caixa', exact: true })
+  await tabTo(page, async () => (await inside(flow)) && (await focusText(page)) === 'Mostra les dades')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(flow.getByRole('button', { name: 'Amaga les dades' })).toHaveAttribute('aria-expanded', 'true')
+  const flowData = flow.getByRole('region', { name: 'Dades: Flux de caixa' })
+  await expect(flowData.getByRole('table')).toBeVisible()
+  await expect(flowData.locator('tbody tr')).toHaveCount(d.months.length)
+  await page.keyboard.press('Tab')
+  await expect(flowData).toBeFocused() // a wide table scrolls inside its own region
+  await focusShown(page)
+
+  // Expenses per category: its table links each category to the expenses of the period.
+  const top = d.expensesByCategory[0]!
+  const categories = page.getByRole('region', { name: 'Despeses per categoria', exact: true })
+  await tabTo(page, async () => (await inside(categories)) && (await focusText(page)) === 'Mostra les dades', { max: 30 })
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(categories.getByRole('region', { name: 'Dades: Despeses per categoria' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(categories.getByRole('link', { name: top.category.name, exact: true })).toBeFocused()
+  await focusShown(page)
+  await expect(categories.getByRole('row', { name: new RegExp(`^${top.category.name} `) })).toContainText(await fmt(page, top.amount, d.currency))
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/accounting\/expenses(\?|$)/)
+  await hydrated(page)
+  await expect(page.getByRole('tab', { name: 'Despeses', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('button', { name: /^Filtres/ })).toHaveAttribute('aria-expanded', 'true')
+  const category = page.getByRole('combobox', { name: 'Categoria', exact: true })
+  await expect(category).toHaveValue(top.category.id)
+  await expect(category.locator('option:checked')).toHaveText(top.category.name)
+  await noSideScroll(page)
+
+  // «Per cobrar» › «Mostra les vençudes»: the invoices overdue today, as many as the home says.
+  await open(page, '/accounting')
+  const owed = page.getByRole('region', { name: 'Per cobrar', exact: true })
+  await tabTo(page, async () => (await inside(owed)) && (await focusText(page)) === 'Mostra les vençudes')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/\/accounting\/sales(\?|$)/)
+  await hydrated(page)
+  await expect(page.getByRole('tab', { name: 'Factures', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('button', { name: /^Filtres/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('combobox', { name: 'Cobrament', exact: true })).toHaveValue('overdue')
+  const rows = page.getByRole('tabpanel').locator('ul.rows > li')
+  await expect(rows).toHaveCount(d.receivables.overdueCount)
+  for (const row of await rows.all()) await expect(row).toContainText('Vençuda')
+  await noSideScroll(page)
+})
+
+test('keyboard only: an account from Inici › Comptes — a transfer and an adjustment, both balances, delete, «Exporta»', async ({ page }) => {
+  const run = test.info().project.name
+  const entity = (await (await page.request.get('/api/v1/legal-entities')).json() as { id: string, name: string }[]).find(e => e.name === 'Exemple Serveis')!
+  const make = async (name: string) => {
+    const res = await page.request.post(`/api/v1/legal-entities/${entity.id}/bank-accounts`, { data: { name, kind: 'cash', openingBalance: '100.00', openingDate: today(), isDefault: false } })
+    expect(res.status()).toBe(200)
+    return (await res.json() as { id: string }).id
+  }
+  // Names that differ from the first letter between the two runs: «Al compte» is picked by typing the name.
+  const tag = run.endsWith('-mobile') ? 'Mòbil' : 'Escriptori'
+  const from = { name: `${tag} origen`, id: await make(`${tag} origen`) }
+  const to = { name: `${tag} destí`, id: await make(`${tag} destí`) }
+
+  await open(page, '/accounting')
+  const accounts = page.getByRole('region', { name: 'Comptes', exact: true })
+  await expect(accounts.getByRole('listitem').filter({ hasText: from.name })).toContainText('100,00')
+  await tabTo(page, async () => (await inside(accounts)) && (await focusText(page)) === from.name, { max: 200 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(new RegExp(`/accounting/accounts/${from.id}$`))
+  await hydrated(page)
+  await expect(page.getByRole('heading', { level: 1, name: from.name })).toBeVisible()
+  const balance = page.getByRole('region', { name: 'Saldo', exact: true }).locator('dd').first()
+  await expect(balance).toHaveText('100,00 €')
+
+  // «Transferència»: Esc closes and gives the focus back; the dialog keeps it.
+  await tabTo(page, async () => (await focusText(page)) === 'Transferència')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const transfer = page.getByRole('dialog', { name: `Transferència des de ${from.name}` })
+  await expect(transfer).toBeVisible()
+  await expect(transfer.getByRole('combobox', { name: 'Al compte' })).toBeEnabled()
+  expect(await inside(transfer)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(transfer).toBeHidden()
+  expect(await focusText(page)).toBe('Transferència')
+  await page.keyboard.press('Enter')
+  await expect(transfer.getByRole('combobox', { name: 'Al compte' })).toBeEnabled()
+  await trapped(page, transfer)
+  await tabTo(page, async () => (await inside(transfer)) && (await focusLabel(page)) === 'Al compte', { max: 12 })
+  await focusShown(page)
+  await page.keyboard.type(to.name)
+  await expect(transfer.getByRole('combobox', { name: 'Al compte' })).toHaveValue(to.id)
+  await expect(transfer.getByLabel('Data')).toHaveValue(today())
+  await tabTo(page, async () => (await inside(transfer)) && (await focusLabel(page)) === 'Import (EUR)', { max: 8 })
+  await focusShown(page)
+  await page.keyboard.type('40')
+  await tabTo(page, async () => (await inside(transfer)) && (await focusLabel(page)).startsWith('Concepte'), { max: 4 })
+  await page.keyboard.type(`Canvi per a ${run}`)
+  await tabTo(page, async () => (await inside(transfer)) && (await focusText(page)) === 'Anota-ho', { max: 6 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(transfer).toBeHidden()
+  expect(await focusText(page)).toBe('Transferència')
+  await expect(balance).toHaveText('60,00 €')
+  const table = page.getByRole('region', { name: new RegExp(`^Moviments de ${from.name} del `) })
+  await expect(table).toContainText(`Transferència a ${to.name}`)
+
+  // «Ajust»: an exit with a concept (the sign comes from «Sentit», never typed).
+  await page.keyboard.press('Tab')
+  expect(await focusText(page)).toBe('Ajust')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const adjustment = page.getByRole('dialog', { name: `Ajust de ${from.name}` })
+  await expect(adjustment).toBeVisible()
+  await expect(adjustment.getByRole('radio', { name: 'Sortida (resta del saldo)' })).toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(adjustment).toBeHidden()
+  expect(await focusText(page)).toBe('Ajust')
+  await page.keyboard.press('Enter')
+  await expect(adjustment).toBeVisible()
+  await trapped(page, adjustment)
+  await tabTo(page, async () => (await inside(adjustment)) && (await focusLabel(page)) === 'Import (EUR)', { max: 12 })
+  await focusShown(page)
+  await page.keyboard.type('5')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(`Comissió ${run}`)
+  await tabTo(page, async () => (await inside(adjustment)) && (await focusText(page)) === 'Anota-ho', { max: 6 })
+  await page.keyboard.press('Enter')
+  await expect(adjustment).toBeHidden()
+  expect(await focusText(page)).toBe('Ajust')
+  await expect(balance).toHaveText('55,00 €')
+  await expect(table).toContainText(`Comissió ${run}`)
+
+  // Delete the adjustment: the button names the movement; a confirmation first; the focus lands on «Moviments».
+  await tabTo(page, async () => (await focusAria(page)).endsWith(`: Ajust · Comissió ${run}`))
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const ask = page.getByRole('dialog', { name: 'Vols esborrar aquest moviment?' })
+  await expect(ask).toBeVisible()
+  await expect(ask).toContainText('Sortida 5,00 €')
+  await tabTo(page, async () => (await inside(ask)) && (await focusText(page)) === 'Esborra', { max: 6 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(ask).toBeHidden()
+  await expect(page.getByRole('heading', { level: 2, name: 'Moviments' })).toBeFocused()
+  await expect(balance).toHaveText('60,00 €')
+  await expect(table).not.toContainText(`Comissió ${run}`)
+
+  // «Exporta»: the CSV of the period on screen; Esc closes it and gives the focus back.
+  await page.keyboard.press('Tab')
+  expect(await focusText(page)).toBe('Exporta')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const csv = page.getByRole('link', { name: 'Moviments del període (CSV)' })
+  await expect(csv).toBeVisible()
+  const href = (await csv.getAttribute('href'))!
+  const start = new Date(Date.parse(`${today()}T00:00:00Z`) - 89 * 86_400_000).toISOString().slice(0, 10)
+  expect(href).toBe(`/api/v1/bank-accounts/${from.id}/movements/export?from=${start}&to=${today()}`)
+  await page.keyboard.press('Tab')
+  await expect(csv).toBeFocused()
+  await focusShown(page)
+  await page.keyboard.press('Escape')
+  await expect(csv).toBeHidden()
+  expect(await focusText(page)).toBe('Exporta')
+  const res = await page.request.get(href)
+  expect(res.status()).toBe(200)
+  expect(res.headers()['content-type']).toContain('text/csv')
+  expect(await res.text()).toContain(`Canvi per a ${run}`)
+  await noSideScroll(page)
+
+  // The other account got the transfer: 100 + 40.
+  await open(page, '/accounting')
+  await expect(accounts.getByRole('listitem').filter({ hasText: to.name })).toContainText('140,00')
+  await expect(accounts.getByRole('listitem').filter({ hasText: from.name })).toContainText('60,00')
+})
+
+test('keyboard only: Configuració › Comptes — a cash box without an IBAN, with an opening balance; then edited', async ({ page }) => {
+  const run = test.info().project.name
+  const name = `Caixa del taller ${run}`
+  await open(page, '/accounting/settings')
+  const section = page.locator('#cfg-banks')
+  await tabTo(page, async () => (await focusText(page)) === 'Afegeix un compte')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(section.getByRole('heading', { name: 'Nou compte' })).toBeVisible()
+  // The focus starts on the name.
+  await expect(section.getByRole('textbox', { name: 'Nom' })).toBeFocused()
+  await focusShown(page)
+  await page.keyboard.type(name)
+  await page.keyboard.press('Tab')
+  await expect(section.getByRole('combobox', { name: 'Tipus' })).toBeFocused()
+  await page.keyboard.type('Caixa')
+  await expect(section.getByRole('combobox', { name: 'Tipus' })).toHaveValue('cash')
+  // A cash box does not ask for an IBAN.
+  const iban = section.getByRole('textbox', { name: /^IBAN/ })
+  await expect(iban).not.toHaveAttribute('required')
+  await expect(iban).toHaveAccessibleName('IBAN (opcional)')
+  await tabTo(page, async () => (await focusLabel(page)).startsWith('Saldo inicial'), { max: 8 })
+  await focusShown(page)
+  await page.keyboard.type('150,50')
+  await tabTo(page, async () => (await focusText(page)) === 'Afegeix', { max: 12 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(section.getByRole('heading', { name: 'Nou compte' })).toBeHidden()
+  expect(await focusText(page)).toBe('Afegeix un compte')
+  const row = section.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Moviments de ${name}` }) })
+  await expect(row).toContainText('Caixa')
+  await expect(row).toContainText('Saldo inicial 150,50 €')
+
+  // «Edita» opens the same form with the saved values; only what changed travels.
+  await tabTo(page, async () => (await focusAria(page)) === `Edita ${name}`)
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(section.getByRole('heading', { name: `Edita ${name}` })).toBeVisible()
+  await expect(section.getByRole('textbox', { name: 'Nom' })).toHaveValue(name)
+  await tabTo(page, async () => (await focusLabel(page)).startsWith('Saldo inicial'), { max: 8 })
+  await expect(page.locator(':focus')).toHaveValue('150.5')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('200')
+  await tabTo(page, async () => (await focusText(page)) === 'Desa', { max: 12 })
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  await expect(section.getByRole('heading', { name: `Edita ${name}` })).toBeHidden()
+  expect(await focusAria(page)).toBe(`Edita ${name}`)
+  await expect(row).toContainText('Saldo inicial 200,00 €')
+
+  const entity = (await (await page.request.get('/api/v1/legal-entities')).json() as { id: string, name: string }[]).find(e => e.name === 'Exemple Serveis')!
+  const saved = (await (await page.request.get(`/api/v1/legal-entities/${entity.id}/bank-accounts`)).json() as { name: string, kind: string, iban: string | null, openingBalance: string, balance: string }[]).find(a => a.name === name)!
+  expect(saved).toMatchObject({ kind: 'cash', iban: null, openingBalance: '200.00', balance: '200.00' })
+  await noSideScroll(page)
+})
+
+test('keyboard only: Vendes › Factures › «Exporta» — both registers carry the company and the period', async ({ page }) => {
+  await open(page, '/accounting/sales?tab=invoices')
+  const entity = (await (await page.request.get('/api/v1/legal-entities')).json() as { id: string, name: string }[]).find(e => e.name === 'Exemple Serveis')!
+  await tabTo(page, async () => (await focusText(page)) === 'Exporta')
+  await focusShown(page)
+  await page.keyboard.press('Enter')
+  const register = page.getByRole('link', { name: 'Registre de factures emeses (CSV)' })
+  const payments = page.getByRole('link', { name: 'Registre de cobraments (CSV)' })
+  await expect(register).toBeVisible()
+  // This quarter by default.
+  const y = Number(today().slice(0, 4))
+  const q = Math.floor((Number(today().slice(5, 7)) - 1) / 3)
+  const end = new Date(Date.UTC(y, q * 3 + 3, 0)).toISOString().slice(0, 10)
+  const quarter = `legalEntityId=${entity.id}&from=${y}-${String(q * 3 + 1).padStart(2, '0')}-01&to=${end}`
+  await expect(register).toHaveAttribute('href', `/api/v1/invoices/register?${quarter}`)
+  await expect(payments).toHaveAttribute('href', `/api/v1/invoice-payments/register?${quarter}`)
+
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('combobox', { name: 'Període' })).toBeFocused()
+  await focusShown(page)
+  await page.keyboard.type('Any passat')
+  const lastYear = `legalEntityId=${entity.id}&from=${y - 1}-01-01&to=${y - 1}-12-31`
+  await expect(register).toHaveAttribute('href', `/api/v1/invoices/register?${lastYear}`)
+  await expect(payments).toHaveAttribute('href', `/api/v1/invoice-payments/register?${lastYear}`)
+  await tabTo(page, async () => (await focusText(page)) === 'Registre de cobraments (CSV)', { max: 12 })
+  await focusShown(page)
+  await page.keyboard.press('Escape')
+  await expect(register).toBeHidden()
+  expect(await focusText(page)).toBe('Exporta')
+  for (const link of [`/api/v1/invoices/register?${lastYear}`, `/api/v1/invoice-payments/register?${lastYear}`]) {
+    const res = await page.request.get(link)
+    expect(res.status()).toBe(200)
+    expect(res.headers()['content-type']).toContain('text/csv')
+  }
+  await noSideScroll(page)
+})

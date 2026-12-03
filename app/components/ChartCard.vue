@@ -4,6 +4,9 @@
 // its name, and «Mostra les dades» opening a real table with the same numbers. The drawing comes in its own chunk and
 // only in the browser: until it is on screen (and in the server's HTML) a placeholder of the same height holds its place,
 // so nothing moves when it arrives. Rendered on the server; it knows nothing of the chart library.
+// The table scrolls inside its own region and never widens the card: `w-0 min-w-full` keeps its width out of the
+// card's intrinsic size (a wide table in a grid column pushed the page sideways at 375 px), `relative` keeps its
+// visually hidden caption inside the scroll box.
 import type { ChartLegendItem } from '~/utils/charts'
 
 const props = withDefaults(defineProps<{
@@ -48,7 +51,7 @@ const fill = (tone: ChartLegendItem['tone']) => (tone === 'ink' ? 'var(--color-b
             <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': open }" />
             {{ open ? t('charts.hideData') : t('charts.showData') }}
           </button>
-          <div v-show="open" :id="`${uid}-data`" class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('charts.dataOf', { title })">
+          <div v-show="open" :id="`${uid}-data`" class="relative overflow-x-auto w-0 min-w-full" role="region" tabindex="0" :aria-label="t('charts.dataOf', { title })">
             <slot name="table" />
           </div>
         </div>

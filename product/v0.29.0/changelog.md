@@ -65,6 +65,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   (`agent_not_allowed`). Les instruccions del servidor MCP presenten l'inici i la tresoreria en una frase. L'assistent
   troba les eines amb «transferència», «traspàs», «passa … del banc a la targeta», «comissió del banc», «ajust»,
   «moviments», «caixa», «targeta» i «tresoreria», i deixa pendent esborrar un moviment fins que la persona ho confirma.
+- Proves d'accessibilitat i teclat de l'Inici i la tresoreria (OR-8): `e2e/accounting-treasury.spec.ts` (escriptori i
+  375 px) recorre el menú de Comptabilitat, els controls de l'Inici comparant cada xifra amb l'API, les taules dels
+  gràfics, les llistes que obre una xifra, la transferència, l'ajust i l'exportació d'un compte, Configuració › Comptes i
+  els registres de Vendes, només amb el teclat; la matriu d'axe hi suma 13 vistes (Inici a meritació, caixa, USD, amb les
+  taules obertes, buit i amb error; la fitxa d'un compte i els seus diàlegs; el formulari de comptes; «Exporta» de
+  Vendes; les llistes filtrades), sense cap violació ni desplaçament lateral. Cada execució de Playwright comprova que el
+  build del navegador no porta codi de mapes ni de disposició de grafs (`elkjs`, MapLibre, Leaflet).
 
 ### Changed
 
@@ -92,3 +99,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - Els comptes que ja existien passen a ser bancs amb saldo inicial 0 el dia que es van crear. Les factures i els
   pressupostos només accepten i ofereixen comptes de tipus banc (`400 invalid_bank_account`), i només un banc pot ser el
   compte per defecte; un banc sense IBAN és `400 validation_error` (OR-2).
+- A 375 px, la fitxa d'un compte i l'Inici amb «Mostra les dades» obert ja no es desplacen de costat: la taula es
+  desplaça dins la seva regió. Els botons d'esborrar un moviment diuen quin moviment esborren (OR-8).

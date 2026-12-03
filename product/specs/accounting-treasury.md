@@ -566,6 +566,45 @@ Per ordre de risc:
 - **Deps:** OR-1–OR-6.
 - **Done means:** 0 violacions i cap scroll horitzontal a les vistes noves; els recorreguts amb teclat passen.
 - **Checklist:** `bun run build && bun run test:e2e` (projectes nous i matriu).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `e2e/accounting-treasury.spec.ts`, projectes `accounting-treasury` (1280×900) i `accounting-treasury-mobile`
+    (375×812): **6 proves × 2 = 12**. (1) El grup «Comptabilitat» té les quatre entrades i marca la seva a l'Inici, la
+    fitxa d'un compte, Vendes, una factura, un pressupost, una despesa, «Nova despesa», un actiu i Configuració; des
+    d'«Avui» el teclat arriba a l'entrada (al mòbil, darrere «Més»). Les redireccions de `?tab=` ja eren a
+    `accounting.spec` i no es repeteixen. (2) Inici: període («Any passat» escrit al `select`), moneda (USD: les despeses
+    «No s'hi apliquen») i «Meritació | Caixa» amb les fletxes; després de cada canvi, ingressos, despeses, resultat i
+    per cobrar són els de `GET /accounting/dashboard` llegit per la prova i formatats com la pàgina (Intl, `ca`). (3)
+    «Mostra les dades» del flux de caixa obre una taula d'una fila per mes; la categoria més gran, des de la taula del
+    seu gràfic, obre Despeses amb «Filtres» obert i la categoria triada; «Per cobrar › Mostra les vençudes» obre
+    Factures amb `overdue` i tantes files com diu l'API. (4) Dos comptes de caixa per execució (fets per API), un obert
+    des d'Inici › Comptes: transferència i ajust per diàleg (Esc tanca i torna el focus, 12 tabulacions no en surten),
+    els dos saldos canvien, l'ajust s'esborra amb confirmació (el focus va a «Moviments»), «Exporta» porta els últims 90
+    dies i el CSV té la transferència. (5) Configuració › Comptes: una caixa sense IBAN amb saldo inicial, i editada. (6)
+    Vendes › Factures › «Exporta»: els dos registres porten la societat i el trimestre, i «Any passat» els canvia.
+  - Les proves de l'Inici busquen per rol i nom (regions amb el nom de la xifra, ràdios, botons, enllaços) i comparen
+    amb l'API, mai per l'ordre de les targetes: el redisseny de l'Inici no les ha de trencar si conserva els controls,
+    els noms de les xifres, els enllaços i les taules.
+  - `e2e/a11y.spec.ts`: **13 vistes noves × 4** (escriptori i 375 px, clar i fosc): Inici a meritació, a caixa, en USD
+    i amb totes les taules obertes; una societat sense res i una càrrega fallida (l'API la respon la prova i s'hi arriba
+    des del navegador: no cal una segona societat a les dades, que hauria amagat «Exporta» de les llistes); la fitxa
+    d'un compte i els seus diàlegs de transferència i d'ajust; Configuració › Comptes editant la caixa; Vendes amb
+    «Exporta» obert; i les dues llistes que obre una xifra, amb els filtres oberts. Despeses i Configuració ja hi eren.
+  - Dades: `e2e/seed.ts` només afegeix `mainAccountId` a l'estat; les de l'OR-5b no han trencat cap prova existent.
+  - Errors trobats i arreglats: (a) a 375 px la **fitxa d'un compte** es desplaçava 81 px de costat: l'`sr-only`
+    («Accions») de la capçalera de la taula sortia de la regió desplaçable; ara la regió és `relative`. (b) Amb «Mostra les
+    dades» obert, una taula ampla eixamplava la targeta del gràfic dins la graella i la pàgina es desplaçava 98 px:
+    `ChartCard` posa la regió de la taula `w-0 min-w-full` (no compta per a l'amplada de la targeta) i `relative`. (c) Els
+    botons d'esborrar dos moviments del mateix dia tenien el mateix nom («Esborra el moviment del …»): ara hi diuen quin
+    és (`… : Ajust · Comissió …`).
+  - Comprovació del build a `e2e/global-setup.ts` (corre amb qualsevol execució de Playwright, també `test:e2e`): falla
+    si algun fitxer de `.output/public/_nuxt` conté `elkjs`, `maplibre` o `leaflet`, tret dels selectors CSS
+    `[data-vis-leaflet-…]` de l'estil global d'`@unovis/vue`; sense build també falla, amb el missatge de construir-la.
+  - Execucions (base `whitespring_e2e_treasury`, port 3330): projectes nous 15/15 (amb el `setup`); matriu d'axe de
+    totes les vistes de comptabilitat (73 vistes × 4) 286/292 a la primera passada (les 6 que fallaven: la vista en USD
+    esperava un gràfic dibuixat i no n'hi ha cap, i l'error (b) a 375 px), i després de l'arreglament les 13 vistes noves
+    × 4 i els projectes nous 67/67 (amb el `setup`); `accounting`, `accounting-expenses`, `accounting-assets`, `navigation` i `accounting-treasury` (cada
+    un a escriptori i mòbil) 103/103. Per encàrrec del coordinador, la suite completa no s'ha executat en aquest tiquet:
+    es fa una sola vegada després del redisseny de l'Inici.
 
 ### OR-9 — Docs i verificació
 

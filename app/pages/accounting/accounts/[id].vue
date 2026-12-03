@@ -181,7 +181,7 @@ function closeExport(e: KeyboardEvent) {
           </div>
           <p v-if="!rangeOk" class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
           <LoadError v-else-if="listError" compact :text="t('accounting.account.loadFailed')" @retry="refreshList()" />
-          <div v-else-if="list" class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) })" :aria-busy="listStatus === 'pending' || undefined">
+          <div v-else-if="list" class="relative overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) })" :aria-busy="listStatus === 'pending' || undefined">
             <table class="w-full text-[0.8125rem] sm:text-sm [&_td]:py-1.5 [&_th]:py-1.5 [&_td:not(:first-child)]:pl-3">
               <caption class="sr-only">{{ t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) }) }}</caption>
               <thead>
@@ -218,7 +218,7 @@ function closeExport(e: KeyboardEvent) {
                   </td>
                   <td class="num text-right whitespace-nowrap">{{ m(mv.balance) }}</td>
                   <td class="text-right">
-                    <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="t('accounting.account.deleteLabel', { date: day(mv.date) })" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
+                    <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="t('accounting.account.deleteLabel', { date: day(mv.date), movement: [typeLabel(mv), mv.concept].filter(Boolean).join(' · ') })" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
                   </td>
                 </tr>
               </tbody>

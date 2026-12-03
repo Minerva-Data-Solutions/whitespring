@@ -449,6 +449,43 @@ const VIEWS: View[] = [
     await page.getByRole('region', { name: 'Per categoria', exact: true }).getByRole('table').waitFor()
     await page.getByRole('region', { name: 'Amortització del període' }).waitFor()
   } },
+  // v0.29.0 accounting-treasury (OR-8): the home by accrual, by cash, in dollars (expenses do not apply) and with every
+  // chart's table open; a company with nothing yet and a failed load (both answered by the test, reached client-side);
+  // an account with its movements and its transfer and adjustment dialogs; Configuració › Comptes editing a cash box;
+  // Vendes with «Exporta» open; and the two lists a figure opens, with their filters open.
+  { name: 'accounting-home', role: 'admin', path: '/accounting', act: homeDrawn },
+  { name: 'accounting-home-cash', role: 'admin', path: '/accounting?basis=cash', act: homeDrawn },
+  { name: 'accounting-home-usd', role: 'admin', path: '/accounting?currency=USD', act: async (page) => {
+    // Nothing in dollars to draw: the charts say so in words.
+    await page.getByText('No s\'hi apliquen').first().waitFor()
+  } },
+  { name: 'accounting-home-data', role: 'admin', path: '/accounting', act: async (page) => {
+    await homeDrawn(page)
+    const show = page.getByRole('button', { name: 'Mostra les dades', exact: true })
+    while (await show.count()) await show.first().click()
+    await page.getByRole('region', { name: 'Dades: Flux de caixa' }).getByRole('table').waitFor()
+  } },
+  { name: 'accounting-home-empty', role: 'admin', path: '/accounting', spa: true, before: async (page) => {
+    await page.route('**/api/v1/accounting/dashboard**', async (r) => {
+      const d = await (await r.fetch()).json() as Record<string, unknown>
+      r.fulfill({ json: { ...d, accounts: [], latest: { invoices: [], expenses: [], payments: [] } } })
+    })
+  }, act: async (page) => { await page.getByRole('heading', { name: 'Encara no hi ha moviments a Exemple Serveis' }).waitFor() } },
+  { name: 'accounting-home-error', role: 'admin', path: '/accounting', spa: true, before: async (page) => {
+    await page.route('**/api/v1/accounting/dashboard**', r => r.fulfill({ status: 500, json: { statusCode: 500, message: 'Internal Server Error' } }))
+  }, act: async (page) => { await page.getByRole('button', { name: 'Torna-ho a provar' }).waitFor() } },
+  { name: 'account-page', role: 'admin', path: `/accounting/accounts/${ids.mainAccountId}`, act: async (page) => { await page.getByRole('region', { name: /^Moviments de Compte principal del / }).waitFor() } },
+  { name: 'account-transfer', role: 'admin', path: `/accounting/accounts/${ids.mainAccountId}`, open: 'Transferència', act: async (page) => {
+    await page.getByRole('dialog', { name: 'Transferència des de Compte principal' }).getByRole('combobox', { name: 'Al compte' }).and(page.locator(':enabled')).waitFor()
+  } },
+  { name: 'account-adjustment', role: 'admin', path: `/accounting/accounts/${ids.mainAccountId}`, open: 'Ajust', act: async (page) => { await page.getByRole('dialog', { name: 'Ajust de Compte principal' }).waitFor() } },
+  { name: 'accounting-accounts-edit', role: 'admin', path: '/accounting/settings', act: async (page) => {
+    await page.getByRole('button', { name: 'Edita Caixa de l\'oficina', exact: true }).click()
+    await page.getByRole('heading', { name: 'Edita Caixa de l\'oficina' }).waitFor()
+  } },
+  { name: 'accounting-sales-exports', role: 'admin', path: '/accounting/sales', tab: 'Factures', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: 'Registre de cobraments (CSV)' }).waitFor() } },
+  { name: 'accounting-sales-overdue', role: 'admin', path: '/accounting/sales?tab=invoices&paymentStatus=overdue', act: async (page) => { await page.getByRole('group', { name: 'Filtres' }).waitFor() } },
+  { name: 'accounting-expenses-overdue', role: 'admin', path: '/accounting/expenses?tab=expenses&payment=overdue', act: async (page) => { await page.getByRole('group', { name: 'Filtres' }).waitFor() } },
   // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the
   // portal; a chosen app icon before it is saved and one that is refused; the «Sense connexió» strip (team and
   // portal) and the new-version notice; the page served without network; and push on this device in the states the
@@ -492,6 +529,12 @@ const VIEWS: View[] = [
     await page.addInitScript(() => { delete (window as unknown as { PushManager?: unknown }).PushManager })
   }, act: async (page) => { await page.locator('[data-push-state="ios_install"]').waitFor() } },
 ]
+
+/** The accounting home with its figures and its charts drawn (the drawings come in their own chunk). */
+async function homeDrawn(page: Page) {
+  await page.getByRole('region', { name: 'Flux de caixa', exact: true }).waitFor()
+  await page.locator('.chart-plot svg').first().waitFor()
+}
 
 /** «Instal·la l'app» lives at the foot of the menu; on a phone the menu is behind «Més». */
 async function openInstall(page: Page) {
