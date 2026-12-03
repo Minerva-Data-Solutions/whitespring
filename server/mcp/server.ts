@@ -70,7 +70,10 @@ async function call(ctx: McpContext, t: Tool, args: Record<string, unknown>) {
         return { content: text(held), structuredContent: held }
       }
     }
-    return toolError({ status: res.status, code: data.code ?? 'error', ...(data.issues ? { issues: data.issues } : {}), ...(data.retryAfter ? { retryAfter: data.retryAfter } : {}),
+    // The scalar details a summary promises (e.g. `available` of asset_cost_exceeds_expense, `month` of period_locked)
+    // travel with the code; records and lists (`current` of stale, conflicts) stay out.
+    const details = Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== 'code' && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')))
+    return toolError({ ...details, status: res.status, code: data.code ?? 'error', ...(data.issues ? { issues: data.issues } : {}), ...(data.retryAfter ? { retryAfter: data.retryAfter } : {}),
       ...(data.code === 'approval_required' ? { proposeWith: data.proposeWith, hint: 'Outward action: call createProposal with this operation; a person approves it.' } : {}) })
   }
   return { content: text(json), structuredContent: (json && typeof json === 'object' && !Array.isArray(json) ? json : { items: json }) as Record<string, unknown> }
@@ -88,6 +91,7 @@ export function instructions(toolsets: Set<string>) {
     `Tool groups in this connection: ${loaded.join(', ')}.${more.length ? ` Others, by adding \`?toolsets=<groups>\` (comma-separated, or \`all\`) to the MCP URL: ${more.join(', ')}.` : ''}`,
     'Accounting (quotes, invoices, catalogue; needs the accounting flag on the token\'s user): drafts and the catalogue are direct; sending, issuing, payments and signed links are proposed. A quote from a proposal document: find the client (listAccountingClients) and its planned project (Pipeline), createQuote with lines (catalogue items from listCatalogItems when they match), then propose sendQuote and createQuoteShareLink together; the link URL is in the approved proposal. MCP carries no files: createUploadLink gives a one-time link for the person to upload the original document.',
     'Expenses (receipts, supplier invoices, subscriptions; same flag) are direct: registering one, or recording that it was paid, moves no money. From a receipt photo: read it yourself, find the supplier (listSuppliers) or createSupplier, createExpense with one tax line per rate (amounts as decimal strings) — it is born «to review» and a person marks it reviewed —, then createExpenseUploadLink and show the URL so the person uploads the photo from the phone. Charge it to a project with listAccountingProjects; subscriptions are recurring expenses (createRecurringExpense) whose expenses you confirm with confirmExpense. For the tax adviser: the purchase ledger (exportExpenseRegister), the quarter\'s withholdings (exportExpenseWithholdings) and the totals per category (expenseSummary), as JSON.',
+    'Assets (equipment, software, furniture; same flag) are direct too and depreciate straight-line by month: for equipment, convertExpenseToAssets right after createExpense (one row per item, its category from listAssetCategories), or createAsset for one bought before; change its life or residual from a month on with reviseAsset, record a sale or a loss with disposeAsset (an asset entered by mistake is archived instead), and give the adviser the year\'s register (exportAssetRegister) and the monthly schedule (exportAssetSchedule) as JSON. An asset\'s files (warranty, serial number) are added in the app.',
   ].join('\n')
 }
 

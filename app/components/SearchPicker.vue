@@ -10,13 +10,24 @@
 // An empty first option (and a clear button): `anyLabel` on lists (inactive or archived ones offered too; the label is
 // also the empty field's text) or `noneLabel` (e.g. «Cap projecte»). Projects: a members-only area's only to its members
 // (the server decides); archived projects are not offered.
-type Source = 'clients' | 'suppliers' | 'projects'
+// People (accounting-assets OR-3, the person who has an asset): GET /users, the team's internal people (not agents). The
+// team is small and that route has no search, so the whole list comes once and is filtered here (`local`); a form
+// offers only active people, a list filter (`anyLabel`) the deactivated ones too.
+// Invoices (accounting-assets OR-5, the sale invoice of a disposal): GET /invoices, searched by the server (number and
+// client); a form offers only issued invoices (not credit notes), `params` narrows them (e.g. to one company).
+type Source = 'clients' | 'suppliers' | 'projects' | 'people' | 'invoices'
 interface Option { id: string, name: string, detail?: string | null }
-interface Found { id: string, name: string, taxId?: string | null, client?: { name: string } | null }
-const SOURCES: Record<Source, { url: string, i18n: string, activeOnly: Record<string, string>, detail: (f: Found) => string | null | undefined, detailClass: string }> = {
+interface Found { id: string, name: string, taxId?: string | null, client?: { name: string } | null, banned?: boolean | null }
+interface InvoiceItem { id: string, kind: string, number: string | null, client: { name: string } }
+const SOURCES: Record<Source, { url: string, i18n: string, activeOnly: Record<string, string>, detail: (f: Found) => string | null | undefined, detailClass: string, local?: boolean, transform?: (raw: unknown) => Found[] }> = {
   clients: { url: '/api/v1/accounting/clients', i18n: 'accounting.clientPicker', activeOnly: { status: 'active' }, detail: () => undefined, detailClass: '' },
   suppliers: { url: '/api/v1/suppliers', i18n: 'accounting.supplierPicker', activeOnly: { active: 'true' }, detail: f => f.taxId, detailClass: 'font-mono' },
   projects: { url: '/api/v1/accounting/projects', i18n: 'accounting.projectPicker', activeOnly: {}, detail: f => f.client?.name ?? null, detailClass: 'truncate max-w-[45%]' },
+  people: { url: '/api/v1/users', i18n: 'accounting.personPicker', activeOnly: {}, detail: () => undefined, detailClass: '', local: true },
+  invoices: {
+    url: '/api/v1/invoices', i18n: 'accounting.invoicePicker', activeOnly: { status: 'issued' }, detail: f => f.client?.name ?? null, detailClass: 'truncate max-w-[55%]',
+    transform: raw => (raw as { items: InvoiceItem[] }).items.filter(i => i.kind === 'invoice' && i.number).map(i => ({ id: i.id, name: i.number!, client: i.client })),
+  },
 }
 const props = defineProps<{
   source: Source
@@ -36,6 +47,8 @@ const props = defineProps<{
   help?: string
   /** A validation message about the choice, shown under the field and tied to it. */
   error?: string
+  /** More filters for the server's list (e.g. `{ legalEntityId }`). */
+  params?: Record<string, string>
 }>()
 const model = defineModel<string>({ required: true })
 /** The option chosen (its name, for a summary); `id` '' = the empty option. */
@@ -62,8 +75,11 @@ const term = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(timer))
 
-const query = computed(() => ({ limit: LIMIT, ...(term.value ? { q: term.value } : {}), ...(props.anyLabel ? {} : src.activeOnly) }))
-const { data: found, status, error: failed, refresh } = useFetch<Found[]>(src.url, { query, default: () => [] })
+const query = computed(() => (src.local ? {} : { limit: LIMIT, ...(term.value ? { q: term.value } : {}), ...(props.anyLabel ? {} : src.activeOnly), ...props.params }))
+const fetched = useFetch<Found[]>(src.url, { query, default: () => [], ...(src.transform ? { transform: src.transform as (raw: Found[]) => Found[] } : {}) })
+const { status, error: failed, refresh } = fetched
+/** A local source: deactivated ones only on a list filter. */
+const found = computed(() => (src.local && !props.anyLabel ? fetched.data.value.filter(f => !f.banned) : fetched.data.value))
 
 // Names already seen, so the choice keeps its name when a later search does not bring it.
 const known = reactive(new Map<string, string>())
@@ -77,13 +93,13 @@ const typed = computed(() => (editing.value ? text.value.trim() : ''))
 const options = computed<Option[]>(() => {
   let list: Option[] = found.value.map(f => ({ id: f.id, name: f.name, detail: src.detail(f) }))
   // Until the server answers for this text, keep only what still matches it.
-  if (typed.value && (typed.value !== term.value || status.value === 'pending')) list = list.filter(c => fold(`${c.name} ${c.detail ?? ''}`).includes(fold(typed.value)))
+  if (typed.value && (src.local || typed.value !== term.value || status.value === 'pending')) list = list.filter(c => fold(`${c.name} ${c.detail ?? ''}`).includes(fold(typed.value)))
   if (!typed.value && model.value && !list.some(c => c.id === model.value) && known.has(model.value)) list.unshift({ id: model.value, name: known.get(model.value)! })
   if (emptyLabel.value && !typed.value) list.unshift({ id: '', name: emptyLabel.value })
   return list
 })
-const searching = computed(() => status.value === 'pending' || (!!typed.value && typed.value !== term.value))
-const more = computed(() => found.value.length >= LIMIT)
+const searching = computed(() => status.value === 'pending' || (!src.local && !!typed.value && typed.value !== term.value))
+const more = computed(() => !src.local && found.value.length >= LIMIT)
 const expanded = computed(() => open.value && options.value.length > 0)
 const message = computed(() => {
   if (!open.value || failed.value) return ''

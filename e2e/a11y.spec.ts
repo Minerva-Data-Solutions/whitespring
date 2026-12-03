@@ -405,6 +405,49 @@ const VIEWS: View[] = [
     await page.locator('summary', { hasText: 'Altres dades' }).click()
     await page.getByRole('region', { name: 'Totals' }).getByText(/^Total$/).waitFor()
   } },
+  // v0.28.0 accounting-assets (OR-10): the «Actius» tab, its filters with the person combobox open and «Exporta» open; a
+  // new asset with the server's preview; an asset with a file and every year of its schedule open, its revise and
+  // dispose dialogs; one sold (the disposal card), one in use before Whitespring and one fully depreciated; the convert
+  // dialog with two rows on a suggested expense; the settings' asset categories form and «Amortització»; and the expense
+  // summary with its investments and the period's depreciation.
+  { name: 'accounting-Actius', role: 'admin', path: '/accounting', tab: 'Actius' },
+  { name: 'assets-filters', role: 'admin', path: '/accounting', tab: 'Actius', act: async (page) => {
+    await page.getByRole('button', { name: /^Filtres/ }).click()
+    await page.getByRole('combobox', { name: 'Persona que el té' }).click()
+    await page.getByRole('option', { name: 'Qualsevol persona' }).waitFor()
+  } },
+  { name: 'assets-exports', role: 'admin', path: '/accounting', tab: 'Actius', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: /^Registre de \d{4} \(CSV\)$/ }).waitFor() } },
+  { name: 'asset-new-preview', role: 'admin', path: '/accounting/assets/new', act: async (page) => {
+    await page.getByRole('textbox', { name: 'Nom' }).fill('Impressora a11y')
+    await page.getByRole('combobox', { name: 'Categoria' }).selectOption({ label: 'Equips informàtics' })
+    await page.getByRole('textbox', { name: 'Cost (EUR)' }).fill('960')
+    await page.getByRole('region', { name: 'Amortització', exact: true }).getByText('20,00 €').waitFor()
+  } },
+  { name: 'asset-page', role: 'admin', path: `/accounting/assets/${ids.assetId}`, act: async (page) => {
+    await page.getByRole('link', { name: 'Baixa garantia.png' }).waitFor()
+    await page.getByRole('region', { name: 'Quadre d\'amortització' }).locator('details').evaluateAll(years => years.forEach((d) => { (d as HTMLDetailsElement).open = true }))
+  } },
+  { name: 'asset-revise', role: 'admin', path: `/accounting/assets/${ids.assetId}`, open: 'Revisa la vida útil', act: async (page) => { await page.getByRole('dialog', { name: 'Revisa la vida útil o el valor residual' }).waitFor() } },
+  { name: 'asset-dispose', role: 'admin', path: `/accounting/assets/${ids.assetId}`, open: 'Dona de baixa', act: async (page) => { await page.getByRole('dialog', { name: /^Dona de baixa A-\d{4}/ }).getByRole('combobox', { name: 'Factura de venda' }).waitFor() } },
+  { name: 'asset-disposed', role: 'admin', path: `/accounting/assets/${ids.disposedAssetId}`, act: async (page) => { await page.getByText(/^Benefici de |^Pèrdua de /).waitFor() } },
+  { name: 'asset-opening', role: 'admin', path: `/accounting/assets/${ids.openingAssetId}` },
+  { name: 'asset-depreciated', role: 'admin', path: `/accounting/assets/${ids.depreciatedAssetId}` },
+  { name: 'expense-convert', role: 'admin', path: `/accounting/expenses/${ids['convert:a11y']}`, open: 'Converteix en actiu', act: async (page) => {
+    const dialog = page.getByRole('dialog', { name: 'Converteix en actius' })
+    await dialog.getByRole('button', { name: 'Afegeix un actiu' }).click()
+    await dialog.getByRole('group', { name: 'Actiu 2', exact: true }).waitFor()
+  } },
+  { name: 'accounting-asset-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+    await page.getByRole('button', { name: 'Afegeix una categoria d\'actiu', exact: true }).click()
+    await page.getByRole('heading', { name: 'Nova categoria d\'actiu' }).waitFor()
+    await page.getByRole('heading', { name: 'Amortització', exact: true }).waitFor()
+  } },
+  { name: 'expenses-by-category-assets', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => {
+    await page.getByText('Inversions', { exact: true }).waitFor()
+    // The category table stays with the note about what became assets (code judge round 2).
+    await page.getByRole('region', { name: 'Per categoria', exact: true }).getByRole('table').waitFor()
+    await page.getByRole('region', { name: 'Amortització del període' }).waitFor()
+  } },
   // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the
   // portal; a chosen app icon before it is saved and one that is refused; the «Sense connexió» strip (team and
   // portal) and the new-version notice; the page served without network; and push on this device in the states the

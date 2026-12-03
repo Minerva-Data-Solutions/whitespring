@@ -40,6 +40,8 @@ export interface Expense extends ExpenseTotals {
   /** The project it is charged to (OR-5) and the direct cost kept in step with it (null while it has none). */
   /** `name` is null when the project is in a members-only area the viewer is not in (the server hides it). */
   project: { id: string, name: string | null } | null, rebillable: boolean, directCostId: string | null
+  /** The assets made from it that are not archived (accounting-assets OR-4), the part of its cost they take and whether converting it is suggested. */
+  assets: { id: string, inventoryNumber: string, name: string }[], capitalizedCost: string, assetSuggested: boolean
 }
 export interface ExpenseSaved extends Expense { warnings: { code: 'possible_duplicate', expenseId: string }[] }
 

@@ -36,6 +36,7 @@ export const ClientListItem = z.object({ id, name: z.string(), status: z.enum(['
 export const Contact = z.object({ id, clientId: id, name: z.string(), email: n(z.string()), phone: n(z.string()), role: n(z.string()), ...stamps }).meta({ id: 'Contact' })
 export const ClientDetail = Client.extend({ contacts: z.array(Contact), projects: z.array(z.object({ id, name: z.string(), status: z.enum(PROJECT_STATUSES) })), externalRefs: z.array(ExternalRef) }).meta({ id: 'ClientDetail' })
 
+const AssetProration = z.enum(['daily', 'whole_month']).meta({ description: 'How the first month and the disposal month of an asset depreciate: daily (by days) or whole_month (whole)' })
 export const LegalEntity = z.object({
   id, name: z.string(), taxId: n(z.string()), country: n(z.string()), currency: z.string(), active: z.boolean(),
   legalName: n(z.string()), ...address, registryText: n(z.string()).meta({ description: 'Registry line printed on documents' }),
@@ -44,6 +45,7 @@ export const LegalEntity = z.object({
   defaultTaxRateId: n(id).meta({ description: 'Tax rate proposed for clients of the company\'s country; null = none proposed' }),
   foreignExemptionId: n(id).meta({ description: '«No tax» reason proposed for clients of other countries; null = none proposed' }),
   expensesClosedUntil: n(date).meta({ description: 'Expenses dated on or before this day have their fiscal fields locked; null = open' }),
+  assetProration: AssetProration, assetSuggestThreshold: n(money).meta({ description: 'Expense cost (company currency) from which converting it into an asset is suggested; null = never' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
 /** Accounting (v0.26.0, accounting-invoicing OR-1). */
@@ -62,7 +64,7 @@ export const TaxExemption = z.object({
   isForeignDefault: z.boolean().meta({ description: 'The reason proposed for clients of other countries' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'TaxExemption', description: 'A reason for «no tax» on a line' })
 export const NumberSeries = z.object({
-  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote', 'expense']).meta({ description: 'expense: the register number of recorded expenses' }), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
+  id, legalEntityId: id, kind: z.enum(['invoice', 'credit_note', 'quote', 'expense', 'asset']).meta({ description: 'expense: the register number of recorded expenses; asset: the inventory number of assets' }), pattern: z.string(), nextNumber: z.number().int(), resetYearly: z.boolean(),
   lastYear: n(z.number().int()).meta({ description: 'Year of the last number issued' }), issuedCount: z.number().int().meta({ description: 'Documents issued with this series' }),
   locked: z.boolean().meta({ description: 'It has issued something: the next number only goes up, with a reason' }),
   nextPreview: z.string().meta({ description: 'The number the next document issued today would get' }), version: z.number().int(), ...stamps,
@@ -255,6 +257,9 @@ export const Expense = z.object({
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
   periodClosedUntil: n(date).meta({ description: 'Set when the expense is dated in its company\'s closed period (the last closed day): its fiscal fields, archiving and restoring answer 409 period_closed; payment, notes, review and receipts still change. null otherwise' }),
+  assets: z.array(z.object({ id, inventoryNumber: z.string(), name: z.string() })).meta({ description: 'The assets made from it that are not archived (GET /assets/{id})' }),
+  capitalizedCost: money.meta({ description: 'Part of its cost turned into assets (their costs, archived ones left out); company currency. It is an investment, not a cost, in the expense summary' }),
+  assetSuggested: z.boolean().meta({ description: 'Its cost reaches the company\'s asset threshold and it is recorded, complete and active, without a project nor assets: probably an investment (POST /expenses/{id}/assets)' }),
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Expense' })
 export const ExpenseSaved = Expense.extend({
@@ -301,6 +306,108 @@ export const ExpensesPeriod = z.object({
     at: dt, by: n(Named.extend({ id: uid })).meta({ description: 'Who moved it' }), reason: z.string(),
   })).meta({ description: 'The last time it was moved (from the audit trail); null if never' }),
 }).meta({ id: 'ExpensesPeriod' })
+/** Accounting assets (v0.28.0, accounting-assets OR-1): asset categories and each company's depreciation settings. */
+export const AssetCategory = z.object({
+  id, name: z.string(), kind: z.enum(['tangible', 'intangible']),
+  defaultLifeMonths: z.number().int().meta({ description: 'Useful life proposed for new assets, in months' }),
+  minYears: n(z.number().int()).meta({ description: 'Shortest accepted life in years; null = no lower bound' }),
+  maxYears: n(z.number().int()).meta({ description: 'Longest accepted life in years; null = no upper bound' }),
+  position: z.number().int(), active: z.boolean(), version: z.number().int(), ...stamps,
+}).meta({ id: 'AssetCategory' })
+export const AssetSettings = z.object({
+  legalEntityId: id, currency: z.string().meta({ description: 'The company\'s currency: its assets and the threshold are in it' }),
+  proration: AssetProration, suggestThreshold: n(money).meta({ description: 'Expense cost from which converting it into an asset is suggested; null = never' }),
+}).meta({ id: 'AssetSettings' })
+/** Accounting assets OR-2: a depreciation schedule (never stored: computed on every read). */
+const month = z.string().regex(/^\d{4}-\d{2}$/).meta({ description: 'A civil month, YYYY-MM' })
+export const AssetScheduleRow = z.object({
+  month, quota: money.meta({ description: 'Depreciation of the month' }), accumulated: money.meta({ description: 'Accumulated at the end of the month (what was depreciated before Whitespring included)' }),
+  netBookValue: money.meta({ description: 'Cost − accumulated at the end of the month' }),
+}).meta({ id: 'AssetScheduleRow' })
+export const AssetWarning = z.object({
+  code: z.literal('life_out_of_range'), minYears: n(z.number().int()), maxYears: n(z.number().int()),
+}).meta({ id: 'AssetWarning', description: 'Saved anyway: the life in years is outside the category\'s range' })
+export const AssetPreview = z.object({
+  legalEntityId: id, currency: z.string(), proration: AssetProration, depreciable: money.meta({ description: 'Cost − residual: what the quotas add up to' }),
+  monthlyQuota: money.meta({ description: 'The quota of a whole month, (cost − residual) ÷ life rounded to the cent; the rows may differ by a cent and the first and last months by days' }),
+  endMonth: n(month).meta({ description: 'The last month with a row' }), rows: z.array(AssetScheduleRow), warnings: z.array(AssetWarning),
+}).meta({ id: 'AssetPreview' })
+/** Accounting assets OR-3: an asset, its schedule and what is derived from it on every read. */
+const AssetStatus = z.enum(['active', 'fully_depreciated', 'disposed', 'archived'])
+  .meta({ description: 'Derived: archived > disposed (its disposal date is today or earlier) > fully_depreciated (accumulated = cost − residual in force) > active' })
+const assetToday = {
+  accumulated: n(money).meta({ description: 'Accumulated depreciation today (installation time zone), what was depreciated before Whitespring included; null = unknown (an asset already in use whose opening date is still ahead)' }),
+  netBookValue: n(money).meta({ description: 'Cost − accumulated today; 0 once disposed; null = unknown' }),
+  currentMonthDepreciation: money.meta({ description: 'The quota of the current month (0 outside the schedule)' }),
+  endMonth: n(month).meta({ description: 'The last month of the schedule (the end of the life, or the disposal)' }),
+}
+export const AssetRevision = z.object({
+  id, effectiveMonth: date.meta({ description: 'First day of the month it applies from' }), lifeMonths: z.number().int().meta({ description: 'New total life, counted from the start of use' }),
+  residualValue: money, reason: z.string(), createdBy: uid, createdAt: dt,
+}).meta({ id: 'AssetRevision' })
+export const Asset = z.object({
+  id, inventoryNumber: z.string().meta({ description: 'From the company\'s asset series (e.g. A-0001); never given again' }), name: z.string(), status: AssetStatus,
+  legalEntity: Named, currency: z.string().meta({ description: 'The company\'s currency: every amount of the asset is in it' }), proration: AssetProration,
+  periodClosedUntil: n(date).meta({ description: 'The company\'s closed period (its last closed day); null = open. With depreciation starting on or before it, fiscal edits, archiving and restoring answer 409 period_closed; a revision needs a month after it, and a disposal (or undoing it) a day after it' }),
+  category: z.object({ id, name: z.string(), kind: z.enum(['tangible', 'intangible']) }),
+  expense: n(z.object({ id, registerNumber: n(z.string()), issueDate: date, supplierName: n(z.string()) })).meta({ description: 'The expense it was made from (its receipts are there)' }),
+  acquiredOn: date, inServiceOn: date.meta({ description: 'Start of use: depreciation starts that day' }),
+  cost: money, residualValue: money.meta({ description: 'Initial residual value (revisions may change it from a month on: `currentResidualValue`)' }),
+  lifeMonths: z.number().int().meta({ description: 'Initial useful life in months (`currentLifeMonths` is the one in force)' }),
+  opening: n(z.object({ accumulated: money, asOf: date })).meta({ description: 'An asset already in use: what was depreciated before Whitespring, up to `asOf` (the schedule starts the month after)' }),
+  currentLifeMonths: z.number().int(), currentResidualValue: money, depreciable: money.meta({ description: 'Cost − residual in force: what the quotas add up to' }),
+  monthlyQuota: money.meta({ description: 'The quota of a whole month at the start, (cost − residual) ÷ life; the first and last months go by days and revisions change it' }),
+  ...assetToday,
+  assignedUser: n(z.object({ id: uid, name: z.string() })).meta({ description: 'The person who has it' }),
+  serialNumber: n(z.string()), location: n(z.string()), notes: n(z.string()),
+  investmentGood: z.boolean().meta({ description: 'Investment good for the VAT/IGI regularisation (informative)' }), regularizationUntil: n(date),
+  disposal: n(z.object({
+    disposedOn: date, kind: z.enum(['sale', 'scrap', 'loss', 'donation']), proceeds: n(money), invoice: n(z.object({ id, number: n(z.string()) })).meta({ description: 'The sale invoice' }),
+    notes: n(z.string()), disposedBy: uid, netBookValue: n(money).meta({ description: 'Net book value on the disposal day' }),
+    result: n(money).meta({ description: 'Proceeds (or 0) − net book value on the disposal day: a gain if positive, a loss if negative' }),
+  })).meta({ description: 'The disposal; null while it is still owned' }),
+  schedule: z.array(AssetScheduleRow).meta({ description: 'One row per month, computed now (never stored)' }),
+  revisions: z.array(AssetRevision).meta({ description: 'Changes of life or residual from a month on, oldest first' }),
+  archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()), createdBy: uid, version: z.number().int(), ...stamps,
+}).meta({ id: 'Asset' })
+export const AssetSaved = Asset.extend({ warnings: z.array(AssetWarning) }).meta({ id: 'AssetSaved' })
+export const AssetListItem = z.object({
+  id, inventoryNumber: z.string(), name: z.string(), status: AssetStatus, legalEntity: Named, currency: z.string(), category: Named,
+  assignedUser: n(z.object({ id: uid, name: z.string() })), serialNumber: n(z.string()), location: n(z.string()),
+  expense: n(z.object({ id, registerNumber: n(z.string()) })), acquiredOn: date, inServiceOn: date, cost: money, ...assetToday,
+  disposedOn: n(date), archivedAt: n(dt), version: z.number().int(), ...stamps,
+}).meta({ id: 'AssetListItem' })
+export const AssetList = z.object({
+  items: z.array(AssetListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+  summary: z.object({
+    totals: z.array(z.object({
+      currency: z.string().meta({ description: 'The company\'s currency' }), count: z.number().int(), cost: money, accumulated: money, netBookValue: money,
+      currentMonthDepreciation: money,
+    })).meta({ description: 'Matching assets still owned (not archived, not disposed), all pages, by the company\'s currency, today' }),
+    unknownCount: z.number().int().meta({ description: 'Matching assets left out of the totals because their value today is unknown (already in use, opening date still ahead)' }),
+  }),
+}).meta({ id: 'AssetList' })
+/** Accounting assets OR-8: the register of a year (one row per asset) and the schedule of a range of months. */
+export const AssetRegisterRow = z.object({
+  assetId: id, inventoryNumber: z.string(), name: z.string(), category: z.string(), acquiredOn: date, inServiceOn: date, cost: money,
+  residualValue: money.meta({ description: 'In force at the end of the year (or on the disposal day)' }),
+  lifeMonths: z.number().int().meta({ description: 'Total life in months in force at the end of the year (or on the disposal day)' }),
+  currency: z.string().meta({ description: 'The company\'s currency: every amount is in it' }),
+  openingAccumulated: n(money).meta({ description: 'An asset already in use: what was depreciated before Whitespring, up to `openingAsOf`' }), openingAsOf: n(date),
+  accumulatedStart: n(money).meta({ description: 'Accumulated at the start of the year (end of the previous one); null = unknown (before the opening date)' }),
+  depreciation: n(money).meta({ description: 'Depreciation of the year\'s months; null = unknown (the year reaches months before the opening date). accumulatedStart + depreciation = accumulatedEnd' }),
+  accumulatedEnd: n(money).meta({ description: 'Accumulated at the end of the year, or on the disposal day if it left in the year; null = unknown' }),
+  netBookValueEnd: n(money).meta({ description: 'Cost − accumulatedEnd' }),
+  disposedOn: n(date).meta({ description: 'Only when it left in the year (or earlier: then it is not listed)' }), disposalKind: n(z.enum(['sale', 'scrap', 'loss', 'donation'])),
+  disposalProceeds: n(money), disposalResult: n(money).meta({ description: 'Proceeds (or 0) − net book value on the disposal day: a gain if positive' }),
+  investmentGood: z.boolean(), regularizationUntil: n(date), expenseRegisterNumber: n(z.string()).meta({ description: 'Register number of the expense it was made from' }),
+  supplierName: n(z.string()), unknown: z.boolean().meta({ description: 'Some value of the row is unknown (an asset already in use whose opening date falls in or after the year): its cells are empty, never 0' }),
+}).meta({ id: 'AssetRegisterRow' })
+export const AssetScheduleExportRow = z.object({
+  assetId: id, inventoryNumber: z.string(), name: z.string(), category: z.string(), month,
+  quota: money.meta({ description: 'Depreciation of the month' }), accumulated: money.meta({ description: 'Accumulated at the end of the month (before Whitespring included)' }),
+  netBookValue: money.meta({ description: 'Cost − accumulated at the end of the month' }), currency: z.string(),
+}).meta({ id: 'AssetScheduleExportRow' })
 /** Accounting expenses OR-8: the purchase ledger (one row per tax line), withholdings by payee and the summary. */
 const kindOf = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 export const ExpenseRegisterRow = z.object({
@@ -338,7 +445,19 @@ export const ExpenseSummary = z.object({
     .meta({ description: 'The whole year (of `to`, default this year) of the entertainment categories: the base of the 1 % limit, which the tax adviser applies' }),
   incompleteCount: z.number().int().meta({ description: 'Recorded expenses of the period left out for lack of an exchange rate' }),
   toConfirmCount: z.number().int().meta({ description: 'Expenses of the period still to confirm (not counted)' }),
+  investments: z.object({ count: z.number().int().meta({ description: 'Assets' }), cost: money })
+    .meta({ description: 'The part of the period\'s expenses turned into assets (not archived): an investment, left out of every `cost` above' }),
+  depreciation: z.object({
+    total: money,
+    byCategory: z.array(z.object({ category: z.object({ id, name: z.string(), kind: z.enum(['tangible', 'intangible']) }), count: z.number().int().meta({ description: 'Assets that depreciate in the period' }), amount: money }))
+      .meta({ description: 'Per asset category, in their order; only those with depreciation in the period' }),
+    unknownCount: z.number().int().meta({ description: 'Assets already in use before Whitespring whose depreciation in part of the period is unknown (before their opening date): not counted, never as 0' }),
+  }).meta({ description: 'What the company\'s assets (not archived) depreciate in the months the period touches (whole months; without `to`, up to the current month)' }),
 }).meta({ id: 'ExpenseSummary' })
+/** Accounting assets OR-4: an expense turned into assets. */
+export const ExpenseAssets = z.object({
+  expense: Expense, assets: z.array(AssetSaved).meta({ description: 'The assets made, in the order sent (consecutive inventory numbers)' }),
+}).meta({ id: 'ExpenseAssets' })
 /** Accounting OR-8: quotes, their revisions and billing plan. */
 const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
 const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })
@@ -413,6 +532,11 @@ export const ExpenseFile = z.object({
   createdAt: dt, createdBy: uid.meta({ description: 'Who uploaded it (or asked for the upload link)' }), createdByName: z.string(),
   detachedAt: n(dt).meta({ description: 'When it was withdrawn; withdrawn receipts are kept, listed only with `includeDetached=true`' }),
 }).meta({ id: 'ExpenseFile' })
+/** Accounting assets OR-7: a file of an asset (a warranty, a photo of the serial number): kept like a receipt, without an origin. */
+export const AssetFile = ExpenseFile.omit({ origin: true }).extend({
+  id: id.meta({ description: 'Download it with GET /asset-files/{id}' }),
+  detachedAt: n(dt).meta({ description: 'When it was withdrawn; withdrawn files are kept, listed only with `includeDetached=true`' }),
+}).meta({ id: 'AssetFile' })
 export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),

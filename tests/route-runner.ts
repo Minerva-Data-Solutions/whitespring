@@ -32,6 +32,12 @@ import { createExpense, getExpense, listExpenses, reviewExpense, updateExpense }
 import { setExpensesPeriod } from '../server/services/accounting/expenses-period'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { expenseRegister, expenseWithholdings } from '../server/services/accounting/expense-exports'
+import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
+import { listAssetCategories } from '../server/services/accounting/asset-categories'
+import { previewAsset } from '../server/services/accounting/asset-preview'
+import { listAssetFiles, detachAssetFile } from '../server/services/accounting/asset-files'
+import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
+import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -82,6 +88,24 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   // The exports as tools answer JSON (format=json), as their handlers do.
   exportExpenseRegister: (a, _p, { format: _f, ...q }) => expenseRegister(a, q),
   exportExpenseWithholdings: (a, _p, { format: _f, ...q }) => expenseWithholdings(a, q),
+  // Accounting assets (v0.28.0 OR-8): the register and the schedule, also JSON as tools.
+  exportAssetRegister: (a, _p, { format: _f, ...q }) => assetRegister(a, q),
+  exportAssetSchedule: (a, _p, { format: _f, ...q }) => assetScheduleExport(a, q),
+  // Accounting assets (v0.28.0 OR-9): an agent converts an expense, revises and disposes; the assistant holds what is destructive.
+  listAssetCategories: (a, _p, q) => listAssetCategories(a, q),
+  previewAsset: (a, _p, _q, b) => previewAsset(a, b),
+  listAssets: (a, _p, q) => listAssets(a, q),
+  createAsset: (a, _p, _q, b, k) => createAsset(a, b, k),
+  getAsset: (a, p) => getAsset(a, p.id),
+  updateAsset: (a, p, _q, b) => updateAsset(a, p.id, b),
+  convertExpenseToAssets: (a, p, _q, b, k) => convertExpenseToAssets(a, p.id, b, k),
+  reviseAsset: (a, p, _q, b, k) => reviseAsset(a, p.id, b, k),
+  disposeAsset: (a, p, _q, b, k) => disposeAsset(a, p.id, b, k),
+  undisposeAsset: (a, p, q) => undisposeAsset(a, p.id, q),
+  archiveAsset: (a, p, _q, b) => archiveAsset(a, p.id, b),
+  restoreAsset: (a, p, _q, b) => restoreAsset(a, p.id, b),
+  listAssetFiles: (a, p, q) => listAssetFiles(a, p.id, q),
+  detachAssetFile: (a, p) => detachAssetFile(a, p.id),
 }
 
 export const calls: string[] = []

@@ -373,11 +373,42 @@ for (const run of ['a11y', 'accounting-expenses', 'accounting-expenses-mobile'])
   expenseIds[`toReview:${run}`] = (await makeExpense(agent, { description: `Dinar amb el client ${run}`, categoryId: await category('Atencions a clients'), lines: [{ base: '42.00', percent: '4.5' }] })).id
   expenseIds[`locked:${run}`] = (await makeExpense(adm, { supplierId: adviser.id, documentKind: 'full', documentNumber: `AP-${run}`, issueDate: addDays(today, -90), withholdingTypeId: irpf.id, lines: [{ base: '300.00', taxRateId: igi.id }] })).id
 }
+// v0.28.0 accounting-assets (OR-10): Exemple Serveis suggests an asset from 500 €; its assets in every state — a laptop
+// Mia has (in use for 200 days, so it depreciates in the closed period; with a warranty file), office furniture already
+// in use before Whitespring (opening at 31/12/2025), a tablet sold 20 days ago with its invoice, software fully
+// depreciated, and two monitors made from one expense (the summary's investments). Each keyboard run gets an asset to
+// revise and dispose of and an expense to convert (each run changes them), and the a11y matrix one expense it never
+// converts. Made before the period closes (60 days ago): what starts in it could not be created afterwards.
+const { setAssetSettings } = await import('../server/services/accounting/asset-settings')
+const { listAssetCategories } = await import('../server/services/accounting/asset-categories')
+const { createAsset, disposeAsset } = await import('../server/services/accounting/assets')
+const { convertExpenseToAssets } = await import('../server/services/accounting/expense-assets')
+const { insertAssetFile } = await import('../server/services/accounting/asset-files')
+await setAssetSettings(adm, exemple.id, { proration: 'daily', suggestThreshold: '500.00' })
+const assetCategory = async (name: string) => (await listAssetCategories(adm)).find(c => c.name === name)!.id
+const itShop = await createSupplier(adm, routes.createSupplier.body.parse({ name: 'Informàtica Prova', taxId: 'L-333333-C', country: 'AD', defaultCategoryId: await category('Equips informàtics') }))
+const asset = (x: Record<string, unknown>) => createAsset(adm, routes.createAsset.body.parse({ legalEntityId: exemple.id, ...x }))
+const laptop = await asset({ name: 'Portàtil de disseny', categoryId: await assetCategory('Equips informàtics'), acquiredOn: addDays(today, -200), cost: '1450.00', assignedUserId: mia.userId, serialNumber: 'SN-E2E-0001', location: 'Oficina', investmentGood: true })
+await getDb().transaction(async tx => insertAssetFile(tx, adm, laptop.id, await storeFile(png, 'garantia.png')))
+const furniture = await asset({ name: 'Mobiliari de l\'oficina', categoryId: await assetCategory('Mobiliari'), acquiredOn: '2023-04-01', cost: '4800.00', lifeMonths: 120, opening: { accumulated: '1320.00', asOf: '2025-12-31' } })
+const tablet = await asset({ name: 'Tauleta de proves', categoryId: await assetCategory('Equips informàtics'), acquiredOn: addDays(today, -400), cost: '900.00', lifeMonths: 36 })
+const sold = await disposeAsset(adm, tablet.id, routes.disposeAsset.body.parse({ disposedOn: addDays(today, -20), kind: 'sale', proceeds: '400.00', invoiceId: issuedInvoice.id, notes: 'Venuda a un client (prova).', version: tablet.version }))
+const software = await asset({ name: 'Llicència de comptabilitat', categoryId: await assetCategory('Programari'), acquiredOn: '2021-02-15', cost: '600.00', lifeMonths: 24 })
+const screenCategory = await assetCategory('Equips informàtics')
+const screens = await makeExpense(adm, { supplierId: itShop.id, documentKind: 'full', documentNumber: 'IP-0001', description: 'Dos monitors', lines: [{ base: '700.00' }] })
+await convertExpenseToAssets(adm, screens.id, routes.convertExpenseToAssets.body.parse({ assets: ['A', 'B'].map(n => ({ name: `Monitor 27" ${n}`, categoryId: screenCategory, cost: '350.00' })) }))
+const assetIds: Record<string, string> = { assetId: laptop.id, openingAssetId: furniture.id, disposedAssetId: sold.id, depreciatedAssetId: software.id }
+for (const run of ['accounting-assets', 'accounting-assets-mobile']) {
+  assetIds[`asset:${run}`] = (await asset({ name: `Càmera ${run}`, categoryId: await assetCategory('Equips informàtics'), acquiredOn: addDays(today, -40), cost: '1200.00' })).id
+}
+for (const run of ['a11y', 'accounting-assets', 'accounting-assets-mobile']) {
+  assetIds[`convert:${run}`] = (await makeExpense(adm, { supplierId: itShop.id, documentKind: 'full', documentNumber: `IP-${run}`, description: `Tres portàtils ${run}`, lines: [{ base: '3600.00' }] })).id
+}
 await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), reason: 'Trimestre presentat (prova)' })
 
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, ...expenseIds }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

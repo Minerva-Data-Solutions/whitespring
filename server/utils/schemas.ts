@@ -5,6 +5,10 @@ export const id = z.uuid()
 export const dateOnly = z.iso.date()
 export const instant = z.iso.datetime({ offset: true }).transform(s => new Date(s))
 export const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
+/** An amount above 0 (accounting-assets: a cost, a threshold). */
+export const positiveMoney = money.refine(v => /[1-9]/.test(v), { message: 'more than 0' })
+/** A civil month, YYYY-MM. */
+export const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 export const minutes = z.number().int().min(0).max(10_000_000)
 export const text = (max = 200) => z.string().trim().min(1).max(max)
 export const optText = (max = 5000) => z.string().trim().max(max).nullish()

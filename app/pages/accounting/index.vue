@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // Accounting (v0.26.0, accounting-invoicing): only with the accounting flag; anyone else gets a 404, like /finance.
 // Tabs: «Factures» (OR-3), «Pressupostos» (OR-8), «Despeses» (accounting-expenses OR-2), «Proveïdors» (accounting-expenses
-// OR-1), «Recurrents» (accounting-expenses OR-6), «Catàleg» (OR-2) and «Configuració» (OR-1, OR-2).
+// OR-1), «Recurrents» (accounting-expenses OR-6), «Actius» (accounting-assets OR-3), «Catàleg» (OR-2) and «Configuració»
+// (OR-1, OR-2).
 const { t } = useI18n()
 const me = useMe()
 useHead({ title: t('accounting.title') })
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 
-const tabs = ['invoices', 'quotes', 'expenses', 'suppliers', 'recurring', 'catalog', 'config'] as const
+const tabs = ['invoices', 'quotes', 'expenses', 'suppliers', 'recurring', 'assets', 'catalog', 'config'] as const
 const tab = usePersistedRef<typeof tabs[number]>('accounting.tab', 'invoices')
 if (!tabs.includes(tab.value)) tab.value = 'invoices'
 // `?tab=` opens that tab and `?clientId=` filters its list (the client page's links). Both apply now (server render)
@@ -51,6 +52,9 @@ onMounted(() => {
     </div>
     <div v-else-if="tab === 'recurring'" id="accounting-panel-recurring" role="tabpanel" aria-labelledby="accounting-tab-recurring">
       <AccountingRecurring />
+    </div>
+    <div v-else-if="tab === 'assets'" id="accounting-panel-assets" role="tabpanel" aria-labelledby="accounting-tab-assets">
+      <AccountingAssets />
     </div>
     <div v-else-if="tab === 'catalog'" id="accounting-panel-catalog" role="tabpanel" aria-labelledby="accounting-tab-catalog">
       <AccountingCatalog />

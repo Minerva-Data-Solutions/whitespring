@@ -68,8 +68,11 @@ const pages = computed<Item[]>(() => [
   ...(me.value?.canManageAccounting ? [{ id: 'p-accounting', label: t('nav.accounting'), group: t('palette.goTo'), run: go('/accounting') }] : []),
   { id: 'p-settings', label: t('nav.settings'), hint: 'g s', group: t('palette.goTo'), run: go('/settings') },
 ])
-/** «Nova despesa» (accounting-expenses OR-10): with the accounting flag; also found by typing its name. */
-const accountingActions = computed<Item[]>(() => (me.value?.canManageAccounting ? [{ id: 'a-expense', label: t('accounting.expenses.new'), group: t('palette.actions'), run: go('/accounting/expenses/new') }] : []))
+/** «Nova despesa» (accounting-expenses OR-10) and «Nou actiu» (accounting-assets OR-3): with the accounting flag; also found by typing their name. */
+const accountingActions = computed<Item[]>(() => (me.value?.canManageAccounting ? [
+  { id: 'a-expense', label: t('accounting.expenses.new'), group: t('palette.actions'), run: go('/accounting/expenses/new') },
+  { id: 'a-asset', label: t('accounting.assets.new'), group: t('palette.actions'), run: go('/accounting/assets/new') },
+] : []))
 const actions = computed<Item[]>(() => [
   timer.state.value?.current
     ? { id: 'a-stop', label: t('palette.stopTimer', { task: timer.state.value.current.taskTitle ?? '' }), hint: 't', group: t('palette.actions'), run: async () => { close(); await timer.stop() } }

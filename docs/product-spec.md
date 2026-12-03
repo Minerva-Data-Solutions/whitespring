@@ -20,7 +20,7 @@ Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs
 L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
 
 Comptabilitat (v0.26.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
-membre de l'equip amb aquesta marca (veu factures, pressupostos, despeses i proveïdors (v0.27.0) i clients amb les seves
+membre de l'equip amb aquesta marca (veu factures, pressupostos, despeses i proveïdors (v0.27.0), actius (v0.28.0) i clients amb les seves
 dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona accés.
 
 ## Àrees funcionals
@@ -196,7 +196,7 @@ Un registre de gestió: Whitespring emet pressupostos i factures amb número i i
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
   «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Despeses,
-  Proveïdors, Recurrents (aquestes tres, des de la v0.27.0), Catàleg i Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
+  Proveïdors, Recurrents (aquestes tres, des de la v0.27.0), Actius (v0.28.0), Catàleg i Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
   i pressupostos posen els documents primer: «Nova factura» / «Nou pressupost» despleguen el formulari de creació; la
   cerca sempre és visible i la resta de filtres (client, societat, estat, cobrament, «Data del document» des de – fins
   a) són a «Filtres», que diu quants n'hi ha d'actius; cada fila té el document, els estats, les dates i l'import sempre
@@ -348,6 +348,67 @@ canvi i no presenta models d'impostos; tipus, retencions i categories són confi
   per defecte, renovació que no s'ha pogut crear. Al títol, el proveïdor o el concepte, mai imports.
 - Spec: [accounting-expenses](../product/specs/accounting-expenses.md).
 
+### Comptabilitat: actius i amortitzacions (v0.28.0, construïda, sense publicar)
+El que té l'empresa i quant val, amb el mateix registre de gestió i la mateixa marca: equips, programari, mobiliari.
+L'amortització és **lineal i informativa**: cap taula legal al codi (vides i rangs són configuració), cap altre mètode,
+cap assentament, i la regularització de l'impost d'un bé d'inversió només s'anota, no es calcula.
+- **Qui:** només amb la marca, al servidor (sense, `403`, també amb «Imports» o per a un agent sense la marca), també per
+  API, MCP i l'assistent. Pestanya «Actius» (després de Recurrents); a Configuració, «Categories d'actiu» i, a cada
+  societat, «Amortització». «Nou actiu» a la paleta d'ordres. Cap ruta toca projectes; res surt al portal ni als avisos.
+- **Categories d'actiu** (comunes a la instal·lació, qualsevol amb la marca, agents inclosos): nom, material o
+  intangible, vida proposada en mesos (1–1200) i, si es vol, un rang en anys (1–100, mínim ≤ màxim). La migració en crea
+  sis d'editables, sense rangs: Equips informàtics (48 mesos), Programari (60), Mobiliari (72), Instal·lacions (96),
+  Vehicles (72) i Altres (60). S'arxiven; els actius conserven la seva.
+- **Amortització de la societat** (només un admin amb la marca): el primer mes i el de la baixa **per dies** (per
+  defecte) o **sencers**, i un llindar opcional a partir del qual es suggereix convertir una despesa en actiu.
+- **Actiu:** societat (i la seva moneda), número d'inventari (`A-{N:4}`, sèrie `asset` de cada societat, sense reinici
+  anual; dues altes alhora reben números consecutius; arxivar no l'allibera), nom, categoria, dates d'adquisició i d'inici
+  d'ús (per defecte, la d'adquisició), cost, residual (per defecte 0, < cost) i vida en mesos (per defecte, la de la
+  categoria); a la fitxa, la persona que el té, número de sèrie, ubicació, notes, bé d'inversió i fi de la regularització.
+  Una vida fora del rang de la categoria es desa igual amb un avís. Estat derivat: en amortització, amortitzat, donat de
+  baixa o arxivat.
+- **Actius d'abans:** «Ja estava en ús» amb l'acumulat fins al final d'un mes; el quadre de Whitespring comença el mes
+  següent. Fins a aquella data, el valor és desconegut (mai 0): la llista el compta apart.
+- **Quadre:** calculat pel servidor cada cop que es llegeix (mai es desa), en cèntims exactes: per a cada mes, la quota,
+  l'acumulat i el valor net; la suma de quotes és cost − residual al cèntim (acumulat objectiu arrodonit, meitat lluny de
+  zero; amb un inici a mig mes per dies, el mes següent a l'últim sencer s'emporta el que queda). Vista prèvia mentre
+  s'escriu, sense desar. La fitxa el mostra per anys plegables.
+- **Des d'una despesa:** a la fitxa d'una despesa registrada, activa, completa i sense projecte, «Converteix en actiu»
+  obre un diàleg amb una fila per actiu (nom, categoria, cost, inici d'ús, persona), el disponible repartit a parts
+  iguals; els actius hereten la societat, la data del document com a adquisició i l'enllaç amb la despesa (els
+  justificants de compra continuen a la despesa i la fitxa d'actiu hi enllaça). La suma dels actius mai passa del cost
+  de la despesa, ni amb dues conversions alhora. Després, la despesa no pot agafar projecte, arxivar-se ni baixar de
+  cost. Amb el llindar de la societat posat, una despesa que hi arriba ho suggereix.
+- **Revisions:** «Revisa la vida útil» canvia la vida total i/o el residual des d'un mes, amb motiu: el que ja s'ha
+  amortitzat es manté i la resta es reparteix en la vida nova. No s'editen ni s'esborren; un error es corregeix amb una
+  altra. Corregir els valors inicials és una edició mentre cap mes afectat no és tancat.
+- **Baixa:** «Dona de baixa» amb la data, el tipus (venda, rebuig, pèrdua o robatori, donació) i, si es vol, l'import
+  obtingut i la factura de venda (una factura emesa de la mateixa societat). L'amortització s'atura aquell dia i la
+  fitxa en diu el resultat en paraules (benefici o pèrdua = import − valor net el dia). «Desfés la baixa» amb
+  confirmació. Un actiu donat de baixa no accepta canvis fiscals ni revisions.
+- **Arxivar** un actiu entrat per error (amb motiu i confirmació), mai esborrar: surt de les llistes, del resum i de les
+  exportacions, i no compta al límit de la despesa. Es pot restaurar si encara hi cap.
+- **Període tancat:** el de les despeses de la societat també protegeix l'amortització: res que canviï una quota d'un mes
+  tancat (crear, convertir una despesa del període, canviar un camp fiscal, arxivar, restaurar, revisar, donar de baixa,
+  desfer-la, canviar la prorrata) passa (`409 period_closed`); nom, categoria, persona, sèrie, ubicació, notes, bé
+  d'inversió i fitxers, sempre. La fitxa ho diu i no ofereix el que fallaria.
+- **Fitxers** (la garantia, una foto del número de sèrie): mateixa política de tipus, mida i antivirus que els
+  justificants; retirar-ne un el desvincula i es conserva al disc.
+- **Llista i resum:** cerca (nom, inventari, número de sèrie), filtres de categoria, estat, persona i societat, i el peu
+  amb el cost, l'acumulat, el valor net i la quota del mes dels actius en ús, per moneda. El resum de despeses («Per
+  categoria») treu del cost la part convertida en actius, la posa a «Inversions» i hi afegeix l'«Amortització del
+  període» per categoria d'actiu.
+- **Exportacions** («Exporta» a la llista): el registre d'actius de l'any (acumulat a l'inici, amortització de l'any,
+  acumulat i valor net a final d'any o a la baixa, baixa i resultat, bé d'inversió, despesa i proveïdor; quadra amb el
+  quadre i amb el resum) i el quadre per mesos d'un rang (com a molt 120 mesos), en CSV (fórmules neutralitzades) i
+  JSON.
+- **Agents i assistent:** amb la marca, un agent fa directament tot el que no és la configuració de la societat
+  (categories, registrar, convertir una despesa, revisar, donar de baixa, arxivar, exportar): no mou diners. Els fitxers
+  es pugen a l'app (l'MCP no porta fitxers). L'assistent troba les eines d'actius per frases («registra un actiu»,
+  «converteix la despesa en actiu», «dona de baixa el portàtil», «quadre d'amortització») i deixa pendents de confirmar
+  la baixa, desfer-la, arxivar un actiu o una categoria i retirar un fitxer.
+- Spec: [accounting-assets](../product/specs/accounting-assets.md).
+
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
 - El client veu, només dels projectes concedits amb portal actiu: objectiu i estat publicats, fites compartides, novetats, entregables i versions publicades.
@@ -478,4 +539,4 @@ canvi i no presenta models d'impostos; tipus, retencions i categories són confi
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, i el de despeses des de la v0.27.0), factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, el de despeses des de la v0.27.0 i el d'actius des de la v0.28.0), amortització que no sigui lineal (degressiva, per unitats), deteriorament, revaloració, lliure amortització automàtica, càlcul de la regularització de l'impost dels béns d'inversió, assentaments i llibre oficial de béns d'inversió, imputar un actiu a un projecte, factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

@@ -3,7 +3,9 @@
 ## Version
 
 **Sense número encara** (fase 4 de quatre del mòdul de comptabilitat; ordre CONFIRMAT pel propietari, 2026-12-01). El
-número es posa quan comenci, amb la versió lliure següent.
+número es posa quan comenci, amb la versió lliure següent. **Els actius i les amortitzacions se n'han separat** i van a la
+v0.28.0 ([accounting-assets](./accounting-assets.md), CONFIRMAT 2026-12-03): aquí queden les nòmines i les tarifes de
+cost (R2–R4).
 
 ## Plan
 

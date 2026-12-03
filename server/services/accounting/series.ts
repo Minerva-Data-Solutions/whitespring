@@ -13,8 +13,11 @@ import { civilDate } from '../projects'
 import { getSettings } from '../settings'
 import { requireAccounting, requireAccountingAdmin } from './access'
 
-/** Default patterns: with the next number at 400, the first invoice of 2026 is F-2026-0400. */
-export const DEFAULT_PATTERNS: Record<SeriesKind, string> = { invoice: 'F-{YYYY}-{N:4}', credit_note: 'R-{YYYY}-{N:4}', quote: 'P-{YYYY}-{N:4}', expense: 'D-{YYYY}-{N:4}' }
+/**
+ * Default patterns: with the next number at 400, the first invoice of 2026 is F-2026-0400. The asset inventory
+ * (accounting-assets) has no year: an asset keeps its number for as long as it is in use.
+ */
+export const DEFAULT_PATTERNS: Record<SeriesKind, string> = { invoice: 'F-{YYYY}-{N:4}', credit_note: 'R-{YYYY}-{N:4}', quote: 'P-{YYYY}-{N:4}', expense: 'D-{YYYY}-{N:4}', asset: 'A-{N:4}' }
 /** The expense register (accounting-expenses) restarts every year; the others keep counting until the admin says otherwise. */
 const RESETS_YEARLY: ReadonlySet<SeriesKind> = new Set(['expense'])
 

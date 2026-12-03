@@ -18,20 +18,26 @@ tiquet des d'una foto).
   2. `accounting-expenses`, **v0.27.0**: proveïdors, despeses, categories, recurrents, retencions, avisos i llibre de
      rebudes.
   3. `accounting-treasury`: comptes, moviments, panell amb gràfics i exportacions.
-  4. `accounting-assets-payroll`: actius, amortitzacions i nòmines.
+  4. `accounting-assets-payroll`: actius, amortitzacions i nòmines. El propietari demana els actius abans (xat,
+     2026-12-03): `accounting-assets` a la v0.28.0 (CONFIRMAT) i les nòmines més endavant ([detall](./decisions/18-detall-de-la-fase-d-actius.md)).
 - **Límit aixecat** (CONFIRMAT, 2026-12-01): Whitespring passa a ser el registre de gestió (emet factures amb número i
   impostos, registra cobraments i despeses). Continuen fora la partida doble, els llibres oficials, la presentació
   d'impostos i el càlcul de nòmines. Reflectit a AGENTS.md, `docs/decisions.md` i `docs/roadmap.md`.
 - Contracte de la fase 1 (fase B, 2026-12-01): [brief](../../features/accounting-invoicing.md) ·
   [spec](../../specs/accounting-invoicing.md) · [v0.26.0](../../v0.26.0/overview.md). De la fase 2 (fase B,
   2026-12-02): [brief](../../features/accounting-expenses.md) · [spec](../../specs/accounting-expenses.md) ·
-  [v0.27.0](../../v0.27.0/overview.md). Les fases 3–4 tenen brief
+  [v0.27.0](../../v0.27.0/overview.md). Dels actius (fase B, 2026-12-03): [brief](../../features/accounting-assets.md) ·
+  [spec](../../specs/accounting-assets.md) · [v0.28.0](../../v0.28.0/overview.md). Les fases 3–4 tenen brief
   ([tresoreria](../../features/accounting-treasury.md),
   [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença.
 - Fase 2 publicada (2026-12-02). Respecte a l'spec: els projectes d'una àrea d'empresa només per a
   membres només s'ofereixen i s'accepten a qui els veu (l'spec deia que n'hi havia prou amb la marca); una renovació
   recurrent dins el període tancat no es crea i avisa (`expense_recurring_failed`, avís nou). Detall a cada «Fet» de
   l'[spec](../../specs/accounting-expenses.md#build-tickets).
+- Fase 4a (actius) construïda, sense publicar (2026-12-03): v0.28.0, OR-1–OR-11. Respecte a l'spec: el registre de l'any
+  també porta els actius comprats o posats en ús dins l'any; convertir una despesa datada dins el període tancat es
+  refusa (el seu cost passaria a inversions); pujar el cost d'un actiu o restaurar-lo també ha de cabre a la despesa; els
+  errors de les eines MCP porten els detalls escalars. Detall a cada «Fet» de l'[spec](../../specs/accounting-assets.md#build-tickets).
 - Base (v0.23.1):
   - `client_accounts` amb `legal_name`, `tax_id`, `email`, `locale`; **sense adreça postal, país ni correu de
     facturació**. `client_contacts` a part.
@@ -82,6 +88,8 @@ tiquet des d'una foto).
 - [Permisos de comptabilitat](./decisions/14-permisos-de-comptabilitat.md) — marques `canManageAccounting` i `canViewPayroll`; `canViewFinance` no hi dona accés; el comptable és un membre amb la marca; agents, un per un; client, res.
 - [Despeses rebudes a Espanya i Andorra](./decisions/15-despeses-rebudes-a-espanya-i-andorra.md) ([asset](./assets/15-despeses-rebudes-a-espanya-i-andorra.md)) — recerca: impost deduïble només amb completa o simplificada qualificada; 1..N línies d'impost amb inversió del subjecte passiu; retencions rebudes (IRPF a Espanya, IRNR andorrà a pagaments a l'estranger); moneda original + base en EUR + carregat en EUR; llibre de rebudes exportable; foto = còpia de treball; 8 punts per al gestor.
 - [Detall de la fase de despeses](./decisions/16-detall-de-la-fase-de-despeses.md) — v0.27.0; 1..N línies d'impost amb règim i % deduïble; deduïble segons el justificant; retencions rebudes configurables; moneda original + base a la moneda de la societat; proveïdors propis; duplicats bloquejats; les dels agents «per revisar»; pagament sense parcials; 16 categories; diversos justificants amb origen; cost directe automàtic; recurrents amb despesa per confirmar i avís; llibre de rebudes exportable; període tancat per societat (CONFIRMAT 2026-12-02).
+- [Actius i amortitzacions a Andorra i Espanya](./decisions/17-actius-i-amortitzacions-a-andorra-i-espanya.md) ([asset](./assets/17-actius-i-amortitzacions-a-andorra-i-espanya.md)) — recerca: lineal, element per element, cost − residual, des de la posada en funcionament; taules com a rangs (Andorra anys mín.–màx., amb una taula del PGC 2025 que no coincideix; Espanya coeficient i període màxims); prorrata sense regla (configuració); petit valor només a Espanya (300 €); al cost, l'impost no recuperable; la regularització de l'IVA no es calcula; crear l'actiu des de la despesa és l'habitual; 11 punts per al gestor.
+- [Detall de la fase d'actius](./decisions/18-detall-de-la-fase-d-actius.md) — v0.28.0; des d'una despesa (diversos actius, límit del cost, mai amb projecte) o a mà; categories compartides amb rang i avís; inici a la posada en funcionament; quadre mensual per dies o mes sencer, exacte al cèntim; revisions cap endavant; baixa amb resultat; actius anteriors amb acumulat; període tancat; registre i quadre exportables; agents directes; cap avís (CONFIRMAT 2026-12-03).
 
 ## Not yet specified
 

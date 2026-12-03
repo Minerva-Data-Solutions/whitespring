@@ -48,10 +48,9 @@ function open() {
   void nextTick(() => dialog.value?.showModal())
 }
 
-const AMOUNT = /^\d{1,12}([.,]\d{1,2})?$/
 const chosen = computed(() => lines.value.filter(l => picked[l.id!]?.on).map(l => ({ invoiceLineId: l.id!, amount: picked[l.id!]!.amount.trim() })))
 /** Every ticked line has an amount the API can read (the format only; the server checks the rest). */
-const complete = computed(() => chosen.value.length > 0 && chosen.value.every(c => AMOUNT.test(c.amount) && !/^0+([.,]0+)?$/.test(c.amount)))
+const complete = computed(() => chosen.value.length > 0 && chosen.value.every(c => AMOUNT_RE.test(c.amount) && !/^0+([.,]0+)?$/.test(c.amount)))
 
 // ---- the server's preview, while typing: each answer is tied to the request it answers (`asked` and the key)
 const preview = ref<Preview | null>(null)

@@ -2,7 +2,8 @@
 // Accounting → Configuració (accounting-invoicing OR-1, OR-2): the issuing company's fiscal data and document template,
 // its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting
 // flag reads it; only an admin changes it (the API decides). Expense withholdings and categories (accounting-expenses
-// OR-1) and the closed period of its expenses (OR-7) follow: categories are shared by every company and anyone with the flag edits them. An index at the top links to each section; the forms that
+// OR-1) and the closed period of its expenses (OR-7) follow: categories are shared by every company and anyone with the flag edits them.
+// Assets (accounting-assets OR-1) add the company's depreciation settings and the shared asset categories. An index at the top links to each section; the forms that
 // add something (an account, a tax, a reason) open on demand.
 interface Entity {
   id: string, name: string, taxId: string | null, country: string | null, currency: string, active: boolean,
@@ -39,7 +40,7 @@ watch(entity, (e) => {
   })
 }, { immediate: true })
 const nul = (s: string) => (s.trim() ? s.trim() : null)
-// 409 currency_in_use: the company already has expenses, invoices or quotes; said next to the field.
+// 409 currency_in_use: the company already has expenses, invoices, quotes or assets; said next to the field.
 const currencyError = ref('')
 const currencyInput = ref<HTMLInputElement>()
 watch([entity, () => form.currency], () => { currencyError.value = '' })
@@ -127,7 +128,8 @@ watch(picked, () => { accountOpen.value = false })
 const sections = [
   { id: 'cfg-fiscal', label: 'accounting.fiscalTitle' }, { id: 'cfg-logo', label: 'accounting.logoTitle' }, { id: 'cfg-banks', label: 'accounting.banksTitle' },
   { id: 'cfg-taxes', label: 'accounting.taxRatesTitle' }, { id: 'cfg-exemptions', label: 'accounting.exemptionsTitle' }, { id: 'cfg-series', label: 'accounting.seriesTitle' },
-  { id: 'cfg-withholdings', label: 'accounting.withholdings.title' }, { id: 'cfg-period', label: 'accounting.period.title' }, { id: 'cfg-categories', label: 'accounting.categories.title' },
+  { id: 'cfg-withholdings', label: 'accounting.withholdings.title' }, { id: 'cfg-period', label: 'accounting.period.title' }, { id: 'cfg-depreciation', label: 'accounting.assetSettings.title' },
+  { id: 'cfg-categories', label: 'accounting.categories.title' }, { id: 'cfg-asset-categories', label: 'accounting.assetCategories.title' },
 ] as const
 /** IBAN in groups of four, as people read it. */
 const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
@@ -244,8 +246,10 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
       <AccountingSeries :entity-id="entity.id" :can-edit="canEdit" />
       <AccountingWithholdings :entity-id="entity.id" :can-edit="canEdit" />
       <AccountingExpensesPeriod :entity-id="entity.id" :can-edit="canEdit" />
+      <AccountingAssetSettings :entity-id="entity.id" :can-edit="canEdit" />
     </template>
-    <!-- Shared by every company and editable by anyone with the flag (accounting-expenses OR-1). -->
+    <!-- Shared by every company and editable by anyone with the flag (accounting-expenses OR-1, accounting-assets OR-1). -->
     <AccountingExpenseCategories v-if="!entitiesError" />
+    <AccountingAssetCategories v-if="!entitiesError" />
   </div>
 </template>

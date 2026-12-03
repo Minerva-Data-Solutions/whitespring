@@ -18,6 +18,11 @@
 // and the focus goes to «revisada el …» in the header.
 // Recorded from «Nova despesa» with a receipt that could not be uploaded (OR-10): an alert above «Justificants» says so,
 // with the reason, until a receipt is added.
+// «Actius» (accounting-assets OR-4): the assets made from it, with links, how much of its cost they take and, while the
+// server would accept it (recorded, active, complete, without a project, something left), «Converteix en actiu»
+// (ConvertToAssetsDialog). When the server suggests it (`assetSuggested`), a notice says it may be an investment. Without
+// assets and when it cannot be converted, the section is not shown. Converting does not change its version.
+import { fromCents, toCents } from '#shared/utils/money'
 import type { Expense, ExpenseSaved } from '~/utils/expenses'
 
 const { t } = useI18n()
@@ -115,6 +120,21 @@ async function restore() {
     focusAction()
   }
   catch (err) { toasts.error(err) }
+}
+
+// ---- assets (accounting-assets OR-4): the focus goes back to «Converteix en actiu», or to the list once it is all assets
+const convertDialog = ref<{ open: () => Promise<void> } | null>(null)
+const convertAction = ref<HTMLButtonElement>()
+const assetList = ref<HTMLElement>()
+const convertible = computed(() => {
+  const e = expense.value
+  return !!e && e.status === 'recorded' && !e.archivedAt && e.cost !== null && !e.project && toCents(e.cost) > toCents(e.capitalizedCost)
+})
+/** What is left to convert (shown with the assets it already has; the server checks it again). */
+const availableAmount = computed(() => (expense.value?.cost == null ? '0.00' : fromCents(toCents(expense.value.cost) - toCents(expense.value.capitalizedCost))))
+function converted(result: { expense: Expense }) {
+  expense.value = { ...expense.value!, assets: result.expense.assets, capitalizedCost: result.expense.capitalizedCost, assetSuggested: result.expense.assetSuggested }
+  void nextTick(() => (convertible.value ? convertAction.value : assetList.value)?.focus())
 }
 
 // ---- review (OR-9): the notice leaves; the focus goes to the «revisada el …» line that takes its place
@@ -221,6 +241,28 @@ async function unpay() {
         </div>
       </section>
       <PayExpenseDialog ref="payDialog" :expense="expense" @saved="paid" />
+
+      <section v-if="expense.assets.length || convertible" class="card bg-base-100" aria-labelledby="h-expense-assets">
+        <div class="card-body gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="h-expense-assets" class="section-title">{{ t('accounting.assets.convert.title') }}</h2>
+            <button v-if="convertible" ref="convertAction" type="button" class="btn btn-sm" :class="{ 'btn-primary': expense.assetSuggested }" @click="convertDialog?.open()">{{ t('accounting.assets.convert.action') }}</button>
+          </div>
+          <div v-if="expense.assetSuggested" role="status" class="alert">
+            <AppIcon name="help" :size="18" />
+            <span>{{ t('accounting.assets.convert.suggested') }}</span>
+          </div>
+          <template v-if="expense.assets.length">
+            <p class="text-sm num">{{ convertible ? t('accounting.assets.convert.capitalized', { capitalized: money(expense.capitalizedCost, expense.companyCurrency), available: money(availableAmount, expense.companyCurrency) }) : t('accounting.assets.convert.full') }}</p>
+            <ul ref="assetList" tabindex="-1" class="flex flex-col gap-1 text-sm" :aria-label="t('accounting.assets.convert.linked')">
+              <li v-for="a in expense.assets" :key="a.id">
+                <NuxtLink :to="`/accounting/assets/${a.id}`" class="link"><span class="font-mono">{{ a.inventoryNumber }}</span> · {{ a.name }}</NuxtLink>
+              </li>
+            </ul>
+          </template>
+        </div>
+      </section>
+      <ConvertToAssetsDialog v-if="convertible" ref="convertDialog" :expense="expense" @saved="converted" />
 
       <div v-if="receiptFailed" role="alert" class="alert alert-warning">
         <AppIcon name="warn" :size="18" />

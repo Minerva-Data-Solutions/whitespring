@@ -220,6 +220,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .alert-error { background: var(--tone-rose); color: var(--color-base-content); }
 .alert-info { background: var(--tone-sky); color: var(--color-base-content); }
 .toast > .alert { box-shadow: 4px 4px 0 var(--shadow-ink); }
+/* A toast pops in by scale only: daisyUI's fade starts from opacity 0, and text half faded in fails contrast (A19; an axe
+   pass that lands mid-animation reported it). Without motion it simply appears. */
+@keyframes toast-in { from { scale: .9; } to { scale: 1; } }
+.toast > * { animation-name: toast-in; }
+@media (prefers-reduced-motion: reduce) { .toast > * { animation: none; } }
 .dropdown-content, .popover { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: 4px 4px 0 var(--shadow-ink); }
 
 

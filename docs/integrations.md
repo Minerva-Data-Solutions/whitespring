@@ -208,9 +208,53 @@ Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de 
     `tax_mismatch`, `tax_rate_required`, `duplicate_expense` (amb `data.expenseId`), `expense_archived`, `not_archived`,
     `not_to_confirm`, `not_needing_review`, `already_paid`, `not_paid`, `period_closed` (amb `data.closedUntil`),
     `closed_until_future`, `managed_by_expense` (amb `data.expenseId`), `next_on_past`, `currency_in_use` (canviar la
-    moneda d'una societat amb despeses, factures o pressupostos). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
+    moneda d'una societat amb despeses, factures, pressupostos o actius). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
     `supplier_tax_id_exists`, `possible_duplicate`. Reutilitzats: `period_locked`, `currency_mismatch`,
     `invalid_project`, `invalid_tax_rate`, `invalid_bank_account`, `paid_on_future`.
+
+## Actius (v0.28.0)
+
+Els actius no fan servir cap servei extern ni cap dependència nova: el quadre d'amortització el calcula el servidor en
+llegir. Spec: [accounting-assets](../product/specs/accounting-assets.md).
+
+- **Per MCP** (grup `Accounting`, amb la marca; les instruccions del servidor MCP hi tenen un paràgraf d'actius): tot és
+  directe, cap proposta. 19 de les 22 rutes de la fase són eines; no ho són `setAssetSettings` (admin i persona) ni
+  `uploadAssetFile`/`downloadAssetFile` (multipart i binari).
+  1. Un equip comprat: `createExpense` i, tot seguit, `convertExpenseToAssets` (`POST /expenses/{id}/assets`, una fila
+     per actiu amb `name`, `categoryId` de `listAssetCategories` i `cost` com a cadena decimal; amb una sola fila, el
+     cost per defecte és el que queda de la despesa). La suma no pot passar del cost de la despesa:
+     `409 asset_cost_exceeds_expense` amb `data.available`. Amb `Idempotency-Key`, un reintent no en crea més.
+  2. Un actiu comprat abans: `createAsset` amb `opening` (`accumulated`, `asOf` l'últim dia d'un mes) si ja s'amortitzava;
+     `previewAsset` (`POST /accounting/asset-preview`) en mostra el quadre sense desar; per a una edició, amb `assetId`
+     hi aplica les revisions i la baixa de l'actiu (`400 invalid_asset` si no és de la societat).
+  3. Canvis: `reviseAsset` (`effectiveMonth` `YYYY-MM`, vida total i/o residual, motiu), `disposeAsset` /
+     `undisposeAsset` (la baixa no mou diners: una factura de venda s'emet a part) i `archiveAsset` / `restoreAsset` per a
+     un error. Edicions amb `version` (`409 stale`); una vida fora del rang de la categoria torna l'avís
+     `life_out_of_range` (amb `minYears` i `maxYears`), no un error.
+  4. Per al gestor: `exportAssetRegister` (`GET /assets/register?legalEntityId&year`) i `exportAssetSchedule`
+     (`GET /assets/schedule?legalEntityId&from&to`, mesos `YYYY-MM`, com a molt 120), que com a eines sempre responen les
+     files en JSON. Per HTTP, CSV per defecte (`asset-register-<any>.csv`, `asset-schedule-<de>-<a>.csv`, capçaleres
+     `snake_case`, fórmules neutralitzades) i JSON amb `format=json`. Una cel·la desconeguda d'un actiu d'abans surt buida
+     (`null`) amb `unknown: true`, mai 0.
+- **Fitxers només per l'app o per HTTP:** `POST /api/v1/assets/{id}/files` amb un token d'escriptura i
+  `multipart/form-data` (una part `file`, mateixa política que els justificants); `listAssetFiles` i `detachAssetFile`
+  sí que són eines. L'MCP no porta fitxers.
+- **Despeses i resum:** `Expense` porta `assets` (`id`, `inventoryNumber`, `name`), `capitalizedCost` i
+  `assetSuggested`; `listExpenses` filtra per `capitalized`. `expenseSummary` treu del `cost` la part convertida i
+  afegeix `investments` (`count`, `cost`) i `depreciation` (`total`, `byCategory`, `unknownCount`).
+- **Assistent intern:** el nucli no canvia (38 eines amb la marca); `searchTools` troba les d'actius amb frases en català
+  i anglès («registra un actiu», «converteix la despesa en actiu», «dona de baixa el portàtil», «quadre d'amortització»,
+  «registre d'actius», «revisa la vida útil», «capitalize expense»). La configuració i la pujada de fitxers no surten mai.
+- Llistes d'actius amb `legalEntityId`, `categoryId`, `status` (`active` \| `fully_depreciated` \| `disposed` \|
+  `archived`), `assignedUserId`, `expenseId`, `q`, `includeArchived`, `limit` i cursor, i `summary` per moneda (amb
+  `unknownCount`).
+  - Errors nous: `invalid_year_range`, `invalid_residual`, `invalid_opening`, `invalid_revision`, `invalid_asset`,
+    `invalid_disposal_date`, `invalid_invoice`, `invalid_month_range`, `asset_archived`, `asset_disposed`,
+    `already_disposed`, `not_disposed`, `asset_cost_required`, `asset_cost_exceeds_expense` (amb `data.available` en
+    convertir, pujar el cost d'un actiu o restaurar-lo, i amb `data.capitalizedCost` en baixar el cost de la despesa),
+    `expense_not_recorded`, `expense_incomplete`, `expense_has_project`, `expense_has_assets`. Reutilitzats:
+    `period_closed`, `invalid_category`, `invalid_user`, `invalid_legal_entity`, `not_archived`, `expense_archived`,
+    `stale`, `series_missing`. Avís (`warnings`): `life_out_of_range`.
 
 ## Agents i assistents (v0.7.0)
 
@@ -236,6 +280,10 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
 - **El que surt fora** (el que veu el client i els imports) no ho poden fer directament: reben `403 approval_required`
   amb la proposta a punt, la proposen (`createProposal`) i una persona amb el permís l'aprova a «Propostes». Si és
   l'assistent d'una persona, la confirma ella mateixa.
+- **Errors de les eines MCP:** porten `status` i `code` i, des de la v0.28.0, també els detalls escalars de `data` que
+  els resums prometen (p. ex. `available` d'`asset_cost_exceeds_expense`, `month` de `period_locked`, `closedUntil` de
+  `period_closed`); els registres i les llistes (`current` de `stale`, conflictes) continuen fora. `issues`,
+  `retryAfter` i, en una proposta, `proposeWith` hi eren d'abans.
 - **Converses:** una persona escriu a un agent a «Converses». L'agent llegeix la seva safata (`threadInbox`) quan es
   connecta, respon (`postThreadMessage`) i hi pot adjuntar una proposta. Whitespring no avisa l'agent: no obre cap
   connexió cap a ell.

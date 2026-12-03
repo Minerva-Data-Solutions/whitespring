@@ -98,6 +98,13 @@ import { createSupplier, getSupplier, listSuppliers, updateSupplier } from '../s
 import { createWithholdingType, listWithholdingTypes, updateWithholdingType } from '../server/services/accounting/withholdings'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { getExpensesPeriod, setExpensesPeriod } from '../server/services/accounting/expenses-period'
+import { createAssetCategory, listAssetCategories, updateAssetCategory } from '../server/services/accounting/asset-categories'
+import { getAssetSettings, setAssetSettings } from '../server/services/accounting/asset-settings'
+import { previewAsset } from '../server/services/accounting/asset-preview'
+import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
+import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
+import { detachAssetFile, listAssetFiles, receiveAssetFile } from '../server/services/accounting/asset-files'
+import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -237,6 +244,40 @@ beforeAll(async () => {
   r('setExpensesPeriod', await setExpensesPeriod(admin, ent.id, routes.setExpensesPeriod.body.parse({ closedUntil: '2026-05-31', reason: 'T1 presentat' })))
   r('getExpensesPeriod', await getExpensesPeriod(admin, ent.id))
   await setExpensesPeriod(admin, ent.id, { closedUntil: null, reason: 'Prova' })
+  // Accounting assets (v0.28.0 OR-1): categories and the company's depreciation settings.
+  const assetCat = r('createAssetCategory', await createAssetCategory(admin, routes.createAssetCategory.body.parse({ name: 'Equips', defaultLifeMonths: 48, minYears: 3, maxYears: 6 }))) as { id: string, version: number }
+  r('updateAssetCategory', await updateAssetCategory(admin, assetCat.id, { maxYears: null, version: assetCat.version }))
+  r('listAssetCategories', await listAssetCategories(admin, {}))
+  r('setAssetSettings', await setAssetSettings(admin, ent.id, routes.setAssetSettings.body.parse({ proration: 'whole_month', suggestThreshold: '300' })))
+  r('getAssetSettings', await getAssetSettings(admin, ent.id))
+  r('previewAsset', await previewAsset(admin, routes.previewAsset.body.parse({ legalEntityId: ent.id, cost: '1200', lifeMonths: 48, inServiceOn: '2026-01-15', categoryId: assetCat.id, opening: { accumulated: '100', asOf: '2026-03-31' } })))
+  // Accounting assets OR-3: an asset already in use, assigned to a person, edited, archived and restored, and a disposed one.
+  const asset = r('createAsset', await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Portàtil', categoryId: assetCat.id, acquiredOn: '2026-01-15', cost: '1200', residualValue: '100', serialNumber: 'C02', opening: { accumulated: '100', asOf: '2026-03-31' }, assignedUserId: admin.userId, investmentGood: true, regularizationUntil: '2030-12-31' }))) as { id: string, version: number }
+  const assetUpd = r('updateAsset', await updateAsset(admin, asset.id, { location: 'Oficina', lifeMonths: 120, version: asset.version })) as { version: number }
+  const assetArch = r('archiveAsset', await archiveAsset(admin, asset.id, { reason: 'Prova', version: assetUpd.version })) as { version: number }
+  const assetBack = r('restoreAsset', await restoreAsset(admin, asset.id, { version: assetArch.version })) as { version: number }
+  // Accounting assets OR-5: a revision (with a warning), a sale disposed of, undone and disposed of again.
+  const revised = r('reviseAsset', await reviseAsset(admin, asset.id, routes.reviseAsset.body.parse({ effectiveMonth: '2026-05', lifeMonths: 12, reason: 'Es renova', version: assetBack.version }))) as { version: number }
+  const sold = r('disposeAsset', await disposeAsset(admin, asset.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-30', kind: 'sale', proceeds: '500', notes: 'Venut', version: revised.version }))) as { version: number }
+  const unsold = r('undisposeAsset', await undisposeAsset(admin, asset.id, { version: sold.version })) as { version: number }
+  await disposeAsset(admin, asset.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-30', kind: 'sale', proceeds: '500', notes: 'Venut', version: unsold.version }))
+  r('getAsset', await getAsset(admin, asset.id))
+  await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Furgoneta', categoryId: assetCat.id, acquiredOn: '2090-01-01', cost: '9000', opening: { accumulated: '100', asOf: '2099-12-31' } }))
+  // Accounting assets OR-4: an expense (no project) turned into two assets, one assigned; the expense then lists them.
+  const capex = await createExpense(admin, routes.createExpense.body.parse({ ...expBody, documentNumber: 'G-2', lines: [{ base: '2000', taxRateId: taxRate.id }] }))
+  r('convertExpenseToAssets', await convertExpenseToAssets(admin, capex.id, routes.convertExpenseToAssets.body.parse({ assets: [{ name: 'Portàtil A', categoryId: assetCat.id, cost: '1200', assignedUserId: admin.userId }, { name: 'Portàtil B', categoryId: assetCat.id, cost: '800', inServiceOn: '2026-06-15' }] })))
+  r('getExpense', await getExpense(admin, capex.id))
+  r('listAssets', await listAssets(admin, { includeArchived: true }))
+  // Accounting assets OR-7: a file of an asset (the warranty), listed with the withdrawn ones.
+  const warrantyForm = new FormData()
+  warrantyForm.append('file', new Blob([new Uint8Array(PDF)], { type: 'application/pdf' }), 'garantia.pdf')
+  const assetFileApp = toWebHandler(createApp().use(createRouter().post('/a/:id', eventHandler(e => receiveAssetFile(admin, getRouterParam(e, 'id')!, e)))))
+  const warranty = r('uploadAssetFile', await (await assetFileApp(new Request(`http://localhost/a/${asset.id}`, { method: 'POST', body: warrantyForm }))).json()) as { id: string }
+  await detachAssetFile(admin, warranty.id)
+  r('listAssetFiles', await listAssetFiles(admin, asset.id, { includeDetached: true }))
+  // Accounting assets OR-8: the register of a year (a sold asset, an unknown one) and the schedule, as JSON.
+  r('exportAssetRegister', await assetRegister(admin, { legalEntityId: ent.id, year: 2026 }))
+  r('exportAssetSchedule', await assetScheduleExport(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12' }))
   // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
   r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))

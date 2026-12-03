@@ -43,6 +43,8 @@ L'administració **no és especial** pel que fa al contingut.
 | Configuració de comptabilitat: dades fiscals i plantilla de la societat, logotip, comptes bancaris, impostos, motius, sèries (v0.26.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 | Despeses, proveïdors, categories, recurrents, justificants i exportacions de despeses (v0.27.0) | Amb la marca | Amb la marca (comptable) |
 | Tipus de retenció i període tancat de les despeses (v0.27.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
+| Actius, categories d'actiu, revisions, baixes, fitxers d'actiu i exportacions d'actius (v0.28.0) | Amb la marca | Amb la marca (comptable) |
+| Amortització de la societat: prorrata i llindar de suggeriment (v0.28.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 
 Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
@@ -432,7 +434,7 @@ Comptabilitat (secció anterior).
 - **Configuració** (només admin persona amb la marca: `adminOnly` + `personOnly` + `requireAccountingAdmin`): crear i
   editar tipus de retenció (`/legal-entities/{id}/withholding-types`, `/withholding-types/{id}`) i tancar o obrir el
   període (`PUT /legal-entities/{id}/expenses-period`, amb motiu). Llegir-los, qualsevol amb la marca, agents inclosos.
-  La moneda d'una societat queda fixada quan té alguna despesa, recurrent, factura o pressupost, arxivats inclosos
+  La moneda d'una societat queda fixada quan té alguna despesa, recurrent, factura, pressupost o actiu, arxivats inclosos
   (`PUT /legal-entities/{id}`: `409 currency_in_use`).
   Categories i proveïdors els gestiona qualsevol amb la marca.
 - **Agents i assistents OAuth** (amb la marca): tot directe, cap ruta de despeses porta `approval` (registrar o marcar
@@ -464,6 +466,40 @@ Comptabilitat (secció anterior).
   `expenses_period.update` (de, a, motiu); `supplier.*` (noms de camps, mai dades fiscals), `expense_category.*`,
   `withholding_type.*`, `recurring_expense.*` (també `.renew` i `.renew_failed`, sense actor). Cap import ni proveïdor
   als logs.
+- **Portal:** el client no en veu res.
+
+## Actius (v0.28.0)
+
+Spec: [accounting-assets](../product/specs/accounting-assets.md). Mateixa marca i mateixes regles que la resta de
+Comptabilitat.
+
+- **La marca, i res més:** totes les rutes d'actius, categories d'actiu, revisions, baixes, fitxers d'actiu,
+  exportacions d'actius i `POST /accounting/asset-preview` passen per `requireAccounting`; sense la marca,
+  `403 accounting_forbidden`, també amb «Imports» o per a un agent sense la marca.
+- **Configuració** (només admin persona amb la marca: `adminOnly` + `personOnly` + `requireAccountingAdmin`):
+  `PUT /legal-entities/{id}/asset-settings` (prorrata i llindar). Llegir-la, qualsevol amb la marca, agents inclosos.
+  Les categories d'actiu les gestiona qualsevol amb la marca, com les de despesa.
+- **Agents i assistents OAuth** (amb la marca): tot directe, cap ruta d'actius porta `approval` (registrar, convertir
+  una despesa, revisar, donar de baixa o desfer-la no mou diners; una factura de venda s'emet a part, amb la seva
+  proposta). Un actiu d'un agent no queda «per revisar». La persona d'un actiu (`assignedUserId`) ha de ser una persona
+  interna activa: un agent, desactivat o desconegut → `400 invalid_user`.
+- **Confirmacions de l'assistent** (`confirm: 'destructive'`): donar de baixa un actiu, desfer la baixa, arxivar un
+  actiu, retirar-ne un fitxer i arxivar (`active: false`) una categoria d'actiu.
+- **Període tancat:** el de les despeses (`expenses_closed_until`, que només tanca un admin persona) també guarda
+  l'amortització: crear, convertir una despesa datada dins el període, canviar un camp fiscal, arxivar, restaurar,
+  revisar, donar de baixa o desfer-la i canviar la prorrata responen `409 period_closed` quan toquen un mes tancat. Cap
+  permís, tampoc l'admin, se'l salta; cal obrir el període (auditat).
+- **Projectes:** cap ruta d'actius en dona ni n'accepta; una despesa amb projecte no es converteix
+  (`409 expense_has_project`) i una amb actius no n'agafa (`409 expense_has_assets`).
+- **Fitxers:** només es baixen per `GET /asset-files/{id}` (amb la marca); la ruta genèrica `/files/{id}` respon 404, i
+  un justificant de despesa no es baixa com a fitxer d'actiu ni a l'inrevés. Pujar-los és multipart (l'app o un token
+  HTTP), no MCP. Retirar-ne un el desvincula, mai l'esborra.
+- **Auditoria:** `asset.create` (inventari, societat, origen `manual` \| `expense`), `.update` (inventari i noms de
+  camps), `.revise` (inventari, mes, noms de camps), `.dispose` (inventari, data, tipus i si hi ha factura; mai
+  l'import), `.undispose`, `.archive`, `.restore`, `.file_add` i `.file_detach` (només l'id del fitxer, mai el nom);
+  `asset_category.create|update|archive|restore`; `asset_settings.update` (la prorrata de/a i noms de camps, mai el
+  llindar). Cap import ni nom de persona als logs.
+- **Avisos:** cap.
 - **Portal:** el client no en veu res.
 
 ## Xat amb l'assistent (v0.21.0)

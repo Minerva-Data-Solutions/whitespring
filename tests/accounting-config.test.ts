@@ -70,7 +70,7 @@ async function agent(admin: Actor) {
 const issued = (id: string, count = 1) => getDb().update(numberSeries).set({ issuedCount: count, lastYear: year }).where(eq(numberSeries.id, id))
 
 describe('nothing fiscal is seeded (accounting 07)', () => {
-  it('a new company has its series (expenses restart yearly) with the default patterns and no tax rate, reason or catalogue item', async () => {
+  it('a new company has its series (expenses restart yearly; the asset inventory has no year) with the default patterns and no tax rate, reason or catalogue item', async () => {
     const w = await world()
     const series = await listNumberSeries(w.accountant, w.minerva.id)
     expect(series.map(s => [s.kind, s.pattern, s.nextNumber, s.resetYearly, s.locked])).toEqual([
@@ -78,6 +78,7 @@ describe('nothing fiscal is seeded (accounting 07)', () => {
       ['credit_note', 'R-{YYYY}-{N:4}', 1, false, false],
       ['quote', 'P-{YYYY}-{N:4}', 1, false, false],
       ['expense', 'D-{YYYY}-{N:4}', 1, true, false],
+      ['asset', 'A-{N:4}', 1, false, false],
     ])
     expect(series[0]!.nextPreview).toBe(`F-${year}-0001`)
     expect(await listTaxRates(w.accountant, w.minerva.id)).toEqual([])
