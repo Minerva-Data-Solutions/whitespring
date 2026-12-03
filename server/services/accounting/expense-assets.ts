@@ -4,7 +4,9 @@
 // while its capitalized cost is read and the assets are inserted, so two conversions at once never pass its cost
 // (`asset-links.ts` holds the rule for the other writes). The expense must be recorded (409 expense_not_recorded), not
 // archived (409 expense_archived), complete (409 expense_incomplete: without an exchange rate its cost is unknown) and
-// without a project (409 expense_has_project: a project's direct cost is not an investment). Direct for agents with the
+// without a project (409 expense_has_project: a project's direct cost is not an investment). Converting moves its cost
+// into the `investments` of the summary of the period it is dated in, so an expense dated on or before the company's
+// closed date answers 409 period_closed even when the assets start later (OR-6 addendum). Direct for agents with the
 // accounting flag, like registering an asset (it moves no money).
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -17,6 +19,7 @@ import { requireAccounting } from './access'
 import { capitalizedCents } from './asset-links'
 import { AssetInput, insertAsset } from './assets'
 import { expenseView } from './expenses'
+import { assertPeriodOpen, closedUntilOf } from './expenses-period'
 
 const row = AssetInput.pick({ name: true, categoryId: true, cost: true, inServiceOn: true, lifeMonths: true, residualValue: true, assignedUserId: true, serialNumber: true, location: true })
   .extend({
@@ -38,6 +41,8 @@ export async function convertExpenseToAssets(actor: Actor, expenseId: string, in
     if (e!.status !== 'recorded') fail(409, 'expense_not_recorded')
     if (e!.cost === null) fail(409, 'expense_incomplete')
     if (e!.projectId) fail(409, 'expense_has_project')
+    // Its cost leaves the period's costs for its investments: not in a closed period (company row FOR SHARE).
+    assertPeriodOpen(await closedUntilOf(tx, e!.legalEntityId), e!.issueDate)
     const available = toCents(e!.cost!) - await capitalizedCents(tx, e!.id)
     if (input.assets.length > 1 && input.assets.some(a => a.cost === undefined)) fail(400, 'asset_cost_required')
     const costs = input.assets.map(a => (a.cost === undefined ? available : toCents(a.cost)))

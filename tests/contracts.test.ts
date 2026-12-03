@@ -103,6 +103,8 @@ import { getAssetSettings, setAssetSettings } from '../server/services/accountin
 import { previewAsset } from '../server/services/accounting/asset-preview'
 import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
+import { detachAssetFile, listAssetFiles, receiveAssetFile } from '../server/services/accounting/asset-files'
+import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -266,6 +268,16 @@ beforeAll(async () => {
   r('convertExpenseToAssets', await convertExpenseToAssets(admin, capex.id, routes.convertExpenseToAssets.body.parse({ assets: [{ name: 'Portàtil A', categoryId: assetCat.id, cost: '1200', assignedUserId: admin.userId }, { name: 'Portàtil B', categoryId: assetCat.id, cost: '800', inServiceOn: '2026-06-15' }] })))
   r('getExpense', await getExpense(admin, capex.id))
   r('listAssets', await listAssets(admin, { includeArchived: true }))
+  // Accounting assets OR-7: a file of an asset (the warranty), listed with the withdrawn ones.
+  const warrantyForm = new FormData()
+  warrantyForm.append('file', new Blob([new Uint8Array(PDF)], { type: 'application/pdf' }), 'garantia.pdf')
+  const assetFileApp = toWebHandler(createApp().use(createRouter().post('/a/:id', eventHandler(e => receiveAssetFile(admin, getRouterParam(e, 'id')!, e)))))
+  const warranty = r('uploadAssetFile', await (await assetFileApp(new Request(`http://localhost/a/${asset.id}`, { method: 'POST', body: warrantyForm }))).json()) as { id: string }
+  await detachAssetFile(admin, warranty.id)
+  r('listAssetFiles', await listAssetFiles(admin, asset.id, { includeDetached: true }))
+  // Accounting assets OR-8: the register of a year (a sold asset, an unknown one) and the schedule, as JSON.
+  r('exportAssetRegister', await assetRegister(admin, { legalEntityId: ent.id, year: 2026 }))
+  r('exportAssetSchedule', await assetScheduleExport(admin, { legalEntityId: ent.id, from: '2026-01', to: '2026-12' }))
   // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))
   r('exportExpenseWithholdings', await expenseWithholdings(admin, { legalEntityId: ent.id, year: 2026 }))

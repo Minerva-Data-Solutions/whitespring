@@ -5,6 +5,9 @@
 // and person, the status as text, the start of use and the net book value today with this month's quota. The footer
 // adds up what is still owned among everything that matches (all pages) in each company's currency, as the server
 // summed it, and says how many are left out because their value today is unknown — never counted as 0.
+// «Exporta» (OR-8) links to the register of a year and to the schedule of a range of months (CSV) of the filtered
+// company (or the only one); with several companies and none filtered it asks to pick one. A range the server would
+// refuse (backwards, or more than 120 months) is said in text instead of offering the link.
 import { ASSET_STATUSES, type AssetStatus } from '~/utils/assets'
 
 interface Named { id: string, name: string }
@@ -62,6 +65,30 @@ async function loadMore() {
 }
 const filteredPerson = computed(() => (filters.value.assignedUserId ? items.value.find(i => i.assignedUser?.id === filters.value.assignedUserId)?.assignedUser ?? null : null))
 const value = (v: string | null, currency: string) => (v == null ? t('accounting.assets.unknownValue') : money(v, currency))
+
+// ---- exports: one company (the filtered one, or the only one); the year and months default to this year
+const tz = useTz()
+const thisYear = Number(todayInTz(tz.value).slice(0, 4))
+const exportEntity = computed(() => filters.value.legalEntityId || (entities.value.length === 1 ? entities.value[0]!.id : ''))
+const exportYear = ref(thisYear)
+const exportFrom = ref(`${thisYear}-01`)
+const exportTo = ref(`${thisYear}-12`)
+const yearOk = computed(() => Number.isInteger(exportYear.value) && exportYear.value >= 2000 && exportYear.value <= 2100)
+const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7))
+const rangeOk = computed(() => {
+  if (!/^\d{4}-\d{2}$/.test(exportFrom.value) || !/^\d{4}-\d{2}$/.test(exportTo.value)) return false
+  const span = monthIndex(exportTo.value) - monthIndex(exportFrom.value)
+  return span >= 0 && span < 120
+})
+const registerHref = computed(() => `/api/v1/assets/register?${new URLSearchParams({ legalEntityId: exportEntity.value, year: String(exportYear.value) })}`)
+const scheduleHref = computed(() => `/api/v1/assets/schedule?${new URLSearchParams({ legalEntityId: exportEntity.value, from: exportFrom.value, to: exportTo.value })}`)
+/** Esc closes «Exporta» and gives the focus back to its button. */
+function closeExports(e: KeyboardEvent) {
+  const menu = e.currentTarget as HTMLDetailsElement
+  if (!menu.open) return
+  menu.open = false
+  menu.querySelector('summary')?.focus()
+}
 </script>
 
 <template>
@@ -69,7 +96,35 @@ const value = (v: string | null, currency: string) => (v == null ? t('accounting
     <div class="card-body doc-list gap-4">
       <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-assets" class="section-title">{{ t('accounting.tabs.assets') }}</h2>
-        <NuxtLink to="/accounting/assets/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.assets.new') }}</NuxtLink>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <details class="relative group" @keydown.esc="closeExports">
+            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.title') }}</summary>
+            <div class="absolute right-0 z-20 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
+              <template v-if="exportEntity">
+                <fieldset class="flex flex-col gap-2">
+                  <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.register') }}</legend>
+                  <label class="form-control w-32"><span class="label">{{ t('accounting.assets.exports.year') }}</span>
+                    <input v-model.number="exportYear" type="number" min="2000" max="2100" step="1" class="input input-sm w-full" :aria-invalid="yearOk ? undefined : 'true'">
+                  </label>
+                  <a v-if="yearOk" :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.registerLink', { year: exportYear }) }}</a>
+                  <p v-else class="text-sm" role="status">{{ t('accounting.assets.exports.yearInvalid') }}</p>
+                  <p class="text-meta muted">{{ t('accounting.assets.exports.registerHelp') }}</p>
+                </fieldset>
+                <fieldset class="flex flex-col gap-2 border-t border-[var(--line)] pt-3">
+                  <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.schedule') }}</legend>
+                  <div class="flex flex-wrap gap-2">
+                    <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.from') }}</span><input v-model="exportFrom" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
+                    <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.to') }}</span><input v-model="exportTo" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
+                  </div>
+                  <a v-if="rangeOk" :href="scheduleHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.scheduleLink') }}</a>
+                  <p v-else class="text-sm" role="status">{{ t('errors.invalid_month_range') }}</p>
+                </fieldset>
+              </template>
+              <p v-else class="text-sm">{{ t('accounting.assets.exports.pickEntity') }}</p>
+            </div>
+          </details>
+          <NuxtLink to="/accounting/assets/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.assets.new') }}</NuxtLink>
+        </div>
         <p class="col-span-2 text-sm muted">{{ t('accounting.assets.help') }}</p>
       </div>
 

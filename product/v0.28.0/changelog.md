@@ -43,7 +43,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     amb data dins el període responen `409 period_closed`; també canviar la prorrata d'una societat amb actius que hi
     amortitzen. Els camps no fiscals sempre canvien. Les escriptures d'actius llegeixen la data amb la fila de la
     societat `FOR SHARE` i tancar la pren `FOR UPDATE`: no es creuen. `Asset` porta `periodClosedUntil`; la fitxa ho diu
-    i no ofereix el que fallaria.
+    i no ofereix el que fallaria. Convertir una despesa datada dins el període també respon `409 period_closed`, encara
+    que els actius comencin després (el seu cost passaria dels costos del període a les inversions).
+  - **Fitxers:** `POST|GET /assets/{id}/files` i `GET|DELETE /asset-files/{id}` (la garantia, una foto del número de
+    sèrie) amb la mateixa política de tipus, mida i antivirus que els justificants, sense origen; retirar desvincula i
+    mai esborra del disc (`confirm: 'destructive'`); un actiu arxivat no n'accepta ni en perd (`409 asset_archived`);
+    el període tancat no hi aplica. Auditoria `asset.file_add|file_detach` amb l'id del fitxer. La fitxa té «Fitxers» i
+    enllaça els justificants de compra de la despesa.
+  - **Exportacions:** `GET /assets/register?legalEntityId&year` (un actiu per fila: acumulat a l'inici, amortització de
+    l'any, acumulat i valor net a final d'any o a la baixa, baixa i resultat, bé d'inversió, despesa i proveïdor;
+    quadra amb el quadre i amb el resum de despeses; el desconegut d'un actiu anterior surt buit i marcat `unknown`) i
+    `GET /assets/schedule?legalEntityId&from&to` (una fila per actiu i mes; com a molt 120 mesos,
+    `400 invalid_month_range`). CSV per defecte (`asset-register-<any>.csv`, `asset-schedule-<de>-<a>.csv`) i JSON amb
+    `format=json`; eines MCP en JSON. Una sola lectura REPEATABLE READ. «Exporta» a la llista d'actius.
 
 ### Changed
 
@@ -57,3 +69,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - `SearchPicker` també tria persones de l'equip (`/users`), filtrades al navegador, i factures emeses (`/invoices`, amb
   filtres extra com la societat).
 - El missatge de `period_closed` parla de despeses i d'actius; `invalid_revision` es descriu de manera general.
+- El servei de justificants (`expense-files.ts`) es generalitza a `owned-files.ts` (fitxers d'un registre de
+  comptabilitat: justificants de despesa i fitxers d'actiu); el comportament dels justificants no canvia.
+  `ReceiptList` també mostra els fitxers d'un actiu (`assetId`).

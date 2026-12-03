@@ -106,7 +106,7 @@ export function assetScheduleOf(a: ScheduleFields, revisions: Pick<Revision, 'ef
 }
 
 /** The revisions of these assets, oldest first, by asset. */
-async function revisionsOf(db: DbOrTx, assetIds: string[]) {
+export async function revisionsOf(db: DbOrTx, assetIds: string[]) {
   const out = new Map<string, Revision[]>()
   if (!assetIds.length) return out
   const rows = await db.select().from(assetRevisions).where(inArray(assetRevisions.assetId, assetIds)).orderBy(asc(assetRevisions.effectiveMonth))

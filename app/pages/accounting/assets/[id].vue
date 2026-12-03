@@ -10,6 +10,8 @@
 // a gain or a loss in words) with «Desfés la baixa». OR-6: with the company's period closed, a note says what still
 // changes; when depreciation starts in it the fiscal fields are read only and archiving, restoring or undoing a
 // disposal dated in it are not offered (the server refuses them anyway).
+// OR-7: «Fitxers» (ReceiptList with `assetId`: the warranty, a photo of the serial number; upload, download and
+// withdraw with a confirmation), read only when archived; the purchase receipts are linked on the expense.
 import { fiscalClosed, type Asset, type AssetSaved } from '~/utils/assets'
 
 const { t, locale } = useI18n()
@@ -186,6 +188,7 @@ function resultText(r: string | null) {
             <li v-if="asset.expense">
               {{ t('accounting.assets.fromExpense') }}
               <NuxtLink :to="`/accounting/expenses/${asset.expense.id}`" class="link">{{ [asset.expense.registerNumber, asset.expense.supplierName, day(asset.expense.issueDate)].filter(Boolean).join(' · ') }}</NuxtLink>
+              · <NuxtLink :to="`/accounting/expenses/${asset.expense.id}#h-expense-receipts`" class="link">{{ t('accounting.assets.files.receiptsLink') }}</NuxtLink>
             </li>
             <li v-if="asset.investmentGood">{{ asset.regularizationUntil ? t('accounting.assets.investmentUntil', { date: day(asset.regularizationUntil) }) : t('accounting.assets.investmentGood') }}</li>
           </ul>
@@ -229,6 +232,8 @@ function resultText(r: string | null) {
           </ol>
         </div>
       </section>
+
+      <ReceiptList :asset-id="asset.id" :readonly="!!asset.archivedAt" />
 
       <ReviseAssetDialog ref="reviseDialog" :asset="asset" @saved="revised" />
       <DisposeAssetDialog ref="disposeDialog" :asset="asset" @saved="disposed" />

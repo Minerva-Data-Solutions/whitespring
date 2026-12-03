@@ -387,6 +387,27 @@ export const AssetList = z.object({
     unknownCount: z.number().int().meta({ description: 'Matching assets left out of the totals because their value today is unknown (already in use, opening date still ahead)' }),
   }),
 }).meta({ id: 'AssetList' })
+/** Accounting assets OR-8: the register of a year (one row per asset) and the schedule of a range of months. */
+export const AssetRegisterRow = z.object({
+  assetId: id, inventoryNumber: z.string(), name: z.string(), category: z.string(), acquiredOn: date, inServiceOn: date, cost: money,
+  residualValue: money.meta({ description: 'In force at the end of the year (or on the disposal day)' }),
+  lifeMonths: z.number().int().meta({ description: 'Total life in months in force at the end of the year (or on the disposal day)' }),
+  currency: z.string().meta({ description: 'The company\'s currency: every amount is in it' }),
+  openingAccumulated: n(money).meta({ description: 'An asset already in use: what was depreciated before Whitespring, up to `openingAsOf`' }), openingAsOf: n(date),
+  accumulatedStart: n(money).meta({ description: 'Accumulated at the start of the year (end of the previous one); null = unknown (before the opening date)' }),
+  depreciation: n(money).meta({ description: 'Depreciation of the year\'s months; null = unknown (the year reaches months before the opening date). accumulatedStart + depreciation = accumulatedEnd' }),
+  accumulatedEnd: n(money).meta({ description: 'Accumulated at the end of the year, or on the disposal day if it left in the year; null = unknown' }),
+  netBookValueEnd: n(money).meta({ description: 'Cost − accumulatedEnd' }),
+  disposedOn: n(date).meta({ description: 'Only when it left in the year (or earlier: then it is not listed)' }), disposalKind: n(z.enum(['sale', 'scrap', 'loss', 'donation'])),
+  disposalProceeds: n(money), disposalResult: n(money).meta({ description: 'Proceeds (or 0) − net book value on the disposal day: a gain if positive' }),
+  investmentGood: z.boolean(), regularizationUntil: n(date), expenseRegisterNumber: n(z.string()).meta({ description: 'Register number of the expense it was made from' }),
+  supplierName: n(z.string()), unknown: z.boolean().meta({ description: 'Some value of the row is unknown (an asset already in use whose opening date falls in or after the year): its cells are empty, never 0' }),
+}).meta({ id: 'AssetRegisterRow' })
+export const AssetScheduleExportRow = z.object({
+  assetId: id, inventoryNumber: z.string(), name: z.string(), category: z.string(), month,
+  quota: money.meta({ description: 'Depreciation of the month' }), accumulated: money.meta({ description: 'Accumulated at the end of the month (before Whitespring included)' }),
+  netBookValue: money.meta({ description: 'Cost − accumulated at the end of the month' }), currency: z.string(),
+}).meta({ id: 'AssetScheduleExportRow' })
 /** Accounting expenses OR-8: the purchase ledger (one row per tax line), withholdings by payee and the summary. */
 const kindOf = z.enum(['full', 'simplified_qualified', 'simplified', 'ticket', 'none'])
 export const ExpenseRegisterRow = z.object({
@@ -511,6 +532,11 @@ export const ExpenseFile = z.object({
   createdAt: dt, createdBy: uid.meta({ description: 'Who uploaded it (or asked for the upload link)' }), createdByName: z.string(),
   detachedAt: n(dt).meta({ description: 'When it was withdrawn; withdrawn receipts are kept, listed only with `includeDetached=true`' }),
 }).meta({ id: 'ExpenseFile' })
+/** Accounting assets OR-7: a file of an asset (a warranty, a photo of the serial number): kept like a receipt, without an origin. */
+export const AssetFile = ExpenseFile.omit({ origin: true }).extend({
+  id: id.meta({ description: 'Download it with GET /asset-files/{id}' }),
+  detachedAt: n(dt).meta({ description: 'When it was withdrawn; withdrawn files are kept, listed only with `includeDetached=true`' }),
+}).meta({ id: 'AssetFile' })
 export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),

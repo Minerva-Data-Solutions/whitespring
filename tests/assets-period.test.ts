@@ -1,6 +1,6 @@
 // v0.28.0 accounting-assets OR-6: the closed period protects depreciation too (behaviour 4). With a company's
 // `expenses_closed_until` set, nothing that would change a closed month's quota goes through (409 period_closed with
-// `closedUntil`): creating (by hand or from an expense), archiving, restoring or changing a fiscal field of an asset whose
+// `closedUntil`): creating (by hand or from an expense, and converting an expense dated in the closed period), archiving, restoring or changing a fiscal field of an asset whose
 // depreciation in Whitespring starts on or before the date (before or after the change), a revision from a month that
 // starts on or before it, a disposal (or undoing it) dated on or before it, and a new proration while any asset
 // depreciates in it. Name, category, person, serial number, location, notes and the investment-good fields always
@@ -63,18 +63,26 @@ describe('creating', () => {
     expect((await asset(w, { acquiredOn: '2024-01-01', opening: { accumulated: '100', asOf: '2026-09-30' } })).schedule[0]!.month).toBe('2026-10')
   })
 
-  it('from an expense: its date is the default start, so a start of use after the closed date is needed', async () => {
+  it('from an expense: refused when the expense is dated on or before the closed date, even with a later start of use', async () => {
     const w = await world()
     const vat = await createTaxRate(w.admin, w.minerva.id, { name: 'IGI 4,5', percent: '4.5' })
     const hardware = await createExpenseCategory(w.admin, { name: 'Maquinari' })
-    const e = await createExpense(w.accountant, routes.createExpense.body.parse({
-      legalEntityId: w.minerva.id, categoryId: hardware.id, documentKind: 'full', documentNumber: 'F-1', issueDate: '2026-09-15', lines: [{ base: '1200', taxRateId: vat.id }],
+    const expense = (issueDate: string) => createExpense(w.accountant, routes.createExpense.body.parse({
+      legalEntityId: w.minerva.id, categoryId: hardware.id, documentKind: 'full', documentNumber: `F-${issueDate}`, issueDate, lines: [{ base: '1200', taxRateId: vat.id }],
     }))
+    const inside = await expense('2026-09-15')
+    const after = await expense('2026-10-05')
     await close(w, '2026-09-30')
     const rows = (extra: Record<string, unknown>) => routes.convertExpenseToAssets.body.parse({ assets: [{ name: 'Portàtil', categoryId: w.equips.id, ...extra }] })
-    await closed(convertExpenseToAssets(w.accountant, e.id, rows({})))
-    const r = await convertExpenseToAssets(w.accountant, e.id, rows({ inServiceOn: '2026-10-01' }))
-    expect(r.assets.map(a => [a.acquiredOn, a.inServiceOn])).toEqual([['2026-09-15', '2026-10-01']])
+    // Its cost would move from the closed period's costs to its investments.
+    await closed(convertExpenseToAssets(w.accountant, inside.id, rows({})))
+    await closed(convertExpenseToAssets(w.accountant, inside.id, rows({ inServiceOn: '2026-10-01' })))
+    // An expense after the closed date converts.
+    const r = await convertExpenseToAssets(w.accountant, after.id, rows({}))
+    expect(r.assets.map(a => [a.acquiredOn, a.inServiceOn])).toEqual([['2026-10-05', '2026-10-05']])
+    // Opened again, the earlier one converts too.
+    await close(w, null)
+    expect((await convertExpenseToAssets(w.accountant, inside.id, rows({ inServiceOn: '2026-10-01' }))).assets).toHaveLength(1)
   })
 })
 

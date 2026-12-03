@@ -56,7 +56,7 @@ export const ExpenseSummaryQuery = z.object({
 })
 
 /** One consistent read: every query of `fn` sees the same snapshot (the first query's). */
-const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+export const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 
 async function companyOf(db: DbOrTx, legalEntityId: string) {
   const [e] = await db.select({ id: legalEntities.id, currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))

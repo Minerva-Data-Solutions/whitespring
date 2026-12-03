@@ -451,6 +451,11 @@ Per ordre de risc:
     (què ha de ser posterior), el formulari amb els camps fiscals de només lectura i el motiu quan l'actiu hi amortitza, i
     no ofereix arxivar, restaurar ni desfer una baixa dins el període; els diàlegs posen el mínim de mes i de data. El
     servidor és qui ho comprova. El missatge de `period_closed` ara parla de despeses i d'actius.
+  - **Addenda (2026-12-03), INICIAL:** convertir una despesa datada (`issue_date`) el dia de tancament o abans respon
+    `409 period_closed`, encara que l'inici d'ús dels actius sigui posterior: la conversió mouria el seu cost dels
+    costos del període tancat a les seves `investments` al resum. Es comprova a `convertExpenseToAssets` després de les
+    altres guardes de la despesa, amb la fila de la societat `FOR SHARE` (bloquejos: despesa → societat, com les altres
+    escriptures de despeses). Prova a `tests/assets-period.test.ts`.
 
 ### OR-7 — Fitxers
 
@@ -460,6 +465,22 @@ Per ordre de risc:
 - **Deps:** OR-3.
 - **Done means:** pujo la garantia d'un actiu, la baixo i la retiro sense que s'esborri del disc.
 - **Checklist:** `tests/asset-files.test.ts`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - El servei de justificants es generalitza a `owned-files.ts` (`FileOwner`: tipus, `open` —404 i 409 si l'arxivat no
+    accepta fitxers—, `exists`, `insert`, `view`); `expense-files.ts` i `asset-files.ts` en són la configuració. Els
+    justificants no canvien (mateixes rutes, codis, auditoria i proves).
+  - Rutes `uploadAssetFile`, `listAssetFiles` (`includeDetached`), `downloadAssetFile` (`application/octet-stream`) i
+    `detachAssetFile` (`confirm: 'destructive'`, afegida a la llista tancada de `tests/assistant.test.ts`). Sense
+    `approval`. Pujar i baixar no són eines MCP (multipart i binari, com els justificants); llistar i retirar sí.
+  - Un fitxer d'actiu no té origen (`files.origin` nul; `AssetFile` = `ExpenseFile` sense `origin`): un camp `origin` al
+    formulari s'ignora. Mateixa política de tipus, mida (50 MB) i antivirus. No toca la `version` de l'actiu ni el període
+    tancat (els fitxers no són fiscals). Un actiu arxivat no n'accepta ni en deixa retirar (`409 asset_archived`); es
+    poden llistar i baixar. Auditoria `asset.file_add|file_detach` només amb `fileId` (mai el nom del fitxer).
+  - La ruta genèrica `/files/{id}` no serveix fitxers d'actiu (404), i cada ruta només arriba als seus (un justificant no
+    és un fitxer d'actiu ni a l'inrevés).
+  - UI: `ReceiptList` amb `assetId` fa «Fitxers» a la fitxa d'actiu (sense origen ni avís de «sense justificant»; només
+    lectura si està arxivat), i la línia «Ve de la despesa» hi afegeix «Justificants de compra» (enllaç a la secció de
+    la despesa).
 
 ### OR-8 — Exportacions
 
@@ -470,6 +491,30 @@ Per ordre de risc:
 - **Done means:** el registre de l'any quadra amb el quadre i el resum; CSV i JSON diuen el mateix; per MCP surten com
   a eines en JSON.
 - **Checklist:** `tests/asset-exports.test.ts`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Servei `asset-exports.ts` (`assetRegister`, `assetScheduleExport` i els seus CSV), una sola lectura REPEATABLE READ
+    de només lectura (`snapshot`, ara exportat d'`expense-exports.ts`). Rutes `exportAssetRegister` i
+    `exportAssetSchedule` (`produces: 'text/csv'` + `response`): eines MCP i de l'assistent en JSON, sense `format` a
+    l'entrada. CSV `asset-register-<any>.csv` i `asset-schedule-<de>-<a>.csv`, capçaleres snake_case, `toCsv`.
+  - Registre: els actius no arxivats de la societat, en ordre d'inventari. Hi entra un actiu que era en ús abans de
+    l'any amb valor net a l'inici, que amortitza o es dona de baixa dins l'any, **o que s'ha comprat o comença dins
+    l'any** (afegit a l'spec: si no, un actiu comprat al desembre i en ús al gener no sortiria al balanç de l'any; surt
+    amb zeros i valor net = cost). En surten els donats de baixa abans de l'any i els amortitzats del tot a 0 abans.
+  - Columnes: les de l'spec més `currency`, `opening_accumulated`/`opening_as_of` i `unknown`. Residual i vida vigents
+    a final d'any (o el dia de la baixa). La baixa només si és dins l'any (una baixa posterior no surt al registre
+    d'aquest any); el valor net final d'un actiu donat de baixa a l'any és el del dia de la baixa (no 0), així
+    `accumulated_start + depreciation = accumulated_end` i `net_book_value_end = cost − accumulated_end`.
+  - Desconegut: un actiu anterior en ús abans de l'any amb `opening_as_of` dins l'any o després té l'acumulat inicial
+    i l'amortització de l'any buits (mai 0) i `unknown: true`; l'acumulat final és el conegut (l'anterior més les quotes
+    de Whitespring). El resum de despeses del mateix any suma l'amortització coneguda més la part de Whitespring
+    d'aquests actius (`accumulated_end − opening_accumulated`) i en compta tants a `unknownCount` com files marcades
+    (prova).
+  - Quadre: `from` i `to` obligatoris (`YYYY-MM`), com a molt 120 mesos i `to ≥ from` (si no, `400 invalid_month_range`,
+    codi nou traduït). Una fila per actiu i mes de les files del seu quadre dins el rang (de l'inici a Whitespring fins
+    al final de la vida o la baixa), amb `assetId`, inventari, nom, categoria, quota, acumulat, valor net i moneda.
+  - UI: «Exporta» a la llista d'actius (com a despeses): any del registre (per defecte l'actual) i mesos des de / fins a
+    del quadre (per defecte gener–desembre de l'any actual), enllaços de baixada CSV; un any o rang invàlid es diu en
+    text en lloc de l'enllaç; amb diverses societats cal triar-ne una als filtres.
 
 ### OR-9 — Agents i assistent
 

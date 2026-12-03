@@ -32,6 +32,7 @@ import { createExpense, getExpense, listExpenses, reviewExpense, updateExpense }
 import { setExpensesPeriod } from '../server/services/accounting/expenses-period'
 import { listAccountingProjects } from '../server/services/accounting/expense-direct-costs'
 import { expenseRegister, expenseWithholdings } from '../server/services/accounting/expense-exports'
+import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -82,6 +83,9 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   // The exports as tools answer JSON (format=json), as their handlers do.
   exportExpenseRegister: (a, _p, { format: _f, ...q }) => expenseRegister(a, q),
   exportExpenseWithholdings: (a, _p, { format: _f, ...q }) => expenseWithholdings(a, q),
+  // Accounting assets (v0.28.0 OR-8): the register and the schedule, also JSON as tools.
+  exportAssetRegister: (a, _p, { format: _f, ...q }) => assetRegister(a, q),
+  exportAssetSchedule: (a, _p, { format: _f, ...q }) => assetScheduleExport(a, q),
 }
 
 export const calls: string[] = []
