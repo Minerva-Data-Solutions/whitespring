@@ -23,7 +23,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     en un actiu donat de baixa); arxivar un error amb motiu i restaurar-lo (`GET|POST /assets`, `GET|PATCH /assets/{id}`,
     `POST /assets/{id}/archive|restore`). Pestanya «Actius» a Comptabilitat, fitxa amb la vista prèvia del quadre mentre
     s'escriu i «Nou actiu» a la paleta d'ordres.
+  - **Des d'una despesa:** `POST /expenses/{id}/assets` converteix una despesa registrada, activa, completa i sense
+    projecte en 1–20 actius (adquirits el dia del document i enllaçats amb la despesa) en una transacció i amb
+    `Idempotency-Key`; els actius d'una despesa mai sumen més que el seu cost, ni amb dues conversions alhora
+    (`409 asset_cost_exceeds_expense` amb `available`). Fitxa de despesa amb «Actius» (enllaços, «Converteix en actiu» i
+    l'avís quan supera el llindar de la societat) i el diàleg `ConvertToAssetsDialog` (cost repartit a parts iguals).
 
 ### Changed
 
+- `Expense` porta `assets`, `capitalizedCost` i `assetSuggested`; la llista de despeses filtra per `capitalized`. Una
+  despesa amb actius no s'imputa a un projecte ni s'arxiva (`409 expense_has_assets`) i el seu cost no baixa del que
+  ja són actius (`409 asset_cost_exceeds_expense`); pujar el cost d'un actiu o restaurar-ne un d'arxivat també ha de
+  cabre a la despesa.
+- `GET /expenses/summary`: el `cost` de les categories, del total i de les atencions treu la part convertida en actius,
+  que surt a `investments`; `depreciation` suma l'amortització dels actius de la societat als mesos del període per
+  categoria d'actiu (amb `unknownCount`). «Per categoria» ho mostra («Inversions» i «Amortització del període»).
 - `SearchPicker` també tria persones de l'equip (`/users`), filtrades al navegador.

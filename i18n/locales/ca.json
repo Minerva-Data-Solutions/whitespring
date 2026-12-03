@@ -1926,6 +1926,12 @@
     "asset_archived": "Aquest actiu està arxivat: restaura'l abans de canviar-lo.",
     "asset_disposed": "Aquest actiu està donat de baixa: el cost, la vida i les dates ja no es poden canviar.",
     "invalid_revision": "Hi ha una revisió de la vida útil anterior al nou inici de l'amortització.",
+    "asset_cost_exceeds_expense": "Els actius d'una despesa no poden sumar més que el seu cost.",
+    "asset_cost_required": "Amb més d'un actiu, cada fila necessita el seu cost.",
+    "expense_not_recorded": "Aquesta despesa encara s'ha de confirmar: només es converteixen en actius les despeses registrades.",
+    "expense_incomplete": "Aquesta despesa no té tipus de canvi: sense el cost en la moneda de la societat no es pot convertir en actiu.",
+    "expense_has_project": "La despesa està imputada a un projecte: és un cost del projecte, no una inversió. Treu-li el projecte per convertir-la en actiu.",
+    "expense_has_assets": "Aquesta despesa té actius: no es pot imputar a un projecte ni arxivar. Arxiva primer els actius que en surten.",
     "invalid_withholding_type": "Aquesta retenció no existeix o està arxivada.",
     "invalid_supplier": "Aquest proveïdor no existeix o està arxivat.",
     "category_required": "Tria una categoria: el proveïdor no en té cap per defecte.",
@@ -2595,7 +2601,17 @@
         "entertainmentKind": "atencions",
         "entertainment": "Atencions a clients del {year}: {cost} ({n} despesa). | Atencions a clients del {year}: {cost} ({n} despeses).",
         "entertainmentHelp": "El límit de l'1 % l'aplica el gestor.",
-        "toConfirm": "{n} per confirmar no hi compta. | {n} per confirmar no hi compten."
+        "toConfirm": "{n} per confirmar no hi compta. | {n} per confirmar no hi compten.",
+        "costHelp": "El cost no inclou la part de les despeses convertida en actius: és una inversió.",
+        "investments": "Inversions",
+        "investmentsLine": "{cost} convertits en {n} actiu. | {cost} convertits en {n} actius.",
+        "depreciation": "Amortització del període",
+        "depreciationHelp": "El que amortitzen els actius de la societat als mesos del període (sencers).",
+        "depreciationNone": "Cap actiu s'amortitza en aquest període.",
+        "assetCategory": "Categoria d'actiu",
+        "assets": "Actius",
+        "amount": "Amortització",
+        "depreciationUnknown": "{n} actiu que ja s'amortitzava abans de Whitespring no hi compta en part del període: aquesta part és desconeguda. | {n} actius que ja s'amortitzaven abans de Whitespring no hi compten en part del període: aquesta part és desconeguda."
       }
     },
     "recurring": {
@@ -2831,7 +2847,27 @@
       "lifeLine": "{months} mesos de vida des del {from}; últim mes, {end}",
       "openingLine": "Amortització anterior a Whitespring: {amount} fins al {date}",
       "fromExpense": "Ve de la despesa",
-      "investmentUntil": "Bé d'inversió; regularització fins al {date}"
+      "investmentUntil": "Bé d'inversió; regularització fins al {date}",
+      "convert": {
+        "title": "Actius",
+        "action": "Converteix en actiu",
+        "suggested": "Aquesta despesa arriba al llindar d'actius de la societat: potser és una inversió que s'ha d'amortitzar.",
+        "linked": "Actius que en surten",
+        "capitalized": "{capitalized} d'aquesta despesa ja són actius; en queden {available} per convertir.",
+        "full": "Tot el cost d'aquesta despesa ja són actius.",
+        "dialogTitle": "Converteix en actius",
+        "dialogHelp": "Cada fila serà un actiu de {entity}, adquirit el {date} i enllaçat amb aquesta despesa (els justificants es queden a la despesa).",
+        "available": "Disponible: {amount}",
+        "row": "Actiu {n}",
+        "addRow": "Afegeix un actiu",
+        "removeRow": "Treu l'actiu {n}",
+        "split": "Reparteix a parts iguals",
+        "left": "Queden {amount} sense convertir.",
+        "exact": "Es converteix tot el disponible.",
+        "over": "Passa {amount} del disponible.",
+        "submit": "Converteix",
+        "done": "{n} actiu registrat. | {n} actius registrats."
+      }
     },
     "period": {
       "title": "Període tancat",

@@ -102,6 +102,7 @@ import { createAssetCategory, listAssetCategories, updateAssetCategory } from '.
 import { getAssetSettings, setAssetSettings } from '../server/services/accounting/asset-settings'
 import { previewAsset } from '../server/services/accounting/asset-preview'
 import { archiveAsset, createAsset, getAsset, listAssets, restoreAsset, updateAsset } from '../server/services/accounting/assets'
+import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -256,6 +257,10 @@ beforeAll(async () => {
   await getDb().update(assets).set({ disposedOn: '2026-06-30', disposalKind: 'sale', disposalProceeds: '500', disposalNotes: 'Venut', disposedBy: admin.userId }).where(eq(assets.id, asset.id))
   r('getAsset', await getAsset(admin, asset.id))
   await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Furgoneta', categoryId: assetCat.id, acquiredOn: '2090-01-01', cost: '9000', opening: { accumulated: '100', asOf: '2099-12-31' } }))
+  // Accounting assets OR-4: an expense (no project) turned into two assets, one assigned; the expense then lists them.
+  const capex = await createExpense(admin, routes.createExpense.body.parse({ ...expBody, documentNumber: 'G-2', lines: [{ base: '2000', taxRateId: taxRate.id }] }))
+  r('convertExpenseToAssets', await convertExpenseToAssets(admin, capex.id, routes.convertExpenseToAssets.body.parse({ assets: [{ name: 'Portàtil A', categoryId: assetCat.id, cost: '1200', assignedUserId: admin.userId }, { name: 'Portàtil B', categoryId: assetCat.id, cost: '800', inServiceOn: '2026-06-15' }] })))
+  r('getExpense', await getExpense(admin, capex.id))
   r('listAssets', await listAssets(admin, { includeArchived: true }))
   // Accounting expenses OR-8: the ledger and withholdings as JSON (the CSV is a file) and the summary.
   r('exportExpenseRegister', await expenseRegister(admin, { legalEntityId: ent.id, includeArchived: true }))

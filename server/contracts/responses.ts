@@ -257,6 +257,9 @@ export const Expense = z.object({
   needsReview: z.boolean().meta({ description: 'Registered by an agent and not reviewed yet' }), reviewedBy: n(uid), reviewedAt: n(dt),
   archivedAt: n(dt), archivedBy: n(uid), archiveReason: n(z.string()),
   periodClosedUntil: n(date).meta({ description: 'Set when the expense is dated in its company\'s closed period (the last closed day): its fiscal fields, archiving and restoring answer 409 period_closed; payment, notes, review and receipts still change. null otherwise' }),
+  assets: z.array(z.object({ id, inventoryNumber: z.string(), name: z.string() })).meta({ description: 'The assets made from it that are not archived (GET /assets/{id})' }),
+  capitalizedCost: money.meta({ description: 'Part of its cost turned into assets (their costs, archived ones left out); company currency. It is an investment, not a cost, in the expense summary' }),
+  assetSuggested: z.boolean().meta({ description: 'Its cost reaches the company\'s asset threshold and it is recorded, complete and active, without a project nor assets: probably an investment (POST /expenses/{id}/assets)' }),
   createdBy: uid, version: z.number().int(), ...stamps,
 }).meta({ id: 'Expense' })
 export const ExpenseSaved = Expense.extend({
@@ -420,7 +423,19 @@ export const ExpenseSummary = z.object({
     .meta({ description: 'The whole year (of `to`, default this year) of the entertainment categories: the base of the 1 % limit, which the tax adviser applies' }),
   incompleteCount: z.number().int().meta({ description: 'Recorded expenses of the period left out for lack of an exchange rate' }),
   toConfirmCount: z.number().int().meta({ description: 'Expenses of the period still to confirm (not counted)' }),
+  investments: z.object({ count: z.number().int().meta({ description: 'Assets' }), cost: money })
+    .meta({ description: 'The part of the period\'s expenses turned into assets (not archived): an investment, left out of every `cost` above' }),
+  depreciation: z.object({
+    total: money,
+    byCategory: z.array(z.object({ category: z.object({ id, name: z.string(), kind: z.enum(['tangible', 'intangible']) }), count: z.number().int().meta({ description: 'Assets that depreciate in the period' }), amount: money }))
+      .meta({ description: 'Per asset category, in their order; only those with depreciation in the period' }),
+    unknownCount: z.number().int().meta({ description: 'Assets already in use before Whitespring whose depreciation in part of the period is unknown (before their opening date): not counted, never as 0' }),
+  }).meta({ description: 'What the company\'s assets (not archived) depreciate in the months the period touches (whole months; without `to`, up to the current month)' }),
 }).meta({ id: 'ExpenseSummary' })
+/** Accounting assets OR-4: an expense turned into assets. */
+export const ExpenseAssets = z.object({
+  expense: Expense, assets: z.array(AssetSaved).meta({ description: 'The assets made, in the order sent (consecutive inventory numbers)' }),
+}).meta({ id: 'ExpenseAssets' })
 /** Accounting OR-8: quotes, their revisions and billing plan. */
 const QuoteStatus = z.enum(['draft', 'sent', 'accepted', 'rejected'])
 const quoteExpired = z.boolean().meta({ description: 'Sent and past `validUntil` (installation time zone)' })

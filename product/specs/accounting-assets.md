@@ -354,6 +354,38 @@ Per ordre de risc:
 - **Done means:** converteixo una despesa en tres actius, no puc passar del cost ni posar-li projecte, i el resum treu
   el cost convertit i hi suma l'amortització.
 - **Checklist:** `tests/asset-from-expense.test.ts` (límit concurrent, guardes, idempotència, resum, suggeriment).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Servei `expense-assets.ts` (`convertExpenseToAssets`, ruta `convertExpenseToAssets`, sense `approval` ni `confirm`:
+    surt com a eina MCP). Agafa la despesa `FOR UPDATE` abans de llegir el que ja és actiu i d'inserir; guardes en aquest
+    ordre: `404`, `expense_archived`, `expense_not_recorded`, `expense_incomplete` (cost desconegut), `expense_has_project`.
+    Diverses files sense cost → `400 asset_cost_required` (codi nou). Res disponible o la suma de les files per sobre →
+    `409 asset_cost_exceeds_expense` amb `available` (mai negatiu). Cada fila passa per `insertAsset` (números consecutius
+    en l'ordre enviat; auditoria `asset.create` amb `origin: expense`). Resposta `{ expense, assets }` (`ExpenseAssets`).
+    Convertir no canvia la `version` de la despesa ni s'audita a part.
+  - La regla dels dos costats viu a `asset-links.ts` (sense dependències d'`expenses.ts` ni d'`assets.ts`): «convertit» =
+    suma dels actius no arxivats de la despesa. Editar la despesa (amb la fila ja `FOR UPDATE`): posar-li projecte amb
+    actius → `409 expense_has_assets`; un cost per sota del convertit, o desconegut (una moneda sense canvi) →
+    `409 asset_cost_exceeds_expense` amb `capitalizedCost`. Arxivar-la amb actius → `409 expense_has_assets`.
+  - Fora de l'abast escrit però de la mateixa regla: **pujar el cost d'un actiu** d'una despesa i **restaurar-ne un
+    d'arxivat** agafen la despesa `FOR UPDATE` i han de cabre-hi (`409 asset_cost_exceeds_expense` amb `available`); i
+    restaurar-lo amb la despesa arxivada o amb projecte → `409 expense_archived` / `expense_has_project`. Ordre de
+    bloquejos: actiu → despesa; cap escriptura agafa la despesa i després un actiu.
+  - `Expense`: `assets` (només els no arxivats, per número), `capitalizedCost` (`"0.00"` sense) i `assetSuggested`
+    (llindar posat, registrada, activa, completa, sense projecte ni actius, cost ≥ llindar). La llista no porta aquests
+    camps (només el filtre `capitalized`, una subconsulta).
+  - Resum: `cost` = suma de (cost − convertit) per despesa, també a `totals` i `entertainment`; `investments`
+    `{ count (actius), cost }` dels actius no arxivats de les despeses comptades del període. `depreciation` = `total`,
+    `byCategory` (`category`, `count` d'actius amb quota, `amount`; només les que en tenen, per `position`) i
+    `unknownCount` (actius anteriors amb part del període entre l'inici d'ús i `opening_as_of`: desconegut ≠ 0). Mesos
+    sencers del mes de `from` (o des del principi) al de `to`; **sense `to`, fins al mes en curs** (no amortització
+    futura). Actius donats de baixa hi compten fins a la baixa. Tot dins la mateixa lectura REPEATABLE READ.
+  - UI: secció «Actius» a la fitxa de despesa només quan en té o es pot convertir (registrada, activa, completa, sense
+    projecte i amb disponible); si no, res (cap botó mort). El botó és primari quan `assetSuggested`, amb l'avís. Diàleg
+    `ConvertToAssetsDialog`: files en `fieldset` (nom, categoria activa, cost, inici d'ús —per defecte la data del
+    document—, persona), afegir i treure (el focus va a la fila que en pren el lloc), el disponible repartit a parts
+    iguals amb els cèntims a la primera fins que s'escriu un cost, i el que queda o sobra en text (`aria-live`). La fitxa
+    d'actiu ja enllaçava la despesa. «Per categoria» afegeix la nota del cost, «Inversions» i la taula «Amortització del
+    període».
 
 ### OR-5 — Revisions i baixa
 

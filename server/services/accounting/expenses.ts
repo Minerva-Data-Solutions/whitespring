@@ -30,6 +30,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { csvList, dateOnly, flag, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { afterCursor, Currency, dec2, dec3, inForce, pageOf, Percent, pickEntity, today } from './documents'
+import { assetsOfExpense, capitalizedCents, capitalizedSql } from './asset-links'
 import { checkExpenseProject, expenseProjectView, projectInCompany, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
@@ -120,6 +121,7 @@ export const ExpenseListQuery = z.object({
   needsReview: flag.meta({ description: 'true: only those to review (registered by an agent); false: only reviewed or by a person' }),
   incomplete: flag.meta({ description: 'true: only those in another currency without a rate; false: only complete ones' }),
   noReceipt: flag.meta({ description: 'true: only those without a receipt (none uploaded, or all withdrawn); false: only those with one' }),
+  capitalized: flag.meta({ description: 'true: only those turned (in part) into assets; false: only those without assets' }),
   includeArchived: flag.meta({ description: 'true: archived ones too (marked `archivedAt`)' }),
   from: dateOnly.optional().meta({ description: 'Document date on or after' }), to: dateOnly.optional().meta({ description: 'Document date on or before' }),
   q: z.string().max(100).optional().meta({ description: 'Searches the register and document numbers, description, notes and the supplier\'s name and tax id' }),
@@ -350,7 +352,7 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
   const [p] = await db.select({
     entityName: legalEntities.name, entityCurrency: legalEntities.currency, supplierName: suppliers.name, supplierTaxId: suppliers.taxId,
     categoryName: expenseCategories.name, categoryKind: expenseCategories.kind, bankAccountName: bankAccounts.name, hasReceipt: hasReceiptSql, projectName: projectNameFor(actor), projectInCompany,
-    closedUntil: legalEntities.expensesClosedUntil,
+    closedUntil: legalEntities.expensesClosedUntil, suggestThreshold: legalEntities.assetSuggestThreshold,
   }).from(expenses).innerJoin(legalEntities, eq(legalEntities.id, expenses.legalEntityId)).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(suppliers, eq(suppliers.id, expenses.supplierId)).leftJoin(bankAccounts, eq(bankAccounts.id, expenses.bankAccountId))
     .leftJoin(projects, eq(projects.id, expenses.projectId)).where(eq(expenses.id, e.id))
@@ -361,6 +363,13 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
     documentKind: e.documentKind, lines, exchangeRate: e.exchangeRate, foreign: e.currency !== p!.entityCurrency,
     withholding: withholding ? { percent: withholding.percent, base: toCents(withholding.base) } : null,
   })
+  // The assets made from it (OR-4) and what it suggests: a recorded, complete, active expense without a project nor
+  // assets whose cost reaches the company's threshold is probably an investment.
+  const linked = await assetsOfExpense(db, e.id)
+  const capitalized = await capitalizedCents(db, e.id)
+  const threshold = p!.suggestThreshold
+  const assetSuggested = threshold !== null && e.status === 'recorded' && !e.archivedAt && e.cost !== null && !e.projectId && !linked.length
+    && toCents(e.cost) >= toCents(threshold)
   return {
     id: e.id, registerNumber: e.registerNumber, status: e.status,
     legalEntity: { id: e.legalEntityId, name: p!.entityName }, companyCurrency: p!.entityCurrency,
@@ -377,9 +386,12 @@ async function view(db: DbOrTx, actor: Actor, e: Expense) {
     needsReview: e.needsReview, reviewedBy: e.reviewedBy, reviewedAt: e.reviewedAt,
     archivedAt: e.archivedAt, archivedBy: e.archivedBy, archiveReason: e.archiveReason,
     periodClosedUntil: p!.closedUntil && e.issueDate <= p!.closedUntil ? p!.closedUntil : null,
+    assets: linked, capitalizedCost: fromCents(capitalized), assetSuggested,
     createdBy: e.createdBy, version: e.version, createdAt: e.createdAt, updatedAt: e.updatedAt,
   }
 }
+
+export { view as expenseView }
 
 export async function getExpense(actor: Actor, expenseId: string) {
   requireAccounting(actor)
@@ -555,6 +567,13 @@ async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeo
   // A closed period (OR-7): confirming, or changing a fiscal field, of an expense dated in it (before or after) is
   // refused before the number is taken and before its direct cost moves (so it is never period_locked instead).
   if (confirm || fiscalChange(cur, fields, stored, r)) assertPeriodOpen(entity!.expensesClosedUntil, cur.issueDate, fields.issueDate)
+  // Assets made from it (OR-4): it takes no project and its cost never drops below what became assets (nor becomes
+  // unknown). The row is held `FOR UPDATE`, as by a conversion.
+  if (projectId !== cur.projectId || fields.cost !== cur.cost) {
+    const capitalized = await capitalizedCents(tx, expenseId)
+    if (capitalized > 0n && projectId) fail(409, 'expense_has_assets')
+    if (capitalized > 0n && (fields.cost === null || toCents(fields.cost) < capitalized)) fail(409, 'asset_cost_exceeds_expense', { capitalizedCost: fromCents(capitalized) })
+  }
   // Confirming records it: the next number of the company's series, as when registering one. What an agent confirms
   // (it read the real amounts) waits for a person's review, as what it registers.
   const recorded = confirm
@@ -605,6 +624,8 @@ export async function archiveExpense(actor: Actor, expenseId: string, input: z.o
     if (cur.archivedAt) fail(409, 'expense_archived')
     if (cur.version !== input.version) fail(409, 'stale')
     await assertLedgerOpen(tx, cur)
+    // Its assets (OR-4) would be left without the expense they come from: archive them first.
+    if (await capitalizedCents(tx, expenseId) > 0n) fail(409, 'expense_has_assets')
     const [archived] = await tx.update(expenses).set({ archivedAt: new Date(), archivedBy: actor.userId, archiveReason: input.reason, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(expenses.id, expenseId)).returning()
     // Its direct cost leaves the project with it (409 period_locked if that month is closed).
@@ -747,6 +768,7 @@ export async function listExpenses(actor: Actor, f: Partial<z.output<typeof Expe
     f.needsReview === undefined ? undefined : eq(expenses.needsReview, f.needsReview),
     f.incomplete === undefined ? undefined : f.incomplete ? isNull(expenses.total) : isNotNull(expenses.total),
     f.noReceipt === undefined ? undefined : f.noReceipt ? sql`not ${hasReceiptSql}` : hasReceiptSql,
+    f.capitalized === undefined ? undefined : f.capitalized ? sql`${capitalizedSql} > 0` : sql`${capitalizedSql} = 0`,
     f.includeArchived ? undefined : isNull(expenses.archivedAt),
     f.from ? sql`${expenses.issueDate} >= ${f.from}::date` : undefined,
     f.to ? sql`${expenses.issueDate} <= ${f.to}::date` : undefined,

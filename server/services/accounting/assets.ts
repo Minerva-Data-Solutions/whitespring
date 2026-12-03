@@ -8,6 +8,8 @@
 // Anyone with the accounting flag, agents included, registers and edits directly (it moves no money). Archived, never
 // deleted. Fiscal fields (cost, residual, life, dates, opening) vs the rest: `FISCAL_FIELDS`; the closed period (OR-6)
 // guards them in `assertScheduleWritable`, the one place every write that moves a quota goes through.
+// An asset made from an expense (OR-4, `expense-assets.ts`) keeps the assets of that expense within its cost: raising
+// its cost or restoring it holds the expense row first (`asset-links.ts`). `depreciationOf` is the expense summary's.
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
@@ -22,6 +24,7 @@ import { csvList, dateOnly, flag, id, money, optText, text } from '../../utils/s
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { requireAccounting } from './access'
 import { lifeWarnings } from './asset-categories'
+import { assertAssetFitsExpense } from './asset-links'
 import { AssetOpening, assertOpening, scheduleRows } from './asset-preview'
 import { assetSchedule, monthOf, type AssetProration, type AssetSchedule } from './asset-schedule'
 import { afterCursor, pageOf, pickEntity, today } from './documents'
@@ -274,6 +277,8 @@ export async function updateAsset(actor: Actor, assetId: string, patch: z.output
         if (err instanceof RangeError) fail(400, 'invalid_revision')
         throw err
       }
+      // Made from an expense (OR-4): a higher cost must still fit in the expense's cost.
+      if (cur.expenseId && toCents(fiscal.cost) > toCents(cur.cost)) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, fiscal.cost)
     }
     const investmentGood = set.investmentGood ?? cur.investmentGood
     const regularizationUntil = !investmentGood ? null : set.regularizationUntil !== undefined ? set.regularizationUntil : cur.regularizationUntil
@@ -313,6 +318,8 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
     const cur = await load(tx, assetId, true)
     if (!cur.archivedAt) fail(409, 'not_archived')
     if (cur.version !== input.version) fail(409, 'stale')
+    // Made from an expense (OR-4): it counts again within the expense's cost, which must still allow it.
+    if (cur.expenseId) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, cur.cost)
     assertScheduleWritable(await entityFor(tx, cur.legalEntityId), null, cur)
     const [row] = await tx.update(assets).set({ archivedAt: null, archivedBy: null, archiveReason: null, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
@@ -399,5 +406,40 @@ export async function listAssets(actor: Actor, f: Partial<z.output<typeof AssetL
       })),
       unknownCount,
     },
+  }
+}
+
+// ---- the expense summary (OR-4)
+
+/**
+ * The depreciation of a company's assets (not archived) in the months from `fromMonth` (null = from the start) to
+ * `toMonth` (`YYYY-MM`, both included), in total and per asset category. A month counts whole when the period touches
+ * it. An asset already in use whose history before Whitespring falls in the period (between its start of use and its
+ * opening date) has an unknown share: it is counted in `unknownCount`, never as 0. `db` may be the caller's snapshot.
+ */
+export async function depreciationOf(db: DbOrTx, legalEntityId: string, fromMonth: string | null, toMonth: string) {
+  const from = fromMonth ?? '0001-01'
+  const rows = await db.select({ asset: assets, proration: legalEntities.assetProration, categoryName: assetCategories.name, categoryKind: assetCategories.kind, position: assetCategories.position })
+    .from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).innerJoin(assetCategories, eq(assetCategories.id, assets.categoryId))
+    .where(and(eq(assets.legalEntityId, legalEntityId), isNull(assets.archivedAt)))
+  const revisions = await revisionsOf(db, rows.map(r => r.asset.id))
+  const byCategory = new Map<string, { category: { id: string, name: string, kind: 'tangible' | 'intangible' }, position: number, count: number, amount: bigint }>()
+  let total = 0n
+  let unknownCount = 0
+  for (const r of rows) {
+    const a = r.asset
+    if (a.openingAsOf && monthOf(a.inServiceOn) <= toMonth && monthOf(a.openingAsOf) >= from) unknownCount++
+    const amount = assetScheduleOf(a, revisions.get(a.id) ?? [], r.proration).depreciationBetween(from, toMonth)
+    if (amount === 0n) continue
+    const c = byCategory.get(a.categoryId) ?? { category: { id: a.categoryId, name: r.categoryName, kind: r.categoryKind }, position: r.position, count: 0, amount: 0n }
+    c.count++
+    c.amount += amount
+    byCategory.set(a.categoryId, c)
+    total += amount
+  }
+  return {
+    total: fromCents(total), unknownCount,
+    byCategory: [...byCategory.values()].sort((x, y) => x.position - y.position || x.category.name.localeCompare(y.category.name))
+      .map(c => ({ category: c.category, count: c.count, amount: fromCents(c.amount) })),
   }
 }
