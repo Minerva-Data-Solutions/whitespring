@@ -80,7 +80,7 @@ test('keyboard only: an expense becomes three assets in the dialog, then the ass
   for (const n of [1, 2, 3]) await expect(row(n).getByRole('textbox', { name: 'Cost (EUR)' })).toHaveValue('1200.00')
   await expect(dialog).toContainText('Es converteix tot el disponible.')
 
-  await tabTo(page, async () => (await inside(dialog)) && (await focusText(page)) === 'Converteix', { max: 30 })
+  await tabTo(page, async () => (await inside(dialog)) && (await focusText(page)) === 'Crea 3 actius', { max: 30 })
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(dialog).toBeHidden()
@@ -122,6 +122,10 @@ test('keyboard only: revise the useful life from this month on; Esc gives the fo
   await expect(page.locator(':focus')).toHaveValue('48')
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('36')
+  // Before saving, the server's preview says what changes: the quota of that month and the last month, now and after.
+  const changes = dialog.getByRole('region', { name: 'Què canvia' })
+  await expect(changes).toContainText(/Quota de .+\(ara 25,00\s€\)/)
+  await expect(changes).toContainText('Últim mes')
   await tabTo(page, async () => (await inside(dialog)) && (await focusLabel(page)) === 'Motiu', { max: 6 })
   await focusShown(page)
   await page.keyboard.type(`Es renovarà abans (${run})`)
@@ -163,6 +167,8 @@ test('keyboard only: dispose of an asset with its sale invoice, then undo it', a
   await tabTo(page, async () => (await inside(dialog)) && (await focusLabel(page)).startsWith('Import obtingut (EUR)'), { max: 10 })
   await focusShown(page)
   await page.keyboard.type('500')
+  // Before confirming, the server's preview says the result in words.
+  await expect(dialog.getByRole('region', { name: 'Resultat de la baixa' })).toContainText(/Pèrdua de [\d.,]+\s€/)
   // The sale invoice: typing its number highlights it and Enter picks it.
   await page.keyboard.press('Tab')
   const picker = dialog.getByRole('combobox', { name: 'Factura de venda' })
@@ -279,7 +285,7 @@ test('keyboard only: «Nou actiu» from the command palette, registered from the
   await expect(quota).toContainText(/Quota d'un mes sencer\s*20,00\s€/)
   await expect(page.getByRole('region', { name: 'Quadre d\'amortització' }).locator('details[open] table')).toBeVisible()
 
-  await tabTo(page, async () => (await focusText(page)) === 'Registra')
+  await tabTo(page, async () => (await focusText(page)) === 'Registra l\'actiu')
   await focusShown(page)
   await page.keyboard.press('Enter')
   await page.waitForURL(/\/accounting\/assets\/[0-9a-f-]{36}$/)

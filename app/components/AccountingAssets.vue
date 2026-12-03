@@ -47,7 +47,8 @@ const { data: page, error, status, refresh } = pageReq
 const more = ref<Item[]>([])
 const cursor = ref<string | null>(null)
 let generation = 0
-watch(query, () => { generation++ })
+// A new query drops the pending page and its busy state (its `finally` no longer touches it).
+watch(query, () => { generation++; loadingMore.value = false })
 watch(page, (p) => { more.value = []; cursor.value = p.nextCursor }, { immediate: true })
 const items = computed(() => [...page.value.items, ...more.value])
 const loadingMore = ref(false)
@@ -100,8 +101,9 @@ function closeExports(e: KeyboardEvent) {
         <div class="flex flex-wrap items-center justify-end gap-2">
           <details class="sm:relative group" @keydown.esc="closeExports">
             <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.title') }}</summary>
-            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-80 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
+            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-80 max-w-[calc(100vw-2rem)] max-sm:max-h-[calc(100dvh-14rem)] max-sm:overflow-y-auto rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
               <template v-if="exportEntity">
+                <p class="text-meta muted">{{ t('accounting.assets.exports.scope') }}</p>
                 <fieldset class="flex flex-col gap-2">
                   <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.register') }}</legend>
                   <label class="form-control w-32"><span class="label">{{ t('accounting.assets.exports.year') }}</span>
@@ -175,7 +177,7 @@ function closeExports(e: KeyboardEvent) {
               <div class="doc-row-state"><AssetStatusBadge :status="i.status" small /></div>
               <div class="doc-row-dates text-meta muted"><span>{{ t('accounting.assets.list.since', { date: day(i.inServiceOn) }) }}</span><span v-if="i.disposedOn">{{ t('accounting.assets.list.disposedOn', { date: day(i.disposedOn) }) }}</span></div>
               <div class="doc-row-amount">
-                <div class="num font-semibold"><span class="sr-only">{{ t('accounting.assets.netBookValue') }}: </span>{{ value(i.netBookValue, i.currency) }}</div>
+                <div class="num font-semibold"><span class="block text-meta muted font-normal @min-[52rem]:sr-only">{{ t('accounting.assets.netBookValue') }}<span class="sr-only">:</span></span>{{ value(i.netBookValue, i.currency) }}</div>
                 <div v-if="i.currentMonthDepreciation !== '0.00'" class="text-meta muted num">{{ t('accounting.assets.list.quota', { amount: money(i.currentMonthDepreciation, i.currency) }) }}</div>
                 <div v-else class="text-meta muted num">{{ t('accounting.assets.list.cost', { amount: money(i.cost, i.currency) }) }}</div>
               </div>

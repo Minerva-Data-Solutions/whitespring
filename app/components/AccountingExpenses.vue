@@ -53,7 +53,8 @@ const { data: page, error, status, refresh } = pageReq
 const more = ref<Item[]>([])
 const cursor = ref<string | null>(null)
 let generation = 0
-watch(query, () => { generation++ })
+// A new query drops the pending page and its busy state (its `finally` no longer touches it).
+watch(query, () => { generation++; loadingMore.value = false })
 watch(page, (p) => { more.value = []; cursor.value = p.nextCursor }, { immediate: true })
 const items = computed(() => [...page.value.items, ...more.value])
 const loadingMore = ref(false)

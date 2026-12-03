@@ -444,6 +444,8 @@ const VIEWS: View[] = [
   } },
   { name: 'expenses-by-category-assets', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => {
     await page.getByText('Inversions', { exact: true }).waitFor()
+    // The category table stays with the note about what became assets (code judge round 2).
+    await page.getByRole('region', { name: 'Per categoria', exact: true }).getByRole('table').waitFor()
     await page.getByRole('region', { name: 'Amortització del període' }).waitFor()
   } },
   // v0.25.0 installable app (OR-8): «Instal·la l'app» as this browser offers it, as an iPhone needs it and from the

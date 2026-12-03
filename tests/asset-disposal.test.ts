@@ -200,6 +200,49 @@ describe('disposal', () => {
   })
 })
 
+/** The asset as reading it answers (saving also answers `warnings`). */
+const stored = ({ warnings: _, ...a }: { warnings: unknown } & Record<string, unknown>) => a
+
+describe('preview', () => {
+  it('a disposal preview answers the result that day and writes nothing (no change, no audit, the key unused); the assistant does not hold it', async () => {
+    const w = await world()
+    const a = await laptop(w)
+    const p = await disposeAsset(w.accountant, a.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-15', kind: 'sale', proceeds: '1000', preview: true, version: a.version }), 'k-preview')
+    expect(p).toMatchObject({ status: 'disposed', version: 2, disposal: { disposedOn: '2026-06-15', netBookValue: '1062.50', result: '-62.50' } })
+    expect(await getAsset(w.accountant, a.id)).toEqual(stored(a))
+    expect(await trail('asset.dispose')).toEqual([])
+    // The same key then does the real disposal (the preview did not take it), with the same answer.
+    const d = await disposeAsset(w.accountant, a.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-15', kind: 'sale', proceeds: '1000', version: a.version }), 'k-preview')
+    expect(d.disposal).toEqual(p.disposal)
+    // The same refusals as the disposal itself.
+    await expectFail(disposeAsset(w.accountant, a.id, routes.disposeAsset.body.parse({ disposedOn: '2026-07-01', kind: 'scrap', preview: true, version: d.version })), 409, 'already_disposed')
+    await expectFail(disposeAsset(w.accountant, a.id, routes.disposeAsset.body.parse({ disposedOn: '2025-12-31', kind: 'scrap', preview: true, version: a.version })), 409, 'already_disposed')
+    const b = await laptop(w)
+    await expectFail(disposeAsset(w.accountant, b.id, routes.disposeAsset.body.parse({ disposedOn: '2025-12-31', kind: 'scrap', preview: true, version: b.version })), 400, 'invalid_disposal_date')
+    await expectFail(disposeAsset(w.accountant, b.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-15', kind: 'scrap', preview: true, version: 9 })), 409, 'stale')
+    await expectFail(disposeAsset(w.finance, b.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-15', kind: 'scrap', preview: true, version: b.version })), 403, 'accounting_forbidden')
+    // The assistant holds the disposal for the person, never its preview.
+    expect(routes.disposeAsset.confirmIf!({ disposedOn: '2026-06-15', kind: 'sale', version: 1 })).toBe(true)
+    expect(routes.disposeAsset.confirmIf!({ disposedOn: '2026-06-15', kind: 'sale', version: 1, preview: true })).toBe(false)
+  })
+
+  it('a revision preview answers the new schedule without the reason and writes nothing; the revision itself still needs one', async () => {
+    const w = await world()
+    const a = await laptop(w)
+    const p = await reviseAsset(w.accountant, a.id, routes.reviseAsset.body.parse({ effectiveMonth: '2027-01', lifeMonths: 36, preview: true, version: a.version }))
+    // 300 depreciated in 2026; the 900 left over the 24 months to December 2028.
+    expect(p).toMatchObject({ endMonth: '2028-12', currentLifeMonths: 48, warnings: [] })
+    expect(p.schedule.find(r => r.month === '2027-01')?.quota).toBe('37.50')
+    expect(p.revisions).toHaveLength(1)
+    expect(await getAsset(w.accountant, a.id)).toEqual(stored(a))
+    expect(await trail('asset.revise')).toEqual([])
+    expect(routes.reviseAsset.body.safeParse({ effectiveMonth: '2027-01', lifeMonths: 36, version: 1 }).success).toBe(false)
+    // Out of the category's range (3–5 years) it warns, as the revision would.
+    expect((await reviseAsset(w.accountant, a.id, routes.reviseAsset.body.parse({ effectiveMonth: '2027-01', lifeMonths: 24, preview: true, version: a.version }))).warnings).toEqual([{ code: 'life_out_of_range', minYears: 3, maxYears: 5 }])
+    await expectFail(reviseAsset(w.accountant, a.id, routes.reviseAsset.body.parse({ effectiveMonth: '2026-01', lifeMonths: 36, preview: true, version: a.version })), 400, 'invalid_revision')
+  })
+})
+
 describe('who', () => {
   it('only with the accounting flag; an agent with it revises and disposes directly; the assistant confirms the disposal and its undoing', async () => {
     const w = await world()

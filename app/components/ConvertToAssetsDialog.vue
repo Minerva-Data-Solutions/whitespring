@@ -148,7 +148,7 @@ async function save() {
           <p v-if="error" role="alert" class="text-sm text-error font-semibold">{{ error }}</p>
           <div class="modal-action mt-0">
             <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
-            <button class="btn btn-primary btn-sm" :disabled="form.busy" :aria-busy="form.busy || undefined">{{ t('accounting.assets.convert.submit') }}</button>
+            <button class="btn btn-primary btn-sm" :disabled="form.busy" :aria-busy="form.busy || undefined">{{ t('accounting.assets.convert.submit', form.rows.length) }}</button>
           </div>
         </div>
       </form>

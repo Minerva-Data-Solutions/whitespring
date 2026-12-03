@@ -16,7 +16,7 @@ interface Summary {
 }
 
 const props = defineProps<{ legalEntityId: string, from: string, to: string }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { money } = useFormat()
 
 const open = ref(false)
@@ -35,8 +35,8 @@ watch([open, query], ([o]) => { if (o) void refresh() })
       <LoadError v-if="error" compact @retry="refresh()" />
       <p v-else-if="!summary && status === 'pending'" class="text-sm muted" role="status">{{ t('accounting.filters.loading') }}</p>
       <template v-else-if="summary">
-        <p v-if="!summary.categories.length" class="text-sm muted">{{ t('accounting.expenses.byCategory.none') }}</p>
         <p v-if="summary.investments.count" class="text-meta muted">{{ t('accounting.expenses.byCategory.costHelp', { amount: money(summary.investments.cost, summary.currency) }) }}</p>
+        <p v-if="!summary.categories.length" class="text-sm muted">{{ t('accounting.expenses.byCategory.none') }}</p>
         <div v-else class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.expenses.byCategory.title')">
           <table class="table table-sm">
             <caption class="sr-only">{{ t('accounting.expenses.byCategory.title') }}</caption>
@@ -47,7 +47,7 @@ watch([open, query], ([o]) => { if (o) void refresh() })
                 <th scope="col" class="text-right">{{ t('accounting.expenses.totals.base') }}</th>
                 <th scope="col" class="text-right">{{ t('accounting.expenses.totals.deductible') }}</th>
                 <th scope="col" class="text-right">{{ t('accounting.expenses.totals.nonDeductible') }}</th>
-                <th scope="col" class="text-right">{{ t('accounting.expenses.totals.cost') }}</th>
+                <th scope="col" class="text-right">{{ t(summary.investments.count ? 'accounting.expenses.byCategory.costNoInvestments' : 'accounting.expenses.totals.cost') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -82,6 +82,7 @@ watch([open, query], ([o]) => { if (o) void refresh() })
         </div>
         <div class="flex flex-col gap-1 text-sm">
           <p class="font-semibold">{{ t('accounting.expenses.byCategory.depreciation') }}</p>
+          <p v-if="from && to" class="text-sm num">{{ t('accounting.expenses.byCategory.depreciationPeriod', { from: formatMonth(from.slice(0, 7), locale), to: formatMonth(to.slice(0, 7), locale) }) }}</p>
           <p class="text-meta muted">{{ t('accounting.expenses.byCategory.depreciationHelp') }}</p>
           <p v-if="summary.depreciation.unknownCount">
             <AppIcon name="warn" :size="16" class="inline align-text-bottom" />

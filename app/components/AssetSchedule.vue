@@ -50,7 +50,7 @@ const m = (v: string) => money(v, props.currency)
         <AppIcon name="right" :size="14" class="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         <span class="font-semibold num">{{ g.year }}</span>
         <span class="col-start-2 sm:col-start-auto text-sm sm:text-right">
-          <span class="num font-semibold">{{ m(g.total) }}</span>
+          <span class="text-meta muted">{{ t('accounting.assets.schedule.yearLabel') }} </span><span class="num font-semibold">{{ m(g.total) }}</span>
           <span class="text-meta muted"> · {{ disposedOn?.startsWith(g.year) ? t('accounting.assets.schedule.disposalEnd', { net: m(g.last.netBookValue), date: day(disposedOn) }) : t('accounting.assets.schedule.yearEnd', { net: m(g.last.netBookValue) }) }}</span>
         </span>
       </summary>

@@ -379,13 +379,27 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
 
 // ---- revisions and disposal (OR-5)
 
+/** Thrown to roll a preview's transaction back with what it would have answered. */
+class PreviewDone<T> extends Error { constructor(readonly result: T) { super('preview') } }
+/**
+ * `preview: true`: the same checks and writes in a transaction that is always rolled back, so what comes back is exactly
+ * what doing it would answer, and nothing stays (no row, no audit event, no idempotency key).
+ */
+async function rolledBack<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  try { await getDb().transaction(async (tx) => { throw new PreviewDone(await fn(tx)) }) }
+  catch (err) { if (err instanceof PreviewDone) return err.result as T; throw err }
+  throw new Error('unreachable')
+}
+
 export const AssetRevisionInput = z.object({
   effectiveMonth: yearMonth.meta({ description: 'First month it applies to, YYYY-MM: after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
   lifeMonths: LifeMonths.optional().meta({ description: 'New total useful life in months, counted from the start of use (not what is left); default the one in force. Outside the category\'s range it is saved with a `life_out_of_range` warning' }),
   residualValue: money.optional().meta({ description: 'New residual value, less than the cost (400 invalid_residual); default the one in force' }),
-  reason: z.string().trim().min(1).max(500).meta({ description: 'Why the estimate changes, e.g. «Es renovarà abans»' }),
+  reason: z.string().trim().min(1).max(500).optional().meta({ description: 'Why the estimate changes, e.g. «Es renovarà abans»; required unless `preview`' }),
   version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
+  preview: z.boolean().optional().meta({ description: 'Answer the asset as the revision would leave it (schedule, quota, last month, warnings) and write nothing' }),
 }).refine(b => b.lifeMonths !== undefined || b.residualValue !== undefined, { message: 'lifeMonths or residualValue', path: ['lifeMonths'] })
+  .refine(b => b.preview || b.reason !== undefined, { message: 'reason', path: ['reason'] })
 
 export const AssetDisposalInput = z.object({
   disposedOn: dateOnly.meta({ description: 'Day it left the company: depreciation runs up to it (included). On or after the start of depreciation and not before the month of the last revision (400 invalid_disposal_date)' }),
@@ -394,6 +408,7 @@ export const AssetDisposalInput = z.object({
   invoiceId: id.nullish().meta({ description: 'The sale invoice: an issued invoice of the same company (400 invalid_invoice)' }),
   notes: optText(2000),
   version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
+  preview: z.boolean().optional().meta({ description: 'Answer the asset as the disposal would leave it (net book value that day and `disposal.result`) and write nothing' }),
 })
 export const UndisposeAssetQuery = z.object({ version: z.coerce.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }) })
 
@@ -402,11 +417,12 @@ export const UndisposeAssetQuery = z.object({ version: z.coerce.number().int().p
  * stays, and the rest is spread with the new values. Never edited nor deleted: a mistake is corrected with another one.
  * The missing value is the one in force that month. Not on an archived (409 asset_archived) or disposed asset (409
  * asset_disposed); the month after the start (or the opening month) and after the last revision (400 invalid_revision,
- * checked here: the schedule throws on it), not in the closed period (409 period_closed).
+ * checked here: the schedule throws on it), not in the closed period (409 period_closed). `preview` answers the same
+ * (the new revision included, its reason optional) and writes nothing.
  */
 export async function reviseAsset(actor: Actor, assetId: string, input: z.output<typeof AssetRevisionInput>, key?: string) {
   requireAccounting(actor)
-  return onceByKey(actor.userId, key, 'assets.revise', async (tx) => {
+  const run = async (tx: Tx) => {
     const cur = await loadForEdit(tx, assetId, input.version)
     if (cur.disposedOn) fail(409, 'asset_disposed')
     const entity = await companyForShare(tx, cur.legalEntityId)
@@ -420,13 +436,14 @@ export async function reviseAsset(actor: Actor, assetId: string, input: z.output
     // A month so far ahead that the schedule cannot reach it is not a revision either.
     scheduleOrInvalidRevision(cur, [...revisions, { effectiveMonth, lifeMonths, residualValue }], entity.assetProration)
     assertPeriodOpen(entity.expensesClosedUntil, effectiveMonth)
-    await tx.insert(assetRevisions).values({ assetId, effectiveMonth, lifeMonths, residualValue, reason: input.reason, createdBy: actor.userId })
+    await tx.insert(assetRevisions).values({ assetId, effectiveMonth, lifeMonths, residualValue, reason: input.reason ?? '', createdBy: actor.userId })
     const [row] = await tx.update(assets).set({ version: cur.version + 1, updatedAt: new Date() }).where(eq(assets.id, assetId)).returning()
     const fields = [...(input.lifeMonths !== undefined ? ['lifeMonths'] : []), ...(input.residualValue !== undefined ? ['residualValue'] : [])]
     await audit(tx, actor, 'asset.revise', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, effectiveMonth: input.effectiveMonth, fields })
     const warnings = input.lifeMonths !== undefined ? lifeWarnings(lifeMonths, await categoryFor(tx, cur.categoryId, cur.categoryId)) : []
     return { ...await view(tx, row!), warnings }
-  })
+  }
+  return input.preview ? rolledBack(run) : onceByKey(actor.userId, key, 'assets.revise', run)
 }
 
 /**
@@ -435,11 +452,11 @@ export async function reviseAsset(actor: Actor, assetId: string, input: z.output
  * revisions are locked from then on. Once only (409 already_disposed: undo it first); not archived; the date on or
  * after the start of depreciation in Whitespring and not before the month of the last revision (400
  * invalid_disposal_date), outside the closed period (409 period_closed). The sale invoice must be an issued invoice of
- * the same company (400 invalid_invoice).
+ * the same company (400 invalid_invoice). `preview` answers the same (the result that day) and writes nothing.
  */
 export async function disposeAsset(actor: Actor, assetId: string, input: z.output<typeof AssetDisposalInput>, key?: string) {
   requireAccounting(actor)
-  return onceByKey(actor.userId, key, 'assets.dispose', async (tx) => {
+  const run = async (tx: Tx) => {
     const cur = await load(tx, assetId, true)
     if (cur.archivedAt) fail(409, 'asset_archived')
     if (cur.disposedOn) fail(409, 'already_disposed')
@@ -459,7 +476,8 @@ export async function disposeAsset(actor: Actor, assetId: string, input: z.outpu
     // Never the amount: whether there is an invoice is enough to find it.
     await audit(tx, actor, 'asset.dispose', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, disposedOn: input.disposedOn, kind: input.kind, invoice: !!input.invoiceId })
     return view(tx, row!)
-  })
+  }
+  return input.preview ? rolledBack(run) : onceByKey(actor.userId, key, 'assets.dispose', run)
 }
 
 /** Undo a disposal (entered by mistake): the asset depreciates again as before; not in the closed period (409 period_closed). */

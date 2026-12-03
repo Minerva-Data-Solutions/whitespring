@@ -209,6 +209,8 @@ async function submit() {
 const saveState = computed(() => (props.saving ? t('common.saving') : !props.asset ? t('accounting.assets.notRecorded') : dirty.value ? t('accounting.document.unsaved') : t('accounting.document.allSaved')))
 const currentPerson = computed(() => props.asset?.assignedUser ?? null)
 const m = (v: string | null | undefined) => (v == null ? '—' : money(v, currency.value))
+/** The company's proration, said under the quota (from the asset, or from the preview of a new one). */
+const proration = computed(() => props.asset?.proration ?? preview.value?.proration ?? null)
 const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
 </script>
 
@@ -315,7 +317,7 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
 
     </fieldset>
 
-    <div class="max-xl:contents xl:row-span-2 xl:self-stretch">
+    <div class="max-xl:contents xl:self-stretch">
       <div class="max-xl:contents xl:flex xl:flex-col xl:gap-3 xl:sticky xl:top-20">
         <section class="card bg-base-100" aria-labelledby="h-asset-quota">
           <div class="card-body gap-3">
@@ -335,7 +337,8 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
             </template>
               <dt>{{ t('accounting.assets.endMonth') }}</dt><dd class="text-right">{{ shown.endMonth ? formatMonth(shown.endMonth, locale) : '—' }}</dd>
             </dl>
-            <p class="text-meta muted">{{ t('accounting.assets.quotaHelp') }}</p>
+            <p v-if="asset && fiscalPristine && (asset.status === 'fully_depreciated' || asset.status === 'disposed')" class="text-sm font-semibold">{{ t(asset.status === 'disposed' ? 'accounting.assets.noQuotaDisposed' : 'accounting.assets.noQuotaFull') }}</p>
+            <p class="text-meta muted">{{ t(proration === 'daily' ? 'accounting.assets.quotaHelpDaily' : proration === 'whole_month' ? 'accounting.assets.quotaHelpWhole' : 'accounting.assets.quotaHelp') }}</p>
             <p v-if="warning" class="text-sm flex gap-1.5"><AppIcon name="warn" :size="16" class="shrink-0 mt-0.5" /><span>{{ warning }}</span></p>
           </div>
         </section>
@@ -350,8 +353,8 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
         </div>
       </div>
     </div>
-    <!-- After the side card on a phone (the quota and the last month before the months), under the form on a wide screen. -->
-    <section class="card bg-base-100 min-w-0 xl:col-start-1" aria-labelledby="h-asset-schedule">
+    <!-- After the side card on a phone (the quota and the last month before the months), across the page under the form on a wide screen. -->
+    <section class="card bg-base-100 min-w-0 xl:col-span-2" aria-labelledby="h-asset-schedule">
       <div class="card-body gap-3">
         <h2 id="h-asset-schedule" class="section-title">{{ t('accounting.assets.schedule.title') }}</h2>
         <AssetSchedule
