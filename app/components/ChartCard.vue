@@ -28,7 +28,7 @@ const fill = (tone: ChartLegendItem['tone']) => (tone === 'ink' ? 'var(--color-b
 
 <template>
   <section class="card bg-base-100" :aria-labelledby="`${uid}-title`">
-    <div class="card-body gap-3">
+    <div class="card-body gap-3 [&_p]:grow-0">
       <component :is="heading" :id="`${uid}-title`" class="card-title">{{ title }}</component>
       <p :id="`${uid}-summary`" class="text-sm muted">{{ summary }}</p>
       <template v-if="!empty">

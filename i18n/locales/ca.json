@@ -3076,7 +3076,7 @@
     "currencyDefaultHelp": "La moneda per defecte és la de la instal·lació ({currency}).",
     "title": "Comptabilitat",
     "pages": {
-      "home": { "title": "Inici", "subtitle": "Com van els ingressos, les despeses, el que queda per cobrar i per pagar, i els comptes.", "soonTitle": "L'inici arriba aviat", "soonText": "Aquí hi haurà el resum de la comptabilitat. Mentrestant, les factures i els pressupostos són a Vendes, i les despeses i els actius, a Despeses." },
+      "home": { "title": "Inici", "subtitle": "Com van els ingressos, les despeses, el que queda per cobrar i per pagar, i els comptes." },
       "sales": { "title": "Vendes", "subtitle": "Factures, pressupostos i el catàleg de cada societat." },
       "expenses": { "title": "Despeses", "subtitle": "Despeses, proveïdors, despeses recurrents i actius de cada societat." },
       "settings": { "title": "Configuració", "subtitle": "Societats, impostos, sèries, comptes i categories de la comptabilitat." }
@@ -3138,6 +3138,163 @@
     "defaultOnlyBank": "Només un banc pot ser el compte per defecte: en desar, deixarà de ser-ho.",
     "balanceToday": "Saldo d'avui {amount}",
     "openAccountPage": "Moviments de {name}",
+    "dashboard": {
+      "controls": "Què es mostra",
+      "entity": "Societat",
+      "period": "Període",
+      "periods": {
+        "thisYear": "Aquest any",
+        "thisMonth": "Aquest mes",
+        "thisQuarter": "Aquest trimestre",
+        "lastQuarter": "Trimestre passat",
+        "last12": "Últims 12 mesos",
+        "lastYear": "Any passat",
+        "custom": "Interval"
+      },
+      "from": "Des de",
+      "to": "Fins a",
+      "rangeInvalid": "Tria un interval d'1 a 36 mesos, amb «Des de» abans de «Fins a» o el mateix mes.",
+      "currency": "Moneda",
+      "basis": "Criteri",
+      "bases": {
+        "accrual": "Meritació",
+        "cash": "Caixa"
+      },
+      "basisHelp": {
+        "accrual": "Meritació: factures i despeses per la data del document, s'hagin cobrat o pagat o no, amb l'amortització dels actius.",
+        "cash": "Caixa: els diners que han entrat i sortit, pel dia que es van moure (cobraments, pagaments i ajustos dels comptes; les transferències entre comptes no hi compten)."
+      },
+      "updating": "S'està actualitzant…",
+      "newInvoice": "Nova factura",
+      "newExpense": "Nova despesa",
+      "figures": {
+        "income": "Ingressos",
+        "expenses": "Despeses",
+        "result": "Resultat",
+        "incomeAccrual": "Base de les factures emeses, menys les rectificatives.",
+        "incomeCash": "Cobraments rebuts.",
+        "incomeCashAdjustments": "Cobraments rebuts i {amount} d'ajustos d'entrada als comptes.",
+        "expensesAccrual": "Cost de les despeses registrades, per la data del document.",
+        "depreciation": "Inclou {amount} d'amortització dels actius.",
+        "investments": "{amount} convertits en actius no hi són: entren a poc a poc com a amortització.",
+        "expensesCash": "Despeses pagades, pel dia del pagament.",
+        "expensesCashAdjustments": "Despeses pagades i {amount} de comissions i ajustos de sortida.",
+        "profit": "Benefici",
+        "loss": "Pèrdua",
+        "even": "Sense benefici ni pèrdua",
+        "resultHelp": "Ingressos menys despeses del període.",
+        "notApply": "No s'hi apliquen",
+        "notApplyText": "Les despeses es registren en {currency}: en {chosen} no n'hi ha cap.",
+        "notApplyCashText": "Només les comissions i els ajustos de sortida dels comptes en {chosen}: les despeses es registren en {currency}.",
+        "resultNoExpenses": "Sense les despeses, que es registren en {currency}.",
+        "seeInvoices": "Mostra les factures",
+        "seeExpenses": "Mostra les despeses",
+        "seeCashFlow": "Mostra el flux de caixa",
+        "incomplete": "{n} despesa sense import en {currency} (falta el canvi) no hi suma. | {n} despeses sense import en {currency} (falta el canvi) no hi sumen.",
+        "unknownDepreciation": "{n} actiu amb part de l'amortització desconeguda no hi suma. | {n} actius amb part de l'amortització desconeguda no hi sumen.",
+        "seeIncomplete": "Mostra-les",
+        "seeAssets": "Mostra els actius"
+      },
+      "outstanding": {
+        "today": "Avui, {date}",
+        "open": "No vençut",
+        "overdue": "Vençut",
+        "aging": "Vençut per antiguitat",
+        "agingDays": "Dies de retard",
+        "agingRange": "{from}–{to} dies",
+        "agingOver": "Més de {from} dies",
+        "amount": "Import",
+        "count": "Nombre"
+      },
+      "receivables": {
+        "title": "Per cobrar",
+        "help": "El que encara deuen les factures emeses.",
+        "none": "No hi ha res pendent de cobrar.",
+        "count": "{n} factura | {n} factures",
+        "seeAll": "Mostra les factures pendents",
+        "seeOverdue": "Mostra les vençudes"
+      },
+      "payables": {
+        "title": "Per pagar",
+        "help": "El que queda per pagar de les despeses registrades.",
+        "none": "No hi ha res pendent de pagar.",
+        "count": "{n} despesa | {n} despeses",
+        "seeAll": "Mostra les despeses pendents",
+        "seeOverdue": "Mostra les vençudes",
+        "incomplete": "{n} despesa sense pagar d'import desconegut no hi suma. | {n} despeses sense pagar d'import desconegut no hi sumen.",
+        "otherCurrency": "En {currency}, la moneda de la societat."
+      },
+      "cashFlow": {
+        "title": "Flux de caixa",
+        "in": "Entrades",
+        "out": "Sortides",
+        "net": "Net"
+      },
+      "incomeExpenses": {
+        "title": "Ingressos i despeses",
+        "income": "Ingressos",
+        "expenses": "Despeses",
+        "result": "Resultat"
+      },
+      "byCategory": {
+        "title": "Despeses per categoria",
+        "label": "Categoria",
+        "none": "No hi ha cap despesa en aquest període.",
+        "notApply": "Les despeses es registren en {currency}: en {chosen} no n'hi ha."
+      },
+      "byClient": {
+        "title": "Ingressos per client",
+        "label": "Client",
+        "others": "Altres clients",
+        "none": "No hi ha cap ingrés en aquest període."
+      },
+      "accounts": {
+        "title": "Comptes",
+        "help": "Saldo d'avui de cada compte, a la seva moneda.",
+        "none": "Encara no hi ha cap compte",
+        "noneText": "Afegeix el banc, la caixa o la targeta amb el saldo inicial i aquí en veuràs el saldo.",
+        "add": "Configura els comptes",
+        "manage": "Gestiona els comptes",
+        "unassigned": "Sense compte en aquest període: {list}. No mouen cap saldo.",
+        "unassignedPayments": "{n} cobrament | {n} cobraments",
+        "unassignedExpenses": "{n} despesa pagada | {n} despeses pagades",
+        "and": "{a} i {b}",
+        "negative": "En negatiu"
+      },
+      "latest": {
+        "title": "Últims moviments",
+        "tabs": {
+          "invoices": "Factures",
+          "expenses": "Despeses",
+          "payments": "Cobraments"
+        },
+        "noneInvoices": "Encara no s'ha emès cap factura en {currency}.",
+        "noneExpenses": "Encara no s'ha registrat cap despesa.",
+        "nonePayments": "Encara no s'ha registrat cap cobrament en {currency}.",
+        "expensesNotApply": "Les despeses es registren en {currency}.",
+        "allInvoices": "Totes les factures",
+        "allExpenses": "Totes les despeses",
+        "paymentOf": "Cobrament de {number}",
+        "states": {
+          "unpaid": "Pendent de cobrament",
+          "partial": "Cobrada en part",
+          "paid": "Cobrada",
+          "overdue": "Vençuda",
+          "cancelled": "Anul·lada",
+          "issued": "Rectificativa"
+        }
+      },
+      "firstSteps": {
+        "title": "Encara no hi ha moviments a {entity}",
+        "text": "Quan hi hagi factures, despeses i comptes, aquí veuràs com va tot: el que entra, el que surt, el que queda per cobrar i per pagar i el saldo de cada compte. Per començar:",
+        "accounts": "Configura els comptes",
+        "accountsText": "El banc, la caixa o la targeta, amb el saldo inicial.",
+        "invoice": "Emet la primera factura",
+        "invoiceText": "Els ingressos surten de les factures emeses.",
+        "expense": "Registra una despesa",
+        "expenseText": "Amb la categoria, per veure en què es gasta."
+      }
+    },
     "account": {
       "back": "Inici",
       "fallbackTitle": "Compte",
@@ -3278,6 +3435,7 @@
         "issued": "Emesa",
         "cancelled": "Anul·lada"
       },
+      "issuedOrCancelled": "Emeses i anul·lades",
       "anyStatus": "Tots els estats",
       "anyEntity": "Totes les societats",
       "anyClient": "Tots els clients",
@@ -3410,6 +3568,7 @@
       "status": { "unpaid": "Pendent de cobrament", "partial": "Cobrada en part", "paid": "Cobrada", "overdue": "Vençuda" },
       "filter": "Cobrament",
       "pendingLong": "Pendent de cobrar",
+      "pendingFilter": "Pendents (també les vençudes)",
       "loadFailed": "No s'ha pogut carregar la llista de cobraments. El cobrat i el pendent del resum continuen sent correctes.",
       "anyPayment": "Tots"
     },

@@ -45,22 +45,50 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   llegenda amb text, el dibuix com a imatge amb nom i «Mostra les dades» amb una taula de les mateixes xifres). Un mes
   sense dada no té barra ni punt i a la taula surt «—», mai 0. Colors del tema en clar i fosc, sense animació si la
   persona en demana menys, i sense desplaçament lateral a 375 px. La biblioteca només es carrega al navegador, en un
-  fragment a part, a les pàgines que dibuixen un gràfic (encara cap: l'Inici arriba amb l'OR-5b).
+  fragment a part, a les pàgines que dibuixen un gràfic (l'Inici).
+- **Inici de comptabilitat** (OR-5b): Comptabilitat › Inici resumeix una societat com la pàgina d'inici d'Akaunting.
+  A dalt: societat (si n'hi ha més d'una), període (Aquest any · Aquest mes · Aquest trimestre · Trimestre passat ·
+  Últims 12 mesos · Any passat · Interval de mesos), moneda (si n'hi ha més d'una) i **Meritació | Caixa**, amb què vol
+  dir cadascun en una frase; el criteri, el període i la societat es recorden en aquest navegador i van a l'adreça (un
+  enllaç obre la mateixa vista). A sota: ingressos, despeses (amb l'amortització i el que s'ha convertit en actius) i
+  resultat (amb signe i «Benefici» o «Pèrdua»), el que queda **per cobrar** i **per pagar** avui (no vençut, vençut i
+  vençut per antiguitat), el flux de caixa i els ingressos i despeses per mes, les despeses per categoria, els ingressos
+  per client, el saldo de cada compte i les últimes factures, despeses i cobraments. Cada xifra porta a la llista que
+  l'explica, ja filtrada. El que no se suma (despeses en una altra moneda, despeses sense canvi, amortització
+  desconeguda, cobraments sense compte) es diu amb paraules i un enllaç; una càrrega fallida ho diu amb «Torna-ho a
+  provar» (mai zeros) i una societat sense res encara ensenya els primers passos. «Nova factura» i «Nova despesa» hi són
+  a mà.
+- Agents i assistent (OR-7): un agent amb la marca de comptabilitat fa tota la tresoreria per MCP (grup `Accounting`):
+  llegeix l'inici pels dos criteris, els comptes amb el saldo, els moviments d'un compte (també l'exportació, sempre en
+  JSON) i els registres de vendes, i anota transferències i ajustos directament (sense proposta; un reintent amb la
+  mateixa `Idempotency-Key` n'anota un). Crear i editar comptes continua sent d'un administrador en persona
+  (`agent_not_allowed`). Les instruccions del servidor MCP presenten l'inici i la tresoreria en una frase. L'assistent
+  troba les eines amb «transferència», «traspàs», «passa … del banc a la targeta», «comissió del banc», «ajust»,
+  «moviments», «caixa», «targeta» i «tresoreria», i deixa pendent esborrar un moviment fins que la persona ho confirma.
 
 ### Changed
 
-- Comptabilitat és un grup del menú amb quatre entrades: Inici (`/accounting`, provisional fins que arribi el resum),
+- Comptabilitat és un grup del menú amb quatre entrades: Inici (`/accounting`, el resum de l'OR-5b),
   Vendes (`/accounting/sales`: factures, pressupostos i catàleg), Despeses (`/accounting/expenses`: despeses,
   proveïdors, recurrents i actius) i Configuració (`/accounting/settings`). Cada entrada queda marcada també a les
   fitxes que en depenen. Els enllaços antics `/accounting?tab=…` (també amb `clientId`) porten a la pàgina nova; les
   tornades de les fitxes, la targeta del client, la paleta d'ordres i els avisos de despeses recurrents apunten a les
   adreces noves (OR-1).
+- Vendes › Factures i Despeses › Despeses accepten els seus filtres per l'adreça (`paymentStatus`, `status`,
+  `legalEntityId`, `from`, `to`, `payment`, `incomplete`, `categoryId`…, com ja feia `clientId`): els aplica amb la
+  resta buits, obre «Filtres» i els treu de l'adreça. Factures té dos filtres nous: «Pendents (també les vençudes)» i
+  «Emeses i anul·lades»; `new=1` obre «Nova factura» (OR-5b).
 - Les exportacions CSV ja no posen un apòstrof davant d'un número negatiu (`-209.00`): només un text que comença per
   `=`, `+`, `-` o `@` i que no és un número es neutralitza (OR-6).
 - La moneda d'un compte ja no es pot canviar quan hi ha passat algun cobrament, despesa pagada, transferència o ajust
   (`409 currency_in_use`, OR-4).
 - La cerca d'eines de l'assistent ignora paraules buides («del», «les», «com», «aquest»…): «del» ja no puntua com a
   «delete» (OR-4).
+- Contractes de tresoreria i de l'inici més precisos per als models: què compta cada criteri (meritació: base de les
+  factures i cost de les despeses per data del document; caixa: diners rebuts i pagats pel dia que es van moure, amb els
+  ajustos), que un moviment anota i no mou diners i que els cobraments i les despeses pagades no s'hi tornen a anotar, i
+  d'on surt l'`id` per esborrar un moviment. A l'assistent, «banc» ja és un compte bancari (el banc d'hores es troba amb
+  «banc d'hores» o «bossa d'hores») (OR-7).
 - Els comptes que ja existien passen a ser bancs amb saldo inicial 0 el dia que es van crear. Les factures i els
   pressupostos només accepten i ofereixen comptes de tipus banc (`400 invalid_bank_account`), i només un banc pot ser el
   compte per defecte; un banc sense IBAN és `400 validation_error` (OR-2).

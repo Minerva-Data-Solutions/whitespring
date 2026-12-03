@@ -320,11 +320,50 @@ const { sendQuote } = await import('../server/services/accounting/quote-actions'
 const exemple = await saveLegalEntity(adm, { name: 'Exemple Serveis', currency: 'EUR', country: 'AD', active: true, taxId: 'L-000000-X', legalName: 'Exemple Serveis SL', addressLine1: 'Carrer de Prova 1', postalCode: 'AD500', city: 'Andorra la Vella' } as Parameters<typeof saveLegalEntity>[1])
 const igi = await createTaxRate(adm, exemple.id, { name: 'IGI general', percent: '4.5', isDefault: true })
 await createTaxExemption(adm, exemple.id, { code: 'export', label: 'Exportació de serveis', legalText: 'Operació no subjecta (text fictici).', isForeignDefault: true })
-await createBankAccount(adm, exemple.id, { name: 'Compte principal', iban: 'AD1200012030200359100100', isDefault: true })
+const mainAccount = await createBankAccount(adm, exemple.id, routes.createBankAccount.body.parse({ name: 'Compte principal', iban: 'AD1200012030200359100100', isDefault: true, openingBalance: '18500.00', openingDate: addDays(today, -420) }))
 await createCatalogItem(adm, { name: 'Hora de consultoria', description: 'Consultoria tècnica', unit: 'hour', unitPrice: '60.00', currency: 'EUR' })
 await createCatalogItem(adm, { name: 'Manteniment mensual', unit: 'month', unitPrice: '250.00', currency: 'EUR' })
 const fiscalClient = await saveClient(adm, { name: 'Client Exemple', legalName: 'Client Exemple SA', taxId: 'A-000000-Z', addressLine1: 'Avinguda Fictícia 3', postalCode: 'AD700', city: 'Escaldes-Engordany', country: 'AD', locale: 'ca', status: 'active', billingEmail: 'factures@client-exemple.test', dueDays: 30 } as Parameters<typeof saveClient>[1])
 const invoiceLines = [{ description: 'Disseny de la portada', quantity: '10', unit: 'hour', unitPrice: '60.00', taxRateId: igi.id }, { description: 'Allotjament anual', quantity: '1', unitPrice: '120.00', taxRateId: igi.id }]
+// v0.29.0 accounting-treasury (OR-5b): a year and a bit of fictitious business for the accounting home — a cash box, a
+// company card (it goes negative) and a cash box in dollars, each with an opening balance; three more clients with
+// fiscal data and seventeen invoices issued over the last 400 days (before the one above, which is issued today:
+// numbers follow dates), most paid into an account (one into the cash box, one with no account), some still pending:
+// open, and overdue by 1–30, 31–60, 61–90 and more than 90 days. The expenses come below, before the period closes.
+const cashBox = await createBankAccount(adm, exemple.id, routes.createBankAccount.body.parse({ name: 'Caixa de l\'oficina', kind: 'cash', openingBalance: '300.00', openingDate: addDays(today, -420) }))
+const companyCard = await createBankAccount(adm, exemple.id, routes.createBankAccount.body.parse({ name: 'Targeta de l\'empresa', kind: 'card', openingBalance: '0.00', openingDate: addDays(today, -420) }))
+await createBankAccount(adm, exemple.id, routes.createBankAccount.body.parse({ name: 'Caixa en dòlars', kind: 'cash', currency: 'USD', openingBalance: '250.00', openingDate: addDays(today, -420) }))
+const fiscal = (name: string, legalName: string, taxId: string, dueDays: number) => saveClient(adm, { name, legalName, taxId, addressLine1: 'Carrer Inventat 7', postalCode: 'AD200', city: 'Encamp', country: 'AD', locale: 'ca', status: 'active', dueDays } as Parameters<typeof saveClient>[1])
+const hotel = await fiscal('Hotel Muntanya Prova', 'Hotel Muntanya Prova SA', 'A-000001-Y', 30)
+const association = await fiscal('Associació Cultural Exemple', 'Associació Cultural Exemple', 'F-000002-X', 15)
+const greenShop = await fiscal('Botiga Verda Prova', 'Botiga Verda Prova SL', 'L-000003-W', 45)
+const sales: [number, string, string, string, 'full' | 'partial' | 'none', number, string | null][] = [
+  // days ago, client, concept, base, paid, days to pay, account (null: paid with no account)
+  [400, hotel.id, 'Consultoria de reserves en línia', '1200.00', 'full', 25, mainAccount.id],
+  [372, association.id, 'Manteniment del web (trimestre)', '750.00', 'full', 20, mainAccount.id],
+  [330, fiscalClient.id, 'Disseny de la campanya d\'hivern', '1800.00', 'full', 28, mainAccount.id],
+  [305, hotel.id, 'Nou motor de reserves', '2400.00', 'full', 30, mainAccount.id],
+  [280, greenShop.id, 'Fotografia de producte', '950.00', 'full', 40, cashBox.id],
+  [250, association.id, 'Manteniment del web (trimestre)', '750.00', 'full', 15, mainAccount.id],
+  [220, fiscalClient.id, 'Botiga en línia: primera fase', '3200.00', 'full', 35, mainAccount.id],
+  [190, hotel.id, 'Integració amb el sistema de caixa', '1600.00', 'full', 20, null],
+  [160, greenShop.id, 'Catàleg imprès', '1250.00', 'none', 0, null],
+  [130, fiscalClient.id, 'Botiga en línia: segona fase', '2750.00', 'full', 30, mainAccount.id],
+  [100, hotel.id, 'Campanya d\'estiu', '2100.00', 'none', 0, null],
+  [75, association.id, 'Manteniment del web (trimestre)', '750.00', 'none', 0, null],
+  [55, fiscalClient.id, 'Botiga en línia: llançament', '4100.00', 'partial', 35, mainAccount.id],
+  [40, greenShop.id, 'Etiquetes i embalatge', '1890.00', 'full', 12, mainAccount.id],
+  [25, hotel.id, 'Fotografia de les habitacions', '2600.00', 'full', 10, mainAccount.id],
+  [12, association.id, 'Manteniment del web (trimestre)', '750.00', 'none', 0, null],
+  [6, fiscalClient.id, 'Suport i millores', '3300.00', 'none', 0, null],
+]
+for (const [ago, clientId, description, unitPrice, paid, after, accountId] of sales) {
+  const draft = await createInvoice(adm, routes.createInvoice.body.parse({ clientId, issueDate: addDays(today, -ago), lines: [{ description, quantity: '1', unitPrice, taxRateId: igi.id }] }))
+  const inv = await issueInvoice(adm, draft.id, { version: draft.version })
+  if (paid === 'none') continue
+  const amount = paid === 'full' ? inv.total! : '2000.00'
+  await createInvoicePayment(adm, inv.id, routes.createInvoicePayment.body.parse({ amount, paidOn: addDays(today, -ago + after), method: accountId === cashBox.id ? 'cash' : 'transfer', bankAccountId: accountId }))
+}
 const draftInvoice = await createInvoice(adm, routes.createInvoice.body.parse({ clientId: fiscalClient.id, notes: 'Esborrany de prova.', lines: invoiceLines }))
 const toIssue = await createInvoice(adm, routes.createInvoice.body.parse({ clientId: fiscalClient.id, lines: invoiceLines }))
 const issuedInvoice = await issueInvoice(adm, toIssue.id, { version: toIssue.version })
@@ -404,6 +443,37 @@ for (const run of ['accounting-assets', 'accounting-assets-mobile']) {
 for (const run of ['a11y', 'accounting-assets', 'accounting-assets-mobile']) {
   assetIds[`convert:${run}`] = (await makeExpense(adm, { supplierId: itShop.id, documentKind: 'full', documentNumber: `IP-${run}`, description: `Tres portàtils ${run}`, lines: [{ base: '3600.00' }] })).id
 }
+// v0.29.0 accounting-treasury (OR-5b): a year of the company's running costs — rent, telephone and software every
+// month, the adviser every quarter, advertising, training, insurance and office supplies — paid from the bank, the
+// card or the cash box; one expense overdue and one not due yet; a transfer to the cash box and three adjustments
+// (a bank fee, the card's foreign-currency fee and interest). Before the period closes: most of it is older.
+const landlord = await createSupplier(adm, routes.createSupplier.body.parse({ name: 'Immobiliària Prova', taxId: 'L-444444-D', country: 'AD', defaultCategoryId: await category('Lloguer') }))
+const telecom = await createSupplier(adm, routes.createSupplier.body.parse({ name: 'Telecom Fictícia', taxId: 'A-555555-E', country: 'AD', defaultCategoryId: await category('Telecomunicacions') }))
+const { payExpense } = await import('../server/services/accounting/expenses')
+const { createTreasuryMovement } = await import('../server/services/accounting/treasury')
+const spend = async (ago: number, x: Record<string, unknown>, pay?: { after: number, method: 'transfer' | 'card' | 'cash' | 'direct_debit', account: string }) => {
+  const e = await makeExpense(adm, { documentKind: 'full', issueDate: addDays(today, -ago), ...x })
+  if (pay) await payExpense(adm, e.id, routes.payExpense.body.parse({ paidOn: addDays(today, Math.min(0, -ago + pay.after)), method: pay.method, bankAccountId: pay.account, version: e.version }))
+  return e
+}
+for (let month = 11; month >= 0; month--) {
+  const ago = month * 30 + 4
+  await spend(ago, { supplierId: landlord.id, documentNumber: `LL-${12 - month}`, description: 'Lloguer de l\'oficina', lines: [{ base: '900.00', taxRateId: igi.id }] }, { after: 2, method: 'transfer', account: mainAccount.id })
+  await spend(ago - 2, { supplierId: telecom.id, description: 'Fibra i mòbils', lines: [{ base: '65.00', taxRateId: igi.id }] }, { after: 0, method: 'direct_debit', account: mainAccount.id })
+  await spend(ago - 1, { description: 'Programari de disseny', categoryId: await category('Programari i subscripcions'), documentKind: 'ticket', lines: [{ base: '49.00' }] }, { after: 0, method: 'card', account: companyCard.id })
+}
+for (const ago of [275, 185, 95]) await spend(ago, { supplierId: adviser.id, description: 'Assessoria fiscal del trimestre', withholdingTypeId: irpf.id, lines: [{ base: '300.00', taxRateId: igi.id }] }, { after: 10, method: 'transfer', account: mainAccount.id })
+await spend(210, { description: 'Anuncis a xarxes socials', categoryId: await category('Publicitat'), lines: [{ base: '480.00', taxRateId: igi.id }] }, { after: 0, method: 'card', account: companyCard.id })
+await spend(150, { description: 'Curs d\'accessibilitat web', categoryId: await category('Formació'), lines: [{ base: '320.00', taxRateId: igi.id }] }, { after: 5, method: 'card', account: companyCard.id })
+await spend(300, { description: 'Assegurança de responsabilitat civil', categoryId: await category('Assegurances'), lines: [{ base: '610.00' }] }, { after: 3, method: 'direct_debit', account: mainAccount.id })
+await spend(88, { supplierId: paper.id, description: 'Material d\'oficina', documentKind: 'ticket', lines: [{ base: '38.50' }] }, { after: 0, method: 'cash', account: cashBox.id })
+await spend(40, { description: 'Fulletons per a la fira', categoryId: await category('Publicitat'), dueDate: addDays(today, -10), lines: [{ base: '260.00', taxRateId: igi.id }] })
+await spend(5, { description: 'Taller de fotografia', categoryId: await category('Formació'), dueDate: addDays(today, 20), lines: [{ base: '180.00', taxRateId: igi.id }] })
+const movement = (x: Record<string, unknown>) => createTreasuryMovement(adm, exemple.id, routes.createTreasuryMovement.body.parse(x))
+await movement({ kind: 'transfer', accountId: mainAccount.id, toAccountId: cashBox.id, movedOn: addDays(today, -50), amount: '300.00' })
+await movement({ kind: 'adjustment', accountId: mainAccount.id, movedOn: addDays(today, -33), amount: '-18.00', concept: 'Comissió de manteniment del compte' })
+await movement({ kind: 'adjustment', accountId: companyCard.id, movedOn: addDays(today, -150), amount: '-4.50', concept: 'Comissió per pagament en divises' })
+await movement({ kind: 'adjustment', accountId: mainAccount.id, movedOn: addDays(today, -2), amount: '2.35', concept: 'Interessos del compte' })
 await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), reason: 'Trimestre presentat (prova)' })
 
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })

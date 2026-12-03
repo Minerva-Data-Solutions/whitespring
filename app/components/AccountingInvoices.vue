@@ -8,6 +8,8 @@
 // «Exporta» (treasury OR-6) links to the register of issued invoices and to the register of payments (CSV) of the
 // filtered company (or the only one) for a period: this quarter by default, or last quarter, this year, last year or any
 // range of at most 366 days (the server checks it too). On a phone its panel takes the header's width.
+// The accounting home (treasury OR-5b) links here with filters in the address (`paymentStatus`, `legalEntityId`, `from`,
+// `to`, `clientId`; «Pendents» = `unpaid,partial`) and with `new=1` for «Nova factura».
 interface Named { id: string, name: string }
 interface Item {
   id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, legalEntity: Named, client: Named, currency: string,
@@ -17,6 +19,8 @@ interface Item {
 }
 const STATUSES = ['draft', 'issued', 'cancelled'] as const
 const PAYMENT_FILTERS = ['unpaid', 'partial', 'paid', 'overdue'] as const
+/** Everything still to collect (overdue included): the accounting home's «Per cobrar». */
+const PENDING = 'unpaid,partial'
 const statusClass = { draft: 'pstatus-draft', issued: 'pstatus-active', cancelled: 'pstatus-archived' } as const
 
 const { t, locale } = useI18n()
@@ -34,8 +38,9 @@ const dateText = (i: Item) => (dated(i) ? day(dated(i)) : t('accounting.list.cre
 const linkName = (i: Item) => [i.number, i.client.name, summary(i), dated(i) ? '' : dateText(i)].filter(Boolean).join(' · ')
 
 const filters = usePersistedRef('accounting.invoices', { clientId: '', legalEntityId: '', status: '', paymentStatus: '', from: '', to: '', q: '' })
-const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters } = await useDocumentList<Item>('invoices', filters)
-const filtersOpen = ref(false)
+const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters, linked } = await useDocumentList<Item>('invoices', filters)
+// Filters a link asked for (the accounting home) are shown open, so the person sees why the list is shorter.
+const filtersOpen = ref(linked)
 // The client of the filter keeps its name in the field: the rows of a filtered list all carry it.
 const filteredClient = computed(() => (filters.value.clientId ? items.value.find(i => i.client.id === filters.value.clientId)?.client ?? null : null))
 
@@ -78,7 +83,8 @@ function closeExports(e: KeyboardEvent) {
   menu.querySelector('summary')?.focus()
 }
 
-const newOpen = ref(false)
+// `?new=1` (the accounting home's «Nova factura») opens the form; the page then takes it out of the address.
+const newOpen = ref(useRoute().query.new === '1')
 const newButton = ref<HTMLButtonElement>()
 function closeNew() {
   newOpen.value = false
@@ -140,11 +146,13 @@ function closeNew() {
           <select v-model="filters.status" class="select select-sm w-full">
             <option value="">{{ t('accounting.invoices.anyStatus') }}</option>
             <option v-for="s in STATUSES" :key="s" :value="s">{{ t(`accounting.invoices.status.${s}`) }}</option>
+            <option value="issued,cancelled">{{ t('accounting.invoices.issuedOrCancelled') }}</option>
           </select>
         </label>
         <label class="form-control w-[calc(50%-0.375rem)] sm:w-44"><span class="label">{{ t('accounting.payments.filter') }}</span>
           <select v-model="filters.paymentStatus" class="select select-sm w-full">
             <option value="">{{ t('accounting.payments.anyPayment') }}</option>
+            <option :value="PENDING">{{ t('accounting.payments.pendingFilter') }}</option>
             <option v-for="s in PAYMENT_FILTERS" :key="s" :value="s">{{ t(`accounting.payments.status.${s}`) }}</option>
           </select>
         </label>

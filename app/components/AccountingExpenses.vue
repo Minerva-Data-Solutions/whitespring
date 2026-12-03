@@ -30,13 +30,21 @@ const { money, day } = useFormat()
 const toasts = useToasts()
 
 const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
-const filtersOpen = ref(false)
+// The accounting home (treasury OR-5b) links here with filters in the address (`payment`, `incomplete`, `categoryId`,
+// `legalEntityId`, `from`, `to`…): shown with the others cleared and «Filtres» open; the page then takes them out of it.
+const route = useRoute()
+const asked = Object.fromEntries(Object.keys(filters.value).map(k => [k, route.query[k]]).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
+const filtersOpen = ref(Object.keys(asked).some(k => k !== 'q'))
+useLinkFilters(() => { if (Object.keys(asked).length) filters.value = { ...emptyFilters(), ...asked } })
 const activeFilters = computed(() => {
   const f = filters.value
   return (['legalEntityId', 'supplierId', 'categoryId', 'projectId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
 })
+function emptyFilters() {
+  return { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' }
+}
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { ...emptyFilters(), q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 

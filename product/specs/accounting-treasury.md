@@ -437,6 +437,54 @@ Per ordre de risc:
     telemetria de Better Auth llegeix el `package.json` de cada dependència i el traçador de Nitro els copia tots (passa
     igual amb qualsevol dependència; no és cosa dels gràfics).
   - `vitest.config.ts` resol `#shared` com Nuxt, perquè les utilitats de l'app que en depenen es puguin provar.
+- **Fet (2026-12-03), OR-5b: pàgina d'Inici.** Decisions de construcció, INICIALS:
+  - `app/pages/accounting/index.vue` conserva el middleware de `?tab=` i pinta `AccountingDashboard` (més
+    `AccountingDashboardFigure`, `…Outstanding`, `…Accounts` i `…Latest`). Només crida `GET /accounting/dashboard` i
+    `GET /legal-entities` (el selector). `app/utils/dashboard.ts` només calcula els mesos de cada període i les adreces
+    de les llistes (prova `tests/dashboard-period.test.ts`); cap import es suma al navegador. Per això els comptes no
+    porten un total: són monedes diferents i el servidor no en dona cap.
+  - Controls: societat (només amb més d'una), període (Aquest any per defecte; «Aquest any» i «Aquest trimestre»
+    acaben al mes actual, com el servidor), moneda (només si `currencies` en té més d'una) i «Meritació | Caixa» com
+    dos botons de ràdio natius dins un `fieldset` (fletxes, focus al control, el triat en tinta: no depèn del color),
+    amb una frase sota que diu què vol dir el criteri triat (mai un tooltip, que al mòbil no es veu). L'interval és de
+    mes a mes amb dos `select` (l'`input type=month` no existeix al Safari d'escriptori, i l'equip fa servir Mac),
+    dels últims 6 anys; fora d'1–36 mesos ho diu i no pregunta. El criteri, el període i la societat es recorden
+    (`accounting.home`, `accounting.homeEntity`); tot va a l'adreça (`period`, `from`/`to`, `basis`, `legalEntityId`,
+    `currency`, només el que no és per defecte), i una adreça mana sobre el que es recordava.
+  - Colors de les sèries iguals a tot arreu: entrades i ingressos = sàlvia, sortides i despeses = sorra, el resultat
+    i el net en tinta; el vençut, rosa ratllat (el to d'incidència), sempre amb el text «Vençut» i la icona.
+  - **A caixa, «Ingressos i despeses» és el mateix gràfic que el flux de caixa** (el servidor dona els mateixos números),
+    així que només surt el flux de caixa, a tota l'amplada. Un gràfic sense cap moviment al període diu «No hi ha dades»
+    en lloc de dibuixar eixos buits. Amb una altra moneda a meritació, les despeses i el resultat mensual són «—» a la
+    taula (no s'apliquen), mai 0; la targeta de despeses diu «No s'hi apliquen» i per què.
+  - Enllaços: per cobrar → Factures amb `paymentStatus=unpaid,partial` (opció nova «Pendents (també les vençudes)») i
+    vençut amb `paymentStatus=overdue`; per pagar → Despeses amb `payment=pending` i `payment=overdue`; despeses sense
+    canvi → `incomplete=true`; tot amb `legalEntityId`. A meritació, ingressos → Factures amb
+    `status=issued,cancelled` (opció nova «Emeses i anul·lades») i les dates del període; despeses i cada categoria →
+    Despeses amb el període (i `categoryId`); cada client → Factures del client al període. **A caixa** les llistes no
+    filtren per data de cobrament o pagament: ingressos i despeses porten al flux de caixa de la mateixa pàgina, i una
+    categoria o un client obren la llista sense dates (categoria amb `payment=paid`). L'antiguitat no enllaça (les
+    llistes no filtren per dies de retard). Comprovat amb el build: el vençut i la categoria «Lloguer» obren la llista
+    filtrada, amb «Filtres» obert, i l'adreça queda neta.
+  - Llistes: `useDocumentList` aplica qualsevol filtre de la llista que vingui a l'adreça (abans només `clientId`), i
+    `AccountingExpenses` igual (`useLinkFilters`), amb la resta buits i «Filtres» obert; `usePageTab` rep les claus que
+    ha de treure de l'adreça. `new=1` obre «Nova factura» (botó de la capçalera de l'Inici i dels primers passos).
+  - Estats: esquelets de la mateixa forma (blocs del color de les línies; el `skeleton` de DaisyUI és tinta en aquest
+    tema) mentre arriba la primera resposta; en canviar un control, la vista anterior queda atenuada amb `aria-busy`
+    fins que arriba la nova; un error és `LoadError` amb «Torna-ho a provar» i cap xifra; una societat sense cap factura,
+    despesa ni cobrament (a la seva moneda) ensenya tres passos (comptes, primera factura, primera despesa) i els comptes
+    només si en té. Una societat recordada que ja no existeix (404) torna a la per defecte.
+  - `ChartCard` i les targetes de l'Inici treuen el `flex-grow` que DaisyUI dona a tots els `<p>` d'un `card-body` (feia
+    que el resum d'un gràfic baix ocupés l'espai i baixés el dibuix).
+  - Dades de prova (`e2e/seed.ts`): Exemple Serveis té ara un any i escaig d'activitat fictícia — 17 factures més a tres
+    clients nous amb dades fiscals (cobrades, en part, pendents i vençudes de 1–30, 31–60, 61–90 i més de 90 dies; un
+    cobrament a la caixa i un sense compte), despeses de cada mes (lloguer, telèfon, programari), trimestrals i puntuals
+    pagades des del banc, la targeta o la caixa, una de vençuda i una per vèncer, una transferència i tres ajustos, i
+    una caixa en dòlars (perquè surti el selector de moneda). Les factures s'emeten abans de la d'avui (els números
+    segueixen les dates) i les despeses abans de tancar el període. L'OR-8 ha de confirmar que les proves e2e existents
+    (llistes, a11y) continuen passant amb aquestes dades.
+  - Captures de la revisió (escriptori 1280 i 375 px, clar i fosc, caixa, USD, any passat, interval, carregant, error,
+    societat buida i els dos enllaços) a l'scratchpad de la sessió, `ui-treasury/final-*.png`.
 
 ### OR-6 — Exportacions de vendes
 
@@ -486,6 +534,29 @@ Per ordre de risc:
 - **Done means:** un agent llegeix l'inici, els saldos i els registres en JSON, anota una transferència i l'assistent
   deixa pendent esborrar-la.
 - **Checklist:** `tests/treasury-agents.test.ts`; `assistant-coverage`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - **Contractes** (el que llegeix el model): `accountingDashboard` diu què compta cada criteri (meritació: base de les
+    factures emeses menys rectificatives per data de factura i cost de les despeses per data del document +
+    amortització; caixa: cobraments + ajustos positius i pagaments + ajustos negatius pel dia que es van moure; les
+    transferències mai), que els mesos porten sempre entrades i sortides de caixa i que per cobrar i per pagar són
+    d'avui. `createTreasuryMovement` diu que anota i no mou diners (directa, sense proposta) i que els cobraments i les
+    despeses pagades ja compten al seu compte (no s'hi tornen a anotar); `listAccountMovements` i
+    `deleteTreasuryMovement`, d'on surt l'`id` per esborrar; `listBankAccounts`, que crear i editar comptes és d'un
+    administrador a l'app. Els errors ja eren els que llancen els serveis; no n'ha calgut cap de nou.
+  - **MCP:** les nou rutes (`accountingDashboard`, `listBankAccounts`, `getBankAccount`, `listAccountMovements`,
+    `exportAccountMovements`, `createTreasuryMovement`, `deleteTreasuryMovement`, `exportInvoiceRegister`,
+    `exportPaymentRegister`) són eines `Accounting` automàtiques; les tres exportacions no tenen `format` (sempre JSON).
+    `createBankAccount` i `updateBankAccount` no hi són (`personOnly`): un agent rep `403 agent_not_allowed`. Les
+    instruccions del servidor hi afegeixen una frase (l'inici, els comptes i moviments, la transferència o l'ajust
+    directes i els registres de vendes). Per MCP un agent pot esborrar un moviment directament (com qualsevol ruta
+    `confirm: 'destructive'`: la confirmació és de l'assistent intern, que té un fil on demanar-la).
+  - **Assistent:** sinònims `transferencia`, `traspas`, `traspassa`, `comissio`, `ajust`… → `transfer`/`adjustment` +
+    `treasury` + `movement` (porten primer `createTreasuryMovement`); `moviments` → `movement` + `list` (primer
+    `listAccountMovements`); `caixa` → `cash`, `targeta` → `card`, `tresoreria` → `treasury`; `passa` → `transfer`
+    («passa 500 € del banc a la targeta» la troba entre les primeres). **`banc` → `bank`** (abans `hour` + `bank`): el
+    banc d'hores es continua trobant primer amb «banc d'hores» o «bossa d'hores», perquè «hores» ja és `hour`.
+  - `tests/route-runner.ts` serveix també `listBankAccounts`. Detall per a l'MCP: el filtre `active` de les llistes és
+    l'string `"true"`/`"false"` (com a la resta de llistes amb aquest filtre), no un booleà.
 
 ### OR-8 — Accessibilitat, teclat i mòbil
 

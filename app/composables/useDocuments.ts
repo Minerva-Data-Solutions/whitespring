@@ -6,17 +6,20 @@ type DocumentKind = 'invoices' | 'quotes'
 /**
  * A document list and its pickers: the first page follows `filters`; «Carrega'n més» appends the next one (`?cursor=`,
  * `nextCursor`). `create` makes a draft for `draft.clientId` (and the company, when there are several) and opens it.
- * `?clientId=` (the client page's links) shows that client's documents with the other filters cleared; the page
- * (`/accounting/sales`, `usePageTab`) then takes it out of the address. `activeFilters` counts what is on besides the search (the two
+ * `?clientId=` (the client page's links), or any other filter of the list (the accounting home's links: `paymentStatus`,
+ * `legalEntityId`, `from`, `to`…), shows those documents with the other filters cleared; the page (`/accounting/sales`,
+ * `usePageTab`) then takes them out of the address. `linked` says a link asked for filters (the list opens «Filtres»). `activeFilters` counts what is on besides the search (the two
  * dates count as one); `clearFilters(true)` clears the search too.
  */
 export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record<string, string>>) {
   const toasts = useToasts()
   const { t } = useI18n()
   const route = useRoute()
-  const asked = typeof route.query.clientId === 'string' ? route.query.clientId : ''
+  // Any filter of the list given in the address (`clientId`, and the accounting home's `paymentStatus`, `legalEntityId`,
+  // `from`, `to`…): shown with the other filters cleared.
+  const asked = Object.fromEntries(Object.keys(filters.value).map(k => [k, route.query[k]]).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
   const cleared = (keepSearch: boolean) => Object.fromEntries(Object.keys(filters.value).map(k => [k, keepSearch && k === 'q' ? filters.value.q ?? '' : '']))
-  const applyAsked = () => { if (asked) filters.value = { ...cleared(false), clientId: asked } }
+  const applyAsked = () => { if (Object.keys(asked).length) filters.value = { ...cleared(false), ...asked } }
   applyAsked()
   // After the stored filters come back (usePersistedRef restores them once mounted, and registered its hook first).
   onMounted(applyAsked)
@@ -78,7 +81,7 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   }
 
   await Promise.all([entitiesReq, pageReq])
-  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters }
+  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters, linked: Object.keys(asked).some(k => k !== 'q' && k !== 'clientId') }
 }
 
 /**
