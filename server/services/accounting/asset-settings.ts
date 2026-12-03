@@ -12,7 +12,7 @@ import { assets, legalEntities } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
-import { money } from '../../utils/schemas'
+import { positiveMoney } from '../../utils/schemas'
 import { toCents } from '../../../shared/utils/money'
 import { requireAccounting, requireAccountingAdmin } from './access'
 
@@ -21,7 +21,7 @@ export type AssetProration = typeof ASSET_PRORATIONS[number]
 
 export const AssetSettingsInput = z.object({
   proration: z.enum(ASSET_PRORATIONS).meta({ description: 'daily: the first month counts the days from the start of use and the disposal month the days up to the disposal; whole_month: both count whole. Changing it recalculates every schedule (none is stored)' }),
-  suggestThreshold: money.refine(v => /[1-9]/.test(v), { message: 'more than 0' }).nullable()
+  suggestThreshold: positiveMoney.nullable()
     .meta({ description: 'Expense cost (company currency, decimal string) from which converting a recorded expense into an asset is suggested; null = never suggest' }),
 })
 

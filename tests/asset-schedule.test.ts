@@ -80,6 +80,8 @@ describe('revisions', () => {
   const start = base({ proration: 'whole_month' }) // 25 € a month from January 2026
   it('a shorter life from a month on: what was accumulated stays, the rest is spread over the months left', () => {
     const s = assetSchedule({ ...start, revisions: [{ effectiveMonth: '2027-01', lifeMonths: 36, residualValue: 0n }] })
+    // The life in force: the initial one before the revision, the revised one from its month.
+    expect([s.lifeAt('2026-12'), s.lifeAt('2027-01'), s.lifeAt('2030-06-15')]).toEqual([48, 36, 36])
     expect(s.rows.length).toBe(36)
     expect(quotas(s).slice(10, 14)).toEqual([2500n, 2500n, 3750n, 3750n])
     expect(s.endMonth).toBe('2028-12')

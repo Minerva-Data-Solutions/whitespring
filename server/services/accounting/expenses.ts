@@ -34,7 +34,7 @@ import { assetsOfExpense, capitalizedCents, capitalizedSql } from './asset-links
 import { checkExpenseProject, expenseProjectView, projectInCompany, projectNameFor, syncExpenseDirectCost } from './expense-direct-costs'
 import { hasReceiptSql } from './expense-files'
 import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type ExpenseTotals } from './expense-totals'
-import { assertPeriodOpen, closedUntilOf } from './expenses-period'
+import { assertPeriodOpen, closedUntilOf, companyForShare } from './expenses-period'
 import { seriesOf, takeNumber } from './series'
 import { scaled, unscaled } from './totals'
 
@@ -465,7 +465,7 @@ export async function createExpense(actor: Actor, input: z.output<typeof Expense
  */
 export async function insertExpense(tx: Tx, actor: Actor, input: z.output<typeof ExpenseInput>, opts: { status?: ExpenseStatus, recurringExpenseId?: string } = {}) {
   // The company row `FOR SHARE` before its currency and closed period are read: neither moves until this write ends.
-  const entity = (await tx.select().from(legalEntities).where(eq(legalEntities.id, (await pickEntity(tx, input.legalEntityId)).id)).for('share'))[0]!
+  const entity = await companyForShare(tx, (await pickEntity(tx, input.legalEntityId)).id)
   assertPeriodOpen(entity.expensesClosedUntil, input.issueDate)
   const status = opts.status ?? 'recorded'
   const currency = input.currency ?? entity.currency
@@ -545,20 +545,20 @@ async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeo
   const { version, lines: lineInput, ...set } = patch
   const expenseId = cur.id
   // The company row `FOR SHARE`: its closed period cannot move until this write ends (OR-7).
-  const [entity] = await tx.select().from(legalEntities).where(eq(legalEntities.id, cur.legalEntityId)).for('share')
+  const entity = await companyForShare(tx, cur.legalEntityId)
   const stored = await linesOf(tx, expenseId)
   const pick = <K extends keyof typeof set & keyof Expense>(k: K) => (set[k] === undefined ? cur[k] : set[k]) as Expense[K]
   const withholdingTypeId = set.withholdingTypeId === undefined ? cur.withholdingTypeId : set.withholdingTypeId
   // An explicit base is kept until the type or the lines change; null (or a change) goes back to the sum of the bases.
   const withholdingBase = set.withholdingBase !== undefined ? set.withholdingBase
     : withholdingTypeId === cur.withholdingTypeId && !lineInput ? cur.withholdingBase : null
-  const r = await resolve(tx, entity!, {
+  const r = await resolve(tx, entity, {
     supplierId: pick('supplierId'), categoryId: pick('categoryId'), documentKind: pick('documentKind'), issueDate: pick('issueDate'),
     currency: pick('currency'), exchangeRate: pick('exchangeRate'), withholdingTypeId, withholdingBase, lines: lineInput ?? lineInputsOf(stored),
   }, savedOf(cur, stored), false)
   const documentNumber = pick('documentNumber')
   const projectId = pick('projectId')
-  if (projectId && projectId !== cur.projectId) await checkExpenseProject(tx, actor, projectId, entity!.currency)
+  if (projectId && projectId !== cur.projectId) await checkExpenseProject(tx, actor, projectId, entity.currency)
   const fields = {
     supplierId: r.supplierId, categoryId: r.category.id, description: pick('description'), documentKind: pick('documentKind'), documentNumber,
     issueDate: pick('issueDate'), operationDate: pick('operationDate'), dueDate: pick('dueDate'), notes: pick('notes'), currency: pick('currency'),
@@ -566,7 +566,7 @@ async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeo
   }
   // A closed period (OR-7): confirming, or changing a fiscal field, of an expense dated in it (before or after) is
   // refused before the number is taken and before its direct cost moves (so it is never period_locked instead).
-  if (confirm || fiscalChange(cur, fields, stored, r)) assertPeriodOpen(entity!.expensesClosedUntil, cur.issueDate, fields.issueDate)
+  if (confirm || fiscalChange(cur, fields, stored, r)) assertPeriodOpen(entity.expensesClosedUntil, cur.issueDate, fields.issueDate)
   // Assets made from it (OR-4): it takes no project and its cost never drops below what became assets (nor becomes
   // unknown). The row is held `FOR UPDATE`, as by a conversion.
   if (projectId !== cur.projectId || fields.cost !== cur.cost) {
@@ -577,7 +577,7 @@ async function rewrite(tx: Tx, actor: Actor, cur: Expense, patch: z.output<typeo
   // Confirming records it: the next number of the company's series, as when registering one. What an agent confirms
   // (it read the real amounts) waits for a person's review, as what it registers.
   const recorded = confirm
-    ? { status: 'recorded' as const, registerNumber: await takeNumber(tx, await seriesOf(tx, entity!.id, 'expense', true), await today(tx)), ...(needsReviewFor(actor) ? { needsReview: true } : {}) }
+    ? { status: 'recorded' as const, registerNumber: await takeNumber(tx, await seriesOf(tx, entity.id, 'expense', true), await today(tx)), ...(needsReviewFor(actor) ? { needsReview: true } : {}) }
     : {}
   const next = { ...fields, ...recorded }
   const updated = await guarded(tx, { legalEntityId: cur.legalEntityId, supplierId: r.supplierId, documentNumber, id: expenseId }, async (sp) => {

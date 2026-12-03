@@ -32,7 +32,7 @@ async function save() {
   form.busy = true
   error.value = ''
   try {
-    const proceeds = form.proceeds.trim().replace(',', '.')
+    const proceeds = toApiAmount(form.proceeds)
     const saved = await $fetch<Asset>(`/api/v1/assets/${a.id}/disposal` as string, {
       method: 'POST', headers: { 'Idempotency-Key': newKey() },
       body: { disposedOn: form.disposedOn, kind: form.kind, proceeds: proceeds || null, invoiceId: form.kind === 'sale' && form.invoiceId ? form.invoiceId : null, notes: form.notes.trim() || null, version: a.version },

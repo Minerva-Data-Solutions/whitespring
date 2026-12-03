@@ -84,6 +84,8 @@ export interface AssetSchedule {
   depreciationBetween(from: string, to: string): bigint
   /** The residual value in force in `month` (the last revision effective by then, or the initial one). */
   residualAt(month: string): bigint
+  /** The total life in months in force in `month` (the last revision effective by then, or the initial one). */
+  lifeAt(month: string): number
   /** Net book value on `date` (`YYYY-MM-DD`): cost − accumulated up to its month; 0 after the disposal; null = unknown. */
   netBookValueAt(date: string): bigint | null
   /** disposed (on or before `date`) > fully_depreciated (accumulated reached cost − residual in force) > active. */
@@ -94,7 +96,8 @@ export interface AssetSchedule {
 
 // ---- civil months, as `YYYY-MM` strings and month indexes (year × 12 + month − 1)
 
-const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1
+/** `YYYY-MM` (or a date inside it) → year × 12 + month − 1. */
+export const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1
 const monthOfIndex = (i: number) => `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`
 const daysInMonth = (i: number) => new Date(Date.UTC(Math.floor(i / 12), (i % 12) + 1, 0)).getUTCDate()
 const dayOf = (date: string) => Number(date.slice(8, 10))
@@ -189,12 +192,9 @@ export function assetSchedule(input: AssetScheduleInput): AssetSchedule {
     return 0n
   }
   const quotaIn = (month: string) => byMonth.get(monthOf(month))?.quota ?? 0n
-  function residualAt(month: string) {
-    const i = monthIndex(month)
-    let residual = input.residualValue
-    for (const r of revisions) if (r.i <= i) residual = r.residualValue
-    return residual
-  }
+  /** The last revision effective in `month`, or undefined (the initial values). */
+  const inForce = (month: string) => { const i = monthIndex(month); return revisions.findLast(r => r.i <= i) }
+  const residualAt = (month: string) => inForce(month)?.residualValue ?? input.residualValue
   function netBookValueAt(date: string): bigint | null {
     if (input.disposedOn && date > input.disposedOn) return 0n
     const a = accumulatedAt(date)
@@ -213,6 +213,7 @@ export function assetSchedule(input: AssetScheduleInput): AssetSchedule {
       return rows.reduce((sum, r) => { const i = monthIndex(r.month); return i >= a && i <= b ? sum + r.quota : sum }, 0n)
     },
     residualAt,
+    lifeAt: month => inForce(month)?.lifeMonths ?? input.lifeMonths,
     netBookValueAt,
     statusAt(date) {
       if (input.disposedOn && input.disposedOn <= date) return 'disposed'

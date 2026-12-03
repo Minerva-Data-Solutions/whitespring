@@ -1,4 +1,4 @@
-// Assets (accounting-assets OR-3): the API's shapes for the asset pages and a month label. Presentation only: every
+// Assets (accounting-assets OR-3): the API's shapes for the asset pages and a month name. Presentation only: every
 // amount and every schedule comes from the server.
 
 export const ASSET_STATUSES = ['active', 'fully_depreciated', 'disposed', 'archived'] as const
@@ -30,12 +30,6 @@ export interface AssetSaved extends Asset { warnings: AssetWarning[] }
 export interface AssetPreview {
   legalEntityId: string, currency: string, proration: 'daily' | 'whole_month', depreciable: string, monthlyQuota: string
   endMonth: string | null, rows: AssetScheduleRow[], warnings: AssetWarning[]
-}
-
-/** `YYYY-MM` → «gen. 2026» (a schedule's rows; `formatMonth` is the long form). */
-export function shortMonth(month: string, locale: string) {
-  try { return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)) }
-  catch { return month }
 }
 
 /** The month alone (`2026-01` → «gener»), for a schedule already grouped by year. */

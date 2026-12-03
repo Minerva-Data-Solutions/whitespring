@@ -28,8 +28,7 @@ const categoriesState = ref<'loading' | 'ready' | 'error'>('loading')
 
 defineExpose({ open })
 
-const AMOUNT = /^\d{1,12}([.,]\d{1,2})?$/
-const cents = (v: string) => (AMOUNT.test(v.trim()) ? toCents(v.trim().replace(',', '.')) : null)
+const cents = (v: string) => (AMOUNT_RE.test(v.trim()) ? toCents(toApiAmount(v)) : null)
 /** What can still become assets: the expense's cost minus what already did (both from the server). */
 const available = computed(() => (props.expense.cost === null ? 0n : toCents(props.expense.cost) - toCents(props.expense.capitalizedCost)))
 const left = computed(() => available.value - form.rows.reduce((s, r) => s + (cents(r.cost) ?? 0n), 0n))

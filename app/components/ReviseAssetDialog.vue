@@ -28,11 +28,10 @@ function open() {
   void nextTick(() => dialog.value?.showModal())
 }
 
-const amount = (v: string) => v.trim().replace(',', '.')
 async function save() {
   const a = props.asset
   const life = Number(form.lifeMonths)
-  const residual = amount(form.residualValue) || '0'
+  const residual = toApiAmount(form.residualValue) || '0'
   const body: Record<string, unknown> = { effectiveMonth: form.effectiveMonth, reason: form.reason.trim(), version: a.version }
   if (life !== a.currentLifeMonths) body.lifeMonths = life
   if (Number(residual) !== Number(a.currentResidualValue)) body.residualValue = residual

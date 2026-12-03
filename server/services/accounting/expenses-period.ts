@@ -20,10 +20,17 @@ export const ExpensesPeriodInput = z.object({
   reason: z.string().trim().min(1).max(500).meta({ description: 'Why it is closed or opened again (kept in the audit trail)' }),
 })
 
+/**
+ * The company row held `FOR SHARE` until the transaction ends: its closed period (and its currency and proration) do
+ * not move meanwhile, since moving them takes the row `FOR UPDATE`. Every expense and asset write reads it here.
+ */
+export async function companyForShare(tx: Tx, legalEntityId: string) {
+  return (await tx.select().from(legalEntities).where(eq(legalEntities.id, legalEntityId)).for('share'))[0]!
+}
+
 /** The closed date of a company, reading its row `FOR SHARE` (held until the transaction ends). */
 export async function closedUntilOf(tx: Tx, legalEntityId: string) {
-  const [e] = await tx.select({ closedUntil: legalEntities.expensesClosedUntil }).from(legalEntities).where(eq(legalEntities.id, legalEntityId)).for('share')
-  return e?.closedUntil ?? null
+  return (await companyForShare(tx, legalEntityId))?.expensesClosedUntil ?? null
 }
 
 /** 409 period_closed when any of `dates` (YYYY-MM-DD) is on or before `closedUntil`. */

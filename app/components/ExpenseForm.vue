@@ -148,13 +148,12 @@ function reconcile(e: Expense | null) {
   schedule()
 }
 
-const AMOUNT = /^\d{1,12}([.,]\d{1,2})?$/
 const PCT = /^\d{1,3}([.,]\d{1,3})?$/
 const sendable = computed(() => !!form.legalEntityId && /^\d{4}-\d{2}-\d{2}$/.test(form.issueDate) && /^[A-Za-z]{3}$/.test(currency.value)
   && (!foreign.value || !form.exchangeRate.trim() || /^\d{1,10}([.,]\d{1,8})?$/.test(form.exchangeRate.trim()))
   && (form.breakdown
-    ? lines.value.every(l => AMOUNT.test(l.base.trim()) && (!l.tax.trim() || AMOUNT.test(l.tax.trim())) && (l.rate !== 'free' || PCT.test(l.percent.trim())) && (!l.deductiblePercent.trim() || PCT.test(l.deductiblePercent.trim())))
-    : AMOUNT.test(form.total.trim())))
+    ? lines.value.every(l => AMOUNT_RE.test(l.base.trim()) && (!l.tax.trim() || AMOUNT_RE.test(l.tax.trim())) && (l.rate !== 'free' || PCT.test(l.percent.trim())) && (!l.deductiblePercent.trim() || PCT.test(l.deductiblePercent.trim())))
+    : AMOUNT_RE.test(form.total.trim())))
 const dirty = computed(() => JSON.stringify(body()) !== pristine.value)
 watch(dirty, d => emit('dirty', d), { immediate: true })
 onBeforeUnmount(() => emit('dirty', false))

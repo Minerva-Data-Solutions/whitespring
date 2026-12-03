@@ -27,22 +27,23 @@ import { requireInternalUser, type Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
-import { csvList, dateOnly, flag, id, money, optText, text } from '../../utils/schemas'
+import { csvList, dateOnly, flag, id, money, optText, positiveMoney, text, yearMonth } from '../../utils/schemas'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { addDays } from '../../../shared/utils/tz'
 import { requireAccounting } from './access'
-import { lifeWarnings } from './asset-categories'
+import { LifeMonths, lifeWarnings } from './asset-categories'
 import { assertAssetFitsExpense } from './asset-links'
-import { AssetOpening, assertOpening, scheduleRows } from './asset-preview'
-import { assetSchedule, monthOf, type AssetProration, type AssetSchedule } from './asset-schedule'
+import { assetSchedule, isMonthEnd, monthOf, type AssetProration, type AssetSchedule } from './asset-schedule'
 import { afterCursor, pageOf, pickEntity, today } from './documents'
-import { assertPeriodOpen } from './expenses-period'
+import { assertPeriodOpen, companyForShare } from './expenses-period'
 import { seriesOf, takeNumber } from './series'
 
 // ---- inputs
 
-const PositiveMoney = money.refine(v => /[1-9]/.test(v), { message: 'more than 0' })
-const LifeMonths = z.number().int().min(1).max(1200)
+export const AssetOpening = z.object({
+  accumulated: money.meta({ description: 'Depreciation accumulated before Whitespring, decimal string, at most cost − residual' }),
+  asOf: dateOnly.meta({ description: 'The day it was accumulated to: the last day of a month, on or after `inServiceOn` (e.g. the end of the last year closed elsewhere). The schedule starts the month after' }),
+}).meta({ description: 'An asset already in use: what was depreciated before. Omit for a new asset' })
 const UserId = z.string().min(1).max(200)
 
 const fields = {
@@ -50,7 +51,7 @@ const fields = {
   categoryId: id.meta({ description: 'Asset category (GET /asset-categories): an active one. Its `defaultLifeMonths` is the life when none is sent' }),
   acquiredOn: dateOnly.meta({ description: 'Day it was bought (the invoice date)' }),
   inServiceOn: dateOnly.meta({ description: 'Start of use: depreciation starts that day. Default `acquiredOn`' }),
-  cost: PositiveMoney.meta({ description: 'Acquisition cost in the company\'s currency, decimal string, more than 0 (for an expense, its cost: base + non-deductible tax)' }),
+  cost: positiveMoney.meta({ description: 'Acquisition cost in the company\'s currency, decimal string, more than 0 (for an expense, its cost: base + non-deductible tax)' }),
   residualValue: money.meta({ description: 'Value left at the end of the life, less than the cost (400 invalid_residual); default 0' }),
   lifeMonths: LifeMonths.meta({ description: 'Useful life in months (1–1200); default the category\'s. Outside the category\'s range in years it is saved with a `life_out_of_range` warning' }),
   opening: AssetOpening.nullable(),
@@ -105,6 +106,18 @@ export function assetScheduleOf(a: ScheduleFields, revisions: Pick<Revision, 'ef
   })
 }
 
+/** `assetScheduleOf`, answering 400 invalid_revision when a revision is out of place (the schedule throws a RangeError). */
+function scheduleOrInvalidRevision(...args: Parameters<typeof assetScheduleOf>) {
+  try { return assetScheduleOf(...args) }
+  catch (err) {
+    if (err instanceof RangeError) fail(400, 'invalid_revision')
+    throw err
+  }
+}
+
+/** The rows of a schedule as the API returns them (decimal strings). */
+export const scheduleRows = (s: AssetSchedule) => s.rows.map(r => ({ month: r.month, quota: fromCents(r.quota), accumulated: fromCents(r.accumulated), netBookValue: fromCents(r.netBookValue) }))
+
 /** The revisions of these assets, oldest first, by asset. */
 export async function revisionsOf(db: DbOrTx, assetIds: string[]) {
   const out = new Map<string, Revision[]>()
@@ -113,19 +126,20 @@ export async function revisionsOf(db: DbOrTx, assetIds: string[]) {
   for (const r of rows) out.set(r.assetId, [...(out.get(r.assetId) ?? []), r])
   return out
 }
+const revisionsOfAsset = async (db: DbOrTx, assetId: string) => (await revisionsOf(db, [assetId])).get(assetId) ?? []
 
-const s = (c: bigint | null) => (c === null ? null : fromCents(c))
+/** A nullable amount in cents as a decimal string (null = unknown). */
+export const centsOrNull = (c: bigint | null) => (c === null ? null : fromCents(c))
 
 /** Everything a read derives from the schedule on `day` (YYYY-MM-DD, installation time zone). */
-function derived(a: Asset, revisions: Revision[], sch: AssetSchedule, day: string) {
+function derived(a: Asset, sch: AssetSchedule, day: string) {
   const month = monthOf(day)
-  const inForce = revisions.filter(r => monthOf(r.effectiveMonth) <= month).at(-1)
   const residual = sch.residualAt(month)
   const status: AssetStatus = a.archivedAt ? 'archived' : sch.statusAt(day)
   return {
-    status, currentLifeMonths: inForce?.lifeMonths ?? a.lifeMonths, currentResidualValue: fromCents(residual),
+    status, currentLifeMonths: sch.lifeAt(month), currentResidualValue: fromCents(residual),
     depreciable: fromCents(toCents(a.cost) - residual), monthlyQuota: fromCents(sch.nominalMonthlyQuota),
-    currentMonthDepreciation: fromCents(sch.quotaIn(month)), accumulated: s(sch.accumulatedAt(day)), netBookValue: s(sch.netBookValueAt(day)),
+    currentMonthDepreciation: fromCents(sch.quotaIn(month)), accumulated: centsOrNull(sch.accumulatedAt(day)), netBookValue: centsOrNull(sch.netBookValueAt(day)),
     endMonth: sch.endMonth,
   }
 }
@@ -134,6 +148,14 @@ function derived(a: Asset, revisions: Revision[], sch: AssetSchedule, day: strin
 async function load(db: DbOrTx, assetId: string, lock = false) {
   const q = db.select().from(assets).where(eq(assets.id, assetId))
   return (lock ? await q.for('update') : await q)[0] ?? notFound()
+}
+
+/** The row held `FOR UPDATE` for an edit at `version`: 409 asset_archived, then 409 stale. */
+async function loadForEdit(tx: Tx, assetId: string, version: number) {
+  const cur = await load(tx, assetId, true)
+  if (cur.archivedAt) fail(409, 'asset_archived')
+  if (cur.version !== version) fail(409, 'stale')
+  return cur
 }
 
 /** The full asset: company, category, expense, person and disposal projections, the schedule and its revisions. */
@@ -145,7 +167,7 @@ async function view(db: DbOrTx, a: Asset) {
   }).from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).innerJoin(assetCategories, eq(assetCategories.id, assets.categoryId))
     .leftJoin(user, eq(user.id, assets.assignedUserId)).leftJoin(expenses, eq(expenses.id, assets.expenseId)).leftJoin(suppliers, eq(suppliers.id, expenses.supplierId))
     .leftJoin(invoices, eq(invoices.id, assets.disposalInvoiceId)).where(eq(assets.id, a.id))
-  const revisions = (await revisionsOf(db, [a.id])).get(a.id) ?? []
+  const revisions = await revisionsOfAsset(db, a.id)
   const sch = assetScheduleOf(a, revisions, p!.proration)
   const proceeds = a.disposalProceeds === null ? null : toCents(a.disposalProceeds)
   return {
@@ -155,14 +177,14 @@ async function view(db: DbOrTx, a: Asset) {
     expense: a.expenseId ? { id: a.expenseId, registerNumber: p!.expenseNumber, issueDate: p!.expenseDate!, supplierName: p!.supplierName } : null,
     acquiredOn: a.acquiredOn, inServiceOn: a.inServiceOn, cost: a.cost, residualValue: a.residualValue, lifeMonths: a.lifeMonths,
     opening: a.openingAsOf ? { accumulated: a.openingAccumulated!, asOf: a.openingAsOf } : null,
-    ...derived(a, revisions, sch, await today(db)),
+    ...derived(a, sch, await today(db)),
     assignedUser: a.assignedUserId ? { id: a.assignedUserId, name: p!.assigneeName ?? '' } : null,
     serialNumber: a.serialNumber, location: a.location, notes: a.notes, investmentGood: a.investmentGood, regularizationUntil: a.regularizationUntil,
     disposal: a.disposedOn
       ? {
           disposedOn: a.disposedOn, kind: a.disposalKind!, proceeds: a.disposalProceeds,
           invoice: a.disposalInvoiceId ? { id: a.disposalInvoiceId, number: p!.invoiceNumber } : null, notes: a.disposalNotes, disposedBy: a.disposedBy!,
-          netBookValue: s(sch.netBookValueAt(a.disposedOn)), result: s(sch.disposalResult(proceeds)),
+          netBookValue: centsOrNull(sch.netBookValueAt(a.disposedOn)), result: centsOrNull(sch.disposalResult(proceeds)),
         }
       : null,
     schedule: scheduleRows(sch),
@@ -201,11 +223,6 @@ function assertScheduleWritable(entity: Entity, before: Fiscal | null, after: Fi
   assertPeriodOpen(entity.expensesClosedUntil, ...[before, after].filter(f => f !== null).map(depreciationStart))
 }
 
-/** The company row `FOR SHARE`: its proration and closed period do not move until this write ends. */
-async function entityFor(tx: Tx, legalEntityId: string) {
-  return (await tx.select().from(legalEntities).where(eq(legalEntities.id, legalEntityId)).for('share'))[0]!
-}
-
 /** An active category (400 invalid_category); `keep` is the one the asset already has, accepted even if archived since. */
 async function categoryFor(db: DbOrTx, categoryId: string, keep?: string) {
   const [c] = await db.select().from(assetCategories).where(eq(assetCategories.id, categoryId))
@@ -213,12 +230,18 @@ async function categoryFor(db: DbOrTx, categoryId: string, keep?: string) {
   return c!
 }
 
-/** Residual below the cost (400 invalid_residual) and an opening that fits them (400 invalid_opening). */
-function assertValues(f: Fiscal) {
+/**
+ * The values a schedule is made of, saved or previewed (`asset-preview.ts`): the residual below the cost (400
+ * invalid_residual); an opening (an asset already in use) dated the last day of a month on or after the start of use,
+ * with an accumulated of at most cost − residual (400 invalid_opening).
+ */
+export function assertAssetValues(f: Pick<Fiscal, 'cost' | 'residualValue' | 'inServiceOn' | 'openingAccumulated' | 'openingAsOf'>) {
   const cost = toCents(f.cost)
   const residual = toCents(f.residualValue)
   if (residual >= cost) fail(400, 'invalid_residual')
-  if (f.openingAsOf) assertOpening({ accumulated: toCents(f.openingAccumulated!), asOf: f.openingAsOf }, { cost, residual, inServiceOn: f.inServiceOn })
+  if (!f.openingAsOf) return
+  const accumulated = toCents(f.openingAccumulated!)
+  if (!isMonthEnd(f.openingAsOf) || f.openingAsOf < f.inServiceOn || accumulated < 0n || accumulated > cost - residual) fail(400, 'invalid_opening')
 }
 
 // ---- writing
@@ -234,7 +257,7 @@ export async function createAsset(actor: Actor, input: z.output<typeof AssetInpu
  * the life is the category's, the residual 0. `expenseId` (OR-4): made from that expense (checked by the caller).
  */
 export async function insertAsset(tx: Tx, actor: Actor, input: z.output<typeof AssetInput>, opts: { expenseId?: string } = {}) {
-  const entity = await entityFor(tx, (await pickEntity(tx, input.legalEntityId)).id)
+  const entity = await companyForShare(tx, (await pickEntity(tx, input.legalEntityId)).id)
   const category = await categoryFor(tx, input.categoryId)
   if (input.assignedUserId) await requireInternalUser(tx, input.assignedUserId, { personOnly: true })
   const fiscal: Fiscal = {
@@ -242,7 +265,7 @@ export async function insertAsset(tx: Tx, actor: Actor, input: z.output<typeof A
     acquiredOn: input.acquiredOn, inServiceOn: input.inServiceOn ?? input.acquiredOn,
     openingAccumulated: input.opening ? dec(input.opening.accumulated) : null, openingAsOf: input.opening?.asOf ?? null,
   }
-  assertValues(fiscal)
+  assertAssetValues(fiscal)
   assertScheduleWritable(entity, null, fiscal)
   const day = await today(tx)
   const inventoryNumber = await takeNumber(tx, await seriesOf(tx, entity.id, 'asset', true), day)
@@ -267,11 +290,9 @@ const dec = (v: string) => fromCents(toCents(v))
 export async function updateAsset(actor: Actor, assetId: string, patch: z.output<typeof AssetPatch>) {
   requireAccounting(actor)
   return getDb().transaction(async (tx) => {
-    const cur = await load(tx, assetId, true)
-    if (cur.archivedAt) fail(409, 'asset_archived')
-    if (cur.version !== patch.version) fail(409, 'stale')
+    const cur = await loadForEdit(tx, assetId, patch.version)
     const { version, opening, ...set } = patch
-    const entity = await entityFor(tx, cur.legalEntityId)
+    const entity = await companyForShare(tx, cur.legalEntityId)
     const category = await categoryFor(tx, set.categoryId ?? cur.categoryId, cur.categoryId)
     if (set.assignedUserId && set.assignedUserId !== cur.assignedUserId) await requireInternalUser(tx, set.assignedUserId, { personOnly: true })
     const fiscal: Fiscal = {
@@ -283,14 +304,10 @@ export async function updateAsset(actor: Actor, assetId: string, patch: z.output
     const fiscalChanged = FISCAL_FIELDS.some(k => fiscal[k] !== cur[k])
     if (fiscalChanged) {
       if (cur.disposedOn) fail(409, 'asset_disposed')
-      assertValues(fiscal)
+      assertAssetValues(fiscal)
       assertScheduleWritable(entity, cur, fiscal)
       // Revisions (OR-5) must still come after the start of depreciation in Whitespring.
-      try { assetScheduleOf({ ...fiscal, disposedOn: null }, (await revisionsOf(tx, [cur.id])).get(cur.id) ?? [], entity.assetProration) }
-      catch (err) {
-        if (err instanceof RangeError) fail(400, 'invalid_revision')
-        throw err
-      }
+      scheduleOrInvalidRevision({ ...fiscal, disposedOn: null }, await revisionsOfAsset(tx, cur.id), entity.assetProration)
       // Made from an expense (OR-4): a higher cost must still fit in the expense's cost.
       if (cur.expenseId && toCents(fiscal.cost) > toCents(cur.cost)) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, fiscal.cost)
     }
@@ -314,10 +331,8 @@ export async function updateAsset(actor: Actor, assetId: string, patch: z.output
 export async function archiveAsset(actor: Actor, assetId: string, input: z.output<typeof ArchiveAssetInput>) {
   requireAccounting(actor)
   return getDb().transaction(async (tx) => {
-    const cur = await load(tx, assetId, true)
-    if (cur.archivedAt) fail(409, 'asset_archived')
-    if (cur.version !== input.version) fail(409, 'stale')
-    assertScheduleWritable(await entityFor(tx, cur.legalEntityId), cur, null)
+    const cur = await loadForEdit(tx, assetId, input.version)
+    assertScheduleWritable(await companyForShare(tx, cur.legalEntityId), cur, null)
     const [row] = await tx.update(assets).set({ archivedAt: new Date(), archivedBy: actor.userId, archiveReason: input.reason, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
     await audit(tx, actor, 'asset.archive', 'asset', assetId, { inventoryNumber: cur.inventoryNumber })
@@ -334,7 +349,7 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
     if (cur.version !== input.version) fail(409, 'stale')
     // Made from an expense (OR-4): it counts again within the expense's cost, which must still allow it.
     if (cur.expenseId) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, cur.cost)
-    assertScheduleWritable(await entityFor(tx, cur.legalEntityId), null, cur)
+    assertScheduleWritable(await companyForShare(tx, cur.legalEntityId), null, cur)
     const [row] = await tx.update(assets).set({ archivedAt: null, archivedBy: null, archiveReason: null, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
     await audit(tx, actor, 'asset.restore', 'asset', assetId, { inventoryNumber: cur.inventoryNumber })
@@ -345,7 +360,7 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
 // ---- revisions and disposal (OR-5)
 
 export const AssetRevisionInput = z.object({
-  effectiveMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).meta({ description: 'First month it applies to, YYYY-MM: after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
+  effectiveMonth: yearMonth.meta({ description: 'First month it applies to, YYYY-MM: after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
   lifeMonths: LifeMonths.optional().meta({ description: 'New total useful life in months, counted from the start of use (not what is left); default the one in force. Outside the category\'s range it is saved with a `life_out_of_range` warning' }),
   residualValue: money.optional().meta({ description: 'New residual value, less than the cost (400 invalid_residual); default the one in force' }),
   reason: z.string().trim().min(1).max(500).meta({ description: 'Why the estimate changes, e.g. «Es renovarà abans»' }),
@@ -372,12 +387,10 @@ export const UndisposeAssetQuery = z.object({ version: z.coerce.number().int().p
 export async function reviseAsset(actor: Actor, assetId: string, input: z.output<typeof AssetRevisionInput>, key?: string) {
   requireAccounting(actor)
   return onceByKey(actor.userId, key, 'assets.revise', async (tx) => {
-    const cur = await load(tx, assetId, true)
-    if (cur.archivedAt) fail(409, 'asset_archived')
-    if (cur.version !== input.version) fail(409, 'stale')
+    const cur = await loadForEdit(tx, assetId, input.version)
     if (cur.disposedOn) fail(409, 'asset_disposed')
-    const entity = await entityFor(tx, cur.legalEntityId)
-    const revisions = (await revisionsOf(tx, [cur.id])).get(cur.id) ?? []
+    const entity = await companyForShare(tx, cur.legalEntityId)
+    const revisions = await revisionsOfAsset(tx, cur.id)
     const last = revisions.at(-1)
     if (input.effectiveMonth <= monthOf(cur.openingAsOf ?? cur.inServiceOn) || (last && input.effectiveMonth <= monthOf(last.effectiveMonth))) fail(400, 'invalid_revision')
     const lifeMonths = input.lifeMonths ?? last?.lifeMonths ?? cur.lifeMonths
@@ -385,11 +398,7 @@ export async function reviseAsset(actor: Actor, assetId: string, input: z.output
     if (toCents(residualValue) >= toCents(cur.cost)) fail(400, 'invalid_residual')
     const effectiveMonth = `${input.effectiveMonth}-01`
     // A month so far ahead that the schedule cannot reach it is not a revision either.
-    try { assetScheduleOf(cur, [...revisions, { effectiveMonth, lifeMonths, residualValue }], entity.assetProration) }
-    catch (err) {
-      if (err instanceof RangeError) fail(400, 'invalid_revision')
-      throw err
-    }
+    scheduleOrInvalidRevision(cur, [...revisions, { effectiveMonth, lifeMonths, residualValue }], entity.assetProration)
     assertPeriodOpen(entity.expensesClosedUntil, effectiveMonth)
     await tx.insert(assetRevisions).values({ assetId, effectiveMonth, lifeMonths, residualValue, reason: input.reason, createdBy: actor.userId })
     const [row] = await tx.update(assets).set({ version: cur.version + 1, updatedAt: new Date() }).where(eq(assets.id, assetId)).returning()
@@ -415,8 +424,8 @@ export async function disposeAsset(actor: Actor, assetId: string, input: z.outpu
     if (cur.archivedAt) fail(409, 'asset_archived')
     if (cur.disposedOn) fail(409, 'already_disposed')
     if (cur.version !== input.version) fail(409, 'stale')
-    const entity = await entityFor(tx, cur.legalEntityId)
-    const last = ((await revisionsOf(tx, [cur.id])).get(cur.id) ?? []).at(-1)
+    const entity = await companyForShare(tx, cur.legalEntityId)
+    const last = (await revisionsOfAsset(tx, cur.id)).at(-1)
     if (input.disposedOn < depreciationStart(cur) || (last && monthOf(input.disposedOn) < monthOf(last.effectiveMonth))) fail(400, 'invalid_disposal_date')
     if (input.invoiceId) {
       const [inv] = await tx.select({ legalEntityId: invoices.legalEntityId, kind: invoices.kind, status: invoices.status }).from(invoices).where(eq(invoices.id, input.invoiceId))
@@ -441,7 +450,7 @@ export async function undisposeAsset(actor: Actor, assetId: string, input: z.out
     if (cur.archivedAt) fail(409, 'asset_archived')
     if (!cur.disposedOn) fail(409, 'not_disposed')
     if (cur.version !== input.version) fail(409, 'stale')
-    const entity = await entityFor(tx, cur.legalEntityId)
+    const entity = await companyForShare(tx, cur.legalEntityId)
     assertPeriodOpen(entity.expensesClosedUntil, cur.disposedOn!)
     const [row] = await tx.update(assets).set({
       disposedOn: null, disposalKind: null, disposalProceeds: null, disposalInvoiceId: null, disposalNotes: null, disposedBy: null,
@@ -481,9 +490,8 @@ export async function listAssets(actor: Actor, f: Partial<z.output<typeof AssetL
     .from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).where(and(...where))
   const revisions = await revisionsOf(db, all.map(r => r.asset.id))
   const computed = new Map(all.map(({ asset, currency, proration }) => {
-    const revs = revisions.get(asset.id) ?? []
-    const sch = assetScheduleOf(asset, revs, proration)
-    return [asset.id, { asset, currency, sch, d: derived(asset, revs, sch, day) }]
+    const sch = assetScheduleOf(asset, revisions.get(asset.id) ?? [], proration)
+    return [asset.id, { asset, currency, sch, d: derived(asset, sch, day) }]
   }))
   const matching = [...computed.values()].filter(c => !statuses || statuses.includes(c.d.status))
 

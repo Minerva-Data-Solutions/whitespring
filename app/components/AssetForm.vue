@@ -73,7 +73,6 @@ watch(() => form.categoryId, () => {
   Object.assign(form, lifeText(category.value.defaultLifeMonths))
 })
 
-const AMOUNT = /^\d{1,12}([.,]\d{1,2})?$/
 const INT = /^\d{1,4}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const totalMonths = computed(() => {
@@ -84,14 +83,13 @@ const totalMonths = computed(() => {
   return n >= 1 && n <= 1200 ? n : null
 })
 const nul = (s: string) => (s.trim() ? s.trim() : null)
-const amount = (s: string) => toApiAmount(s)
 
 // ---- the body sent to the API
 function bodyOf(f: Form, months: number | null) {
-  const opening = f.inUse ? { accumulated: amount(f.openingAccumulated), asOf: f.openingAsOf } : null
+  const opening = f.inUse ? { accumulated: toApiAmount(f.openingAccumulated), asOf: f.openingAsOf } : null
   return {
-    name: f.name.trim(), categoryId: f.categoryId, acquiredOn: f.acquiredOn, inServiceOn: f.inServiceOn || f.acquiredOn, cost: amount(f.cost),
-    residualValue: f.residualValue.trim() ? amount(f.residualValue) : '0', lifeMonths: months, opening,
+    name: f.name.trim(), categoryId: f.categoryId, acquiredOn: f.acquiredOn, inServiceOn: f.inServiceOn || f.acquiredOn, cost: toApiAmount(f.cost),
+    residualValue: f.residualValue.trim() ? toApiAmount(f.residualValue) : '0', lifeMonths: months, opening,
     assignedUserId: f.assignedUserId || null, serialNumber: nul(f.serialNumber), location: nul(f.location), notes: nul(f.notes),
     investmentGood: f.investmentGood, regularizationUntil: f.investmentGood ? nul(f.regularizationUntil) : null,
   }
@@ -128,9 +126,9 @@ function rebase(a: Asset | null, all = false) {
 watch(() => props.asset, a => rebase(a))
 
 // ---- the server's schedule while editing; an answer to an older edit is dropped
-const sendable = computed(() => !!form.legalEntityId && AMOUNT.test(form.cost.trim()) && (!form.residualValue.trim() || AMOUNT.test(form.residualValue.trim()))
+const sendable = computed(() => !!form.legalEntityId && AMOUNT_RE.test(form.cost.trim()) && (!form.residualValue.trim() || AMOUNT_RE.test(form.residualValue.trim()))
   && totalMonths.value !== null && DATE.test(form.acquiredOn) && (!form.inServiceOn || DATE.test(form.inServiceOn))
-  && (!form.inUse || (AMOUNT.test(form.openingAccumulated.trim()) && DATE.test(form.openingAsOf))))
+  && (!form.inUse || (AMOUNT_RE.test(form.openingAccumulated.trim()) && DATE.test(form.openingAsOf))))
 const preview = ref<AssetPreview | null>(null)
 const calcState = ref<'idle' | 'pending' | 'invalid' | 'error'>('idle')
 const calcError = ref('')

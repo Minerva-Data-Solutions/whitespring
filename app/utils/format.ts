@@ -46,6 +46,8 @@ export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_
 
 /** Pattern for an amount typed by a person: digits and up to two decimals after a comma or a point. */
 export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
+/** A whole amount typed by a person, as the API takes it: up to 12 digits and two decimals after a comma or a point. */
+export const AMOUNT_RE = /^\d{1,12}([.,]\d{1,2})?$/
 
 /** API percentage (decimal string, e.g. "4.500") → "4,5 %". Presentation only. */
 export function formatPercent(value: string, locale: string) {

@@ -13,7 +13,8 @@ import { onceByKey } from '../idempotency'
 import { text } from '../../utils/schemas'
 import { requireAccounting } from './access'
 
-const LifeMonths = z.number().int().min(1).max(1200)
+/** A useful life in months (an asset's, a category's default). */
+export const LifeMonths = z.number().int().min(1).max(1200)
 const Years = z.number().int().min(1).max(100)
 export const AssetCategoryInput = z.object({
   name: text(100).meta({ description: 'e.g. «Equips informàtics» or «Programari»' }),

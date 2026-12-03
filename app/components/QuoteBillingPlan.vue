@@ -126,7 +126,7 @@ const preview = ref<PlanPreview | null>(null)
 const previewState = ref<'idle' | 'pending' | 'ready' | 'error'>('idle')
 /** A refused save: stays under the list (and is read with it) until the plan changes. */
 const planError = ref<string | null>(null)
-const SHARE = { percent: /^\d{1,3}([.,]\d{1,3})?$/, amount: /^\d{1,12}([.,]\d{1,2})?$/ }
+const SHARE = { percent: /^\d{1,3}([.,]\d{1,3})?$/, amount: AMOUNT_RE }
 /** A share as the API reads it, or null while it is empty or not a number yet (the format only; the server sums). */
 function shareOf(r: Row) {
   const v = r.share.trim()

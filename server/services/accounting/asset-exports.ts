@@ -22,14 +22,13 @@ import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { toCsv } from '../exports'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { id } from '../../utils/schemas'
+import { id, yearMonth } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { monthOf } from './asset-schedule'
-import { assetScheduleOf, revisionsOf } from './assets'
+import { monthIndex, monthOf } from './asset-schedule'
+import { assetScheduleOf, centsOrNull as m, revisionsOf } from './assets'
 import { snapshot } from './expense-exports'
 
 const format = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
-const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 
 export const AssetRegisterQuery = z.object({
   legalEntityId: id.meta({ description: 'The company whose assets they are' }),
@@ -44,9 +43,6 @@ export const AssetScheduleQuery = z.object({
   to: yearMonth.meta({ description: 'Last month, YYYY-MM (on or after `from`, at most 120 months: else 400 invalid_month_range)' }),
   format,
 })
-
-const m = (c: bigint | null) => (c === null ? null : fromCents(c))
-const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1
 
 async function companyOf(db: DbOrTx, legalEntityId: string) {
   const [e] = await db.select({ id: legalEntities.id, currency: legalEntities.currency, proration: legalEntities.assetProration }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
@@ -64,10 +60,7 @@ async function schedulesOf(db: DbOrTx, legalEntityId: string) {
   const revisions = await revisionsOf(db, rows.map(r => r.a.id))
   return {
     company,
-    assets: rows.map((r) => {
-      const revs = revisions.get(r.a.id) ?? []
-      return { ...r, revisions: revs, sch: assetScheduleOf(r.a, revs, company.proration) }
-    }),
+    assets: rows.map(r => ({ ...r, sch: assetScheduleOf(r.a, revisions.get(r.a.id) ?? [], company.proration) })),
   }
 }
 
@@ -85,7 +78,7 @@ async function registerRows(db: DbOrTx, q: Omit<z.output<typeof AssetRegisterQue
   const from = `${q.year}-01`
   const to = `${q.year}-12`
   const before = `${q.year - 1}-12`
-  return all.flatMap(({ a, category, expenseNumber, supplierName, revisions, sch }) => {
+  return all.flatMap(({ a, category, expenseNumber, supplierName, sch }) => {
     if (a.disposedOn && a.disposedOn < first) return [] // gone before the year
     if (a.acquiredOn > last && a.inServiceOn > last) return [] // not yet the company's
     const disposedInYear = !!a.disposedOn && a.disposedOn <= last
@@ -104,11 +97,10 @@ async function registerRows(db: DbOrTx, q: Omit<z.output<typeof AssetRegisterQue
     const concerned = !inServiceBefore || startNet === null || startNet > 0n || depreciation === null || depreciation !== 0n || disposedInYear
     if (!concerned) return []
     const endMonth = monthOf(disposedInYear ? a.disposedOn! : last)
-    const inForce = revisions.filter(r => monthOf(r.effectiveMonth) <= endMonth).at(-1)
     const proceeds = a.disposalProceeds === null ? null : toCents(a.disposalProceeds)
     return [{
       assetId: a.id, inventoryNumber: a.inventoryNumber, name: a.name, category, acquiredOn: a.acquiredOn, inServiceOn: a.inServiceOn,
-      cost: a.cost, residualValue: fromCents(sch.residualAt(endMonth)), lifeMonths: inForce?.lifeMonths ?? a.lifeMonths, currency: company.currency,
+      cost: a.cost, residualValue: fromCents(sch.residualAt(endMonth)), lifeMonths: sch.lifeAt(endMonth), currency: company.currency,
       openingAccumulated: a.openingAccumulated, openingAsOf: a.openingAsOf,
       accumulatedStart: m(start), depreciation: m(depreciation), accumulatedEnd: m(end), netBookValueEnd: m(net),
       disposedOn: disposedInYear ? a.disposedOn : null, disposalKind: disposedInYear ? a.disposalKind : null,
