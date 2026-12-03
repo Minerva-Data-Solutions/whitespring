@@ -11,8 +11,10 @@
 // on its date and gives the result (proceeds − net book value), and can be undone.
 // The closed period (OR-6, spec «Edició i període tancat»): the company's `expenses_closed_until` also locks every
 // quota of a closed month. Creating, archiving, restoring or changing a fiscal field when depreciation in Whitespring
-// starts on or before it (before or after the change: `assertScheduleWritable`), a revision from a month that starts
-// on or before it, and a disposal (or undoing one) dated on or before it answer 409 period_closed. Every write that
+// starts on or before it (before or after the change: `assertScheduleWritable`) — and, for an asset made from an
+// expense, archiving, restoring or changing its cost when the expense is dated on or before it (its investments move:
+// `assertExpensePeriodOpen`) —, a revision from a month that starts on or before it, and a disposal (or undoing one)
+// dated on or before it answer 409 period_closed. Every write that
 // moves a quota reads the date with the company row held `FOR SHARE` (`entityFor`); closing takes it `FOR UPDATE`, so a
 // close and an asset write never interleave.
 // An asset made from an expense (OR-4, `expense-assets.ts`) keeps the assets of that expense within its cost: raising
@@ -32,7 +34,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { addDays } from '../../../shared/utils/tz'
 import { requireAccounting } from './access'
 import { LifeMonths, lifeWarnings } from './asset-categories'
-import { assertAssetFitsExpense } from './asset-links'
+import { assertAssetFitsExpense, assertExpensePeriodOpen } from './asset-links'
 import { assetSchedule, isMonthEnd, monthOf, type AssetProration, type AssetSchedule } from './asset-schedule'
 import { afterCursor, pageOf, pickEntity, today } from './documents'
 import { assertPeriodOpen, companyForShare } from './expenses-period'
@@ -113,6 +115,17 @@ function scheduleOrInvalidRevision(...args: Parameters<typeof assetScheduleOf>) 
     if (err instanceof RangeError) fail(400, 'invalid_revision')
     throw err
   }
+}
+
+/**
+ * The schedule an edit would leave (saved by `updateAsset` or previewed by `asset-preview.ts`) with the asset's stored
+ * revisions: every revised residual still below the cost (400 invalid_residual, as a new revision) and every revision
+ * still after the start (400 invalid_revision).
+ */
+export function revisedSchedule(...args: Parameters<typeof assetScheduleOf>) {
+  const [f, revisions] = args
+  if (revisions.some(r => toCents(r.residualValue) >= toCents(f.cost))) fail(400, 'invalid_residual')
+  return scheduleOrInvalidRevision(...args)
 }
 
 /** The rows of a schedule as the API returns them (decimal strings). */
@@ -306,9 +319,11 @@ export async function updateAsset(actor: Actor, assetId: string, patch: z.output
       if (cur.disposedOn) fail(409, 'asset_disposed')
       assertAssetValues(fiscal)
       assertScheduleWritable(entity, cur, fiscal)
-      // Revisions (OR-5) must still come after the start of depreciation in Whitespring.
-      scheduleOrInvalidRevision({ ...fiscal, disposedOn: null }, await revisionsOfAsset(tx, cur.id), entity.assetProration)
-      // Made from an expense (OR-4): a higher cost must still fit in the expense's cost.
+      // Revisions (OR-5) must still come after the start of depreciation in Whitespring, with residuals below the cost.
+      revisedSchedule({ ...fiscal, disposedOn: null }, await revisionsOfAsset(tx, cur.id), entity.assetProration)
+      // Made from an expense (OR-4): a new cost moves the expense's investments (not in its closed period) and a higher
+      // one must still fit in the expense's cost.
+      if (fiscal.cost !== cur.cost) await assertExpensePeriodOpen(tx, entity.expensesClosedUntil, cur.expenseId)
       if (cur.expenseId && toCents(fiscal.cost) > toCents(cur.cost)) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, fiscal.cost)
     }
     const investmentGood = set.investmentGood ?? cur.investmentGood
@@ -332,7 +347,10 @@ export async function archiveAsset(actor: Actor, assetId: string, input: z.outpu
   requireAccounting(actor)
   return getDb().transaction(async (tx) => {
     const cur = await loadForEdit(tx, assetId, input.version)
-    assertScheduleWritable(await companyForShare(tx, cur.legalEntityId), cur, null)
+    const entity = await companyForShare(tx, cur.legalEntityId)
+    assertScheduleWritable(entity, cur, null)
+    // Made from an expense: it leaves the investments of the expense's period, which must be open.
+    await assertExpensePeriodOpen(tx, entity.expensesClosedUntil, cur.expenseId)
     const [row] = await tx.update(assets).set({ archivedAt: new Date(), archivedBy: actor.userId, archiveReason: input.reason, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
     await audit(tx, actor, 'asset.archive', 'asset', assetId, { inventoryNumber: cur.inventoryNumber })
@@ -349,7 +367,9 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
     if (cur.version !== input.version) fail(409, 'stale')
     // Made from an expense (OR-4): it counts again within the expense's cost, which must still allow it.
     if (cur.expenseId) await assertAssetFitsExpense(tx, cur.expenseId, cur.id, cur.cost)
-    assertScheduleWritable(await companyForShare(tx, cur.legalEntityId), null, cur)
+    const entity = await companyForShare(tx, cur.legalEntityId)
+    assertScheduleWritable(entity, null, cur)
+    await assertExpensePeriodOpen(tx, entity.expensesClosedUntil, cur.expenseId)
     const [row] = await tx.update(assets).set({ archivedAt: null, archivedBy: null, archiveReason: null, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
     await audit(tx, actor, 'asset.restore', 'asset', assetId, { inventoryNumber: cur.inventoryNumber })

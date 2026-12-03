@@ -8,7 +8,8 @@
 // OR-5: «Revisa la vida útil» (ReviseAssetDialog) and «Dona de baixa» (DisposeAssetDialog); the revisions are listed
 // under the schedule, and a disposal has its own card (day, kind, proceeds, invoice, net book value and the result as
 // a gain or a loss in words) with «Desfés la baixa». OR-6: with the company's period closed, a note says what still
-// changes; when depreciation starts in it the fiscal fields are read only and archiving, restoring or undoing a
+// changes for the asset in its state (none for a disposed or archived one it does not lock: the disposal card says
+// when the disposal cannot be undone); when depreciation starts in it the fiscal fields are read only and archiving, restoring or undoing a
 // disposal dated in it are not offered (the server refuses them anyway).
 // OR-7: «Fitxers» (ReceiptList with `assetId`: the warranty, a photo of the serial number; upload, download and
 // withdraw with a confirmation), read only when archived; the purchase receipts are linked on the expense.
@@ -103,6 +104,14 @@ const disposeDialog = ref<{ open: () => void }>()
 const disposeAction = ref<HTMLButtonElement>()
 const closedFiscal = computed(() => !!asset.value && fiscalClosed(asset.value))
 const undoClosed = computed(() => !!asset.value?.disposal && !!asset.value.periodClosedUntil && asset.value.disposal.disposedOn <= asset.value.periodClosedUntil)
+/** What the closed period means for this asset in its state; none when it changes nothing still offered. */
+const periodNote = computed(() => {
+  const a = asset.value
+  if (!a?.periodClosedUntil) return ''
+  if (a.archivedAt) return closedFiscal.value ? 'accounting.assets.periodClosedArchived' : ''
+  if (a.disposal) return closedFiscal.value ? 'accounting.assets.periodClosedDisposed' : ''
+  return closedFiscal.value ? 'accounting.assets.periodClosedFiscal' : 'accounting.assets.periodClosed'
+})
 const fiscalLockedText = computed(() => (asset.value?.disposal ? t('accounting.assets.fiscalLocked') : closedFiscal.value ? t('accounting.assets.fiscalClosed', { date: day(asset.value!.periodClosedUntil!) }) : ''))
 function revised(saved: AssetSaved) {
   asset.value = saved
@@ -159,9 +168,9 @@ function resultText(r: string | null) {
         <AppIcon name="lock" :size="18" />
         <span>{{ t('accounting.assets.archivedHelp', { when: when(asset.archivedAt), reason: asset.archiveReason ?? '' }) }}</span>
       </div>
-      <div v-if="asset.periodClosedUntil && (!asset.archivedAt || closedFiscal)" role="status" class="alert">
+      <div v-if="periodNote" role="status" class="alert">
         <AppIcon name="lock" :size="18" />
-        <span>{{ t(asset.archivedAt ? 'accounting.assets.periodClosedArchived' : closedFiscal ? 'accounting.assets.periodClosedFiscal' : 'accounting.assets.periodClosed', { date: day(asset.periodClosedUntil) }) }}</span>
+        <span>{{ t(periodNote, { date: day(asset.periodClosedUntil!) }) }}</span>
       </div>
       <div v-if="notice" role="status" class="alert alert-warning">
         <AppIcon name="warn" :size="18" />
@@ -174,7 +183,10 @@ function resultText(r: string | null) {
 
       <section class="card bg-base-100" aria-labelledby="h-asset-today">
         <div class="card-body gap-3">
-          <h2 id="h-asset-today" class="section-title">{{ t('accounting.assets.today') }}</h2>
+          <div>
+            <h2 id="h-asset-today" class="section-title">{{ t('accounting.assets.today') }}</h2>
+            <p class="text-meta muted mt-1">{{ t(asset.disposal ? 'accounting.assets.todayHelpDisposed' : 'accounting.assets.todayHelp') }}</p>
+          </div>
           <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-sm">
             <div><dt class="text-meta muted">{{ t('accounting.assets.cost') }}</dt><dd class="num">{{ m(asset.cost) }}</dd></div>
             <div><dt class="text-meta muted">{{ t('accounting.assets.accumulated') }}</dt><dd class="num">{{ m(asset.accumulated) }}</dd></div>

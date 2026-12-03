@@ -1,7 +1,7 @@
 import { smtpConfig } from './mail'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, taxExemptions, taxRates } from '../database/schema'
+import { assets, expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, taxExemptions, taxRates } from '../database/schema'
 import { requireAdmin, type Actor } from './access/actor'
 import { appIdentity } from './app-identity'
 import { audit } from './audit'
@@ -77,15 +77,17 @@ async function checkTaxDefaults(tx: DbOrTx, id: string, input: LegalEntityInput)
 
 /**
  * A company's currency is the one of its stored amounts (an expense's totals and cost, its direct costs, the documents'
- * defaults): once it has any expense, recurring expense, invoice or quote, archived ones included, it is fixed
- * (409 currency_in_use). Changing it would relabel stored sums and turn complete expenses incomplete.
+ * defaults, an asset's cost, depreciation and disposal): once it has any expense, recurring expense, invoice, quote or
+ * asset, archived ones included, it is fixed (409 currency_in_use). Changing it would relabel stored sums and turn
+ * complete expenses incomplete.
  */
 async function assertCurrencyFree(tx: DbOrTx, id: string) {
   const used = await tx.execute<{ used: boolean }>(sql`select (
     exists (select 1 from ${expenses} where ${expenses.legalEntityId} = ${id})
     or exists (select 1 from ${recurringExpenses} where ${recurringExpenses.legalEntityId} = ${id})
     or exists (select 1 from ${invoices} where ${invoices.legalEntityId} = ${id})
-    or exists (select 1 from ${quotes} where ${quotes.legalEntityId} = ${id})) as used`)
+    or exists (select 1 from ${quotes} where ${quotes.legalEntityId} = ${id})
+    or exists (select 1 from ${assets} where ${assets.legalEntityId} = ${id})) as used`)
   if (used.rows[0]?.used) fail(409, 'currency_in_use')
 }
 

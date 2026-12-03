@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // Accounting → Configuració → Amortització (accounting-assets OR-1): how the first and the disposal month of the
 // company's assets count (by days or whole) and the expense cost from which converting an expense into an asset is
-// suggested. Everyone with the accounting flag reads it; only an admin changes it (the API decides).
+// suggested. Everyone with the accounting flag reads it; only an admin changes it (the API decides). Changing the
+// proration recalculates every schedule of the company, so «Desa» asks first (the server still refuses it with
+// `409 period_closed` if a schedule reaches the closed period).
 interface Settings { legalEntityId: string, currency: string, proration: 'daily' | 'whole_month', suggestThreshold: string | null }
 
 const PRORATIONS = ['daily', 'whole_month'] as const
 const props = defineProps<{ entityId: string, canEdit: boolean }>()
 const { t, locale } = useI18n()
 const toasts = useToasts()
+const { confirm } = useConfirm()
 
 const { data: settings, refresh, error } = await useFetch<Settings>(() => `/api/v1/legal-entities/${props.entityId}/asset-settings`)
 const form = reactive({ proration: 'daily' as Settings['proration'], threshold: '' })
@@ -18,6 +21,11 @@ watch(settings, (s) => {
 
 const saving = ref(false)
 async function save() {
+  if (settings.value && form.proration !== settings.value.proration && !await confirm({
+    title: t('accounting.assetSettings.confirmTitle'),
+    text: t('accounting.assetSettings.confirmText', { proration: t(`accounting.assetSettings.prorations.${form.proration}`) }),
+    confirmLabel: t('accounting.assetSettings.confirm'),
+  })) return
   saving.value = true
   try {
     await $fetch<unknown>(`/api/v1/legal-entities/${props.entityId}/asset-settings` as string, {

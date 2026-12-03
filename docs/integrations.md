@@ -208,7 +208,7 @@ Les despeses no fan servir cap servei extern: ni OCR, ni visió, ni consulta de 
     `tax_mismatch`, `tax_rate_required`, `duplicate_expense` (amb `data.expenseId`), `expense_archived`, `not_archived`,
     `not_to_confirm`, `not_needing_review`, `already_paid`, `not_paid`, `period_closed` (amb `data.closedUntil`),
     `closed_until_future`, `managed_by_expense` (amb `data.expenseId`), `next_on_past`, `currency_in_use` (canviar la
-    moneda d'una societat amb despeses, factures o pressupostos). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
+    moneda d'una societat amb despeses, factures, pressupostos o actius). Bloqueig nou de `moveProject`: `has_expenses`. Avisos (`warnings`, no errors):
     `supplier_tax_id_exists`, `possible_duplicate`. Reutilitzats: `period_locked`, `currency_mismatch`,
     `invalid_project`, `invalid_tax_rate`, `invalid_bank_account`, `paid_on_future`.
 
@@ -225,7 +225,8 @@ llegir. Spec: [accounting-assets](../product/specs/accounting-assets.md).
      cost per defecte és el que queda de la despesa). La suma no pot passar del cost de la despesa:
      `409 asset_cost_exceeds_expense` amb `data.available`. Amb `Idempotency-Key`, un reintent no en crea més.
   2. Un actiu comprat abans: `createAsset` amb `opening` (`accumulated`, `asOf` l'últim dia d'un mes) si ja s'amortitzava;
-     `previewAsset` (`POST /accounting/asset-preview`) en mostra el quadre sense desar.
+     `previewAsset` (`POST /accounting/asset-preview`) en mostra el quadre sense desar; per a una edició, amb `assetId`
+     hi aplica les revisions i la baixa de l'actiu (`400 invalid_asset` si no és de la societat).
   3. Canvis: `reviseAsset` (`effectiveMonth` `YYYY-MM`, vida total i/o residual, motiu), `disposeAsset` /
      `undisposeAsset` (la baixa no mou diners: una factura de venda s'emet a part) i `archiveAsset` / `restoreAsset` per a
      un error. Edicions amb `version` (`409 stale`); una vida fora del rang de la categoria torna l'avís
@@ -247,7 +248,7 @@ llegir. Spec: [accounting-assets](../product/specs/accounting-assets.md).
 - Llistes d'actius amb `legalEntityId`, `categoryId`, `status` (`active` \| `fully_depreciated` \| `disposed` \|
   `archived`), `assignedUserId`, `expenseId`, `q`, `includeArchived`, `limit` i cursor, i `summary` per moneda (amb
   `unknownCount`).
-  - Errors nous: `invalid_year_range`, `invalid_residual`, `invalid_opening`, `invalid_revision`,
+  - Errors nous: `invalid_year_range`, `invalid_residual`, `invalid_opening`, `invalid_revision`, `invalid_asset`,
     `invalid_disposal_date`, `invalid_invoice`, `invalid_month_range`, `asset_archived`, `asset_disposed`,
     `already_disposed`, `not_disposed`, `asset_cost_required`, `asset_cost_exceeds_expense` (amb `data.available` en
     convertir, pujar el cost d'un actiu o restaurar-lo, i amb `data.capitalizedCost` en baixar el cost de la despesa),

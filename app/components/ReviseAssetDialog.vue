@@ -4,7 +4,7 @@
 // server accepts (after the start or opening month, the last revision and the company's closed period) or this month;
 // the life and residual start at the ones in force and only what changed is sent. The server checks everything and
 // answers the asset with its new schedule (and a `life_out_of_range` warning, which the page shows).
-import { firstRevisionMonth, type Asset, type AssetSaved } from '~/utils/assets'
+import { fiscalClosed, firstRevisionMonth, type Asset, type AssetSaved } from '~/utils/assets'
 
 const props = defineProps<{ asset: Asset }>()
 const emit = defineEmits<{ saved: [asset: AssetSaved] }>()
@@ -57,7 +57,7 @@ async function save() {
       <form v-if="form.open" class="modal-box max-w-md flex flex-col gap-4" v-submit="save">
         <div>
           <h2 id="revise-asset-title" class="section-title">{{ t('accounting.assets.revise.title') }}</h2>
-          <p class="text-sm muted mt-1">{{ t('accounting.assets.revise.help') }}</p>
+          <p class="text-sm muted mt-1">{{ t(fiscalClosed(asset) ? 'accounting.assets.revise.helpClosed' : 'accounting.assets.revise.help') }}</p>
         </div>
         <label class="form-control"><span class="label">{{ t('accounting.assets.revise.month') }}</span>
           <input v-model="form.effectiveMonth" type="month" required :min="minMonth" pattern="\d{4}-\d{2}" placeholder="AAAA-MM" class="input input-sm w-full" aria-describedby="revise-month-help">

@@ -122,6 +122,29 @@ describe('editing, archiving and restoring', () => {
     await close(w, null)
     expect((await restoreAsset(w.accountant, later.id, { version: again.version })).status).toBe('active')
   })
+
+  it('made from an expense dated in the closed period: archiving, restoring or changing its cost is refused even when depreciation starts later (nasty judge r1)', async () => {
+    const w = await world()
+    const vat = await createTaxRate(w.admin, w.minerva.id, { name: 'IGI 4,5', percent: '4.5' })
+    const hardware = await createExpenseCategory(w.admin, { name: 'Maquinari' })
+    const e = await createExpense(w.accountant, routes.createExpense.body.parse({
+      legalEntityId: w.minerva.id, categoryId: hardware.id, documentKind: 'full', documentNumber: 'F-1', issueDate: '2026-09-15', lines: [{ base: '2400', taxRateId: vat.id }],
+    }))
+    const { assets: [kept, gone] } = await convertExpenseToAssets(w.accountant, e.id, routes.convertExpenseToAssets.body.parse({
+      assets: [{ name: 'Portàtil', categoryId: w.equips.id, cost: '1200', inServiceOn: '2026-10-01' }, { name: 'Pantalla', categoryId: w.equips.id, cost: '1000', inServiceOn: '2026-10-01' }],
+    }))
+    const archived = await archiveAsset(w.accountant, gone!.id, { reason: 'Error', version: gone!.version })
+    await close(w, '2026-09-30')
+    // Each would move part of September's investments to its costs (or back).
+    await closed(archiveAsset(w.accountant, kept!.id, { reason: 'Error', version: kept!.version }))
+    await closed(restoreAsset(w.accountant, gone!.id, { version: archived.version }))
+    await closed(updateAsset(w.accountant, kept!.id, { cost: '1000', version: kept!.version }))
+    // What does not touch the cost still changes: its depreciation starts in the open period.
+    const edited = await updateAsset(w.accountant, kept!.id, { lifeMonths: 36, name: 'Portàtil Anna', version: kept!.version })
+    expect([edited.lifeMonths, edited.name, edited.cost]).toEqual([36, 'Portàtil Anna', '1200.00'])
+    await close(w, null)
+    expect((await updateAsset(w.accountant, kept!.id, { cost: '1100', version: edited.version })).cost).toBe('1100.00')
+  })
 })
 
 describe('revisions and disposal', () => {
@@ -165,6 +188,16 @@ describe('the company', () => {
     await close(w, '2026-09-30')
     expect((await setAssetSettings(w.admin, w.minerva.id, { proration: 'whole_month', suggestThreshold: null })).proration).toBe('whole_month')
     expect((await getAsset(w.accountant, opening.id)).proration).toBe('whole_month')
+  })
+
+  it('its currency is fixed once it has an asset, archived included (409 currency_in_use; nasty judge r1)', async () => {
+    const w = await world()
+    const base = { name: 'Minerva', country: 'AD' }
+    const a = await asset(w)
+    await expectFail(saveLegalEntity(w.admin, { ...base, currency: 'USD' }, w.minerva.id), 409, 'currency_in_use')
+    await archiveAsset(w.accountant, a.id, { reason: 'Error', version: a.version })
+    await expectFail(saveLegalEntity(w.admin, { ...base, currency: 'USD' }, w.minerva.id), 409, 'currency_in_use')
+    expect((await getAsset(w.accountant, a.id)).currency).toBe('EUR')
   })
 
   it('other companies are not affected; the asset says the closed date', async () => {

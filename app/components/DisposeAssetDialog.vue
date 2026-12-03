@@ -3,14 +3,15 @@
 // day the server accepts: the start of depreciation, the month of the last revision, the day after the closed period),
 // the kind, what was obtained and, for a sale, its invoice (SearchPicker over the issued invoices of the asset's
 // company). The server checks everything, depreciates up to that day and answers the asset with the disposal's result,
-// which the page shows. An asset entered by mistake is archived instead (said in the help).
-import { ASSET_DISPOSAL_KINDS, firstDisposalDay, type Asset, type AssetDisposalKind } from '~/utils/assets'
+// which the page shows. An asset entered by mistake is archived instead (said in the help, unless the closed period
+// keeps it from being archived). Today's net book value is there to compare the proceeds with.
+import { ASSET_DISPOSAL_KINDS, firstDisposalDay, fiscalClosed, type Asset, type AssetDisposalKind } from '~/utils/assets'
 
 const props = defineProps<{ asset: Asset }>()
 const emit = defineEmits<{ saved: [asset: Asset] }>()
 
 const { t } = useI18n()
-const { day } = useFormat()
+const { day, money } = useFormat()
 const message = useErrorMessage()
 const tz = useTz()
 
@@ -51,7 +52,8 @@ async function save() {
       <form v-if="form.open" class="modal-box max-w-md flex flex-col gap-4" v-submit="save">
         <div>
           <h2 id="dispose-asset-title" class="section-title">{{ t('accounting.assets.dispose.title', { name: `${asset.inventoryNumber} · ${asset.name}` }) }}</h2>
-          <p class="text-sm muted mt-1">{{ t('accounting.assets.dispose.help') }}</p>
+          <p class="text-sm muted mt-1">{{ t(fiscalClosed(asset) ? 'accounting.assets.dispose.helpClosed' : 'accounting.assets.dispose.help') }}</p>
+          <p v-if="asset.netBookValue != null" class="text-sm mt-1 num">{{ t('accounting.assets.dispose.netToday', { amount: money(asset.netBookValue, asset.currency) }) }}</p>
         </div>
         <div class="grid grid-cols-2 gap-3 items-start">
           <label class="form-control"><span class="label">{{ t('accounting.assets.dispose.date') }}</span>

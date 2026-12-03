@@ -4,8 +4,9 @@
 // or only months); «Ja estava en ús» opens the opening (what was depreciated before Whitespring, up to the end of a
 // month). «Fitxa» holds the rest: the person who has it (SearchPicker over the team), serial number, location,
 // investment good and its regularisation date, notes. While the person types, the server computes the schedule (POST
-// /accounting/asset-preview, debounced; an answer to an older edit is dropped) and the side card says the monthly quota,
-// the last month and a life outside the category's range; «Quadre d'amortització» shows its months by year. Nothing is
+// /accounting/asset-preview, debounced; an answer to an older edit is dropped) and the side card says the quota of a
+// whole month, the first month and its quota (prorated, so it can differ), the last month and a life outside the
+// category's range; «Quadre d'amortització» shows its months by year, after the side card on a phone. Nothing is
 // computed here. A saved asset unchanged shows its own schedule (the server's, with its revisions).
 //
 // Saving a new asset sends the whole body; a saved one sends only the fields the person changed (`version` is the
@@ -139,6 +140,8 @@ function previewBody() {
   return {
     legalEntityId: form.legalEntityId, cost: b.cost, residualValue: b.residualValue, lifeMonths: b.lifeMonths, inServiceOn: b.inServiceOn,
     ...(b.opening ? { opening: b.opening } : {}), ...(b.categoryId ? { categoryId: b.categoryId } : {}),
+    // A saved asset: the server applies its revisions and disposal, as saving would keep them.
+    ...(props.asset ? { assetId: props.asset.id } : {}),
   }
 }
 /** The saved asset's own schedule while nothing that moves it changed. */
@@ -310,44 +313,53 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
         </div>
       </section>
 
-      <section class="card bg-base-100" aria-labelledby="h-asset-schedule">
-        <div class="card-body gap-3">
-          <h2 id="h-asset-schedule" class="section-title">{{ t('accounting.assets.schedule.title') }}</h2>
-          <AssetSchedule v-if="shown" :rows="shown.rows" :currency="currency" :today="todayMonth" :aria-busy="calcState === 'pending' || undefined" />
-          <p v-else class="text-sm muted">{{ t('accounting.document.calcPending') }}</p>
-        </div>
-      </section>
     </fieldset>
 
-    <div class="max-xl:contents xl:flex xl:flex-col xl:gap-3 xl:sticky xl:top-20">
-      <section class="card bg-base-100" aria-labelledby="h-asset-quota">
-        <div class="card-body gap-3">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-            <h2 id="h-asset-quota" class="section-title">{{ t('accounting.assets.depreciation') }}</h2>
-            <p class="text-meta" :class="calcState === 'error' ? 'text-error font-semibold' : 'muted'" role="status" aria-live="polite">
-              <template v-if="calcState === 'pending'">{{ t('accounting.document.calculating') }}</template>
-              <template v-else-if="calcState === 'invalid'">{{ t('accounting.document.calcPending') }}</template>
-              <template v-else-if="calcState === 'error'">{{ calcError }}</template>
-            </p>
+    <div class="max-xl:contents xl:row-span-2 xl:self-stretch">
+      <div class="max-xl:contents xl:flex xl:flex-col xl:gap-3 xl:sticky xl:top-20">
+        <section class="card bg-base-100" aria-labelledby="h-asset-quota">
+          <div class="card-body gap-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 id="h-asset-quota" class="section-title">{{ t('accounting.assets.depreciation') }}</h2>
+              <p class="text-meta" :class="calcState === 'error' ? 'text-error font-semibold' : 'muted'" role="status" aria-live="polite">
+                <template v-if="calcState === 'pending'">{{ t('accounting.document.calculating') }}</template>
+                <template v-else-if="calcState === 'invalid'">{{ t('accounting.document.calcPending') }}</template>
+                <template v-else-if="calcState === 'error'">{{ calcError }}</template>
+              </p>
+            </div>
+            <dl v-if="shown" class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-sm" :aria-busy="calcState === 'pending' || undefined">
+              <dt>{{ t('accounting.assets.depreciable') }}</dt><dd class="num text-right">{{ m(shown.depreciable) }}</dd>
+              <dt class="font-semibold">{{ t('accounting.assets.monthlyQuota') }}</dt><dd class="num text-right font-semibold">{{ m(shown.monthlyQuota) }}</dd>
+              <template v-if="shown.rows[0]">
+              <dt>{{ t('accounting.assets.firstMonth') }}<span class="block text-meta muted">{{ formatMonth(shown.rows[0].month, locale) }}</span></dt><dd class="num text-right">{{ m(shown.rows[0].quota) }}</dd>
+            </template>
+              <dt>{{ t('accounting.assets.endMonth') }}</dt><dd class="text-right">{{ shown.endMonth ? formatMonth(shown.endMonth, locale) : '—' }}</dd>
+            </dl>
+            <p class="text-meta muted">{{ t('accounting.assets.quotaHelp') }}</p>
+            <p v-if="warning" class="text-sm flex gap-1.5"><AppIcon name="warn" :size="16" class="shrink-0 mt-0.5" /><span>{{ warning }}</span></p>
           </div>
-          <dl v-if="shown" class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-sm" :aria-busy="calcState === 'pending' || undefined">
-            <dt>{{ t('accounting.assets.depreciable') }}</dt><dd class="num text-right">{{ m(shown.depreciable) }}</dd>
-            <dt class="font-semibold">{{ t('accounting.assets.monthlyQuota') }}</dt><dd class="num text-right font-semibold">{{ m(shown.monthlyQuota) }}</dd>
-            <dt>{{ t('accounting.assets.endMonth') }}</dt><dd class="text-right">{{ shown.endMonth ? formatMonth(shown.endMonth, locale) : '—' }}</dd>
-          </dl>
-          <p class="text-meta muted">{{ t('accounting.assets.quotaHelp') }}</p>
-          <p v-if="warning" class="text-sm flex gap-1.5"><AppIcon name="warn" :size="16" class="shrink-0 mt-0.5" /><span>{{ warning }}</span></p>
+        </section>
+        <div
+          v-if="!readonly"
+          class="z-10 flex flex-wrap items-center gap-x-3 gap-y-2 max-xl:sticky max-xl:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:max-xl:bottom-4
+                 max-xl:bg-base-100 max-xl:border-[1.5px] max-xl:border-base-content max-xl:rounded-box max-xl:raised max-xl:px-3 max-xl:py-2"
+        >
+          <p class="flex-1 min-w-36 xl:order-2 xl:basis-full text-meta" :class="dirty && !saving ? 'font-semibold' : 'muted'" role="status" aria-live="polite">{{ saveState }}</p>
+          <button id="asset-save" class="btn btn-primary btn-sm xl:order-1" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : asset ? t('common.save') : t('accounting.assets.register') }}</button>
+          <p v-if="saveError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ saveError.message }}</p>
         </div>
-      </section>
-      <div
-        v-if="!readonly"
-        class="z-10 flex flex-wrap items-center gap-x-3 gap-y-2 max-xl:sticky max-xl:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:max-xl:bottom-4
-               max-xl:bg-base-100 max-xl:border-[1.5px] max-xl:border-base-content max-xl:rounded-box max-xl:raised max-xl:px-3 max-xl:py-2"
-      >
-        <p class="flex-1 min-w-36 xl:order-2 xl:basis-full text-meta" :class="dirty && !saving ? 'font-semibold' : 'muted'" role="status" aria-live="polite">{{ saveState }}</p>
-        <button id="asset-save" class="btn btn-primary btn-sm xl:order-1" :aria-busy="saving || undefined">{{ saving ? t('common.saving') : asset ? t('common.save') : t('accounting.assets.register') }}</button>
-        <p v-if="saveError" role="alert" class="basis-full xl:order-3 text-sm text-error font-semibold">{{ saveError.message }}</p>
       </div>
     </div>
+    <!-- After the side card on a phone (the quota and the last month before the months), under the form on a wide screen. -->
+    <section class="card bg-base-100 min-w-0 xl:col-start-1" aria-labelledby="h-asset-schedule">
+      <div class="card-body gap-3">
+        <h2 id="h-asset-schedule" class="section-title">{{ t('accounting.assets.schedule.title') }}</h2>
+        <AssetSchedule
+          v-if="shown" :rows="shown.rows" :currency="currency" :today="todayMonth" :aria-busy="calcState === 'pending' || undefined"
+          :disposed-on="asset && fiscalPristine ? asset.disposal?.disposedOn : null" :opening="asset && fiscalPristine ? asset.opening : null"
+        />
+        <p v-else class="text-sm muted">{{ t('accounting.document.calcPending') }}</p>
+      </div>
+    </section>
   </form>
 </template>

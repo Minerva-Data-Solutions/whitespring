@@ -181,7 +181,7 @@ test('keyboard only: dispose of an asset with its sale invoice, then undo it', a
 
   // The disposal card: the focus lands on its heading; the result is said in words.
   const card = page.getByRole('region', { name: 'Baixa', exact: true })
-  await expect(card).toContainText('Venda el ')
+  await expect(card).toContainText('Venda, el ')
   await expect(card).toContainText(/Pèrdua de [\d.,]+\s€/)
   await expect(card.getByRole('link', { name: invoice.number })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Baixa' })).toBeFocused()
@@ -276,7 +276,7 @@ test('keyboard only: «Nou actiu» from the command palette, registered from the
   await focusShown(page)
   await page.keyboard.type('1200')
   const quota = page.getByRole('region', { name: 'Amortització', exact: true })
-  await expect(quota).toContainText(/Quota mensual\s*20,00\s€/)
+  await expect(quota).toContainText(/Quota d'un mes sencer\s*20,00\s€/)
   await expect(page.getByRole('region', { name: 'Quadre d\'amortització' }).locator('details[open] table')).toBeVisible()
 
   await tabTo(page, async () => (await focusText(page)) === 'Registra')

@@ -2,8 +2,8 @@
 // «Converteix en actiu» (accounting-assets OR-4): one row per asset (name, asset category, cost, start of use, the person
 // who has it), at least one and at most 20. What is left of the expense's cost (its cost minus what is already assets,
 // both from the server) is split evenly by default, the leftover cents on the first row, again whenever a row is added or
-// removed until the person types a cost; «Reparteix a parts iguals» does it on demand. Under the rows, what is left or
-// over is said as text (the server checks it again: 409 asset_cost_exceeds_expense). The server answers the assets made
+// removed until the person types a cost; «Reparteix a parts iguals» does it on demand. In a footer that stays at the
+// bottom while the rows scroll (with the buttons), what is left or over is said as text (the server checks it again: 409 asset_cost_exceeds_expense). The server answers the assets made
 // and the expense as it now is; the dialog only shows what it says.
 import { fromCents, toCents } from '#shared/utils/money'
 import type { Expense } from '~/utils/expenses'
@@ -139,14 +139,17 @@ async function save() {
           </button>
           <button v-if="form.rows.length > 1" type="button" class="btn btn-sm btn-ghost" @click="form.costTouched = false; split()">{{ t('accounting.assets.convert.split') }}</button>
         </div>
-        <p class="text-sm num" :class="left < 0n ? 'text-error font-semibold' : 'muted'" aria-live="polite">
-          <AppIcon v-if="left < 0n" name="warn" :size="16" class="inline align-text-bottom" />
-          {{ left > 0n ? t('accounting.assets.convert.left', { amount: show(left) }) : left === 0n ? t('accounting.assets.convert.exact') : t('accounting.assets.convert.over', { amount: show(-left) }) }}
-        </p>
-        <p v-if="error" role="alert" class="text-sm text-error font-semibold">{{ error }}</p>
-        <div class="modal-action mt-1">
-          <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary btn-sm" :disabled="form.busy" :aria-busy="form.busy || undefined">{{ t('accounting.assets.convert.submit') }}</button>
+        <!-- Stays at the bottom of the dialog while the rows scroll: what is left to convert and the buttons. -->
+        <div class="sticky -bottom-6 z-10 -mx-6 -mb-6 px-6 pt-3 pb-6 bg-base-100 border-t border-[var(--line)] flex flex-col gap-2">
+          <p class="text-sm num" :class="left < 0n ? 'text-error font-semibold' : 'muted'" aria-live="polite">
+            <AppIcon v-if="left < 0n" name="warn" :size="16" class="inline align-text-bottom" />
+            {{ left > 0n ? t('accounting.assets.convert.left', { amount: show(left) }) : left === 0n ? t('accounting.assets.convert.exact') : t('accounting.assets.convert.over', { amount: show(-left) }) }}
+          </p>
+          <p v-if="error" role="alert" class="text-sm text-error font-semibold">{{ error }}</p>
+          <div class="modal-action mt-0">
+            <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>
+            <button class="btn btn-primary btn-sm" :disabled="form.busy" :aria-busy="form.busy || undefined">{{ t('accounting.assets.convert.submit') }}</button>
+          </div>
         </div>
       </form>
       <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>

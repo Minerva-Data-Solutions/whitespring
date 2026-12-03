@@ -613,3 +613,25 @@ Per ordre de risc:
     el mapa (fase 4a construïda).
   - Afegit a criteris que la v0.27.0 també va estendre (A11, A17, A20), a més dels demanats.
   - Execució: `bun run test` (2026-12-03): 1089 correctes, 2 omeses, 1 fallada aliena, 110 fitxers. La fallada és `calendar-pull › moving the event moves the block…` (troba una feina `publish_block` pendent que no espera; depèn de l'hora, com ja deia la v0.26.0 de les proves de calendari; cap codi de calendari ha canviat en aquesta versió); sola, 7/7. `bun run typecheck` sense errors.
+
+### Revisió del nasty judge (ronda 1, 2026-12-03)
+
+- **L'actiu d'una despesa del període tancat no mou les inversions** (`409 period_closed`): arxivar, restaurar o
+  canviar el cost d'un actiu fet d'una despesa datada dins el període tancat es refusa encara que l'actiu comenci a
+  amortitzar després. Abans, arxivar-lo treia el seu cost del `capitalizedSql` i el resum del període tancat passava
+  part de les inversions a cost. `assertExpensePeriodOpen` (`asset-links.ts`) mira la data de la despesa amb la fila de
+  la societat `FOR SHARE` (`companyForShare`) i la de la despesa `FOR UPDATE`; la vida, el residual i els camps no
+  fiscals continuen canviant si l'amortització comença al període obert.
+- **La moneda d'una societat amb actius no canvia** (`409 currency_in_use`): `assertCurrencyFree` també compta els
+  actius, arxivats inclosos. Abans, una societat amb només actius manuals podia passar d'EUR a USD i en reetiquetava el
+  cost, l'amortització i les baixes. Resum del contracte, missatge i docs ho diuen.
+- **Un cost més baix no deixa cap revisió sense import amortitzable** (`400 invalid_residual`): editar el cost (o
+  qualsevol camp fiscal) comprova el residual de cada revisió desada contra el cost nou, com una revisió nova
+  (`revisedSchedule` a `assets.ts`). Abans, un actiu de 1.000 amb una revisió de residual 800 acceptava un cost de 500.
+- **La vista prèvia d'una edició és el quadre que quedarà:** `POST /accounting/asset-preview` accepta `assetId`
+  opcional (un actiu de la mateixa societat; si no, `400 invalid_asset`) i hi aplica les revisions i la baixa desades,
+  amb les mateixes validacions que l'edició (`invalid_residual`, `invalid_revision`); la resposta no canvia de forma i
+  `depreciable` és, com a la fitxa, cost − residual vigent avui. `AssetForm` l'envia en editar; sense canvis de quadre
+  continua mostrant el quadre desat.
+- Proves: `assets-period.test.ts` (actiu d'una despesa del període tancat; moneda amb un actiu arxivat),
+  `asset-disposal.test.ts` (cost per sota d'un residual revisat), `asset-preview.test.ts` (`assetId`).

@@ -434,7 +434,7 @@ Comptabilitat (secció anterior).
 - **Configuració** (només admin persona amb la marca: `adminOnly` + `personOnly` + `requireAccountingAdmin`): crear i
   editar tipus de retenció (`/legal-entities/{id}/withholding-types`, `/withholding-types/{id}`) i tancar o obrir el
   període (`PUT /legal-entities/{id}/expenses-period`, amb motiu). Llegir-los, qualsevol amb la marca, agents inclosos.
-  La moneda d'una societat queda fixada quan té alguna despesa, recurrent, factura o pressupost, arxivats inclosos
+  La moneda d'una societat queda fixada quan té alguna despesa, recurrent, factura, pressupost o actiu, arxivats inclosos
   (`PUT /legal-entities/{id}`: `409 currency_in_use`).
   Categories i proveïdors els gestiona qualsevol amb la marca.
 - **Agents i assistents OAuth** (amb la marca): tot directe, cap ruta de despeses porta `approval` (registrar o marcar

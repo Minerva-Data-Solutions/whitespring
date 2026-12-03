@@ -40,7 +40,7 @@ watch(entity, (e) => {
   })
 }, { immediate: true })
 const nul = (s: string) => (s.trim() ? s.trim() : null)
-// 409 currency_in_use: the company already has expenses, invoices or quotes; said next to the field.
+// 409 currency_in_use: the company already has expenses, invoices, quotes or assets; said next to the field.
 const currencyError = ref('')
 const currencyInput = ref<HTMLInputElement>()
 watch([entity, () => form.currency], () => { currencyError.value = '' })

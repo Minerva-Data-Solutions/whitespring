@@ -125,6 +125,15 @@ describe('revisions', () => {
     const arch = await archiveAsset(w.accountant, b.id, { reason: 'Error', version: b.version })
     await expectFail(revise(w.accountant, arch, { effectiveMonth: '2026-11', lifeMonths: 24 }), 409, 'asset_archived')
   })
+
+  it('a lower cost must stay above every revised residual (400 invalid_residual; nasty judge r1)', async () => {
+    const w = await world()
+    const a = await laptop(w, { cost: '1000' })
+    const r = await revise(w.accountant, a, { effectiveMonth: '2027-01', residualValue: '800' })
+    for (const cost of ['500', '800']) await expectFail(updateAsset(w.accountant, a.id, { cost, version: r.version }), 400, 'invalid_residual')
+    expect((await getAsset(w.accountant, a.id)).cost).toBe('1000.00')
+    expect((await updateAsset(w.accountant, a.id, { cost: '900', version: r.version })).cost).toBe('900.00')
+  })
 })
 
 describe('disposal', () => {

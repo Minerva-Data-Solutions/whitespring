@@ -8,6 +8,7 @@
 // «Exporta» (OR-8) links to the register of a year and to the schedule of a range of months (CSV) of the filtered
 // company (or the only one); with several companies and none filtered it asks to pick one. A range the server would
 // refuse (backwards, or more than 120 months) is said in text instead of offering the link.
+// On a phone its panel takes the header's width: anchored to the button, it would leave the screen on the left.
 import { ASSET_STATUSES, type AssetStatus } from '~/utils/assets'
 
 interface Named { id: string, name: string }
@@ -94,12 +95,12 @@ function closeExports(e: KeyboardEvent) {
 <template>
   <section class="card bg-base-100" aria-labelledby="h-assets">
     <div class="card-body doc-list gap-4">
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
+      <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-assets" class="section-title">{{ t('accounting.tabs.assets') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="relative group" @keydown.esc="closeExports">
+          <details class="sm:relative group" @keydown.esc="closeExports">
             <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.title') }}</summary>
-            <div class="absolute right-0 z-20 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
+            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-80 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
               <template v-if="exportEntity">
                 <fieldset class="flex flex-col gap-2">
                   <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.register') }}</legend>

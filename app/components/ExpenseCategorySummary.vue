@@ -5,7 +5,8 @@
 // confirm. Closed by default; fetched when opened. The table scrolls inside its own labelled, focusable region on a
 // phone (OR-10). Assets (accounting-assets OR-4): the costs leave out what became assets, said under the table; then
 // «Inversions» (that part) and «Amortització del període» per asset category, with how many assets in use before
-// Whitespring are left out for part of the period (unknown, never 0).
+// Whitespring are left out for part of the period (unknown, never 0; said before the table, whose total then says it
+// is incomplete). What became assets is said before the category table, whose costs leave it out.
 interface Totals { count: number, baseTotal: string, deductibleTax: string, nonDeductibleTax: string, cost: string }
 interface Summary {
   currency: string, categories: (Totals & { category: { id: string, name: string, kind: 'general' | 'entertainment' } })[], totals: Totals
@@ -35,6 +36,7 @@ watch([open, query], ([o]) => { if (o) void refresh() })
       <p v-else-if="!summary && status === 'pending'" class="text-sm muted" role="status">{{ t('accounting.filters.loading') }}</p>
       <template v-else-if="summary">
         <p v-if="!summary.categories.length" class="text-sm muted">{{ t('accounting.expenses.byCategory.none') }}</p>
+        <p v-if="summary.investments.count" class="text-meta muted">{{ t('accounting.expenses.byCategory.costHelp', { amount: money(summary.investments.cost, summary.currency) }) }}</p>
         <div v-else class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.expenses.byCategory.title')">
           <table class="table table-sm">
             <caption class="sr-only">{{ t('accounting.expenses.byCategory.title') }}</caption>
@@ -70,7 +72,6 @@ watch([open, query], ([o]) => { if (o) void refresh() })
             </tfoot>
           </table>
         </div>
-        <p v-if="summary.investments.count" class="text-meta muted">{{ t('accounting.expenses.byCategory.costHelp') }}</p>
         <p class="text-sm">
           {{ t('accounting.expenses.byCategory.entertainment', { year: summary.entertainment.year, cost: money(summary.entertainment.cost, summary.currency), n: summary.entertainment.count }, summary.entertainment.count) }}
           <span class="muted">{{ t('accounting.expenses.byCategory.entertainmentHelp') }}</span>
@@ -82,6 +83,10 @@ watch([open, query], ([o]) => { if (o) void refresh() })
         <div class="flex flex-col gap-1 text-sm">
           <p class="font-semibold">{{ t('accounting.expenses.byCategory.depreciation') }}</p>
           <p class="text-meta muted">{{ t('accounting.expenses.byCategory.depreciationHelp') }}</p>
+          <p v-if="summary.depreciation.unknownCount">
+            <AppIcon name="warn" :size="16" class="inline align-text-bottom" />
+            {{ t('accounting.expenses.byCategory.depreciationUnknown', { n: summary.depreciation.unknownCount }, summary.depreciation.unknownCount) }}
+          </p>
           <p v-if="!summary.depreciation.byCategory.length" class="muted">{{ t('accounting.expenses.byCategory.depreciationNone') }}</p>
           <div v-else class="overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.expenses.byCategory.depreciation')">
             <table class="table table-sm">
@@ -102,16 +107,12 @@ watch([open, query], ([o]) => { if (o) void refresh() })
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row" colspan="2">{{ t('accounting.document.total') }}</th>
+                  <th scope="row" colspan="2">{{ summary.depreciation.unknownCount ? t('accounting.expenses.byCategory.totalIncomplete') : t('accounting.document.total') }}</th>
                   <td class="num text-right">{{ money(summary.depreciation.total, summary.currency) }}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          <p v-if="summary.depreciation.unknownCount">
-            <AppIcon name="warn" :size="16" class="inline align-text-bottom" />
-            {{ t('accounting.expenses.byCategory.depreciationUnknown', { n: summary.depreciation.unknownCount }, summary.depreciation.unknownCount) }}
-          </p>
         </div>
         <p v-if="summary.incompleteCount || summary.toConfirmCount" class="text-sm">
           <AppIcon name="warn" :size="16" class="inline align-text-bottom" />

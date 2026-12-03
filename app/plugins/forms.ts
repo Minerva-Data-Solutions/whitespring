@@ -59,9 +59,21 @@ const submitDirective = (sending: Ref<number>): Directive<HTMLFormElement, Submi
 })
 
 const watchers = new WeakMap<HTMLElement, () => void>()
+const revealed = new WeakMap<HTMLElement, Element>()
+/** Scrolls the selected tab into the row when it changes (a phone opening on «Actius» sees it), never the page. */
+function revealSelected(el: HTMLElement) {
+  const tab = el.querySelector('[aria-selected="true"]')
+  if (!tab || revealed.get(el) === tab) return
+  revealed.set(el, tab)
+  const row = el.getBoundingClientRect()
+  const box = tab.getBoundingClientRect()
+  if (box.right > row.right) el.scrollLeft += box.right - row.right + 24
+  else if (box.left < row.left) el.scrollLeft -= row.left - box.left + 24
+}
 /**
  * `<div v-more>` on a row that scrolls sideways: sets `data-more` while there is content to the right, so the fade
- * that hints at it (see `.tabs-border[data-more]`) disappears once the end is reached.
+ * that hints at it (see `.tabs-border[data-more]`) disappears once the end is reached; a tablist's selected tab is kept
+ * in view when it changes.
  */
 const vMore: Directive<HTMLElement> = {
   mounted(el) {
@@ -70,9 +82,13 @@ const vMore: Directive<HTMLElement> = {
     const resize = new ResizeObserver(update)
     resize.observe(el)
     watchers.set(el, () => { el.removeEventListener('scroll', update); resize.disconnect() })
+    revealSelected(el)
     update()
   },
-  updated(el) { el.toggleAttribute('data-more', el.scrollLeft + el.clientWidth < el.scrollWidth - 2) },
+  updated(el) {
+    revealSelected(el)
+    el.toggleAttribute('data-more', el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+  },
   beforeUnmount(el) { watchers.get(el)?.(); watchers.delete(el) },
   getSSRProps: () => ({}),
 }

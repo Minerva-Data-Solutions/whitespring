@@ -132,7 +132,7 @@ async function detach(r: ExpenseFile) {
         </div>
         <progress v-if="progress !== null" class="progress w-full max-w-sm" max="100" :value="progress" :aria-label="t(k('progress'))" :aria-valuetext="`${progress} %`" />
         <p v-if="uploadError" class="text-sm font-semibold" role="alert">{{ uploadError }}</p>
-        <p :id="`${headingId}-hint`" class="text-meta muted">{{ t(k('allowed')) }}<template v-if="!forAsset"> {{ t(k('photoHint')) }}</template></p>
+        <p :id="`${headingId}-hint`" class="text-meta muted">{{ forAsset ? t(k('allowed')) : `${t(k('allowed'))} ${t(k('photoHint'))}` }}</p>
       </form>
     </div>
   </section>

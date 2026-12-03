@@ -9,6 +9,7 @@
 // «Exporta» (OR-8) links to the purchase ledger (CSV) of the filtered company and dates, and to the withholdings of the
 // quarter those dates end in (or today's); with several companies and none filtered it asks to pick one. «Per
 // categoria» (ExpenseCategorySummary) shows the server's summary for the same company and dates.
+// On a phone the «Exporta» panel takes the header's width: anchored to the button, it would leave the screen on the left.
 // Each row names its project (OR-10; «(d'una àrea privada)» when the person cannot see it) and «Projecte» filters by one
 // (SearchPicker over projects, the same search as the form).
 import { EXPENSE_PAYMENT_STATUSES, type ExpensePaymentStatus } from '~/utils/expenses'
@@ -103,12 +104,12 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
 <template>
   <section class="card bg-base-100" aria-labelledby="h-expenses">
     <div class="card-body doc-list gap-4">
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
+      <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="relative group" @keydown.esc="closeExports">
+          <details class="sm:relative group" @keydown.esc="closeExports">
             <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.title') }}</summary>
-            <div class="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
+            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
               <template v-if="exportEntity">
                 <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
                 <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>

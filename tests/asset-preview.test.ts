@@ -9,6 +9,7 @@ import { internalMemberships } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createAssetCategory } from '../server/services/accounting/asset-categories'
 import { previewAsset } from '../server/services/accounting/asset-preview'
+import { createAsset, disposeAsset, reviseAsset } from '../server/services/accounting/assets'
 import { setAssetSettings } from '../server/services/accounting/asset-settings'
 import { createAgent, updateAgent } from '../server/services/agents'
 import { saveLegalEntity } from '../server/services/settings'
@@ -73,6 +74,31 @@ describe('asset preview', () => {
     expect((await previewAsset(w.admin, body({ legalEntityId: id, categoryId: cat.id, lifeMonths: 36 }))).warnings).toEqual([])
     expect((await previewAsset(w.admin, body({ legalEntityId: id, categoryId: cat.id, lifeMonths: 60 }))).warnings).toEqual([])
     expect((await previewAsset(w.admin, body({ legalEntityId: id, categoryId: open.id, lifeMonths: 1200 }))).warnings).toEqual([])
+  })
+
+  it('editing a saved asset (`assetId`): its revisions and disposal apply to the values previewed (nasty judge r1)', async () => {
+    const w = await world()
+    const cat = await createAssetCategory(w.admin, { name: 'Equips', defaultLifeMonths: 48 })
+    const created = await createAsset(w.admin, routes.createAsset.body.parse({ legalEntityId: w.minerva.id, name: 'Portàtil', categoryId: cat.id, acquiredOn: '2026-01-01', cost: '1200' }))
+    const revised = await reviseAsset(w.admin, created.id, routes.reviseAsset.body.parse({ effectiveMonth: '2027-01', lifeMonths: 36, reason: 'Es renovarà abans', version: created.version }))
+    const same = { legalEntityId: w.minerva.id, assetId: created.id, cost: '1200', lifeMonths: 48, inServiceOn: '2026-01-01' }
+    // The same values give the saved schedule, revision included.
+    const p = await previewAsset(w.admin, body(same))
+    expect([p.rows, p.endMonth]).toEqual([revised.schedule, revised.endMonth])
+    // A new cost keeps the revision (36 months: ends 2028-12), unlike without the asset (48: 2029-12).
+    expect((await previewAsset(w.admin, body({ ...same, cost: '1500' }))).endMonth).toBe('2028-12')
+    expect((await previewAsset(w.admin, body({ ...same, cost: '1500', assetId: undefined }))).endMonth).toBe('2029-12')
+    // A start that leaves the revision before it, or a cost below a revised residual, is refused as the edit would be.
+    await expectFail(previewAsset(w.admin, body({ ...same, inServiceOn: '2027-02-01' })), 400, 'invalid_revision')
+    const residual = await reviseAsset(w.admin, created.id, routes.reviseAsset.body.parse({ effectiveMonth: '2027-06', residualValue: '300', reason: 'Valor de revenda', version: revised.version }))
+    await expectFail(previewAsset(w.admin, body({ ...same, cost: '300' })), 400, 'invalid_residual')
+    // A disposed asset: the schedule stops on its date.
+    const gone = await disposeAsset(w.admin, created.id, routes.disposeAsset.body.parse({ disposedOn: '2027-09-30', kind: 'scrap', version: residual.version }))
+    expect((await previewAsset(w.admin, body(same))).rows).toEqual(gone.schedule)
+    // Another company's asset, or none: 400 invalid_asset.
+    const other = await saveLegalEntity(w.admin, { name: 'Altra', currency: 'EUR', country: 'AD' })
+    await expectFail(previewAsset(w.admin, body({ ...same, legalEntityId: other.id })), 400, 'invalid_asset')
+    await expectFail(previewAsset(w.admin, body({ ...same, assetId: '00000000-0000-4000-8000-000000000000' })), 400, 'invalid_asset')
   })
 
   it('needs the accounting flag (not canViewFinance); an agent with it previews directly', async () => {

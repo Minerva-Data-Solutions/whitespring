@@ -72,6 +72,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, s
 
 ### Changed
 
+- Revisió UI/UX del nasty judge (ronda 1, 2026-12-03; UI 6 → 7, UX 5 → 6): «Exporta» dins la pantalla al mòbil (també a Despeses), quadre que cap a 375 px i després de la fitxa, «Quota d'un mes sencer» i «Primer mes del quadre», avisos de període tancat per estat, valor net a la baixa, peu fix al diàleg de conversió, fórmula del resultat a la baixa, amortització anterior al principi del quadre, confirmació en canviar la prorrata, textos més clars; la pestanya triada es mostra al mòbil (`v-more`, compartit).
 - `Expense` porta `assets`, `capitalizedCost` i `assetSuggested`; la llista de despeses filtra per `capitalized`. Una
   despesa amb actius no s'imputa a un projecte ni s'arxiva (`409 expense_has_assets`) i el seu cost no baixa del que
   ja són actius (`409 asset_cost_exceeds_expense`); pujar el cost d'un actiu o restaurar-ne un d'arxivat també ha de
@@ -91,6 +92,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, s
   la seva pròpia regió amb nom si no hi cap (375 px amb imports grans).
 - El botó de les categories d'actiu diu «Afegeix una categoria d'actiu» (abans, igual que el de les de despesa a la
   mateixa pàgina).
+- Revisió del nasty judge (ronda 1): la moneda d'una societat amb actius (arxivats inclosos) no canvia
+  (`409 currency_in_use`); arxivar, restaurar o canviar el cost d'un actiu fet d'una despesa datada dins el període
+  tancat respon `409 period_closed`; un cost nou per sota d'un residual revisat respon `400 invalid_residual`;
+  `POST /accounting/asset-preview` accepta `assetId` i aplica les revisions i la baixa de l'actiu (`400 invalid_asset`),
+  i el formulari d'edició l'envia.
 - Els avisos (toasts) apareixen amb només un canvi de mida, sense fos des de transparent (el text a mig fos no tenia
   prou contrast); amb moviment reduït, apareixen sense animació.
 
