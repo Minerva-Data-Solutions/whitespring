@@ -14,7 +14,7 @@ interface Entity {
 type AccountKind = 'bank' | 'cash' | 'card'
 interface BankAccount {
   id: string, name: string, kind: AccountKind, holder: string | null, bankName: string | null, iban: string | null, bic: string | null, currency: string,
-  openingBalance: string, openingDate: string, isDefault: boolean, active: boolean, version: number,
+  openingBalance: string, openingDate: string, isDefault: boolean, active: boolean, version: number, balance: string,
 }
 
 const { t, locale } = useI18n()
@@ -256,13 +256,13 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
           <ul v-else class="rows">
             <li v-for="a in accounts" :key="a.id" class="flex flex-wrap items-center gap-x-4 gap-y-1" :class="{ 'opacity-70': !a.active }">
               <div class="flex-1 min-w-56">
-                <div class="font-semibold">{{ a.name }}
+                <div class="font-semibold"><NuxtLink :to="`/accounting/accounts/${a.id}`" class="link link-hover" :aria-label="t('accounting.openAccountPage', { name: a.name })">{{ a.name }}</NuxtLink>
                   <span class="badge badge-sm badge-ghost ml-1 align-middle">{{ t(`accounting.accountKinds.${a.kind}`) }}</span>
                   <span v-if="a.isDefault" class="badge badge-sm ml-1 align-middle">{{ t('accounting.default') }}</span>
                   <span v-if="!a.active" class="badge badge-sm status-pill pstatus-archived ml-1 align-middle">{{ t('accounting.archived') }}</span>
                 </div>
                 <div class="text-meta muted font-mono break-all"><template v-if="a.iban">{{ ibanGroups(a.iban) }}<template v-if="a.bic"> · {{ a.bic }}</template> · </template>{{ a.currency }}</div>
-                <div class="text-meta muted">{{ t('accounting.openingOf', { amount: formatMoney(a.openingBalance, a.currency, locale), date: formatDay(a.openingDate, locale, undefined, false) }) }}</div>
+                <div class="text-meta muted">{{ t('accounting.balanceToday', { amount: formatMoney(a.balance, a.currency, locale) }) }} · {{ t('accounting.openingOf', { amount: formatMoney(a.openingBalance, a.currency, locale), date: formatDay(a.openingDate, locale, undefined, false) }) }}</div>
                 <div v-if="a.holder || a.bankName" class="text-meta muted">{{ [a.holder, a.bankName].filter(Boolean).join(' · ') }}</div>
               </div>
               <div v-if="canEdit" class="flex flex-wrap gap-1">

@@ -106,6 +106,7 @@ import { convertExpenseToAssets } from '../server/services/accounting/expense-as
 import { detachAssetFile, listAssetFiles, receiveAssetFile } from '../server/services/accounting/asset-files'
 import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
+import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -315,6 +316,14 @@ beforeAll(async () => {
   r('exportInvoiceRegister', await invoiceRegister(admin, { legalEntityId: ent.id, from: '2026-06-01', to: '2026-06-30' }))
   const paidOn = (await listInvoicePayments(admin, issued.id)).items[0]!.paidOn
   r('exportPaymentRegister', await paymentRegister(admin, { legalEntityId: ent.id, from: paidOn, to: paidOn }))
+  // Accounting treasury OR-3: a cash account, a transfer and an adjustment (deleted), the balance and the movements.
+  const till = await createBankAccount(admin, ent.id, routes.createBankAccount.body.parse({ name: 'Caixa', kind: 'cash', openingBalance: '-5', openingDate: '2026-01-01' }))
+  r('createTreasuryMovement', await createTreasuryMovement(admin, ent.id, routes.createTreasuryMovement.body.parse({ kind: 'transfer', accountId: bank.id, toAccountId: till.id, movedOn: paidOn, amount: '20', concept: 'Canvi' })))
+  const fee = await createTreasuryMovement(admin, ent.id, routes.createTreasuryMovement.body.parse({ kind: 'adjustment', accountId: till.id, movedOn: paidOn, amount: '-1.5', concept: 'Comissió' }))
+  r('getBankAccount', await getBankAccount(admin, bank.id))
+  r('listAccountMovements', await listAccountMovements(admin, bank.id, { from: paidOn, to: paidOn }))
+  r('exportAccountMovements', await listAccountMovements(admin, till.id, { from: paidOn, to: paidOn }))
+  r('deleteTreasuryMovement', await deleteTreasuryMovement(admin, fee.id))
   // Accounting OR-8: a quote from a planned project, revised, sent, accepted and invoiced by milestone.
   const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }

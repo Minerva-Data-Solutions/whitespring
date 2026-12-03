@@ -39,6 +39,7 @@ import { listAssetFiles, detachAssetFile } from '../server/services/accounting/a
 import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
+import { createTreasuryMovement, deleteTreasuryMovement, getBankAccount, listAccountMovements } from '../server/services/accounting/treasury'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -110,6 +111,12 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   // Accounting treasury (v0.29.0 OR-6): the sales registers, JSON as tools.
   exportInvoiceRegister: (a, _p, { format: _f, ...q }) => invoiceRegister(a, q),
   exportPaymentRegister: (a, _p, { format: _f, ...q }) => paymentRegister(a, q),
+  // Accounting treasury (v0.29.0 OR-3): an account's balance and movements; transfers and adjustments are direct.
+  getBankAccount: (a, p) => getBankAccount(a, p.id),
+  listAccountMovements: (a, p, q) => listAccountMovements(a, p.id, q),
+  exportAccountMovements: (a, p, { format: _f, ...q }) => listAccountMovements(a, p.id, q),
+  createTreasuryMovement: (a, p, _q, b, k) => createTreasuryMovement(a, p.id, b, k),
+  deleteTreasuryMovement: (a, p) => deleteTreasuryMovement(a, p.id),
 }
 
 export const calls: string[] = []

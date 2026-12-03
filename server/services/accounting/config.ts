@@ -16,6 +16,9 @@ import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { dateOnly, signedMoney } from '../../utils/schemas'
 import { requireAccounting, requireAccountingAdmin } from './access'
+import { today } from './documents'
+import { snapshot } from './expense-exports'
+import { companyBalances } from './treasury'
 
 /** IBAN without spaces, upper case, with a valid ISO 13616 check (mod 97). */
 export const normalizeIban = (raw: string) => raw.replace(/\s+/g, '').toUpperCase()
@@ -60,13 +63,17 @@ const columns = {
   createdAt: bankAccounts.createdAt, updatedAt: bankAccounts.updatedAt,
 }
 
+/** The accounts with their balance today (accounting-treasury OR-3), read in one snapshot. */
 export async function listBankAccounts(actor: Actor, legalEntityId: string, f: { active?: boolean } = {}) {
   requireAccounting(actor)
-  const db = getDb()
-  await requireEntity(db, legalEntityId)
-  return db.select(columns).from(bankAccounts)
-    .where(and(eq(bankAccounts.legalEntityId, legalEntityId), f.active === undefined ? undefined : eq(bankAccounts.active, f.active)))
-    .orderBy(asc(bankAccounts.name), asc(bankAccounts.id))
+  return snapshot(async (db) => {
+    await requireEntity(db, legalEntityId)
+    const rows = await db.select(columns).from(bankAccounts)
+      .where(and(eq(bankAccounts.legalEntityId, legalEntityId), f.active === undefined ? undefined : eq(bankAccounts.active, f.active)))
+      .orderBy(asc(bankAccounts.name), asc(bankAccounts.id))
+    const balances = await companyBalances(db, legalEntityId, await today(db))
+    return rows.map(r => ({ ...r, balance: balances.get(r.id)!.balance }))
+  })
 }
 
 /** Making one account the default takes it away from the others of the same company, in the same transaction. */

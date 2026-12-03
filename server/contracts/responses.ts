@@ -57,6 +57,36 @@ export const BankAccount = z.object({
   openingDate: date.meta({ description: 'Movements before this day do not count' }),
   isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
 }).meta({ id: 'BankAccount' })
+/** Accounting treasury OR-3: balances and movements of a treasury account. */
+const accountBalance = money.meta({ description: 'Opening balance + the movements from the opening date to today, in the account\'s currency (nothing converted)' })
+export const TreasuryAccount = BankAccount.extend({ balance: accountBalance }).meta({ id: 'TreasuryAccount' })
+const notCounted = {
+  beforeOpening: z.number().int().meta({ description: 'Movements dated before the opening date: they do not count' }),
+  currencyMismatch: z.number().int().meta({ description: 'Movements not in the account\'s currency (a payment of an invoice in another currency; a paid expense when the account is not in the company\'s currency or its amount is unknown): they do not count, nothing is converted' }),
+}
+export const BankAccountDetail = TreasuryAccount.extend(notCounted).meta({ id: 'BankAccountDetail' })
+export const AccountMovement = z.object({
+  type: z.enum(['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment']).meta({ description: 'payment: an invoice payment received in it · expense: a recorded expense paid from it · transfer_out / transfer_in: a transfer leaving or arriving · adjustment: fees, contributions, corrections' }),
+  id: id.meta({ description: 'The payment, the expense or the manual movement (transfers and adjustments are deleted with DELETE /treasury-movements/{id})' }),
+  date: date, amount: money.meta({ description: 'Signed: + in, − out, in the account\'s currency' }),
+  balance: money.meta({ description: 'Balance after it' }),
+  concept: n(z.string()).meta({ description: 'Payment: the client; expense: the supplier, else its concept or category; transfer and adjustment: the concept typed' }),
+  document: n(z.object({ kind: z.enum(['invoice', 'expense']), id, number: n(z.string()) })).meta({ description: 'The invoice paid or the expense' }),
+  counterAccount: n(z.object({ id, name: z.string() })).meta({ description: 'Transfer: the other account' }),
+  createdAt: dt,
+}).meta({ id: 'AccountMovement' })
+export const AccountMovements = z.object({
+  account: z.object({ id, legalEntityId: id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']), currency: z.string(), active: z.boolean() }),
+  openingBalance: money, openingDate: date, from: date, to: date,
+  balanceBefore: money.meta({ description: 'Balance at the end of the day before `from`' }), balanceAfter: money.meta({ description: 'Balance at the end of `to`' }),
+  ...notCounted,
+  movements: z.array(AccountMovement).meta({ description: 'The movements that count in the range, oldest first (day, then when they were entered)' }),
+}).meta({ id: 'AccountMovements' })
+export const TreasuryMovement = z.object({
+  id, legalEntityId: id, kind: z.enum(['transfer', 'adjustment']),
+  accountId: id.meta({ description: 'Adjustment: the account; transfer: the account it leaves' }), toAccountId: n(id).meta({ description: 'Transfer: the account it arrives to' }),
+  movedOn: date, amount: money.meta({ description: 'Transfer: > 0; adjustment: with sign' }), concept: n(z.string()), createdBy: uid, createdAt: dt,
+}).meta({ id: 'TreasuryMovement' })
 const percent = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Exact percentage, decimal string with 3 decimals (e.g. "4.500"); "0.000" is a real 0 % rate' })
 export const TaxRate = z.object({
   id, legalEntityId: id, name: z.string(), percent, validFrom: n(date).meta({ description: 'First day it applies; null = always' }),
