@@ -599,3 +599,17 @@ Per ordre de risc:
 - **Deps:** OR-10.
 - **Done means:** cada comportament nou té el seu lloc als docs i la verificació diu quines proves l'han cobert.
 - **Checklist:** `bun run test`, `bun run typecheck`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Docs: `product-spec.md` (secció «Comptabilitat: actius i amortitzacions (v0.28.0, construïda, sense publicar)», el
+    comptable i la pestanya a «Qui» i «Comptabilitat», i «Fora del producte»: altres mètodes, deteriorament, revaloració,
+    lliure amortització, regularització calculada, assentaments, llibre oficial i imputar un actiu a un projecte),
+    `data-model.md` (secció «Actius» amb les tres taules, les restriccions i les dues sentències de dades de la 0049;
+    `legal_entities`, `number_series`, `files` i la taula de dades), `permissions.md` (files de la taula i secció
+    «Actius»), `integrations.md` (secció «Actius»: recorregut MCP, fitxers per HTTP, codis; i, a «Què poden fer», els
+    detalls escalars dels errors de les eines MCP), `deployment.md` («Upgrading to v0.28.0»: migració, cap variable, què
+    comprovar), `verification.md` (secció de la v0.28.0 amb un tiquet per fila i els 12 comportaments; A04, A07, A10,
+    A11, A17, A19 i A20), `decisions.md` (fila de construcció de la v0.28.0), `roadmap.md`, AGENTS.md (actius directes,
+    `confirm` i període tancat a la línia de comptabilitat; actius al «Fora del MVP»), changelog (Added/Changed/Notes) i
+    el mapa (fase 4a construïda).
+  - Afegit a criteris que la v0.27.0 també va estendre (A11, A17, A20), a més dels demanats.
+  - Execució: `bun run test` (2026-12-03): 1089 correctes, 2 omeses, 1 fallada aliena, 110 fitxers. La fallada és `calendar-pull › moving the event moves the block…` (troba una feina `publish_block` pendent que no espera; depèn de l'hora, com ja deia la v0.26.0 de les proves de calendari; cap codi de calendari ha canviat en aquesta versió); sola, 7/7. `bun run typecheck` sense errors.

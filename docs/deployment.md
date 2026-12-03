@@ -274,6 +274,33 @@ email PDFs (without it, invoices can still be marked as sent and shared by signe
 for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
 kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
 
+## Upgrading to v0.28.0 (accounting: assets and depreciation)
+
+Nothing manual: `migrate` applies migration 0049 before `app` starts. It adds three tables (`asset_categories`,
+`assets`, `asset_revisions`) and two columns to `legal_entities`: `asset_proration` (`daily` by default, so every
+existing company gets it) and `asset_suggest_threshold` (nullable: no suggestion until someone sets it). The `CHECK`
+constraint of `number_series.kind` now also accepts `asset`. Two data statements run once: the six initial asset
+categories (generic and editable, no year ranges: IT equipment 48 months, software 60, furniture 72, installations 96,
+vehicles 72, other 60) and an `asset` inventory series (`A-{N:4}`, never restarting) for each existing issuing company
+(`ON CONFLICT DO NOTHING`). No existing row changes otherwise: expenses, invoices and their numbering stay as they were.
+
+No new environment variable, no new dependency, no new public route and no new scheduler job or notice. Depreciation
+schedules are computed when read and never stored, so there is nothing to backfill. Rebuild the image as usual.
+
+What to check after the upgrade (with a person who has the accounting flag):
+
+- Comptabilitat → Actius (Accounting → Assets) opens, and Configuració → Sèries lists «Actius (número d'inventari)» for
+  every company.
+- Configuració → Categories d'actiu shows the six categories; adjust lives or add ranges to suit the company.
+- Under each company, «Amortització»: an admin with the flag picks the proration (by days or whole months) and, if
+  wanted, the expense amount from which converting an expense into an asset is suggested. Choose the proration before
+  the first assets fall into a closed period: once the company's closed period covers an asset's depreciation, the
+  proration can no longer change (`409 period_closed`).
+- The expense summary («Per categoria») now shows the converted part of an expense under «Inversions» instead of its
+  cost, plus «Amortització del període»; before any asset exists both are empty and nothing else moves.
+- MCP clients with the `Accounting` group get 19 more tools (asset settings and file upload/download stay in the app).
+  An MCP tool error now also carries the error's scalar details (for example `available`), not only its code.
+
 ## Upgrading to v0.27.0 (accounting: expenses)
 
 Nothing manual: `migrate` applies migration 0048 before `app` starts. It adds the expense tables (`expense_categories`,

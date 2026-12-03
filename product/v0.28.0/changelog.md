@@ -1,13 +1,13 @@
 # Changelog — v0.28.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcció** (2026-12-03).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, sense publicar** (2026-12-03).
 
 ## [0.28.0] — sense publicar
 
 ### Added
 
 - Actius i amortitzacions, només amb la marca de comptabilitat ([brief](../features/accounting-assets.md),
-  [spec](../specs/accounting-assets.md)). El detall s'escriu a mesura que es construeix.
+  [spec](../specs/accounting-assets.md)):
   - **Configuració:** sis categories d'actiu inicials editables (material o intangible, vida per defecte en mesos i rang
     opcional en anys) per a qualsevol persona o agent amb la marca; a cada societat, l'«Amortització» (primer mes per dies
     o sencer, i llindar per suggerir convertir una despesa en actiu), que només canvia un admin; sèrie d'inventari
@@ -66,6 +66,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     `accounting-assets-mobile` 375×812): convertir una despesa en tres actius, revisar la vida útil, donar de baixa amb
     factura i desfer-la, filtres i «Exporta» de la llista i «Nou actiu» des de la paleta, només amb el teclat. 13 vistes
     noves a `e2e/a11y.spec.ts` × 4, sense errors d'axe ni scroll horitzontal; dades fictícies d'actius a `e2e/seed.ts`.
+  - Migració 0049 (`asset_categories`, `assets`, `asset_revisions`; `legal_entities.asset_proration` i
+    `asset_suggest_threshold`; `number_series.kind` + `asset`) amb les sis categories i la sèrie `asset` de cada societat
+    com a dades.
 
 ### Changed
 
@@ -90,3 +93,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   mateixa pàgina).
 - Els avisos (toasts) apareixen amb només un canvi de mida, sense fos des de transparent (el text a mig fos no tenia
   prou contrast); amb moviment reduït, apareixen sense animació.
+
+### Notes
+
+- Sense variables d'entorn, dependències, rutes públiques, tasques del planificador ni avisos nous. El quadre no es
+  desa: no hi ha res a omplir després de la migració (vegeu «Upgrading to v0.28.0» a
+  [deployment](../../docs/deployment.md)).
+- Fora d'aquesta versió (spec «Fora»): altres mètodes d'amortització, deteriorament, revaloració, càlcul de la
+  regularització de l'impost dels béns d'inversió, lliure amortització automàtica, assentaments, llibre oficial de béns
+  d'inversió, imputar un actiu a un projecte i avisos d'actius. Les nòmines i la tresoreria vénen després.
+- Respecte a l'spec (decisions INICIALS, detall a cada «Fet»): el registre de l'any també porta els actius comprats o
+  posats en ús dins l'any; convertir una despesa datada dins el període tancat es refusa; pujar el cost d'un actiu o
+  restaurar-lo també ha de cabre a la despesa; codis nous no previstos: `invalid_year_range`, `invalid_residual`,
+  `asset_cost_required`, `invalid_disposal_date`, `invalid_month_range`.
+- Docs: `product-spec`, `data-model` (migració 0049), `permissions` («Actius»), `integrations` («Actius» i errors de les
+  eines MCP), `deployment` («Upgrading to v0.28.0»), `verification`, `decisions`, `roadmap` i AGENTS.md.
+- E2E de la versió: una sola fallada, anterior i aliena (`project-move-mobile`, temps de la Mia que se solapa amb el del
+  seed segons l'hora; la mateixa que a la v0.27.0).

@@ -61,9 +61,11 @@ en quatre versions:
    exportables; període tancat per societat; per API, MCP i l'assistent, les dels agents per revisar
    ([brief](../product/features/accounting-expenses.md),
    [spec](../product/specs/accounting-expenses.md)).
-3. **v0.28.0 `accounting-assets`** (en construcció, 2026-12-03): actius des d'una despesa o a mà, quadre d'amortització
-   lineal i informatiu (prorrata per dies o mes sencer), revisions cap endavant, baixa amb resultat, actius anteriors,
-   període tancat, registre d'actius i quadre exportables, per API, MCP i l'assistent
+3. **v0.28.0 `accounting-assets`** (construïda, sense publicar, 2026-12-03): categories d'actiu, actius des d'una
+   despesa (diversos, sense passar del seu cost) o a mà, quadre d'amortització lineal i informatiu calculat en llegir
+   (prorrata per dies o mes sencer), revisions cap endavant, baixa amb resultat i factura de venda, actius anteriors,
+   fitxers, període tancat, inversions i amortització al resum de despeses, registre d'actius i quadre exportables
+   (CSV i JSON), per API, MCP i l'assistent, directes per als agents
    ([brief](../product/features/accounting-assets.md), [spec](../product/specs/accounting-assets.md)).
 4. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
@@ -97,4 +99,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0 i els actius, amb amortització lineal i informativa, a la v0.28.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
