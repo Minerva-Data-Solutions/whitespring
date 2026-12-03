@@ -525,6 +525,35 @@ Per ordre de risc:
 - **Done means:** per MCP, un agent converteix una despesa en actiu, el revisa i el dona de baixa sense proposta;
   l'assistent deixa pendent la baixa.
 - **Checklist:** `tests/assets-agents.test.ts`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Sense migració ni rutes noves. Eines MCP d'actius per a un agent amb la marca: 19 de les 22 rutes de la fase; no hi
+    són `setAssetSettings` (admin i persona) ni `uploadAssetFile`/`downloadAssetFile` (multipart i binari). Cap ruta
+    d'actius porta `approval` (prova sobre les 22): convertir, revisar, donar de baixa o desfer-la no mou diners.
+  - Resums revisats tal com els llegeix un model: `createAsset` diu que els imports són cadenes decimals i que
+    l'equip d'una despesa va per `convertExpenseToAssets`; `convertExpenseToAssets`, «capitalize», «right after
+    createExpense» i el cost com a cadena decimal (també a la descripció de la fila); `reviseAsset`, `effectiveMonth`
+    `YYYY-MM`; `disposeAsset`, que registra la baixa i no mou diners (la factura de venda va a part); `listAssetFiles`,
+    que els fitxers s'afegeixen a l'app o amb un token HTTP (`POST /assets/{id}/files`) perquè MCP no porta fitxers;
+    `exportAssetRegister`, «for the tax adviser». La resta ja deia el que calia (`version`, `YYYY-MM`, JSON com a eina).
+  - Les instruccions del servidor MCP hi afegeixen el paràgraf d'actius (`convertExpenseToAssets` després de
+    `createExpense` per a un equip, `createAsset` per a un d'abans, `reviseAsset`, `disposeAsset` o arxivar si és un
+    error, `exportAssetRegister` i `exportAssetSchedule` per al gestor, fitxers a l'app).
+  - **Canvi transversal:** un error d'una eina MCP porta també els detalls escalars de `data` (p. ex. `available`
+    d'`asset_cost_exceeds_expense`, `month` de `period_locked`), que els resums prometen i abans es perdien; els
+    registres i llistes (`current` de `stale`, `conflicts`) continuen fora.
+  - Assistent: nucli igual (38; 32 sense la marca). Sinònims nous: actiu/actius → `asset` i `active` (també és
+    l'adjectiu), immobilitzat, inventari, equip(s), portàtil(s), converteix/convertir, capitalitza(r)/capitalize/
+    capitalise → `convert` + `asset`, baixa → `dispose`/`disposal`, venut/venuda, amortització(ns)/amortitza →
+    `depreciation`/`schedule`, quadre → `schedule`, registre → `register`, revisa → `revise`, vida/útil → `life`,
+    desfés/desfer → `undo`, fitxer(s), garantia, nou/nova → `create`; «registra» també → `register` (així «registra un
+    actiu» porta `createAsset` primer). Les frases típiques porten la seva eina en primer lloc; la configuració i la
+    pujada de fitxers no surten mai.
+  - Proves: `tests/assets-agents.test.ts` (eines i resums, recorregut MCP sencer —despesa de l'agent, conversió amb
+    reintent idempotent i límit del cost, revisió amb `stale` i avís de rang, baixa amb resultat, desfer-la, registre i
+    quadre en JSON—, cap proposta i auditoria de l'agent, sense la marca `403`, i l'assistent intern que deixa pendents
+    una baixa i un arxivament: confirmar-ne una l'executa com la persona, rebutjar l'altra no fa res); frases noves a
+    `tests/assistant-coverage.test.ts`; `route-runner.ts` porta les rutes d'actius que s'hi fan servir. Les dates de la
+    prova són passades perquè l'estat derivat d'avui (`disposed`, vida vigent) no depengui del dia d'execució.
 
 ### OR-10 — Accessibilitat, teclat i mòbil
 

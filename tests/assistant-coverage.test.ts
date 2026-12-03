@@ -90,6 +90,18 @@ const CASES: [string, string, string][] = [
   ['Quines retencions hem de declarar aquest trimestre?', 'exportExpenseWithholdings', 'expense withholdings quarter'],
   ['Quant hem gastat per categoria?', 'expenseSummary', 'expense summary'],
   ['Arxiva la despesa duplicada', 'archiveExpense', 'archive expense'],
+  // Assets (v0.28.0 OR-9): with the accounting flag; nothing new in the core.
+  ['Registra un actiu', 'createAsset', 'create asset'],
+  ['Converteix la despesa dels portàtils en actius', 'convertExpenseToAssets', 'convert expense to assets'],
+  ['Aquesta despesa és un immobilitzat', 'convertExpenseToAssets', 'capitalize expense fixed asset'],
+  ['Dona de baixa el portàtil, l\'hem venut', 'disposeAsset', 'dispose asset sale'],
+  ['Desfés la baixa del portàtil', 'undisposeAsset', 'undo asset disposal'],
+  ['Arxiva l\'actiu entrat per error', 'archiveAsset', 'archive asset'],
+  ['Revisa la vida útil del portàtil: 3 anys', 'reviseAsset', 'revise asset useful life'],
+  ['Quin és el quadre d\'amortització?', 'exportAssetSchedule', 'depreciation schedule'],
+  ['Passa el registre d\'actius al gestor', 'exportAssetRegister', 'asset register'],
+  ['Quins actius tenim?', 'listAssets', 'list assets'],
+  ['Quines categories d\'actiu hi ha?', 'listAssetCategories', 'asset categories'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
@@ -141,6 +153,26 @@ describe('OR-1 the chat reaches everything', () => {
     expect(searchTools(admin, 'expenses period', new Set()).map(t => t.name)).not.toContain('setExpensesPeriod')
   })
 
+  it('assets in Catalan and English: «actiu» is an asset (or active), «donar de baixa» a disposal, capitalizing is converting', () => {
+    const cases: [string, string][] = [
+      ['registra un actiu', 'createAsset'], ['nou actiu', 'createAsset'], ['converteix la despesa en actiu', 'convertExpenseToAssets'],
+      ['capitalitza la despesa', 'convertExpenseToAssets'], ['capitalize expense', 'convertExpenseToAssets'], ['fixed asset from expense', 'convertExpenseToAssets'],
+      ['dona de baixa el portàtil', 'disposeAsset'], ['hem venut el portàtil', 'disposeAsset'], ['desfés la baixa', 'undisposeAsset'],
+      ['quadre d\'amortització', 'exportAssetSchedule'], ['registre d\'actius', 'exportAssetRegister'], ['revisa la vida útil', 'reviseAsset'],
+      ['categories d\'actiu', 'listAssetCategories'], ['arxiva l\'actiu', 'archiveAsset'], ['fitxers de l\'actiu', 'listAssetFiles'],
+    ]
+    for (const [q, tool] of cases) expect(searchTools(admin, q, new Set()).map(t => t.name), q).toContain(tool)
+    // The typical phrase leads with its tool.
+    for (const [q, tool] of [['registra un actiu', 'createAsset'], ['converteix la despesa en actiu', 'convertExpenseToAssets'], ['capitalize expense', 'convertExpenseToAssets'],
+      ['dona de baixa el portàtil', 'disposeAsset'], ['quadre d\'amortització', 'exportAssetSchedule'], ['registre d\'actius', 'exportAssetRegister'],
+      ['revisa la vida útil', 'reviseAsset'], ['categories d\'actiu', 'listAssetCategories']] as const)
+      expect(searchTools(admin, q, new Set())[0]!.name, q).toBe(tool)
+    // The settings are an admin's in person, and files go by the app: never tools.
+    for (const q of ['asset settings proration', 'amortització de la societat', 'puja la garantia de l\'actiu', 'upload asset file'])
+      expect(searchTools(admin, q, new Set()).map(t => t.name), q).not.toEqual(expect.arrayContaining(['setAssetSettings']))
+    expect(searchTools(admin, 'upload asset file', new Set()).map(t => t.name)).not.toContain('uploadAssetFile')
+  })
+
   it('without the accounting flag no accounting tool is offered, in the core or by search', () => {
     const plain: Actor = { ...admin, canManageAccounting: false }
     const names = assistantTools(plain, []).map(t => t.name)
@@ -148,6 +180,7 @@ describe('OR-1 the chat reaches everything', () => {
     expect(names.filter(n => ['listInvoices', 'createInvoice', 'createQuote', 'listCatalogItems', 'createExpense', 'listExpenses'].includes(n))).toEqual([])
     expect(names).toHaveLength(32)
     expect(searchTools(plain, 'issue invoice').map(t => t.contract.tag)).not.toContain('Accounting')
+    expect(searchTools(plain, 'registra un actiu').map(t => t.contract.tag)).not.toContain('Accounting')
   })
 
   it('never person-only, session or file routes, nor the assistant\'s own', () => {

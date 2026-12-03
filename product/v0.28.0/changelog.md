@@ -56,6 +56,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     `GET /assets/schedule?legalEntityId&from&to` (una fila per actiu i mes; com a molt 120 mesos,
     `400 invalid_month_range`). CSV per defecte (`asset-register-<any>.csv`, `asset-schedule-<de>-<a>.csv`) i JSON amb
     `format=json`; eines MCP en JSON. Una sola lectura REPEATABLE READ. «Exporta» a la llista d'actius.
+  - **Agents i assistent:** un agent amb la marca gestiona actius per MCP sense cap proposta (convertir una despesa,
+    revisar, donar de baixa, exportar en JSON); la configuració d'amortització i els fitxers queden a l'app. Les
+    instruccions del servidor MCP expliquen el recorregut d'actius. L'assistent troba les eines d'actius amb frases en
+    català i anglès («registra un actiu», «converteix la despesa en actiu», «dona de baixa el portàtil», «quadre
+    d'amortització», «registre d'actius», «revisa la vida útil», «capitalize expense») i deixa pendents la baixa i
+    arxivar fins que la persona les confirma; el nucli no canvia.
 
 ### Changed
 
@@ -72,3 +78,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - El servei de justificants (`expense-files.ts`) es generalitza a `owned-files.ts` (fitxers d'un registre de
   comptabilitat: justificants de despesa i fitxers d'actiu); el comportament dels justificants no canvia.
   `ReceiptList` també mostra els fitxers d'un actiu (`assetId`).
+- Un error d'una eina MCP porta també els detalls escalars de l'error (p. ex. `available`, `month`), no només el codi;
+  els registres i llistes (`current` de `stale`) continuen fora.

@@ -23,7 +23,7 @@ import { assertPeriodOpen, closedUntilOf } from './expenses-period'
 
 const row = AssetInput.pick({ name: true, categoryId: true, cost: true, inServiceOn: true, lifeMonths: true, residualValue: true, assignedUserId: true, serialNumber: true, location: true })
   .extend({
-    cost: AssetInput.shape.cost.optional().meta({ description: 'Its cost in the company\'s currency (part of the expense\'s cost: base + non-deductible tax). Omitted with a single asset: what is left of the expense\'s cost; required with several' }),
+    cost: AssetInput.shape.cost.optional().meta({ description: 'Its cost in the company\'s currency, a decimal string (part of the expense\'s cost: base + non-deductible tax). Omitted with a single asset: what is left of the expense\'s cost; required with several' }),
     inServiceOn: AssetInput.shape.inServiceOn.meta({ description: 'Start of use: depreciation starts that day. Default the expense\'s document date' }),
   })
 

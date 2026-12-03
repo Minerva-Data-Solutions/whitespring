@@ -61,7 +61,7 @@ const SYNONYMS: Record<string, string[]> = {
   publica: ['publish'], actualitzacio: ['update'], tancament: ['close', 'month'], mes: ['month'],
   // Accounting (v0.26.0): «factura» is an invoice (no longer the month close).
   factura: ['invoice'], factures: ['invoice'], cobrament: ['payment'], cobraments: ['payment'], cobrada: ['payment', 'paid'], cobrat: ['payment', 'paid'],
-  cobra: ['payment'], registra: ['create', 'add'], emet: ['issue'], emetre: ['issue'], envia: ['send'], enviar: ['send'], rectifica: ['credit', 'note'],
+  cobra: ['payment'], registra: ['create', 'add', 'register'], emet: ['issue'], emetre: ['issue'], envia: ['send'], enviar: ['send'], rectifica: ['credit', 'note'],
   rectificativa: ['credit', 'note'], enllac: ['link', 'share'], cataleg: ['catalog'], article: ['catalog', 'item'], articles: ['catalog', 'item'],
   linies: ['line'], proposa: ['suggest'], pujada: ['upload'], puja: ['upload'],
   // Expenses (v0.27.0): a supplier's invoice or a ticket is an expense («he pagat»: what we paid; «cobrat» is an invoice);
@@ -71,6 +71,15 @@ const SYNONYMS: Record<string, string[]> = {
   subscripcio: ['recurring', 'expense'], subscripcions: ['recurring', 'expense'], recurrent: ['recurring'], recurrents: ['recurring'],
   confirma: ['confirm'], retencio: ['withholding'], retencions: ['withholding'], categoria: ['category'], categories: ['category'],
   llibre: ['register', 'ledger'], rebudes: ['expense', 'received'], exporta: ['export', 'summary'], resum: ['summary'],
+  // Assets (v0.28.0): «actiu» is also the adjective (active); «donar de baixa» is a disposal; the register and the
+  // schedule are exports; «capitalitzar» an expense is converting it into assets.
+  actiu: ['asset', 'active'], actius: ['asset', 'active'], immobilitzat: ['asset'], inventari: ['inventory', 'asset'], equip: ['asset'], equips: ['asset'],
+  portatil: ['asset', 'laptop'], portatils: ['asset', 'laptop'], converteix: ['convert'], convertir: ['convert'],
+  capitalitza: ['convert', 'asset'], capitalitzar: ['convert', 'asset'], capitalize: ['convert', 'asset'], capitalise: ['convert', 'asset'],
+  baixa: ['dispose', 'disposal'], venut: ['dispose', 'sale'], venuda: ['dispose', 'sale'], amortitzacio: ['depreciation', 'schedule'],
+  amortitzacions: ['depreciation', 'schedule'], amortitza: ['depreciation'], quadre: ['schedule'], registre: ['register'],
+  revisa: ['revise'], vida: ['life'], util: ['useful', 'life'], residual: ['residual'],
+  desfes: ['undo'], desfer: ['undo'], fitxer: ['file'], fitxers: ['file'], garantia: ['file', 'asset'], nou: ['create'], nova: ['create'],
   arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
