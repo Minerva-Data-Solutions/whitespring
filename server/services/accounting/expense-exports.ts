@@ -18,13 +18,13 @@
 // edit committed meanwhile never mixes an expense's old totals with its new tax lines (or one count with another).
 import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { getDb, type DbOrTx } from '../../database'
+import { snapshot, type DbOrTx } from '../../database'
 import { assets, expenseCategories, expenses, expenseTaxLines, legalEntities, suppliers, withholdingTypes } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { notFound } from '../errors'
-import { toCsv } from '../exports'
+import { csvOf } from '../exports'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { dateOnly, id } from '../../utils/schemas'
+import { dateOnly, exportFormat as format, id } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { capitalizedSql } from './asset-links'
 import { monthOf } from './asset-schedule'
@@ -33,7 +33,6 @@ import { today } from './documents'
 import { computeExpenseTotals } from './expense-totals'
 import { divRound, scaled } from './totals'
 
-const format = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
 const flag = z.enum(['true', 'false']).optional().transform(v => v === 'true')
 
 export const ExpenseRegisterQuery = z.object({
@@ -54,9 +53,6 @@ export const ExpenseSummaryQuery = z.object({
   from: dateOnly.optional().meta({ description: 'Document date on or after' }),
   to: dateOnly.optional().meta({ description: 'Document date on or before; its year (default this year) is the year of the entertainment total' }),
 })
-
-/** One consistent read: every query of `fn` sees the same snapshot (the first query's). */
-export const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 
 async function companyOf(db: DbOrTx, legalEntityId: string) {
   const [e] = await db.select({ id: legalEntities.id, currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
@@ -130,7 +126,7 @@ const REGISTER_COLUMNS = [
 ] as const
 
 export const expenseRegisterCsv = (rows: Awaited<ReturnType<typeof expenseRegister>>) =>
-  toCsv(REGISTER_COLUMNS.map(([h]) => h), rows.map(r => REGISTER_COLUMNS.map(([, k]) => r[k])))
+  csvOf(REGISTER_COLUMNS, rows)
 
 // ---- withholdings by payee
 
@@ -182,18 +178,31 @@ const WITHHOLDING_COLUMNS = [
 ] as const
 
 export const expenseWithholdingsCsv = (rows: Awaited<ReturnType<typeof expenseWithholdings>>) =>
-  toCsv(WITHHOLDING_COLUMNS.map(([h]) => h), rows.map(r => WITHHOLDING_COLUMNS.map(([, k]) => r[k])))
+  csvOf(WITHHOLDING_COLUMNS, rows)
 
 // ---- summary by category
 
 const sumOf = (c: AnyColumn) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 2)::text`
 
+/** An expense in the books: recorded (one «to confirm» is in none yet) and not archived (a mistake). */
+export const recordedExpense = and(eq(expenses.status, 'recorded'), isNull(expenses.archivedAt))!
+/** The recorded expenses of one company, by document date (either end optional). */
+export const recordedExpenses = (legalEntityId: string, from?: string, to?: string) =>
+  and(eq(expenses.legalEntityId, legalEntityId), recordedExpense, between(from, to))
 /**
  * The expenses a summary adds up (shared with the accounting dashboard): recorded, not archived and complete (an
  * incomplete one has no amount in the company's currency: it is counted apart), of one company, by document date.
  */
 export const countedExpenses = (legalEntityId: string, from?: string, to?: string) =>
-  and(eq(expenses.legalEntityId, legalEntityId), eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), isNotNull(expenses.total), between(from, to))
+  and(recordedExpenses(legalEntityId, from, to), isNotNull(expenses.total))
+/**
+ * What a paid expense took out of the company (cash basis: the dashboard and the treasury accounts): what the bank
+ * charged, else what was payable; null while it is incomplete (no amount in the company's currency yet).
+ */
+export const paidAmountSql = sql<string | null>`coalesce(${expenses.chargedAmount}, ${expenses.payable})`
+/** The recorded expenses of one company paid in a period (by `paid_on`, both ends included), complete or not. */
+export const paidExpenses = (legalEntityId: string, from: string, to: string) =>
+  and(eq(expenses.legalEntityId, legalEntityId), recordedExpense, sql`${expenses.paidOn} between ${from}::date and ${to}::date`)
 /** An expense's cost without the part turned into assets (accounting-assets OR-4): that part is an investment. */
 export const expenseCostSql = sql<string>`(${expenses.cost} - ${capitalizedSql})`
 /** The part of the counted expenses of a period turned into assets (not archived): how many assets and their cost. */
@@ -233,7 +242,7 @@ async function summaryOf(db: DbOrTx, q: z.output<typeof ExpenseSummaryQuery>) {
     entertainment: { year, ...entertainment! },
     investments,
     depreciation: await depreciationOf(db, company.id, q.from ? monthOf(q.from) : null, monthOf(q.to ?? day)),
-    incompleteCount: await countWhere(and(scope, eq(expenses.status, 'recorded'), isNull(expenses.total))),
+    incompleteCount: await countWhere(and(recordedExpenses(company.id, q.from, q.to), isNull(expenses.total))),
     toConfirmCount: await countWhere(and(scope, eq(expenses.status, 'to_confirm'))),
   }
 }

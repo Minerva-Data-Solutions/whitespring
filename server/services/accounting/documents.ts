@@ -11,6 +11,7 @@ import { fail, notFound } from '../errors'
 import { civilDate } from '../projects'
 import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { dayRangeOk } from '../../../shared/utils/tz'
 import { dateOnly, id, money } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { Unit } from './catalog'
@@ -109,6 +110,11 @@ export const inForce = (r: typeof taxRates.$inferSelect, day: string) => r.activ
 
 export async function today(db: DbOrTx) {
   return civilDate((await getSettings(db)).timezone)
+}
+
+/** A range of civil days of an export or a list (`from`–`to`, both counted, at most 366 days), else 400 invalid_date_range. */
+export function checkDayRange(from: string, to: string) {
+  if (!dayRangeOk(from, to)) fail(400, 'invalid_date_range')
 }
 
 /** The issuing company: the one asked for (it must exist and be active), else the only active one. */

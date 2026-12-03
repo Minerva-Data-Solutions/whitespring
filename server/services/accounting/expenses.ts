@@ -37,6 +37,7 @@ import { computeExpenseTotals, ExpenseTotalsError, type ExpenseLineIn, type Expe
 import { assertPeriodOpen, closedUntilOf, companyForShare } from './expenses-period'
 import { seriesOf, takeNumber } from './series'
 import { scaled, unscaled } from './totals'
+import { usableAccount } from './treasury'
 
 // ---- inputs
 
@@ -697,8 +698,7 @@ export async function payExpense(actor: Actor, expenseId: string, input: z.outpu
     if (paidOn > day) fail(400, 'paid_on_future')
     if (input.bankAccountId) {
       // FOR SHARE: changing the account's currency meanwhile waits (fixed once it has a movement).
-      const [b] = await tx.select({ legalEntityId: bankAccounts.legalEntityId, active: bankAccounts.active }).from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId)).for('share')
-      if (!b || b.legalEntityId !== cur.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
+      await usableAccount(tx, input.bankAccountId, cur.legalEntityId, 'invalid_bank_account')
     }
     const [row] = await tx.update(expenses).set({
       paidOn, paymentMethod: input.method, bankAccountId: input.bankAccountId ?? null, chargedAmount: input.chargedAmount ? dec2(input.chargedAmount) : null,

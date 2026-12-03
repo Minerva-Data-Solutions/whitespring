@@ -19,6 +19,10 @@ export function toCsv(header: string[], rows: Cell[][]) {
   return `\uFEFF${[header, ...rows].map(r => r.map(c => cell(c)).join(',')).join('\r\n')}\r\n`
 }
 
+/** CSV of `rows` by a column map: `[header, key]` pairs, in column order. */
+export const csvOf = <K extends string>(columns: readonly (readonly [string, K])[], rows: Record<K, Cell>[]) =>
+  toCsv(columns.map(([h]) => h), rows.map(r => columns.map(([, k]) => r[k])))
+
 export async function projectsCsv(actor: Actor) {
   const rows = await listProjects(actor)
   const finance = actor.canViewFinance

@@ -4,21 +4,18 @@
 import type { Readable } from 'node:stream'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { getDb, type DbOrTx } from '../../database'
+import { getDb, snapshot, type DbOrTx } from '../../database'
 import { bankAccounts, files, legalEntities, TREASURY_ACCOUNT_KINDS } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
 import { discard, filePath, storeStream } from '../files'
 import { onceByKey } from '../idempotency'
-import { civilDate } from '../projects'
-import { getSettings } from '../settings'
 import { fromCents, toCents } from '../../../shared/utils/money'
 import { dateOnly, signedMoney } from '../../utils/schemas'
 import { requireAccounting, requireAccountingAdmin } from './access'
 import { today } from './documents'
-import { snapshot } from './expense-exports'
-import { accountHasMovements, companyBalances } from './treasury'
+import { accountColumns as columns, accountHasMovements, companyBalances } from './treasury'
 
 /** IBAN without spaces, upper case, with a valid ISO 13616 check (mod 97). */
 export const normalizeIban = (raw: string) => raw.replace(/\s+/g, '').toUpperCase()
@@ -54,13 +51,6 @@ async function requireEntity(db: DbOrTx, id: string, lock = false) {
   const q = db.select().from(legalEntities).where(eq(legalEntities.id, id))
   const [e] = lock ? await q.for('update') : await q
   return e ?? notFound()
-}
-
-const columns = {
-  id: bankAccounts.id, legalEntityId: bankAccounts.legalEntityId, name: bankAccounts.name, holder: bankAccounts.holder,
-  bankName: bankAccounts.bankName, kind: bankAccounts.kind, iban: bankAccounts.iban, bic: bankAccounts.bic, currency: bankAccounts.currency,
-  openingBalance: bankAccounts.openingBalance, openingDate: bankAccounts.openingDate, isDefault: bankAccounts.isDefault, active: bankAccounts.active, version: bankAccounts.version,
-  createdAt: bankAccounts.createdAt, updatedAt: bankAccounts.updatedAt,
 }
 
 /** The accounts with their balance today (accounting-treasury OR-3), read in one snapshot. */
@@ -101,7 +91,7 @@ export async function createBankAccount(actor: Actor, legalEntityId: string, inp
     if (input.isDefault) await clearDefault(tx, legalEntityId)
     const [row] = await tx.insert(bankAccounts).values({
       ...input, legalEntityId, kind, iban: input.iban ?? null, currency: input.currency ?? entity.currency,
-      openingBalance: balance(input.openingBalance ?? '0'), openingDate: input.openingDate ?? civilDate((await getSettings(tx)).timezone),
+      openingBalance: balance(input.openingBalance ?? '0'), openingDate: input.openingDate ?? await today(tx),
     }).returning(columns)
     // Field names only: never the IBAN nor the opening balance.
     await audit(tx, actor, 'bank_account.create', 'bank_account', row!.id, { legalEntityId, kind, fields: Object.keys(input) })

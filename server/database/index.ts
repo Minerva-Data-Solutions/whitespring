@@ -24,6 +24,12 @@ export function getDb(): Db {
   return db
 }
 
+/**
+ * One consistent read: a read-only REPEATABLE READ transaction, so every query of `fn` sees the same snapshot (the
+ * first query's) and an edit committed meanwhile never mixes old and new rows.
+ */
+export const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+
 export async function closeDb() {
   await db?.$client.end()
   db = undefined

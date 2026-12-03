@@ -18,21 +18,17 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
-import { type DbOrTx } from '../../database'
+import { snapshot, type DbOrTx } from '../../database'
 import { bankAccounts, invoiceLines, invoicePayments, invoices, legalEntities, taxExemptions, taxRates } from '../../database/schema'
 import type { Actor } from '../access/actor'
-import { fail, notFound } from '../errors'
-import { toCsv } from '../exports'
+import { notFound } from '../errors'
+import { csvOf } from '../exports'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { dateOnly, id } from '../../utils/schemas'
+import { dateOnly, exportFormat as format, id } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { today } from './documents'
-import { snapshot } from './expense-exports'
+import { checkDayRange, today } from './documents'
 import { paymentState } from './payments'
 
-const format = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
-/** Longest range: a whole leap year. */
-export const MAX_RANGE_DAYS = 366
 const range = {
   legalEntityId: id.meta({ description: 'The issuing company' }),
   from: dateOnly.meta({ description: 'First day, YYYY-MM-DD' }),
@@ -41,12 +37,6 @@ const range = {
 export const InvoiceRegisterQuery = z.object({ ...range, format })
 export const PaymentRegisterQuery = z.object({ ...range, format })
 type Range = Omit<z.output<typeof InvoiceRegisterQuery>, 'format'>
-
-const dayIndex = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
-function checkRange(q: Range) {
-  const days = dayIndex(q.to) - dayIndex(q.from) + 1
-  if (!(days >= 1 && days <= MAX_RANGE_DAYS)) fail(400, 'invalid_date_range')
-}
 
 async function companyOf(db: DbOrTx, legalEntityId: string) {
   const [e] = await db.select({ id: legalEntities.id }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
@@ -60,7 +50,7 @@ const plus = (sum: bigint, v: string | null) => (v === null ? sum : sum + toCent
 
 export async function invoiceRegister(actor: Actor, q: Range) {
   requireAccounting(actor)
-  checkRange(q)
+  checkDayRange(q.from, q.to)
   return snapshot(db => invoiceRows(db, q))
 }
 
@@ -154,13 +144,13 @@ const INVOICE_COLUMNS = [
 ] as const
 
 export const invoiceRegisterCsv = (r: Awaited<ReturnType<typeof invoiceRegister>>) =>
-  toCsv(INVOICE_COLUMNS.map(([h]) => h), r.rows.map(row => INVOICE_COLUMNS.map(([, k]) => row[k])))
+  csvOf(INVOICE_COLUMNS, r.rows)
 
 // ---- the register of payments received
 
 export async function paymentRegister(actor: Actor, q: Range) {
   requireAccounting(actor)
-  checkRange(q)
+  checkDayRange(q.from, q.to)
   return snapshot(db => paymentRows(db, q))
 }
 
@@ -196,4 +186,4 @@ const PAYMENT_COLUMNS = [
 ] as const
 
 export const paymentRegisterCsv = (r: Awaited<ReturnType<typeof paymentRegister>>) =>
-  toCsv(PAYMENT_COLUMNS.map(([h]) => h), r.rows.map(row => PAYMENT_COLUMNS.map(([, k]) => row[k])))
+  csvOf(PAYMENT_COLUMNS, r.rows)

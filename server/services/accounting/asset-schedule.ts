@@ -25,6 +25,7 @@
 // Validation of the inputs (cost > 0, 0 ≤ residual < cost, life 1–1200, opening and revision dates) belongs to the
 // services, which answer 400 with a stable code; a revision that is not after the start, the opening month or the
 // previous revision throws a RangeError here.
+import { monthIndex, monthOfIndex } from '../../../shared/utils/tz'
 
 export type AssetProration = 'daily' | 'whole_month'
 
@@ -94,11 +95,8 @@ export interface AssetSchedule {
   disposalResult(proceeds: bigint | null): bigint | null
 }
 
-// ---- civil months, as `YYYY-MM` strings and month indexes (year × 12 + month − 1)
+// ---- civil months, as `YYYY-MM` strings and month indexes (year × 12 + month − 1: `shared/utils/tz.ts`)
 
-/** `YYYY-MM` (or a date inside it) → year × 12 + month − 1. */
-export const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1
-const monthOfIndex = (i: number) => `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`
 const daysInMonth = (i: number) => new Date(Date.UTC(Math.floor(i / 12), (i % 12) + 1, 0)).getUTCDate()
 const dayOf = (date: string) => Number(date.slice(8, 10))
 

@@ -19,18 +19,19 @@
 // Receivables and payables are as of today (not the period), as the invoice and expense lists compute them: the same
 // SQL (`paymentState`, `overdueOn`), so `overdue` here is what the lists show with `paymentStatus=overdue` and
 // `payment=overdue`. Balances come from `treasury.ts`.
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { DbOrTx } from '../../database'
+import { snapshot, type DbOrTx } from '../../database'
 import { expenses, invoices, legalEntities } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { lastDayOf, monthCount, monthIndex, monthOfIndex } from '../../../shared/utils/tz'
 import { id, yearMonth } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { depreciationByMonth } from './assets'
 import { today } from './documents'
-import { countedExpenses, expenseCostSql, investmentsOf, snapshot } from './expense-exports'
+import { countedExpenses, expenseCostSql, investmentsOf, paidAmountSql, paidExpenses, recordedExpenses } from './expense-exports'
 import { overdueOn } from './expenses'
 import { paymentState } from './payments'
 import { accountBalances } from './treasury'
@@ -52,12 +53,6 @@ export const DashboardQuery = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/).optional().meta({ description: 'ISO 4217 code (default: the company\'s). Nothing is converted: the figures are of this currency only' }),
 })
 
-const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1
-const monthOfIndex = (i: number) => `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`
-const lastDay = (m: string) => {
-  const i = monthIndex(m) + 1
-  return new Date(Date.UTC(Math.floor(i / 12), i % 12, 0)).toISOString().slice(0, 10)
-}
 const cents = (v: string | null | undefined) => (v == null ? 0n : toCents(v))
 const money = (c: bigint) => fromCents(c)
 
@@ -71,12 +66,12 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
     const entity = await entityOf(db, q.legalEntityId)
     const to = q.to ?? day.slice(0, 7)
     const from = q.from ?? `${to.slice(0, 4)}-01`
-    const span = monthIndex(to) - monthIndex(from) + 1
+    const span = monthCount(from, to)
     if (span < 1 || span > MAX_DASHBOARD_MONTHS) fail(400, 'invalid_month_range')
     const basis = q.basis ?? 'accrual'
     const currency = q.currency ?? entity.currency
     const expensesApply = currency === entity.currency
-    const range = { le: entity.id, from: `${from}-01`, to: lastDay(to), currency }
+    const range = { le: entity.id, from: `${from}-01`, to: lastDayOf(to), currency }
     const months = Array.from({ length: span }, (_, k) => monthOfIndex(monthIndex(from) + k))
 
     const flows = await monthlyFlows(db, range, expensesApply)
@@ -144,6 +139,13 @@ async function entityOf(db: DbOrTx, legalEntityId?: string) {
 
 type Range = { le: string, from: string, to: string, currency: string }
 
+// What each basis counts, once (the figures, the months, the categories and the clients group the same rows):
+/** Accrual income: issued invoices and credit notes (`i`) of the currency by invoice date, cancelled ones too. */
+const accrualInvoices = (r: Range) => sql`i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and i.status in ('issued', 'cancelled')
+       and i.issue_date between ${r.from}::date and ${r.to}::date`
+/** Cash income: payments (`p`) of the company's invoices (`i`) of the currency by payment date. */
+const cashPayments = (r: Range) => sql`i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and p.paid_on between ${r.from}::date and ${r.to}::date`
+
 /**
  * Every flow of the period by month and source, in one query: `invoices` (accrual income), `expenses` (accrual cost),
  * `payments`, `paid_expenses`, `adjustments_in` and `adjustments_out` (cash; `adjustments_out` positive). The expense
@@ -157,33 +159,21 @@ async function monthlyFlows(db: DbOrTx, r: Range, expensesApply: boolean) {
       select ${month(expenses.issueDate)}, 'expenses', sum(${expenseCostSql})::text, count(*)::int
         from ${expenses} where ${countedExpenses(r.le, r.from, r.to)} group by 1
       union all
-      select ${month(expenses.paidOn)}, 'paid_expenses', sum(coalesce(${expenses.chargedAmount}, ${expenses.payable}))::text, count(coalesce(${expenses.chargedAmount}, ${expenses.payable}))::int
-        from ${expenses}
-       where ${expenses.legalEntityId} = ${r.le} and ${expenses.status} = 'recorded' and ${expenses.archivedAt} is null
-         and ${expenses.paidOn} between ${r.from}::date and ${r.to}::date
-       group by 1
+      select ${month(expenses.paidOn)}, 'paid_expenses', sum(${paidAmountSql})::text, count(${paidAmountSql})::int
+        from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} group by 1
       union all
       select null, 'incomplete_accrual', null, count(*)::int
-        from ${expenses}
-       where ${expenses.legalEntityId} = ${r.le} and ${expenses.status} = 'recorded' and ${expenses.archivedAt} is null and ${expenses.total} is null
-         and ${expenses.issueDate} between ${r.from}::date and ${r.to}::date
+        from ${expenses} where ${and(recordedExpenses(r.le, r.from, r.to), isNull(expenses.total))}
       union all
       select null, 'incomplete_cash', null, count(*)::int
-        from ${expenses}
-       where ${expenses.legalEntityId} = ${r.le} and ${expenses.status} = 'recorded' and ${expenses.archivedAt} is null
-         and coalesce(${expenses.chargedAmount}, ${expenses.payable}) is null and ${expenses.paidOn} between ${r.from}::date and ${r.to}::date`
+        from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} and ${paidAmountSql} is null`
     : sql``
   const { rows } = await db.execute<MonthRow>(sql`
     select to_char(i.issue_date, 'YYYY-MM') as month, 'invoices' as source, sum(i.net_total)::text as amount, count(*)::int as n
-      from invoices i
-     where i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and i.status in ('issued', 'cancelled')
-       and i.issue_date between ${r.from}::date and ${r.to}::date
-     group by 1
+      from invoices i where ${accrualInvoices(r)} group by 1
     union all
     select to_char(p.paid_on, 'YYYY-MM'), 'payments', sum(p.amount)::text, count(*)::int
-      from invoice_payments p join invoices i on i.id = p.invoice_id
-     where i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and p.paid_on between ${r.from}::date and ${r.to}::date
-     group by 1
+      from invoice_payments p join invoices i on i.id = p.invoice_id where ${cashPayments(r)} group by 1
     union all
     select to_char(m.moved_on, 'YYYY-MM'), case when m.amount > 0 then 'adjustments_in' else 'adjustments_out' end, abs(sum(m.amount))::text, count(*)::int
       from treasury_movements m join bank_accounts a on a.id = m.account_id
@@ -252,7 +242,7 @@ async function receivables(db: DbOrTx, legalEntityId: string, currency: string, 
  * counted apart.
  */
 async function payables(db: DbOrTx, legalEntityId: string, currency: string, day: string) {
-  const unpaid = and(eq(expenses.legalEntityId, legalEntityId), eq(expenses.status, 'recorded'), sql`${expenses.archivedAt} is null`, sql`${expenses.paidOn} is null`)
+  const unpaid = and(recordedExpenses(legalEntityId), isNull(expenses.paidOn))
   const { rows } = await db.execute<{ amount: string, late: number | null, n: number }>(sql`
     select sum(${expenses.payable})::text as amount, case when ${overdueOn(day)} then ${day}::date - ${expenses.dueDate} end as late, count(*)::int as n
       from ${expenses} where ${unpaid} and ${expenses.payable} is not null group by 2`)
@@ -266,11 +256,9 @@ async function byCategory(db: DbOrTx, r: Range, basis: typeof DASHBOARD_BASES[nu
     ? sql`select c.id, c.name, sum(${expenseCostSql})::text as amount
             from ${expenses} join expense_categories c on c.id = ${expenses.categoryId}
            where ${countedExpenses(r.le, r.from, r.to)} group by c.id, c.name`
-    : sql`select c.id, c.name, sum(coalesce(${expenses.chargedAmount}, ${expenses.payable}))::text as amount
+    : sql`select c.id, c.name, sum(${paidAmountSql})::text as amount
             from ${expenses} join expense_categories c on c.id = ${expenses.categoryId}
-           where ${expenses.legalEntityId} = ${r.le} and ${expenses.status} = 'recorded' and ${expenses.archivedAt} is null
-             and ${expenses.paidOn} between ${r.from}::date and ${r.to}::date and coalesce(${expenses.chargedAmount}, ${expenses.payable}) is not null
-           group by c.id, c.name`
+           where ${paidExpenses(r.le, r.from, r.to)} and ${paidAmountSql} is not null group by c.id, c.name`
   const { rows } = await db.execute<{ id: string, name: string, amount: string }>(sql`
     select * from (${query}) t where amount::numeric <> 0 order by amount::numeric desc, name, id`)
   return rows.map(c => ({ category: { id: c.id, name: c.name }, amount: fromCents(toCents(c.amount)) }))
@@ -279,15 +267,9 @@ async function byCategory(db: DbOrTx, r: Range, basis: typeof DASHBOARD_BASES[nu
 /** Income of the period per client (the basis's amount), the first five by amount and the rest as one «others» row. */
 async function byClient(db: DbOrTx, r: Range, basis: typeof DASHBOARD_BASES[number]) {
   const query = basis === 'accrual'
-    ? sql`select i.client_id, sum(i.net_total) as amount
-            from invoices i
-           where i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and i.status in ('issued', 'cancelled')
-             and i.issue_date between ${r.from}::date and ${r.to}::date
-           group by i.client_id`
+    ? sql`select i.client_id, sum(i.net_total) as amount from invoices i where ${accrualInvoices(r)} group by i.client_id`
     : sql`select i.client_id, sum(p.amount) as amount
-            from invoice_payments p join invoices i on i.id = p.invoice_id
-           where i.legal_entity_id = ${r.le} and i.currency = ${r.currency} and p.paid_on between ${r.from}::date and ${r.to}::date
-           group by i.client_id`
+            from invoice_payments p join invoices i on i.id = p.invoice_id where ${cashPayments(r)} group by i.client_id`
   const { rows } = await db.execute<{ client_id: string | null, name: string | null, amount: string }>(sql`
     with t as (select x.client_id, x.amount, c.name, row_number() over (order by x.amount desc, c.name, x.client_id) as k
                  from (${query}) x join client_accounts c on c.id = x.client_id where x.amount <> 0)
@@ -302,9 +284,7 @@ async function unassigned(db: DbOrTx, r: Range) {
   const { rows: [u] } = await db.execute<{ payments: number, expenses: number }>(sql`select
     (select count(*) from invoice_payments p join invoices i on i.id = p.invoice_id
       where i.legal_entity_id = ${r.le} and p.bank_account_id is null and p.paid_on between ${r.from}::date and ${r.to}::date)::int as payments,
-    (select count(*) from expenses e
-      where e.legal_entity_id = ${r.le} and e.status = 'recorded' and e.archived_at is null and e.paid_on is not null
-        and e.bank_account_id is null and e.paid_on between ${r.from}::date and ${r.to}::date)::int as expenses`)
+    (select count(*) from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} and ${expenses.bankAccountId} is null)::int as expenses`)
   return u!
 }
 
@@ -332,7 +312,7 @@ async function latest(db: DbOrTx, legalEntityId: string, currency: string, expen
              coalesce(s.name, ${expenses.description}, c.name) as name, ${expenses.total}::text as total,
              case when ${expenses.paidOn} is not null then 'paid' when ${overdueOn(day)} then 'overdue' else 'pending' end as state
         from ${expenses} join expense_categories c on c.id = ${expenses.categoryId} left join suppliers s on s.id = ${expenses.supplierId}
-       where ${expenses.legalEntityId} = ${legalEntityId} and ${expenses.status} = 'recorded' and ${expenses.archivedAt} is null
+       where ${recordedExpenses(legalEntityId)}
        order by ${expenses.issueDate} desc, ${expenses.createdAt} desc, ${expenses.id} desc limit ${LATEST}`)
     : { rows: [] }
   return {

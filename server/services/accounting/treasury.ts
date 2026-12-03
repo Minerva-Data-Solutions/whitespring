@@ -19,26 +19,25 @@
 // Manual movements (transfers and adjustments) are written by anyone with the accounting flag, agents included, with
 // no approval: they record what happened, they move no money. They are never edited: deleted (a confirmed action) and
 // made again. Audited with the kind, the accounts and the day, never the amount nor the concept.
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { getDb, type DbOrTx } from '../../database'
-import { bankAccounts, legalEntities, TREASURY_MOVEMENT_KINDS, treasuryMovements } from '../../database/schema'
+import { getDb, snapshot, type DbOrTx } from '../../database'
+import { bankAccounts, expenses, legalEntities, TREASURY_MOVEMENT_KINDS, treasuryMovements } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
-import { toCsv } from '../exports'
+import { csvOf } from '../exports'
 import { onceByKey } from '../idempotency'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { dateOnly, id, signedMoney } from '../../utils/schemas'
+import { addDays } from '../../../shared/utils/tz'
+import { dateOnly, exportFormat, id, signedMoney } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { today } from './documents'
-import { snapshot } from './expense-exports'
+import { checkDayRange, today } from './documents'
+import { paidAmountSql, recordedExpense } from './expense-exports'
 
 export const MOVEMENT_TYPES = ['payment', 'expense', 'transfer_out', 'transfer_in', 'adjustment'] as const
 export type MovementType = typeof MOVEMENT_TYPES[number]
 
-/** Longest range of movements: a whole leap year (as the other exports). */
-export const MAX_RANGE_DAYS = 366
 /** Default range: the last 90 days up to today. */
 export const DEFAULT_RANGE_DAYS = 90
 
@@ -48,9 +47,7 @@ export const MovementsQuery = z.object({
   from: dateOnly.optional().meta({ description: 'First day, YYYY-MM-DD (default: 89 days before `to`, so 90 days)' }),
   to: dateOnly.optional().meta({ description: 'Last day, YYYY-MM-DD (default today; on or after `from`, at most 366 days counting both: else 400 invalid_date_range)' }),
 })
-export const MovementsExportQuery = MovementsQuery.extend({
-  format: z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' }),
-})
+export const MovementsExportQuery = MovementsQuery.extend({ format: exportFormat })
 
 export const TreasuryMovementInput = z.object({
   kind: z.enum(TREASURY_MOVEMENT_KINDS).meta({ description: 'transfer: money moved between two accounts of the company · adjustment: a fee, a contribution, a tax paid or a correction of one account' }),
@@ -87,15 +84,15 @@ const moves = (scope: SQL) => sql`
     join bank_accounts a on a.id = p.bank_account_id
    where p.bank_account_id in (${scope})
   union all
-  select e.bank_account_id, 'expense', e.id, e.paid_on, e.created_at,
-         -coalesce(e.charged_amount, e.payable), (a.currency = le.currency and coalesce(e.charged_amount, e.payable) is not null),
-         coalesce(s.name, e.description, c.name), 'expense', e.id, e.register_number, null::uuid
-    from expenses e
-    join bank_accounts a on a.id = e.bank_account_id
+  select ${expenses.bankAccountId}, 'expense', ${expenses.id}, ${expenses.paidOn}, ${expenses.createdAt},
+         -${paidAmountSql}, (a.currency = le.currency and ${paidAmountSql} is not null),
+         coalesce(s.name, ${expenses.description}, c.name), 'expense', ${expenses.id}, ${expenses.registerNumber}, null::uuid
+    from ${expenses}
+    join bank_accounts a on a.id = ${expenses.bankAccountId}
     join legal_entities le on le.id = a.legal_entity_id
-    join expense_categories c on c.id = e.category_id
-    left join suppliers s on s.id = e.supplier_id
-   where e.bank_account_id in (${scope}) and e.status = 'recorded' and e.archived_at is null and e.paid_on is not null
+    join expense_categories c on c.id = ${expenses.categoryId}
+    left join suppliers s on s.id = ${expenses.supplierId}
+   where ${expenses.bankAccountId} in (${scope}) and ${recordedExpense} and ${expenses.paidOn} is not null
   union all
   select m.account_id, case m.kind when 'transfer' then 'transfer_out' else 'adjustment' end, m.id, m.moved_on, m.created_at,
          case m.kind when 'transfer' then -m.amount else m.amount end, true,
@@ -195,16 +192,24 @@ export async function accountHasMovements(db: DbOrTx, accountId: string) {
   return rows[0]!.used
 }
 
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-const dayIndex = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
-
 // ---- the account
 
-const accountColumns = {
+/** What an account is, as every route answers it (the list and the detail add their balance). */
+export const accountColumns = {
   id: bankAccounts.id, legalEntityId: bankAccounts.legalEntityId, name: bankAccounts.name, holder: bankAccounts.holder,
   bankName: bankAccounts.bankName, kind: bankAccounts.kind, iban: bankAccounts.iban, bic: bankAccounts.bic, currency: bankAccounts.currency,
   openingBalance: bankAccounts.openingBalance, openingDate: bankAccounts.openingDate, isDefault: bankAccounts.isDefault, active: bankAccounts.active, version: bankAccounts.version,
   createdAt: bankAccounts.createdAt, updatedAt: bankAccounts.updatedAt,
+}
+
+/**
+ * An active account of the company that money can be recorded on, held `FOR SHARE` until the transaction ends (so
+ * archiving it or changing its currency meanwhile waits), else 400 `code`.
+ */
+export async function usableAccount(tx: DbOrTx, accountId: string, legalEntityId: string, code: 'invalid_account' | 'invalid_bank_account') {
+  const [a] = await tx.select(accountColumns).from(bankAccounts).where(eq(bankAccounts.id, accountId)).for('share')
+  if (!a || a.legalEntityId !== legalEntityId || !a.active) fail(400, code)
+  return a!
 }
 
 async function loadAccount(db: DbOrTx, accountId: string) {
@@ -226,8 +231,7 @@ export async function getBankAccount(actor: Actor, accountId: string) {
 async function resolveRange(db: DbOrTx, q: z.output<typeof MovementsQuery>) {
   const to = q.to ?? await today(db)
   const from = q.from ?? addDays(to, -(DEFAULT_RANGE_DAYS - 1))
-  const days = dayIndex(to) - dayIndex(from) + 1
-  if (!(days >= 1 && days <= MAX_RANGE_DAYS)) fail(400, 'invalid_date_range')
+  checkDayRange(from, to)
   return { from, to }
 }
 
@@ -252,12 +256,9 @@ const MOVEMENT_COLUMNS = [
   ['amount', 'amount'], ['balance', 'balance'], ['currency', 'currency'],
 ] as const
 
-export function accountMovementsCsv(r: Awaited<ReturnType<typeof listAccountMovements>>) {
-  return toCsv(MOVEMENT_COLUMNS.map(([h]) => h), r.movements.map((m) => {
-    const row = { ...m, document: m.document?.number ?? null, counterAccount: m.counterAccount?.name ?? null, currency: r.account.currency }
-    return MOVEMENT_COLUMNS.map(([, k]) => row[k])
-  }))
-}
+export const accountMovementsCsv = (r: Awaited<ReturnType<typeof listAccountMovements>>) => csvOf(MOVEMENT_COLUMNS, r.movements.map(m => ({
+  ...m, document: m.document?.number ?? null, counterAccount: m.counterAccount?.name ?? null, currency: r.account.currency,
+})))
 
 // ---- manual movements
 
@@ -279,10 +280,10 @@ export async function createTreasuryMovement(actor: Actor, legalEntityId: string
     if (!entity) notFound()
     const ids = input.kind === 'transfer' ? [input.accountId, input.toAccountId!] : [input.accountId]
     if (new Set(ids).size !== ids.length) fail(400, 'invalid_account')
-    const found = await tx.select({ id: bankAccounts.id, legalEntityId: bankAccounts.legalEntityId, active: bankAccounts.active, currency: bankAccounts.currency })
-      .from(bankAccounts).where(inArray(bankAccounts.id, ids)).orderBy(bankAccounts.id).for('share')
-    if (found.length !== ids.length || found.some(a => a.legalEntityId !== legalEntityId || !a.active)) fail(400, 'invalid_account')
-    if (new Set(found.map(a => a.currency)).size !== 1) fail(400, 'invalid_account')
+    // Locked in id order, so two transfers between the same accounts never wait for each other in a cycle.
+    const currencies = new Set<string>()
+    for (const accountId of [...ids].sort()) currencies.add((await usableAccount(tx, accountId, legalEntityId, 'invalid_account')).currency)
+    if (currencies.size !== 1) fail(400, 'invalid_account')
     const day = await today(tx)
     const movedOn = input.movedOn ?? day
     if (movedOn > day) fail(400, 'moved_on_future')

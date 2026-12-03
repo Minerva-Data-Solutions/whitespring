@@ -16,19 +16,17 @@
 // mixes an asset's old values with its new revisions.
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { type DbOrTx } from '../../database'
+import { snapshot, type DbOrTx } from '../../database'
 import { assetCategories, assets, expenses, legalEntities, suppliers } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { fail, notFound } from '../errors'
-import { toCsv } from '../exports'
+import { csvOf } from '../exports'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { id, yearMonth } from '../../utils/schemas'
+import { monthCount } from '../../../shared/utils/tz'
+import { exportFormat as format, id, yearMonth } from '../../utils/schemas'
 import { requireAccounting } from './access'
-import { monthIndex, monthOf } from './asset-schedule'
+import { monthOf } from './asset-schedule'
 import { assetScheduleOf, centsOrNull as m, revisionsOf } from './assets'
-import { snapshot } from './expense-exports'
-
-const format = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
 
 export const AssetRegisterQuery = z.object({
   legalEntityId: id.meta({ description: 'The company whose assets they are' }),
@@ -122,14 +120,14 @@ const REGISTER_COLUMNS = [
 ] as const
 
 export const assetRegisterCsv = (rows: Awaited<ReturnType<typeof assetRegister>>) =>
-  toCsv(REGISTER_COLUMNS.map(([h]) => h), rows.map(r => REGISTER_COLUMNS.map(([, k]) => r[k])))
+  csvOf(REGISTER_COLUMNS, rows)
 
 // ---- the schedule of a range of months
 
 export async function assetScheduleExport(actor: Actor, q: Omit<z.output<typeof AssetScheduleQuery>, 'format'>) {
   requireAccounting(actor)
-  const span = monthIndex(q.to) - monthIndex(q.from)
-  if (span < 0 || span >= MAX_SCHEDULE_MONTHS) fail(400, 'invalid_month_range')
+  const months = monthCount(q.from, q.to)
+  if (months < 1 || months > MAX_SCHEDULE_MONTHS) fail(400, 'invalid_month_range')
   return snapshot(async (db) => {
     const { company, assets: all } = await schedulesOf(db, q.legalEntityId)
     return all.flatMap(({ a, category, sch }) => sch.rows.filter(r => r.month >= q.from && r.month <= q.to).map(r => ({
@@ -145,4 +143,4 @@ const SCHEDULE_COLUMNS = [
 ] as const
 
 export const assetScheduleCsv = (rows: Awaited<ReturnType<typeof assetScheduleExport>>) =>
-  toCsv(SCHEDULE_COLUMNS.map(([h]) => h), rows.map(r => SCHEDULE_COLUMNS.map(([, k]) => r[k])))
+  csvOf(SCHEDULE_COLUMNS, rows)
