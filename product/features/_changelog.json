@@ -1,4 +1,34 @@
 {
+  "v0.29.0": {
+    "status": "unreleased",
+    "date": null,
+    "theme": "Comptabilitat 3: inici, tresoreria i navegació",
+    "features": [
+      "accounting-treasury"
+    ]
+  },
+  "v0.28.0": {
+    "status": "released",
+    "date": "2026-12-03",
+    "theme": "Comptabilitat 4a: actius i amortitzacions",
+    "features": [
+      "accounting-assets"
+    ]
+  },
+  "v0.27.1": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "Exportacions de despeses com a eines MCP",
+    "features": []
+  },
+  "v0.27.0": {
+    "status": "released",
+    "date": "2026-12-02",
+    "theme": "Comptabilitat 2: despeses i proveïdors",
+    "features": [
+      "accounting-expenses"
+    ]
+  },
   "v0.26.0": {
     "status": "released",
     "date": "2026-12-02",

@@ -67,10 +67,13 @@ en quatre versions:
    fitxers, període tancat, inversions i amortització al resum de despeses, registre d'actius i quadre exportables
    (CSV i JSON), per API, MCP i l'assistent, directes per als agents
    ([brief](../product/features/accounting-assets.md), [spec](../product/specs/accounting-assets.md)).
-4. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
+4. **v0.29.0 `accounting-treasury`** (en construcció, 2026-12-03): Comptabilitat com a grup del menú (Inici, Vendes,
+   Despeses, Configuració), Inici com el d'Akaunting per meritació i per caixa, comptes de tresoreria (banc, caixa,
+   targeta) amb saldo inicial, transferències i ajustos, i registres de factures emeses i de cobraments
+   ([brief](../product/features/accounting-treasury.md), [spec](../product/specs/accounting-treasury.md)).
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
-Després: salut dels projectes (v0.29.0, [mapa `project-health`](../product/plans/project-health/map.md)).
+Després: salut dels projectes (v0.30.0, [mapa `project-health`](../product/plans/project-health/map.md)).
 
 ## Pendent del propietari
 

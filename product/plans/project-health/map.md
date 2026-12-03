@@ -8,11 +8,11 @@ sol·licituds del client sense resposta…), calculada al servidor i disponible 
 
 ## Notes
 
-- Versió: **v0.29.0**. El propietari l'havia confirmada com a v0.25.0 (2026-12-01), però el mateix dia va donar la
+- Versió: **v0.30.0**. El propietari l'havia confirmada com a v0.25.0 (2026-12-01), però el mateix dia va donar la
   v0.25.0 a l'app instal·lable ([mapa `installable-app`](../installable-app/map.md)); aquesta passa a la següent
   (INICIAL: v0.26.0), i la v0.26.0 se l'emporta la comptabilitat, que es publica abans (2026-12-02): INICIAL v0.27.0. La
   v0.27.0 la pren la fase 2 de comptabilitat (despeses), CONFIRMAT pel propietari (2026-12-02): v0.28.0. La v0.28.0 la
-  prenen els actius i amortitzacions (CONFIRMAT 2026-12-03): v0.29.0.
+  prenen els actius i amortitzacions (CONFIRMAT 2026-12-03): v0.29.0. La v0.29.0 la pren la tresoreria i l'inici de la comptabilitat (demanada pel propietari, 2026-12-03): v0.30.0.
 - Demanat pel propietari (`product/backlog.md`, punt 11): «una vista de cartera amb els projectes en risc i el motiu
   (pressupost cremat per davant de l'avanç, fites vençudes, cap activitat en dues setmanes, sol·licituds del client
   sense resposta), també per API per als agents».
