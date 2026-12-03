@@ -38,6 +38,12 @@ export function shortMonth(month: string, locale: string) {
   catch { return month }
 }
 
+/** The month alone (`2026-01` → «gener»), for a schedule already grouped by year. */
+export function monthName(month: string, locale: string) {
+  try { return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)) }
+  catch { return month }
+}
+
 /** A life in months as whole years and the months left (48 → 4 and 0; 30 → 2 and 6). */
 export function lifeParts(months: number) {
   return { years: Math.floor(months / 12), months: months % 12 }

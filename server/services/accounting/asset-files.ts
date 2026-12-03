@@ -9,6 +9,7 @@ import type { H3Event } from 'h3'
 import type { DbOrTx } from '../../database'
 import { assets } from '../../database/schema'
 import type { Actor } from '../access/actor'
+import type { StoredFile } from '../files'
 import { fail, notFound } from '../errors'
 import { baseFileView, detachOwnedFile, insertOwnedFile, listOwnedFiles, ownedFile, receiveOwnedFile, type FileOwner } from './owned-files'
 
@@ -41,3 +42,5 @@ export const listAssetFiles = (actor: Actor, assetId: string, q: { includeDetach
 export const assetFile = (actor: Actor, fileId: string) => ownedFile(assetFiles, actor, fileId)
 /** DELETE /asset-files/{id}: withdraw a file (detached, never deleted); not on an archived asset (409 asset_archived). */
 export const detachAssetFile = (actor: Actor, fileId: string) => detachOwnedFile(assetFiles, actor, fileId)
+/** A stored file onto an asset inside a transaction (the e2e fixture; the route goes through `receiveAssetFile`). */
+export const insertAssetFile = (tx: DbOrTx, actor: Actor, assetId: string, stored: StoredFile) => insertOwnedFile(tx, assetFiles, actor, assetId, stored)

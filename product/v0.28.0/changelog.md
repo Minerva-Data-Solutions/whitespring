@@ -62,6 +62,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     català i anglès («registra un actiu», «converteix la despesa en actiu», «dona de baixa el portàtil», «quadre
     d'amortització», «registre d'actius», «revisa la vida útil», «capitalize expense») i deixa pendents la baixa i
     arxivar fins que la persona les confirma; el nucli no canvia.
+  - **Accessibilitat (A19):** `e2e/accounting-assets.spec.ts` (projectes `accounting-assets` 1280×900 i
+    `accounting-assets-mobile` 375×812): convertir una despesa en tres actius, revisar la vida útil, donar de baixa amb
+    factura i desfer-la, filtres i «Exporta» de la llista i «Nou actiu» des de la paleta, només amb el teclat. 13 vistes
+    noves a `e2e/a11y.spec.ts` × 4, sense errors d'axe ni scroll horitzontal; dades fictícies d'actius a `e2e/seed.ts`.
 
 ### Changed
 
@@ -80,3 +84,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   `ReceiptList` també mostra els fitxers d'un actiu (`assetId`).
 - Un error d'una eina MCP porta també els detalls escalars de l'error (p. ex. `available`, `month`), no només el codi;
   els registres i llistes (`current` de `stale`) continuen fora.
+- El quadre d'amortització de la fitxa d'actiu diu només el nom del mes (l'any és el del grup) i cada any desplaça dins
+  la seva pròpia regió amb nom si no hi cap (375 px amb imports grans).
+- El botó de les categories d'actiu diu «Afegeix una categoria d'actiu» (abans, igual que el de les de despesa a la
+  mateixa pàgina).
+- Els avisos (toasts) apareixen amb només un canvi de mida, sense fos des de transparent (el text a mig fos no tenia
+  prou contrast); amb moviment reduït, apareixen sense animació.

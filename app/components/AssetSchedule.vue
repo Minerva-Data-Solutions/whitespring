@@ -3,8 +3,9 @@
 // each year a native disclosure (keyboard and screen readers for free) whose summary carries the year's depreciation and
 // the accumulated and net book value at its end; open, a table of its months. The current year starts open (or the first
 // one, for an asset that has not started yet). Nothing is computed here but the yearly sums of the server's quotas, in
-// cents (BigInt), never floats.
-import { shortMonth, type AssetScheduleRow } from '~/utils/assets'
+// cents (BigInt), never floats. Each year's table names its months only (the year is the group's) and scrolls inside its
+// own labelled, focusable region if it is still too wide (375 px with large amounts; OR-10).
+import { monthName, type AssetScheduleRow } from '~/utils/assets'
 
 const props = defineProps<{ rows: AssetScheduleRow[], currency: string, /** The month that is today (`YYYY-MM`), marked. */ today?: string }>()
 const { t, locale } = useI18n()
@@ -45,7 +46,7 @@ const m = (v: string) => money(v, props.currency)
           <span class="text-meta muted"> · {{ t('accounting.assets.schedule.yearEnd', { net: m(g.last.netBookValue) }) }}</span>
         </span>
       </summary>
-      <div class="px-3 pb-3">
+      <div class="px-2 sm:px-3 pb-3 overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.assets.schedule.caption', { year: g.year })">
         <table class="w-full text-sm">
           <caption class="sr-only">{{ t('accounting.assets.schedule.caption', { year: g.year }) }}</caption>
           <thead>
@@ -59,7 +60,7 @@ const m = (v: string) => money(v, props.currency)
           <tbody>
             <tr v-for="r in g.rows" :key="r.month" class="border-t border-[var(--line)]" :class="{ 'font-semibold': r.month === today }">
               <th scope="row" class="font-normal py-1 text-left whitespace-nowrap">
-                {{ shortMonth(r.month, locale) }}<span v-if="r.month === today" class="text-meta"> · {{ t('accounting.assets.schedule.now') }}</span>
+                {{ monthName(r.month, locale) }}<span v-if="r.month === today" class="text-meta"> · {{ t('accounting.assets.schedule.now') }}</span>
               </th>
               <td class="num text-right py-1">{{ m(r.quota) }}</td>
               <td class="num text-right py-1">{{ m(r.accumulated) }}</td>

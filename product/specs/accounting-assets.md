@@ -564,6 +564,32 @@ Per ordre de risc:
 - **Done means:** els recorreguts es fan només amb el teclat a escriptori i a 375 px, sense errors d'axe ni scroll
   horitzontal; tota la suite e2e passa (o només falla el que ja fallava a `main`).
 - **Checklist:** build de producció + Playwright.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Defectes de UI corregits: a 375 px, el quadre d'una fitxa amb imports de milers feia scroll horitzontal (4 px) →
+    cada fila diu només el mes (l'any és el del grup; `monthName`) i la taula de cada any desplaça dins una regió amb
+    nom i focus si encara no hi cap. «Afegeix una categoria» era el mateix nom de botó a les categories de despesa i
+    d'actiu de la mateixa pàgina → el d'actius diu «Afegeix una categoria d'actiu». Els avisos (toasts, compartits)
+    apareixien amb un fos des d'opacitat 0 de daisyUI i el text a mig fos no tenia contrast (l'OR-3 ho va veure) → ara
+    només canvien de mida, i amb moviment reduït apareixen sense animació. Res més: la resta de pantalles d'actius no
+    tenia cap error d'axe, i el focus ja tornava on tocava (Esc dels diàlegs al botó que els obre, la conversió a la
+    llista d'actius, la baixa a la targeta «Baixa», desfer-la a «Dona de baixa»).
+  - E2E: `e2e/accounting-assets.spec.ts` (5 recorreguts, projectes `accounting-assets` 1280×900 i
+    `accounting-assets-mobile` 375×812): una despesa de 3.600 € en tres actius al diàleg (afegir files, cost repartit,
+    Esc torna el focus) fins a la fitxa de l'actiu; revisar la vida útil des d'aquest mes; donar de baixa amb factura de
+    venda triada amb el teclat i desfer-la; filtres i «Exporta» de la llista (Esc torna el focus, el CSV es baixa); «Nou
+    actiu» des de la paleta, registrat amb el teclat. 13 vistes noves a `e2e/a11y.spec.ts` × 4 (clar/fosc,
+    escriptori/375 px). `e2e/seed.ts`: Exemple Serveis suggereix actius a partir de 500 €, un proveïdor d'informàtica i
+    actius en cada estat (un portàtil de la Mia amb la garantia, que amortitza en el període tancat; mobiliari en ús
+    d'abans amb l'acumulat al 31/12/2025; una tauleta venuda fa 20 dies amb factura; programari amortitzat del tot; dos
+    monitors d'una despesa, per a les inversions del resum), i per a cada recorregut de teclat un actiu per revisar i
+    una despesa per convertir (la matriu en té una que no converteix mai). Es creen abans de tancar el període.
+    `insertAssetFile` (a `asset-files.ts`) és per al seed.
+  - Execució: `accounting-assets*` 10/10; vistes noves de la matriu 52/52 (amb les de despeses i configuració que
+    toquen, 68/68); suite completa (41,9 min) 1124 passades, 1 fallada, 5 saltades. L'única fallada és anterior a aquesta
+    versió i no és d'actius: `project-move-mobile` (`409` en crear temps de la Mia que se solapa amb el del seed segons
+    l'hora; la mateixa fallada que a la v0.27.0). Cap fallada nova. `bun run test` 1089 passades, 2 saltades
+    (`client-documents` va fallar per temps d'espera mentre la suite e2e corria alhora; sola passa 4/4); `bun run
+    typecheck` net.
 
 ### OR-11 — Docs i verificació
 

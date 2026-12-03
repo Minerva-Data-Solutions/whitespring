@@ -2695,7 +2695,7 @@
     "assetCategories": {
       "title": "Categories d'actiu",
       "help": "Comunes a totes les societats. La vida útil es proposa en registrar un actiu (es pot canviar); si la vida d'un actiu surt del rang d'anys, Whitespring avisa però el desa igual. Qualsevol persona amb accés a comptabilitat les pot editar.",
-      "add": "Afegeix una categoria",
+      "add": "Afegeix una categoria d'actiu",
       "new": "Nova categoria d'actiu",
       "edit": "Edita {name}",
       "none": "Encara no hi ha cap categoria d'actiu.",
