@@ -10,7 +10,8 @@
 //
 // Saving a new asset sends the whole body; a saved one sends only the fields the person changed (`version` is the
 // page's), so after a `409 stale` the page reloads the asset, the form keeps the edits and «Desa» applies only them.
-// `fiscalLocked` (a disposed asset): cost, residual, life, dates and the opening are read only and never sent.
+// `fiscalLocked` (a disposed asset, or one depreciating in the company's closed period: the text says which): cost,
+// residual, life, dates and the opening are read only and never sent.
 import { lifeParts, type Asset, type AssetPreview } from '~/utils/assets'
 
 interface Entity { id: string, name: string, currency: string, active: boolean }
@@ -23,8 +24,8 @@ const props = defineProps<{
   onSave: (body: Record<string, unknown>) => Promise<boolean>
   saveError?: { code: string, message: string } | null
   readonly?: boolean
-  /** Disposed: the fiscal fields are read only. */
-  fiscalLocked?: boolean
+  /** Why the fiscal fields are read only (disposed, or in the closed period); '' or absent: they change. */
+  fiscalLocked?: string
 }>()
 const emit = defineEmits<{ dirty: [dirty: boolean] }>()
 const { t, locale } = useI18n()
@@ -233,7 +234,7 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
               </select>
               <span id="asset-category-help" class="text-meta muted">{{ t('accounting.assets.categoryHelp') }}</span>
             </label>
-            <fieldset :disabled="fiscalLocked" class="contents">
+            <fieldset :disabled="!!fiscalLocked" class="contents">
               <label class="form-control"><span class="label">{{ currency ? t('accounting.assets.costIn', { currency }) : t('accounting.assets.cost') }}</span>
                 <input v-model="form.cost" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-full num" aria-describedby="asset-cost-help">
                 <span id="asset-cost-help" class="text-meta muted">{{ t('accounting.assets.costHelp') }}</span>
@@ -277,7 +278,7 @@ const todayMonth = computed(() => todayInTz(tz.value).slice(0, 7))
               </div>
             </fieldset>
           </div>
-          <p v-if="fiscalLocked" class="text-sm muted">{{ t('accounting.assets.fiscalLocked') }}</p>
+          <p v-if="fiscalLocked" class="text-sm muted">{{ fiscalLocked }}</p>
         </div>
       </section>
 

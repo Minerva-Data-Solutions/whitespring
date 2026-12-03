@@ -397,6 +397,31 @@ Per ordre de risc:
   desfer-la torna l'actiu actiu.
 - **Checklist:** `tests/asset-disposal.test.ts` (revisions invàlides, `asset_disposed`, factura d'una altra societat,
   desfer).
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Serveis a `assets.ts` (`reviseAsset`, `disposeAsset`, `undisposeAsset`); rutes `reviseAsset`, `disposeAsset` i
+    `undisposeAsset` (el `DELETE` porta `version` a la query, com desfer un pagament). Revisió i baixa amb
+    `Idempotency-Key` i `version`; cap `approval`. `confirm: 'destructive'` a la baixa i a desfer-la (llista tancada de
+    `tests/assistant.test.ts`).
+  - Revisió: `effectiveMonth` `YYYY-MM`, `lifeMonths` i/o `residualValue` (Zod demana almenys un), `reason`. El que no
+    s'envia és el vigent aquell mes (l'última revisió o l'inicial). Ordre de comprovacions: `404`, `asset_archived`,
+    `stale`, `asset_disposed`, mes no posterior al de l'inici (o al d'`opening_as_of`) ni a l'última revisió → `400
+    invalid_revision`, residual ≥ cost → `400 invalid_residual` (el mateix codi que en crear), un mes tan llunyà que el
+    quadre no hi arriba (el `RangeError` de l'OR-2) → `invalid_revision`, i després el període tancat. Avís de rang només
+    quan s'envia `lifeMonths`. Auditoria `asset.revise` (inventari, mes, noms de camps). Una revisió que no canvia res no
+    es refusa al servidor; el diàleg no l'envia.
+  - Baixa: `disposedOn` ≥ inici de l'amortització a Whitespring (`in_service_on` o el dia després d'`opening_as_of`: abans
+    el valor net és desconegut) i no d'un mes anterior a l'última revisió → `400 invalid_disposal_date` (codi nou). Una
+    data futura s'accepta (l'estat és `disposed` a partir d'aquell dia). Factura: una `invoice` (no una rectificativa)
+    `issued` de la mateixa societat; si no, `400 invalid_invoice` (codi nou). El resultat surt a `disposal.result` de la
+    resposta. Auditoria `asset.dispose` (inventari, data, tipus i si hi ha factura; mai l'import) i `asset.undispose` (la
+    data i el tipus que tenia). Codis nous traduïts: `already_disposed`, `not_disposed`, `invalid_disposal_date`,
+    `invalid_invoice`.
+  - UI: a la capçalera de la fitxa, «Revisa la vida útil» i «Dona de baixa» (si no està donat de baixa). `ReviseAssetDialog`
+    (mes amb `type="month"` i el mínim acceptat, vida total en mesos i residual amb els vigents, motiu; envia només el que
+    canvia). `DisposeAssetDialog` (data amb el mínim acceptat, tipus, import, factura de venda amb `SearchPicker` font
+    `invoices` —`GET /invoices?status=issued&legalEntityId`, cerca del servidor, sense rectificatives—, notes). Targeta
+    «Baixa» (tipus i data, import, valor net el dia, resultat en paraules «Benefici/Pèrdua de…», enllaç a la factura,
+    notes, «Desfés la baixa» amb confirmació) i llista «Revisions de la vida útil» sota el formulari.
 
 ### OR-6 — Període tancat
 
@@ -407,6 +432,25 @@ Per ordre de risc:
 - **Done means:** amb el període tancat, cap canvi que mogui una quota d'un mes tancat passa i els camps no fiscals sí;
   un tancament i una edició alhora no es creuen.
 - **Checklist:** `tests/assets-period.test.ts`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `assertScheduleWritable` (`assets.ts`) fa servir `assertPeriodOpen` de les despeses amb l'inici de l'amortització a
+    Whitespring (`depreciationStart`: `in_service_on`, o el dia després d'`opening_as_of`) d'abans i de després: crear (a
+    mà i des d'una despesa, per `insertAsset`), canviar un camp fiscal, arxivar i restaurar. Les quotes d'abans
+    d'`opening_as_of` no són de Whitespring: un actiu anterior amb la data de tall dins el període però l'inici a
+    Whitespring després no queda bloquejat. Enviar els mateixos valors fiscals no és un canvi, així que passa.
+  - Revisió: `effectiveMonth` (el dia 1) ≤ data de tancament → `409`; amb un tancament a mig mes, aquell mes ja no admet
+    revisions. Baixa i desfer-la: `disposedOn` ≤ data → `409` (la regla de l'spec; una baixa posterior en un mes tancat
+    a mig mes canviaria la quota d'aquell mes, però els tancaments són de final de mes o de trimestre).
+  - Prorrata: amb el període posat, canviar-la respon `409 period_closed` si la societat té algun actiu no arxivat amb
+    l'inici a Whitespring ≤ la data (una consulta, amb la fila de la societat ja `FOR UPDATE`); el llindar sol sempre
+    canvia. Sense `TODO`.
+  - Concurrència: totes les escriptures d'actius (també revisió i baixa) llegeixen la societat amb `entityFor` (`FOR
+    SHARE`) i tancar el període (`setExpensesPeriod`) o canviar la prorrata la prenen `FOR UPDATE`; una escriptura que
+    arriba mentre es tanca espera i veu la data nova (prova amb un tancament retingut).
+  - `Asset` porta `periodClosedUntil` (la data de la societat, o `null`). La fitxa: una nota quan hi ha període tancat
+    (què ha de ser posterior), el formulari amb els camps fiscals de només lectura i el motiu quan l'actiu hi amortitza, i
+    no ofereix arxivar, restaurar ni desfer una baixa dins el període; els diàlegs posen el mínim de mes i de data. El
+    servidor és qui ho comprova. El missatge de `period_closed` ara parla de despeses i d'actius.
 
 ### OR-7 — Fitxers
 

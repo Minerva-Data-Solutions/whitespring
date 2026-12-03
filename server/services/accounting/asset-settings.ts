@@ -2,14 +2,16 @@
 // and the disposal month of its assets count (`daily`: by days; `whole_month`: whole) and the expense cost from which
 // converting an expense into an asset is suggested (null = never). Everyone with the accounting flag reads them; only an
 // admin person with the flag changes them (audited `asset_settings.update`: the proration from and to and which fields,
-// never the amount). Schedules are never stored, so a new proration recalculates them all.
-import { eq } from 'drizzle-orm'
+// never the amount). Schedules are never stored, so a new proration recalculates them all: with the company's closed
+// period set (OR-6), it answers 409 period_closed while any of its assets (not archived) depreciates in Whitespring on or
+// before the closed date, since that would change a closed month's quota.
+import { and, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { legalEntities } from '../../database/schema'
+import { assets, legalEntities } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
-import { notFound } from '../errors'
+import { fail, notFound } from '../errors'
 import { money } from '../../utils/schemas'
 import { toCents } from '../../../shared/utils/money'
 import { requireAccounting, requireAccountingAdmin } from './access'
@@ -40,14 +42,21 @@ export async function setAssetSettings(actor: Actor, legalEntityId: string, inpu
   requireAccountingAdmin(actor)
   return getDb().transaction(async (tx) => {
     // The row `FOR UPDATE`, as moving the closed period does: asset writes will hold it `FOR SHARE`.
-    const [cur] = await tx.select({ proration: legalEntities.assetProration, suggestThreshold: legalEntities.assetSuggestThreshold })
+    const [cur] = await tx.select({ proration: legalEntities.assetProration, suggestThreshold: legalEntities.assetSuggestThreshold, closedUntil: legalEntities.expensesClosedUntil })
       .from(legalEntities).where(eq(legalEntities.id, legalEntityId)).for('update')
     if (!cur) notFound()
     const thresholdChanged = (cur!.suggestThreshold === null ? null : toCents(cur!.suggestThreshold)) !== (input.suggestThreshold === null ? null : toCents(input.suggestThreshold))
     const prorationChanged = cur!.proration !== input.proration
-    // TODO(accounting-assets OR-6): with `expenses_closed_until` set, a new proration answers 409 period_closed when the
-    // company has assets that depreciate in a closed month (there are no assets before OR-3).
     if (!thresholdChanged && !prorationChanged) return settingsOf(tx, legalEntityId)
+    const closedUntil = cur!.closedUntil
+    if (prorationChanged && closedUntil) {
+      // Depreciation in Whitespring starts on the start of use, or the day after the opening date (`depreciationStart`).
+      const [hit] = await tx.select({ id: assets.id }).from(assets).where(and(
+        eq(assets.legalEntityId, legalEntityId), isNull(assets.archivedAt),
+        or(and(isNull(assets.openingAsOf), lte(assets.inServiceOn, closedUntil)), and(isNotNull(assets.openingAsOf), lt(assets.openingAsOf, closedUntil))),
+      )).limit(1)
+      if (hit) fail(409, 'period_closed', { closedUntil })
+    }
     await tx.update(legalEntities).set({ assetProration: input.proration, assetSuggestThreshold: input.suggestThreshold, updatedAt: new Date() }).where(eq(legalEntities.id, legalEntityId))
     await audit(tx, actor, 'asset_settings.update', 'legal_entity', legalEntityId, {
       ...(prorationChanged ? { proration: { from: cur!.proration, to: input.proration } } : {}),

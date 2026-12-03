@@ -101,7 +101,7 @@ import { getExpensesPeriod, setExpensesPeriod } from '../server/services/account
 import { createAssetCategory, listAssetCategories, updateAssetCategory } from '../server/services/accounting/asset-categories'
 import { getAssetSettings, setAssetSettings } from '../server/services/accounting/asset-settings'
 import { previewAsset } from '../server/services/accounting/asset-preview'
-import { archiveAsset, createAsset, getAsset, listAssets, restoreAsset, updateAsset } from '../server/services/accounting/assets'
+import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
@@ -121,7 +121,7 @@ import { createRecurringExpense, getRecurringExpense, listRecurringExpenses, run
 import { today as accountingToday } from '../server/services/accounting/documents'
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
-import { assets, files as filesTable } from '../server/database/schema'
+import { files as filesTable } from '../server/database/schema'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -253,8 +253,12 @@ beforeAll(async () => {
   const asset = r('createAsset', await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Portàtil', categoryId: assetCat.id, acquiredOn: '2026-01-15', cost: '1200', residualValue: '100', serialNumber: 'C02', opening: { accumulated: '100', asOf: '2026-03-31' }, assignedUserId: admin.userId, investmentGood: true, regularizationUntil: '2030-12-31' }))) as { id: string, version: number }
   const assetUpd = r('updateAsset', await updateAsset(admin, asset.id, { location: 'Oficina', lifeMonths: 120, version: asset.version })) as { version: number }
   const assetArch = r('archiveAsset', await archiveAsset(admin, asset.id, { reason: 'Prova', version: assetUpd.version })) as { version: number }
-  r('restoreAsset', await restoreAsset(admin, asset.id, { version: assetArch.version }))
-  await getDb().update(assets).set({ disposedOn: '2026-06-30', disposalKind: 'sale', disposalProceeds: '500', disposalNotes: 'Venut', disposedBy: admin.userId }).where(eq(assets.id, asset.id))
+  const assetBack = r('restoreAsset', await restoreAsset(admin, asset.id, { version: assetArch.version })) as { version: number }
+  // Accounting assets OR-5: a revision (with a warning), a sale disposed of, undone and disposed of again.
+  const revised = r('reviseAsset', await reviseAsset(admin, asset.id, routes.reviseAsset.body.parse({ effectiveMonth: '2026-05', lifeMonths: 12, reason: 'Es renova', version: assetBack.version }))) as { version: number }
+  const sold = r('disposeAsset', await disposeAsset(admin, asset.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-30', kind: 'sale', proceeds: '500', notes: 'Venut', version: revised.version }))) as { version: number }
+  const unsold = r('undisposeAsset', await undisposeAsset(admin, asset.id, { version: sold.version })) as { version: number }
+  await disposeAsset(admin, asset.id, routes.disposeAsset.body.parse({ disposedOn: '2026-06-30', kind: 'sale', proceeds: '500', notes: 'Venut', version: unsold.version }))
   r('getAsset', await getAsset(admin, asset.id))
   await createAsset(admin, routes.createAsset.body.parse({ legalEntityId: ent.id, name: 'Furgoneta', categoryId: assetCat.id, acquiredOn: '2090-01-01', cost: '9000', opening: { accumulated: '100', asOf: '2099-12-31' } }))
   // Accounting assets OR-4: an expense (no project) turned into two assets, one assigned; the expense then lists them.

@@ -28,6 +28,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     `Idempotency-Key`; els actius d'una despesa mai sumen més que el seu cost, ni amb dues conversions alhora
     (`409 asset_cost_exceeds_expense` amb `available`). Fitxa de despesa amb «Actius» (enllaços, «Converteix en actiu» i
     l'avís quan supera el llindar de la societat) i el diàleg `ConvertToAssetsDialog` (cost repartit a parts iguals).
+  - **Revisions i baixa:** `POST /assets/{id}/revisions` canvia la vida útil i/o el residual des d'un mes (posterior a
+    l'inici o al mes de l'amortització anterior i a l'última revisió; `400 invalid_revision`), amb motiu i avís de rang,
+    sense tocar el que ja s'ha amortitzat. `POST /assets/{id}/disposal` dona de baixa (venda, rebuig, pèrdua o donació;
+    import i factura emesa de la mateixa societat opcionals, `400 invalid_invoice`; data des de l'inici i no d'abans del
+    mes de l'última revisió, `400 invalid_disposal_date`) i en calcula el resultat; `DELETE /assets/{id}/disposal` la
+    desfà (`409 already_disposed` / `not_disposed`). Totes dues porten `confirm: 'destructive'` i `Idempotency-Key` a les
+    altes; auditoria `asset.revise`, `asset.dispose`, `asset.undispose`. A la fitxa: «Revisa la vida útil»
+    (`ReviseAssetDialog`), «Dona de baixa» (`DisposeAssetDialog`, factura triada amb `SearchPicker`), la llista de
+    revisions i la targeta «Baixa» amb el resultat en paraules i «Desfés la baixa».
+  - **Període tancat:** el període tancat de la societat (`expenses_closed_until`) també protegeix l'amortització: crear
+    (també des d'una despesa), arxivar, restaurar o canviar un camp fiscal d'un actiu que comença a amortitzar a
+    Whitespring en el període (abans o després del canvi), una revisió des d'un mes que hi toca i una baixa (o desfer-la)
+    amb data dins el període responen `409 period_closed`; també canviar la prorrata d'una societat amb actius que hi
+    amortitzen. Els camps no fiscals sempre canvien. Les escriptures d'actius llegeixen la data amb la fila de la
+    societat `FOR SHARE` i tancar la pren `FOR UPDATE`: no es creuen. `Asset` porta `periodClosedUntil`; la fitxa ho diu
+    i no ofereix el que fallaria.
 
 ### Changed
 
@@ -38,4 +54,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - `GET /expenses/summary`: el `cost` de les categories, del total i de les atencions treu la part convertida en actius,
   que surt a `investments`; `depreciation` suma l'amortització dels actius de la societat als mesos del període per
   categoria d'actiu (amb `unknownCount`). «Per categoria» ho mostra («Inversions» i «Amortització del període»).
-- `SearchPicker` també tria persones de l'equip (`/users`), filtrades al navegador.
+- `SearchPicker` també tria persones de l'equip (`/users`), filtrades al navegador, i factures emeses (`/invoices`, amb
+  filtres extra com la societat).
+- El missatge de `period_closed` parla de despeses i d'actius; `invalid_revision` es descriu de manera general.

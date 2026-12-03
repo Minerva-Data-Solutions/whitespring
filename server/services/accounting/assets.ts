@@ -6,15 +6,22 @@
 // fields come from it — status (archived > disposed > fully_depreciated > active), the life and residual in force, the
 // accumulated and net book value today (installation time zone), the month's quota and the last month.
 // Anyone with the accounting flag, agents included, registers and edits directly (it moves no money). Archived, never
-// deleted. Fiscal fields (cost, residual, life, dates, opening) vs the rest: `FISCAL_FIELDS`; the closed period (OR-6)
-// guards them in `assertScheduleWritable`, the one place every write that moves a quota goes through.
+// deleted. Fiscal fields (cost, residual, life, dates, opening) vs the rest: `FISCAL_FIELDS`. A revision (OR-5) changes
+// the life or the residual from a month on, never what was already depreciated; a disposal (OR-5) stops the schedule
+// on its date and gives the result (proceeds − net book value), and can be undone.
+// The closed period (OR-6, spec «Edició i període tancat»): the company's `expenses_closed_until` also locks every
+// quota of a closed month. Creating, archiving, restoring or changing a fiscal field when depreciation in Whitespring
+// starts on or before it (before or after the change: `assertScheduleWritable`), a revision from a month that starts
+// on or before it, and a disposal (or undoing one) dated on or before it answer 409 period_closed. Every write that
+// moves a quota reads the date with the company row held `FOR SHARE` (`entityFor`); closing takes it `FOR UPDATE`, so a
+// close and an asset write never interleave.
 // An asset made from an expense (OR-4, `expense-assets.ts`) keeps the assets of that expense within its cost: raising
 // its cost or restoring it holds the expense row first (`asset-links.ts`). `depreciationOf` is the expense summary's.
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import {
-  assetCategories, assetRevisions, assets, ASSET_STATUSES, expenses, invoices, legalEntities, suppliers, user, type AssetStatus,
+  assetCategories, assetRevisions, assets, ASSET_DISPOSAL_KINDS, ASSET_STATUSES, expenses, invoices, legalEntities, suppliers, user, type AssetStatus,
 } from '../../database/schema'
 import { requireInternalUser, type Actor } from '../access/actor'
 import { audit } from '../audit'
@@ -22,12 +29,14 @@ import { fail, notFound } from '../errors'
 import { onceByKey } from '../idempotency'
 import { csvList, dateOnly, flag, id, money, optText, text } from '../../utils/schemas'
 import { fromCents, toCents } from '../../../shared/utils/money'
+import { addDays } from '../../../shared/utils/tz'
 import { requireAccounting } from './access'
 import { lifeWarnings } from './asset-categories'
 import { assertAssetFitsExpense } from './asset-links'
 import { AssetOpening, assertOpening, scheduleRows } from './asset-preview'
 import { assetSchedule, monthOf, type AssetProration, type AssetSchedule } from './asset-schedule'
 import { afterCursor, pageOf, pickEntity, today } from './documents'
+import { assertPeriodOpen } from './expenses-period'
 import { seriesOf, takeNumber } from './series'
 
 // ---- inputs
@@ -130,7 +139,7 @@ async function load(db: DbOrTx, assetId: string, lock = false) {
 /** The full asset: company, category, expense, person and disposal projections, the schedule and its revisions. */
 async function view(db: DbOrTx, a: Asset) {
   const [p] = await db.select({
-    entityName: legalEntities.name, currency: legalEntities.currency, proration: legalEntities.assetProration,
+    entityName: legalEntities.name, currency: legalEntities.currency, proration: legalEntities.assetProration, closedUntil: legalEntities.expensesClosedUntil,
     categoryName: assetCategories.name, categoryKind: assetCategories.kind, assigneeName: user.name,
     expenseNumber: expenses.registerNumber, expenseDate: expenses.issueDate, supplierName: suppliers.name, invoiceNumber: invoices.number,
   }).from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).innerJoin(assetCategories, eq(assetCategories.id, assets.categoryId))
@@ -141,6 +150,7 @@ async function view(db: DbOrTx, a: Asset) {
   const proceeds = a.disposalProceeds === null ? null : toCents(a.disposalProceeds)
   return {
     id: a.id, inventoryNumber: a.inventoryNumber, name: a.name, legalEntity: { id: a.legalEntityId, name: p!.entityName }, currency: p!.currency, proration: p!.proration,
+    periodClosedUntil: p!.closedUntil,
     category: { id: a.categoryId, name: p!.categoryName, kind: p!.categoryKind },
     expense: a.expenseId ? { id: a.expenseId, registerNumber: p!.expenseNumber, issueDate: p!.expenseDate!, supplierName: p!.supplierName } : null,
     acquiredOn: a.acquiredOn, inServiceOn: a.inServiceOn, cost: a.cost, residualValue: a.residualValue, lifeMonths: a.lifeMonths,
@@ -178,13 +188,17 @@ export async function getAsset(actor: Actor, assetId: string) {
 const FISCAL_FIELDS = ['cost', 'residualValue', 'lifeMonths', 'acquiredOn', 'inServiceOn', 'openingAccumulated', 'openingAsOf'] as const satisfies readonly (keyof Asset)[]
 type Fiscal = Pick<Asset, typeof FISCAL_FIELDS[number]>
 
+/** The first day Whitespring depreciates: the start of use, or the day after the opening date of an asset already in use. */
+export const depreciationStart = (f: Pick<Fiscal, 'inServiceOn' | 'openingAsOf'>) => (f.openingAsOf ? addDays(f.openingAsOf, 1) : f.inServiceOn)
+
 /**
  * Every write that moves a quota goes through here with the asset before (null when creating) and after (null when
- * archiving or restoring takes the whole schedule in or out), with the company row held `FOR SHARE`.
+ * archiving or restoring takes the whole schedule in or out), with the company row held `FOR SHARE`: with the company's
+ * closed period set, 409 period_closed (with `closedUntil`) when depreciation in Whitespring starts on or before it,
+ * before or after the change. Quotas before an opening date are not Whitespring's, so they never count.
  */
-function assertScheduleWritable(_entity: Entity, _before: Fiscal | null, _after: Fiscal | null) {
-  // TODO(accounting-assets OR-6): with `expenses_closed_until` set, 409 period_closed when the start of depreciation in
-  // Whitespring (`inServiceOn`, or the day after `openingAsOf`) is on or before it, before or after the change.
+function assertScheduleWritable(entity: Entity, before: Fiscal | null, after: Fiscal | null) {
+  assertPeriodOpen(entity.expensesClosedUntil, ...[before, after].filter(f => f !== null).map(depreciationStart))
 }
 
 /** The company row `FOR SHARE`: its proration and closed period do not move until this write ends. */
@@ -324,6 +338,116 @@ export async function restoreAsset(actor: Actor, assetId: string, input: { versi
     const [row] = await tx.update(assets).set({ archivedAt: null, archivedBy: null, archiveReason: null, version: cur.version + 1, updatedAt: new Date() })
       .where(eq(assets.id, assetId)).returning()
     await audit(tx, actor, 'asset.restore', 'asset', assetId, { inventoryNumber: cur.inventoryNumber })
+    return view(tx, row!)
+  })
+}
+
+// ---- revisions and disposal (OR-5)
+
+export const AssetRevisionInput = z.object({
+  effectiveMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).meta({ description: 'First month it applies to, YYYY-MM: after the month depreciation starts (or the opening month of an asset already in use) and after the last revision (400 invalid_revision). The months before keep their quotas' }),
+  lifeMonths: LifeMonths.optional().meta({ description: 'New total useful life in months, counted from the start of use (not what is left); default the one in force. Outside the category\'s range it is saved with a `life_out_of_range` warning' }),
+  residualValue: money.optional().meta({ description: 'New residual value, less than the cost (400 invalid_residual); default the one in force' }),
+  reason: z.string().trim().min(1).max(500).meta({ description: 'Why the estimate changes, e.g. «Es renovarà abans»' }),
+  version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
+}).refine(b => b.lifeMonths !== undefined || b.residualValue !== undefined, { message: 'lifeMonths or residualValue', path: ['lifeMonths'] })
+
+export const AssetDisposalInput = z.object({
+  disposedOn: dateOnly.meta({ description: 'Day it left the company: depreciation runs up to it (included). On or after the start of depreciation and not before the month of the last revision (400 invalid_disposal_date)' }),
+  kind: z.enum(ASSET_DISPOSAL_KINDS).meta({ description: 'sale · scrap (thrown away) · loss (lost or stolen) · donation' }),
+  proceeds: money.nullish().meta({ description: 'What was obtained, in the company\'s currency; none = 0 for the result' }),
+  invoiceId: id.nullish().meta({ description: 'The sale invoice: an issued invoice of the same company (400 invalid_invoice)' }),
+  notes: optText(2000),
+  version: z.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }),
+})
+export const UndisposeAssetQuery = z.object({ version: z.coerce.number().int().positive().meta({ description: 'The current `version`; 409 stale if it changed since' }) })
+
+/**
+ * A change of the life and/or the residual from a month on (preg. 14): what was depreciated up to the month before
+ * stays, and the rest is spread with the new values. Never edited nor deleted: a mistake is corrected with another one.
+ * The missing value is the one in force that month. Not on an archived (409 asset_archived) or disposed asset (409
+ * asset_disposed); the month after the start (or the opening month) and after the last revision (400 invalid_revision,
+ * checked here: the schedule throws on it), not in the closed period (409 period_closed).
+ */
+export async function reviseAsset(actor: Actor, assetId: string, input: z.output<typeof AssetRevisionInput>, key?: string) {
+  requireAccounting(actor)
+  return onceByKey(actor.userId, key, 'assets.revise', async (tx) => {
+    const cur = await load(tx, assetId, true)
+    if (cur.archivedAt) fail(409, 'asset_archived')
+    if (cur.version !== input.version) fail(409, 'stale')
+    if (cur.disposedOn) fail(409, 'asset_disposed')
+    const entity = await entityFor(tx, cur.legalEntityId)
+    const revisions = (await revisionsOf(tx, [cur.id])).get(cur.id) ?? []
+    const last = revisions.at(-1)
+    if (input.effectiveMonth <= monthOf(cur.openingAsOf ?? cur.inServiceOn) || (last && input.effectiveMonth <= monthOf(last.effectiveMonth))) fail(400, 'invalid_revision')
+    const lifeMonths = input.lifeMonths ?? last?.lifeMonths ?? cur.lifeMonths
+    const residualValue = input.residualValue !== undefined ? dec(input.residualValue) : last?.residualValue ?? cur.residualValue
+    if (toCents(residualValue) >= toCents(cur.cost)) fail(400, 'invalid_residual')
+    const effectiveMonth = `${input.effectiveMonth}-01`
+    // A month so far ahead that the schedule cannot reach it is not a revision either.
+    try { assetScheduleOf(cur, [...revisions, { effectiveMonth, lifeMonths, residualValue }], entity.assetProration) }
+    catch (err) {
+      if (err instanceof RangeError) fail(400, 'invalid_revision')
+      throw err
+    }
+    assertPeriodOpen(entity.expensesClosedUntil, effectiveMonth)
+    await tx.insert(assetRevisions).values({ assetId, effectiveMonth, lifeMonths, residualValue, reason: input.reason, createdBy: actor.userId })
+    const [row] = await tx.update(assets).set({ version: cur.version + 1, updatedAt: new Date() }).where(eq(assets.id, assetId)).returning()
+    const fields = [...(input.lifeMonths !== undefined ? ['lifeMonths'] : []), ...(input.residualValue !== undefined ? ['residualValue'] : [])]
+    await audit(tx, actor, 'asset.revise', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, effectiveMonth: input.effectiveMonth, fields })
+    const warnings = input.lifeMonths !== undefined ? lifeWarnings(lifeMonths, await categoryFor(tx, cur.categoryId, cur.categoryId)) : []
+    return { ...await view(tx, row!), warnings }
+  })
+}
+
+/**
+ * Dispose of an asset (preg. 17): sold, thrown away, lost or given. Depreciation runs up to the date (the month by days
+ * with `daily`), and the view gives the result: proceeds (or 0) − net book value that day. Its fiscal fields and
+ * revisions are locked from then on. Once only (409 already_disposed: undo it first); not archived; the date on or
+ * after the start of depreciation in Whitespring and not before the month of the last revision (400
+ * invalid_disposal_date), outside the closed period (409 period_closed). The sale invoice must be an issued invoice of
+ * the same company (400 invalid_invoice).
+ */
+export async function disposeAsset(actor: Actor, assetId: string, input: z.output<typeof AssetDisposalInput>, key?: string) {
+  requireAccounting(actor)
+  return onceByKey(actor.userId, key, 'assets.dispose', async (tx) => {
+    const cur = await load(tx, assetId, true)
+    if (cur.archivedAt) fail(409, 'asset_archived')
+    if (cur.disposedOn) fail(409, 'already_disposed')
+    if (cur.version !== input.version) fail(409, 'stale')
+    const entity = await entityFor(tx, cur.legalEntityId)
+    const last = ((await revisionsOf(tx, [cur.id])).get(cur.id) ?? []).at(-1)
+    if (input.disposedOn < depreciationStart(cur) || (last && monthOf(input.disposedOn) < monthOf(last.effectiveMonth))) fail(400, 'invalid_disposal_date')
+    if (input.invoiceId) {
+      const [inv] = await tx.select({ legalEntityId: invoices.legalEntityId, kind: invoices.kind, status: invoices.status }).from(invoices).where(eq(invoices.id, input.invoiceId))
+      if (!inv || inv.legalEntityId !== cur.legalEntityId || inv.kind !== 'invoice' || inv.status !== 'issued') fail(400, 'invalid_invoice')
+    }
+    assertPeriodOpen(entity.expensesClosedUntil, input.disposedOn)
+    const [row] = await tx.update(assets).set({
+      disposedOn: input.disposedOn, disposalKind: input.kind, disposalProceeds: input.proceeds ? dec(input.proceeds) : null, disposalInvoiceId: input.invoiceId ?? null,
+      disposalNotes: input.notes ?? null, disposedBy: actor.userId, version: cur.version + 1, updatedAt: new Date(),
+    }).where(eq(assets.id, assetId)).returning()
+    // Never the amount: whether there is an invoice is enough to find it.
+    await audit(tx, actor, 'asset.dispose', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, disposedOn: input.disposedOn, kind: input.kind, invoice: !!input.invoiceId })
+    return view(tx, row!)
+  })
+}
+
+/** Undo a disposal (entered by mistake): the asset depreciates again as before; not in the closed period (409 period_closed). */
+export async function undisposeAsset(actor: Actor, assetId: string, input: z.output<typeof UndisposeAssetQuery>) {
+  requireAccounting(actor)
+  return getDb().transaction(async (tx) => {
+    const cur = await load(tx, assetId, true)
+    if (cur.archivedAt) fail(409, 'asset_archived')
+    if (!cur.disposedOn) fail(409, 'not_disposed')
+    if (cur.version !== input.version) fail(409, 'stale')
+    const entity = await entityFor(tx, cur.legalEntityId)
+    assertPeriodOpen(entity.expensesClosedUntil, cur.disposedOn!)
+    const [row] = await tx.update(assets).set({
+      disposedOn: null, disposalKind: null, disposalProceeds: null, disposalInvoiceId: null, disposalNotes: null, disposedBy: null,
+      version: cur.version + 1, updatedAt: new Date(),
+    }).where(eq(assets.id, assetId)).returning()
+    await audit(tx, actor, 'asset.undispose', 'asset', assetId, { inventoryNumber: cur.inventoryNumber, disposedOn: cur.disposedOn, kind: cur.disposalKind })
     return view(tx, row!)
   })
 }

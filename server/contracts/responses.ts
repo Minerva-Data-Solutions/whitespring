@@ -348,6 +348,7 @@ export const AssetRevision = z.object({
 export const Asset = z.object({
   id, inventoryNumber: z.string().meta({ description: 'From the company\'s asset series (e.g. A-0001); never given again' }), name: z.string(), status: AssetStatus,
   legalEntity: Named, currency: z.string().meta({ description: 'The company\'s currency: every amount of the asset is in it' }), proration: AssetProration,
+  periodClosedUntil: n(date).meta({ description: 'The company\'s closed period (its last closed day); null = open. With depreciation starting on or before it, fiscal edits, archiving and restoring answer 409 period_closed; a revision needs a month after it, and a disposal (or undoing it) a day after it' }),
   category: z.object({ id, name: z.string(), kind: z.enum(['tangible', 'intangible']) }),
   expense: n(z.object({ id, registerNumber: n(z.string()), issueDate: date, supplierName: n(z.string()) })).meta({ description: 'The expense it was made from (its receipts are there)' }),
   acquiredOn: date, inServiceOn: date.meta({ description: 'Start of use: depreciation starts that day' }),

@@ -4,12 +4,15 @@
 export const ASSET_STATUSES = ['active', 'fully_depreciated', 'disposed', 'archived'] as const
 export type AssetStatus = typeof ASSET_STATUSES[number]
 
+export const ASSET_DISPOSAL_KINDS = ['sale', 'scrap', 'loss', 'donation'] as const
+export type AssetDisposalKind = typeof ASSET_DISPOSAL_KINDS[number]
+
 export interface AssetScheduleRow { month: string, quota: string, accumulated: string, netBookValue: string }
 export interface AssetWarning { code: 'life_out_of_range', minYears: number | null, maxYears: number | null }
 
 export interface Asset {
   id: string, inventoryNumber: string, name: string, status: AssetStatus, legalEntity: { id: string, name: string }, currency: string
-  proration: 'daily' | 'whole_month', category: { id: string, name: string, kind: 'tangible' | 'intangible' }
+  proration: 'daily' | 'whole_month', periodClosedUntil: string | null, category: { id: string, name: string, kind: 'tangible' | 'intangible' }
   expense: { id: string, registerNumber: string | null, issueDate: string, supplierName: string | null } | null
   acquiredOn: string, inServiceOn: string, cost: string, residualValue: string, lifeMonths: number
   opening: { accumulated: string, asOf: string } | null
@@ -17,7 +20,7 @@ export interface Asset {
   accumulated: string | null, netBookValue: string | null, endMonth: string | null
   assignedUser: { id: string, name: string } | null, serialNumber: string | null, location: string | null, notes: string | null
   investmentGood: boolean, regularizationUntil: string | null
-  disposal: { disposedOn: string, kind: string, proceeds: string | null, invoice: { id: string, number: string | null } | null, notes: string | null, disposedBy: string, netBookValue: string | null, result: string | null } | null
+  disposal: { disposedOn: string, kind: AssetDisposalKind, proceeds: string | null, invoice: { id: string, number: string | null } | null, notes: string | null, disposedBy: string, netBookValue: string | null, result: string | null } | null
   schedule: AssetScheduleRow[]
   revisions: { id: string, effectiveMonth: string, lifeMonths: number, residualValue: string, reason: string, createdBy: string, createdAt: string }[]
   archivedAt: string | null, archivedBy: string | null, archiveReason: string | null, createdBy: string, version: number, createdAt: string, updatedAt: string
@@ -38,4 +41,25 @@ export function shortMonth(month: string, locale: string) {
 /** A life in months as whole years and the months left (48 → 4 and 0; 30 → 2 and 6). */
 export function lifeParts(months: number) {
   return { years: Math.floor(months / 12), months: months % 12 }
+}
+
+// ---- hints about what the server will refuse (accounting-assets OR-5 and OR-6). The server is the guard: these only
+// keep the page from offering what would surely fail and set the fields' minimums.
+
+/** The first day Whitespring depreciates: the start of use, or the day after the opening date. */
+export const depreciationStart = (a: Pick<Asset, 'inServiceOn' | 'opening'>) => (a.opening ? addDays(a.opening.asOf, 1) : a.inServiceOn)
+
+/** Its depreciation starts in the company's closed period: fiscal fields, archiving and restoring are locked. */
+export const fiscalClosed = (a: Asset) => !!a.periodClosedUntil && depreciationStart(a) <= a.periodClosedUntil
+
+/** The earliest month a revision can start: after the start (or opening) month, the last revision and the closed period. */
+export function firstRevisionMonth(a: Asset) {
+  const floors = [(a.opening?.asOf ?? a.inServiceOn).slice(0, 7), a.revisions.at(-1)?.effectiveMonth.slice(0, 7), a.periodClosedUntil?.slice(0, 7)]
+  return addMonths(floors.filter((m): m is string => !!m).sort().at(-1)!, 1)
+}
+
+/** The earliest disposal day: the start of depreciation, the month of the last revision, the day after the closed period. */
+export function firstDisposalDay(a: Asset) {
+  const floors = [depreciationStart(a), a.revisions.at(-1)?.effectiveMonth, a.periodClosedUntil ? addDays(a.periodClosedUntil, 1) : null]
+  return floors.filter((d): d is string => !!d).sort().at(-1)!
 }
