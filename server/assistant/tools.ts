@@ -79,6 +79,8 @@ const SYNONYMS: Record<string, string[]> = {
   baixa: ['dispose', 'disposal'], venut: ['dispose', 'sale'], venuda: ['dispose', 'sale'], amortitzacio: ['depreciation', 'schedule'],
   amortitzacions: ['depreciation', 'schedule'], amortitza: ['depreciation'], quadre: ['schedule'], registre: ['register'],
   revisa: ['revise'], vida: ['life'], util: ['useful', 'life'], residual: ['residual'],
+  // Sales registers (v0.29.0 OR-6): what the adviser asks for each quarter.
+  trimestre: ['quarter'], emeses: ['issued', 'invoice'], emesa: ['issued', 'invoice'],
   desfes: ['undo'], desfer: ['undo'], fitxer: ['file'], fitxers: ['file'], garantia: ['file', 'asset'], nou: ['create'], nova: ['create'],
   arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],

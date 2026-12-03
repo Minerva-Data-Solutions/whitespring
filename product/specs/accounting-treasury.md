@@ -185,6 +185,32 @@ Per ordre de risc:
 - **Done means:** amb la marca, el menú té Comptabilitat › Inici, Vendes, Despeses, Configuració; cada pestanya d'avui
   és a la seva entrada i els enllaços antics hi porten.
 - **Checklist:** prova de les redireccions (e2e); `bun run build`; e2e de comptabilitat existents adaptats.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Menú: grup «Comptabilitat» (`nav.groupAccounting`) entre «Projectes i clients» i «Empresa», només amb la marca.
+    Icones noves al joc propi (`app/utils/icons.ts`): `pie` (Inici), `wallet` (Despeses) i `sliders` (Configuració, per
+    no repetir l'engranatge de la Configuració de l'empresa); Vendes manté `invoice`. Cada entrada pot ser `exact`
+    (Inici, només `/accounting`) i portar `also` (prefixos que també la fan activa: fitxes de factura i pressupost →
+    Vendes; despeses i actius → Despeses; `/accounting/accounts` → Inici). Al carril reduït, el rètol de les quatre diu
+    «Comptabilitat · …» perquè «Inici» o «Configuració» sols no s'entenen; el nom accessible és el de sempre (el grup ja
+    el situa).
+  - Pestanyes: un composable petit, `usePageTab(key, tabs)`, fa el que feia `/accounting`: pestanya recordada per
+    navegador (`accounting.salesTab`, `accounting.expensesTab`; la clau antiga `accounting.tab` es deixa de llegir),
+    `?tab=` i `?clientId=` aplicats i després fora de l'adreça. Les etiquetes de pestanya i els ids
+    (`accounting-tab-…`) no canvien. Configuració és una pàgina sense pestanyes amb `AccountingSettings`.
+  - `/accounting` és un Inici provisional (capçalera i «L'inici arriba aviat» amb enllaços a Vendes i Despeses) fins a
+    l'OR-5. La redirecció de `?tab=` és un middleware de la pàgina (també al servidor: un enllaç antic respon amb una
+    redirecció i no pinta l'Inici): manté la resta de l'adreça (`clientId`) i treu `tab` només per a `config`.
+  - Enllaços: les tornades de les fitxes de despesa i d'actiu (i dels formularis nous) van a
+    `/accounting/expenses?tab=…`; les de factura i pressupost, i esborrar-ne un esborrany, a `/accounting/sales?tab=…`;
+    la targeta del client, a `/accounting/sales?tab=…&clientId=…`. Els avisos de despeses recurrents apunten a
+    `/accounting/expenses?tab=recurring` (`recurring.ts`; els avisos ja enviats amb l'adreça antiga hi arriben per la
+    redirecció). La paleta d'ordres té les quatre entrades («Comptabilitat · Inici», …). L'assistent i l'MCP no tenien
+    cap adreça de pàgina.
+  - i18n: `nav.groupAccounting`, `nav.accounting{Home,Sales,Expenses,Settings}` i `accounting.pages.*`; surten
+    `nav.accounting`, `accounting.subtitle` i `accounting.tabs.config`, que ja no feia servir ningú.
+  - e2e: `a11y.spec` visita `/accounting/sales`, `/accounting/expenses` i `/accounting/settings`; `navigation.spec` busca
+    la Configuració de l'empresa dins el seu grup (n'hi ha dues); `accounting.spec` prova el grup del menú, l'entrada
+    activa i les redireccions (amb `clientId`, `recurring`, `assets`, `catalog` i `config`). No s'han executat (OR-8).
 
 ### OR-2 — Comptes de tresoreria
 
@@ -196,6 +222,31 @@ Per ordre de risc:
 - **Done means:** creo un compte de caixa sense IBAN i una targeta amb saldo inicial; un banc sense IBAN respon `400`;
   els comptes existents són bancs amb saldo 0.
 - **Checklist:** `tests/treasury-accounts.test.ts`; `contracts.test`; proves existents de comptes bancaris.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - Migració `0050_accounting_treasury`: `bank_accounts.kind` (per defecte `bank`), `iban` nullable,
+    `opening_balance` (per defecte 0) i `opening_date` amb `DEFAULT current_date` perquè l'`ADD COLUMN … NOT NULL` passi
+    amb files existents (el servei sempre la posa); al final, una sentència a mà posa `opening_date` = el dia de
+    `created_at` **a la zona horària de la instància** (no `created_at::date`, que depèn de la sessió). La taula
+    `treasury_movements` ja hi és (amb els `CHECK` de transferència i ajust i els índexs per compte, compte de destí i
+    societat amb data), sense servei: l'OR-3 no ha de regenerar la migració si no canvia l'esquema. La prova executa la
+    sentència de dades tal com surt del fitxer, com la 0049.
+  - `CHECK`s nous: tipus conegut, banc ⇒ IBAN, i **només un banc pot ser el compte per defecte**
+    (`bank_accounts_default_bank`): demanar `isDefault` en una caixa o una targeta és `400 validation_error`
+    (`path: isDefault`, `code: bank_only`), i un compte per defecte que deixa de ser banc deixa de ser-ho (com en arxivar).
+  - Un banc sense IBAN (en crear, en canviar el tipus a banc o en buidar-li l'IBAN) és `400 validation_error` amb
+    `path: iban`, `code: required`: el mateix codi que un IBAN mal format, comprovat al servei perquè depèn del tipus desat.
+    Caixa i targeta accepten IBAN (comprovat si n'hi ha).
+  - `openingBalance` és un import amb signe (`signedMoney`, nou a `server/utils/schemas.ts`, el reutilitzarà l'ajust de
+    l'OR-3); `openingDate` per defecte avui a la zona de la instància. Tots dos s'editen amb `PATCH`. L'auditoria de
+    crear porta `legalEntityId`, `kind` i els noms dels camps; la d'editar, els noms dels camps (mai l'import ni l'IBAN).
+  - Factures i pressupostos: `checkBankAccount` (compartit) exigeix `kind = 'bank'` (`400 invalid_bank_account`, el codi
+    d'abans, amb el text ampliat) i el compte per defecte que proposen és un banc; el PDF no imprimeix un compte que ja no
+    és banc (només afecta esborranys: els emesos tenen el PDF desat). Els selectors de cobraments i de pagar despeses
+    continuen oferint tots els comptes actius.
+  - La resposta encara no porta `balance` (ho diu l'API de la spec): arriba amb `treasury.ts` a l'OR-3.
+  - Configuració › «Comptes»: tipus, IBAN obligatori només per a un banc, saldo inicial (moneda del compte) i data; la
+    llista mostra el tipus i el saldo inicial; «Edita» obre el mateix formulari (abans no es podia editar un compte des de
+    la UI) i només envia els camps canviats.
 
 ### OR-3 — Moviments i saldo
 
@@ -239,6 +290,37 @@ Per ordre de risc:
 - **Deps:** cap.
 - **Done means:** el registre d'un trimestre quadra amb les factures i els cobraments del trimestre; CSV = JSON.
 - **Checklist:** `tests/sales-exports.test.ts`.
+- **Fet (2026-12-03).** Decisions de construcció, INICIALS:
+  - `server/services/accounting/sales-exports.ts`: `invoiceRegister` i `paymentRegister`, cadascun en una lectura
+    `REPEATABLE READ` de només lectura (el `snapshot` de les despeses) i amb `requireAccounting`. `from` i `to` són
+    obligatoris; l'interval compta tots dos dies i fa com a molt 366 (un any de traspàs sencer); si no, o si `to` és
+    anterior, `400 invalid_date_range` (codi nou: no n'hi havia cap de dates civils).
+  - **Registre de factures:** factures i rectificatives `issued` o `cancelled` de la societat amb `issue_date` dins
+    l'interval; primer les factures i després les rectificatives, cadascuna per número (`collate "C"`). Una fila per
+    grup d'impost del document (tipus i percentatge, o motiu d'exempció), en l'ordre en què apareixen, com al document:
+    la suma de `base` i `tax` de les línies desades, que ja porten el descompte global i l'impost repartit. El total, el
+    cobrat i el pendent d'avui (`paymentState`, el mateix que la llista) només van a la primera fila de cada document,
+    perquè una columna sumi (com el llibre de rebudes); l'estat de cobrament i `overdue`, a totes. El client (nom, raó
+    social, NRT, país) és el congelat en emetre; la rectificativa porta el número de la factura que corregeix. Imports a
+    la moneda del document, sense convertir.
+  - **Forma del JSON:** `{ legalEntityId, from, to, rows, totals }`; `totals` és per moneda (documents, base, impost,
+    total, cobrat, pendent i `taxGroups` amb base i impost de cada tipus o motiu entre tots els documents). El CSV són
+    les `rows` (columnes `snake_case`); l'eina MCP i l'assistent reben el JSON sencer.
+  - **Registre de cobraments:** cobraments de factures de la societat amb `paid_on` dins l'interval, per data i ordre
+    d'entrada; client del document emès, mètode i nom del compte (buit si no es va dir). La nota interna del cobrament
+    no hi surt. `totals` per moneda (nombre i import).
+  - Rutes `GET /invoices/register` (`exportInvoiceRegister`) i `GET /invoice-payments/register`
+    (`exportPaymentRegister`), `produces: 'text/csv'` amb `response`: eines MCP que demanen `format=json`. Nitro
+    prefereix el segment fix, i `tests/route-runner.ts` ordena per especificitat: `/invoices/register` no és cap id.
+  - `toCsv` (`server/services/exports.ts`) ja no neutralitza un número negatiu sencer (`-209.00`): una rectificativa
+    és tota negativa i l'apòstrof la convertia en text. Qualsevol altre valor que comenci per `=`, `+`, `-`, `@`,
+    tabulador o retorn es continua neutralitzant (també a les altres exportacions).
+  - UI: «Exporta» a Vendes › Factures (`AccountingInvoices.vue`), com a Despeses: la societat filtrada (o l'única),
+    un selector de període (Aquest trimestre per defecte · Trimestre passat · Aquest any · Any passat · Interval) i les
+    dates; tocar una data passa a «Interval». Fora de 366 dies, els enllaços no surten i es diu per què.
+  - Assistent: sinònims `trimestre` → quarter i `emeses`/`emesa` → issued, invoice; els resums de les rutes diuen «a
+    quarter, a year». «registre de factures» i «registre de cobraments» porten primer la seva eina; «cobraments del
+    trimestre» la troba, però no primera: «del» puntua com a «delete» (paraules buides: per a l'OR-7).
 
 ### OR-7 — Agents i assistent
 

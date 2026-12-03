@@ -35,7 +35,7 @@ const fields = {
   discount: DiscountInput.nullable().meta({ description: 'Global discount before taxes: {kind: percent, value: "10"} or {kind: amount, value: "150.00"}; null = none' }),
   notes: optText(5000).meta({ description: 'Printed on the document; default the company\'s default notes' }),
   secondLocale: z.enum(SECOND_LOCALES).nullable().meta({ description: 'Second language printed next to Catalan; null = none' }),
-  bankAccountId: id.nullable().meta({ description: 'Bank account printed on it (of the issuing company); default the company\'s default account' }),
+  bankAccountId: id.nullable().meta({ description: 'Bank account printed on it: an active account of the issuing company with `kind: bank` (else 400 invalid_bank_account); default the company\'s default account' }),
 }
 export const QuoteInput = z.object({
   legalEntityId: id.optional().meta({ description: 'Issuing company; default the only active one (400 legal_entity_required when there are several)' }),

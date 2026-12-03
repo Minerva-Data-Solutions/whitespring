@@ -81,9 +81,12 @@ onBeforeUnmount(() => {
 watch(() => route.path, () => void refreshAttention())
 onReconnect(refreshAttention)
 
-interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?: number }
-// Grouped: daily work, then the people and work around it, then the company. `keys` are the «g» shortcuts
-// (KeyboardShortcuts.vue), shown on hover so they can be learnt where they are used.
+// `exact`: current only on its own address; `also`: other sections it stands for (an accounting entry is current on its
+// documents' pages too, accounting-treasury OR-1). `tip`: the rail's name when the label alone is not enough without its
+// group («Inici», «Configuració»).
+interface Item { to: string, label: string, icon: Icon, keys?: string, waiting?: number, exact?: boolean, also?: string[], tip?: string }
+// Grouped: daily work, then the people and work around it, then accounting (only with the flag), then the company.
+// `keys` are the «g» shortcuts (KeyboardShortcuts.vue), shown on hover so they can be learnt where they are used.
 const nav = computed<{ label: string, items: Item[] }[]>(() => [
   { label: t('nav.groupDaily'), items: [
     { to: '/today', label: t('nav.today'), icon: 'today', keys: 'g a' },
@@ -99,18 +102,24 @@ const nav = computed<{ label: string, items: Item[] }[]>(() => [
     { to: '/proposals', label: t('nav.proposals'), icon: 'proposal', waiting: counts.value?.proposals },
     { to: '/conversations', label: t('nav.conversations'), icon: 'chat', waiting: counts.value?.conversations },
   ] },
+  ...(me.value?.canManageAccounting ? [{ label: t('nav.groupAccounting'), items: ([
+    { to: '/accounting', label: t('nav.accountingHome'), icon: 'pie', exact: true, also: ['/accounting/accounts'] },
+    { to: '/accounting/sales', label: t('nav.accountingSales'), icon: 'invoice', also: ['/accounting/invoices', '/accounting/quotes'] },
+    { to: '/accounting/expenses', label: t('nav.accountingExpenses'), icon: 'wallet', also: ['/accounting/assets'] },
+    { to: '/accounting/settings', label: t('nav.accountingSettings'), icon: 'sliders' },
+  ] as Item[]).map(i => ({ ...i, tip: `${t('nav.groupAccounting')} · ${i.label}` })) }] : []),
   { label: t('nav.groupAdmin'), items: [
     ...(me.value?.canViewFinance ? [{ to: '/finance', label: t('nav.finance'), icon: 'money' as Icon, keys: 'g e' }] : []),
-    ...(me.value?.canManageAccounting ? [{ to: '/accounting', label: t('nav.accounting'), icon: 'invoice' as Icon }] : []),
     { to: '/settings', label: t('nav.settings'), icon: 'settings', keys: 'g s' },
   ] },
 ])
 // Mobile: the four daily destinations at hand, the rest behind «Més» (the drawer).
 // The phone tab bar keeps the four daily places plus «More»; Goals lives in the drawer there.
 const tabs = computed(() => nav.value[0]!.items.filter(i => i.to !== '/goals'))
-const isCurrent = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
+const under = (path: string, to: string) => path === to || path.startsWith(`${to}/`)
+const isCurrent = (item: Item) => (item.exact ? route.path === item.to : under(route.path, item.to)) || !!item.also?.some(p => under(route.path, p))
 const shown = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n))
-const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waiting', { n: item.waiting })}` : item.label)
+const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waiting', { n: item.waiting })}` : item.tip ?? item.label)
 /** Anything waiting behind «Més» on a phone, so the bar can say so. */
 const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
 const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
@@ -156,7 +165,7 @@ async function signOut() {
     <div class="drawer-side z-30">
       <label for="nav-drawer" class="drawer-overlay" aria-hidden="true" />
       <!-- On a phone the drawer ends above the tab bar, so its last row (the account) is never hidden behind it; a menu
-           taller than the screen scrolls inside its list (v0.26.0 added «Comptabilitat»). -->
+           taller than the screen scrolls inside its list (v0.26.0 added «Comptabilitat», v0.29.0 made it a group of four). -->
       <aside id="nav-side" ref="side" class="group/side bg-base-100 border-r border-base-300 h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
         <div class="px-5 h-16 flex items-center gap-2.5 font-extrabold text-lg tracking-tight shrink-0 lg:group-data-[collapsed]/side:px-0 lg:group-data-[collapsed]/side:justify-center">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
@@ -169,7 +178,7 @@ async function signOut() {
             <hr v-if="gi" class="hidden lg:group-data-[collapsed]/side:block mx-2 mb-3 border-0 border-t border-[var(--line)]" aria-hidden="true">
             <ul class="flex flex-col gap-0.5">
               <li v-for="item in group.items" :key="item.to">
-                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item.to) ? 'page' : undefined" :aria-keyshortcuts="item.keys" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
+                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item) ? 'page' : undefined" :aria-keyshortcuts="item.keys" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
                   <span class="relative shrink-0">
                     <AppIcon :name="item.icon" />
                     <!-- Rail: a dot on the icon stands for the count (the link's name still says how many). -->
@@ -209,7 +218,7 @@ async function signOut() {
     </div>
     <!-- Mobile tab bar: daily destinations; «Més» opens the full menu (and closes it), and says when something waits there. -->
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 grid grid-cols-5 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" :aria-label="t('app.tabs')">
-      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item.to) && !drawer ? 'bg-base-content text-base-100' : ''" :aria-current="isCurrent(item.to) ? 'page' : undefined">
+      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item) && !drawer ? 'bg-base-content text-base-100' : ''" :aria-current="isCurrent(item) ? 'page' : undefined">
         <AppIcon :name="item.icon" :size="22" />{{ item.label }}
       </NuxtLink>
       <button ref="more" type="button" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'bg-base-content text-base-100' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">

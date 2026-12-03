@@ -9,8 +9,9 @@ type Cell = string | number | boolean | Date | null | undefined
 function cell(v: Cell) {
   if (v == null) return ''
   let s = v instanceof Date ? v.toISOString() : String(v)
-  // Neutralise spreadsheet formulas (CSV injection).
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  // Neutralise spreadsheet formulas (CSV injection). A plain negative number (a credit note's amount) is no formula and
+  // stays a number.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

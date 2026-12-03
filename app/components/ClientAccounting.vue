@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // «Pressupostos i factures» on the client page (accounting-invoicing OR-8): the client's latest quotes and invoices from
-// the accounting routes, and «Nou pressupost». «Tots els pressupostos/Totes les factures del client» open Comptabilitat on
-// that tab with the client filter on (`/accounting?tab=…&clientId=…`). Shown only to people with the accounting flag (the page decides); the
+// the accounting routes, and «Nou pressupost». «Tots els pressupostos/Totes les factures del client» open Comptabilitat › Vendes on
+// that tab with the client filter on (`/accounting/sales?tab=…&clientId=…`). Shown only to people with the accounting flag (the page decides); the
 // amounts come from those routes, never from the client's own projection. Documents opened from here come back here
 // (`?from=/clients/<id>`, the card's anchor `#client-accounting`). Each row's first line (the server's summary) tells
 // drafts apart; the link's name carries it.
@@ -56,7 +56,7 @@ async function newQuote() {
           <span class="basis-full text-meta muted break-words line-clamp-2">{{ summaryOf(q) }}</span>
         </li>
       </ul>
-      <NuxtLink v-if="quotes.items.length" :to="`/accounting?tab=quotes&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allQuotes') }}</NuxtLink>
+      <NuxtLink v-if="quotes.items.length" :to="`/accounting/sales?tab=quotes&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allQuotes') }}</NuxtLink>
       <h3 class="font-semibold text-sm">{{ t('accounting.tabs.invoices') }}</h3>
       <LoadError v-if="iError" compact @retry="iRefresh()" />
       <p v-else-if="!invoices.items.length" class="text-sm muted">{{ t('accounting.clientCard.noInvoices') }}</p>
@@ -72,7 +72,7 @@ async function newQuote() {
           <span class="basis-full text-meta muted break-words line-clamp-2">{{ summaryOf(i) }}</span>
         </li>
       </ul>
-      <NuxtLink v-if="invoices.items.length" :to="`/accounting?tab=invoices&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allInvoices') }}</NuxtLink>
+      <NuxtLink v-if="invoices.items.length" :to="`/accounting/sales?tab=invoices&clientId=${clientId}`" class="link text-sm self-start">{{ t('accounting.clientCard.allInvoices') }}</NuxtLink>
     </div>
   </section>
 </template>

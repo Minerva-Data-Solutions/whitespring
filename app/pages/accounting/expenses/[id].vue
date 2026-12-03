@@ -175,9 +175,9 @@ async function unpay() {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <PageError v-if="error" :error="error" :back="{ to: '/accounting?tab=expenses', label: t('accounting.expenses.backList') }" @retry="refresh()" />
+    <PageError v-if="error" :error="error" :back="{ to: '/accounting/expenses?tab=expenses', label: t('accounting.expenses.backList') }" @retry="refresh()" />
     <template v-else-if="expense">
-      <PageHeader stack :title="title" :back="{ to: '/accounting?tab=expenses', label: t('accounting.expenses.backList') }">
+      <PageHeader stack :title="title" :back="{ to: '/accounting/expenses?tab=expenses', label: t('accounting.expenses.backList') }">
         <span class="flex flex-wrap items-center gap-2">
           <span>{{ expense.legalEntity.name }} · {{ day(expense.issueDate) }}</span>
           <span v-if="expense.project">· {{ t('accounting.expenses.projectLine', { name: expense.project.name ?? t('accounting.expenses.projectHidden') }) }}<template v-if="expense.rebillable">, {{ t('accounting.expenses.projectRebillable') }}</template></span>

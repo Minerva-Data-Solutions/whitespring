@@ -6,7 +6,7 @@
 // and offers to try again (a payment can still be registered without an account).
 import { bankOption, groupedIban } from '~/utils/documents'
 
-interface BankAccount { id: string, name: string, iban: string, currency: string, isDefault: boolean, active: boolean }
+interface BankAccount { id: string, name: string, iban: string | null, currency: string, isDefault: boolean, active: boolean }
 const props = defineProps<{ invoice: { id: string, number: string | null, currency: string, pendingTotal: string | null, bankAccountId: string | null, legalEntity: { id: string } } }>()
 const emit = defineEmits<{ saved: [] }>()
 const METHODS = ['transfer', 'card', 'cash', 'direct_debit', 'other'] as const
@@ -88,12 +88,12 @@ async function save() {
         </label>
         <div class="flex flex-col gap-1.5">
           <label class="form-control"><span class="label">{{ t('accounting.payments.bankAccount') }}</span>
-            <select id="payment-bank" v-model="form.bankAccountId" class="select select-sm w-full" :aria-invalid="error?.field === 'bank' || undefined" :aria-describedby="[account ? 'payment-iban' : '', error?.field === 'bank' ? 'payment-bank-error' : ''].filter(Boolean).join(' ') || undefined" :aria-busy="accountsState === 'loading' || undefined">
+            <select id="payment-bank" v-model="form.bankAccountId" class="select select-sm w-full" :aria-invalid="error?.field === 'bank' || undefined" :aria-describedby="[account?.iban ? 'payment-iban' : '', error?.field === 'bank' ? 'payment-bank-error' : ''].filter(Boolean).join(' ') || undefined" :aria-busy="accountsState === 'loading' || undefined">
               <option value="">{{ accountsState === 'loading' ? t('app.loading') : t('accounting.payments.noBankAccount') }}</option>
               <option v-for="a in accounts" :key="a.id" :value="a.id">{{ bankOption(a) }}</option>
             </select>
           </label>
-          <p v-if="account" id="payment-iban" class="text-meta muted num break-all">{{ t('accounting.document.iban', { iban: groupedIban(account.iban) }) }}</p>
+          <p v-if="account?.iban" id="payment-iban" class="text-meta muted num break-all">{{ t('accounting.document.iban', { iban: groupedIban(account.iban) }) }}</p>
           <p v-if="error?.field === 'bank'" id="payment-bank-error" role="alert" class="text-sm text-error font-semibold">{{ error.message }}</p>
           <LoadError v-if="accountsState === 'error'" compact :text="t('accounting.document.banksFailed')" @retry="loadAccounts" />
         </div>

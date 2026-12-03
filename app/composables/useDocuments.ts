@@ -7,7 +7,7 @@ type DocumentKind = 'invoices' | 'quotes'
  * A document list and its pickers: the first page follows `filters`; «Carrega'n més» appends the next one (`?cursor=`,
  * `nextCursor`). `create` makes a draft for `draft.clientId` (and the company, when there are several) and opens it.
  * `?clientId=` (the client page's links) shows that client's documents with the other filters cleared; the page
- * (`/accounting`) then takes it out of the address. `activeFilters` counts what is on besides the search (the two
+ * (`/accounting/sales`, `usePageTab`) then takes it out of the address. `activeFilters` counts what is on besides the search (the two
  * dates count as one); `clearFilters(true)` clears the search too.
  */
 export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record<string, string>>) {
@@ -148,7 +148,7 @@ export function useDraftActions<D extends { id: string, version: number, status:
       await $fetch(`/api/v1/${kind}/${doc.value.id}` as string, { method: 'DELETE', query: { version: doc.value.version } })
       gone.value = true
       toasts.success(t(`accounting.${kind}.deleted`))
-      await navigateTo(`/accounting?tab=${kind}`)
+      await navigateTo(`/accounting/sales?tab=${kind}`)
     }
     catch (e) { toasts.error(e) }
   }
@@ -196,7 +196,7 @@ interface BackDoc { client: { id: string, name: string }, quote?: { id: string, 
 /**
  * The document page's way back. `?from=` is honoured only when it is one of the places that open documents — the
  * client's page, a quote, an invoice, the month close — and is named after it («Torna a les factures de …», «Torna al
- * pressupost P-…»); anything else is ignored. Without it, the list of that kind of document (`/accounting?tab=…`).
+ * pressupost P-…»); anything else is ignored. Without it, the list of that kind of document (`/accounting/sales?tab=…`).
  */
 export function useDocumentBack(kind: DocumentKind, doc: () => BackDoc | null | undefined) {
   const { t } = useI18n()
@@ -225,7 +225,7 @@ export function useDocumentBack(kind: DocumentKind, doc: () => BackDoc | null | 
       return { to: from, label: number ? t('accounting.back.invoiceNumber', { number }) : t('accounting.back.invoice') }
     }
     if (from === MONTH_CLOSE) return { to: from, label: t('accounting.back.monthClose') }
-    return { to: `/accounting?tab=${kind}`, label: t(`accounting.back.list.${kind}`) }
+    return { to: `/accounting/sales?tab=${kind}`, label: t(`accounting.back.list.${kind}`) }
   })
 }
 

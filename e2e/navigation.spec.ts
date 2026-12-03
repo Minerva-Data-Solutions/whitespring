@@ -152,7 +152,8 @@ test('«Settings» from the menu lands on a named section, and back / forward wa
   await page.goto('/today')
   await ready(page)
   if (phone(page)) await page.getByRole('button', { name: /^Més/ }).click()
-  await menu(page).getByRole('link', { name: 'Configuració' }).click()
+  // The company's «Configuració» (Comptabilitat has one of its own since v0.29.0).
+  await menu(page).getByRole('group', { name: 'Empresa' }).getByRole('link', { name: 'Configuració' }).click()
   await expect(page).toHaveURL(/\/settings\?tab=notifications$/) // completed in place: no extra history entry
   await expect(page.getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible()
   await openSection(page, 'Persones')

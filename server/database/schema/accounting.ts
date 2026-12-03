@@ -9,9 +9,15 @@ import { files } from './portal'
 import { plannedProjects } from './pipeline'
 import { clientAccounts, projects } from './work'
 
+/** Kinds of treasury account (v0.29.0, accounting-treasury preg. 9): a bank (with IBAN), cash or a card. */
+export const TREASURY_ACCOUNT_KINDS = ['bank', 'cash', 'card'] as const
+export type TreasuryAccountKind = typeof TREASURY_ACCOUNT_KINDS[number]
+
 /**
- * Bank accounts of an issuing company (OR-1): the one printed on a document and, from phase 3, the treasury accounts.
- * Archived with `active = false`, never deleted. At most one active default per company.
+ * Treasury accounts of an issuing company (OR-1; kinds and opening balance in v0.29.0): a bank account is the one
+ * printed on a document (it needs an IBAN); cash and cards only hold money. Archived with `active = false`, never
+ * deleted. At most one active default per company, and only a bank. The balance is `opening_balance` at
+ * `opening_date` plus the movements from that day (accounting-treasury).
  */
 export const bankAccounts = pgTable('bank_accounts', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -19,10 +25,15 @@ export const bankAccounts = pgTable('bank_accounts', {
   name: text('name').notNull(),
   holder: text('holder'),
   bankName: text('bank_name'),
-  /** Normalised: upper case, no spaces. */
-  iban: text('iban').notNull(),
+  kind: text('kind', { enum: TREASURY_ACCOUNT_KINDS }).notNull().default('bank'),
+  /** Normalised: upper case, no spaces. Required for a bank, optional for cash and cards. */
+  iban: text('iban'),
   bic: text('bic'),
   currency: char('currency', { length: 3 }).notNull(),
+  /** Signed: a card may start in debt. */
+  openingBalance: numeric('opening_balance', { precision: 16, scale: 2 }).notNull().default('0'),
+  /** Movements before this day do not count. The service always sets it (default today in the instance time zone). */
+  openingDate: date('opening_date', { mode: 'string' }).notNull().default(sql`current_date`),
   isDefault: boolean('is_default').notNull().default(false),
   active: boolean('active').notNull().default(true),
   version: integer('version').notNull().default(1),
@@ -31,6 +42,9 @@ export const bankAccounts = pgTable('bank_accounts', {
   index('bank_accounts_entity').on(t.legalEntityId),
   uniqueIndex('bank_accounts_one_default').on(t.legalEntityId).where(sql`is_default and active`),
   check('bank_accounts_default_active', sql`not ${t.isDefault} or ${t.active}`),
+  check('bank_accounts_kind', sql`${t.kind} in ('bank', 'cash', 'card')`),
+  check('bank_accounts_iban', sql`${t.kind} <> 'bank' or ${t.iban} is not null`),
+  check('bank_accounts_default_bank', sql`not ${t.isDefault} or ${t.kind} = 'bank'`),
 ])
 
 /**
@@ -839,4 +853,32 @@ export const assetRevisions = pgTable('asset_revisions', {
   check('asset_revisions_first_day', sql`extract(day from ${t.effectiveMonth}) = 1`),
   check('asset_revisions_life', sql`${t.lifeMonths} between 1 and 1200`),
   check('asset_revisions_residual', sql`${t.residualValue} >= 0`),
+])
+
+export const TREASURY_MOVEMENT_KINDS = ['transfer', 'adjustment'] as const
+export type TreasuryMovementKind = typeof TREASURY_MOVEMENT_KINDS[number]
+
+/**
+ * Manual treasury movements (v0.29.0, accounting-treasury preg. 10): a transfer between two accounts of the same company
+ * and currency (amount > 0, out of `account_id`, into `to_account_id`) or an adjustment of one account (signed amount ≠ 0
+ * with a concept: fees, contributions, taxes paid, corrections). Never edited: a mistake is deleted (audited) and made
+ * again. Payments and paid expenses are not copied here: they are read from their own rows.
+ */
+export const treasuryMovements = pgTable('treasury_movements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  legalEntityId: uuid('legal_entity_id').notNull().references(() => legalEntities.id),
+  kind: text('kind', { enum: TREASURY_MOVEMENT_KINDS }).notNull(),
+  accountId: uuid('account_id').notNull().references(() => bankAccounts.id),
+  toAccountId: uuid('to_account_id').references(() => bankAccounts.id),
+  movedOn: date('moved_on', { mode: 'string' }).notNull(),
+  amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+  concept: text('concept'),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, t => [
+  index('treasury_movements_account').on(t.accountId, t.movedOn),
+  index('treasury_movements_to_account').on(t.toAccountId, t.movedOn),
+  index('treasury_movements_entity').on(t.legalEntityId, t.movedOn),
+  check('treasury_movements_kind', sql`${t.kind} in ('transfer', 'adjustment')`),
+  check('treasury_movements_shape', sql`(${t.kind} = 'transfer' and ${t.toAccountId} is not null and ${t.toAccountId} <> ${t.accountId} and ${t.amount} > 0) or (${t.kind} = 'adjustment' and ${t.toAccountId} is null and ${t.amount} <> 0 and ${t.concept} is not null)`),
 ])

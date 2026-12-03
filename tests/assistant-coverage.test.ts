@@ -102,9 +102,19 @@ const CASES: [string, string, string][] = [
   ['Passa el registre d\'actius al gestor', 'exportAssetRegister', 'asset register'],
   ['Quins actius tenim?', 'listAssets', 'list assets'],
   ['Quines categories d\'actiu hi ha?', 'listAssetCategories', 'asset categories'],
+  // Sales registers (v0.29.0 OR-6): JSON tools with the accounting flag.
+  ['Passa el registre de factures emeses del trimestre al gestor', 'exportInvoiceRegister', 'invoice register issued quarter'],
+  ['Quins cobraments hem tingut aquest trimestre?', 'exportPaymentRegister', 'payment register quarter'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
+  it('sales registers in Catalan: «registre de factures» and «cobraments del trimestre»', () => {
+    for (const [q, tool] of [['registre de factures', 'exportInvoiceRegister'], ['llibre de factures emeses', 'exportInvoiceRegister'], ['registre de cobraments', 'exportPaymentRegister']] as const)
+      expect(found(q)[0], q).toBe(tool)
+    for (const [q, tool] of [['cobraments del trimestre', 'exportPaymentRegister'], ['factures del trimestre', 'exportInvoiceRegister']] as const)
+      expect(found(q), q).toContain(tool)
+  })
+
   it('the core has the CRM and stays small (≈30 tools, ≤ 48 with what is found)', () => {
     expect(CORE_TOOLS.length).toBe(38)
     expect(core.size).toBe(38)

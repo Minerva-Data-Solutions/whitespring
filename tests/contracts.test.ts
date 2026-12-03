@@ -105,6 +105,7 @@ import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreA
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
 import { detachAssetFile, listAssetFiles, receiveAssetFile } from '../server/services/accounting/asset-files'
 import { assetRegister, assetScheduleExport } from '../server/services/accounting/asset-exports'
+import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
 import { expenseRegister, expenseSummary, expenseWithholdings } from '../server/services/accounting/expense-exports'
 import { archiveExpense, confirmExpense, createExpense, getExpense, listExpenses, payExpense, previewExpense, restoreExpense, reviewExpense, unpayExpense, updateExpense } from '../server/services/accounting/expenses'
 import { calculate as calculateDocument, createInvoice, getInvoice, listInvoices, updateInvoice } from '../server/services/accounting/invoices'
@@ -310,6 +311,10 @@ beforeAll(async () => {
   const creditNote = r('createCreditNote', await createCreditNote(admin, issued.id, { reason: 'Error', full: true })) as { id: string, version: number }
   r('issueInvoice', await issueInvoice(admin, creditNote.id, { version: creditNote.version }))
   r('getInvoice', await getInvoice(admin, issued.id))
+  // Accounting treasury OR-6: the sales registers (the cancelled invoice; its payment, on the day it was registered).
+  r('exportInvoiceRegister', await invoiceRegister(admin, { legalEntityId: ent.id, from: '2026-06-01', to: '2026-06-30' }))
+  const paidOn = (await listInvoicePayments(admin, issued.id)).items[0]!.paidOn
+  r('exportPaymentRegister', await paymentRegister(admin, { legalEntityId: ent.id, from: paidOn, to: paidOn }))
   // Accounting OR-8: a quote from a planned project, revised, sent, accepted and invoiced by milestone.
   const qPlanned = await createPlannedForQuote(admin, fiscalClient.id, { name: 'Web', currency: 'EUR' })
   const quote = r('createQuote', await createQuote(admin, routes.createQuote.body.parse({ legalEntityId: ent.id, clientId: fiscalClient.id, plannedProjectId: qPlanned.id, issueDate: '2026-06-03', validUntil: '2026-07-03', lines: [{ description: 'Feina', quantity: '2', unitPrice: '100', taxRateId: taxRate.id }] }))) as { id: string, version: number }

@@ -98,6 +98,6 @@ export const QUANTITY_PATTERN = String.raw`-?\d{1,9}([.,]\d{1,3})?`
 export const PERCENT_PATTERN = String.raw`\d{1,3}([.,]\d{1,3})?`
 
 /** A bank account in a select: its name and the last digits of the IBAN («Compte principal · …0100»), which tell accounts apart. */
-export const bankOption = (b: { name: string, iban: string }) => `${b.name} · …${b.iban.replace(/\s/g, '').slice(-4)}`
+export const bankOption = (b: { name: string, iban: string | null }) => (b.iban ? `${b.name} · …${b.iban.replace(/\s/g, '').slice(-4)}` : b.name)
 /** An IBAN in groups of four, as it is printed and read aloud. Text only. */
 export const groupedIban = (iban: string) => iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')

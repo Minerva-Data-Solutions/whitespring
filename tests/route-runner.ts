@@ -38,6 +38,7 @@ import { previewAsset } from '../server/services/accounting/asset-preview'
 import { listAssetFiles, detachAssetFile } from '../server/services/accounting/asset-files'
 import { archiveAsset, createAsset, disposeAsset, getAsset, listAssets, restoreAsset, reviseAsset, undisposeAsset, updateAsset } from '../server/services/accounting/assets'
 import { convertExpenseToAssets } from '../server/services/accounting/expense-assets'
+import { invoiceRegister, paymentRegister } from '../server/services/accounting/sales-exports'
 
 type Svc = (a: Actor, params: any, query: any, body: any, key?: string) => Promise<unknown>
 const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
@@ -106,6 +107,9 @@ const SERVICES: Partial<Record<keyof typeof routes, Svc>> = {
   restoreAsset: (a, p, _q, b) => restoreAsset(a, p.id, b),
   listAssetFiles: (a, p, q) => listAssetFiles(a, p.id, q),
   detachAssetFile: (a, p) => detachAssetFile(a, p.id),
+  // Accounting treasury (v0.29.0 OR-6): the sales registers, JSON as tools.
+  exportInvoiceRegister: (a, _p, { format: _f, ...q }) => invoiceRegister(a, q),
+  exportPaymentRegister: (a, _p, { format: _f, ...q }) => paymentRegister(a, q),
 }
 
 export const calls: string[] = []

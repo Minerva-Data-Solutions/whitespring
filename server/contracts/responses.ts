@@ -48,10 +48,14 @@ export const LegalEntity = z.object({
   assetProration: AssetProration, assetSuggestThreshold: n(money).meta({ description: 'Expense cost (company currency) from which converting it into an asset is suggested; null = never' }),
   ...stamps,
 }).meta({ id: 'LegalEntity' })
-/** Accounting (v0.26.0, accounting-invoicing OR-1). */
+/** Accounting (v0.26.0, accounting-invoicing OR-1; kinds and opening balance: v0.29.0, accounting-treasury OR-2). */
 export const BankAccount = z.object({
-  id, legalEntityId: id, name: z.string(), holder: n(z.string()), bankName: n(z.string()), iban: z.string(), bic: n(z.string()),
-  currency: z.string(), isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
+  id, legalEntityId: id, name: z.string(),
+  kind: z.enum(['bank', 'cash', 'card']).meta({ description: 'Treasury account kind; only a bank is offered to invoices and quotes' }),
+  holder: n(z.string()), bankName: n(z.string()), iban: n(z.string()).meta({ description: 'Always set for a bank; optional for cash and cards' }), bic: n(z.string()),
+  currency: z.string(), openingBalance: money.meta({ description: 'Balance at the opening date, with sign, in the account\'s currency' }),
+  openingDate: date.meta({ description: 'Movements before this day do not count' }),
+  isDefault: z.boolean(), active: z.boolean(), version: z.number().int(), ...stamps,
 }).meta({ id: 'BankAccount' })
 const percent = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Exact percentage, decimal string with 3 decimals (e.g. "4.500"); "0.000" is a real 0 % rate' })
 export const TaxRate = z.object({
@@ -193,6 +197,41 @@ export const InvoicePayment = z.object({
   bankAccount: n(Named).meta({ description: 'Account it arrived to' }), note: n(z.string()), createdBy: uid, createdAt: dt,
 }).meta({ id: 'InvoicePayment' })
 export const InvoicePaymentList = z.object({ invoiceId: id, currency: z.string(), items: z.array(InvoicePayment), ...paymentState }).meta({ id: 'InvoicePaymentList' })
+/** Accounting treasury OR-6: the register of issued invoices (one row per tax group) and of payments received. */
+const taxGroupOf = {
+  taxKind: z.enum(['rate', 'exempt']).meta({ description: 'rate: a tax rate and its percentage; exempt: a «no tax» reason' }),
+  taxName: n(z.string()).meta({ description: 'The rate\'s name or the reason\'s label' }), taxPercent: n(percent), exemptionCode: n(z.string()),
+}
+export const InvoiceRegisterRow = z.object({
+  invoiceId: id, number: z.string(), kind: InvoiceKind, status: z.enum(['issued', 'cancelled']),
+  cancelled: z.boolean().meta({ description: 'An invoice cancelled by its credit notes (they are in the register too, on their own date)' }),
+  issueDate: date, operationDate: n(date), dueDate: n(date), rectifiesNumber: n(z.string()).meta({ description: 'Credit note: the number of the invoice it corrects' }),
+  clientName: z.string(), clientLegalName: n(z.string()), clientTaxId: n(z.string()), clientCountry: n(z.string()).meta({ description: 'As frozen when it was issued' }),
+  currency: z.string().meta({ description: 'The document\'s currency: every amount of the row is in it (nothing converted)' }),
+  line: z.number().int().meta({ description: 'Tax group of the document, from 1' }), ...taxGroupOf,
+  base: money.meta({ description: 'Taxable base of the group (after discounts); negative on a credit note' }), tax: n(money).meta({ description: 'null for a «no tax» reason' }),
+  total: n(money).meta({ description: 'The document\'s total, on its first row only (so a column adds up)' }),
+  paidTotal: n(money).meta({ description: 'Invoice: paid today, on its first row only; null on credit notes' }),
+  pendingTotal: n(money).meta({ description: 'Invoice: pending today (total − issued credit notes − payments, 0 once cancelled), on its first row only; null on credit notes' }),
+  paymentStatus: paymentState.paymentStatus, overdue: paymentState.overdue,
+}).meta({ id: 'InvoiceRegisterRow' })
+export const InvoiceRegister = z.object({
+  legalEntityId: id, from: date, to: date, rows: z.array(InvoiceRegisterRow),
+  totals: z.array(z.object({
+    currency: z.string(), documents: z.number().int().meta({ description: 'Invoices and credit notes' }),
+    base: money, tax: money, total: money, paid: money, pending: money,
+    taxGroups: z.array(z.object({ ...taxGroupOf, base: money, tax: n(money) })).meta({ description: 'Bases and taxes of each rate or reason across the documents' }),
+  })).meta({ description: 'The rows added up per currency (credit notes subtract)' }),
+}).meta({ id: 'InvoiceRegister' })
+export const PaymentRegisterRow = z.object({
+  paymentId: id, paidOn: date, invoiceId: id, invoiceNumber: z.string(), clientName: z.string(), clientTaxId: n(z.string()),
+  amount: money, currency: z.string().meta({ description: 'The invoice\'s currency' }), method: z.enum(['transfer', 'card', 'cash', 'direct_debit', 'other']),
+  bankAccountId: n(id), bankAccountName: n(z.string()).meta({ description: 'Account it arrived to; null when not said' }),
+}).meta({ id: 'PaymentRegisterRow' })
+export const PaymentRegister = z.object({
+  legalEntityId: id, from: date, to: date, rows: z.array(PaymentRegisterRow),
+  totals: z.array(z.object({ currency: z.string(), count: z.number().int(), amount: money })).meta({ description: 'Payments added up per currency' }),
+}).meta({ id: 'PaymentRegister' })
 /** Accounting OR-7. */
 export const DocumentMailDraft = z.object({
   to: z.array(z.string()).meta({ description: 'Default recipients: the client\'s billing email, else its email; empty when it has neither' }),

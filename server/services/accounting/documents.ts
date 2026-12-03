@@ -198,17 +198,20 @@ export async function resolveLines(db: DbOrTx, ctx: DocumentContext, input: Line
   })
 }
 
-/** A bank account of the company, active (400 invalid_bank_account otherwise); null stays null. */
+/**
+ * A bank account of the company, active and of kind `bank` (cash and cards are never printed on a document: v0.29.0,
+ * accounting-treasury), else 400 invalid_bank_account; null stays null.
+ */
 export async function checkBankAccount(db: DbOrTx, legalEntityId: string, bankAccountId: string | null) {
   if (!bankAccountId) return null
   const [b] = await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId))
-  if (!b || b.legalEntityId !== legalEntityId || !b.active) fail(400, 'invalid_bank_account')
+  if (!b || b.legalEntityId !== legalEntityId || !b.active || b.kind !== 'bank') fail(400, 'invalid_bank_account')
   return b!.id
 }
 
-/** The company's default active account, printed on new documents. */
+/** The company's default active bank account, printed on new documents (a default is always a bank). */
 export async function defaultBankAccount(db: DbOrTx, legalEntityId: string) {
-  const [b] = await db.select({ id: bankAccounts.id }).from(bankAccounts).where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.isDefault, true), eq(bankAccounts.active, true)))
+  const [b] = await db.select({ id: bankAccounts.id }).from(bankAccounts).where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.isDefault, true), eq(bankAccounts.active, true), eq(bankAccounts.kind, 'bank')))
   return b?.id ?? null
 }
 

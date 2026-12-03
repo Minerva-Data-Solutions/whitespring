@@ -212,7 +212,7 @@ test('keyboard only: dispose of an asset with its sale invoice, then undo it', a
 })
 
 test('keyboard only: the list\'s filters and «Exporta» (Esc closes it and gives the focus back)', async ({ page }) => {
-  await open(page, '/accounting?tab=assets')
+  await open(page, '/accounting/expenses?tab=assets')
   await expect(page.getByRole('tab', { name: 'Actius' })).toHaveAttribute('aria-selected', 'true')
   const list = page.getByRole('tabpanel')
   await expect(list).toContainText('Portàtil de disseny')

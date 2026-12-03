@@ -248,23 +248,24 @@ const VIEWS: View[] = [
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
     await templatePreview(page)
   } },
-  // v0.26.0 accounting-invoicing: the four tabs, an invoice draft and its «Emet» confirmation, an issued invoice with a
+  // v0.26.0 accounting-invoicing: the tabs (Vendes and Configuració since v0.29.0), an invoice draft and its «Emet» confirmation, an issued invoice with a
   // payment and its dialogs (payment, «Rectifica» for the whole invoice and for some lines, «Envia»), a sent quote with a billing plan (editing it, accepting it)
   // and the client's «Pressupostos i factures».
-  ...['Factures', 'Pressupostos', 'Catàleg', 'Configuració'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
+  ...['Factures', 'Pressupostos', 'Catàleg'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting/sales', tab })),
+  { name: 'accounting-Configuració', role: 'admin', path: '/accounting/settings' },
   // The lists' «Nova factura» form with the client combobox open, «Filtres» open with its client combobox, and the
   // forms that open on demand in the catalogue and the settings.
-  { name: 'accounting-new-invoice', role: 'admin', path: '/accounting', tab: 'Factures', open: 'Nova factura', act: async (page) => {
+  { name: 'accounting-new-invoice', role: 'admin', path: '/accounting/sales', tab: 'Factures', open: 'Nova factura', act: async (page) => {
     await page.getByRole('combobox', { name: 'Client' }).pressSequentially('Client')
     await page.getByRole('option', { name: 'Client Exemple' }).waitFor()
   } },
-  { name: 'accounting-quote-filters', role: 'admin', path: '/accounting', tab: 'Pressupostos', act: async (page) => {
+  { name: 'accounting-quote-filters', role: 'admin', path: '/accounting/sales', tab: 'Pressupostos', act: async (page) => {
     await page.getByRole('button', { name: /^Filtres/ }).click()
     await page.getByRole('combobox', { name: 'Client' }).click()
     await page.getByRole('option', { name: 'Tots els clients' }).waitFor()
   } },
-  { name: 'accounting-catalog-form', role: 'admin', path: '/accounting', tab: 'Catàleg', open: 'Nou article' },
-  { name: 'accounting-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+  { name: 'accounting-catalog-form', role: 'admin', path: '/accounting/sales', tab: 'Catàleg', open: 'Nou article' },
+  { name: 'accounting-config-forms', role: 'admin', path: '/accounting/settings', act: async (page) => {
     for (const name of ['Afegeix un compte', 'Afegeix un impost', 'Afegeix un motiu']) await page.getByRole('button', { name, exact: true }).click()
     await page.getByRole('textbox', { name: 'Text legal' }).waitFor()
   } },
@@ -375,17 +376,17 @@ const VIEWS: View[] = [
   // combobox open, «Exporta» and «Per categoria» open; an expense overdue with a receipt and a project, its pay dialog,
   // and one archived, in the closed period, to confirm and to review; the short form, and with its tax lines and
   // «Altres dades» open; the settings' «Categories», «Retencions» and «Període tancat» forms.
-  ...['Despeses', 'Proveïdors', 'Recurrents'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting', tab })),
-  { name: 'expenses-filters', role: 'admin', path: '/accounting', tab: 'Despeses', act: async (page) => {
+  ...['Despeses', 'Proveïdors', 'Recurrents'].map(tab => ({ name: `accounting-${tab}`, role: 'admin' as Role, path: '/accounting/expenses', tab })),
+  { name: 'expenses-filters', role: 'admin', path: '/accounting/expenses', tab: 'Despeses', act: async (page) => {
     await page.getByRole('button', { name: /^Filtres/ }).click()
     await page.getByRole('combobox', { name: 'Projecte' }).click()
     await page.getByRole('option', { name: 'Qualsevol projecte' }).waitFor()
   } },
-  { name: 'expenses-exports', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: 'Llibre de factures rebudes (CSV)' }).waitFor() } },
-  { name: 'expenses-by-category', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => { await page.getByRole('table').first().waitFor() } },
-  { name: 'accounting-supplier-form', role: 'admin', path: '/accounting', tab: 'Proveïdors', open: 'Nou proveïdor' },
-  { name: 'accounting-recurring-form', role: 'admin', path: '/accounting', tab: 'Recurrents', open: 'Nova recurrent' },
-  { name: 'accounting-expense-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+  { name: 'expenses-exports', role: 'admin', path: '/accounting/expenses', tab: 'Despeses', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: 'Llibre de factures rebudes (CSV)' }).waitFor() } },
+  { name: 'expenses-by-category', role: 'admin', path: '/accounting/expenses', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => { await page.getByRole('table').first().waitFor() } },
+  { name: 'accounting-supplier-form', role: 'admin', path: '/accounting/expenses', tab: 'Proveïdors', open: 'Nou proveïdor' },
+  { name: 'accounting-recurring-form', role: 'admin', path: '/accounting/expenses', tab: 'Recurrents', open: 'Nova recurrent' },
+  { name: 'accounting-expense-config-forms', role: 'admin', path: '/accounting/settings', act: async (page) => {
     for (const name of ['Afegeix una retenció', 'Afegeix una categoria']) await page.getByRole('button', { name, exact: true }).click()
     await page.getByRole('heading', { name: 'Període tancat', exact: true }).first().waitFor()
   } },
@@ -410,13 +411,13 @@ const VIEWS: View[] = [
   // dispose dialogs; one sold (the disposal card), one in use before Whitespring and one fully depreciated; the convert
   // dialog with two rows on a suggested expense; the settings' asset categories form and «Amortització»; and the expense
   // summary with its investments and the period's depreciation.
-  { name: 'accounting-Actius', role: 'admin', path: '/accounting', tab: 'Actius' },
-  { name: 'assets-filters', role: 'admin', path: '/accounting', tab: 'Actius', act: async (page) => {
+  { name: 'accounting-Actius', role: 'admin', path: '/accounting/expenses', tab: 'Actius' },
+  { name: 'assets-filters', role: 'admin', path: '/accounting/expenses', tab: 'Actius', act: async (page) => {
     await page.getByRole('button', { name: /^Filtres/ }).click()
     await page.getByRole('combobox', { name: 'Persona que el té' }).click()
     await page.getByRole('option', { name: 'Qualsevol persona' }).waitFor()
   } },
-  { name: 'assets-exports', role: 'admin', path: '/accounting', tab: 'Actius', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: /^Registre de \d{4} \(CSV\)$/ }).waitFor() } },
+  { name: 'assets-exports', role: 'admin', path: '/accounting/expenses', tab: 'Actius', open: 'summary:Exporta', act: async (page) => { await page.getByRole('link', { name: /^Registre de \d{4} \(CSV\)$/ }).waitFor() } },
   { name: 'asset-new-preview', role: 'admin', path: '/accounting/assets/new', act: async (page) => {
     await page.getByRole('textbox', { name: 'Nom' }).fill('Impressora a11y')
     await page.getByRole('combobox', { name: 'Categoria' }).selectOption({ label: 'Equips informàtics' })
@@ -437,12 +438,12 @@ const VIEWS: View[] = [
     await dialog.getByRole('button', { name: 'Afegeix un actiu' }).click()
     await dialog.getByRole('group', { name: 'Actiu 2', exact: true }).waitFor()
   } },
-  { name: 'accounting-asset-config-forms', role: 'admin', path: '/accounting', tab: 'Configuració', act: async (page) => {
+  { name: 'accounting-asset-config-forms', role: 'admin', path: '/accounting/settings', act: async (page) => {
     await page.getByRole('button', { name: 'Afegeix una categoria d\'actiu', exact: true }).click()
     await page.getByRole('heading', { name: 'Nova categoria d\'actiu' }).waitFor()
     await page.getByRole('heading', { name: 'Amortització', exact: true }).waitFor()
   } },
-  { name: 'expenses-by-category-assets', role: 'admin', path: '/accounting', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => {
+  { name: 'expenses-by-category-assets', role: 'admin', path: '/accounting/expenses', tab: 'Despeses', open: 'summary:Per categoria', act: async (page) => {
     await page.getByText('Inversions', { exact: true }).waitFor()
     // The category table stays with the note about what became assets (code judge round 2).
     await page.getByRole('region', { name: 'Per categoria', exact: true }).getByRole('table').waitFor()

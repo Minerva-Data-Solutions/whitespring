@@ -39,7 +39,7 @@ async function save(body: Record<string, unknown>) {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <PageHeader :title="t('accounting.assets.new')" :back="{ to: '/accounting?tab=assets', label: t('accounting.assets.backList') }" />
+    <PageHeader :title="t('accounting.assets.new')" :back="{ to: '/accounting/expenses?tab=assets', label: t('accounting.assets.backList') }" />
     <AssetForm :asset="null" :saving="saving" :save-error="saveError" :on-save="save" @dirty="dirty = $event" />
   </div>
 </template>
