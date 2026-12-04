@@ -238,7 +238,7 @@ describe('recurring expenses and the closed period', () => {
     expect(renew).toMatchObject({ resourceId: r.id, actorId: null, changes: { issueDate: '2030-01-31', nextOn: '2030-02-28', expenseId: null, skipped: 'period_closed' } })
     const told = await failedNotices()
     expect(told.map(x => x.userId).sort()).toEqual([w.admin.userId, w.accountant.userId].sort())
-    for (const x of told) expect(x).toMatchObject({ title: 'Advocada Puig', resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring' })
+    for (const x of told) expect(x).toMatchObject({ title: 'Advocada Puig', resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting/expenses?tab=recurring' })
     await runOn('2030-02-03')
     expect(await failedNotices()).toHaveLength(2)
   })

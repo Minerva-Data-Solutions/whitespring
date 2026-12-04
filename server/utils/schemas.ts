@@ -7,6 +7,10 @@ export const instant = z.iso.datetime({ offset: true }).transform(s => new Date(
 export const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
 /** An amount above 0 (accounting-assets: a cost, a threshold). */
 export const positiveMoney = money.refine(v => /[1-9]/.test(v), { message: 'more than 0' })
+/** An amount with sign (accounting-treasury: an opening balance, an adjustment). */
+export const signedMoney = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/)
+/** How an export answers: a CSV file (default) or JSON (`format=json`; MCP and assistant tools always ask for it). */
+export const exportFormat = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
 /** A civil month, YYYY-MM. */
 export const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 export const minutes = z.number().int().min(0).max(10_000_000)

@@ -239,7 +239,7 @@ async function titleOf(db: DbOrTx, r: Pick<Row, 'supplierId' | 'description' | '
 /** Tell the accounting people that the renewal of `nextOn` was not made, once per renewal. */
 async function notifyFailed(db: DbOrTx, r: Row, nextOn: string) {
   await notifyAccounting(db, [{
-    kind: 'expense_recurring_failed', title: await titleOf(db, r), resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring',
+    kind: 'expense_recurring_failed', title: await titleOf(db, r), resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting/expenses?tab=recurring',
     dedupeKey: `expense-recurring-failed:${r.id}:${nextOn}`,
   }])
 }
@@ -341,7 +341,7 @@ export async function runRecurringExpenses(now = new Date()) {
     )).orderBy(asc(recurringExpenses.nextOn), asc(recurringExpenses.id))
   const notices = await notifyAccounting(db, soon.map((r): AccountingNotice => ({
     kind: 'expense_recurring_due', title: r.supplier ?? r.description ?? r.category, resourceType: 'recurring_expense', resourceId: r.id,
-    path: '/accounting?tab=recurring', dedupeKey: `expense-recurring-due:${r.id}:${r.nextOn}`,
+    path: '/accounting/expenses?tab=recurring', dedupeKey: `expense-recurring-due:${r.id}:${r.nextOn}`,
   })))
   return { created, notices }
 }

@@ -125,7 +125,7 @@ describe('the scheduler (behaviour 8)', () => {
     expect(await runOn('2030-01-29')).toEqual({ created: 0, notices: 0 })
     const rows = await noticesOf('expense_recurring_due')
     expect(rows.map(x => x.userId).sort()).toEqual([w.admin.userId, w.accountant.userId].sort())
-    for (const x of rows) expect(x).toMatchObject({ title: 'Cloud Inc', resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting?tab=recurring' })
+    for (const x of rows) expect(x).toMatchObject({ title: 'Cloud Inc', resourceType: 'recurring_expense', resourceId: r.id, path: '/accounting/expenses?tab=recurring' })
     for (const kind of ['expense_recurring_due', 'expense_to_confirm'] as const) {
       expect(TEAM_NOTIFICATION_KINDS).toContain(kind)
       expect(PUSH_DEFAULT_KINDS).toContain(kind)

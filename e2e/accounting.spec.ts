@@ -41,7 +41,7 @@ async function trapped(page: Page, dialog: Locator) {
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 
 test('keyboard only: an invoice from draft to issued, paid in part, «Rectifica» cancelled', async ({ page }) => {
-  await page.goto('/accounting')
+  await page.goto('/accounting/sales?tab=invoices')
   await page.waitForLoadState('networkidle')
   await hydrated(page)
   await expect(page.getByRole('tab', { name: 'Factures' })).toHaveAttribute('aria-selected', 'true')
@@ -794,4 +794,32 @@ test('keyboard only: a slow plan save — «Cancel·la» and «Treu el pla» wai
   await page.keyboard.type(' bis')
   await expect(plan.locator('#plan-state')).toHaveText('Canvis pendents')
   await expect(plan.getByRole('textbox', { name: 'Fita 1' })).toHaveValue('Arrencada bis')
+})
+
+// accounting-treasury OR-1: Comptabilitat is a menu group of four entries, each a page; the old `/accounting?tab=…`
+// links (bookmarks, notifications already sent) land on the page that has that tab, with the client filter.
+test('Comptabilitat is a menu group of four, and the old ?tab= links land on the page that has the tab', async ({ page }) => {
+  const ready = async () => { await page.waitForLoadState('networkidle'); await hydrated(page) }
+  await page.goto(`/accounting?tab=quotes&clientId=${state.accountingClientId}`)
+  await ready()
+  await expect(page).toHaveURL(/\/accounting\/sales$/) // applied, then out of the address
+  await expect(page.getByRole('tab', { name: 'Pressupostos', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('button', { name: /^Filtres/ })).toContainText('1 actiu')
+
+  if ((page.viewportSize()?.width ?? 1280) < 1024) await page.getByRole('button', { name: /^Més/ }).click()
+  const group = page.getByRole('navigation', { name: 'Menú' }).getByRole('group', { name: 'Comptabilitat' })
+  await expect(group.getByRole('link')).toHaveText(['Inici', 'Vendes', 'Despeses', 'Configuració'])
+  await expect(group.getByRole('link', { name: 'Vendes' })).toHaveAttribute('aria-current', 'page')
+  await expect(group.getByRole('link', { name: 'Inici' })).not.toHaveAttribute('aria-current', 'page')
+
+  for (const [tab, path, name] of [['recurring', '/accounting/expenses', 'Recurrents'], ['assets', '/accounting/expenses', 'Actius'], ['catalog', '/accounting/sales', 'Catàleg']] as const) {
+    await page.goto(`/accounting?tab=${tab}`)
+    await ready()
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true')
+  }
+  await page.goto('/accounting?tab=config')
+  await ready()
+  await expect(page).toHaveURL(/\/accounting\/settings$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Configuració' })).toBeVisible()
 })

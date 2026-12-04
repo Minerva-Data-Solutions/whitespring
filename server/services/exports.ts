@@ -9,14 +9,19 @@ type Cell = string | number | boolean | Date | null | undefined
 function cell(v: Cell) {
   if (v == null) return ''
   let s = v instanceof Date ? v.toISOString() : String(v)
-  // Neutralise spreadsheet formulas (CSV injection).
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  // Neutralise spreadsheet formulas (CSV injection). A plain negative number (a credit note's amount) is no formula and
+  // stays a number.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 export function toCsv(header: string[], rows: Cell[][]) {
   return `\uFEFF${[header, ...rows].map(r => r.map(c => cell(c)).join(',')).join('\r\n')}\r\n`
 }
+
+/** CSV of `rows` by a column map: `[header, key]` pairs, in column order. */
+export const csvOf = <K extends string>(columns: readonly (readonly [string, K])[], rows: Record<K, Cell>[]) =>
+  toCsv(columns.map(([h]) => h), rows.map(r => columns.map(([, k]) => r[k])))
 
 export async function projectsCsv(actor: Actor) {
   const rows = await listProjects(actor)

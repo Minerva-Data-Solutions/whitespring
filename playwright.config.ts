@@ -104,6 +104,11 @@ export default defineConfig({
     // «Exporta», and «Nou actiu» from the command palette, keyboard only.
     { name: 'accounting-assets', testMatch: /accounting-assets\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.44' } } },
     { name: 'accounting-assets-mobile', testMatch: /accounting-assets\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.45' } } },
+    // Accounting home and treasury (accounting-treasury OR-8): the menu group, the home's controls and figures against the
+    // API, a chart's table, the filtered lists, an account's transfer, adjustment and export, the accounts form and the
+    // sales registers, keyboard only.
+    { name: 'accounting-treasury', testMatch: /accounting-treasury\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.46' } } },
+    { name: 'accounting-treasury-mobile', testMatch: /accounting-treasury\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.47' } } },
     // Project drafts (ui-review projectes ronda 4): cancelling «discard changes» keeps the work; failures keep a retry.
     { name: 'project-drafts', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.40' } } },
     { name: 'project-drafts-mobile', testMatch: /project-drafts\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.41' } } },

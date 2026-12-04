@@ -55,7 +55,7 @@ const entityId = computed(() => props.doc.legalEntity.id)
 const [ratesReq, exemptionsReq, banksReq, catalogReq] = await Promise.all([
   useFetch<{ id: string, name: string, percent: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-rates`, { default: () => [] }),
   useFetch<{ id: string, label: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/tax-exemptions`, { default: () => [] }),
-  useFetch<{ id: string, name: string, iban: string, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/bank-accounts`, { default: () => [] }),
+  useFetch<{ id: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, active: boolean }[]>(() => `/api/v1/legal-entities/${entityId.value}/bank-accounts`, { default: () => [] }),
   useFetch<{ id: string, name: string, description: string | null, unit: EditLine['unit'], unitPrice: string | null, currency: string }[]>('/api/v1/catalog-items', { query: { active: 'true' }, default: () => [] }),
 ])
 const { data: rates } = ratesReq
@@ -350,7 +350,8 @@ function reveal(e: Event) {
 }
 
 // ---- «Altres dades»: what is filled in shows on the closed summary
-const bankOptions = computed(() => banks.value.filter(b => b.active || b.id === form.bankAccountId))
+// Only banks go on a document (accounting-treasury): cash and cards are never offered; the saved one stays visible.
+const bankOptions = computed(() => banks.value.filter(b => (b.active && b.kind === 'bank') || b.id === form.bankAccountId))
 const bank = computed(() => banks.value.find(b => b.id === form.bankAccountId) ?? null)
 const otherSummary = computed(() => {
   const parts = [
@@ -469,12 +470,12 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
           </label>
           <div class="form-control min-w-0">
             <label for="doc-bank" class="label">{{ t('accounting.document.bankAccount') }}</label>
-            <select id="doc-bank" v-model="form.bankAccountId" class="select select-sm w-full" :aria-invalid="errorField === 'bank' || undefined" :aria-describedby="[bank ? 'doc-bank-iban' : '', errorField === 'bank' ? 'doc-bank-error' : ''].filter(Boolean).join(' ') || undefined">
+            <select id="doc-bank" v-model="form.bankAccountId" class="select select-sm w-full" :aria-invalid="errorField === 'bank' || undefined" :aria-describedby="[bank?.iban ? 'doc-bank-iban' : '', errorField === 'bank' ? 'doc-bank-error' : ''].filter(Boolean).join(' ') || undefined">
               <option value="">{{ t('accounting.document.noBank') }}</option>
               <option v-if="form.bankAccountId && !bank" :value="form.bankAccountId">{{ t('accounting.document.bankSaved') }}</option>
               <option v-for="b in bankOptions" :key="b.id" :value="b.id">{{ bankOption(b) }}</option>
             </select>
-            <span v-if="bank" id="doc-bank-iban" class="text-meta muted num break-all">{{ t('accounting.document.iban', { iban: groupedIban(bank.iban) }) }}</span>
+            <span v-if="bank?.iban" id="doc-bank-iban" class="text-meta muted num break-all">{{ t('accounting.document.iban', { iban: groupedIban(bank.iban) }) }}</span>
             <span v-if="errorField === 'bank'" id="doc-bank-error" role="alert" class="text-meta text-error font-semibold">{{ saveError!.message }}</span>
             <LoadError v-if="banksFailed" compact :text="t('accounting.document.banksFailed')" @retry="retryOptions" />
           </div>

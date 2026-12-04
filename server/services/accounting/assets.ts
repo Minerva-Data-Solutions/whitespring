@@ -604,17 +604,14 @@ export async function listAssets(actor: Actor, f: Partial<z.output<typeof AssetL
  */
 export async function depreciationOf(db: DbOrTx, legalEntityId: string, fromMonth: string | null, toMonth: string) {
   const from = fromMonth ?? '0001-01'
-  const rows = await db.select({ asset: assets, proration: legalEntities.assetProration, categoryName: assetCategories.name, categoryKind: assetCategories.kind, position: assetCategories.position })
-    .from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).innerJoin(assetCategories, eq(assetCategories.id, assets.categoryId))
-    .where(and(eq(assets.legalEntityId, legalEntityId), isNull(assets.archivedAt)))
-  const revisions = await revisionsOf(db, rows.map(r => r.asset.id))
+  const scheduled = await scheduledAssets(db, legalEntityId)
   const byCategory = new Map<string, { category: { id: string, name: string, kind: 'tangible' | 'intangible' }, position: number, count: number, amount: bigint }>()
   let total = 0n
   let unknownCount = 0
-  for (const r of rows) {
+  for (const r of scheduled) {
     const a = r.asset
-    if (a.openingAsOf && monthOf(a.inServiceOn) <= toMonth && monthOf(a.openingAsOf) >= from) unknownCount++
-    const amount = assetScheduleOf(a, revisions.get(a.id) ?? [], r.proration).depreciationBetween(from, toMonth)
+    if (unknownIn(a, from, toMonth)) unknownCount++
+    const amount = r.schedule.depreciationBetween(from, toMonth)
     if (amount === 0n) continue
     const c = byCategory.get(a.categoryId) ?? { category: { id: a.categoryId, name: r.categoryName, kind: r.categoryKind }, position: r.position, count: 0, amount: 0n }
     c.count++
@@ -627,4 +624,33 @@ export async function depreciationOf(db: DbOrTx, legalEntityId: string, fromMont
     byCategory: [...byCategory.values()].sort((x, y) => x.position - y.position || x.category.name.localeCompare(y.category.name))
       .map(c => ({ category: c.category, count: c.count, amount: fromCents(c.amount) })),
   }
+}
+
+/** The assets of a company that are not archived, each with its schedule (one read of the assets and their revisions). */
+async function scheduledAssets(db: DbOrTx, legalEntityId: string) {
+  const rows = await db.select({ asset: assets, proration: legalEntities.assetProration, categoryName: assetCategories.name, categoryKind: assetCategories.kind, position: assetCategories.position })
+    .from(assets).innerJoin(legalEntities, eq(legalEntities.id, assets.legalEntityId)).innerJoin(assetCategories, eq(assetCategories.id, assets.categoryId))
+    .where(and(eq(assets.legalEntityId, legalEntityId), isNull(assets.archivedAt)))
+  const revisions = await revisionsOf(db, rows.map(r => r.asset.id))
+  return rows.map(r => ({ ...r, schedule: assetScheduleOf(r.asset, revisions.get(r.asset.id) ?? [], r.proration) }))
+}
+
+/** Whether an asset already in use has history before Whitespring (unknown depreciation) inside `from`–`to`. */
+const unknownIn = (a: typeof assets.$inferSelect, from: string, to: string) => !!a.openingAsOf && monthOf(a.inServiceOn) <= to && monthOf(a.openingAsOf) >= from
+
+/**
+ * The same depreciation as `depreciationOf`, month by month (accounting-treasury OR-4, the dashboard): the cents of each
+ * month from `fromMonth` to `toMonth` that has any (the quotas of the schedules, so the months add up to
+ * `depreciationOf`'s total to the cent) and how many assets have an unknown share in the range.
+ */
+export async function depreciationByMonth(db: DbOrTx, legalEntityId: string, fromMonth: string, toMonth: string) {
+  const months = new Map<string, bigint>()
+  let unknownCount = 0
+  for (const r of await scheduledAssets(db, legalEntityId)) {
+    if (unknownIn(r.asset, fromMonth, toMonth)) unknownCount++
+    for (const row of r.schedule.rows) {
+      if (row.month >= fromMonth && row.month <= toMonth && row.quota !== 0n) months.set(row.month, (months.get(row.month) ?? 0n) + row.quota)
+    }
+  }
+  return { months, unknownCount }
 }

@@ -256,6 +256,55 @@ llegir. Spec: [accounting-assets](../product/specs/accounting-assets.md).
     `period_closed`, `invalid_category`, `invalid_user`, `invalid_legal_entity`, `not_archived`, `expense_archived`,
     `stale`, `series_missing`. Avís (`warnings`): `life_out_of_range`.
 
+## Tresoreria i inici (v0.29.0)
+
+Cap connexió amb el banc (ni extractes, ni conciliació, ni agregadors) i cap tipus de canvi: els saldos surten dels
+cobraments, de les despeses pagades i dels moviments que s'hi anoten a mà. Els gràfics de l'Inici fan servir Unovis
+1.8.1 (`@unovis/ts`, `@unovis/vue`, Apache-2.0), només al navegador; cap servei extern. Spec:
+[accounting-treasury](../product/specs/accounting-treasury.md).
+
+- **Per MCP** (grup `Accounting`, amb la marca; les instruccions del servidor MCP hi tenen una frase sobre l'inici, els
+  comptes i els registres): nou eines, totes de lectura menys dues, cap proposta.
+  1. L'inici: `accountingDashboard` (`GET /accounting/dashboard?legalEntityId&from&to&basis&currency`; mesos `YYYY-MM`,
+     per defecte de gener al mes actual, com a molt 36, `400 invalid_month_range`; `basis` `accrual` \| `cash`; moneda
+     per defecte la de la societat). Torna `figures` (ingressos, despeses i resultat, i a meritació amortització i
+     inversions, a caixa ajustos d'entrada i de sortida), `months` (del criteri i sempre de caixa), `receivables` i
+     `payables` d'avui amb `aging`, `expensesByCategory`, `incomeByClient`, `accounts` amb el saldo, `unassigned`,
+     `latest` i `currencies`; `expensesApply: false` i `incompleteExpenses` diuen el que no suma, mai 0.
+     `hasActivity` diu si el període té cap registre a la moneda (pels recomptes, encara que els imports sumin 0; cada
+     mes porta `accrualCount` i `cashCount`), `firstSteps` si la societat no ha registrat mai res (cap factura,
+     despesa, cobrament ni moviment, cap compte amb saldo inicial), i `figures.recordedExpenses` és el total de
+     `expensesByCategory` (`null` si les despeses no s'apliquen). Els `accounts` venen amb el compte per defecte primer,
+     després els negatius i els de saldo més gran. `unassigned` porta els recomptes i `currencies`, les monedes
+     d'aquests cobraments i despeses pagades sense compte.
+  2. Comptes i saldos: `listBankAccounts` (ara amb `kind`, `openingBalance`, `openingDate` i `balance` d'avui; el filtre
+     `active` és l'string `"true"`/`"false"`) i `getBankAccount` (amb `beforeOpening` i `currencyMismatch`). Crear i
+     editar comptes (`createBankAccount`, `updateBankAccount`) no són eines (`personOnly`).
+  3. Moviments: `listAccountMovements` (`GET /bank-accounts/{id}/movements?from&to`, per defecte els últims 90 dies, com
+     a molt 366) i `exportAccountMovements` (com a eina, sempre JSON): `balanceBefore`, `balanceAfter` i cada moviment
+     (`payment` \| `expense` \| `transfer_out` \| `transfer_in` \| `adjustment`) amb import amb signe, saldo després,
+     document i compte de l'altre costat. `createTreasuryMovement` (`POST /legal-entities/{id}/treasury-movements`, cos
+     pla: `kind`, `accountId`, `toAccountId` només a la transferència, `movedOn`, `amount` amb signe a l'ajust,
+     `concept` obligatori a l'ajust) és **directa** i accepta `Idempotency-Key`: un reintent n'anota un. Els cobraments
+     i les despeses pagades ja compten al seu compte: no s'hi tornen a anotar. `deleteTreasuryMovement` esborra un
+     moviment manual (l'`id` surt de la llista de moviments).
+  4. Per al gestor: `exportInvoiceRegister` (`GET /invoices/register?legalEntityId&from&to`) i `exportPaymentRegister`
+     (`GET /invoice-payments/register?legalEntityId&from&to`), dates civils, com a molt 366 dies
+     (`400 invalid_date_range`); com a eines, el JSON sencer amb `rows` i `totals` per moneda. Per HTTP, CSV per defecte
+     (`invoice-register-<de>-<a>.csv`, `payment-register-<de>-<a>.csv`, `account-movements-<de>-<a>.csv`, capçaleres
+     `snake_case`, fórmules neutralitzades; un número negatiu es queda número) i JSON amb `format=json`.
+- **Assistent intern:** el nucli no canvia (38 eines amb la marca); `searchTools` troba primer l'inici amb «com anem
+  aquest trimestre», «resum de comptabilitat», «quant tinc pendent de cobrar» o «saldo dels comptes»;
+  `createTreasuryMovement` amb «transferència», «traspàs», «passa 500 € del banc a la targeta», «comissió del banc» o
+  «ajust»; `listAccountMovements` amb «moviments»; i els registres amb «registre de factures» i «cobraments del
+  trimestre». La cerca ignora paraules buides («del», «les», «com», «aquest»…) i «banc» ja és un compte bancari (el banc
+  d'hores es troba amb «banc d'hores» o «bossa d'hores»). Esborrar un moviment queda pendent fins que la persona el
+  confirma.
+- Errors nous: `invalid_account`, `moved_on_future`, `invalid_date_range`. Reutilitzats: `invalid_month_range`,
+  `not_found`, `validation_error` (IBAN d'un banc, compte per defecte que no és banc), `invalid_bank_account` (una
+  factura o un pressupost amb un compte que no és banc), `currency_in_use` (canviar la moneda d'un compte amb
+  moviments), `agent_not_allowed`, `accounting_forbidden`.
+
 ## Agents i assistents (v0.7.0)
 
 Els models externs es connecten per MCP o per l'API i actuen amb uns permisos concrets (fins a la v0.20.0 era l'única

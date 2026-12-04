@@ -19,7 +19,7 @@ const { t, locale } = useI18n()
 const { money, day } = useFormat()
 
 // The account printed on the document (by id: its name and IBAN come from the company's accounts).
-const { data: banks, error: banksError, refresh: refreshBanks } = await useFetch<{ id: string, name: string, iban: string }[]>(
+const { data: banks, error: banksError, refresh: refreshBanks } = await useFetch<{ id: string, name: string, iban: string | null }[]>(
   () => `/api/v1/legal-entities/${props.doc.legalEntity.id}/bank-accounts`, { default: () => [], immediate: !!props.doc.bankAccountId },
 )
 const bank = computed(() => banks.value.find(b => b.id === props.doc.bankAccountId) ?? null)
@@ -119,7 +119,7 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
           <template v-if="doc.bankAccountId">
             <dt class="muted">{{ t('accounting.document.bankAccount') }}</dt>
             <dd>
-              <template v-if="bank">{{ bankOption(bank) }}<span class="block text-meta muted num break-words">{{ groupedIban(bank.iban) }}</span></template>
+              <template v-if="bank">{{ bankOption(bank) }}<span v-if="bank.iban" class="block text-meta muted num break-words">{{ groupedIban(bank.iban) }}</span></template>
               <LoadError v-else-if="banksError" compact :text="t('accounting.document.banksFailed')" @retry="refreshBanks()" />
               <template v-else>—</template>
             </dd>

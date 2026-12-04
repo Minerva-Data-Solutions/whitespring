@@ -276,7 +276,7 @@ test('keyboard only: review an expense an agent registered — the focus lands o
 })
 
 test('keyboard only: «Exporta» opens, Esc closes it and the focus goes back to it', async ({ page }) => {
-  await open(page, '/accounting?tab=expenses')
+  await open(page, '/accounting/expenses?tab=expenses')
   await expect(page.getByRole('tab', { name: 'Despeses' })).toHaveAttribute('aria-selected', 'true')
   await tabTo(page, async () => (await focusText(page)) === 'Exporta')
   await focusShown(page)

@@ -79,18 +79,40 @@ const SYNONYMS: Record<string, string[]> = {
   baixa: ['dispose', 'disposal'], venut: ['dispose', 'sale'], venuda: ['dispose', 'sale'], amortitzacio: ['depreciation', 'schedule'],
   amortitzacions: ['depreciation', 'schedule'], amortitza: ['depreciation'], quadre: ['schedule'], registre: ['register'],
   revisa: ['revise'], vida: ['life'], util: ['useful', 'life'], residual: ['residual'],
+  // Sales registers (v0.29.0 OR-6): what the adviser asks for each quarter.
+  trimestre: ['quarter'], emeses: ['issued', 'invoice'], emesa: ['issued', 'invoice'],
+  // The accounting dashboard (v0.29.0 OR-4): «com anem», «resum de comptabilitat», «pendent de cobrar», «saldo».
+  comptabilitat: ['accounting', 'dashboard'], anem: ['dashboard'], saldo: ['balance', 'dashboard'], saldos: ['balance', 'dashboard'],
+  pendent: ['pending', 'dashboard'], cobrar: ['collect', 'receivable'], compte: ['account'], comptes: ['account'],
+  // Treasury (v0.29.0 OR-7): a bank, cash or card account; «transferència»/«traspàs» between two of them and an «ajust»
+  // (a bank fee) are manual movements; «passa 500 € del banc a la targeta» is a transfer. «banc» is a bank account here
+  // (the hour bank is «banc d'hores» or «bossa d'hores»: «hores» → hour).
+  passa: ['transfer'], transferencia: ['transfer', 'treasury', 'movement'], transferencies: ['transfer', 'treasury', 'movement'], transfereix: ['transfer', 'treasury', 'movement'],
+  traspas: ['transfer', 'treasury', 'movement'], traspassos: ['transfer', 'treasury', 'movement'], traspassa: ['transfer', 'treasury', 'movement'],
+  comissio: ['fee', 'adjustment', 'treasury', 'movement'], comissions: ['fee', 'adjustment', 'treasury', 'movement'], ajust: ['adjustment', 'treasury', 'movement'],
+  ajustos: ['adjustment', 'treasury', 'movement'], ajusta: ['adjustment', 'treasury', 'movement'], moviment: ['movement'], moviments: ['movement', 'list'],
+  tresoreria: ['treasury', 'account'], caixa: ['cash', 'account'], targeta: ['card', 'account'], targetes: ['card', 'account'],
   desfes: ['undo'], desfer: ['undo'], fitxer: ['file'], fitxers: ['file'], garantia: ['file', 'asset'], nou: ['create'], nova: ['create'],
   arxiva: ['archive'], esborra: ['delete'], elimina: ['delete', 'remove'], crea: ['create'], afegeix: ['add', 'create'],
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
-  economia: ['finance'], marge: ['finance'], banc: ['hour', 'bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+  economia: ['finance'], marge: ['finance'], banc: ['bank'], bancs: ['bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
   notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
+/**
+ * Words that say nothing about the operation (Catalan articles, prepositions and pronouns of 3+ letters, and a few
+ * English ones): without this, «del» scored as «delete» (v0.29.0 OR-4).
+ */
+const STOPWORDS = new Set([
+  'del', 'dels', 'les', 'els', 'per', 'amb', 'com', 'que', 'quin', 'quina', 'quins', 'quines', 'una', 'uns', 'unes', 'aquest', 'aquesta',
+  'aquests', 'aquestes', 'tinc', 'tenim', 'hem', 'han', 'fins', 'des', 'meu', 'meva', 'meus', 'meves', 'nostre', 'nostra', 'nostres', 'molt',
+  'the', 'and', 'for', 'our', 'how',
+])
 /** camelCase name → words: createClientActivity → create client activity. */
 const words = (name: string) => fold(name.replace(/([a-z])([A-Z])/g, '$1 $2'))
 
 export function searchTools(actor: Actor, query: string, exclude: Set<string> = new Set(), limit = SEARCH_LIMIT) {
-  const terms = [...new Set(fold(query).split(/[^a-z0-9]+/).filter(w => w.length > 2).flatMap(w => [w, ...(SYNONYMS[w] ?? [])]))]
+  const terms = [...new Set(fold(query).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOPWORDS.has(w)).flatMap(w => [w, ...(SYNONYMS[w] ?? [])]))]
   if (!terms.length) return []
   const stem = (w: string) => w.replace(/(ies|es|s)$/, '')
   const scored = eligible(actor).filter(t => !exclude.has(t.name)).map((t) => {
