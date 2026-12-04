@@ -155,11 +155,14 @@ export async function moveRemaining(actor: Actor, id: string, input: { version: 
   return { cut: await view(db, actor, ids.cut), moved: ids.moved ? await view(db, actor, ids.moved) : null }
 }
 
-export async function deleteBlock(actor: Actor, id: string) {
-  const db = getDb()
-  await requireBlock(actor, id, db)
-  await queueUnpublish(db, id)
-  await db.delete(plannedBlocks).where(eq(plannedBlocks.id, id))
+/** Delete a block; with `version`, only that version (409 `stale` and nothing changes if someone edited it since). */
+export async function deleteBlock(actor: Actor, id: string, version?: number) {
+  await requireBlock(actor, id, getDb())
+  await getDb().transaction(async (tx) => {
+    await queueUnpublish(tx, id)
+    const gone = await tx.delete(plannedBlocks).where(and(eq(plannedBlocks.id, id), version == null ? undefined : eq(plannedBlocks.version, version))).returning({ id: plannedBlocks.id })
+    if (!gone.length) fail(409, 'stale')
+  })
 }
 
 /**

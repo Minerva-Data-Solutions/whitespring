@@ -21,7 +21,11 @@ watch(() => data.value?.serverNow, (s) => { if (s) skew.value = Date.now() - ms(
 const nowMs = ref(Date.now() - skew.value)
 let tick: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  tick = setInterval(() => { nowMs.value = Date.now() - skew.value; timer.tick() }, 1000)
+  tick = setInterval(() => {
+    nowMs.value = Date.now() - skew.value
+    timer.tick()
+    if (boundary.value != null && nowMs.value >= boundary.value && boundary.value !== triedAt && !busyUi()) { triedAt = boundary.value; reload() }
+  }, 1000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('keydown', onKey)
 })
@@ -31,6 +35,17 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 const clock = computed(() => hhmm(toZoned(new Date(nowMs.value), tz.value).minutes))
+// The next moment «Ara», «Després» and what can move change: a block or busy time starting or ending, or midnight.
+// Crossing it reads Today again (not under an open dialog or popover: the next tick tries again).
+let triedAt: number | null = null // one read per moment, even if it fails
+const boundary = computed(() => {
+  const d = data.value
+  if (!d) return null
+  const at = ms(d.serverNow)
+  const marks = [...d.timeline.blocks, ...d.timeline.busy].flatMap(x => [ms(x.startsAt), ms(x.endsAt)])
+  marks.push(fromZoned(addDays(d.today, 1), 0, tz.value).getTime())
+  return Math.min(...marks.filter(m => m > at))
+})
 const title = computed(() => (data.value?.today ? formatLongDay(data.value.today, locale.value) : t('today.title')))
 
 // ---- reading again: never under an open dialog, menu or popover (it would move what the person is looking at)

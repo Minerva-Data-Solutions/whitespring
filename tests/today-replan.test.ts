@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
 import { calendarBusy, calendarConnections, plannedBlocks, timeEntries } from '../server/database/schema'
 import { createArea, setAreaMember } from '../server/services/areas'
-import { createBlock, listBlocks, moveRemaining, previewBlock } from '../server/services/planning'
+import { createBlock, deleteBlock, listBlocks, moveRemaining, previewBlock, updateBlock } from '../server/services/planning'
 import { createProject } from '../server/services/projects'
 import { createTask, updateTask } from '../server/services/tasks'
 import { createEntry } from '../server/services/time'
@@ -87,5 +87,17 @@ describe('the rest of a started block (today-cockpit OR-2)', () => {
     expect(task.status).toBe('done')
     await expectFail(moveRemaining(ana, d.id, { version: d.version, drop: true }, undefined, at('2026-11-02T10:00:00Z')), 409, 'task_done')
     await expectFail(moveRemaining(ana, d.id, { version: d.version }, undefined, at('2026-11-02T10:00:00Z')), 400, 'invalid_interval')
+  })
+})
+
+describe('delete a block only at a version (today-cockpit undo)', () => {
+  it('someone else\'s edit since is never lost: 409 stale and the block stays; the right version deletes it', async () => {
+    const { ana, admin, t } = await setup()
+    const b = await createBlock(ana, { taskId: t.id, startsAt: at('2026-11-02T14:00:00Z'), endsAt: at('2026-11-02T15:00:00Z') })
+    await updateBlock(admin, b.id, b.version, { endsAt: at('2026-11-02T15:30:00Z') })
+    await expectFail(deleteBlock(ana, b.id, b.version), 409, 'stale')
+    expect((await getDb().select().from(plannedBlocks)).map(x => x.id)).toEqual([b.id])
+    await deleteBlock(ana, b.id, b.version + 1)
+    expect(await getDb().select().from(plannedBlocks)).toEqual([])
   })
 })

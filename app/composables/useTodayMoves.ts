@@ -25,8 +25,12 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
   const known = new Map<string, number>()
   const seen = <T extends Saved | null>(b: T) => { if (b) known.set(b.id, b.version); return b }
   const latest = (id: string, fallback: number) => known.get(id) ?? fallback
+  // A block taken off and put back by undo comes back with a new id: older undos follow it there.
+  const alias = new Map<string, string>()
+  const cur = (id: string) => { let x = id; for (let i = 0; alias.has(x) && i < 50; i++) x = alias.get(x)!; return x }
   const patch = (id: string, body: Record<string, unknown>) => api<Saved>(`/api/v1/planned-blocks/${id}`, { method: 'PATCH', body }).then(seen)
-  const remove = (id: string) => api(`/api/v1/planned-blocks/${id}`, { method: 'DELETE' })
+  // Undo deletes only the version it created: someone else's later edit is never lost (409 stale instead).
+  const remove = (id: string, version?: number) => api(`/api/v1/planned-blocks/${id}`, { method: 'DELETE', query: version ? { version } : undefined })
   const create = (body: Record<string, unknown>) => api<Saved>('/api/v1/planned-blocks', { method: 'POST', body }).then(seen)
   const remaining = (id: string, body: Record<string, unknown>) => api<{ cut: Saved, moved: Saved | null }>(`/api/v1/planned-blocks/${id}/remaining`, { method: 'POST', body, headers: { 'Idempotency-Key': newKey() } })
     .then((r) => { seen(r.cut); seen(r.moved); return r })
@@ -56,7 +60,7 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
       : ms(endsAt) - ms(startsAt) !== ms(b.endsAt) - ms(b.startsAt) && startsAt === b.startsAt
         ? t('today.move.resized', { title: titleOf(b), range: range(startsAt, endsAt) })
         : t('today.move.moved', { title: titleOf(b), range: range(startsAt, endsAt) })
-    return { message, focus: other ? null : b.id, inverse: () => patch(b.id, { version: latest(b.id, saved.version), startsAt: b.startsAt, endsAt: b.endsAt }) }
+    return { message, focus: other ? null : b.id, inverse: () => patch(cur(b.id), { version: latest(cur(b.id), saved.version), startsAt: b.startsAt, endsAt: b.endsAt }) }
   })
 
   /** A block that has started: what passed stays and the rest moves (or goes with `drop`). */
@@ -72,9 +76,17 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
       focus: res.moved && !when(res.moved.startsAt) ? res.moved.id : null,
       // The original comes back first, with its version: if someone changed it, nothing is removed. Only then the moved
       // rest goes (if that fails, both stay: a duplicate to tidy, never a lost plan).
+      // If the moved rest was changed since, the original is put back as it was cut (nothing lost, said as stale).
       inverse: async () => {
-        await patch(b.id, { version: latest(b.id, res.cut.version), endsAt: b.endsAt })
-        if (res.moved) await remove(res.moved.id)
+        const id = cur(b.id)
+        const back = await patch(id, { version: latest(id, res.cut.version), endsAt: b.endsAt })
+        if (!res.moved) return
+        const mid = cur(res.moved.id)
+        try { await remove(mid, latest(mid, res.moved.version)) }
+        catch (e) {
+          await patch(id, { version: back.version, endsAt: res.cut.endsAt }).catch(() => {})
+          throw e
+        }
       },
     }
   })
@@ -85,7 +97,7 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
     return {
       message: t('today.move.unplanned', { title: titleOf(b) }),
       focus: null,
-      inverse: () => create({ taskId: b.taskId, startsAt: b.startsAt, endsAt: b.endsAt, note: b.note ?? null, userId: b.userId }),
+      inverse: async () => { const n = await create({ taskId: b.taskId, startsAt: b.startsAt, endsAt: b.endsAt, note: b.note ?? null, userId: b.userId }); alias.set(b.id, n.id) },
     }
   })
 
@@ -96,7 +108,7 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
     return {
       message: other ? t('today.move.scheduledDay', { title: task.title, day: other, range: range(startsAt, endsAt) }) : t('today.move.scheduled', { title: task.title, range: range(startsAt, endsAt) }),
       focus: other ? null : saved.id,
-      inverse: () => remove(saved.id),
+      inverse: () => remove(cur(saved.id), latest(cur(saved.id), saved.version)),
     }
   })
 

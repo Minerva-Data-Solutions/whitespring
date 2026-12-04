@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada**
   `tasks`, `toSchedule`, `week`), `GET /today/team` (admin), `GET /planned-blocks/conflicts` (amb què xocaria un bloc,
   sense desar) i `POST /planned-blocks/{id}/remaining` (el restant d'un bloc començat, atòmic i idempotent). Les tres
   noves, també eines MCP i de l'assistent.
+- `DELETE /planned-blocks/{id}?version=N` (additiu): esborra només si el bloc encara és aquesta versió (`409 stale` si
+  algú l'ha canviat). Desfer des d'Avui el fa servir: mai esborra la feina d'una altra persona.
 - **Dependències:** `@unovis/ts` i `@unovis/vue` 1.8.1 (Apache-2.0), només al client i carregades a part (com al PR #6).
 
 ### Changed
