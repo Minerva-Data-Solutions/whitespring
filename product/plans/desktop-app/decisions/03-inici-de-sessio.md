@@ -18,7 +18,7 @@ research
 
 ## Status
 
-open (recerca feta: [asset](../assets/03-inici-de-sessio.md); falta la tria del propietari)
+closed
 
 ## Claimed by
 
@@ -34,3 +34,12 @@ none
 - GitHub: TBD
 
 ## Answer
+
+CONFIRMAT pel propietari (2026-12-04). L'app demana l'adreça de la instal·lació i entra amb l'OAuth que ja existeix
+(PKCE, `ASWebAuthenticationSession`, esquema privat `app.whitespring.desktop:`). Canvis al servidor: (a) cada
+instal·lació serveix el document del client oficial de l'app (`/oauth/clients/mac`) i el resol en memòria, sense cap
+servei extern; (b) `redirectAllowed` accepta un esquema privat només si coincideix exactament amb un de declarat i
+porta un punt; (c) `APP_URL/api/v1` com a segon recurs; (d) proves i docs. L'app es tracta com un assistent (el que
+surt fora va a proposta), cosa que no afecta la v1. Un sol interruptor (`MCP_OAUTH=on`, encès a Minerva). Pla B: token
+personal enganxat, només si una instal·lació té l'OAuth apagat. Tokens al Clauer (data protection, no sincronitzat);
+tancar sessió = `POST /oauth/revoke`; una sola renovació alhora ([recerca](../assets/03-inici-de-sessio.md)).

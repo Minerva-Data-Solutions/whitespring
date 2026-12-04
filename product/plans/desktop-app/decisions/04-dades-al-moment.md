@@ -16,7 +16,7 @@ grilling
 
 ## Status
 
-open
+closed
 
 ## Claimed by
 
@@ -32,3 +32,6 @@ none
 - GitHub: TBD
 
 ## Answer
+
+CONFIRMAT pel propietari (2026-12-04). `GET /timer` cada 30 s mentre l'app corre i en despertar el Mac, i un refresc
+just després de cada acció. Sense canvis al servidor; el comptador només pinta l'instant del servidor.

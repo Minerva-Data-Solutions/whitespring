@@ -15,7 +15,7 @@ grilling
 
 ## Status
 
-open
+closed
 
 ## Claimed by
 
@@ -31,3 +31,8 @@ none
 - GitHub: TBD
 
 ## Answer
+
+CONFIRMAT pel propietari (2026-12-04). Un **repositori públic propi** per a l'app (`whitespring-mac`, Apache-2.0),
+amb les versions publicades a GitHub Releases; whitespring.app i cada instal·lació (Configuració → «App de Mac») hi
+enllacen. Es compila al Mac del propietari amb Xcode (cal instal·lar-lo; Xcode 27 demana macOS 26.6+); la integració
+contínua, més endavant. Interfície en català; codi en anglès.

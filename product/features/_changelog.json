@@ -1,4 +1,11 @@
 {
+  "v0.32.0": {
+    "status": "planned",
+    "theme": "App d'escriptori per al Mac",
+    "features": [
+      "desktop-app"
+    ]
+  },
   "v0.31.0": {
     "status": "planned",
     "date": null,

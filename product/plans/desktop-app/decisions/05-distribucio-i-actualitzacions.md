@@ -17,7 +17,7 @@ research
 
 ## Status
 
-open (recerca feta: [asset](../assets/05-distribucio-i-actualitzacions.md); falta la tria del propietari)
+closed
 
 ## Claimed by
 
@@ -33,3 +33,8 @@ none
 - GitHub: TBD
 
 ## Answer
+
+CONFIRMAT pel propietari (2026-12-04). DMG signat amb Developer ID, runtime endurit, notaritzat amb `notarytool` i
+grapat. Minerva s'inscriu com a organització (D-U-N-S gratuït, fins a una setmana; 99 USD l'any). Actualitzacions amb
+Sparkle 2 (EdDSA, `SURequireSignedFeed`, un sol canal del publicador). Mentre arriba el compte, una versió sense signar
+per a dues o tres persones, autoritzada a mà ([recerca](../assets/05-distribucio-i-actualitzacions.md)).

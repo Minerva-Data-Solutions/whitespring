@@ -47,6 +47,8 @@ Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
+Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.
+
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
 en quatre versions:
 

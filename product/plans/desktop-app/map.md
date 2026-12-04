@@ -24,8 +24,8 @@ permisos que la web.
 - Recerca prèvia: [installable-app, recerca 04](../installable-app/assets/04-widgets-i-apps-natives.md) (WidgetKit,
   barra de menús, Developer ID, notarització, costos).
 - Instal·lació de Minerva: `https://whitespring.minerva-ds.com` (des de la v0.28.1).
-- Versió proposada: **v0.32.0** (després de la tresoreria v0.29.0, la salut dels projectes v0.30.0 i l'Avui nou
-  v0.31.0). PENDENT de confirmar.
+- Versió: **v0.32.0** (CONFIRMAT pel propietari, 2026-12-04), després de la tresoreria v0.29.0, la salut dels projectes
+  v0.30.0 i l'Avui nou v0.31.0.
 - Recerca (2026-12-04): [02 tecnologia i rendiment](./assets/02-tecnologia-i-rendiment.md) (inclou mesures locals
   d'una app de barra de menús mínima), [03 inici de sessió](./assets/03-inici-de-sessio.md),
   [05 distribució i actualitzacions](./assets/05-distribucio-i-actualitzacions.md).
@@ -33,16 +33,23 @@ permisos que la web.
 
 ## Decisions so far
 
-<!-- cap encara -->
+Totes CONFIRMADES pel propietari el 2026-12-04 («tot el per defecte em sembla bé»).
+
+- [Què fa l'app](./decisions/01-que-fa-l-app.md) — barra de menús amb el temporitzador (`h:mm`), «Què toca ara», drecera global per a la llista ràpida i «Obre Whitespring»; widget després; sense finestra web ni avisos propis
+- [Tecnologia i rendiment](./decisions/02-tecnologia-i-rendiment.md) — Swift 6 + SwiftUI, macOS 15, binari universal, només KeyboardShortcuts (MIT)
+- [Inici de sessió](./decisions/03-inici-de-sessio.md) — OAuth amb PKCE i esquema privat; client oficial servit per cada instal·lació; `/api/v1` com a recurs; pla B token personal
+- [Dades al moment](./decisions/04-dades-al-moment.md) — `GET /timer` cada 30 s, en despertar i després de cada acció
+- [Distribució i actualitzacions](./decisions/05-distribucio-i-actualitzacions.md) — DMG signat i notaritzat (99 USD l'any), Sparkle 2, prova sense signar mentrestant
+- [On viu el codi](./decisions/06-on-viu-el-codi.md) — repositori públic propi `whitespring-mac`, compilació al Mac del propietari
 
 ## Not yet specified
 
-- Què passa sense connexió a l'app nativa (el servidor mana en el temps: probablement només ho diu, com la PWA).
-- Accessibilitat de la barra de menús i de la finestra (VoiceOver, teclat), un cop triada la forma.
+<!-- resolt a l'spec: sense connexió l'app ho diu; accessibilitat del menú -->
 
 ## Out of scope
 
 - App per a iPhone i iPad (es pot plantejar després, amb el mateix codi Swift).
 - Windows i Linux: l'equip només fa servir Mac.
 - Mac App Store: el propietari no la vol a la botiga.
-- Electron: pesa massa per al que es demana (recerca 04).
+- Electron i Tauri: pesen més per al que es demana (recerques 02 i installable-app 04).
+- Finestra amb tota la web dins l'app, i avisos propis a la v1 ([01](./decisions/01-que-fa-l-app.md)).

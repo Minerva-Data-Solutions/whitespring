@@ -463,6 +463,19 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Landing revisada pel jutge | CONFIRMAT (propietari, 2026-12-04: «tres rondes… 9 de 10») | tres rondes i una comprovació final de Codex: UI 7 → 8 → 8,5 → 9 i UX 6 → 8 → 8 → 9 |
 | Captures de la landing | INICIAL | reals, amb les dades de mostra de `scripts/demo-seed.ts` i un portal fictici; només WebP (a les amplades que es mostren; «Amplia» obre la més gran), triades pel navegador segons l'amplada i el tema |
 
+## App d'escriptori per al Mac (mapa [desktop-app](../product/plans/desktop-app/map.md), v0.32.0, planificada)
+
+Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installable-app 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md) (esperar ús real).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [Què fa l'app](../product/plans/desktop-app/decisions/01-que-fa-l-app.md) | CONFIRMAT | barra de menús amb el temporitzador, «Què toca ara», drecera per a la llista ràpida i «Obre Whitespring»; widget després; sense finestra web |
+| [Tecnologia i rendiment](../product/plans/desktop-app/decisions/02-tecnologia-i-rendiment.md) | CONFIRMAT | Swift 6 + SwiftUI, macOS 15, universal; només KeyboardShortcuts |
+| [Inici de sessió](../product/plans/desktop-app/decisions/03-inici-de-sessio.md) | CONFIRMAT | OAuth PKCE amb esquema privat; client oficial servit per cada instal·lació; `/api/v1` com a recurs |
+| [Dades al moment](../product/plans/desktop-app/decisions/04-dades-al-moment.md) | CONFIRMAT | `GET /timer` cada 30 s, en despertar i després de cada acció |
+| [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
+| [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
