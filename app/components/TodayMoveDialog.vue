@@ -35,7 +35,9 @@ const spanOf = (d: string) => props.moves.spanOn(d)
 const date = ref('')
 const start = ref(0) // ms
 const dur = ref(60) // minutes; for a started block's rest, exact ms in `restMs`
-const restMs = ref(0)
+// The rest is counted from the minute the server will cut at (`moveRemaining` cuts at the minute), live while the
+// dialog stays open: what passed meanwhile stays on the original and never moves too.
+const restMs = computed(() => (target.value?.kind === 'block' ? Math.max(0, ms(target.value.block.endsAt) - Math.floor(props.nowMs / 60_000) * 60_000) : 0))
 const useRest = ref(false)
 const durMs = computed(() => (useRest.value ? restMs.value : dur.value * 60_000))
 const DURS = [15, 30, 45, 60, 90, 120, 180, 240]
@@ -102,7 +104,6 @@ async function open(tg: Target) {
   useRest.value = false
   if (tg.kind === 'block') {
     const b = tg.block
-    restMs.value = Math.max(0, ms(b.endsAt) - props.nowMs)
     useRest.value = started.value
     dur.value = Math.round((ms(b.endsAt) - ms(b.startsAt)) / 60_000)
     start.value = ms(b.startsAt)

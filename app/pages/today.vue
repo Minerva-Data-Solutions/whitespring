@@ -104,6 +104,7 @@ function showUndo(text: string) {
   }, 9000)
 }
 async function undoLast() {
+  if (moves.undo.running.value) return
   const text = await moves.undoLast()
   if (text) say(text)
   if (moves.undo.stack.value.length) showUndo(text ?? '')
@@ -187,7 +188,7 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 
     <div v-if="notice !== null && moves.undo.stack.value.length" id="today-undo" class="today-undo" :class="{ compact }">
       <span v-if="!compact" class="min-w-0">{{ notice }}</span>
-      <button type="button" class="btn btn-sm" :aria-label="t('today.undoOf', { what: moves.undo.last.value?.message ?? '' })" aria-keyshortcuts="Meta+Z Control+Z" @click="undoLast">
+      <button type="button" class="btn btn-sm" :aria-label="t('today.undoOf', { what: moves.undo.last.value?.message ?? '' })" aria-keyshortcuts="Meta+Z Control+Z" :aria-disabled="moves.undo.running.value" @click="undoLast">
         <span v-if="compact" class="truncate max-w-64">↶ {{ t('today.undoOf', { what: moves.undo.last.value?.message ?? '' }) }}</span><template v-else>{{ t('today.undo') }}</template>
       </button>
     </div>

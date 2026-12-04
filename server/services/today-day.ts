@@ -213,6 +213,8 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
   }
 }
 
+// Tasks have no completion date: done and last changed in the week, as the weekly summary counts them (INICIAL,
+// agents-actius 04). A completion date would be a migration of its own.
 async function lastWeekNumbers(actor: Actor, from: Date, to: Date) {
   const db = getDb()
   const [[done], [reg], [closed]] = await Promise.all([

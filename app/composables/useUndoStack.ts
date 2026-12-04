@@ -9,9 +9,14 @@ export function useUndoStack() {
   const push = (e: UndoEntry) => { stack.value.push(e) }
   const clear = () => { stack.value = [] }
   /** Runs the last inverse. Returns what to say, and whether it worked. */
+  // One at a time: a second click or ⌘Z while an inverse runs does nothing (the next inverse needs this one's answer:
+  // the block's new version, or the id of a block it put back).
+  const running = ref(false)
   async function undo(): Promise<{ ok: boolean, stale: boolean, message: string } | null> {
+    if (running.value) return null
     const e = stack.value.pop()
     if (!e) return null
+    running.value = true
     try {
       await e.undo()
       return { ok: true, stale: false, message: e.message }
@@ -22,6 +27,7 @@ export function useUndoStack() {
       else stack.value.push(e) // a failure that may pass: it can be tried again
       return { ok: false, stale, message: e.message }
     }
+    finally { running.value = false }
   }
-  return { stack, last, push, clear, undo }
+  return { stack, last, push, clear, undo, running }
 }
