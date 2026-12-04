@@ -276,13 +276,6 @@ email PDFs (without it, invoices can still be marked as sent and shared by signe
 for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
 kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
 
-## Upgrading to v0.28.1 (the installation's own address and the product's landing)
-
-Nothing to migrate. Two optional variables: `LANDING=off` opens the app at `/`, and `LANDING_HOSTS` lists other host
-names of the same server that show Whitespring's landing and redirect everything else to `APP_URL` (see *Moving to a
-new address*). Without them `/` keeps showing the landing, as before. The landing's pictures are new real captures of
-the app (WebP).
-
 ## Upgrading to v0.29.0 (accounting: home, treasury and navigation)
 
 Nothing manual: `migrate` applies migration 0050 before `app` starts. It is additive. `bank_accounts` gets `kind`
@@ -310,6 +303,13 @@ What to check after the upgrade (with a person who has the accounting flag):
 - MCP clients with the `Accounting` group get eight more tools (the home, an account, its movements and their export,
   creating and deleting a transfer or an adjustment, and the invoice and payment registers); `listBankAccounts` now
   returns each account's kind and balance.
+
+## Upgrading to v0.28.1 (the installation's own address and the product's landing)
+
+Nothing to migrate. Two optional variables: `LANDING=off` opens the app at `/`, and `LANDING_HOSTS` lists other host
+names of the same server that show Whitespring's landing and redirect everything else to `APP_URL` (see *Moving to a
+new address*). Without them `/` keeps showing the landing, as before. The landing's pictures are new real captures of
+the app (WebP).
 
 ## Upgrading to v0.28.0 (accounting: assets and depreciation)
 
