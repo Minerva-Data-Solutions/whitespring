@@ -2,6 +2,18 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.31.0 — Avui, el dia d'un cop d'ull
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Dia, ara, atenció, setmana i equip | `tests/today-day.test.ts` (el dia, «Ara» per ordre, hores amb jornada desconeguda, la setmana; `GET /today/team`: sobrecàrrega, absència com a «fora», hores lliures, un membre rep 403) | en verd |
+| Replanificar el que queda d'un bloc començat | `tests/today-replan.test.ts` (tallar a ara i moure la resta, deixar-la anar, versions, idempotència, bloc no començat) | en verd |
+| Contractes i assistent | `tests/contracts.test.ts` (forma de `Today` i `TodayTeam`), `tests/assistant-coverage.test.ts` (frases per a Avui, moure, la resta d'un bloc, vista prèvia i equip), `tests/assistant.test.ts`, `tests/proposals.test.ts` | en verd |
+| Al navegador (escriptori 1.360 px i mòbil 375 px, dades de demostració) | Moure un bloc amb les fletxes (etiqueta en directe, avís i conflicte actualitzat), desfer amb el botó i amb ⌘Z, Retorn obre «Mou» amb la vista prèvia, arrossegar amb el ratolí, programar una tasca de la safata al primer forat; mòbil: «Ara», «Necessita atenció» amb «Mostra 4 més», agenda en llista | correcte; les dades es van tornar a deixar com eren desfent |
+| Teclat i mòbil al navegador | `e2e/navigation.spec.ts` › «Today: a block moves by keyboard and undo puts it back; a phone moves it from the list» i «a failed load is said with a retry» | vegeu la suite e2e |
+| Proves de comportament | `bun run test` (2026-12-04) | 1.118 correctes, 2 omeses i 1 fallada que no és d'aquesta versió (`tests/calendar-pull.test.ts` › «moving the event moves the block…», que ja fallava a la v0.28.1). La primera tirada va trobar dos codis d'error nous sense missatge en català (`block_not_started`, `task_done`): afegits |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.28.1 — adreça pròpia i landing del producte
 
 | Canvi | Prova | Resultat |

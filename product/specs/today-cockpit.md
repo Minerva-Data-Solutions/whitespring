@@ -78,6 +78,32 @@ Decisions de spec, INICIALS:
 - **Setmana:** planificat per dia de dilluns a divendres vs jornada (Unovis), avís de cada dia per sobre, llista
   completa per a lectors, decimals amb coma; i una línia de la setmana passada (tasques fetes, hores, objectius).
 
+## Implementació (v0.31.0) — on difereix del pla
+
+Construït amb aquestes diferències respecte del text de sota (manen aquestes):
+- **Previsualitzar** és `GET /planned-blocks/conflicts?startsAt&endsAt&taskId&userId&ignoreId` (blocs visibles
+  retallats a l'interval, `hasOverlap` i ocupació del calendari, sense títols); no hi ha `dryRun` a crear ni a moure.
+  L'API de blocs (`POST`/`PATCH`/`DELETE`) no canvia: ni `block_started` ni `out_of_range`. La regla de franja és de
+  la UI d'Avui; el servidor la torna a mirar només a `/remaining` (`block_not_started`, `task_done`).
+- **Franja:** sempre 8:00–19:00 locals, eixamplada a hores senceres si algun bloc, sessió o ocupació en surt (encara no
+  hi ha franges horàries de jornada, FUTUR). Un altre dia: 8:00–19:00.
+- **Destinació un altre dia:** el diàleg ofereix avui i els sis dies laborables següents (sense cap de setmana ni
+  festius de l'empresa). «→ Demà» (zona d'arrossegar i botó del diàleg) és el pròxim dia laborable i ho diu
+  («→ dl., 7 de des.» si demà és dissabte).
+- **Atenció** no té `project_risk` fins que hi hagi la salut dels projectes (v0.30.0); avui: propostes, sol·licituds
+  noves i bloquejades. Fins a 20 + 20 + 50 elements i `attentionTotal`.
+- **L'equip avui** (`GET /today/team`, admin): `{ date, people[{ userId, name, plannedMinutes, workdayMinutes|null,
+  absent, holiday, state: off|unknown|over|free|ok }], overloaded }`; es compta com la vista de capacitat
+  (`capacityDay` a `server/services/capacity/forecast.ts`). Sense «projectes en risc» fins a la v0.30.0.
+- **Codi:** `server/services/today-day.ts` (regles pures i `loadDay`) i `today.ts` (`getToday`, `getTodayTeam`), en lloc
+  d'una carpeta `today/`. UI: `TodayNow`, `TodayAttention`, `TodayTimeline` (gràfic i llista en un sol component),
+  `TodayMoveDialog`, `TodaySwitch`, `TodayTasks`, `TodayWeek` + `TodayWeekPlot.client`, `TodayTeam` +
+  `TodayTeamPlot.client`; `useTodayMoves` (accions amb la inversa) i `useUndoStack`; regles de dibuix a
+  `app/utils/today.ts`.
+- **Teclat:** les fletxes acumulen el canvi (es veu en viu amb el resultat de la previsualització) i es desa 0,9 s
+  després de l'última tecla o en sortir del bloc; Escape el descarta.
+- **Fetes avui** (la línia «✓ Fetes avui» del prototip) no hi és: `GET /today` no retorna les tasques tancades avui.
+
 ## User stories & flows
 
 1. **Entrar.** `GET /today` pinta tota la pàgina d'una vegada. El rellotge i el comptador avancen cada segon des de
@@ -118,9 +144,8 @@ Decisions de spec, INICIALS:
 |---|---|---|
 | `GET /api/v1/today` | any | Ampliat (additiu): `serverNow`, `now`, `next`, `hours`, `attention`, `timeline`, `conflicts`, `tasks`, `toSchedule`, `week`. Els camps actuals es mantenen. |
 | `GET /api/v1/today/team` | admin | Persones de l'equip: planificat avui, jornada, absència, estat (`free`/`ok`/`over`/`absent`); projectes en risc. |
-| `POST /api/v1/planned-blocks?dryRun=true` | any | Igual que ara; amb `dryRun` no desa i retorna `overlaps`, `overlapsBusy` i `busyOverlaps`. |
-| `PATCH /api/v1/planned-blocks/{id}?dryRun=true` | any | Ídem per moure o canviar durada (amb `version`). |
-| `POST /api/v1/planned-blocks/{id}/remaining` | any | `{ startsAt, endsAt, version }` mou el restant (retalla a ara + crea el nou, atòmic) o `{ drop: true, version }` el treu; `Idempotency-Key`; `dryRun`. |
+| `GET /api/v1/planned-blocks/conflicts` | any | Amb què xocaria `[startsAt, endsAt)` sense desar: blocs visibles (retallats), `hasOverlap`, ocupació del calendari. `ignoreId` deixa fora el bloc que es mou. |
+| `POST /api/v1/planned-blocks/{id}/remaining` | any | `{ startsAt, endsAt, version }` mou el restant (retalla a ara + crea el nou, atòmic) o `{ drop: true, version }` el treu; `Idempotency-Key`; `confirm: 'destructive'` a l'assistent quan és `drop`. |
 
 Forma nova de `GET /today` (només els camps nous; imports mai):
 
@@ -150,8 +175,8 @@ Forma nova de `GET /today` (només els camps nous; imports mai):
 - `timeline.from`/`to`: la franja (jornada o 8:00–19:00 locals). `movable` = tasca no feta i bloc no començat;
   `resizable` = tasca no feta i bloc no acabat. `sessions[].endsAt` `null` = temporitzador obert.
 - `due`: `overdue` · `today` · `later` · `null`. Llistes amb límit (Tasques 50, Atenció 50) i el total a part.
-- Errors nous: `block_started` (409: el bloc ja ha començat; feu servir `/remaining`), `block_not_started` (409 a
-  `/remaining`), `task_done` (409), `out_of_range` (400: fora de la franja d'Avui, només amb `dryRun` o `/remaining`).
+- Errors nous (només a `/remaining`): `block_not_started` (409), `task_done` (409); i els de sempre (`stale`,
+  `invalid_interval`, `block_too_long`).
 - MCP: `today` (ja existeix) i `todayTeam` (admin); `moveRemainingBlock` com a eina amb `confirm: 'destructive'` quan
   és `drop`. Els agents poden planificar però no tenir blocs (igual que ara).
 
@@ -169,7 +194,7 @@ Cap taula nova. `planned_blocks` i `time_entries` es fan servir tal com són. Í
 - B4 Moure un bloc no canvia cap `time_entries`; el temporitzador continua obert.
 - B5 `/remaining` amb un bloc de 10:00–12:00 a les 11:20 i `startsAt` 14:00: queden 10:00–11:20 i 14:00–14:40
   (40 min exactes); dues crides amb la mateixa `Idempotency-Key` en fan una; una `version` vella dona `stale`.
-- B6 `dryRun` no desa res i retorna els mateixos conflictes que desar.
+- B6 `GET /planned-blocks/conflicts` no desa res i diu els mateixos solapaments que desar (`overlaps`, `hasOverlap`) i l'ocupació del calendari.
 - B7 Una tasca que no veig no apareix ni compta; els blocs aliens que se solapen compten a `hasOverlap` sense revelar
   res (com ara).
 - B8 `toSchedule` inclou una tasca que venç avui sense bloc i el restant tret d'un bloc; no inclou la que té un bloc

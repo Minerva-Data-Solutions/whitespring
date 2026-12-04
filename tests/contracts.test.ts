@@ -38,7 +38,7 @@ import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalE
 import { removeAppIcon } from '../server/services/app-identity'
 import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
 import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
-import { getToday } from '../server/services/today'
+import { getToday, getTodayTeam } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search } from '../server/services/search'
@@ -510,6 +510,7 @@ beforeAll(async () => {
   r('updateBlock', await updateBlock(admin, block.id, block.version, { endsAt: new Date('2026-12-01T12:00:00Z') }))
   r('listBlocks', await listBlocks(admin, { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-07T00:00:00Z') }))
   r('today', await getToday(admin))
+  r('todayTeam', await getTodayTeam(admin))
   r('previewBlock', await previewBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-01T10:00:00Z'), endsAt: new Date('2026-12-01T13:00:00Z'), ignoreId: block.id }))
   {
     const running = await createBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-02T09:00:00Z'), endsAt: new Date('2026-12-02T11:00:00Z') })

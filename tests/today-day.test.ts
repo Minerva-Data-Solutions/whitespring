@@ -9,7 +9,8 @@ import { createProject } from '../server/services/projects'
 import { updateSettings } from '../server/services/settings'
 import { createTask, updateTask } from '../server/services/tasks'
 import { createEntry } from '../server/services/time'
-import { getToday } from '../server/services/today'
+import { getToday, getTodayTeam } from '../server/services/today'
+import { createAbsence } from '../server/services/capacity/availability'
 import { dayConflicts, decideNow, nextCommitment, orderTasks, pendingSpanMinutes, timelineSpan, type DayBlock } from '../server/services/today-day'
 import { makeUser, resetDb } from './helpers'
 
@@ -111,4 +112,27 @@ describe('GET /today day view (today-cockpit OR-1)', () => {
     expect(d.hours.workdayMinutes).toBe(480)
     expect(d.week.days.map(x => x.workdayMinutes)).toEqual([480, 480, 480, 480, 360])
   })
+
+  it('the team today (admin only): planned against available, said in words, with the same scale', async () => {
+    const { admin, ana } = await setup()
+    const bo = await makeUser('member', 'Bo')
+    const ju = await makeUser('member', 'Júlia')
+    await setSchedule(admin, { userId: null, validFrom: '2026-01-05', minutes: [480, 480, 480, 480, 480, 0, 0] })
+    const area = await createArea(admin, { name: 'Equip', visibility: 'all_internal' } as never)
+    const proj = await createProject(admin, { areaId: area.id, name: 'Botiga' })
+    const t1 = await createTask(admin, proj.id, { title: 'A', assigneeId: bo.userId })
+    await createBlock(admin, { taskId: t1.id, userId: bo.userId, startsAt: at('2026-11-12T07:00:00Z'), endsAt: at('2026-11-12T16:00:00Z') })
+    const t2 = await createTask(admin, proj.id, { title: 'B', assigneeId: ana.userId })
+    await createBlock(admin, { taskId: t2.id, userId: ana.userId, startsAt: at('2026-11-12T08:00:00Z'), endsAt: at('2026-11-12T15:30:00Z') })
+    await createAbsence(admin, { userId: ju.userId, startsOn: '2026-11-12', endsOn: '2026-11-12' } as never)
+    const team = await getTodayTeam(admin, at('2026-11-12T10:20:00Z'))
+    const by = Object.fromEntries(team.people.map(x => [x.name, x]))
+    expect(by.Bo).toMatchObject({ plannedMinutes: 540, workdayMinutes: 480, state: 'over' })
+    expect(by.Ana).toMatchObject({ plannedMinutes: 450, workdayMinutes: 480, state: 'ok' })
+    expect(by.Júlia).toMatchObject({ absent: true, state: 'off' })
+    expect(by.Admin).toMatchObject({ plannedMinutes: 0, state: 'free' })
+    expect(team.overloaded).toBe(1)
+    await expect(getTodayTeam(ana)).rejects.toMatchObject({ statusCode: 403 })
+  })
 })
+

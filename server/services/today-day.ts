@@ -108,7 +108,7 @@ export function timelineSpan(date: string, tz: string, items: { startsAt: Inst, 
 // ---- loader ---------------------------------------------------------------------------------------------------
 
 /** The day view for the actor at `now` (installation zone). `base` is what the classic Today already loaded. */
-export async function loadDay(actor: Actor, x: { timezone: string, now: Date, blocks: { id: string, taskId: string | null, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: Date, endsAt: Date, version: number }[], timer: { current: { taskId: string, startedAt: Date } | null }, blocked: { id: string, title: string, projectName: string }[], blockedTotal: number, proposalsToApprove: number, newRequests: number }) {
+export async function loadDay(actor: Actor, x: { timezone: string, now: Date, blocks: { id: string, taskId: string | null, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: Date, endsAt: Date, version: number }[], timer: { current: { taskId: string | null, startedAt: Date } | null }, blocked: { id: string, title: string, projectName: string }[], blockedTotal: number, proposalsToApprove: number, newRequests: number }) {
   const db = getDb()
   const tz = x.timezone
   const now = x.now

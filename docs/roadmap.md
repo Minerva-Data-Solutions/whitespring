@@ -75,9 +75,9 @@ Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2
 [mapa `project-health`](../product/plans/project-health/map.md) · [brief](../product/features/project-health.md) ·
 [spec](../product/specs/project-health.md); a punt per construir des de l'OR-1.
 
-Després: Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT), amb les decisions i el prototip tancats (2026-12-04):
-[mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·
-[spec](../product/specs/today-cockpit.md); a punt per construir des de l'OR-1. Els gràfics (OR-5) esperen el PR #6.
+Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT): construït (2026-12-04) i en revisió al PR
+([mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·
+[spec](../product/specs/today-cockpit.md)). Els gràfics fan servir Unovis 1.8.1, com el PR #6.
 
 ## Pendent del propietari
 

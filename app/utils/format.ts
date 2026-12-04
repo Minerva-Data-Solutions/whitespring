@@ -1,7 +1,7 @@
 // Presentation only: how dates and amounts read on screen. Values and rules come from the API.
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`)
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Civil date (`YYYY-MM-DD`) as "dv., 20 nov." — with the year only when it is not `today`'s. */
 export function formatDay(date: string, locale: string, today?: string, weekday = true) {

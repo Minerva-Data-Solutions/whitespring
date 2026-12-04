@@ -236,3 +236,28 @@ export async function capacityWeek(actor: Actor, userId: string, week: string, n
     }),
   }
 }
+
+/**
+ * Everyone's day (Today › «L'equip avui», v0.31.0): planned seconds of blocks that day and what each person has
+ * available (schedule − holidays − absences; null = no schedule: unknown, never 0). Counted the same way as the
+ * capacity view; no task is named.
+ */
+export async function capacityDay(actor: Actor, now = new Date()) {
+  const db = getDb()
+  const { timezone } = await getSettings(db)
+  const date = toZoned(now, timezone).date
+  const d = await loadForecast(actor, date, addDays(date, 1), now)
+  return {
+    date,
+    people: compute(d, date, addDays(date, 1)).map((p) => {
+      const x = p.days.get(date)
+      return {
+        userId: p.userId, name: p.name,
+        plannedSeconds: x ? sum(x.blocks) : 0,
+        availableSeconds: (a => (a == null ? null : a * 60))(p.available(date)),
+        absent: d.absenceRows.some(a => a.userId === p.userId && a.startsOn <= date && a.endsOn >= date),
+        holiday: d.holidaySet.has(date),
+      }
+    }),
+  }
+}

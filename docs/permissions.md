@@ -528,6 +528,18 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
 - **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
   xifrada i mai es mostra ni es comparteix.
 
+## Avui (v0.31.0)
+
+- `GET /today` és de cada persona i només porta el que ja veu: tasques visibles, blocs propis, les seves sessions,
+  l'ocupació del seu calendari (sense títols), propostes que pot decidir i sol·licituds que pot veure. Cap import.
+- `GET /planned-blocks/conflicts` diu els blocs que se solaparien només si qui pregunta els veu; els altres compten a
+  `hasOverlap` sense dir res més. L'ocupació del calendari, sense títols.
+- `POST /planned-blocks/{id}/remaining`: els mateixos permisos que moure el bloc; mai toca `time_entries` ni el
+  temporitzador. Treure el que queda (`drop`) és destructiu per a l'assistent (ho deixa pendent al fil).
+- `GET /today/team`: només l'admin (403 a la resta); hores, no tasques; l'àrea personal hi compta com a la vista de
+  capacitat però mai s'hi detalla.
+- Res d'Avui surt al portal.
+
 ## Previsió de capacitat (v0.19.0)
 
 Decisions: [la disponibilitat](../product/plans/capacity/decisions/02-la-disponibilitat.md), [la vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md).

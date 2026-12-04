@@ -786,6 +786,15 @@ const dayFields = {
     lastWeek: n(z.object({ tasksDone: z.number().int(), registeredMinutes: z.number().int(), goalsClosed: z.number().int() })),
   }),
 }
+export const TodayTeam = z.object({
+  date,
+  people: z.array(z.object({
+    userId: uid, name: z.string(), plannedMinutes: z.number().int(), workdayMinutes: n(z.number().int()).meta({ description: 'Available today; null = no schedule (unknown, never 0)' }),
+    absent: z.boolean(), holiday: z.boolean(),
+    state: z.enum(['off', 'unknown', 'over', 'free', 'ok']).meta({ description: 'off: absent, holiday or no hours · unknown: no schedule · over: more planned than available · free: an hour or more unplanned · ok' }),
+  })),
+  overloaded: z.number().int(),
+}).meta({ id: 'TodayTeam' })
 export const Today = z.object({
   ...dayFields,
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),

@@ -192,7 +192,8 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Visualitzacions i gràfics](../product/plans/today-cockpit/decisions/04-visualitzacions-i-grafics.md) | CONFIRMAT | línia del temps HTML/CSS amb carrils dinàmics i conflictes; Unovis per a la setmana i l'equip (amplia accounting 19, que la limitava a l'Inici de comptabilitat); alternativa textual |
 | [Accions i dades](../product/plans/today-cockpit/decisions/05-accions-i-dades.md) | CONFIRMAT (revisat) | replanificar des d'Avui (arrossegar, teclat, diàleg; avui i altres dies; el restant d'un bloc); `GET /today` ampliat i `/today/team`; el calendari extern no es mou |
 | [Prototip](../product/plans/today-cockpit/decisions/06-prototip.md) | CONFIRMAT | set rondes del jutge (UI 8,8 · UX 8,5); composició i llenguatge visual congelats |
-| Decisions de construcció ([spec](../product/specs/today-cockpit.md#decisions-locked)) | INICIAL | prioritat d'Ara (temporitzador → bloc → reunió → suggerència); tres semàntiques d'hores; durades exactes; una regla de franja; `dryRun` i `/remaining` atòmic; Per programar derivat; desfer per inverses |
+| Decisions de construcció ([spec](../product/specs/today-cockpit.md#decisions-locked)) | INICIAL | prioritat d'Ara (temporitzador → bloc → reunió → suggerència); tres semàntiques d'hores; durades exactes; una regla de franja; previsualitzar amb `GET /planned-blocks/conflicts` i `/remaining` atòmic; Per programar derivat; desfer per inverses |
+| Diferències en construir-ho ([spec](../product/specs/today-cockpit.md#implementació-v0310--on-difereix-del-pla)) | INICIAL | l'API de blocs no canvia (sense `dryRun`); franja 8–19 eixamplada; «→ Demà» = pròxim dia laborable; Atenció sense `project_risk` fins a la v0.30.0; Unovis 1.8.1 també aquí (com al PR #6) |
 
 ## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0 i v0.28.0 publicades)
 

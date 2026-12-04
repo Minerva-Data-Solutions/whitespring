@@ -26,6 +26,8 @@
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@nuxtjs/i18n": "10.6.0",
+    "@unovis/ts": "1.8.1",
+    "@unovis/vue": "1.8.1",
     "better-auth": "1.7.18",
     "busboy": "1.6.0",
     "drizzle-orm": "0.45.4",

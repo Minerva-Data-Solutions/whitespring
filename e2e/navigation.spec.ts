@@ -351,14 +351,44 @@ test('an area\'s visibility says «saving» and «saved» next to the control, a
   await expect(select).toHaveValue(before)
 })
 
-// ui-review v0.24.0: every summary on Today lands on exactly what it announces.
-test('Today: an overlap opens Planning on that day with its block marked and focused', async ({ page }) => {
-  await page.goto('/today')
-  await ready(page)
-  await page.getByRole('link', { name: 'Revisa la planificació' }).first().click()
-  await expect(page).toHaveURL(/\/planning\?.*blocks=[0-9a-f-]{36},[0-9a-f-]{36}/)
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-block') ?? '')).toMatch(/^[0-9a-f-]{36}$/)
-  await expect(page.getByText('Bloc del solapament obert des d\'Avui').first()).toBeAttached()
+// today-cockpit (v0.31.0): a block of today moves with the keyboard, says so, and comes back with ⌘Z / Ctrl+Z; on a phone
+// the same block has «Mou» in the day's list, which opens the dialog.
+test('Today: a block moves by keyboard and undo puts it back; a phone moves it from the list', async ({ page }) => {
+  const tasks = await (await page.request.get('/api/v1/tasks', { params: { q: 'Incidències del mes' } })).json() as { id: string, title: string }[]
+  const task = tasks.find(x => x.title === 'Incidències del mes')!
+  // A short block a little after now (quarter hours), so it can move later today whatever the hour.
+  const q = 15 * 60_000
+  const start = Math.ceil((Date.now() + 30 * 60_000) / q) * q
+  const tz = 'Europe/Andorra'
+  const day = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(t))
+  test.skip(day(start + 2 * q) !== day(Date.now()), 'too close to midnight for a block today')
+  const res = await page.request.post('/api/v1/planned-blocks', { data: { taskId: task.id, startsAt: new Date(start).toISOString(), endsAt: new Date(start + q).toISOString() } })
+  const block = await res.json() as { id: string }
+  const hm = (t: number) => new Intl.DateTimeFormat('ca', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t))
+  try {
+    await page.goto('/today')
+    await ready(page)
+    if (phone(page)) {
+      await page.locator(`[data-move="${block.id}"]`).click()
+      const dlg = page.getByRole('dialog', { name: 'Mou Incidències del mes' })
+      await expect(dlg).toBeVisible()
+      await expect(dlg.getByText(/^Quedarà Avui/)).toBeVisible()
+      await dlg.getByRole('button', { name: 'Cancel·la' }).click()
+      await expect(page.locator(`[data-move="${block.id}"]`)).toBeFocused()
+      return
+    }
+    const el = page.locator(`[data-bid="${block.id}"]`)
+    await expect(el).toHaveAttribute('aria-label', new RegExp(`${hm(start)}–${hm(start + q)}`))
+    await el.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#today-undo')).toContainText(`ara és ${hm(start + q)}–${hm(start + 2 * q)}`)
+    await expect(el).toBeFocused()
+    await expect(el).toHaveAttribute('aria-label', new RegExp(`${hm(start + q)}–${hm(start + 2 * q)}`))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(el).toHaveAttribute('aria-label', new RegExp(`${hm(start)}–${hm(start + q)}`))
+    await expect(page.locator('#today-undo')).toHaveCount(0)
+  }
+  finally { await page.request.delete(`/api/v1/planned-blocks/${block.id}`) }
 })
 
 test('Tasks opened from Today show the set they came with, and the filter can be taken away', async ({ page }) => {
@@ -376,16 +406,21 @@ test('Tasks opened from Today show the set they came with, and the filter can be
   await expect(page.getByRole('main').getByRole('link', { name: 'Textos legals', exact: true }).first()).toBeVisible()
 })
 
-test('Today: a quick capture sends once, locked while it is out, and a failed suggestion is said once', async ({ page }) => {
-  // The suggestion fails: the card says so with one retry, and nothing pretends there is nothing to do.
-  // Client-side navigation, so the request goes through the browser (the server render would not be intercepted).
+test('Today: a quick capture sends once, locked while it is out, and a failed load is said with a retry', async ({ page }) => {
+  // Today fails to load: the page says so with a retry, never an empty day. Client-side navigation, so the request goes
+  // through the browser (the server render would not be intercepted).
   await page.goto('/tasks')
   await ready(page)
-  await page.route('**/api/v1/assist/next-task', r => r.fulfill({ status: 500, body: '{}' }))
+  let fail = true
+  await page.route('**/api/v1/today', r => (fail ? r.fulfill({ status: 500, json: { statusCode: 500, data: { code: 'generic' } } }) : r.fallback()))
   await go(page, '/today')
   await expect(page).toHaveURL(/\/today$/)
-  await expect(page.getByRole('heading', { name: 'No s\'ha pogut carregar la tasca suggerida' })).toBeVisible()
-  await expect(page.getByText('Res pendent ara mateix')).toHaveCount(0)
+  const failed = page.getByRole('alert').filter({ hasText: 'No s\'han pogut carregar les dades' })
+  await expect(failed).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ara' })).toHaveCount(0)
+  fail = false
+  await failed.getByRole('button', { name: 'Torna-ho a provar' }).click()
+  await expect(page.getByRole('heading', { name: 'Ara' })).toBeVisible()
   // A slow add: the box is read-only meanwhile and a second Enter adds nothing.
   let posts = 0
   await page.route('**/api/v1/quick-items', async (r) => {
