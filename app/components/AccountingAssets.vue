@@ -27,6 +27,10 @@ const toasts = useToasts()
 
 const blank = { legalEntityId: '', categoryId: '', status: '', assignedUserId: '', includeArchived: '', q: '' }
 const filters = usePersistedRef('accounting.assets', { ...blank })
+// A link from the accounting home (a result with depreciation missing) carries the company: only its assets show.
+const route = useRoute()
+const linkedEntity = typeof route.query.legalEntityId === 'string' ? route.query.legalEntityId : ''
+if (linkedEntity) useLinkFilters(() => { filters.value = { ...blank, legalEntityId: linkedEntity } })
 const filtersOpen = ref(false)
 const activeFilters = computed(() => (['legalEntityId', 'categoryId', 'status', 'assignedUserId', 'includeArchived'] as const).filter(k => filters.value[k]).length)
 function clearFilters(all = false) {

@@ -31,7 +31,9 @@ const unassignedText = computed(() => {
   ].filter(Boolean)
   if (!parts.length) return ''
   const list = parts.length === 2 ? t('accounting.dashboard.accounts.and', { a: parts[0], b: parts[1] }) : parts[0]!
-  return t('accounting.dashboard.accounts.unassigned', { list })
+  // Its scope: the one currency they are in, or all of them (UI review round 6).
+  const [only, ...more] = props.unassigned.currencies
+  return only && !more.length ? t('accounting.dashboard.accounts.unassigned', { list, currency: only }) : t('accounting.dashboard.accounts.unassignedMixed', { list })
 })
 </script>
 

@@ -54,7 +54,7 @@ const scope = computed(() => {
   const f = filters.value
   if (!activeFilters.value) return null
   const kind = SCOPES[f.paymentStatus] ?? SCOPES[f.status] ?? 'all'
-  const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const dates = f.from && f.to ? formatLongDayRange(f.from, f.to, locale.value) : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
   const entity = entities.value.find(e => e.id === f.legalEntityId)?.name
   const title = [t(`accounting.invoices.scope.${kind}`), entity, filteredClient.value?.name, dates].filter(Boolean).join(' · ')
   const owed = ['overdue', 'pending', 'unpaid', 'partial'].includes(kind)

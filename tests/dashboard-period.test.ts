@@ -3,6 +3,7 @@
 // read exactly (never through a float).
 import { describe, expect, it } from 'vitest'
 import { amountSign, dashboardQueryOf, dashboardViewFromQuery, listLink, monthChoices, monthDays, periodMonths, type DashboardPrefs } from '../app/utils/dashboard'
+import { formatLongDayRange } from '../app/utils/format'
 import { dayPeriod } from '../app/utils/periods'
 import { monthCount } from '../shared/utils/tz'
 
@@ -89,5 +90,13 @@ describe('a shared view of the home (code review round 3)', () => {
     // Read back, it is the same view in a browser that remembers another one.
     const q = dashboardQueryOf({ basis: 'accrual', period: 'thisYear', from: '', to: '' }, 'e1', '')
     expect(dashboardViewFromQuery(q, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: 'e1', currency: null })
+  })
+})
+
+describe('the period a linked list shows (UI review round 6)', () => {
+  it('says the year once when both ends share it, and both years when the range spans two', () => {
+    expect(formatLongDayRange('2026-01-01', '2026-12-31', 'ca')).toBe('1 de gener – 31 de desembre del 2026')
+    expect(formatLongDayRange('2025-11-01', '2026-01-31', 'ca')).toBe('1 de novembre del 2025 – 31 de gener del 2026')
+    expect(formatLongDayRange('2026-03-05', '2026-03-05', 'ca')).toBe('5 de març del 2026')
   })
 })

@@ -663,6 +663,23 @@ Per ordre de risc:
     import a tots, una frase («2 mesos amb +7,00 €»); un sol mes, «Només hi ha moviment un mes, novembre: …».
   - **Error.** L'Inici és una sola petició: «No hem pogut carregar l'Inici.» i «Torna-ho a provar. Els filtres es
     queden com estan.», amb el botó i els controls.
+- **Polit final (ronda 6, 2026-12-04).** Decisions del líder sobre el sisè informe (codi sense trobades; UI 7, UX 7),
+  INICIALS:
+  - **Resultat provisional.** Si el resultat deixa fora alguna cosa (despeses sense canvi de moneda, o amortització
+    desconeguda a meritació), el títol és «Resultat provisional» («Variació de caixa provisional» a caixa) i just sota
+    l'import, per a cada buit: «Falta amortització per incloure; el resultat pot disminuir.» amb «Revisa els actius»
+    (la llista d'actius filtrada per la societat: no hi ha filtre d'«amortització desconeguda»), i «Falta el canvi de
+    moneda de N despeses; el resultat pot disminuir.» amb «Revisa les despeses» (les incompletes).
+  - **Eix dels mesos.** El mes triat sempre té etiqueta; la del costat que hi toparia s'amaga
+    (`chartMonthTicks(…, selected)`). El mateix als dos gràfics.
+  - **Cobraments sense compte.** L'avís diu l'abast de moneda: «Hi ha 2 cobraments en EUR del període sense compte
+    assignat.», o «En totes les monedes, …» si n'hi ha de més d'una. `unassigned.currencies` (camp nou, compatible):
+    les monedes d'aquests cobraments (la de la factura) i despeses pagades (la del document).
+  - **Llistes obertes des de l'Inici.** El període del subtítol porta l'any: «1 de gener – 31 de desembre del 2026», i
+    els dos anys si n'abasta dos.
+  - **Esborrar un moviment.** El nom del botó d'una transferència diu l'altre compte («Esborra la transferència a Caixa
+    de l'oficina del 15 d'oct.»). La confirmació d'una transferència diu els dos comptes («Comptes: Compte principal →
+    Caixa de l'oficina») i que canvien els dos saldos; la d'un ajust, que canvia el saldo del compte.
   - **Fitxa del compte.** Esborrar és un botó amb vora (44 px al mòbil, al final de la fila, al costat de l'import;
     «Esborra», amb text, a l'escriptori), amb el nom «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la
     transferència del 4 de des.: Transferència a Caixa».

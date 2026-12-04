@@ -72,6 +72,8 @@ const flowAnchor = '#dashboard-cash-flow'
 const incomeTo = computed(() => (cash.value ? flowAnchor : sales({ status: issued, ...periodQ.value })))
 const expensesTo = computed(() => (cash.value ? flowAnchor : spent(periodQ.value)))
 const incompleteTo = computed(() => spent(cash.value ? { payment: 'paid', incomplete: 'true' } : { incomplete: 'true', ...periodQ.value }))
+/** The company's assets (the list has no «depreciation unknown» filter: the company is what it can narrow). */
+const assetsTo = computed(() => listLink('/accounting/expenses', { tab: 'assets', legalEntityId: lq.value.entity }))
 const owedLinks = computed(() => ({
   pendingCollect: sales({ paymentStatus: 'unpaid,partial' }), overdueCollect: sales({ paymentStatus: 'overdue' }),
   pendingPay: spent({ payment: 'pending' }), overduePay: spent({ payment: 'overdue' }),
@@ -207,7 +209,7 @@ const categorySubtitle = computed(() => (!d.value || otherCurrency.value ? undef
           </div>
           <div class="dim" :class="{ 'is-dim': busy }">
             <AccountingDashboardSummary
-              :d="d" :income-to="incomeTo" :expenses-to="expensesTo" :incomplete-to="incompleteTo"
+              :d="d" :income-to="incomeTo" :expenses-to="expensesTo" :incomplete-to="incompleteTo" :assets-to="assetsTo"
               :overdue-collect-to="owedLinks.overdueCollect" :overdue-pay-to="owedLinks.overduePay"
             />
           </div>

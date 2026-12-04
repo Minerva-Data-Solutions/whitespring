@@ -85,9 +85,16 @@ async function figuresMatch(page: Page, d: Dashboard, basis: 'accrual' | 'cash')
     await expect(figure(expenses)).toHaveCount(0)
   }
   else {
+    // A result that leaves something out is «provisional», and says right under it what is missing (UI review round 6).
+    const gaps = d.incompleteExpenses > 0 || (basis !== 'cash' && d.unknownDepreciation > 0)
+    const lead = figure(gaps ? `${result} provisional` : result)
     await expect(figure(income)).toContainText(await unsigned(d.figures.income))
     await expect(figure(expenses)).toContainText(await unsigned(d.figures.expenses))
-    await expect(figure(result)).toContainText(await unsigned(d.figures.result))
+    await expect(lead).toContainText(await unsigned(d.figures.result))
+    if (basis !== 'cash' && d.unknownDepreciation > 0) {
+      await expect(lead).toContainText('Falta amortització per incloure; el resultat pot disminuir.')
+      await expect(lead.getByRole('link', { name: 'Revisa els actius' })).toHaveAttribute('href', `/accounting/expenses?tab=assets&legalEntityId=${d.legalEntity.id}`)
+    }
   }
   const owed = figure(`Per cobrar · ${d.receivables.currency}`)
   if (d.receivables.overdueCount) {
@@ -370,6 +377,7 @@ test('keyboard only: an account from Inici › Comptes — a transfer and an adj
   const ask = page.getByRole('dialog', { name: 'Vols esborrar aquest moviment?' })
   await expect(ask).toBeVisible()
   await expect(ask).toContainText('Sortida 5,00 €')
+  await expect(ask).toContainText('L\'ajust desapareix i canvia el saldo de ')
   await tabTo(page, async () => (await inside(ask)) && (await focusText(page)) === 'Esborra', { max: 6 })
   await focusShown(page)
   await page.keyboard.press('Enter')

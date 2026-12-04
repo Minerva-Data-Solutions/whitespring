@@ -25,7 +25,7 @@ interface Item {
 interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
 interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
@@ -104,7 +104,7 @@ const scope = computed(() => {
   const f = filters.value
   if (!activeFilters.value) return null
   const kind = f.incomplete ? 'incomplete' : f.payment || 'all'
-  const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const dates = f.from && f.to ? formatLongDayRange(f.from, f.to, locale.value) : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
   const entity = entities.value.find(e => e.id === f.legalEntityId)?.name
   const category = categories.value.find(c => c.id === f.categoryId)?.name
   const title = [

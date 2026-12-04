@@ -13,11 +13,13 @@
 // Right under what the result is, one line with what is overdue today, when something is («Vençut: 6.569,00 € per
 // cobrar · 355,30 € per pagar»), each part a link to its overdue list (round 5). On a phone income and expenses share
 // one row under the result, and what each counts is behind «Com es calcula?» (warnings always show).
+// When the result leaves something out (expenses without an exchange rate, depreciation not known), it is «Resultat
+// provisional» and right under the amount each gap says the result may go down, with a link to fix it (round 6).
 // Every amount is the server's.
 import { amountSign, type Dashboard } from '~/utils/dashboard'
 import { chartFill } from '~/utils/charts'
 
-const props = defineProps<{ d: Dashboard, incomeTo: string, expensesTo: string, incompleteTo: string, overdueCollectTo: string, overduePayTo: string }>()
+const props = defineProps<{ d: Dashboard, incomeTo: string, expensesTo: string, incompleteTo: string, assetsTo: string, overdueCollectTo: string, overduePayTo: string }>()
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -34,6 +36,11 @@ const overdue = computed(() => [
   { key: 'collect', amount: props.d.receivables.overdue, currency: props.d.receivables.currency, to: props.overdueCollectTo },
   { key: 'pay', amount: props.d.payables.overdue, currency: props.d.payables.currency, to: props.overduePayTo },
 ].filter(o => amountSign(o.amount) > 0))
+/** What the result leaves out: it is provisional (expenses only count in accrual for depreciation). */
+const gaps = computed(() => [
+  props.d.incompleteExpenses ? { key: 'rate', text: t(`accounting.dashboard.figures.${b.value}.missingRate`, { n: props.d.incompleteExpenses }, props.d.incompleteExpenses), link: t('accounting.dashboard.figures.reviewExpenses'), to: props.incompleteTo } : null,
+  !cash.value && props.d.unknownDepreciation ? { key: 'dep', text: t('accounting.dashboard.figures.missingDepreciation'), link: t('accounting.dashboard.figures.reviewAssets'), to: props.assetsTo } : null,
+].filter(g => g !== null))
 const explain = ref(false)
 const cue = computed(() => (cash.value ? t('accounting.dashboard.figures.toCashFlow') : ''))
 const incomeKey = chartFill('teal', true)
@@ -72,25 +79,19 @@ const expensesKey = chartFill('sand')
       <!-- the result leads -->
       <section class="fig fig-lead" :aria-labelledby="`${uid}-r`">
         <div class="fig-head">
-          <h3 :id="`${uid}-r`" class="text-sm font-semibold">{{ word('result') }}</h3>
+          <h3 :id="`${uid}-r`" class="text-sm font-semibold">{{ gaps.length ? t(`accounting.dashboard.figures.${b}.resultProvisional`) : word('result') }}</h3>
         </div>
         <p class="num text-[2rem] sm:text-[2.375rem] leading-none font-extrabold tracking-tight break-words">{{ result }}</p>
+        <!-- what the result leaves out, right under it -->
+        <p v-for="g in gaps" :key="g.key" class="gap-line">
+          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
+          <span>{{ g.text }} <NuxtLink :to="g.to" class="link font-semibold">{{ g.link }}</NuxtLink></span>
+        </p>
         <p class="text-sm">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}<template v-if="quiet"> <span class="muted">{{ t('accounting.dashboard.figures.quiet') }}</span></template></p>
         <p v-if="overdue.length" class="overdue-line">
           <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
           <span>{{ t('accounting.dashboard.figures.overdue') }}
             <template v-for="(o, k) in overdue" :key="o.key"><template v-if="k"> · </template><NuxtLink :to="o.to" class="link font-semibold"><span class="num">{{ money(o.amount, o.currency) }}</span> {{ t(`accounting.dashboard.figures.overdue${o.key === 'collect' ? 'Collect' : 'Pay'}`) }}</NuxtLink></template></span>
-        </p>
-        <!-- what the result leaves out, beside it (not only under expenses) -->
-        <p v-if="d.incompleteExpenses" class="text-meta flex items-start gap-1.5">
-          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
-          <span>{{ t('accounting.dashboard.figures.incomplete', { n: d.incompleteExpenses, currency: d.legalEntity.currency }, d.incompleteExpenses) }}
-            <NuxtLink :to="incompleteTo" class="link font-semibold">{{ t('accounting.dashboard.figures.seeIncomplete') }}</NuxtLink></span>
-        </p>
-        <p v-if="!cash && d.unknownDepreciation" class="text-meta flex items-start gap-1.5">
-          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
-          <span>{{ t('accounting.dashboard.figures.unknownDepreciation', { n: d.unknownDepreciation }, d.unknownDepreciation) }}
-            <NuxtLink to="/accounting/expenses?tab=assets" class="link font-semibold">{{ t('accounting.dashboard.figures.seeAssets') }}</NuxtLink></span>
         </p>
       </section>
 
@@ -145,6 +146,8 @@ const expensesKey = chartFill('sand')
 /* What is overdue today, under the result: the incident tone with a mark, never the colour alone. */
 .overdue-line { display: flex; align-items: flex-start; gap: 0.375rem; font-size: 0.875rem; color: var(--late); }
 .overdue-line :deep(.link) { color: inherit; }
+/* A gap in the result: a mark and the words, never the colour alone. */
+.gap-line { display: flex; align-items: flex-start; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; }
 @media (max-width: 767.98px) {
   .fig:not(.fig-lead) { padding: 0.875rem 0.875rem 0.875rem 1.125rem; }
   .fig:not(.fig-lead) + .fig:not(.fig-lead) { border-left: 1px solid var(--line); padding-left: 0.875rem; }

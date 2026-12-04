@@ -127,6 +127,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   despeses en una fila i «Com es calcula?». A caixa, «Pagaments per categoria» i «Cobraments per client». La frase dels
   gràfics no tria mesos sense moviment i diu els empats; l'eix mai posa inicials. Esborrar un moviment és un botó amb
   vora i nom propi, i una llista oberta des de l'Inici té per títol el que mostra.
+- Inici de comptabilitat, ronda 6: un resultat que deixa fora amortització o despeses sense canvi és «Resultat
+  provisional» i diu, sota l'import, que pot disminuir i on revisar-ho. El mes triat sempre té etiqueta a l'eix. L'avís
+  de cobraments sense compte diu la moneda (`unassigned.currencies`). Les llistes obertes des de l'Inici diuen el
+  període amb l'any, i esborrar una transferència nomena els dos comptes i diu que canvien els dos saldos.
 - Registrar un moviment de tresoreria mentre s'edita el compte ja no pot fer un deadlock: la societat es bloqueja abans
   que els comptes.
 - `GET /accounting/dashboard` afegeix `hasActivity` i `figures.recordedExpenses` (camps nous, compatibles): la UI ja no

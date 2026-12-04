@@ -83,7 +83,7 @@ const band = 'color-mix(in oklab, var(--color-base-content) 16%, transparent)'
 const many = computed(() => props.labels.length > 18)
 
 const axis = computed(() => chartMonthAxis(props.labels.length, width.value - LEFT))
-const ticks = computed(() => chartMonthTicks(props.months, axis.value))
+const ticks = computed(() => chartMonthTicks(props.months, axis.value, props.selected))
 const yTicks = computed(() => chartYTicks(rows.value.flatMap(r => r.bars), narrow.value ? 4 : 5))
 const yDomain = computed<[number, number]>(() => [yTicks.value[0]!, yTicks.value.at(-1)!])
 // The line's chart: a regular round step with 0 among the ticks, at most four, so its labels never crowd.

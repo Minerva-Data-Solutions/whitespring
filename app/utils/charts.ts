@@ -93,9 +93,14 @@ export function chartWindowStart(count: number, size: number, start: number, sel
 }
 
 /** The indexes of the months (`YYYY-MM`) that carry a label with `step`: those that start a quarter, a half year or a
- *  year in the calendar (not counted from the first month), or the first one when none does. */
-export function chartMonthTicks(months: string[], step: number): number[] {
-  const ticks = months.map((m, i) => (monthIndex(m) % step === 0 ? i : -1)).filter(i => i >= 0)
+ *  year in the calendar (not counted from the first month), or the first one when none does. The chosen month
+ *  (`selected`, an index) always has its label, and a label closer to it than `step` is dropped so they never collide
+ *  (UI review round 6). */
+export function chartMonthTicks(months: string[], step: number, selected = -1): number[] {
+  let ticks = months.map((m, i) => (monthIndex(m) % step === 0 ? i : -1)).filter(i => i >= 0)
+  if (selected >= 0 && selected < months.length && !ticks.includes(selected)) {
+    ticks = [...ticks.filter(i => Math.abs(i - selected) >= step), selected].sort((x, y) => x - y)
+  }
   return ticks.length ? ticks : months.length ? [0] : []
 }
 

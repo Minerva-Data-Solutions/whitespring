@@ -431,7 +431,8 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
   la mateixa vista, i el que no diu és el valor per defecte; el criteri és el «Criteri de càlcul»). A sota: Ingressos,
   Despeses i Resultat («Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.»; a caixa,
-  «Variació de caixa», entrades menys sortides; amb signe, al costat el que no hi suma i, si n'hi ha, una línia amb el
+  «Variació de caixa», entrades menys sortides; amb signe; si deixa fora amortització o despeses sense canvi, «Resultat
+  provisional» i, sota l'import, «… el resultat pot disminuir.» amb l'enllaç per revisar-ho; si n'hi ha, una línia amb el
   vençut d'avui: «Vençut: … per cobrar · … per pagar», cada part un enllaç; al mòbil, ingressos i despeses en una fila i
   el que compten darrere «Com es calcula?»); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
   antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo d'avui de cada compte actiu, a la seva moneda,
@@ -441,7 +442,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors («Desembre del 2026: ingressos … · despeses …
   · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); la frase de
   cada gràfic només compara els mesos amb moviment i diu els empats («3 mesos amb 0,00 €»); si no hi cap cada mes, l'eix
-  en posa un de cada dos («gen., març, maig…»), mai una inicial; «Despeses per categoria» (sense amortització, amb la
+  en posa un de cada dos («gen., març, maig…»), mai una inicial, i el mes triat sempre hi té etiqueta; «Despeses per categoria» (sense amortització, amb la
   conciliació amb el total) i «Ingressos per client» (els cinc primers i «altres»; a caixa, «Pagaments per categoria» i
   «Cobraments per client»), cada fila un enllaç a la seva llista, que llavors té per títol el que mostra («Factures
   vençudes», «Despeses de Lloguer») amb la societat, les dates i quantes sota; i «Activitat recent» (les cinc últimes factures —amb el total i, si

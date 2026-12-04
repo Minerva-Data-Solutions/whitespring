@@ -275,7 +275,8 @@ cobraments, de les despeses pagades i dels moviments que s'hi anoten a mà. Els 
      mes porta `accrualCount` i `cashCount`), `firstSteps` si la societat no ha registrat mai res (cap factura,
      despesa, cobrament ni moviment, cap compte amb saldo inicial), i `figures.recordedExpenses` és el total de
      `expensesByCategory` (`null` si les despeses no s'apliquen). Els `accounts` venen amb el compte per defecte primer,
-     després els negatius i els de saldo més gran.
+     després els negatius i els de saldo més gran. `unassigned` porta els recomptes i `currencies`, les monedes
+     d'aquests cobraments i despeses pagades sense compte.
   2. Comptes i saldos: `listBankAccounts` (ara amb `kind`, `openingBalance`, `openingDate` i `balance` d'avui; el filtre
      `active` és l'string `"true"`/`"false"`) i `getBankAccount` (amb `beforeOpening` i `currencyMismatch`). Crear i
      editar comptes (`createBankAccount`, `updateBankAccount`) no són eines (`personOnly`).

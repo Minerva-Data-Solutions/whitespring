@@ -60,11 +60,14 @@ function documentLabel(d: NonNullable<Movement['document']>) {
   if (d.kind === 'invoice') return t('accounting.account.invoice', { number: d.number ?? '' })
   return d.number ? t('accounting.account.expense', { number: d.number }) : t('accounting.account.expenseNoNumber')
 }
-/** «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la transferència del 4 de des.: Transferència a Caixa» (round 5). */
+/** «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la transferència a Caixa de l'oficina del 15 d'oct.» (rounds 5
+ *  and 6: a transfer names the other account). */
+const other = (mv: Movement) => mv.counterAccount?.name ?? t('accounting.account.otherAccount')
 const deleteLabel = (mv: Movement) => {
-  const what = mv.type === 'adjustment' ? mv.concept : [typeLabel(mv), mv.concept].filter(Boolean).join(' · ')
-  const key = mv.type === 'adjustment' ? 'deleteAdjustmentLabel' : 'deleteTransferLabel'
-  return what ? t(`accounting.account.${key}`, { date: day(mv.date), what }) : t(`accounting.account.${key}Bare`, { date: day(mv.date) })
+  const label = mv.type === 'adjustment'
+    ? t('accounting.account.deleteAdjustmentLabel', { date: day(mv.date) })
+    : t(mv.type === 'transfer_out' ? 'accounting.account.deleteTransferOutLabel' : 'accounting.account.deleteTransferInLabel', { account: other(mv), date: day(mv.date) })
+  return mv.concept ? t('accounting.account.deleteLabelConcept', { label, concept: mv.concept }) : label
 }
 const documentPath = (d: NonNullable<Movement['document']>) => (d.kind === 'invoice' ? `/accounting/invoices/${d.id}` : `/accounting/expenses/${d.id}`)
 
@@ -72,13 +75,24 @@ async function reload() {
   await Promise.all([refresh(), query.value ? refreshList() : Promise.resolve()])
 }
 
+/** A transfer: from which account to which (this one is one of them). */
+const flow = (mv: Movement) => {
+  const here = account.value?.name ?? ''
+  return mv.type === 'transfer_out' ? { from: here, to: other(mv) } : { from: other(mv), to: here }
+}
+/** What deleting it changes: a transfer, both accounts' balances (named); an adjustment, this account's (round 6). */
+const confirmText = (mv: Movement) => (mv.type === 'adjustment'
+  ? t('accounting.account.deleteAdjustment', { account: account.value?.name ?? '' })
+  : t('accounting.account.deleteTransfer', flow(mv)))
+
 const heading = ref<HTMLElement>()
 async function remove(mv: Movement) {
   const ok = await confirm({
     title: t('accounting.account.deleteTitle'), danger: true, confirmLabel: t('accounting.account.delete'),
-    text: t(mv.type === 'adjustment' ? 'accounting.account.deleteAdjustment' : 'accounting.account.deleteTransfer'),
+    text: confirmText(mv),
     rows: [
       { label: t('accounting.account.date'), value: day(mv.date) },
+      ...(mv.type === 'adjustment' ? [] : [{ label: t('accounting.account.accounts'), value: t('accounting.account.accountsFlow', flow(mv)) }]),
       { label: t('accounting.account.movement'), value: [typeLabel(mv), mv.concept].filter(Boolean).join(' · ') },
       { label: t('accounting.account.amount'), value: `${t(mv.amount.startsWith('-') ? 'accounting.account.out' : 'accounting.account.in')} ${unsigned(mv.amount)}`, strong: true },
     ],

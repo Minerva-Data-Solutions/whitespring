@@ -337,13 +337,18 @@ async function byClient(db: DbOrTx, r: Range, basis: typeof DASHBOARD_BASES[numb
   return rows.map(c => ({ clientId: c.client_id, name: c.name, amount: fromCents(toCents(c.amount)) }))
 }
 
-/** Payments and paid expenses of the period that went to no account (they move no balance). */
+/**
+ * Payments and paid expenses of the period that went to no account (they move no balance), and the currencies they are
+ * in (payments: the invoice's; expenses: the document's), so the notice can say its scope (UI review round 6).
+ */
 async function unassigned(db: DbOrTx, r: Range) {
-  const { rows: [u] } = await db.execute<{ payments: number, expenses: number }>(sql`select
-    (select count(*) from invoice_payments p join invoices i on i.id = p.invoice_id
-      where i.legal_entity_id = ${r.le} and p.bank_account_id is null and p.paid_on between ${r.from}::date and ${r.to}::date)::int as payments,
-    (select count(*) from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} and ${expenses.bankAccountId} is null)::int as expenses`)
-  return u!
+  const { rows: [u] } = await db.execute<{ payments: number, expenses: number, currencies: string[] }>(sql`
+    with p as (select i.currency from invoice_payments p join invoices i on i.id = p.invoice_id
+                where i.legal_entity_id = ${r.le} and p.bank_account_id is null and p.paid_on between ${r.from}::date and ${r.to}::date),
+         e as (select ${expenses.currency} as currency from ${expenses} where ${paidExpenses(r.le, r.from, r.to)} and ${expenses.bankAccountId} is null)
+    select (select count(*) from p)::int as payments, (select count(*) from e)::int as expenses,
+           coalesce((select array_agg(distinct c order by c) from (select currency as c from p union select currency from e) x), '{}')::text[] as currencies`)
+  return { payments: u!.payments, expenses: u!.expenses, currencies: u!.currencies.map(c => c.trim()) }
 }
 
 /**

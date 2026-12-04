@@ -49,6 +49,11 @@ describe('chart labels', () => {
     expect(chartMonthTicks(['2026-02', '2026-03'], 3)).toEqual([0])
     expect(chartMonthTicks(year, 1)).toHaveLength(12)
     expect(chartMonthTicks(year, 2)).toEqual([0, 2, 4, 6, 8, 10])
+    // The chosen month always has its label; a neighbour that would touch it gives way (UI review round 6).
+    expect(chartMonthTicks(year, 2, 11)).toEqual([0, 2, 4, 6, 8, 11]) // des., not nov.
+    expect(chartMonthTicks(year, 3, 4)).toEqual([0, 4, 9]) // maig; abr. and jul. give way
+    expect(chartMonthTicks(year, 2, 6)).toEqual([0, 2, 4, 6, 8, 10]) // already labelled
+    expect(chartMonthTicks(year, 1, 11)).toHaveLength(12)
   })
   it('a long interval draws a 12-month window that always holds the chosen month (UI review round 4)', () => {
     expect(chartWindowStart(12, 12, 5, 3)).toBe(0) // everything fits

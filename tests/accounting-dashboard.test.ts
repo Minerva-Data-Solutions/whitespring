@@ -216,7 +216,7 @@ describe('the year, to the cent (behaviour 2)', () => {
       { id: w.card.id, name: 'Targeta USD', kind: 'card', currency: 'USD', balance: '95.00' },
     ])
     // I1's December payment and E7 went to no account.
-    expect(r.unassigned).toEqual({ payments: 1, expenses: 1 })
+    expect(r.unassigned).toEqual({ payments: 1, expenses: 1, currencies: ['EUR', 'USD'] }) // E7 is a USD document: the notice says «in every currency»
     expect(r.currencies).toEqual(['EUR', 'USD'])
   })
 

@@ -135,7 +135,7 @@ export const AccountingDashboard = z.object({
     .meta({ description: 'Income of the period per client (basis\'s amount): the first five and the rest as one row' }),
   accounts: z.array(z.object({ id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']), currency: z.string(), balance: accountBalance }))
     .meta({ description: 'Every active account of the company, any currency, with today\'s balance in its own currency; the default account first, then those below zero, then those of `currency` and then the others, by the size of their balance' }),
-  unassigned: z.object({ payments: z.number().int(), expenses: z.number().int() }).meta({ description: 'Payments and paid expenses of the period with no account: they move no balance' }),
+  unassigned: z.object({ payments: z.number().int(), expenses: z.number().int(), currencies: z.array(z.string()).meta({ description: 'Currencies of those payments (the invoice\'s) and expenses (the document\'s), sorted; empty when there are none' }) }).meta({ description: 'Payments and paid expenses of the period with no account: they move no balance' }),
   latest: z.object({
     invoices: z.array(z.object({
       id, kind: z.enum(['invoice', 'credit_note']), number: z.string(), date, name: n(z.string()), amount: money.meta({ description: 'Total' }),

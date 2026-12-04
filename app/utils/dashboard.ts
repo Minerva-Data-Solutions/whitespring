@@ -24,7 +24,7 @@ export interface Dashboard {
   expensesByCategory: { category: { id: string, name: string }, amount: string }[]
   incomeByClient: { clientId: string | null, name: string | null, amount: string }[]
   accounts: { id: string, name: string, kind: 'bank' | 'cash' | 'card', currency: string, balance: string }[]
-  unassigned: { payments: number, expenses: number }
+  unassigned: { payments: number, expenses: number, currencies: string[] }
   latest: {
     invoices: { id: string, kind: 'invoice' | 'credit_note', number: string, date: string, name: string | null, amount: string, pending: string | null, state: 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled' | 'issued' }[]
     expenses: { id: string, number: string, date: string, name: string, amount: string | null, state: 'pending' | 'paid' | 'overdue' }[]
