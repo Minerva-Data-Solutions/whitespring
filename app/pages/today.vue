@@ -53,7 +53,7 @@ const busyUi = () => !!document.querySelector('dialog[open], details[open].today
 async function reload() {
   const id = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-bid],[data-task],[data-att],[data-move]')
   const sel = id ? ['data-bid', 'data-task', 'data-att', 'data-move'].map(a => (id.hasAttribute(a) ? `[${a}="${id.getAttribute(a)}"]` : '')).find(Boolean) : null
-  await Promise.all([refresh(), timer.refresh()])
+  await Promise.all([refresh(), timer.refresh(), isAdmin.value ? refreshNuxtData('today-team') : null])
   // Focus stays on the same thing (by identity), wherever it now is.
   if (sel) { await nextTick(); if (!document.activeElement || document.activeElement === document.body) focusVisible(sel) }
 }

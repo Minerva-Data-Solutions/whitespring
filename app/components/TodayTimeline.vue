@@ -105,23 +105,23 @@ const endProblem = (s: number, e: number) => (e - s < QUARTER || e < ceilQuarter
 const resizeProblem = (s: number, e: number) => (s < props.nowMs ? endProblem(s, e) : problemOf(s, e))
 const problemText = (s: number, e: number) => props.moves.problemOn(props.day.today, s, e, props.nowMs)
 
-type Drag = { id: string, mode: 'move' | 'resize', x0: number, s0: number, e0: number, moved: boolean, pointer: number }
+type Drag = { id: string, mode: 'move' | 'resize', x0: number, s0: number, e0: number, moved: boolean, pointer: number, fixed: boolean }
 const drag = ref<Drag | null>(null)
 const overTomorrow = ref(false)
 const dropZone = ref<HTMLElement | null>(null)
 function down(ev: PointerEvent, b: TodayBlock, mode: 'move' | 'resize') {
   if (ev.button !== 0) return
   const st = stateOf(b)
-  if (mode === 'move' && !b.movable) return
   if (mode === 'resize' && !b.resizable) return
   if (st === 'done') return
   ev.preventDefault()
   ;(ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId)
-  drag.value = { id: b.id, mode, x0: ev.clientX, s0: ms(b.startsAt), e0: ms(b.endsAt), moved: false, pointer: ev.pointerId }
+  // A block that cannot be dragged (started or past) still opens «Mou» with a click: its rest moves or it is rescheduled.
+  drag.value = { id: b.id, mode, x0: ev.clientX, s0: ms(b.startsAt), e0: ms(b.endsAt), moved: false, pointer: ev.pointerId, fixed: mode === 'move' && !b.movable }
 }
 function moveTo(ev: PointerEvent) {
   const d = drag.value
-  if (!d || ev.pointerId !== d.pointer) return
+  if (!d || ev.pointerId !== d.pointer || d.fixed) return
   const dx = ev.clientX - d.x0
   if (Math.abs(dx) > 3) d.moved = true
   if (!d.moved) return

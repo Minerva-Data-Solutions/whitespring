@@ -93,7 +93,7 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
 
   /** Take a block off the day: the task goes back to «To schedule». */
   const unplan = (b: TodayBlock) => run(async () => {
-    await remove(b.id)
+    await remove(b.id, b.version)
     return {
       message: t('today.move.unplanned', { title: titleOf(b) }),
       focus: null,
