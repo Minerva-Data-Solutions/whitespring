@@ -435,6 +435,19 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
 | Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
 
+## Adreça pròpia i landing del producte (v0.28.1)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| La instal·lació de Minerva, a un subdomini de Minerva | CONFIRMAT (propietari, 2026-12-04) | `whitespring.minerva-ds.com`; whitespring.app queda per al producte |
+| Què fa l'adreça vella | CONFIRMAT (propietari, 2026-12-04) | `/` ensenya la landing; la resta de camins redirigeix a la nova adreça amb el mateix camí (301; 308 per a les escriptures) |
+| `/` a la instal·lació | CONFIRMAT (propietari, 2026-12-04) | obre l'app; és una variable genèrica (`LANDING=off`), sense res de Minerva al codi |
+| Com es configura | INICIAL | `LANDING` (`on` per defecte, com abans) i `LANDING_HOSTS` (llista de noms); la regla és `shared/utils/site.ts` i la decideix el primer middleware. Qualsevol altre nom (una IP, localhost) és la instal·lació |
+| Què serveix el web del producte | INICIAL | `/`, els fitxers del build, les traduccions (`/_i18n/`), les imatges de `/landing/` i `/icons/`, i les dues lectures públiques que fa la landing (`settings/public`, `public/github`); ni el manifest ni el service worker: no és l'app |
+| La landing és del producte | INICIAL | al web del producte diu «Whitespring» amb el color per defecte, sense «Entra»; a una instal·lació que la mantingui, ofereix «Entra» |
+| Landing revisada pel jutge | CONFIRMAT (propietari, 2026-12-04: «tres rondes… 9 de 10») | tres rondes i una comprovació final de Codex: UI 7 → 8 → 8,5 → 9 i UX 6 → 8 → 8 → 9 |
+| Captures de la landing | INICIAL | reals, amb les dades de mostra de `scripts/demo-seed.ts` i un portal fictici; només WebP (a les amplades que es mostren; «Amplia» obre la més gran), triades pel navegador segons l'amplada i el tema |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

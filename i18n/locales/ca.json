@@ -2130,44 +2130,130 @@
     "calendar_provider_error": "El proveïdor del calendari ha respost amb un error. Torna-ho a provar d'aquí a una estona."
   },
   "landing": {
-    "title": "Projectes, planificació i hores en un sol lloc",
+    "title": "Operacions per a empreses de serveis",
     "nav": {
+      "label": "Navegació principal",
       "features": "Funcions",
-      "how": "Com funciona",
-      "open": "Codi font",
+      "agents": "Agents i API",
+      "install": "Instal·lació",
+      "github": "Codi font a GitHub",
+      "githubStars": "Codi font a GitHub, {n} estrelles",
       "login": "Entra",
       "app": "Obre l'app"
     },
-    "heroA": "Projectes, planificació i hores",
-    "heroB": "de l'equip",
-    "heroC": "en un sol lloc",
-    "sub": "Whitespring connecta clients, projectes, tasques, planificació i temps real. Veus quantes hores hi has invertit, quantes n'havies previst i quina desviació esperes.",
-    "ctaPrimary": "Entra a Whitespring",
+    "eyebrow": "Programari obert per a empreses de serveis",
+    "heroTitle": "Clients, projectes, planificació i hores, en un sol lloc",
+    "heroSub": "Whitespring porta el dia a dia d'un estudi o d'una consultora: què toca avui, quantes hores s'han dedicat respecte de les previstes, què veu el client i què queda per facturar. S'instal·la al teu servidor, i tu decideixes quines integracions externes actives.",
+    "ctaEnter": "Entra",
+    "ctaInstall": "Com s'instal·la",
     "ctaCode": "Veure el codi",
-    "stars": "estrelles a GitHub",
-    "mockAlt": "Captura de Whitespring: planificació setmanal amb blocs per tasca i el temporitzador en marxa.",
-    "benefits": "Funcions",
-    "headA": "Decisions més clares",
-    "headB": "comencen amb hores reals",
-    "all": "Llegeix la documentació",
-    "f1t": "Temporitzador que no perd hores",
-    "f1d": "El servidor guarda l'inici de cada sessió. Recarregar, canviar de dispositiu o fer doble clic no duplica ni perd temps.",
-    "f2t": "Planificació setmanal i calendari",
-    "f2d": "Arrossega blocs per tasca i subscriu-los des de Google Calendar o Notion Calendar. Moure un bloc no toca venciments ni hores.",
-    "f3t": "Pressupost d'hores sense ficció",
-    "f3d": "Hores tancades, en curs, consum i desviació. Si no hi ha pressupost, diu «desconegut», no 0.",
-    "f4t": "Privat i autoallotjat",
-    "f4d": "Àrees privades i una àrea personal que ningú més veu. S'instal·la amb Docker Compose al teu servidor i les dades es queden allà.",
-    "how": "Com funciona",
-    "s1t": "Instal·la",
-    "s1d": "docker compose up i un enllaç d'un sol ús per crear l'administració.",
-    "s2t": "Convida",
-    "s2d": "Accés per invitació. Sense registre públic ni contrasenyes per defecte.",
-    "s3t": "Treballa",
-    "s3d": "Planifica, inicia el temporitzador i segueix la desviació de cada projecte.",
-    "footer": "Operacions per a empreses de serveis, al teu servidor.",
-    "hoursAlt": "Resum d'hores d'un projecte: hores tancades, en curs, pressupostades, consum i desviació.",
-    "liveBadge": "Captura real de l’app"
+    "ctaGuide": "Guia d'instal·lació",
+    "shotsLabel": "Captures de l'app",
+    "shotToday": "La pàgina Avui de Whitespring: la tasca d'ara amb el temporitzador, el que necessita atenció, les hores del dia i el dia en franges, amb el planificat, el fet i el calendari.",
+    "shotsNote": "Captures amb dades de mostra. La d'Avui és el disseny nou d'aquesta pàgina, encara en construcció.",
+    "factsLabel": "En poques paraules",
+    "facts": {
+      "license": {
+        "title": "Codi obert",
+        "text": "Llicència Apache-2.0."
+      },
+      "oneInstall": {
+        "title": "Una instal·lació per empresa",
+        "text": "Al teu servidor, amb Docker Compose."
+      },
+      "noTelemetry": {
+        "title": "Sense telemetria externa",
+        "text": "No envia dades d'ús a ningú."
+      },
+      "optional": {
+        "title": "Serveis externs opcionals",
+        "text": "La feina diària funciona sense configurar IA, correu ni calendaris externs."
+      }
+    },
+    "featuresTitle": "El que fa l'equip cada dia, i el que en veu el client",
+    "featuresSub": "Una sola eina per a la feina interna, la relació amb el client i els números de cada projecte.",
+    "features": {
+      "today": {
+        "title": "Avui",
+        "text": "La tasca en curs, els venciments i l'agenda del dia, amb el que necessita atenció primer."
+      },
+      "timer": {
+        "title": "Temps per tasca",
+        "text": "Registra el temps de cada tasca. Pots recarregar la pàgina o continuar des d'un altre dispositiu sense perdre el registre."
+      },
+      "planning": {
+        "title": "Planificació setmanal",
+        "text": "Reserva temps per a cada tasca i sincronitza'l amb Google Calendar o iCloud. Els blocs planificats no compten com a hores treballades."
+      },
+      "budget": {
+        "title": "Hores i pressupost",
+        "text": "Compara les hores dedicades amb les previstes i consulta la capacitat de l'equip. Si falta el pressupost, ho indica."
+      },
+      "portal": {
+        "title": "Portal del client",
+        "text": "Comparteix actualitzacions, documents i versions per aprovar. El client només veu el que publiques."
+      },
+      "pipeline": {
+        "title": "Clients i propostes",
+        "text": "Un CRM lleuger: etapes, reunions, propers passos i projectes plantejats."
+      },
+      "accounting": {
+        "title": "Pressupostos i factures",
+        "text": "Amb número i impostos, cobraments, despeses i actius. Només per a qui porta la comptabilitat."
+      },
+      "install": {
+        "title": "Al mòbil i a l'escriptori",
+        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals."
+      }
+    },
+    "agentsTitle": "Treballa amb agents des de l'API i MCP",
+    "agentsSub": "L'app és un client més de la seva API. Els teus agents hi entren per les mateixes portes, amb permisos propis i amb nom propi a l'auditoria.",
+    "agents": {
+      "p1t": "API documentada.",
+      "p1d": "Cada funció és a /api/v1, amb OpenAPI i errors estables.",
+      "p2t": "Servidor MCP.",
+      "p2d": "Connecta-hi el teu assistent i treballa des del xat, amb OAuth si la instal·lació el té activat.",
+      "p3t": "Aprovació per a les accions sensibles.",
+      "p3d": "Els agents treballen amb els permisos assignats. Accions com publicar al portal, revisar el pressupost d'un projecte o emetre i enviar factures requereixen l'aprovació d'una persona.",
+      "codeTitle": "Algunes crides",
+      "mcpTitle": "MCP",
+      "mcpHost": "app.la-teva-empresa.cat",
+      "mcpNote": "L'adreça és la de la teva instal·lació."
+    },
+    "installTitle": "S'instal·la al teu servidor",
+    "installSub": "Necessites un servidor amb Docker Compose i un domini amb HTTPS. PostgreSQL ja hi va inclòs.",
+    "install": {
+      "s1t": "Engega-ho",
+      "s1d": "Descarrega el codi, omple les variables d'entorn i aixeca els serveis.",
+      "s1c": "docker compose up -d --wait",
+      "s2t": "Crea el compte d'administració",
+      "s2d": "L'ordre imprimeix un enllaç d'un sol ús, vàlid una hora. No hi ha cap contrasenya per defecte.",
+      "s2c": "docker compose exec app whitespring-bootstrap",
+      "s3t": "Convida l'equip",
+      "s3d": "Accés per invitació, sense registre públic. Els clients entren al seu portal.",
+      "s3c": "Des de Configuració → Persones"
+    },
+    "footer": "Whitespring · Programari obert per a empreses de serveis · Apache-2.0",
+    "groups": {
+      "work": "Organitza la feina",
+      "client": "Treballa amb el client",
+      "money": "Controla les hores i els imports"
+    },
+    "installNote": "Això és un resum: la guia d'instal·lació té tots els passos, les variables i les còpies de seguretat.",
+    "zoom": {
+      "today": "Amplia la captura d'Avui",
+      "planning": "Amplia la planificació",
+      "budget": "Amplia la llista de projectes",
+      "portal": "Amplia el portal"
+    },
+    "shots": {
+      "planning": "Planificació setmanal de Whitespring: blocs per tasca de dilluns a divendres, amb el projecte de cada bloc.",
+      "planningCaption": "La setmana, en blocs per tasca.",
+      "budget": "Llista de projectes de Whitespring amb l'estat, el venciment i les hores fetes de les previstes.",
+      "budgetCaption": "Cada projecte, amb les hores fetes de les previstes.",
+      "portal": "Portal del client de Whitespring: una versió del lliurable amb les accions d'aprovar-la o demanar canvis.",
+      "portalCaption": "El portal que veu el client, amb el contingut publicat."
+    }
   },
   "api": {
     "myTokens": "Els meus tokens d'API",

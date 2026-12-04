@@ -30,6 +30,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Invitacions d'un sol ús amb caducitat; restabliment de contrasenya per correu (si hi ha SMTP) o per enllaç que genera l'admin.
 - Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
 - Menú: mostra què espera resposta (sol·licituds noves, propostes per decidir, converses sense llegir; `GET /api/v1/me/attention`), es pot reduir a un rail d'icones i, al mòbil, és una barra de pestanyes amb un calaix.
+- **Adreça de la instal·lació i web del producte (v0.28.1):** `LANDING=off` fa que `/` obri l'app («Avui», o l'inici de sessió). Les adreces de `LANDING_HOSTS` són el web del producte: a `/` hi ha la landing de Whitespring (sense entrar ni instal·lar res; el codi i la guia d'instal·lació) i qualsevol altre camí es redirigeix a `APP_URL` amb el mateix camí, perquè els enllaços ja enviats (portal, PDF, pujades, calendaris, `/mcp`) continuïn funcionant. La landing ensenya captures reals de l'app amb dades de mostra.
 - Spec: [nucli-intern](../product/specs/nucli-intern.md).
 
 ### Clients, projectes i tasques
