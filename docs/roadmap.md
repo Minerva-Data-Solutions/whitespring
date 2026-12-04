@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.28.1 | 2026-12-04 | La instal·lació a la seva pròpia adreça i whitespring.app com a web del producte, amb una landing nova (nasty judge: UI 9, UX 9) |
 | v0.26.0 | 2026-12-02 | Comptabilitat 1: pressupostos i factures amb número, PDF, enviament, cobraments i rectificatives; per API, MCP i assistent, només amb la marca de comptabilitat |
 | v0.25.1 | 2026-12-02 | Projectes i Avui: els enllaços d'Avui obren el conjunt exacte, esborranys protegits en conflictes, focus mai tapat per les barres (nasty judge: UI 9/10) |
 | v0.25.0 | 2026-12-02 | App instal·lable: s'instal·la des del navegador a l'escriptori i al mòbil amb la icona i el nom de cada instal·lació, diu «Sense connexió» i envia notificacions push opcionals a l'equip |
