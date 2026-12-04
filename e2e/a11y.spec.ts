@@ -456,14 +456,14 @@ const VIEWS: View[] = [
   { name: 'accounting-home', role: 'admin', path: '/accounting', act: homeDrawn },
   { name: 'accounting-home-cash', role: 'admin', path: '/accounting?basis=cash', act: homeDrawn },
   { name: 'accounting-home-usd', role: 'admin', path: '/accounting?currency=USD', act: async (page) => {
-    // Expenses are only in euros: no result, said in words (and the charts say there is nothing to draw).
+    // Expenses are only in euros: no result, said in words (and one line says there is nothing in dollars in the period).
     await page.getByText('Resultat no disponible: les despeses es registren en EUR.').first().waitFor()
   } },
   { name: 'accounting-home-data', role: 'admin', path: '/accounting', act: async (page) => {
     await homeDrawn(page)
     const show = page.getByRole('button', { name: 'Mostra les dades', exact: true })
     while (await show.count()) await show.first().click()
-    // On a phone the breakdowns by days overdue are folded.
+    // The breakdowns by days overdue are folded (UI review round 3): open them.
     for (const b of await page.getByRole('button', { name: 'Desglossament per dies de retard', exact: true, expanded: false }).all()) if (await b.isVisible()) await b.click()
     await page.getByRole('region', { name: 'Dades: Flux de caixa' }).getByRole('table').waitFor()
   } },

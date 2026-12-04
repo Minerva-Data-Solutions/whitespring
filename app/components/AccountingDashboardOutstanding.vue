@@ -4,10 +4,11 @@
 // own). The total (opening the list of what is pending) and how many documents, a bar with the part already overdue
 // (hatched, and said in words: never only a colour), what is not due yet, and the overdue part as the cell's call to
 // act: «Factures vençudes · EUR», its amount opening the overdue list, how many. Then «Desglossament per dies de retard»
-// (1–30, 31–60, 61–90, more than 90) as a table with headed columns: folded behind a button on a phone, always open
-// from `md`. Bands with nothing after the last one that has something fold into one line; an empty band before it stays,
-// muted. The bar's widths are only a drawing of the server's amounts. `wide` (the only cell of its row): the breakdown
-// goes beside the figures from `lg`. With nothing pending, the caller shows one line instead of this cell.
+// (1–30, 31–60, 61–90, more than 90) as a table with headed columns, folded behind a button (UI review round 3: open,
+// it stretched its row; the overdue total and its link stay in sight). Bands with nothing after the last one that has
+// something fold into one line; an empty band before it stays, muted. The bar's widths are only a drawing of the
+// server's amounts. `wide` (the only cell of its row): the overdue part goes beside the figures from `lg`. With nothing
+// pending, the caller shows one line instead of this cell.
 import { toCents } from '#shared/utils/money'
 import type { Outstanding } from '~/utils/dashboard'
 
@@ -74,7 +75,9 @@ const restFrom = computed(() => (lastUsed.value >= 0 && lastUsed.value < props.d
         <span class="num">{{ m(data.open) }}</span>
         <span class="text-meta muted w-[5.5rem] text-right whitespace-nowrap">{{ t(countKey, { n: data.openCount }, data.openCount) }}</span>
       </p>
+    </div>
 
+    <div class="flex flex-col gap-3 min-w-0">
       <!-- the overdue part: what to act on -->
       <div v-if="data.overdueCount" class="late-block">
         <p class="flex items-center gap-1.5 text-sm font-semibold text-[var(--late)]">
@@ -90,36 +93,36 @@ const restFrom = computed(() => (lastUsed.value >= 0 && lastUsed.value < props.d
         {{ overdueNone }}
       </p>
       <slot />
-    </div>
 
-    <!-- by days overdue: folded on a phone -->
-    <div v-if="data.overdueCount" class="flex flex-col gap-1.5 min-w-0" :class="wide ? '' : 'border-t border-[var(--line)] pt-3'">
-      <button type="button" class="md:hidden btn btn-ghost btn-sm -ml-3 self-start" :aria-expanded="agingOpen" :aria-controls="`${uid}-aging`" @click="agingOpen = !agingOpen">
-        <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': agingOpen }" />
-        {{ t('accounting.dashboard.outstanding.aging') }}
-      </button>
-      <div :id="`${uid}-aging`" :class="agingOpen ? 'block' : 'hidden md:block'">
-        <table class="w-full text-sm">
-          <caption class="text-left text-sm font-semibold pb-1.5 max-md:sr-only">{{ t('accounting.dashboard.outstanding.aging') }}</caption>
-          <thead>
-            <tr class="text-meta muted">
-              <th scope="col" class="font-normal text-left pb-1"><span class="sr-only">{{ t('accounting.dashboard.outstanding.agingDays') }}</span></th>
-              <th scope="col" class="font-normal text-right pb-1 pl-3">{{ t('accounting.dashboard.outstanding.amount') }}</th>
-              <th scope="col" class="font-normal text-right pb-1 pl-3">{{ countHeader }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="b in shownBands" :key="b.fromDays" :class="b.count ? '' : 'muted'">
-              <th scope="row" class="font-normal text-left py-1">
-                <span class="block whitespace-nowrap">{{ agingLabel(b) }}</span>
-                <span class="block h-2 mt-1" aria-hidden="true"><span v-if="b.count" class="block h-full rounded-full owed-late border border-base-content" :style="{ width: `${agingPct(b.amount)}%` }" /></span>
-              </th>
-              <td class="num text-right whitespace-nowrap align-top py-1 pl-3">{{ m(b.amount) }}</td>
-              <td class="num text-right align-top py-1 pl-3">{{ b.count }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="restFrom" class="text-meta muted mt-1">{{ t('accounting.dashboard.outstanding.agingRest', { days: restFrom }) }}</p>
+      <!-- by days overdue: folded, opened on demand -->
+      <div v-if="data.overdueCount" class="flex flex-col gap-1.5 min-w-0 border-t border-[var(--line)] pt-2">
+        <button type="button" class="btn btn-ghost btn-sm -ml-3 self-start" :aria-expanded="agingOpen" :aria-controls="`${uid}-aging`" @click="agingOpen = !agingOpen">
+          <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': agingOpen }" />
+          {{ t('accounting.dashboard.outstanding.aging') }}
+        </button>
+        <div v-show="agingOpen" :id="`${uid}-aging`">
+          <table class="w-full text-sm">
+            <caption class="sr-only">{{ t('accounting.dashboard.outstanding.aging') }}</caption>
+            <thead>
+              <tr class="text-meta muted">
+                <th scope="col" class="font-normal text-left pb-1"><span class="sr-only">{{ t('accounting.dashboard.outstanding.agingDays') }}</span></th>
+                <th scope="col" class="font-normal text-right pb-1 pl-3">{{ t('accounting.dashboard.outstanding.amount') }}</th>
+                <th scope="col" class="font-normal text-right pb-1 pl-3">{{ countHeader }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in shownBands" :key="b.fromDays" :class="b.count ? '' : 'muted'">
+                <th scope="row" class="font-normal text-left py-1">
+                  <span class="block whitespace-nowrap">{{ agingLabel(b) }}</span>
+                  <span class="block h-2 mt-1" aria-hidden="true"><span v-if="b.count" class="block h-full rounded-full owed-late border border-base-content" :style="{ width: `${agingPct(b.amount)}%` }" /></span>
+                </th>
+                <td class="num text-right whitespace-nowrap align-top py-1 pl-3">{{ m(b.amount) }}</td>
+                <td class="num text-right align-top py-1 pl-3">{{ b.count }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="restFrom" class="text-meta muted mt-1">{{ t('accounting.dashboard.outstanding.agingRest', { days: restFrom }) }}</p>
+        </div>
       </div>
     </div>
   </section>

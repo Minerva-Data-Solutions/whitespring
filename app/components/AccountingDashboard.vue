@@ -6,18 +6,19 @@
 //
 // Four blocks, each one card (the strong edge is only theirs; inside, spacing and light rules), in reading order, the
 // same on a phone:
-//   «Resultat del període» (the period, basis and currency chosen): the result, with income and expenses, and right
-//     under it one line with today's status (pending and overdue, to collect and to pay), so money overdue is seen at once;
-//   «Situació d'avui · 4 de desembre» (whatever the period): «Per cobrar» and «Per pagar» side by side, each with its
-//     overdue part as the call to act and the breakdown by days overdue (one that has nothing is one line), and the
-//     accounts' balances;
+//   «Resultat del període» (the period, basis and currency chosen): the result, with income and expenses;
+//   «Situació d'avui · 4 de desembre» (whatever the period), right after it: «Per cobrar» and «Per pagar» side by side,
+//     each with its overdue part as the call to act and the breakdown by days overdue folded (one that has nothing is one
+//     line), and the accounts' balances;
 //   «Detall del període»: the monthly charts (in «Cobrat i pagat» both are the same one, so only the cash flow), expenses
-//     per category and income per client;
-//   «Activitat recent»: the latest invoices, expenses and payments.
-// States: skeletons of the same shape while the first answer comes (nothing moves); while a new one comes, the last
-// view dimmed and «S'està actualitzant…» in place of the period it no longer is; a failed load says so with «Torna-ho a
-// provar» (never zeros) and keeps every control; a company with nothing at all yet (no activity in the period, no
-// documents and nothing pending) gets three independent starting points and only the company selector.
+//     per category (without depreciation, reconciled with the total under the list) and income per client; with nothing
+//     at all in the period (in another currency, typically), one line that says so instead;
+//   «Activitat recent»: the latest invoices, expenses and payments, whatever the period.
+// States: skeletons of the same shape while the first answer comes (nothing moves); while a new one comes, only what it
+// changes is dimmed (the period's blocks; today's and the latest too when the company or the currency changed) and
+// «S'està actualitzant… Es mostren les dades anteriors.» goes beside the period's title; a failed load says so with
+// «Torna-ho a provar» (never zeros) and keeps every control; a company with nothing at all yet (no activity in the
+// period, no documents and nothing pending) gets three independent starting points and only the company selector.
 import { amountSign, listLink, monthDays } from '~/utils/dashboard'
 import type { ChartItem, ChartSeries } from '~/utils/charts'
 
@@ -25,11 +26,18 @@ const { t, locale } = useI18n()
 const { money } = useFormat()
 const uid = useId()
 const query = useDashboardQuery()
-const { data, error, status, refresh } = query
+const { data, error, status, refresh, asked } = query
 
 // ---- what the answer says
 const d = computed(() => data.value)
 const busy = computed(() => status.value === 'pending')
+/** While a new answer comes: today's figures (and the latest documents) change only with the company or the currency. */
+const scopeChanging = computed(() => {
+  if (!busy.value || !d.value) return false
+  const a = asked.value
+  if ((a.legalEntityId ?? d.value.legalEntity.id) !== d.value.legalEntity.id) return true
+  return (a.currency ?? d.value.legalEntity.currency) !== d.value.currency
+})
 const cash = computed(() => d.value?.basis === 'cash')
 const m = (amount: string | null | undefined) => money(amount, d.value?.currency ?? 'EUR')
 const monthName = (mo: string) => formatMonth(mo, locale.value, true)
@@ -60,7 +68,7 @@ const flowAnchor = '#dashboard-cash-flow'
 const incomeTo = computed(() => (cash.value ? flowAnchor : sales({ status: issued, ...periodQ.value })))
 const expensesTo = computed(() => (cash.value ? flowAnchor : spent(periodQ.value)))
 const incompleteTo = computed(() => spent(cash.value ? { payment: 'paid', incomplete: 'true' } : { incomplete: 'true', ...periodQ.value }))
-const statusLinks = computed(() => ({
+const owedLinks = computed(() => ({
   pendingCollect: sales({ paymentStatus: 'unpaid,partial' }), overdueCollect: sales({ paymentStatus: 'overdue' }),
   pendingPay: spent({ payment: 'pending' }), overduePay: spent({ payment: 'overdue' }),
 }))
@@ -69,8 +77,8 @@ const statusLinks = computed(() => ({
 const nothing = (o: { count: number, total: string }) => o.count === 0 && amountSign(o.total) === 0
 const owedSides = computed(() => (d.value
   ? ([
-      { key: 'receivables', data: d.value.receivables, all: statusLinks.value.pendingCollect, overdue: statusLinks.value.overdueCollect },
-      { key: 'payables', data: d.value.payables, all: statusLinks.value.pendingPay, overdue: statusLinks.value.overduePay },
+      { key: 'receivables', data: d.value.receivables, all: owedLinks.value.pendingCollect, overdue: owedLinks.value.overdueCollect },
+      { key: 'payables', data: d.value.payables, all: owedLinks.value.pendingPay, overdue: owedLinks.value.overduePay },
     ] as const)
   : []))
 const owedFull = computed(() => owedSides.value.filter(s => !nothing(s.data)))
@@ -85,16 +93,16 @@ const quiet = (keys: ('cashIn' | 'cashOut' | 'income' | 'expenses')[]) => !d.val
 const cashMonths = computed(() => (quiet(['cashIn', 'cashOut']) ? [] : monthKeys.value))
 const accrualMonths = computed(() => (quiet(otherCurrency.value ? ['income'] : ['income', 'expenses']) ? [] : monthKeys.value))
 const cashBars = computed<ChartSeries[]>(() => [
-  { label: t('accounting.dashboard.cashFlow.in'), values: d.value?.months.map(x => x.cashIn) ?? [], tone: 'teal', strong: true },
-  { label: t('accounting.dashboard.cashFlow.out'), values: d.value?.months.map(x => x.cashOut) ?? [], tone: 'sand' },
+  { label: t('accounting.dashboard.cashFlow.in'), short: t('accounting.dashboard.cashFlow.inShort'), values: d.value?.months.map(x => x.cashIn) ?? [], tone: 'teal', strong: true },
+  { label: t('accounting.dashboard.cashFlow.out'), short: t('accounting.dashboard.cashFlow.outShort'), values: d.value?.months.map(x => x.cashOut) ?? [], tone: 'sand' },
 ])
-const cashLine = computed<ChartSeries>(() => ({ label: t('accounting.dashboard.cashFlow.net'), values: d.value?.months.map(x => x.net) ?? [], tone: 'sky' }))
+const cashLine = computed<ChartSeries>(() => ({ label: t('accounting.dashboard.cashFlow.net'), short: t('accounting.dashboard.cashFlow.netShort'), values: d.value?.months.map(x => x.net) ?? [], tone: 'sky' }))
 // Expenses in another currency do not apply: unknown in the chart («—»), never 0; so is the result.
 const accrualBars = computed<ChartSeries[]>(() => [
-  { label: t('accounting.dashboard.incomeExpenses.income'), values: d.value?.months.map(x => x.income) ?? [], tone: 'teal', strong: true },
-  { label: t('accounting.dashboard.incomeExpenses.expenses'), values: d.value?.months.map(x => (otherCurrency.value ? null : x.expenses)) ?? [], tone: 'sand' },
+  { label: t('accounting.dashboard.incomeExpenses.income'), short: t('accounting.dashboard.incomeExpenses.incomeShort'), values: d.value?.months.map(x => x.income) ?? [], tone: 'teal', strong: true },
+  { label: t('accounting.dashboard.incomeExpenses.expenses'), short: t('accounting.dashboard.incomeExpenses.expensesShort'), values: d.value?.months.map(x => (otherCurrency.value ? null : x.expenses)) ?? [], tone: 'sand' },
 ])
-const accrualLine = computed<ChartSeries>(() => ({ label: t('accounting.dashboard.incomeExpenses.result'), values: d.value?.months.map(x => (otherCurrency.value ? null : x.result)) ?? [], tone: 'sky' }))
+const accrualLine = computed<ChartSeries>(() => ({ label: t('accounting.dashboard.incomeExpenses.result'), short: t('accounting.dashboard.incomeExpenses.resultShort'), values: d.value?.months.map(x => (otherCurrency.value ? null : x.result)) ?? [], tone: 'sky' }))
 
 // ---- where it goes, where it comes from
 const categoryItems = computed<ChartItem[]>(() => (d.value?.expensesByCategory ?? []).map(c => ({
@@ -106,20 +114,31 @@ const clientItems = computed<ChartItem[]>(() => (d.value?.incomeByClient ?? []).
   to: c.clientId ? sales(cash.value ? { clientId: c.clientId } : { clientId: c.clientId, status: issued, ...periodQ.value }) : undefined,
 })))
 const named = (list: { clientId: string | null }[]) => list.filter(c => c.clientId).length
-/** What the categories add up to, and what of `expenses` is apart (depreciation, or the accounts' adjustments). */
-const apart = computed(() => {
-  if (!d.value) return ''
-  const f = d.value.figures
-  if (cash.value) return amountSign(f.adjustmentsOut) > 0 ? t('accounting.dashboard.byCategory.adjustments', { amount: m(f.adjustmentsOut) }) : ''
-  return amountSign(f.depreciation) !== 0 ? t('accounting.dashboard.byCategory.depreciation', { amount: m(f.depreciation) }) : ''
+/** What of `expenses` is not in the categories (depreciation; in cash, the accounts' adjustments): the server's figure. */
+const apartAmount = computed(() => (d.value ? (cash.value ? d.value.figures.adjustmentsOut : d.value.figures.depreciation) : null))
+const hasApart = computed(() => amountSign(apartAmount.value) !== 0)
+/** Under the categories: «Per categoria X + amortització Y = despeses Z», every amount the server's; with nothing apart,
+ *  what they add up to. */
+const categoryFooter = computed(() => {
+  const f = d.value?.figures
+  if (!f || f.recordedExpenses === null) return ''
+  return hasApart.value
+    ? t(`accounting.dashboard.byCategory.reconcile.${d.value!.basis}`, { recorded: m(f.recordedExpenses), apart: m(apartAmount.value), total: m(f.expenses) })
+    : t(`accounting.dashboard.byCategory.recorded.${d.value!.basis}`, { amount: m(f.recordedExpenses) })
 })
+const categoryEmpty = computed(() => {
+  if (!d.value) return ''
+  if (otherCurrency.value) return t('accounting.dashboard.byCategory.notApply', { currency: d.value.legalEntity.currency, chosen: d.value.currency })
+  return hasApart.value ? t(`accounting.dashboard.byCategory.onlyApart.${d.value.basis}`) : t('accounting.dashboard.byCategory.none')
+})
+const categorySubtitle = computed(() => (!d.value || otherCurrency.value ? undefined : !cash.value || hasApart.value ? t(`accounting.dashboard.byCategory.subtitle.${d.value.basis}`) : undefined))
 </script>
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
     <PageHeader :title="t('accounting.pages.home.title')" :subtitle="t('accounting.pages.home.subtitle')">
       <template #actions>
-        <NuxtLink to="/accounting/sales?tab=invoices&new=1" class="btn btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.dashboard.newInvoice') }}</NuxtLink>
+        <NuxtLink to="/accounting/sales?tab=invoices&new=1" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.dashboard.newInvoice') }}</NuxtLink>
         <NuxtLink to="/accounting/expenses/new" class="btn btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.dashboard.newExpense') }}</NuxtLink>
       </template>
     </PageHeader>
@@ -149,7 +168,7 @@ const apart = computed(() => {
       </div>
     </div>
 
-    <div v-else class="flex flex-col gap-8 transition-opacity motion-reduce:transition-none" :class="busy ? 'opacity-60' : ''" :aria-busy="busy || undefined">
+    <div v-else class="flex flex-col gap-8" :aria-busy="busy || undefined">
       <!-- a company with nothing yet: three independent starting points -->
       <section v-if="firstSteps" class="card bg-base-100" :aria-labelledby="`${uid}-first`">
         <div class="card-body gap-4 [&_p]:grow-0">
@@ -172,18 +191,16 @@ const apart = computed(() => {
       </section>
 
       <template v-else>
-        <!-- the period: how are we doing? and, right under it, what is pending and overdue today -->
+        <!-- the period: how are we doing? -->
         <section class="flex flex-col gap-3" :aria-labelledby="`${uid}-period`">
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <h2 :id="`${uid}-period`" class="text-lg font-bold">{{ t('accounting.dashboard.sections.period') }}</h2>
-            <p v-if="busy" class="text-sm font-semibold inline-flex items-center gap-2" role="status"><span class="loading loading-spinner loading-xs" aria-hidden="true" />{{ t('accounting.dashboard.updating') }}</p>
-            <p v-else class="text-sm muted">{{ rangeText }} · {{ d.legalEntity.name }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
+            <p class="text-sm muted">{{ rangeText }} · {{ d.legalEntity.name }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
+            <p v-if="busy" class="w-full text-sm font-semibold inline-flex items-center gap-2" role="status"><span class="loading loading-spinner loading-xs" aria-hidden="true" />{{ t('accounting.dashboard.updating') }}</p>
           </div>
-          <AccountingDashboardSummary :d="d" :income-to="incomeTo" :expenses-to="expensesTo" :incomplete-to="incompleteTo">
-            <template #status>
-              <AccountingDashboardStatus :receivables="d.receivables" :payables="d.payables" :currency="d.currency" :links="statusLinks" />
-            </template>
-          </AccountingDashboardSummary>
+          <div class="dim" :class="{ 'is-dim': busy }">
+            <AccountingDashboardSummary :d="d" :income-to="incomeTo" :expenses-to="expensesTo" :incomplete-to="incompleteTo" />
+          </div>
         </section>
 
         <!-- today, whatever the period -->
@@ -192,7 +209,7 @@ const apart = computed(() => {
             <h2 :id="`${uid}-today`" class="text-lg font-bold">{{ t('accounting.dashboard.sections.today', { date: todayText }) }}</h2>
             <p class="text-sm muted">{{ t('accounting.dashboard.sections.todayHelp') }}</p>
           </div>
-          <div class="card bg-base-100">
+          <div class="card bg-base-100 dim" :class="{ 'is-dim': scopeChanging }">
             <ul v-if="noneFirst" class="flex flex-col border-b border-[var(--line)]">
               <li v-for="s in owedNone" :key="s.key" class="owed-none">
                 <span class="grid place-items-center size-5 shrink-0 rounded-full border-[1.5px] border-base-content bg-[var(--tone-sage)]" aria-hidden="true"><AppIcon name="check" :size="11" /></span>
@@ -235,25 +252,36 @@ const apart = computed(() => {
             <h2 :id="`${uid}-detail`" class="text-lg font-bold">{{ t('accounting.dashboard.sections.detail') }}</h2>
             <p class="text-sm muted">{{ rangeText }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
           </div>
-          <div class="card bg-base-100">
+          <!-- nothing at all in the period (in another currency, typically): one line instead of empty charts and lists -->
+          <div v-if="!d.hasActivity" class="card bg-base-100 dim" :class="{ 'is-dim': busy }">
+            <p class="card-body py-4 text-sm flex-row items-start gap-2">
+              <AppIcon name="help" :size="16" class="mt-0.5 shrink-0" />
+              <span>{{ otherCurrency ? t('accounting.dashboard.sections.detailNoneCurrency', { currency: d.currency, companyCurrency: d.legalEntity.currency }) : t('accounting.dashboard.sections.detailNone') }}</span>
+            </p>
+          </div>
+          <div v-else class="card bg-base-100 dim" :class="{ 'is-dim': busy }">
             <!-- side by side only on a wide screen: below ~480 px a chart drops to its monthly net -->
             <div class="grid" :class="cash ? '' : '2xl:grid-cols-2 divided'">
               <div id="dashboard-cash-flow" class="scroll-mt-20 min-w-0">
-                <ChartMonthlyBars :title="t('accounting.dashboard.cashFlow.title')" :months="cashMonths" :bars="cashBars" :line="cashLine" :currency="d.currency" :heading-level="3" compact-line-only bare />
+                <ChartMonthlyBars
+                  :title="t('accounting.dashboard.cashFlow.title')" :months="cashMonths" :bars="cashBars" :line="cashLine"
+                  :line-title="t('accounting.dashboard.cashFlow.netTitle')" :line-help="t('accounting.dashboard.cashFlow.netHelp')"
+                  :currency="d.currency" :heading-level="3" compact-line-only bare
+                />
               </div>
-              <ChartMonthlyBars v-if="!cash" :title="t('accounting.dashboard.incomeExpenses.title')" :months="accrualMonths" :bars="accrualBars" :line="accrualLine" :currency="d.currency" :heading-level="3" bare />
+              <ChartMonthlyBars
+                v-if="!cash" :title="t('accounting.dashboard.incomeExpenses.title')" :months="accrualMonths" :bars="accrualBars" :line="accrualLine"
+                :line-title="t('accounting.dashboard.incomeExpenses.resultTitle')" :currency="d.currency" :heading-level="3" bare
+              />
             </div>
             <div class="grid lg:grid-cols-2 divided border-t border-[var(--line)]">
               <AccountingDashboardBreakdown
-                :title="t('accounting.dashboard.byCategory.title')" :items="categoryItems" :currency="d.currency" tone="sand" bare
+                :title="t('accounting.dashboard.byCategory.title')" :subtitle="categorySubtitle" :items="categoryItems" :currency="d.currency" tone="sand" bare
                 :count-text="t('accounting.dashboard.byCategory.count', { n: categoryItems.length }, categoryItems.length)"
-                :empty="otherCurrency ? t('accounting.dashboard.byCategory.notApply', { currency: d.legalEntity.currency, chosen: d.currency }) : t('accounting.dashboard.byCategory.none')"
+                :empty="categoryEmpty"
               >
-                <template v-if="d.figures.recordedExpenses !== null && categoryItems.length" #footer>
-                  <p class="text-meta muted border-t border-[var(--line)] pt-2.5">
-                    <span class="font-semibold text-base-content">{{ t(`accounting.dashboard.byCategory.recorded.${d.basis}`, { amount: m(d.figures.recordedExpenses) }) }}</span>
-                    {{ apart ? ` ${apart}` : '' }}
-                  </p>
+                <template v-if="categoryFooter && categoryItems.length" #footer>
+                  <p class="text-meta font-semibold num border-t border-[var(--line)] pt-2.5">{{ categoryFooter }}</p>
                 </template>
               </AccountingDashboardBreakdown>
               <AccountingDashboardBreakdown
@@ -266,8 +294,9 @@ const apart = computed(() => {
         </section>
 
         <AccountingDashboardLatest
+          class="dim" :class="{ 'is-dim': scopeChanging }"
           :latest="d.latest" :currency="d.currency" :company-currency="d.legalEntity.currency"
-          :expenses-apply="d.expensesApply" :legal-entity-id="d.legalEntity.id"
+          :expenses-apply="d.expensesApply" :legal-entity-id="d.legalEntity.id" :entity-name="d.legalEntity.name"
         />
       </template>
 
@@ -278,6 +307,10 @@ const apart = computed(() => {
 </template>
 
 <style scoped>
+/* While a new answer comes, what it will change is dimmed (the rest stays as it is: it does not change). */
+.dim { transition: opacity 150ms; }
+.dim.is-dim { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .dim { transition: none; } }
 /* Skeletons: soft hairline-coloured blocks (DaisyUI's `skeleton` is ink in this theme), still with reduced motion. */
 .bone { border-radius: 6px; background: var(--line); animation: bone 1.4s ease-in-out infinite; }
 @keyframes bone { 50% { opacity: .55; } }

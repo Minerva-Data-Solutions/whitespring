@@ -436,6 +436,8 @@ html { scroll-padding-top: 5rem; }
   --vis-tooltip-transition-duration: 150ms;
 }
 .chart-tooltip { font-size: 0.8125rem; line-height: 1.4; }
+/* The chosen month's label on the x axis (ChartMonthlyBarsPlot marks its tick): ink and bold, with the darker band. */
+.chart-plot g.tick.tick-chosen > text { fill: var(--color-base-content) !important; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .chart-plot { --vis-tooltip-transition-duration: 0ms; } }
 /* Overdue (accounting home): the incident tone, hatched, so it never depends on the colour alone. */
 .owed-late { background: repeating-linear-gradient(135deg, var(--tone-rose) 0 4px, color-mix(in oklab, var(--tone-rose) 55%, var(--color-base-content)) 4px 6px); }

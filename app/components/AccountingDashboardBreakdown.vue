@@ -15,12 +15,14 @@ const props = withDefaults(defineProps<{
   currency: string
   /** «10 categories», «4 clients». */
   countText?: string
+  /** What the list leaves out, under the title («Sense amortització»). */
+  subtitle?: string
   tone: ChartTone
   keepOrder?: boolean
   /** What is said when there is nothing. */
   empty: string
   bare?: boolean
-}>(), { countText: undefined, keepOrder: false, bare: false })
+}>(), { countText: undefined, subtitle: undefined, keepOrder: false, bare: false })
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -42,6 +44,7 @@ const width = (amount: string) => {
       <div class="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 :id="`${uid}-h`" class="section-title">{{ title }}</h3>
         <span v-if="countText && rows.length" class="text-meta muted">{{ countText }}</span>
+        <p v-if="subtitle" class="w-full text-sm muted">{{ subtitle }}</p>
       </div>
       <p v-if="!rows.length" class="text-sm muted">{{ empty }}</p>
       <ul v-else :id="`${uid}-list`" class="flex flex-col gap-2.5">

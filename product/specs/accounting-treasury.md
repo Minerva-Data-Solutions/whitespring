@@ -561,6 +561,44 @@ Per ordre de risc:
     que la configuració: registrar un moviment mentre s'edita el compte ja no fa un deadlock (prova a
     `tests/treasury-movements.test.ts`). Cobrar una factura o pagar una despesa no toca la fila de la societat.
 
+- **Revisió UI/UX (ronda 3, 2026-12-04).** Decisions del líder sobre el tercer informe (UI 7, UX 6) i la revisió de
+  codi, INICIALS; canvien part de la ronda 2:
+  - **Enllaços compartits.** Una adreça amb algun paràmetre de l'Inici és una vista sencera: el que no diu és el
+    valor per defecte, no el que el navegador recordava (`dashboardViewFromQuery`). L'adreça que escriu la pàgina diu
+    sempre la societat efectiva, el període (amb `from` i `to` si és un interval) i el criteri; la moneda, si no és la
+    de la societat (`dashboardQueryOf`; proves a `tests/dashboard-period.test.ts`).
+  - **Resultat.** L'etiqueta continua sent «Resultat»; just sota l'import, «Ingressos menys despeses, amortització
+    inclosa.» (Facturat) o «Entrades menys sortides.» (Cobrat i pagat). Les despeses sense import (falta el canvi) i
+    l'amortització desconeguda s'avisen al costat del resultat, amb l'enllaç.
+  - **Sense la línia «Avui».** Fora de la targeta del resultat (repetia «Situació d'avui», que ve just després).
+  - **Dies de retard.** El «Desglossament per dies de retard» queda plegat també a l'escriptori; el vençut, el seu
+    import i l'enllaç sempre es veuen. Si només hi ha un costat pendent, la part vençuda va a la seva dreta.
+  - **Mes triat.** Una frase pròpia sota «‹ mes ›»: «Desembre del 2026: ingressos 3.510,00 € · despeses 11.403,86 € ·
+    resultat −7.893,86 €» (a caixa, «entrades … · sortides … · variació …»), regió `aria-live`; la llegenda només té
+    noms i colors. El mes triat té una banda més fosca i l'etiqueta de l'eix en negreta.
+  - **Gràfic del resultat.** Més alt (≈ 40 % del principal), amb títol propi «Resultat mensual» («Variació de caixa
+    mensual · Entrades menys sortides» al flux de caixa) i marques només al mínim, al 0 i al màxim. Sense agregar per
+    trimestres: els gràfics són per mes; amb molts mesos les barres s'estrenyen (menys espai entre grups), mai amb
+    desplaçament lateral. Al mòbil, el flux de caixa només dibuixa la variació, amb el títol i «Entrades menys
+    sortides» a sobre; les entrades i les sortides del mes són a la frase del mes.
+  - **Categories.** «Despeses per categoria» amb el subtítol «Sense amortització» (a caixa, «Sense comissions ni ajustos
+    dels comptes», si n'hi ha) i, a sota, la conciliació amb el total: «Per categoria 27.012,97 € + amortització
+    1.091,25 € = despeses 28.104,22 €» (tot del servidor: `recordedExpenses`, `depreciation` o `adjustmentsOut`,
+    `expenses`; cap camp nou). Sense categories però amb amortització: «No hi ha despeses registrades per categoria. El
+    total del període és amortització.».
+  - **Activitat recent.** Subtítol «Els últims documents, sigui quin sigui el període.» amb la societat i la moneda.
+  - **Sense activitat al període** (típicament en una altra moneda): tot el «Detall del període» és una línia, «No hi
+    ha ingressos ni cobraments en USD en aquest període. Les despeses es registren en EUR.»; «Situació d'avui», els
+    comptes i l'activitat recent es queden.
+  - **Càrrega.** Només s'atenuen el resultat i el detall del període («Situació d'avui» i l'activitat recent, només si
+    canvia la societat o la moneda); al costat del títol, «S'està actualitzant… Es mostren les dades anteriors.».
+  - **Compte al mòbil.** Una llista en lloc de la taula: la data, la descripció i el document a tota l'amplada, una
+    línia «Import −268,50 € · Saldo 21.436,88 €» i el botó d'esborrar a part, al final de la fila.
+  - **Vocabulari i accions.** «Variació de caixa» (el net d'entrades i sortides del període o del mes) en lloc de
+    «Saldo net» i «Saldo del període»; «Saldo» només per als comptes. Ajuda del criteri: «Facturat: segons la data de
+    les factures i les despeses.» / «Cobrat i pagat: segons la data dels cobraments i els pagaments.». «Nova factura» és
+    el botó principal i «Nova despesa» el secundari, com a les llistes.
+
 ### OR-6 — Exportacions de vendes
 
 - **Goal:** el registre de factures emeses i el de cobraments surten en CSV i JSON.

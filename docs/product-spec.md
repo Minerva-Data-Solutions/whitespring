@@ -428,15 +428,19 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   els avisos de despeses recurrents apunten a les adreces noves.
 - **Inici:** capçalera amb la societat, el període (Aquest any per defecte · Aquest mes · Aquest trimestre · Trimestre
   passat · Últims 12 mesos · Any passat · Interval; com a molt 36 mesos), la moneda i el commutador **Facturat | Cobrat
-  i pagat** (meritació i caixa; es recorda). A sota: Ingressos, Despeses i Resultat («Resultat positiu» / «Resultat
-  negatiu», amb signe) i, a la mateixa targeta, una línia amb el pendent i el vençut d'avui per cobrar i per pagar; Per
-  cobrar i Per pagar (obert i vençut, el vençut dit amb text i per antiguitat: 1–30, 31–60, 61–90 i més de 90 dies);
-  «Flux de caixa» (entrades i sortides per mes i, a sota, el saldo net, sempre de caixa); «Ingressos i despeses» (per
-  mes i, a sota, el resultat, del criteri triat); a cada gràfic, un mes triat amb «‹ ›» o el desplegable i la llegenda
-  amb els seus valors; «Despeses per categoria»; «Ingressos per client» (els cinc primers i «altres»); «Comptes» (el
-  saldo d'avui de cada compte actiu, a la seva moneda, enllaç a la seva fitxa) i «Activitat recent» (les cinc últimes
-  factures, despeses i cobraments). Amb una moneda que no és la de la societat no hi ha resultat: mana «Ingressos en
-  USD» i el resultat diu que no està disponible (les despeses es registren a la moneda de la societat). Cada
+  i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
+  la mateixa vista, i el que no diu és el valor per defecte). A sota: Ingressos, Despeses i Resultat («Ingressos menys
+  despeses, amortització inclosa.»; a caixa, «Variació de caixa», entrades menys sortides; amb signe i «Resultat
+  positiu» / «Resultat negatiu», i al costat el que no hi suma); «Situació d'avui»: Per cobrar i Per pagar (obert i
+  vençut, el vençut dit amb text i, plegat, per antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo
+  d'avui de cada compte actiu, a la seva moneda, enllaç a la seva fitxa); «Flux de caixa» (entrades i sortides per mes
+  i, a sota, la variació de caixa mensual, sempre de caixa); «Ingressos i despeses» (per mes i, a sota, el resultat
+  mensual, del criteri triat); a cada gràfic, un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors
+  («Desembre del 2026: ingressos … · despeses … · resultat …»); «Despeses per categoria» (sense amortització, amb la
+  conciliació amb el total); «Ingressos per client» (els cinc primers i «altres») i «Activitat recent» (les cinc
+  últimes factures, despeses i cobraments, sigui quin sigui el període). Amb una moneda que no és la de la societat no
+  hi ha resultat: mana «Ingressos en USD» i el resultat diu que no està disponible (les despeses es registren a la
+  moneda de la societat); sense res al període, el detall és una sola línia que ho diu. Cada
   xifra porta a la llista filtrada (per cobrar vençut → Vendes › Factures amb `paymentStatus=overdue`; per pagar vençut
   → Despeses amb `payment=overdue`; incompletes → `incomplete=true`). Tot ho calcula el servidor en una sola lectura
   (`GET /accounting/dashboard`); la pàgina només ho pinta.

@@ -2,30 +2,25 @@
 // period (a preset or an interval of months), the currency and the basis, and the answer of GET /accounting/dashboard.
 //
 // The basis and the period are remembered per browser (`accounting.home`), the company too (`accounting.homeEntity`);
-// all of it is also in the address (`period`, `from`, `to`, `basis`, `legalEntityId`, `currency`, only what is not the
-// default), and an address wins over what was remembered. An interval being edited, or longer than 36 months, never
+// all of it is also in the address (`legalEntityId`, `period`, `from`, `to`, `basis` always; `currency` when it is not the
+// company's). An address with any of them wins over what was remembered, as a whole: what it leaves out is the default
+// (code review round 3: a shared link opens the same view). An interval being edited, or longer than 36 months, never
 // asks: the last valid question stays. A remembered company that is gone (or an old link: 404) falls back to the
 // server's default one. Call it once, synchronously, from the component that owns the page.
-import { DASHBOARD_MAX_MONTHS, DASHBOARD_PERIODS, monthChoices, periodMonths, type Dashboard, type DashboardBasis, type DashboardPeriod } from '~/utils/dashboard'
-
-const monthOf = (v: unknown): v is string => typeof v === 'string' && isMonth(v)
+import { DASHBOARD_DEFAULTS, DASHBOARD_MAX_MONTHS, DASHBOARD_PERIODS, dashboardQueryOf, dashboardViewFromQuery, monthChoices, periodMonths, type Dashboard, type DashboardBasis, type DashboardPeriod, type DashboardPrefs } from '~/utils/dashboard'
 
 export function useDashboardQuery() {
   const route = useRoute()
   const tz = useTz()
 
-  const prefs = usePersistedRef<{ basis: DashboardBasis, period: DashboardPeriod, from: string, to: string }>('accounting.home', { basis: 'accrual', period: 'thisYear', from: '', to: '' })
+  const prefs = usePersistedRef<DashboardPrefs>('accounting.home', { ...DASHBOARD_DEFAULTS })
   const entityPref = usePersistedRef('accounting.homeEntity', '')
   const currency = ref('')
   useLinkFilters(() => {
-    const q = route.query
-    const next = { ...prefs.value }
-    if (q.basis === 'accrual' || q.basis === 'cash') next.basis = q.basis
-    if (DASHBOARD_PERIODS.includes(q.period as DashboardPeriod) && q.period !== 'custom') next.period = q.period as DashboardPeriod
-    if (monthOf(q.from) && monthOf(q.to)) Object.assign(next, { period: 'custom', from: q.from, to: q.to })
-    prefs.value = next
-    if (typeof q.legalEntityId === 'string') entityPref.value = q.legalEntityId
-    if (typeof q.currency === 'string' && /^[A-Z]{3}$/.test(q.currency)) currency.value = q.currency
+    const view = dashboardViewFromQuery(route.query, prefs.value)
+    prefs.value = view.prefs
+    if (view.entity !== undefined) entityPref.value = view.entity ?? ''
+    if (view.currency !== undefined) currency.value = view.currency ?? ''
   })
   // An older stored value may lack a field or carry an unknown one.
   if (!DASHBOARD_PERIODS.includes(prefs.value.period)) prefs.value.period = 'thisYear'
@@ -79,21 +74,15 @@ export function useDashboardQuery() {
     set: (v: string) => { currency.value = v === data.value?.legalEntity.currency ? '' : v },
   })
 
-  // The address follows the controls (only what differs from the defaults), so a link opens this same view.
+  // The address follows the controls and always states the view (the company that is shown included), so a link opens
+  // this same view whatever the browser that opens it remembers.
   onMounted(() => {
-    watch([prefs, entityPref, currency], () => {
-      const p = prefs.value
-      const query: Record<string, string> = {
-        ...(p.period === 'custom' ? { from: p.from, to: p.to } : p.period !== 'thisYear' ? { period: p.period } : {}),
-        ...(p.basis !== 'accrual' ? { basis: p.basis } : {}),
-        ...(entityPref.value ? { legalEntityId: entityPref.value } : {}),
-        ...(currency.value ? { currency: currency.value } : {}),
-      }
-      void navigateTo({ query, hash: route.hash }, { replace: true })
+    watch([prefs, entity, currency], () => {
+      void navigateTo({ query: dashboardQueryOf(prefs.value, entity.value, currency.value), hash: route.hash }, { replace: true })
     }, { deep: true, immediate: true })
   })
 
-  return { prefs, period, basis, range, rangeOk, months, entity, entityOptions, currencyValue, last, data, error, status, refresh }
+  return { prefs, period, basis, range, rangeOk, months, entity, entityOptions, currencyValue, last, asked, data, error, status, refresh }
 }
 
 export type DashboardQueryState = ReturnType<typeof useDashboardQuery>

@@ -2,7 +2,7 @@
 // year ends), the interval's choices and limit, the civil days a figure's list is filtered by, and the sign of an amount
 // read exactly (never through a float).
 import { describe, expect, it } from 'vitest'
-import { amountSign, listLink, monthChoices, monthDays, periodMonths } from '../app/utils/dashboard'
+import { amountSign, dashboardQueryOf, dashboardViewFromQuery, listLink, monthChoices, monthDays, periodMonths, type DashboardPrefs } from '../app/utils/dashboard'
 import { dayPeriod } from '../app/utils/periods'
 import { monthCount } from '../shared/utils/tz'
 
@@ -64,5 +64,30 @@ describe('day periods (exports, an account\'s movements)', () => {
     expect(dayPeriod('lastQuarter', '2027-02-10')).toEqual({ from: '2026-10-01', to: '2026-12-31' })
     expect(dayPeriod('thisYear', '2026-12-03')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
     expect(dayPeriod('lastYear', '2026-12-03')).toEqual({ from: '2025-01-01', to: '2025-12-31' })
+  })
+})
+
+describe('a shared view of the home (code review round 3)', () => {
+  const stored: DashboardPrefs = { basis: 'cash', period: 'lastYear', from: '', to: '' }
+
+  it('an address without the home\'s parameters keeps what this browser remembered', () => {
+    expect(dashboardViewFromQuery({}, stored)).toEqual({ prefs: stored })
+    expect(dashboardViewFromQuery({ tab: 'invoices' }, stored)).toEqual({ prefs: stored })
+  })
+
+  it('an address with any of them is a whole view: what it leaves out is the default, not the remembered', () => {
+    expect(dashboardViewFromQuery({ legalEntityId: 'e1' }, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: 'e1', currency: null })
+    expect(dashboardViewFromQuery({ basis: 'accrual', period: 'thisYear' }, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: null, currency: null })
+    expect(dashboardViewFromQuery({ period: 'custom', from: '2025-03', to: '2026-02', currency: 'USD' }, stored)).toEqual({ prefs: { basis: 'accrual', period: 'custom', from: '2025-03', to: '2026-02' }, entity: null, currency: 'USD' })
+    // Unknown values fall back to the defaults too.
+    expect(dashboardViewFromQuery({ basis: 'x', period: 'nope', currency: 'usd' }, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: null, currency: null })
+  })
+
+  it('the address the page writes always says the basis, the period and the company', () => {
+    expect(dashboardQueryOf({ basis: 'accrual', period: 'thisYear', from: '', to: '' }, 'e1', '')).toEqual({ legalEntityId: 'e1', period: 'thisYear', basis: 'accrual' })
+    expect(dashboardQueryOf({ basis: 'cash', period: 'custom', from: '2025-03', to: '2026-02' }, 'e1', 'USD')).toEqual({ legalEntityId: 'e1', period: 'custom', from: '2025-03', to: '2026-02', basis: 'cash', currency: 'USD' })
+    // Read back, it is the same view in a browser that remembers another one.
+    const q = dashboardQueryOf({ basis: 'accrual', period: 'thisYear', from: '', to: '' }, 'e1', '')
+    expect(dashboardViewFromQuery(q, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: 'e1', currency: null })
   })
 })

@@ -3190,17 +3190,19 @@
         "cash": "Cobrat i pagat"
       },
       "basisHelp": {
-        "accrual": "Facturat (meritació): factures emeses i despeses per la data del document.",
-        "cash": "Cobrat i pagat (caixa): entrades i sortides per la data del cobrament o del pagament."
+        "accrual": "Facturat: segons la data de les factures i les despeses.",
+        "cash": "Cobrat i pagat: segons la data dels cobraments i els pagaments."
       },
-      "updating": "S'està actualitzant…",
+      "updating": "S'està actualitzant… Es mostren les dades anteriors.",
       "newInvoice": "Nova factura",
       "newExpense": "Nova despesa",
       "sections": {
         "period": "Resultat del període",
         "today": "Situació d'avui · {date}",
         "todayHelp": "El que queda per cobrar i per pagar i el saldo dels comptes, sigui quin sigui el període.",
-        "detail": "Detall del període"
+        "detail": "Detall del període",
+        "detailNone": "No hi ha ingressos, despeses ni cobraments en aquest període.",
+        "detailNoneCurrency": "No hi ha ingressos ni cobraments en {currency} en aquest període. Les despeses es registren en {companyCurrency}."
       },
       "loadFailed": "No hem pogut carregar el resum.",
       "loadFailedText": "Torna-ho a provar; els filtres es queden com estan.",
@@ -3209,7 +3211,7 @@
           "income": "Ingressos",
           "expenses": "Despeses",
           "result": "Resultat",
-          "resultHelp": "Ingressos menys despeses del període.",
+          "resultHelp": "Ingressos menys despeses, amortització inclosa.",
           "up": "Resultat positiu",
           "down": "Resultat negatiu",
           "even": "Resultat zero",
@@ -3219,11 +3221,11 @@
         "cash": {
           "income": "Entrades",
           "expenses": "Sortides",
-          "result": "Saldo del període",
-          "resultHelp": "Entrades menys sortides del període.",
-          "up": "Saldo positiu",
-          "down": "Saldo negatiu",
-          "even": "Saldo zero",
+          "result": "Variació de caixa",
+          "resultHelp": "Entrades menys sortides.",
+          "up": "Variació positiva",
+          "down": "Variació negativa",
+          "even": "Sense variació",
           "incomeIn": "Entrades en {currency}",
           "noIncome": "Sense entrades en aquest període"
         },
@@ -3278,37 +3280,47 @@
         "seeOverdue": "Mostra les despeses vençudes",
         "overdueNone": "Cap despesa vençuda."
       },
-      "status": {
-        "today": "Avui",
-        "collect": "Pendent de cobrar",
-        "pay": "Pendent de pagar",
-        "overdue": "Vençut",
-        "noneOverdue": "Cap import vençut",
-        "collectNone": "Res pendent de cobrar",
-        "payNone": "Res pendent de pagar"
-      },
       "cashFlow": {
         "title": "Flux de caixa",
         "in": "Entrades",
         "out": "Sortides",
-        "net": "Saldo net"
+        "net": "Variació de caixa",
+        "inShort": "entrades",
+        "outShort": "sortides",
+        "netShort": "variació",
+        "netTitle": "Variació de caixa mensual",
+        "netHelp": "Entrades menys sortides"
       },
       "incomeExpenses": {
         "title": "Ingressos i despeses",
         "income": "Ingressos",
         "expenses": "Despeses",
-        "result": "Resultat"
+        "result": "Resultat",
+        "incomeShort": "ingressos",
+        "expensesShort": "despeses",
+        "resultShort": "resultat",
+        "resultTitle": "Resultat mensual"
       },
       "byCategory": {
         "title": "Despeses per categoria",
         "count": "{n} categoria | {n} categories",
+        "subtitle": {
+          "accrual": "Sense amortització",
+          "cash": "Sense comissions ni ajustos dels comptes"
+        },
         "none": "No hi ha cap despesa en aquest període.",
+        "onlyApart": {
+          "accrual": "No hi ha despeses registrades per categoria. El total del període és amortització.",
+          "cash": "No hi ha despeses pagades per categoria. El total del període són comissions i ajustos dels comptes."
+        },
         "recorded": {
           "accrual": "Despeses del període: {amount}.",
           "cash": "Despeses pagades: {amount}."
         },
-        "depreciation": "Amortització, a part: {amount}.",
-        "adjustments": "Comissions i ajustos dels comptes, a part: {amount}.",
+        "reconcile": {
+          "accrual": "Per categoria {recorded} + amortització {apart} = despeses {total}",
+          "cash": "Per categoria {recorded} + comissions i ajustos {apart} = sortides {total}"
+        },
         "notApply": "No hi ha despeses registrades en {chosen}: es registren en {currency}."
       },
       "byClient": {
@@ -3337,6 +3349,7 @@
       },
       "latest": {
         "title": "Activitat recent",
+        "help": "Els últims documents, sigui quin sigui el període.",
         "tabs": {
           "invoices": "Factures",
           "expenses": "Despeses",
@@ -3391,7 +3404,6 @@
       "movement": "Moviment",
       "amount": "Import",
       "balanceAfter": "Saldo",
-      "balanceAfterShort": "Saldo: {amount}",
       "actions": "Accions",
       "balanceBefore": "Saldo anterior",
       "balanceEnd": "Saldo al final del període",
@@ -4737,6 +4749,7 @@
     "prevMonth": "Mes anterior",
     "nextMonth": "Mes següent",
     "tableCaption": "{title} per mes, en {currency}",
+    "readout": "{month}: {values}",
     "monthly": {
       "summary": "De {from} a {to}: {parts}.",
       "summaryOne": "{month}: {parts}.",

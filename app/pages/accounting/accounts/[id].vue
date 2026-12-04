@@ -4,8 +4,9 @@
 // for a period (the last 90 days by default, or this month, a quarter, a year or any range of at most 366 days): date,
 // what it was (a payment with its invoice, a paid expense, a transfer with the other account, an adjustment), the amount
 // as an entry or an exit (in words and with its sign, not only by colour) and the balance after it, between the balance
-// before the period and at its end (on a phone the balance goes under the amount, «Saldo: …», and the balances before
-// and at the end sit in the amount column, so nothing needs a sideways scroll; UI review round 2). Everything is the server's: the page only shows it. «Transferència» and «Ajust»
+// before the period and at its end. On a phone a list instead of the table (UI review round 3): the date, the description
+// and its document full width, then one line «Import −268,50 € · Saldo 21.436,88 €», and the delete button apart at the
+// end of the row. Everything is the server's: the page only shows it. «Transferència» and «Ajust»
 // open TreasuryMovementDialog (not for an archived account); a transfer or an adjustment is deleted with a
 // confirmation. «Exporta» downloads the same period as CSV. Only with the accounting flag.
 import { groupedIban } from '~/utils/documents'
@@ -137,32 +138,56 @@ async function remove(mv: Movement) {
           <p v-if="!rangeOk" id="account-range" class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
           <LoadError v-else-if="listError" compact :text="t('accounting.account.loadFailed')" @retry="refreshList()" />
           <div v-else-if="list" class="relative overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) })" :aria-busy="listStatus === 'pending' || undefined">
-            <table class="w-full text-[0.8125rem] sm:text-sm [&_td]:py-1.5 [&_th]:py-1.5 [&_td:not(:first-child)]:pl-3">
+            <!-- a phone: one movement per row, its description full width, then «Import · Saldo» on one line; delete apart -->
+            <ul class="sm:hidden flex flex-col text-sm">
+              <li class="mv-edge muted"><span>{{ t('accounting.account.balanceBefore') }}</span><span class="num">{{ m(list.balanceBefore) }}</span></li>
+              <li v-if="!list.movements.length" class="py-2.5 muted border-b border-[var(--line)]">{{ t('accounting.account.none') }}</li>
+              <li v-for="mv in list.movements" :key="`${mv.type}:${mv.id}`" class="flex items-start gap-2 py-2.5 border-b border-[var(--line)]">
+                <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <span class="text-meta muted">{{ day(mv.date) }}</span>
+                  <span class="font-medium break-words">{{ typeLabel(mv) }}</span>
+                  <span v-if="mv.concept || mv.document" class="text-meta muted break-words">
+                    <template v-if="mv.concept">{{ mv.concept }}</template>
+                    <template v-if="mv.concept && mv.document"> · </template>
+                    <NuxtLink v-if="mv.document" :to="documentPath(mv.document)" class="link">{{ documentLabel(mv.document) }}</NuxtLink>
+                  </span>
+                  <span class="text-meta mt-0.5 flex flex-wrap items-baseline gap-x-1">
+                    <span class="muted">{{ t('accounting.account.amount') }}</span>
+                    <span class="num font-semibold"><span class="sr-only">{{ t(mv.amount.startsWith('-') ? 'accounting.account.out' : 'accounting.account.in') }}&nbsp;</span><span aria-hidden="true">{{ mv.amount.startsWith('-') ? '−' : '+' }}</span>{{ unsigned(mv.amount) }}</span>
+                    <span class="muted" aria-hidden="true">·</span>
+                    <span class="muted">{{ t('accounting.account.balanceAfter') }}</span>
+                    <span class="num">{{ m(mv.balance) }}</span>
+                  </span>
+                </div>
+                <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-sm btn-square shrink-0 -mr-1.5" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="16" /></button>
+              </li>
+              <li class="mv-edge font-semibold"><span>{{ t('accounting.account.balanceEnd') }}</span><span class="num">{{ m(list.balanceAfter) }}</span></li>
+            </ul>
+            <table class="max-sm:hidden w-full text-sm [&_td]:py-1.5 [&_th]:py-1.5 [&_td:not(:first-child)]:pl-3">
               <caption class="sr-only">{{ t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) }) }}</caption>
               <thead>
                 <tr class="text-meta muted border-b border-[var(--line)]">
-                  <th scope="col" class="font-normal text-left whitespace-nowrap hidden sm:table-cell">{{ t('accounting.account.date') }}</th>
-                  <th scope="col" class="font-normal text-left sm:pl-3">{{ t('accounting.account.movement') }}</th>
+                  <th scope="col" class="font-normal text-left whitespace-nowrap">{{ t('accounting.account.date') }}</th>
+                  <th scope="col" class="font-normal text-left pl-3">{{ t('accounting.account.movement') }}</th>
                   <th scope="col" class="font-normal text-right pl-3">{{ t('accounting.account.amount') }}</th>
-                  <th scope="col" class="font-normal text-right pl-3 hidden sm:table-cell">{{ t('accounting.account.balanceAfter') }}</th>
-                  <th scope="col" class="pl-3 hidden sm:table-cell"><span class="sr-only">{{ t('accounting.account.actions') }}</span></th>
+                  <th scope="col" class="font-normal text-right pl-3">{{ t('accounting.account.balanceAfter') }}</th>
+                  <th scope="col" class="pl-3"><span class="sr-only">{{ t('accounting.account.actions') }}</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="border-b border-[var(--line)]">
-                  <td class="hidden sm:table-cell" />
-                  <th scope="row" class="font-normal text-left muted max-sm:pl-0! sm:pl-3">{{ t('accounting.account.balanceBefore') }}</th>
-                  <td class="num text-right whitespace-nowrap"><span class="sm:hidden">{{ m(list.balanceBefore) }}</span></td>
-                  <td class="num text-right whitespace-nowrap hidden sm:table-cell">{{ m(list.balanceBefore) }}</td>
-                  <td class="hidden sm:table-cell" />
+                  <td />
+                  <th scope="row" class="font-normal text-left muted pl-3">{{ t('accounting.account.balanceBefore') }}</th>
+                  <td />
+                  <td class="num text-right whitespace-nowrap">{{ m(list.balanceBefore) }}</td>
+                  <td />
                 </tr>
                 <tr v-if="!list.movements.length">
-                  <td colspan="5" class="muted max-sm:pl-0!">{{ t('accounting.account.none') }}</td>
+                  <td colspan="5" class="muted">{{ t('accounting.account.none') }}</td>
                 </tr>
                 <tr v-for="mv in list.movements" :key="`${mv.type}:${mv.id}`" class="border-b border-[var(--line)] align-top">
-                  <td class="whitespace-nowrap hidden sm:table-cell">{{ day(mv.date) }}</td>
-                  <td class="sm:min-w-40 max-sm:pl-0!">
-                    <div class="sm:hidden text-meta muted">{{ day(mv.date) }}</div>
+                  <td class="whitespace-nowrap">{{ day(mv.date) }}</td>
+                  <td class="min-w-40">
                     <div class="font-medium break-words">{{ typeLabel(mv) }}</div>
                     <div v-if="mv.concept || mv.document" class="text-meta muted break-words">
                       <template v-if="mv.concept">{{ mv.concept }}</template>
@@ -173,23 +198,20 @@ async function remove(mv: Movement) {
                   <td class="num text-right whitespace-nowrap">
                     <span class="sr-only">{{ t(mv.amount.startsWith('-') ? 'accounting.account.out' : 'accounting.account.in') }}</span>
                     <span aria-hidden="true">{{ mv.amount.startsWith('-') ? '−' : '+' }}</span>{{ unsigned(mv.amount) }}
-                    <!-- on a phone the balance column is gone: the running balance (and the delete button) go under the amount -->
-                    <span class="sm:hidden block text-meta muted font-normal">{{ t('accounting.account.balanceAfterShort', { amount: m(mv.balance) }) }}</span>
-                    <button v-if="manual(mv)" type="button" class="sm:hidden btn btn-ghost btn-xs -mr-2 mt-0.5" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
                   </td>
-                  <td class="num text-right whitespace-nowrap hidden sm:table-cell">{{ m(mv.balance) }}</td>
-                  <td class="text-right hidden sm:table-cell">
+                  <td class="num text-right whitespace-nowrap">{{ m(mv.balance) }}</td>
+                  <td class="text-right">
                     <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
                   </td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr>
-                  <td class="hidden sm:table-cell" />
-                  <th scope="row" class="text-left max-sm:pl-0! sm:pl-3">{{ t('accounting.account.balanceEnd') }}</th>
-                  <td class="num text-right whitespace-nowrap font-semibold"><span class="sm:hidden">{{ m(list.balanceAfter) }}</span></td>
-                  <td class="num text-right whitespace-nowrap font-semibold hidden sm:table-cell">{{ m(list.balanceAfter) }}</td>
-                  <td class="hidden sm:table-cell" />
+                  <td />
+                  <th scope="row" class="text-left pl-3">{{ t('accounting.account.balanceEnd') }}</th>
+                  <td />
+                  <td class="num text-right whitespace-nowrap font-semibold">{{ m(list.balanceAfter) }}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>
@@ -201,3 +223,9 @@ async function remove(mv: Movement) {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* The balances before and at the end of the period, on a phone: the words left, the amount right. */
+.mv-edge { display: flex; justify-content: space-between; gap: 0.75rem; padding-block: 0.625rem; border-bottom: 1px solid var(--line); }
+.mv-edge:last-child { border-bottom: 0; }
+</style>

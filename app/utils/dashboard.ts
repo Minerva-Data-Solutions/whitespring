@@ -85,3 +85,36 @@ export function amountSign(amount: string | null | undefined): -1 | 0 | 1 {
   if (!/[1-9]/.test(t)) return 0
   return t.startsWith('-') ? -1 : 1
 }
+
+/** What the home asks for, besides the company and the currency: remembered per browser and stated in the address. */
+export interface DashboardPrefs { basis: DashboardBasis, period: DashboardPeriod, from: string, to: string }
+export const DASHBOARD_DEFAULTS: DashboardPrefs = { basis: 'accrual', period: 'thisYear', from: '', to: '' }
+const DASHBOARD_KEYS = ['basis', 'period', 'from', 'to', 'legalEntityId', 'currency'] as const
+
+/**
+ * The view an address asks for. An address with any of the home's parameters is a whole view (a shared link): what it
+ * leaves out means the default, never what this browser remembered (`null` for the company and the currency: the
+ * server's default company, its own currency). Without any, the remembered view stays (`undefined`: keep).
+ */
+export function dashboardViewFromQuery(query: Record<string, unknown>, stored: DashboardPrefs): { prefs: DashboardPrefs, entity?: string | null, currency?: string | null } {
+  if (!DASHBOARD_KEYS.some(k => typeof query[k] === 'string' && query[k] !== '')) return { prefs: stored }
+  const prefs = { ...DASHBOARD_DEFAULTS }
+  if (query.basis === 'accrual' || query.basis === 'cash') prefs.basis = query.basis
+  if (DASHBOARD_PERIODS.includes(query.period as DashboardPeriod) && query.period !== 'custom') prefs.period = query.period as DashboardPeriod
+  if (typeof query.from === 'string' && isMonth(query.from) && typeof query.to === 'string' && isMonth(query.to)) Object.assign(prefs, { period: 'custom', from: query.from, to: query.to })
+  const entity = typeof query.legalEntityId === 'string' && query.legalEntityId ? query.legalEntityId : null
+  const currency = typeof query.currency === 'string' && /^[A-Z]{3}$/.test(query.currency) ? query.currency : null
+  return { prefs, entity, currency }
+}
+
+/** The address of a view: the basis, the period (the months of an interval) and the company always said, so a link
+ *  opens the same view whatever the browser that opens it remembers; the currency when it is not the company's. */
+export function dashboardQueryOf(prefs: DashboardPrefs, entity: string, currency: string): Record<string, string> {
+  return {
+    ...(entity ? { legalEntityId: entity } : {}),
+    period: prefs.period,
+    ...(prefs.period === 'custom' ? { from: prefs.from, to: prefs.to } : {}),
+    basis: prefs.basis,
+    ...(currency ? { currency } : {}),
+  }
+}

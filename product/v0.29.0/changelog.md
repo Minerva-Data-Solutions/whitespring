@@ -50,11 +50,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   A dalt: societat (si n'hi ha més d'una), període (Aquest any · Aquest mes · Aquest trimestre · Trimestre passat ·
   Últims 12 mesos · Any passat · Interval de mesos), moneda (si n'hi ha més d'una) i **Facturat | Cobrat i pagat**, amb què vol
   dir cadascun en una frase; el criteri, el període i la societat es recorden en aquest navegador i van a l'adreça (un
-  enllaç obre la mateixa vista). A sota: ingressos, despeses (amb l'amortització i el que s'ha convertit en actius) i
-  resultat (amb signe i «Resultat positiu» o «Resultat negatiu»; en una altra moneda, «Ingressos en USD» i el resultat
-  no disponible) amb una línia del pendent i el vençut d'avui, el que queda **per cobrar** i **per pagar** avui (no vençut, vençut i
-  vençut per antiguitat), el flux de caixa i els ingressos i despeses per mes, les despeses per categoria, els ingressos
-  per client, el saldo de cada compte i l'activitat recent (factures, despeses i cobraments). Cada xifra porta a la llista que
+  enllaç obre la mateixa vista, encara que qui l'obre en recordi una altra). A sota: ingressos, despeses (amb
+  l'amortització i el que s'ha convertit en actius) i resultat (amb signe i «Resultat positiu» o «Resultat negatiu»; a
+  caixa, la «Variació de caixa»; en una altra moneda, «Ingressos en USD» i el resultat no disponible), el que queda
+  **per cobrar** i **per pagar** avui (no vençut, vençut i, plegat, per antiguitat), el flux de caixa i els ingressos i
+  despeses per mes (amb el resultat mensual a sota i una frase amb els valors del mes triat), les despeses per categoria
+  conciliades amb el total, els ingressos per client, el saldo de cada compte i l'activitat recent (factures, despeses
+  i cobraments, sigui quin sigui el període). Cada xifra porta a la llista que
   l'explica, ja filtrada. El que no se suma (despeses en una altra moneda, despeses sense canvi, amortització
   desconeguda, cobraments sense compte) es diu amb paraules i un enllaç; una càrrega fallida ho diu amb «Torna-ho a
   provar» (mai zeros) i una societat sense res encara ensenya els primers passos. «Nova factura» i «Nova despesa» hi són
@@ -106,6 +108,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   són una llista (nom sencer, import i barra), amb una línia que concilia el total; els gràfics comencen amb una frase
   curta, tenen el 0 marcat i els mesos alineats al trimestre. Al mòbil els controls es pleguen sota «Canvia» i els
   comptes són files. Les llistes que obre l'Inici diuen el seu abast («Factures vençudes · Exemple Serveis»).
+- Inici de comptabilitat, rondes 2 i 3: el criteri es diu «Facturat | Cobrat i pagat»; a caixa, «Variació de caixa»
+  en lloc de «Saldo del període» i «Saldo net» («Saldo» només per als comptes). Una moneda sense despeses no dona cap
+  resultat i, sense res al període, el detall és una línia. Cada gràfic té un mes triat («‹ ›») amb una frase dels seus
+  valors i el resultat (o la variació) en un gràfic propi a sota. Les categories es concilien amb el total
+  («Per categoria … + amortització … = despeses …»). Només s'atenua el que canvia mentre es carrega. Al mòbil, el compte
+  és una llista amb «Import · Saldo» en una línia. Un enllaç a l'Inici diu sempre la societat, el període i el criteri,
+  i obre la mateixa vista en qualsevol navegador.
+- Registrar un moviment de tresoreria mentre s'edita el compte ja no pot fer un deadlock: la societat es bloqueja abans
+  que els comptes.
 - `GET /accounting/dashboard` afegeix `hasActivity` i `figures.recordedExpenses` (camps nous, compatibles): la UI ja no
   decideix sola si una societat és buida ni suma res per conciliar les categories.
 - A 375 px, la fitxa d'un compte i l'Inici amb «Mostra les dades» obert ja no es desplacen de costat: la taula es

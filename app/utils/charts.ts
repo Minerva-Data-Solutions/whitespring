@@ -9,13 +9,21 @@ export const CHART_TONES = ['sky', 'rose', 'sand', 'sage', 'lilac', 'teal'] as c
 export type ChartTone = typeof CHART_TONES[number]
 
 /** A series of a monthly chart: one value per month (same order as the months), `null` when unknown. */
-export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone, strong?: boolean }
+/** A series of a chart: its name, one value per month (`null` unknown), its tone; `short`, its word in the chosen month's
+ *  readout («ingressos»; by default the name in lower case). */
+export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone, strong?: boolean, short?: string }
 /** A row of a breakdown (a category, a client): its amount and, if any, where its list is. */
 export interface ChartItem { label: string, amount: string, to?: string }
 
-/** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line); `value`, its
- *  value for the chosen month (a readout); `wideOnly`, drawn only on a wide chart (its mark goes on a narrow one). */
-export interface ChartLegendItem { label: string, tone: ChartTone | 'ink', strong?: boolean, mark?: 'bar' | 'line', value?: string, wideOnly?: boolean }
+/** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line); `wideOnly`,
+ *  only on a wide chart (a narrow one leaves that series out of the drawing). */
+export interface ChartLegendItem { label: string, tone: ChartTone | 'ink', strong?: boolean, mark?: 'bar' | 'line', wideOnly?: boolean }
+
+/** The monthly chart's drawing: the bars (`height`), then, for a `line` series, a gap, its small title and its own
+ *  signed bars (`lineHeight`). The frame keeps this height before the drawing comes (UI review round 3). */
+export const CHART_GAP = 12
+export const CHART_SUBTITLE = 24
+export const monthlyChartBox = (height: number, lineHeight: number, line: boolean) => (line ? height + CHART_GAP + CHART_SUBTITLE + lineHeight : height)
 
 /** The CSS fill of a tone: the palette's, or (`strong`) the tone mixed with the ink, so two series side by side differ
  *  in lightness and not only in hue, in light and in dark (the ink is dark on paper and light on the dark theme). */

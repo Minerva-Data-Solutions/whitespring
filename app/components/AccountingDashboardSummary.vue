@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // «Com anem?» on the accounting home (UI review rounds 1 and 2): the period's result leads (big, signed, and said in
 // a word: «Resultat positiu», «Resultat negatiu»; never only a colour), with income and expenses beside it as the
-// figures it comes from. Names follow the basis: «Facturat» «Ingressos · Despeses · Resultat»; «Cobrat i pagat»
-// «Entrades · Sortides · Saldo del període». Income and expenses open what explains them (the lists, or the cash-flow
+// figures it comes from, and right under the amount what it is («Ingressos menys despeses, amortització inclosa.»).
+// Names follow the basis: «Facturat» «Ingressos · Despeses · Resultat»; «Cobrat i pagat» «Entrades · Sortides ·
+// Variació de caixa». Income and expenses open what explains them (the lists, or the cash-flow
 // chart in «Cobrat i pagat»: the lists do not filter by the day money moved). What is not added (incomplete expenses,
-// unknown depreciation) is said under its figure, with a link.
+// unknown depreciation) is said beside the result, with a link (UI review round 3).
 // In another currency than the company's, expenses do not apply (they are recorded in the company's): there is no
 // result to give, so the income of that currency leads («Ingressos en USD») and the result says it is not available —
 // never a result of 0,00 nor one that only counts income.
-// Under the figures, one line with today's status (`status` slot): what is pending and overdue, to collect and to pay.
 // Every amount is the server's.
 import { amountSign, type Dashboard } from '~/utils/dashboard'
 import { chartFill } from '~/utils/charts'
@@ -70,7 +70,18 @@ const expensesKey = chartFill('sand')
           <span class="num text-[2rem] sm:text-[2.375rem] leading-none font-extrabold tracking-tight break-words">{{ result.value }}</span>
           <span class="badge" :class="result.badge.tone"><AppIcon v-if="!quiet && result.sign < 0" name="warn" :size="12" aria-hidden="true" />{{ result.badge.text }}</span>
         </p>
-        <p class="text-meta muted">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}</p>
+        <p class="text-sm">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}</p>
+        <!-- what the result leaves out, beside it (not only under expenses) -->
+        <p v-if="d.incompleteExpenses" class="text-meta flex items-start gap-1.5">
+          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
+          <span>{{ t('accounting.dashboard.figures.incomplete', { n: d.incompleteExpenses, currency: d.legalEntity.currency }, d.incompleteExpenses) }}
+            <NuxtLink :to="incompleteTo" class="link font-semibold">{{ t('accounting.dashboard.figures.seeIncomplete') }}</NuxtLink></span>
+        </p>
+        <p v-if="!cash && d.unknownDepreciation" class="text-meta flex items-start gap-1.5">
+          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
+          <span>{{ t('accounting.dashboard.figures.unknownDepreciation', { n: d.unknownDepreciation }, d.unknownDepreciation) }}
+            <NuxtLink to="/accounting/expenses?tab=assets" class="link font-semibold">{{ t('accounting.dashboard.figures.seeAssets') }}</NuxtLink></span>
+        </p>
       </section>
 
       <!-- what it comes from -->
@@ -101,23 +112,8 @@ const expensesKey = chartFill('sand')
           </template>
           <p v-else-if="amountSign(d.figures.adjustmentsOut) > 0">{{ t('accounting.dashboard.figures.expensesCashAdjustments', { amount: m(d.figures.adjustmentsOut) }) }}</p>
           <p v-else>{{ t('accounting.dashboard.figures.expensesCash') }}</p>
-          <p v-if="d.incompleteExpenses" class="flex items-start gap-1.5 text-base-content">
-            <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
-            <span>{{ t('accounting.dashboard.figures.incomplete', { n: d.incompleteExpenses, currency: d.legalEntity.currency }, d.incompleteExpenses) }}
-              <NuxtLink :to="incompleteTo" class="link font-semibold">{{ t('accounting.dashboard.figures.seeIncomplete') }}</NuxtLink></span>
-          </p>
-          <p v-if="!cash && d.unknownDepreciation" class="flex items-start gap-1.5 text-base-content">
-            <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
-            <span>{{ t('accounting.dashboard.figures.unknownDepreciation', { n: d.unknownDepreciation }, d.unknownDepreciation) }}
-              <NuxtLink to="/accounting/expenses?tab=assets" class="link font-semibold">{{ t('accounting.dashboard.figures.seeAssets') }}</NuxtLink></span>
-          </p>
         </div>
       </section>
-    </div>
-
-    <!-- today's status, right under the result -->
-    <div class="fig-status">
-      <slot name="status" />
     </div>
   </div>
 </template>
@@ -128,7 +124,6 @@ const expensesKey = chartFill('sand')
 .fig + .fig { border-top: 1px solid var(--line); }
 .fig-lead { gap: 0.625rem; padding-block: 1.125rem; }
 .fig-head { display: flex; align-items: center; gap: 0.5rem; }
-.fig-status { border-top: 1px solid var(--line); padding: 0.75rem 1.125rem; }
 @media (max-width: 767.98px) {
   /* A compact row: the name left, the amount (and where it goes) right; what it counts under both. */
   .fig:not(.fig-lead) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.25rem; align-items: start; }
@@ -139,6 +134,5 @@ const expensesKey = chartFill('sand')
 @media (min-width: 768px) {
   .fig { padding: 1.25rem 1.375rem; }
   .fig + .fig { border-top: 0; border-left: 1px solid var(--line); }
-  .fig-status { padding: 0.875rem 1.375rem; }
 }
 </style>

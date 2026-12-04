@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// «Últims moviments» on the accounting home (treasury OR-5b): the last five issued invoices, recorded expenses and
-// payments of the company (in the chosen currency), as three tabs (arrow keys move between them). Each row opens its
+// «Activitat recent» on the accounting home (treasury OR-5b): the last five issued invoices, recorded expenses and
+// payments of the company (in the chosen currency), whatever the period (said under the title, with the company and the
+// currency: UI review round 3), as three tabs (arrow keys move between them). Each row opens its
 // document (a payment, its invoice) and says its state in words. An expense still without an amount shows «—», never 0.
 import type { Dashboard } from '~/utils/dashboard'
 
-const props = defineProps<{ latest: Dashboard['latest'], currency: string, companyCurrency: string, expensesApply: boolean, legalEntityId: string }>()
+const props = defineProps<{ latest: Dashboard['latest'], currency: string, companyCurrency: string, expensesApply: boolean, legalEntityId: string, entityName: string }>()
 const { t } = useI18n()
 const { money, day } = useFormat()
 const uid = useId()
@@ -20,7 +21,10 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
 <template>
   <section class="card bg-base-100" :aria-labelledby="`${uid}-h`">
     <div class="card-body gap-3 [&_p]:grow-0">
-      <h2 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.latest.title') }}</h2>
+      <div>
+        <h2 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.latest.title') }}</h2>
+        <p class="text-sm muted mt-0.5">{{ t('accounting.dashboard.latest.help') }} {{ entityName }} · {{ currency }}</p>
+      </div>
       <div v-more role="tablist" class="tabs tabs-border" :aria-labelledby="`${uid}-h`" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
         <button
           v-for="k in tabs" :id="`${uid}-tab-${k}`" :key="k" type="button" role="tab" class="tab" :class="{ 'tab-active': tab === k }"

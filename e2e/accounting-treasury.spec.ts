@@ -1,7 +1,7 @@
 // accounting-treasury OR-8 (A19): the accounting home and treasury with the keyboard and a visible focus — the menu's
 // «Comptabilitat» group marks its entry on every detail page (the old `?tab=` links are in accounting.spec.ts); on the
 // home, the period, the currency and «Facturat | Cobrat i pagat» change from the keyboard and every figure is the API's,
-// formatted; a chart's month is chosen with «‹ ›» and the legend says its values; «Mostra les dades» opens a chart's
+// formatted; a chart's month is chosen with «‹ ›» and a sentence of its own says its values; «Mostra les dades» opens a chart's
 // table, and a figure (overdue receivables, a category) opens its list
 // with the filter shown; an account opened from Inici › Comptes takes a transfer and an adjustment through dialogs that
 // keep the focus (Esc closes them and gives it back), both balances move, the adjustment is deleted after a
@@ -56,7 +56,7 @@ interface Figures { income: string, expenses: string, result: string }
 interface Outstanding { currency: string, total: string, overdue: string, overdueCount: number }
 interface Month { month: string, cashIn: string, cashOut: string, net: string }
 interface Dashboard {
-  legalEntity: { id: string, name: string, currency: string }, from: string, to: string, currency: string, expensesApply: boolean, figures: Figures & { recordedExpenses: string | null },
+  legalEntity: { id: string, name: string, currency: string }, from: string, to: string, currency: string, expensesApply: boolean, hasActivity: boolean, figures: Figures & { recordedExpenses: string | null, depreciation: string | null },
   months: Month[], receivables: Outstanding, expensesByCategory: { category: { id: string, name: string }, amount: string }[]
 }
 const dashboard = async (page: Page, q: Record<string, string> = {}) => {
@@ -67,8 +67,8 @@ const dashboard = async (page: Page, q: Record<string, string> = {}) => {
 /**
  * The three figures and «Per cobrar» say what the API says, formatted as the page formats money. By role and name, not
  * by position: each figure is a region named after it (the layout of the home may change; what it says may not). The
- * names follow the basis: «Ingressos · Despeses · Resultat», or in «Cobrat i pagat» «Entrades · Sortides · Saldo del
- * període». In another currency than the company's there is no result: the income of that currency leads
+ * names follow the basis: «Ingressos · Despeses · Resultat», or in «Cobrat i pagat» «Entrades · Sortides · Variació
+ * de caixa». In another currency than the company's there is no result: the income of that currency leads
  * («Ingressos en USD») and «Resultat» says it is not available.
  */
 async function figuresMatch(page: Page, d: Dashboard, basis: 'accrual' | 'cash') {
@@ -78,7 +78,7 @@ async function figuresMatch(page: Page, d: Dashboard, basis: 'accrual' | 'cash')
   await expect(main.getByRole('radio', { name: basis === 'cash' ? 'Cobrat i pagat' : 'Facturat', includeHidden: true })).toBeChecked()
   const figure = (name: string) => main.getByRole('region', { name, exact: true })
   const unsigned = (a: string) => fmt(page, a.replace(/^-/, ''), d.currency)
-  const [income, expenses, result] = basis === 'cash' ? ['Entrades', 'Sortides', 'Saldo del període'] : ['Ingressos', 'Despeses', 'Resultat']
+  const [income, expenses, result] = basis === 'cash' ? ['Entrades', 'Sortides', 'Variació de caixa'] : ['Ingressos', 'Despeses', 'Resultat']
   if (!d.expensesApply) {
     await expect(figure(`${income} en ${d.currency}`)).toContainText(await unsigned(d.figures.income))
     await expect(figure(result)).toContainText(`Resultat no disponible: les despeses es registren en ${d.legalEntity.currency}.`)
@@ -168,8 +168,12 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
   const usd = await dashboard(page, { ...lastYear, basis: 'accrual', currency: 'USD' })
   expect(usd.expensesApply).toBe(false)
   await figuresMatch(page, usd, 'accrual')
-  // What the currency filters is said by the controls.
+  // What the currency filters is said by the controls; with nothing in dollars in the period, one line replaces the detail.
   await expect(page.getByText('La moneda filtra les factures i els cobraments. Les despeses es registren en EUR; els comptes mostren la seva moneda.')).toBeVisible()
+  if (!usd.hasActivity) {
+    await expect(page.getByText('No hi ha ingressos ni cobraments en USD en aquest període. Les despeses es registren en EUR.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Flux de caixa', exact: true })).toHaveCount(0)
+  }
   await page.waitForTimeout(1100) // the select's type-ahead starts again after a pause
   await page.keyboard.type('EUR')
   await expect(page.getByRole('combobox', { name: 'Moneda' })).toHaveValue('EUR')
@@ -181,7 +185,7 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Cobrat i pagat' })).toBeChecked()
   await expect(page.getByRole('radio', { name: 'Cobrat i pagat' })).toBeFocused()
-  await expect(page.getByText('Cobrat i pagat (caixa): entrades i sortides per la data del cobrament o del pagament.')).toBeVisible()
+  await expect(page.getByText('Cobrat i pagat: segons la data dels cobraments i els pagaments.')).toBeVisible()
   await expect(page).toHaveURL(/[?&]basis=cash/)
   await figuresMatch(page, await dashboard(page, { ...lastYear, basis: 'cash' }), 'cash')
   await expect(page.getByRole('region', { name: 'Flux de caixa', exact: true })).toBeVisible()
@@ -192,8 +196,8 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   await open(page, '/accounting')
   const d = await dashboard(page, { from: `${today().slice(0, 4)}-01`, to: today().slice(0, 7), basis: 'accrual' })
 
-  // A month of the cash flow, from the keyboard: «Mes anterior» moves the chosen month and the legend (a live region)
-  // says that month's values, the API's.
+  // A month of the cash flow, from the keyboard: «Mes anterior» moves the chosen month and a sentence of its own (a live
+  // region) says that month's values, the API's, named by the month (never read as the period's totals).
   const flow = page.getByRole('region', { name: 'Flux de caixa', exact: true })
   const monthSelect = flow.getByRole('combobox', { name: 'Mes', exact: true })
   const chosen = Number(await monthSelect.inputValue())
@@ -202,11 +206,12 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(monthSelect).toHaveValue(String(chosen - 1))
-  const legend = flow.getByRole('list', { name: 'Llegenda' })
-  await expect(legend).toHaveAttribute('aria-live', 'polite')
+  const readout = flow.locator('[aria-live="polite"]')
   const prev = d.months[chosen - 1]!
-  await expect(legend).toContainText(await fmt(page, prev.cashIn, d.currency))
-  await expect(legend).toContainText(await fmt(page, prev.cashOut, d.currency))
+  const prevName = await monthSelect.locator('option:checked').textContent()
+  await expect(readout).toContainText(`${prevName}: entrades ${await fmt(page, prev.cashIn, d.currency)} · sortides ${await fmt(page, prev.cashOut, d.currency)}`)
+  // The legend is names and marks only.
+  if (!mobile(page)) await expect(flow.getByRole('list', { name: 'Llegenda' })).toHaveText(/^\s*Entrades\s*Sortides\s*$/)
 
   // The cash flow's table has one row per month of the period.
   await tabTo(page, async () => (await inside(flow)) && (await focusText(page)) === 'Mostra les dades')
@@ -221,11 +226,14 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   await focusShown(page)
 
   // Expenses per category: a list (full names, amounts, bars), each category a link to the expenses of the period; under
-  // it, what the categories add up to.
+  // it, how they add up to the expenses of the period (with depreciation apart).
   const top = d.expensesByCategory[0]!
   const categories = page.getByRole('region', { name: 'Despeses per categoria', exact: true })
   await expect(categories.getByRole('listitem').filter({ hasText: top.category.name }).first()).toContainText(await fmt(page, top.amount, d.currency))
-  await expect(categories).toContainText(`Despeses del període: ${await fmt(page, d.figures.recordedExpenses!, d.currency)}.`)
+  const money = (a: string | null) => fmt(page, a!, d.currency)
+  await expect(categories).toContainText(Number(d.figures.depreciation) !== 0
+    ? `Per categoria ${await money(d.figures.recordedExpenses)} + amortització ${await money(d.figures.depreciation)} = despeses ${await money(d.figures.expenses)}`
+    : `Despeses del període: ${await money(d.figures.recordedExpenses)}.`)
   await tabTo(page, async () => (await inside(categories)) && (await focusText(page)) === top.category.name, { max: 30 })
   await expect(categories.getByRole('link', { name: top.category.name, exact: true })).toBeFocused()
   await focusShown(page)
