@@ -1,5 +1,21 @@
 import tailwindcss from '@tailwindcss/vite'
 
+// Charts (accounting-treasury OR-5a, research accounting 19): `maplibre-gl`, a dependency of Unovis that Whitespring never
+// uses, names its worker with `new URL('./maplibre-gl-worker.mjs', import.meta.url)`, and Vite writes that file (485 kB)
+// to `_nuxt` before tree-shaking drops the code. Nothing loads it; this drops it from the client build unless a chunk
+// names it.
+const dropOrphanMaplibreWorker = {
+  name: 'drop-orphan-maplibre-worker',
+  apply: 'build' as const,
+  generateBundle(_: unknown, bundle: Record<string, { type: string, code?: string }>) {
+    for (const [name, file] of Object.entries(bundle)) {
+      if (file.type !== 'asset' || !/maplibre-gl-worker/.test(name)) continue
+      const base = name.split('/').pop()!
+      if (!Object.values(bundle).some(c => c.type === 'chunk' && c.code?.includes(base))) delete bundle[name]
+    }
+  },
+}
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-01',
   devtools: { enabled: false },
@@ -7,7 +23,7 @@ export default defineNuxtConfig({
   ssr: true,
   modules: ['@nuxtjs/i18n'],
   css: ['~/assets/css/main.css'],
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss(), dropOrphanMaplibreWorker] },
   typescript: { strict: true },
   i18n: {
     defaultLocale: 'ca',

@@ -51,7 +51,18 @@ export function addDays(date: string, n: number) {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-/** Monday of the week containing `date`. */
+/** Longest range of civil days an export or a list of movements takes: a whole leap year, both ends counted. */
+export const MAX_RANGE_DAYS = 366
+
+/** Days from `from` to `to` (`YYYY-MM-DD`), both counted: 1 for the same day, 0 or less when `to` is before `from`. */
+export const dayCount = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1
+
+/** Whether `from`–`to` is a range of at least one and at most `max` days, both counted. */
+export function dayRangeOk(from: string, to: string, max = MAX_RANGE_DAYS) {
+  const days = dayCount(from, to)
+  return days >= 1 && days <= max
+}
+
 /** A civil month: `YYYY-MM`. */
 export const isMonth = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s)
 
@@ -62,6 +73,19 @@ export function addMonths(month: string, n: number) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
+/** `YYYY-MM` (or a date inside it) → year × 12 + month − 1. */
+export const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1
+/** Month index → `YYYY-MM`. */
+export const monthOfIndex = (i: number) => `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`
+/** Months from `from` to `to` (`YYYY-MM`), both counted: 1 for the same month, 0 or less when `to` is before `from`. */
+export const monthCount = (from: string, to: string) => monthIndex(to) - monthIndex(from) + 1
+/** The last day (`YYYY-MM-DD`) of a civil month. */
+export function lastDayOf(month: string) {
+  const i = monthIndex(month) + 1
+  return new Date(Date.UTC(Math.floor(i / 12), i % 12, 0)).toISOString().slice(0, 10)
+}
+
+/** Monday of the week containing `date`. */
 export function mondayOf(date: string) {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number]
   const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7

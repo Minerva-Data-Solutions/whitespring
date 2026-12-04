@@ -45,6 +45,8 @@ L'administració **no és especial** pel que fa al contingut.
 | Tipus de retenció i període tancat de les despeses (v0.27.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
 | Actius, categories d'actiu, revisions, baixes, fitxers d'actiu i exportacions d'actius (v0.28.0) | Amb la marca | Amb la marca (comptable) |
 | Amortització de la societat: prorrata i llindar de suggeriment (v0.28.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
+| Inici de comptabilitat, saldos i moviments dels comptes, transferències i ajustos, registres de factures emeses i de cobraments (v0.29.0) | Amb la marca | Amb la marca (comptable) |
+| Comptes de tresoreria: crear i editar (tipus, saldo i data inicial, IBAN, moneda) (v0.29.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
 
 Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
@@ -499,6 +501,31 @@ Comptabilitat.
   l'import), `.undispose`, `.archive`, `.restore`, `.file_add` i `.file_detach` (només l'id del fitxer, mai el nom);
   `asset_category.create|update|archive|restore`; `asset_settings.update` (la prorrata de/a i noms de camps, mai el
   llindar). Cap import ni nom de persona als logs.
+- **Avisos:** cap.
+- **Portal:** el client no en veu res.
+
+## Tresoreria i inici (v0.29.0)
+
+Spec: [accounting-treasury](../product/specs/accounting-treasury.md). Mateixa marca i mateixes regles que la resta de
+Comptabilitat.
+
+- **La marca, i res més:** `GET /accounting/dashboard`, les rutes de comptes (`/legal-entities/{id}/bank-accounts`,
+  `/bank-accounts/{id}`, els seus moviments i l'exportació), `POST /legal-entities/{id}/treasury-movements`,
+  `DELETE /treasury-movements/{id}`, `GET /invoices/register` i `GET /invoice-payments/register` passen per
+  `requireAccounting`; sense la marca, `403 accounting_forbidden`, també amb «Imports» o per a un agent sense la marca.
+  Les pàgines (`/accounting`, `/accounting/accounts/{id}`…) responen 404 i el menú no té el grup Comptabilitat.
+- **Comptes** (crear i editar: tipus, saldo i data inicial, IBAN, moneda): un admin, persona, amb la marca
+  (`requireAccountingAdmin` + `adminOnly` + `personOnly`), com abans els comptes bancaris; un agent rep
+  `403 agent_not_allowed`. Llegir-los amb el saldo, qualsevol amb la marca, agents inclosos.
+- **Moviments manuals** (transferència i ajust): qualsevol amb la marca, **agents inclosos, directes**, sense
+  `approval`: anoten, no mouen diners (són a `NOT_OUTWARD` de `tests/proposals.test.ts` perquè el cos porta `amount`).
+  `Idempotency-Key`. Esborrar-ne un porta `confirm: 'destructive'`: l'assistent intern el deixa pendent al fil; per MCP
+  un agent l'esborra directament, com qualsevol ruta destructiva.
+- **Inici i registres:** només lectura, calculats al servidor (cap regla al navegador); un token `read` n'hi ha prou.
+- **Projectes:** cap ruta d'aquesta fase en dona ni n'accepta.
+- **Auditoria:** `treasury_movement.create|delete` (societat, tipus, compte, compte de destí i data; mai l'import ni el
+  concepte); `bank_account.create` (societat, tipus i noms de camps) i `bank_account.update` (noms de camps, també els
+  nous; mai l'import ni l'IBAN).
 - **Avisos:** cap.
 - **Portal:** el client no en veu res.
 

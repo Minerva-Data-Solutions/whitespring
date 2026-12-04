@@ -276,6 +276,34 @@ email PDFs (without it, invoices can still be marked as sent and shared by signe
 for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
 kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
 
+## Upgrading to v0.29.0 (accounting: home, treasury and navigation)
+
+Nothing manual: `migrate` applies migration 0050 before `app` starts. It is additive. `bank_accounts` gets `kind`
+(`bank` by default), `opening_balance` (0 by default) and `opening_date`, its `iban` becomes nullable (a cash or card
+account needs none; a bank still does, now through a `CHECK`), and two more `CHECK`s (known kind, only a bank can be the
+default account). A new table, `treasury_movements`, holds manual transfers and adjustments. One data statement runs
+once at the end: every existing account's `opening_date` becomes the day it was created, in the instance time zone. So
+existing accounts are banks with opening balance 0 on the day they were created; invoices, quotes, payments and expenses
+are not touched.
+
+No new environment variable, no new public route, no new scheduler job or notice. One new dependency, Unovis 1.8.1
+(`@unovis/ts`, `@unovis/vue`, Apache-2.0, licences in `NOTICE`), used only in the browser for the charts of the
+accounting home: its code is loaded in a separate chunk by the pages that draw a chart and never runs on the server.
+Balances and the home are computed when read, so there is nothing to backfill. Rebuild the image as usual.
+
+What to check after the upgrade (with a person who has the accounting flag):
+
+- The menu has a «Comptabilitat» group with Inici, Vendes, Despeses and Configuració; old `/accounting?tab=…` links
+  (bookmarks, earlier notices) land on the page that now has the tab.
+- Inici (`/accounting`) shows the year so far by accrual and by cash, and Configuració → Comptes lists every account as a
+  bank with opening balance 0.
+- Optional: for each existing account, set the real opening balance and its date in Configuració → Comptes (an admin
+  with the flag), and add cash or card accounts if the company uses them. Until then, a balance is just the payments and
+  paid expenses recorded against the account since it was created.
+- MCP clients with the `Accounting` group get eight more tools (the home, an account, its movements and their export,
+  creating and deleting a transfer or an adjustment, and the invoice and payment registers); `listBankAccounts` now
+  returns each account's kind and balance.
+
 ## Upgrading to v0.28.1 (the installation's own address and the product's landing)
 
 Nothing to migrate. Two optional variables: `LANDING=off` opens the app at `/`, and `LANDING_HOSTS` lists other host

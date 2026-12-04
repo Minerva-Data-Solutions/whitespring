@@ -15,6 +15,14 @@ export const formatMonth = (month: string, locale: string, heading = false) => {
   return heading ? cap(s) : s
 }
 
+/** Two civil dates as "1 de gener – 31 de desembre del 2026", each with its year when they differ
+ *  ("1 de novembre del 2025 – 31 de gener del 2026"): the period a list opened from a link shows (UI review round 6). */
+export function formatLongDayRange(from: string, to: string, locale: string) {
+  const f = (d: string, year: boolean) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(utc(d))
+  if (from === to) return f(to, true)
+  return `${f(from, from.slice(0, 4) !== to.slice(0, 4))} – ${f(to, true)}`
+}
+
 /** Civil date as "Dilluns, 16 de novembre". */
 export const formatLongDay = (date: string, locale: string) => cap(new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(utc(date)))
 

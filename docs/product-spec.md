@@ -20,7 +20,7 @@ Tot el que fa la interfície es pot fer per API (`/api/v1`, OpenAPI a `/api/docs
 L'àrea personal de cada persona és invisible per a tothom més ella, admin inclòs.
 
 Comptabilitat (v0.26.0) demana una marca pròpia, «Comptabilitat»: els admins la tenen per defecte; un **comptable** és un
-membre de l'equip amb aquesta marca (veu factures, pressupostos, despeses i proveïdors (v0.27.0), actius (v0.28.0) i clients amb les seves
+membre de l'equip amb aquesta marca (veu factures, pressupostos, despeses i proveïdors (v0.27.0), actius (v0.28.0), l'inici i els comptes (v0.29.0) i clients amb les seves
 dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona accés.
 
 ## Àrees funcionals
@@ -196,8 +196,10 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 Un registre de gestió: Whitespring emet pressupostos i factures amb número i impostos i en registra els cobraments. No
 és comptabilitat formal (ni partida doble, ni llibres oficials, ni presentació d'impostos, ni factura electrònica).
 - **Qui:** només amb la marca de comptabilitat, al servidor (sense, `403`), també per API, MCP i l'assistent. Entrada
-  «Comptabilitat» (`/accounting`) al grup Empresa i a la paleta, amb les pestanyes Factures, Pressupostos, Despeses,
-  Proveïdors, Recurrents (aquestes tres, des de la v0.27.0), Actius (v0.28.0), Catàleg i Configuració. `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
+  «Comptabilitat» al menú i a la paleta; des de la v0.29.0 és un grup propi amb quatre entrades (vegeu «Comptabilitat:
+  inici, tresoreria i navegació»): Inici (`/accounting`), Vendes (`/accounting/sales`, pestanyes Factures, Pressupostos
+  i Catàleg), Despeses (`/accounting/expenses`, pestanyes Despeses, Proveïdors, Recurrents —v0.27.0— i Actius
+  —v0.28.0—) i Configuració (`/accounting/settings`). `?tab=…&clientId=…` obre una pestanya amb la llista filtrada per aquell client. Les llistes de factures
   i pressupostos posen els documents primer: «Nova factura» / «Nou pressupost» despleguen el formulari de creació; la
   cerca sempre és visible i la resta de filtres (client, societat, estat, cobrament, «Data del document» des de – fins
   a) són a «Filtres», que diu quants n'hi ha d'actius; cada fila té el document, els estats, les dates i l'import sempre
@@ -273,7 +275,7 @@ El que es gasta, amb el mateix registre de gestió i la mateixa marca: factures 
 desplaçaments i atencions, en una sola entitat. Whitespring no llegeix fotos (sense OCR ni visió), no consulta tipus de
 canvi i no presenta models d'impostos; tipus, retencions i categories són configuració, res d'un país al codi.
 - **Qui:** només amb la marca, al servidor (sense, `403`), també per API, MCP i l'assistent. Pestanyes Despeses,
-  Proveïdors i Recurrents; a Configuració, Categories, Retencions i Període tancat. «Nova despesa» a la paleta d'ordres.
+  Proveïdors i Recurrents (a l'entrada Despeses des de la v0.29.0); a Configuració, Categories, Retencions i Període tancat. «Nova despesa» a la paleta d'ordres.
   Res surt al portal ni als avisos amb imports.
 - **Categories** (comunes a la instal·lació): nom, tipus (general o atencions a clients), ordre i el percentatge de
   l'impost que és deduïble per defecte. La migració en crea 16 d'editables («Atencions a clients» al 0 %, la resta al
@@ -354,7 +356,7 @@ El que té l'empresa i quant val, amb el mateix registre de gestió i la mateixa
 L'amortització és **lineal i informativa**: cap taula legal al codi (vides i rangs són configuració), cap altre mètode,
 cap assentament, i la regularització de l'impost d'un bé d'inversió només s'anota, no es calcula.
 - **Qui:** només amb la marca, al servidor (sense, `403`, també amb «Imports» o per a un agent sense la marca), també per
-  API, MCP i l'assistent. Pestanya «Actius» (després de Recurrents); a Configuració, «Categories d'actiu» i, a cada
+  API, MCP i l'assistent. Pestanya «Actius» (a Despeses, després de Recurrents); a Configuració, «Categories d'actiu» i, a cada
   societat, «Amortització». «Nou actiu» a la paleta d'ordres. Cap ruta toca projectes; res surt al portal ni als avisos.
 - **Categories d'actiu** (comunes a la instal·lació, qualsevol amb la marca, agents inclosos): nom, material o
   intangible, vida proposada en mesos (1–1200) i, si es vol, un rang en anys (1–100, mínim ≤ màxim). La migració en crea
@@ -409,6 +411,110 @@ cap assentament, i la regularització de l'impost d'un bé d'inversió només s'
   «converteix la despesa en actiu», «dona de baixa el portàtil», «quadre d'amortització») i deixa pendents de confirmar
   la baixa, desfer-la, arxivar un actiu o una categoria i retirar un fitxer.
 - Spec: [accounting-assets](../product/specs/accounting-assets.md).
+
+### Comptabilitat: inici, tresoreria i navegació (v0.29.0, construïda, sense publicar)
+Un resum de tota la comptabilitat a l'entrada del mòdul, com l'inici d'Akaunting, i els comptes de cada societat amb el
+seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extractes) i res no es converteix de moneda.
+- **Qui:** només amb la marca, al servidor (sense, `403`, també amb «Imports» o per a un agent sense la marca; les
+  pàgines responen 404 i el menú no té el grup), també per API, MCP i l'assistent. Cap ruta toca projectes; res surt al
+  portal ni als avisos.
+- **Navegació:** «Comptabilitat» és un grup propi del menú, entre «Projectes i clients» i «Empresa», amb quatre
+  entrades: **Inici** (`/accounting`), **Vendes** (`/accounting/sales`: Factures, Pressupostos i Catàleg), **Despeses**
+  (`/accounting/expenses`: Despeses, Proveïdors, Recurrents i Actius) i **Configuració** (`/accounting/settings`, la
+  d'abans, sense pestanyes). Cada entrada queda marcada també a les fitxes que en depenen (factura i pressupost →
+  Vendes; despesa i actiu → Despeses; compte → Inici); al carril reduït el rètol diu «Comptabilitat · …». Cada pàgina
+  recorda la seva pestanya al navegador, i `?tab=` i `?clientId=` funcionen com abans. Els enllaços antics
+  `/accounting?tab=…` redirigeixen (també des del servidor) a la pàgina que té la pestanya, amb el client; `tab=config`
+  porta a Configuració. La paleta d'ordres té les quatre entrades, i la targeta del client, les tornades de les fitxes i
+  els avisos de despeses recurrents apunten a les adreces noves.
+- **Inici:** capçalera amb la societat, el període (Aquest any per defecte · Aquest mes · Aquest trimestre · Trimestre
+  passat · Últims 12 mesos · Any passat · Interval; com a molt 36 mesos), la moneda i el commutador **Facturat | Cobrat
+  i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
+  la mateixa vista, i el que no diu és el valor per defecte; el criteri és el «Criteri de càlcul»). A sota: Ingressos,
+  Despeses i Resultat («Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.»; a caixa,
+  «Variació de caixa», entrades menys sortides; amb signe; si deixa fora amortització o despeses sense canvi, «Resultat
+  provisional» i, sota l'import, «… el resultat pot disminuir.» amb l'enllaç per revisar-ho; si n'hi ha, una línia amb el
+  vençut d'avui: «Vençut: … per cobrar · … per pagar», cada part un enllaç; al mòbil, ingressos i despeses en una fila i
+  el que compten darrere «Com es calcula?»); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
+  antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo d'avui de cada compte actiu, a la seva moneda,
+  en files que obren els seus moviments: primer el compte per defecte, després els que estan en negatiu i els de saldo
+  més gran; tres, els negatius i «Mostra'n N més»); «Flux de caixa» (entrades i sortides per mes i, a sota, la variació
+  de caixa mensual, sempre de caixa; al mòbil, «Entrades i sortides | Variació neta», cadascun només el seu gràfic); «Ingressos i despeses» (per mes i, a sota, el resultat mensual, del criteri triat); a cada gràfic,
+  un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors («Desembre del 2026: ingressos … · despeses …
+  · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); la frase de
+  cada gràfic només compara els mesos amb moviment i diu els empats («3 mesos amb 0,00 €»); si no hi cap cada mes, l'eix
+  en posa un de cada dos («gen., març, maig…»), mai una inicial, i el mes triat sempre hi té etiqueta; «Despeses per categoria» (sense amortització, amb la
+  conciliació amb el total) i «Ingressos per client» (els cinc primers i «altres»; a caixa, «Pagaments per categoria» i
+  «Cobraments per client»), cada fila un enllaç a la seva llista, que llavors té per títol el que mostra («Factures
+  vençudes», «Despeses de Lloguer») amb la societat, les dates i quantes sota; i «Activitat recent» (les cinc últimes factures —amb el total i, si
+  en queda, el pendent—, despeses i cobraments, sigui quin sigui el període). Una societat que no ha registrat mai res
+  (cap factura, despesa, cobrament ni moviment de tresoreria, cap compte amb saldo inicial: `firstSteps`, del servidor)
+  comença amb tres primers passos; un període sense cap registre (`hasActivity`, per registres i no per imports) té el
+  detall en una línia. Si l'Inici no es pot carregar, ho diu («No hem pogut carregar l'Inici.») amb «Torna-ho a provar». Amb una moneda que no és la de la societat no
+  hi ha resultat: mana «Ingressos en USD» i el resultat diu que no està disponible (les despeses es registren a la
+  moneda de la societat); sense res al període, el detall és una sola línia que ho diu. Cada
+  xifra porta a la llista filtrada (per cobrar vençut → Vendes › Factures amb `paymentStatus=overdue`; per pagar vençut
+  → Despeses amb `payment=overdue`; incompletes → `incomplete=true`). Tot ho calcula el servidor en una sola lectura
+  (`GET /accounting/dashboard`); la pàgina només ho pinta.
+  - **Meritació:** ingressos = base (`net_total`) de les factures i rectificatives emeses, per data de factura (les
+    rectificatives resten). Una factura anul·lada també compta: a Whitespring només s'anul·la amb la seva rectificativa
+    sencera, que ja la resta el mes que s'emet (treure-la també la restaria dues vegades); així els ingressos del període
+    són exactament la base del registre de factures emeses. Els esborranys, mai. Despeses = cost de les despeses
+    registrades i no arxivades per data del document, sense la part convertida en actius, més l'amortització del
+    període (com «Per categoria»); les inversions del període es mostren apart, informatives. Resultat = ingressos −
+    despeses.
+  - **Caixa:** ingressos = cobraments pel dia de cobrament (també d'una factura després anul·lada: els diners van
+    entrar) + ajustos positius dels comptes; despeses = despeses pagades pel dia de pagament (el que va carregar el banc
+    o, si no, el que calia pagar) + ajustos negatius. Les transferències mai compten. Els ajustos compten pel dia que es
+    van fer, també si són d'abans de la data inicial del compte.
+  - **Moneda:** res no es converteix. Factures i cobraments compten a la seva moneda: amb una altra moneda que la de la
+    societat, l'inici en dona els ingressos i el per cobrar, i les despeses (que només existeixen a la moneda de la
+    societat) **no s'apliquen**: la pàgina ho diu en lloc de pintar 0 (a caixa només hi compten els ajustos negatius dels
+    comptes d'aquella moneda). S'ofereixen les monedes de les factures, les dels comptes actius i la de la societat.
+  - **Desconegut ≠ 0:** les despeses incompletes (d'una altra moneda sense canvi, o pagades sense import conegut) no
+    sumen i se'n diu el nombre; també el dels actius amb part de l'amortització del període desconeguda. Per pagar
+    compta apart les despeses sense pagar d'import desconegut, i a «Últims» una despesa incompleta no té import, mai 0.
+    També es diu quants cobraments i despeses pagades del període no tenen compte.
+  - Per cobrar i per pagar són una foto d'avui (no depenen del període) i coincideixen amb els filtres de vençudes de les
+    llistes. Per pagar és a la moneda de la societat.
+- **Gràfics:** Unovis (Apache-2.0), només al navegador i només a l'Inici. Cada gràfic té títol, un resum en una frase
+  lligat al dibuix, llegenda amb text i «Mostra la taula mensual» amb una taula de les mateixes xifres; un mes sense dada no té
+  barra i a la taula diu «—», mai 0. Colors del tema en clar i fosc, sense animació si la persona en demana menys i
+  sense desplaçament lateral a 375 px.
+- **Comptes de tresoreria** (Configuració › Comptes; crear-los i editar-los és d'un admin, en persona, amb la marca):
+  cada compte d'una societat és un **banc**, una **caixa** o una **targeta**, amb moneda, saldo inicial amb signe i la
+  data d'aquest saldo (per defecte avui). L'IBAN només és obligatori (i es comprova) per a un banc; caixa i targeta
+  l'accepten si se'n posa. Només un banc pot ser el compte per defecte, i les factures i els pressupostos només ofereixen
+  i accepten bancs (l'IBAN surt al PDF); els cobraments i el pagament de despeses ofereixen tots els comptes actius. Els
+  comptes que ja existien són bancs amb saldo inicial 0 el dia que es van crear. La moneda d'un compte ja no es pot
+  canviar quan hi ha passat algun moviment (`409 currency_in_use`). S'arxiven, mai s'esborren: un compte arxivat conserva
+  el saldo i els moviments, però no n'accepta de nous. Cada compte de la llista enllaça a la seva fitxa.
+- **Moviments i saldo** (fitxa `/accounting/accounts/{id}`): els moviments d'un compte **es deriven** del que ja hi ha
+  —cobraments rebuts al compte (+) i despeses registrades i no arxivades pagades des d'ell (− el que va carregar el banc
+  o, si no, el que calia pagar)— més els **manuals**: la **transferència** entre dos comptes actius de la mateixa
+  societat i la mateixa moneda (resta a l'origen i suma al destí) i l'**ajust** d'un compte amb concepte (comissions,
+  aportacions, correccions; entrada o sortida). Saldo a un dia = saldo inicial + moviments des de la data inicial fins
+  aquell dia, a la moneda del compte. Un moviment anterior a la data inicial no compta i el compte diu quants n'hi ha; el
+  que no és de la moneda del compte (una despesa pagada des d'un compte en dòlars, una despesa incompleta sense import
+  carregat) tampoc, i també es compta apart. Els manuals no s'editen (s'esborren, amb confirmació, i es tornen a crear),
+  mai són futurs (`400 moved_on_future`) i un compte d'una altra societat, arxivat, repetit o d'una altra moneda és
+  `400 invalid_account`. La fitxa: saldo d'avui i inicial amb els avisos en paraules; moviments d'un període (per
+  defecte els últims 90 dies, com a molt 366) amb el saldo després de cada un, entre «Saldo anterior» i «Saldo al final
+  del període», el document enllaçat i «Entrada/Sortida» en text; «Transferència» i «Ajust» (diàlegs; només amb el
+  compte actiu) i «Exporta».
+- **Exportacions** (CSV amb fórmules neutralitzades i JSON; cadascuna, una sola lectura): a Vendes › Factures,
+  «Exporta» (per defecte el trimestre actual; com a molt 366 dies, `400 invalid_date_range`) dona el **registre de
+  factures emeses** (factures i rectificatives emeses o anul·lades per data de factura, una fila per tipus d'impost amb
+  base i impost, client i NRT tal com es van emetre, i el total, el cobrat i el pendent d'avui a la primera fila de cada
+  document; totals per moneda i per tipus) i el **registre de cobraments** (data, factura, client, import, moneda,
+  mètode i compte; la nota interna no hi surt). A la fitxa d'un compte, els seus moviments del període amb el saldo. Un
+  número negatiu ja no porta apòstrof al CSV (una rectificativa continua sent un número).
+- **Agents i assistent:** amb la marca, un agent llegeix l'inici, els comptes, els moviments i els registres (sempre en
+  JSON) i anota transferències i ajustos directament (anoten, no mouen diners); crear i editar comptes és d'un admin en
+  persona. L'assistent troba les eines amb «com anem», «resum de comptabilitat», «pendent de cobrar», «saldo»,
+  «transferència», «passa … del banc a la targeta», «comissió del banc», «moviments» o «registre de factures», i deixa
+  pendent esborrar un moviment fins que la persona ho confirma.
+- Spec: [accounting-treasury](../product/specs/accounting-treasury.md).
 
 ### Portal de client
 - Tot neix privat: publicar és una acció explícita amb autor i data (permís `publish`).
@@ -540,4 +646,4 @@ cap assentament, i la regularització de l'impost d'un bé d'inversió només s'
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, el de despeses des de la v0.27.0 i el d'actius des de la v0.28.0), amortització que no sigui lineal (degressiva, per unitats), deteriorament, revaloració, lliure amortització automàtica, càlcul de la regularització de l'impost dels béns d'inversió, assentaments i llibre oficial de béns d'inversió, imputar un actiu a un projecte, factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, nòmines calculades; el registre de gestió de pressupostos i factures sí que hi és des de la v0.26.0, el de despeses des de la v0.27.0, el d'actius des de la v0.28.0 i la tresoreria des de la v0.29.0), connexió amb el banc, conciliació bancària i importació d'extractes, conversió de moneda, inici personalitzable per persona, previsions i pressupost vs real, amortització que no sigui lineal (degressiva, per unitats), deteriorament, revaloració, lliure amortització automàtica, càlcul de la regularització de l'impost dels béns d'inversió, assentaments i llibre oficial de béns d'inversió, imputar un actiu a un projecte, factura electrònica (també la rebuda d'un proveïdor), digitalització certificada de justificants, OCR i visió de tiquets dins l'app, correu entrant, consulta automàtica de tipus de canvi, pagaments parcials de despeses, factures recurrents, passarel·les de pagament, CRM complet (un CRM lleuger arriba a la v0.10.0), signatura electrònica, IA pròpia (un model entrenat o allotjat per Whitespring; l'assistent de la v0.21.0 crida un proveïdor extern opcional), xat entre persones, multiempresa, plugins, control de presència. Vegeu [AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides).

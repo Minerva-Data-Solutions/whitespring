@@ -18,13 +18,13 @@
 // edit committed meanwhile never mixes an expense's old totals with its new tax lines (or one count with another).
 import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { getDb, type DbOrTx } from '../../database'
+import { snapshot, type DbOrTx } from '../../database'
 import { assets, expenseCategories, expenses, expenseTaxLines, legalEntities, suppliers, withholdingTypes } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { notFound } from '../errors'
-import { toCsv } from '../exports'
+import { csvOf } from '../exports'
 import { fromCents, toCents } from '../../../shared/utils/money'
-import { dateOnly, id } from '../../utils/schemas'
+import { dateOnly, exportFormat as format, id } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { capitalizedSql } from './asset-links'
 import { monthOf } from './asset-schedule'
@@ -33,7 +33,6 @@ import { today } from './documents'
 import { computeExpenseTotals } from './expense-totals'
 import { divRound, scaled } from './totals'
 
-const format = z.enum(['csv', 'json']).optional().meta({ description: 'csv (default, a file) or json' })
 const flag = z.enum(['true', 'false']).optional().transform(v => v === 'true')
 
 export const ExpenseRegisterQuery = z.object({
@@ -54,9 +53,6 @@ export const ExpenseSummaryQuery = z.object({
   from: dateOnly.optional().meta({ description: 'Document date on or after' }),
   to: dateOnly.optional().meta({ description: 'Document date on or before; its year (default this year) is the year of the entertainment total' }),
 })
-
-/** One consistent read: every query of `fn` sees the same snapshot (the first query's). */
-export const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 
 async function companyOf(db: DbOrTx, legalEntityId: string) {
   const [e] = await db.select({ id: legalEntities.id, currency: legalEntities.currency }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
@@ -130,7 +126,7 @@ const REGISTER_COLUMNS = [
 ] as const
 
 export const expenseRegisterCsv = (rows: Awaited<ReturnType<typeof expenseRegister>>) =>
-  toCsv(REGISTER_COLUMNS.map(([h]) => h), rows.map(r => REGISTER_COLUMNS.map(([, k]) => r[k])))
+  csvOf(REGISTER_COLUMNS, rows)
 
 // ---- withholdings by payee
 
@@ -182,11 +178,39 @@ const WITHHOLDING_COLUMNS = [
 ] as const
 
 export const expenseWithholdingsCsv = (rows: Awaited<ReturnType<typeof expenseWithholdings>>) =>
-  toCsv(WITHHOLDING_COLUMNS.map(([h]) => h), rows.map(r => WITHHOLDING_COLUMNS.map(([, k]) => r[k])))
+  csvOf(WITHHOLDING_COLUMNS, rows)
 
 // ---- summary by category
 
 const sumOf = (c: AnyColumn) => sql<string>`coalesce(sum(${c}), 0)::numeric(18, 2)::text`
+
+/** An expense in the books: recorded (one «to confirm» is in none yet) and not archived (a mistake). */
+export const recordedExpense = and(eq(expenses.status, 'recorded'), isNull(expenses.archivedAt))!
+/** The recorded expenses of one company, by document date (either end optional). */
+export const recordedExpenses = (legalEntityId: string, from?: string, to?: string) =>
+  and(eq(expenses.legalEntityId, legalEntityId), recordedExpense, between(from, to))
+/**
+ * The expenses a summary adds up (shared with the accounting dashboard): recorded, not archived and complete (an
+ * incomplete one has no amount in the company's currency: it is counted apart), of one company, by document date.
+ */
+export const countedExpenses = (legalEntityId: string, from?: string, to?: string) =>
+  and(recordedExpenses(legalEntityId, from, to), isNotNull(expenses.total))
+/**
+ * What a paid expense took out of the company (cash basis: the dashboard and the treasury accounts): what the bank
+ * charged, else what was payable; null while it is incomplete (no amount in the company's currency yet).
+ */
+export const paidAmountSql = sql<string | null>`coalesce(${expenses.chargedAmount}, ${expenses.payable})`
+/** The recorded expenses of one company paid in a period (by `paid_on`, both ends included), complete or not. */
+export const paidExpenses = (legalEntityId: string, from: string, to: string) =>
+  and(eq(expenses.legalEntityId, legalEntityId), recordedExpense, sql`${expenses.paidOn} between ${from}::date and ${to}::date`)
+/** An expense's cost without the part turned into assets (accounting-assets OR-4): that part is an investment. */
+export const expenseCostSql = sql<string>`(${expenses.cost} - ${capitalizedSql})`
+/** The part of the counted expenses of a period turned into assets (not archived): how many assets and their cost. */
+export async function investmentsOf(db: DbOrTx, legalEntityId: string, from?: string, to?: string) {
+  const [r] = await db.select({ count: sql<number>`count(*)::int`, cost: sumOf(assets.cost) }).from(assets)
+    .innerJoin(expenses, eq(expenses.id, assets.expenseId)).where(and(countedExpenses(legalEntityId, from, to), isNull(assets.archivedAt)))
+  return r!
+}
 
 export async function expenseSummary(actor: Actor, q: z.output<typeof ExpenseSummaryQuery>) {
   requireAccounting(actor)
@@ -197,31 +221,28 @@ async function summaryOf(db: DbOrTx, q: z.output<typeof ExpenseSummaryQuery>) {
   const company = await companyOf(db, q.legalEntityId)
   const day = await today(db)
   const year = Number((q.to ?? day).slice(0, 4))
-  const counted = (range: SQL | undefined) => and(eq(expenses.legalEntityId, company.id), eq(expenses.status, 'recorded'), isNull(expenses.archivedAt), isNotNull(expenses.total), range)
   const totals = {
     count: sql<number>`count(*)::int`, baseTotal: sumOf(expenses.baseTotal), deductibleTax: sumOf(expenses.deductibleTax),
-    // The cost without the part turned into assets (OR-4): that part is an investment.
-    nonDeductibleTax: sumOf(expenses.nonDeductibleTax), cost: sql<string>`coalesce(sum(${expenses.cost} - ${capitalizedSql}), 0)::numeric(18, 2)::text`,
+    nonDeductibleTax: sumOf(expenses.nonDeductibleTax), cost: sql<string>`coalesce(sum(${expenseCostSql}), 0)::numeric(18, 2)::text`,
   }
   const categories = await db.select({ id: expenseCategories.id, name: expenseCategories.name, kind: expenseCategories.kind, ...totals })
     .from(expenses).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
-    .where(counted(between(q.from, q.to)))
+    .where(countedExpenses(company.id, q.from, q.to))
     .groupBy(expenseCategories.id).orderBy(asc(expenseCategories.position), asc(expenseCategories.name))
-  const [all] = await db.select(totals).from(expenses).where(counted(between(q.from, q.to)))
+  const [all] = await db.select(totals).from(expenses).where(countedExpenses(company.id, q.from, q.to))
   const [entertainment] = await db.select(totals).from(expenses).innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
-    .where(and(counted(between(`${year}-01-01`, `${year}-12-31`)), eq(expenseCategories.kind, 'entertainment')))
+    .where(and(countedExpenses(company.id, `${year}-01-01`, `${year}-12-31`), eq(expenseCategories.kind, 'entertainment')))
   const countWhere = (where: SQL | undefined) => db.select({ n: sql<number>`count(*)::int` }).from(expenses).where(where).then(r => r[0]!.n)
   const scope = and(eq(expenses.legalEntityId, company.id), isNull(expenses.archivedAt), between(q.from, q.to))
-  const [investments] = await db.select({ count: sql<number>`count(*)::int`, cost: sumOf(assets.cost) }).from(assets)
-    .innerJoin(expenses, eq(expenses.id, assets.expenseId)).where(and(counted(between(q.from, q.to)), isNull(assets.archivedAt)))
+  const investments = await investmentsOf(db, company.id, q.from, q.to)
   return {
     legalEntityId: company.id, currency: company.currency, from: q.from ?? null, to: q.to ?? null,
     categories: categories.map(({ id: categoryId, name, kind, ...t }) => ({ category: { id: categoryId, name, kind }, ...t })),
     totals: all!,
     entertainment: { year, ...entertainment! },
-    investments: investments!,
+    investments,
     depreciation: await depreciationOf(db, company.id, q.from ? monthOf(q.from) : null, monthOf(q.to ?? day)),
-    incompleteCount: await countWhere(and(scope, eq(expenses.status, 'recorded'), isNull(expenses.total))),
+    incompleteCount: await countWhere(and(recordedExpenses(company.id, q.from, q.to), isNull(expenses.total))),
     toConfirmCount: await countWhere(and(scope, eq(expenses.status, 'to_confirm'))),
   }
 }

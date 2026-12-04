@@ -29,3 +29,16 @@ export function useLinkFilters(apply: () => void) {
   apply()
   if (import.meta.client && getCurrentInstance()) onMounted(apply)
 }
+
+/**
+ * Filters of a list given in its address (the accounting home's figures, a client page's links): shown with the other
+ * filters cleared, over the remembered ones (`useLinkFilters`: now and once those are restored). The page takes them
+ * out of the address afterwards (`usePageTab`, with the same keys). `asked`: what the address gave; `linked`: a filter
+ * besides the search and the client (the list opens «Filtres», so the person sees why it is shorter).
+ */
+export function useAddressFilters<F extends Record<string, string>>(filters: Ref<F>, empty: () => F) {
+  const route = useRoute()
+  const asked = Object.fromEntries(Object.keys(empty()).map(k => [k, route.query[k]]).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '')) as Partial<F>
+  useLinkFilters(() => { if (Object.keys(asked).length) filters.value = { ...empty(), ...asked } })
+  return { asked, linked: Object.keys(asked).some(k => k !== 'q' && k !== 'clientId') }
+}

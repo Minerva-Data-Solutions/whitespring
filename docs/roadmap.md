@@ -68,7 +68,14 @@ en quatre versions:
    fitxers, període tancat, inversions i amortització al resum de despeses, registre d'actius i quadre exportables
    (CSV i JSON), per API, MCP i l'assistent, directes per als agents
    ([brief](../product/features/accounting-assets.md), [spec](../product/specs/accounting-assets.md)).
-4. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
+4. **v0.29.0 `accounting-treasury`** (construïda, sense publicar, 2026-12-03): Comptabilitat com a grup del menú
+   (Inici, Vendes, Despeses, Configuració; els enllaços antics redirigeixen), Inici com el d'Akaunting per meritació i
+   per caixa calculat al servidor (ingressos, despeses i resultat, flux de caixa, per cobrar i per pagar d'avui amb
+   antiguitat, despeses per categoria, ingressos per client, saldos i últims moviments, gràfics accessibles amb Unovis,
+   sense convertir monedes), comptes de tresoreria (banc, caixa, targeta) amb saldo inicial, moviments derivats dels
+   cobraments i les despeses pagades més transferències i ajustos, i registres de factures emeses, de cobraments i de
+   moviments (CSV i JSON), per API, MCP i l'assistent, directes per als agents
+   ([brief](../product/features/accounting-treasury.md), [spec](../product/specs/accounting-treasury.md)).
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
 Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2026-12-02):
@@ -106,4 +113,4 @@ No són feina de desenvolupament, però en depenen funcions ja publicades:
 
 ## Fora del producte
 
-Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0 i els actius, amb amortització lineal i informativa, a la v0.28.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).
+Comptabilitat formal (partida doble, llibres oficials, presentació d'impostos, càlcul de nòmines; el registre de gestió entra a la v0.26.0, els actius, amb amortització lineal i informativa, a la v0.28.0 i la tresoreria, sense connexió bancària ni conciliació, a la v0.29.0), passarel·les de pagament i subscripcions de pagament, CRM complet (el lleuger entra a la v0.10.0), signatura electrònica, IA pròpia (el xat amb un assistent extern opcional entra a la v0.21.0), xat general entre persones, multiempresa, plugins i control de presència ([AGENTS.md](../AGENTS.md#fora-del-mvp-no-construir-ni-taules-buides)).

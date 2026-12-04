@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Accounting → Configuració (accounting-invoicing OR-1, OR-2): the issuing company's fiscal data and document template,
-// its logo, its bank accounts, its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting
+// its logo, its treasury accounts (bank, cash, card, with an opening balance: accounting-treasury OR-2), its tax rates and «no tax» reasons and its numbering series. Everyone with the accounting
 // flag reads it; only an admin changes it (the API decides). Expense withholdings and categories (accounting-expenses
 // OR-1) and the closed period of its expenses (OR-7) follow: categories are shared by every company and anyone with the flag edits them.
 // Assets (accounting-assets OR-1) add the company's depreciation settings and the shared asset categories. An index at the top links to each section; the forms that
@@ -11,9 +11,13 @@ interface Entity {
   region: string | null, registryText: string | null, logoFileId: string | null, accentColor: string | null, footerText: string | null,
   defaultNotes: string | null, defaultDueDays: number,
 }
-interface BankAccount { id: string, name: string, holder: string | null, bankName: string | null, iban: string, bic: string | null, currency: string, isDefault: boolean, active: boolean, version: number }
+type AccountKind = 'bank' | 'cash' | 'card'
+interface BankAccount {
+  id: string, name: string, kind: AccountKind, holder: string | null, bankName: string | null, iban: string | null, bic: string | null, currency: string,
+  openingBalance: string, openingDate: string, isDefault: boolean, active: boolean, version: number, balance: string,
+}
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toasts = useToasts()
 const me = useMe()
 const canEdit = computed(() => me.value?.role === 'admin')
@@ -87,35 +91,74 @@ async function uploadLogo() {
   finally { uploading.value = false }
 }
 
-// ---- bank accounts
+// ---- treasury accounts (bank, cash, card): one form to add or edit, opened on demand
 const { data: accounts, refresh: refreshAccounts, error: accountsError } = await useFetch<BankAccount[]>(() => `/api/v1/legal-entities/${picked.value}/bank-accounts`, { default: () => [], immediate: !!picked.value, watch: [picked] })
-const account = reactive({ name: '', holder: '', bankName: '', iban: '', bic: '', isDefault: false })
+const ACCOUNT_KINDS: AccountKind[] = ['bank', 'cash', 'card']
+const emptyAccount = () => ({ name: '', kind: 'bank' as AccountKind, holder: '', bankName: '', iban: '', bic: '', openingBalance: '', openingDate: '', isDefault: false })
+const account = reactive(emptyAccount())
+/** The account being edited; null while adding a new one. */
+const editing = ref<BankAccount | null>(null)
 const accountOpen = ref(false)
 const accountButton = ref<HTMLButtonElement>()
 const accountForm = ref<HTMLFormElement>()
-function toggleAccount() {
-  if (accountOpen.value) return closeAccount()
+let returnFocus: HTMLElement | null = null
+function openAccount(a: BankAccount | null, from?: HTMLElement) {
+  editing.value = a
+  returnFocus = from ?? null
+  Object.assign(account, a
+    ? { name: a.name, kind: a.kind, holder: a.holder ?? '', bankName: a.bankName ?? '', iban: a.iban ?? '', bic: a.bic ?? '', openingBalance: plainDecimal(a.openingBalance), openingDate: a.openingDate, isDefault: a.isDefault }
+    : emptyAccount())
   accountOpen.value = true
   void nextTick(() => accountForm.value?.querySelector('input')?.focus())
 }
-function closeAccount() {
-  Object.assign(account, { name: '', holder: '', bankName: '', iban: '', bic: '', isDefault: false })
-  accountOpen.value = false
-  void nextTick(() => accountButton.value?.focus())
+function toggleAccount() {
+  if (accountOpen.value && !editing.value) return closeAccount()
+  openAccount(null, accountButton.value)
 }
-async function addAccount() {
+function closeAccount() {
+  Object.assign(account, emptyAccount())
+  accountOpen.value = false
+  editing.value = null
+  const target = returnFocus?.isConnected ? returnFocus : accountButton.value
+  void nextTick(() => target?.focus())
+}
+const SIGNED_AMOUNT_PATTERN = String.raw`-?\d+([.,]\d{1,2})?`
+async function saveAccount() {
   if (!entity.value) return
+  const bank = account.kind === 'bank'
+  const body = {
+    name: account.name, kind: account.kind, holder: nul(account.holder), bankName: nul(account.bankName), iban: nul(account.iban), bic: nul(account.bic),
+    openingBalance: account.openingBalance.trim() ? toApiAmount(account.openingBalance) : '0',
+    ...(account.openingDate ? { openingDate: account.openingDate } : {}),
+  }
   try {
-    await $fetch<unknown>(`/api/v1/legal-entities/${entity.value.id}/bank-accounts` as string, {
-      method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: { name: account.name, holder: nul(account.holder), bankName: nul(account.bankName), iban: account.iban, bic: nul(account.bic), isDefault: account.isDefault || !accounts.value.some(a => a.active) },
-    })
+    const cur = editing.value
+    if (cur) {
+      // Only what changed travels (the audit names those fields); a non-bank cannot be the default.
+      const before: Record<string, unknown> = { name: cur.name, kind: cur.kind, holder: cur.holder, bankName: cur.bankName, iban: cur.iban, bic: cur.bic, openingBalance: plainDecimal(cur.openingBalance) || '0', openingDate: cur.openingDate }
+      const changed: Record<string, unknown> = Object.fromEntries(Object.entries(body).filter(([k, v]) => (k === 'openingBalance' ? plainDecimal(String(v)) || '0' : v) !== before[k]))
+      if (bank && account.isDefault && !cur.isDefault) changed.isDefault = true
+      if (Object.keys(changed).length) await $fetch<unknown>(`/api/v1/bank-accounts/${cur.id}` as string, { method: 'PATCH', body: { ...changed, version: cur.version } })
+    }
+    else {
+      await $fetch<unknown>(`/api/v1/legal-entities/${entity.value.id}/bank-accounts` as string, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: { ...body, isDefault: bank && (account.isDefault || !accounts.value.some(a => a.active && a.kind === 'bank')) },
+      })
+    }
     toasts.success(t('common.saved'))
     closeAccount()
     await refreshAccounts()
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    toasts.error(e)
+    if (errorCode(e) !== 'stale') return
+    // Someone else changed it: show the saved account again rather than overwrite their change.
+    await refreshAccounts()
+    const fresh = editing.value && accounts.value.find(a => a.id === editing.value!.id)
+    if (fresh) openAccount(fresh, returnFocus ?? undefined)
+  }
 }
 async function patchAccount(a: BankAccount, patch: { isDefault?: boolean, active?: boolean }) {
   try {
@@ -124,7 +167,7 @@ async function patchAccount(a: BankAccount, patch: { isDefault?: boolean, active
   }
   catch (e) { toasts.error(e); await refreshAccounts() }
 }
-watch(picked, () => { accountOpen.value = false })
+watch(picked, () => { accountOpen.value = false; editing.value = null })
 const sections = [
   { id: 'cfg-fiscal', label: 'accounting.fiscalTitle' }, { id: 'cfg-logo', label: 'accounting.logoTitle' }, { id: 'cfg-banks', label: 'accounting.banksTitle' },
   { id: 'cfg-taxes', label: 'accounting.taxRatesTitle' }, { id: 'cfg-exemptions', label: 'accounting.exemptionsTitle' }, { id: 'cfg-series', label: 'accounting.seriesTitle' },
@@ -213,29 +256,43 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
           <ul v-else class="rows">
             <li v-for="a in accounts" :key="a.id" class="flex flex-wrap items-center gap-x-4 gap-y-1" :class="{ 'opacity-70': !a.active }">
               <div class="flex-1 min-w-56">
-                <div class="font-semibold">{{ a.name }}
+                <div class="font-semibold"><NuxtLink :to="`/accounting/accounts/${a.id}`" class="link link-hover" :aria-label="t('accounting.openAccountPage', { name: a.name })">{{ a.name }}</NuxtLink>
+                  <span class="badge badge-sm badge-ghost ml-1 align-middle">{{ t(`accounting.accountKinds.${a.kind}`) }}</span>
                   <span v-if="a.isDefault" class="badge badge-sm ml-1 align-middle">{{ t('accounting.default') }}</span>
                   <span v-if="!a.active" class="badge badge-sm status-pill pstatus-archived ml-1 align-middle">{{ t('accounting.archived') }}</span>
                 </div>
-                <div class="text-meta muted font-mono break-all">{{ ibanGroups(a.iban) }}<template v-if="a.bic"> · {{ a.bic }}</template> · {{ a.currency }}</div>
+                <div class="text-meta muted font-mono break-all"><template v-if="a.iban">{{ ibanGroups(a.iban) }}<template v-if="a.bic"> · {{ a.bic }}</template> · </template>{{ a.currency }}</div>
+                <div class="text-meta muted">{{ t('accounting.balanceToday', { amount: formatMoney(a.balance, a.currency, locale) }) }} · {{ t('accounting.openingOf', { amount: formatMoney(a.openingBalance, a.currency, locale), date: formatDay(a.openingDate, locale, undefined, false) }) }}</div>
                 <div v-if="a.holder || a.bankName" class="text-meta muted">{{ [a.holder, a.bankName].filter(Boolean).join(' · ') }}</div>
               </div>
               <div v-if="canEdit" class="flex flex-wrap gap-1">
-                <button v-if="a.active && !a.isDefault" type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('accounting.makeDefault')}: ${a.name}`" @click="patchAccount(a, { isDefault: true })">{{ t('accounting.makeDefault') }}</button>
+                <button type="button" class="btn btn-ghost btn-sm" :aria-label="t('accounting.editAccount', { name: a.name })" :aria-expanded="accountOpen && editing?.id === a.id" aria-controls="new-bank" @click="openAccount(a, $event.currentTarget as HTMLElement)">{{ t('common.edit') }}</button>
+                <button v-if="a.active && !a.isDefault && a.kind === 'bank'" type="button" class="btn btn-ghost btn-sm" :aria-label="`${t('accounting.makeDefault')}: ${a.name}`" @click="patchAccount(a, { isDefault: true })">{{ t('accounting.makeDefault') }}</button>
                 <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${a.active ? t('accounting.archive') : t('accounting.unarchive')}: ${a.name}`" @click="patchAccount(a, { active: !a.active })">{{ a.active ? t('accounting.archive') : t('accounting.unarchive') }}</button>
               </div>
             </li>
           </ul>
-          <form v-if="canEdit && accountOpen" id="new-bank" ref="accountForm" class="grid sm:grid-cols-2 gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-new-bank" v-submit="addAccount" @keydown.esc="closeAccount">
-            <h3 id="h-new-bank" class="font-semibold sm:col-span-2">{{ t('accounting.newBank') }}</h3>
+          <form v-if="canEdit && accountOpen" id="new-bank" ref="accountForm" class="grid sm:grid-cols-2 gap-3 rounded-box border border-[var(--line)] p-3 sm:p-4" aria-labelledby="h-new-bank" v-submit="saveAccount" @keydown.esc="closeAccount">
+            <h3 id="h-new-bank" class="font-semibold sm:col-span-2">{{ editing ? t('accounting.editAccount', { name: editing.name }) : t('accounting.newBank') }}</h3>
             <label class="form-control"><span class="label">{{ t('common.name') }}</span><input v-model="account.name" required maxlength="100" class="input input-sm w-full"></label>
-            <label class="form-control"><span class="label">{{ t('accounting.iban') }}</span><input v-model="account.iban" required class="input input-sm w-full font-mono uppercase" autocomplete="off"></label>
+            <label class="form-control"><span class="label">{{ t('accounting.accountKind') }}</span>
+              <select v-model="account.kind" class="select select-sm w-full">
+                <option v-for="k in ACCOUNT_KINDS" :key="k" :value="k">{{ t(`accounting.accountKinds.${k}`) }}</option>
+              </select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('accounting.iban') }} <span v-if="account.kind !== 'bank'" class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.iban" :required="account.kind === 'bank'" class="input input-sm w-full font-mono uppercase" autocomplete="off"></label>
             <label class="form-control"><span class="label">{{ t('accounting.bic') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.bic" class="input input-sm w-full font-mono uppercase" autocomplete="off"></label>
             <label class="form-control"><span class="label">{{ t('accounting.holder') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.holder" class="input input-sm w-full"></label>
             <label class="form-control"><span class="label">{{ t('accounting.bankName') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.bankName" class="input input-sm w-full"></label>
-            <label class="flex items-center gap-2 cursor-pointer text-sm self-end min-h-8"><input v-model="account.isDefault" type="checkbox" class="checkbox checkbox-sm">{{ t('accounting.makeDefault') }}</label>
+            <label class="form-control"><span class="label">{{ t('accounting.openingBalance') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
+              <span class="flex items-center gap-2"><input v-model="account.openingBalance" inputmode="decimal" :pattern="SIGNED_AMOUNT_PATTERN" class="input input-sm w-36 num" aria-describedby="bank-opening-help"><span aria-hidden="true">{{ editing?.currency ?? entity.currency }}</span></span>
+            </label>
+            <label class="form-control"><span class="label">{{ t('accounting.openingDate') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><input v-model="account.openingDate" type="date" class="input input-sm w-full" aria-describedby="bank-opening-help"></label>
+            <p id="bank-opening-help" class="text-meta muted sm:col-span-2">{{ t('accounting.openingHelp', { currency: editing?.currency ?? entity.currency }) }}</p>
+            <label v-if="account.kind === 'bank' && !editing?.isDefault" class="flex items-center gap-2 cursor-pointer text-sm self-end min-h-8"><input v-model="account.isDefault" type="checkbox" class="checkbox checkbox-sm">{{ t('accounting.makeDefault') }}</label>
+            <p v-else-if="editing?.isDefault && account.kind !== 'bank'" class="text-meta muted sm:col-span-2" role="status">{{ t('accounting.defaultOnlyBank') }}</p>
             <div class="sm:col-span-2 flex gap-2">
-              <button class="btn btn-primary btn-sm">{{ t('common.add') }}</button>
+              <button class="btn btn-primary btn-sm">{{ editing ? t('common.save') : t('common.add') }}</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="closeAccount">{{ t('common.cancel') }}</button>
             </div>
           </form>

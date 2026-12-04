@@ -341,10 +341,10 @@ async function exemptionsOf(db: DbOrTx, lines: { taxExemptionId: string | null }
   return new Map(rows.map(e => [e.id, { label: e.label, legalText: e.legalText }]))
 }
 
-/** The bank account printed on a document, or null. */
+/** The bank account printed on a document, or null (also when it is no longer a bank: a draft's account turned into cash). */
 async function bankFor(db: DbOrTx, bankAccountId: string | null) {
   const [bank] = bankAccountId ? await db.select().from(bankAccounts).where(eq(bankAccounts.id, bankAccountId)) : []
-  return bank ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null
+  return bank?.kind === 'bank' && bank.iban ? { holder: bank.holder, bankName: bank.bankName, iban: bank.iban, bic: bank.bic } : null
 }
 
 /**

@@ -29,7 +29,9 @@ tiquet des d'una foto).
   [v0.27.0](../../v0.27.0/overview.md). Dels actius (fase B, 2026-12-03): [brief](../../features/accounting-assets.md) ·
   [spec](../../specs/accounting-assets.md) · [v0.28.0](../../v0.28.0/overview.md). Les fases 3–4 tenen brief
   ([tresoreria](../../features/accounting-treasury.md),
-  [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença.
+  [actius i nòmines](../../features/accounting-assets-payroll.md)); l'spec de cada una s'escriu quan comença. De la
+  tresoreria (fase B, 2026-12-03): [brief](../../features/accounting-treasury.md) ·
+  [spec](../../specs/accounting-treasury.md) · [v0.29.0](../../v0.29.0/overview.md).
 - Fase 2 publicada (2026-12-02). Respecte a l'spec: els projectes d'una àrea d'empresa només per a
   membres només s'ofereixen i s'accepten a qui els veu (l'spec deia que n'hi havia prou amb la marca); una renovació
   recurrent dins el període tancat no es crea i avisa (`expense_recurring_failed`, avís nou). Detall a cada «Fet» de
@@ -38,6 +40,16 @@ tiquet des d'una foto).
   també porta els actius comprats o posats en ús dins l'any; convertir una despesa datada dins el període tancat es
   refusa (el seu cost passaria a inversions); pujar el cost d'un actiu o restaurar-lo també ha de cabre a la despesa; els
   errors de les eines MCP porten els detalls escalars. Detall a cada «Fet» de l'[spec](../../specs/accounting-assets.md#build-tickets).
+- Fase 3 (tresoreria i inici) construïda, sense publicar (2026-12-03): v0.29.0, OR-1–OR-9. Respecte a l'spec: a
+  meritació una factura anul·lada sí que compta (la seva rectificativa sencera ja la resta; l'spec la deixava fora i
+  l'hauria restada dues vegades); a caixa compten els cobraments de factures anul·lades i els ajustos de qualsevol data,
+  i amb una altra moneda, els ajustos negatius dels seus comptes; les monedes de l'inici inclouen les dels comptes
+  actius; només un banc pot ser el compte per defecte (`CHECK` nou); la moneda d'un compte amb moviments no es pot
+  canviar (`409 currency_in_use`, guarda nova); un moviment mai és futur (`400 moved_on_future`) i un d'esborrat
+  inexistent és `404 not_found` (no `movement_not_found`); per defecte la fitxa d'un compte mostra els últims 90 dies;
+  `opening_date` dels comptes existents a la zona de la instància (no `created_at::date`); el CSV ja no neutralitza un
+  número negatiu; a l'assistent «banc» és un compte bancari; per MCP un agent esborra un moviment directament (la
+  confirmació és de l'assistent intern). Detall a cada «Fet» de l'[spec](../../specs/accounting-treasury.md#build-tickets).
 - Base (v0.23.1):
   - `client_accounts` amb `legal_name`, `tax_id`, `email`, `locale`; **sense adreça postal, país ni correu de
     facturació**. `client_contacts` a part.
@@ -89,6 +101,8 @@ tiquet des d'una foto).
 - [Despeses rebudes a Espanya i Andorra](./decisions/15-despeses-rebudes-a-espanya-i-andorra.md) ([asset](./assets/15-despeses-rebudes-a-espanya-i-andorra.md)) — recerca: impost deduïble només amb completa o simplificada qualificada; 1..N línies d'impost amb inversió del subjecte passiu; retencions rebudes (IRPF a Espanya, IRNR andorrà a pagaments a l'estranger); moneda original + base en EUR + carregat en EUR; llibre de rebudes exportable; foto = còpia de treball; 8 punts per al gestor.
 - [Detall de la fase de despeses](./decisions/16-detall-de-la-fase-de-despeses.md) — v0.27.0; 1..N línies d'impost amb règim i % deduïble; deduïble segons el justificant; retencions rebudes configurables; moneda original + base a la moneda de la societat; proveïdors propis; duplicats bloquejats; les dels agents «per revisar»; pagament sense parcials; 16 categories; diversos justificants amb origen; cost directe automàtic; recurrents amb despesa per confirmar i avís; llibre de rebudes exportable; període tancat per societat (CONFIRMAT 2026-12-02).
 - [Actius i amortitzacions a Andorra i Espanya](./decisions/17-actius-i-amortitzacions-a-andorra-i-espanya.md) ([asset](./assets/17-actius-i-amortitzacions-a-andorra-i-espanya.md)) — recerca: lineal, element per element, cost − residual, des de la posada en funcionament; taules com a rangs (Andorra anys mín.–màx., amb una taula del PGC 2025 que no coincideix; Espanya coeficient i període màxims); prorrata sense regla (configuració); petit valor només a Espanya (300 €); al cost, l'impost no recuperable; la regularització de l'IVA no es calcula; crear l'actiu des de la despesa és l'habitual; 11 punts per al gestor.
+- [Biblioteca de gràfics i inici d'Akaunting](./decisions/19-biblioteca-de-grafics-i-inici-d-akaunting.md) ([build](./assets/19-biblioteca-de-grafics-al-build.md) · [Akaunting](./assets/19-la-pagina-d-inici-d-akaunting.md)) — recerca: Unovis 1.8.1 compleix la regla (res d'`elkjs` ni mapes al client; només de client, un connector per treure el worker de MapLibre); l'inici d'Akaunting: per cobrar i pagar amb antiguitat, flux de caixa (caixa), pèrdues i guanys (meritació), despeses per categoria, saldos.
+- [Detall de la fase de tresoreria i inici](./decisions/20-detall-de-la-fase-de-tresoreria-i-inici.md) — v0.29.0; grup «Comptabilitat» al menú (Inici, Vendes, Despeses, Configuració); inici com Akaunting per meritació i per caixa, per moneda, amb enllaços a les llistes; comptes de tresoreria (banc, caixa, targeta) amb saldo inicial, transferències i ajustos; registres de factures i cobraments; agents directes (INICIAL per encàrrec del propietari, 2026-12-03).
 - [Detall de la fase d'actius](./decisions/18-detall-de-la-fase-d-actius.md) — v0.28.0; des d'una despesa (diversos actius, límit del cost, mai amb projecte) o a mà; categories compartides amb rang i avís; inici a la posada en funcionament; quadre mensual per dies o mes sencer, exacte al cèntim; revisions cap endavant; baixa amb resultat; actius anteriors amb acumulat; període tancat; registre i quadre exportables; agents directes; cap avís (CONFIRMAT 2026-12-03).
 
 ## Not yet specified
@@ -98,8 +112,8 @@ tiquet des d'una foto).
 - **Punts per confirmar amb el gestor** (llista a l'[asset 01](./assets/01-requisits-legals-de-factures-i-pressupostos-a-andorra.md)):
   reinici anual de la numeració, document bilingüe, redacció de la menció de no tributació, justificants vàlids. Cap
   bloqueja la fase 1: són configuració.
-- **Comprovacions tècniques de la fase 1:** el binari de Typst a la imatge actual. **De la fase 3:** `elkjs` fora del
-  bundle amb Unovis.
+- **Comprovacions tècniques de la fase 1:** el binari de Typst a la imatge actual. (La de la fase 3, `elkjs` fora del
+  bundle, és feta: [recerca 19](./decisions/19-biblioteca-de-grafics-i-inici-d-akaunting.md).)
 - **Detall de les fases 3–4:** l'spec de cada una s'escriu quan comença, a partir dels tiquets 10–14.
 - **Punts per al gestor de les despeses** (llista a l'[asset 15](./assets/15-despeses-rebudes-a-espanya-i-andorra.md)):
   sobretot l'IRNR andorrà de les subscripcions de fora. No bloquegen la fase 2: són configuració.

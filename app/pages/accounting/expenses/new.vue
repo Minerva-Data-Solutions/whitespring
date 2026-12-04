@@ -49,7 +49,7 @@ async function save(body: Record<string, unknown>) {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <PageHeader :title="t('accounting.expenses.new')" :back="{ to: '/accounting?tab=expenses', label: t('accounting.expenses.backList') }" />
+    <PageHeader :title="t('accounting.expenses.new')" :back="{ to: '/accounting/expenses?tab=expenses', label: t('accounting.expenses.backList') }" />
     <ExpenseForm :expense="null" :saving="saving" :save-error="saveError" :on-save="save" @dirty="dirty = $event">
       <template #first>
         <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.expenses.receipts.newFile') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>

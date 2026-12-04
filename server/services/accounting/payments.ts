@@ -14,6 +14,7 @@ import { fromCents, toCents } from '../../../shared/utils/money'
 import { dateOnly, id, money, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import { today } from './documents'
+import { usableAccount } from './treasury'
 
 export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid'] as const
 export type PaymentStatus = typeof PAYMENT_STATUSES[number]
@@ -103,9 +104,9 @@ export async function createInvoicePayment(actor: Actor, invoiceId: string, inpu
     const paidOn = input.paidOn ?? day
     if (paidOn > day) fail(400, 'paid_on_future')
     if (input.bankAccountId) {
-      const [b] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, input.bankAccountId))
-      if (!b || b.legalEntityId !== inv.legalEntityId || !b.active) fail(400, 'invalid_bank_account')
-      if (b!.currency !== inv.currency) fail(400, 'currency_mismatch')
+      // Held FOR SHARE: changing the account's currency meanwhile waits (its currency is fixed once it has a movement).
+      const b = await usableAccount(tx, input.bankAccountId, inv.legalEntityId, 'invalid_bank_account')
+      if (b.currency !== inv.currency) fail(400, 'currency_mismatch')
     }
     const [s] = await tx.select({ owed: sql<string>`${owed}::numeric(16,2)` }).from(invoices).where(eq(invoices.id, inv.id))
     const pending = toCents(s!.owed)

@@ -25,18 +25,21 @@ interface Item {
 interface Totals { currency: string, count: number, baseTotal: string, taxTotal: string, deductibleTax: string, nonDeductibleTax: string, withholdingAmount: string, total: string, payable: string, cost: string }
 interface Page { items: Item[], nextCursor: string | null, summary: { totals: Totals[], incompleteCount: number } }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
-const filtersOpen = ref(false)
+const filters = usePersistedRef('accounting.expenses', expenseFilters())
+// The accounting home (treasury OR-5b) links here with filters in the address (`payment`, `incomplete`, `categoryId`,
+// `legalEntityId`, `from`, `to`…): shown with the others cleared and «Filtres» open; the page then takes them out of it.
+const { linked } = useAddressFilters(filters, expenseFilters)
+const filtersOpen = ref(linked)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'projectId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (Object.keys(f) as (keyof typeof f)[]).filter(k => !['q', 'from', 'to'].includes(k) && f[k]).length + (f.from || f.to ? 1 : 0)
 })
 function clearFilters(all = false) {
-  filters.value = { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: all ? '' : filters.value.q }
+  filters.value = { ...expenseFilters(), q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -92,36 +95,48 @@ const filteredProject = computed(() => {
   const p = filters.value.projectId ? items.value.find(i => i.project?.id === filters.value.projectId)?.project : null
   return p ? { id: p.id, name: p.name ?? t('accounting.expenses.projectHidden') } : null
 })
-/** Esc closes «Exporta» and gives the focus back to its button (the link that had it is hidden). */
-function closeExports(e: KeyboardEvent) {
-  const menu = e.currentTarget as HTMLDetailsElement
-  if (!menu.open) return
-  menu.open = false
-  menu.querySelector('summary')?.focus()
-}
 const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
+// A filtered list says what it shows instead of «every expense» (UI review round 1): «Despeses vençudes · Exemple
+// Serveis · Lloguer» and, when the whole list is on screen, how many. Opened from a link (the accounting home), that is
+// the card's heading («Despeses de Lloguer», «Despeses vençudes») with the company, the dates and the count under it
+// (UI review round 5).
+const scope = computed(() => {
+  const f = filters.value
+  if (!activeFilters.value) return null
+  const kind = f.incomplete ? 'incomplete' : f.payment || 'all'
+  const dates = f.from && f.to ? formatLongDayRange(f.from, f.to, locale.value) : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const entity = entities.value.find(e => e.id === f.legalEntityId)?.name
+  const category = categories.value.find(c => c.id === f.categoryId)?.name
+  const title = [
+    t(`accounting.expenses.scope.${kind}`), entity, category, filteredSupplier.value?.name, filteredProject.value?.name, dates,
+  ].filter(Boolean).join(' · ')
+  const count = !cursor.value && status.value !== 'pending' && !error.value ? t('accounting.expenses.scope.count', { n: items.value.length }, items.value.length) : ''
+  const subject = category ?? filteredSupplier.value?.name ?? filteredProject.value?.name
+  const base = subject && kind === 'all' ? t('accounting.tabs.expenses') : t(`accounting.expenses.scope.${kind}`)
+  const heading = subject ? t('accounting.list.scope.of', { kind: base, name: subject }) : base
+  return { title, count, heading, context: [entity, dates].filter(Boolean).join(' · ') }
+})
 </script>
 
 <template>
   <section class="card bg-base-100" aria-labelledby="h-expenses">
     <div class="card-body doc-list gap-4">
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
-        <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
+        <h2 id="h-expenses" class="section-title">{{ scope && linked ? scope.heading : t('accounting.tabs.expenses') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="sm:relative group" @keydown.esc="closeExports">
-            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.title') }}</summary>
-            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
-              <template v-if="exportEntity">
-                <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
-                <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>
-                <p class="text-meta muted">{{ filters.from || filters.to ? t('accounting.expenses.exports.helpDates') : t('accounting.expenses.exports.helpAll') }}</p>
-              </template>
-              <p v-else class="text-sm">{{ t('accounting.expenses.exports.pickEntity') }}</p>
-            </div>
-          </details>
+          <ExportMenu :label="t('accounting.expenses.exports.title')" panel-class="sm:w-72">
+            <template v-if="exportEntity">
+              <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
+              <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>
+              <p class="text-meta muted">{{ filters.from || filters.to ? t('accounting.expenses.exports.helpDates') : t('accounting.expenses.exports.helpAll') }}</p>
+            </template>
+            <p v-else class="text-sm">{{ t('accounting.expenses.exports.pickEntity') }}</p>
+          </ExportMenu>
           <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
         </div>
-        <p class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
+        <p v-if="scope && linked" class="col-span-2 text-sm muted">{{ [scope.context, scope.count].filter(Boolean).join(' — ') }}</p>
+        <p v-else-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
+        <p v-else class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
       </div>
 
       <DocumentListFilters id="expense-filters" v-model:q="filters.q" v-model:open="filtersOpen" :count="activeFilters" :placeholder="t('accounting.expenses.searchPlaceholder')" @clear="clearFilters()">
@@ -152,6 +167,7 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
             <span aria-hidden="true" class="muted">–</span>
             <input v-model="filters.to" type="date" class="input input-sm flex-1 min-w-0 sm:w-40" :aria-label="t('common.to')" :min="filters.from || undefined">
           </div>
+          <DateRangeText :from="filters.from" :to="filters.to" class="mt-1" />
         </fieldset>
         <div class="flex flex-wrap gap-x-4 gap-y-2 w-full">
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.status" type="checkbox" true-value="to_confirm" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToConfirm') }}</label>

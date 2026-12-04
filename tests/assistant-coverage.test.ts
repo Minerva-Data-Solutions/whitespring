@@ -102,9 +102,56 @@ const CASES: [string, string, string][] = [
   ['Passa el registre d\'actius al gestor', 'exportAssetRegister', 'asset register'],
   ['Quins actius tenim?', 'listAssets', 'list assets'],
   ['Quines categories d\'actiu hi ha?', 'listAssetCategories', 'asset categories'],
+  // Sales registers (v0.29.0 OR-6): JSON tools with the accounting flag.
+  ['Passa el registre de factures emeses del trimestre al gestor', 'exportInvoiceRegister', 'invoice register issued quarter'],
+  ['Quins cobraments hem tingut aquest trimestre?', 'exportPaymentRegister', 'payment register quarter'],
+  // The accounting dashboard (v0.29.0 OR-4).
+  ['Com anem aquest trimestre?', 'accountingDashboard', 'accounting dashboard quarter'],
+  ['Quant tenim pendent de cobrar?', 'accountingDashboard', 'accounting receivables pending'],
+  // Treasury (v0.29.0 OR-7): balances, movements, transfers and adjustments.
+  ['Passa 500 € del banc a la targeta', 'createTreasuryMovement', 'transfer between treasury accounts'],
+  ['Apunta la comissió del banc', 'createTreasuryMovement', 'treasury adjustment bank fee'],
+  ['Quin saldo tinc al banc?', 'getBankAccount', 'bank account balance'],
+  ['Quins comptes tenim?', 'listBankAccounts', 'list bank accounts'],
+  ['Moviments del compte', 'listAccountMovements', 'account movements'],
+  ['Exporta els moviments de la caixa', 'exportAccountMovements', 'export account movements'],
+  ['Esborra la transferència d\'ahir', 'deleteTreasuryMovement', 'delete treasury movement'],
+  ['Exporta les factures emeses del trimestre', 'exportInvoiceRegister', 'issued invoices register quarter'],
 ]
 
 describe('OR-1 the chat reaches everything', () => {
+  it('sales registers in Catalan: «registre de factures» and «cobraments del trimestre»', () => {
+    for (const [q, tool] of [['registre de factures', 'exportInvoiceRegister'], ['llibre de factures emeses', 'exportInvoiceRegister'], ['registre de cobraments', 'exportPaymentRegister']] as const)
+      expect(found(q)[0], q).toBe(tool)
+    for (const [q, tool] of [['cobraments del trimestre', 'exportPaymentRegister'], ['factures del trimestre', 'exportInvoiceRegister']] as const)
+      expect(found(q), q).toContain(tool)
+  })
+
+  it('the accounting dashboard in Catalan comes first; «del» is not «delete»', () => {
+    for (const q of ['com anem aquest trimestre', 'resum de comptabilitat', 'quant tinc pendent de cobrar', 'saldo dels comptes'])
+      expect(found(q)[0], `${q}: ${found(q).join()}`).toBe('accountingDashboard')
+    expect(found('cobraments del trimestre')[0]).toBe('exportPaymentRegister')
+    expect([found('del'), found('com les dels')]).toEqual([[], []])
+  })
+
+  it('treasury in Catalan: a transfer, a bank fee, a balance and an account\'s movements lead with their tool', () => {
+    const first: [string, string][] = [
+      ['transferència del banc a la targeta', 'createTreasuryMovement'], ['traspàs a la caixa', 'createTreasuryMovement'],
+      ['apunta la comissió del banc', 'createTreasuryMovement'], ['ajust del compte', 'createTreasuryMovement'],
+      ['esborra la transferència', 'deleteTreasuryMovement'], ['moviments del compte', 'listAccountMovements'],
+      ['moviments de la caixa', 'listAccountMovements'], ['exporta els moviments del compte', 'exportAccountMovements'],
+      ['exporta les factures emeses del trimestre', 'exportInvoiceRegister'], ['com anem aquest trimestre', 'accountingDashboard'],
+    ]
+    for (const [q, tool] of first) expect(found(q)[0], `${q}: ${found(q).join()}`).toBe(tool)
+    const within: [string, string][] = [
+      ['passa 500 € del banc a la targeta', 'createTreasuryMovement'], ['quin saldo tinc al banc', 'getBankAccount'],
+      ['saldo de la targeta', 'getBankAccount'], ['comptes de tresoreria', 'listBankAccounts'], ['quins comptes tenim', 'listBankAccounts'],
+    ]
+    for (const [q, tool] of within) expect(found(q), q).toContain(tool)
+    // «banc d'hores» is still the hour bank.
+    expect(found('banc d\'hores')[0]).toBe('getHourBank')
+  })
+
   it('the core has the CRM and stays small (≈30 tools, ≤ 48 with what is found)', () => {
     expect(CORE_TOOLS.length).toBe(38)
     expect(core.size).toBe(38)

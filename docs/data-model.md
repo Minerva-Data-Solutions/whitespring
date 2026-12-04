@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0049). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0050). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -122,7 +122,7 @@ les tres sèries de cada societat existent (una societat nova les rep en crear-s
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `bank_accounts` | Comptes bancaris d'una societat: nom, titular, banc, IBAN normalitzat, BIC, moneda | un sol compte per defecte actiu per societat (índex únic parcial; per defecte ⇒ actiu, check); s'arxiva (`active`), mai s'esborra; `version`. A la fase 3 seran els comptes de tresoreria |
+| `bank_accounts` | Comptes d'una societat: nom, titular, banc, IBAN normalitzat, BIC, moneda. Des de la v0.29.0 (migració 0050), comptes de tresoreria: `kind` (`bank` \| `cash` \| `card`, per defecte `bank`), `iban` nullable, `opening_balance` (`numeric(16,2)`, amb signe, per defecte 0) i `opening_date` (date) | un sol compte per defecte actiu per societat (índex únic parcial; per defecte ⇒ actiu, check); s'arxiva (`active`), mai s'esborra; `version`. v0.29.0: tipus conegut (`bank_accounts_kind`), banc ⇒ IBAN (`bank_accounts_iban`) i només un banc pot ser el compte per defecte (`bank_accounts_default_bank`); la moneda no canvia si el compte té algun moviment (servei, `409 currency_in_use`). Vegeu «Tresoreria» |
 | `tax_rates` | Impostos d'una societat: nom, `percent` (0–100, check), vigència opcional pels dos costats | 0 % és un tipus real, diferent de «sense impost»; s'arxiven; `version` |
 | `tax_exemptions` | Motius de «sense impost»: codi, etiqueta i text legal | codi únic per societat; s'arxiven; `version` |
 | `number_series` | Una sèrie per societat i tipus (`invoice`, `credit_note`, `quote` i, des de la v0.27.0, `expense`: el número de registre de les despeses; des de la v0.28.0, `asset`: el número d'inventari, `A-{N:4}` sense reinici anual): patró, `next_number` (≥ 1), `reset_yearly`, `last_year`, `issued_count` | única per societat i tipus; emetre la bloqueja (`FOR UPDATE`) i la mou dins la mateixa transacció; amb `issued_count > 0`, `next_number` només puja (servei, amb motiu i auditat) |
@@ -213,6 +213,26 @@ Restriccions de `assets` (totes a l'esquema, sense migració a mà):
 - FK a `legal_entities`, `asset_categories`, `expenses`, `invoices` i `user` (persona, qui la va donar de baixa,
   arxivar i crear), totes sense `cascade`.
 
+### Tresoreria (`accounting.ts`, v0.29.0, migració 0050)
+
+Els comptes de tresoreria són els `bank_accounts` (sense reanomenar la taula ni les rutes `/bank-accounts`). El saldo i
+els moviments d'un compte **mai es desen**: `server/services/accounting/treasury.ts` els llegeix en una consulta
+(`UNION ALL`) de les seves fonts —cobraments (`invoice_payments.bank_account_id`, +), despeses `recorded` no arxivades
+pagades des del compte (`expenses.bank_account_id`, −`charged_amount` si n'hi ha, si no −`payable`), transferències (−
+a l'origen, + al destí) i ajustos (amb signe)— i suma en PostgreSQL (`numeric`) i en cèntims `BigInt`. Saldo a un dia =
+`opening_balance` + els moviments des d'`opening_date` fins aquell dia; el que és d'abans (`beforeOpening`) o d'una
+altra moneda (`currencyMismatch`) no compta i es compta. L'inici de comptabilitat (`dashboard.ts`) tampoc no desa res.
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `treasury_movements` | Moviments manuals: `legal_entity_id`, `kind` (`transfer` \| `adjustment`), `account_id` (el compte d'un ajust o l'origen d'una transferència), `to_account_id` (el destí, només transferència), `moved_on` (date), `amount` (`numeric(16,2)`), `concept`, `created_by`, `created_at` | tipus conegut (`treasury_movements_kind`); forma (`treasury_movements_shape`): transferència ⇔ `to_account_id` no nul i diferent d'`account_id` i import > 0; ajust ⇔ `to_account_id` nul, import ≠ 0 (amb signe) i concepte. Comptes actius de la mateixa societat i moneda i data mai futura, al servei (`400 invalid_account`, `400 moved_on_future`). Sense `version` ni edició: s'esborren (auditat) i es tornen a crear. Índexs `(account_id, moved_on)`, `(to_account_id, moved_on)` i `(legal_entity_id, moved_on)`. FK a `legal_entities`, `bank_accounts` (tots dos) i `user`, sense `cascade` |
+
+La migració 0050 és additiva: afegeix les columnes amb valor per defecte (`opening_date` amb `DEFAULT current_date`
+perquè l'`ADD COLUMN … NOT NULL` passi amb files existents; el servei sempre la posa), treu el `NOT NULL` d'`iban` i
+afegeix els tres `CHECK`. Al final, una sentència escrita a mà posa l'`opening_date` dels comptes existents al dia del
+seu `created_at` a la zona horària de la instància (`instance_settings.timezone`; `UTC` si no n'hi ha): bancs amb saldo
+inicial 0 el dia que es van crear.
+
 ### Portal de client (`portal.ts`)
 
 | Taula | Què guarda | Regles |
@@ -295,6 +315,7 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | 0047 | (dades) les tres sèries de numeració de cada societat existent |
 | 0048 | (dades) les 16 categories de despesa inicials (editables; «Atencions a clients» `entertainment` al 0 %, la resta `general` al 100 %) i la sèrie `expense` (`D-{YYYY}-{N:4}`, reinici anual) de cada societat existent |
 | 0049 | (dades) les sis categories d'actiu inicials (editables, sense rangs) i la sèrie `asset` (`A-{N:4}`, sense reinici) de cada societat existent |
+| 0050 | (dades) l'`opening_date` dels comptes existents = el dia del seu `created_at` a la zona horària de la instància |
 
 ## Migracions
 

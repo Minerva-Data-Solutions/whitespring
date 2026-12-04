@@ -143,9 +143,9 @@ function resultText(r: string | null) {
 
 <template>
   <div class="flex flex-col gap-4 sm:gap-6">
-    <PageError v-if="error" :error="error" :back="{ to: '/accounting?tab=assets', label: t('accounting.assets.backList') }" @retry="refresh()" />
+    <PageError v-if="error" :error="error" :back="{ to: '/accounting/expenses?tab=assets', label: t('accounting.assets.backList') }" @retry="refresh()" />
     <template v-else-if="asset">
-      <PageHeader stack :title="title" :back="{ to: '/accounting?tab=assets', label: t('accounting.assets.backList') }">
+      <PageHeader stack :title="title" :back="{ to: '/accounting/expenses?tab=assets', label: t('accounting.assets.backList') }">
         <span class="flex flex-wrap items-center gap-2">
           <span>{{ asset.legalEntity.name }} · {{ asset.category.name }}</span>
           <AssetStatusBadge :status="asset.status" />
