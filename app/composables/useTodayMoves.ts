@@ -20,10 +20,16 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
     return d === day.value?.today ? '' : formatDay(d, locale.value, day.value?.today, true)
   }
   const api = <T>(url: string, opts: Parameters<typeof $fetch>[1]) => $fetch<T>(url as string, opts as never)
-  const patch = (id: string, body: Record<string, unknown>) => api<Saved>(`/api/v1/planned-blocks/${id}`, { method: 'PATCH', body })
+  // The last version of each block we wrote ourselves: an undo after another undo of the same block is not «stale»;
+  // anyone else's edit still is (its version is never seen here).
+  const known = new Map<string, number>()
+  const seen = <T extends Saved | null>(b: T) => { if (b) known.set(b.id, b.version); return b }
+  const latest = (id: string, fallback: number) => known.get(id) ?? fallback
+  const patch = (id: string, body: Record<string, unknown>) => api<Saved>(`/api/v1/planned-blocks/${id}`, { method: 'PATCH', body }).then(seen)
   const remove = (id: string) => api(`/api/v1/planned-blocks/${id}`, { method: 'DELETE' })
-  const create = (body: Record<string, unknown>) => api<Saved>('/api/v1/planned-blocks', { method: 'POST', body })
+  const create = (body: Record<string, unknown>) => api<Saved>('/api/v1/planned-blocks', { method: 'POST', body }).then(seen)
   const remaining = (id: string, body: Record<string, unknown>) => api<{ cut: Saved, moved: Saved | null }>(`/api/v1/planned-blocks/${id}/remaining`, { method: 'POST', body, headers: { 'Idempotency-Key': newKey() } })
+    .then((r) => { seen(r.cut); seen(r.moved); return r })
 
   async function run(fn: () => Promise<{ message: string, focus: string | null, inverse: () => Promise<unknown> }>): Promise<MoveResult> {
     try {
@@ -50,7 +56,7 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
       : ms(endsAt) - ms(startsAt) !== ms(b.endsAt) - ms(b.startsAt) && startsAt === b.startsAt
         ? t('today.move.resized', { title: titleOf(b), range: range(startsAt, endsAt) })
         : t('today.move.moved', { title: titleOf(b), range: range(startsAt, endsAt) })
-    return { message, focus: other ? null : b.id, inverse: () => patch(b.id, { version: saved.version, startsAt: b.startsAt, endsAt: b.endsAt }) }
+    return { message, focus: other ? null : b.id, inverse: () => patch(b.id, { version: latest(b.id, saved.version), startsAt: b.startsAt, endsAt: b.endsAt }) }
   })
 
   /** A block that has started: what passed stays and the rest moves (or goes with `drop`). */
@@ -64,9 +70,11 @@ export function useTodayMoves(day: Ref<TodayDay | null | undefined>, reload: () 
     return {
       message,
       focus: res.moved && !when(res.moved.startsAt) ? res.moved.id : null,
+      // The original comes back first, with its version: if someone changed it, nothing is removed. Only then the moved
+      // rest goes (if that fails, both stay: a duplicate to tidy, never a lost plan).
       inverse: async () => {
+        await patch(b.id, { version: latest(b.id, res.cut.version), endsAt: b.endsAt })
         if (res.moved) await remove(res.moved.id)
-        await patch(b.id, { version: res.cut.version, endsAt: b.endsAt })
       },
     }
   })

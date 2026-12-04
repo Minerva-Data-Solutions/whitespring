@@ -112,8 +112,8 @@ export function summarize(today: string, due: { dueDate: string | null }[], bloc
 
 /**
  * «L'equip avui» (v0.31.0, admin): for each active person, the minutes planned today against what they have available
- * (unknown without a schedule, never 0), and a state that is also said in words: `off` (absent, holiday or no hours
- * today), `unknown` (no schedule), `over` (more planned than available), `free` (an hour or more unplanned), `ok`.
+ * (unknown without a schedule, never 0), and a state that is also said in words: `off` (holiday, no hours left today
+ * —a whole-day absence leaves none; a partial one only takes its minutes—, or absent with no schedule), `unknown` (no schedule), `over` (more planned than available), `free` (an hour or more unplanned), `ok`.
  */
 export async function getTodayTeam(actor: Actor, at?: Date) {
   requireAdmin(actor)
@@ -122,7 +122,7 @@ export async function getTodayTeam(actor: Actor, at?: Date) {
   const people = day.people.map((p) => {
     const plannedMinutes = Math.round(p.plannedSeconds / 60)
     const workdayMinutes = p.availableSeconds == null ? null : Math.round(p.availableSeconds / 60)
-    const state = p.absent || p.holiday || workdayMinutes === 0 ? 'off' as const
+    const state = p.holiday || workdayMinutes === 0 || (p.absent && workdayMinutes == null) ? 'off' as const
       : workdayMinutes == null ? 'unknown' as const
         : plannedMinutes > workdayMinutes ? 'over' as const
           : workdayMinutes - plannedMinutes >= 60 ? 'free' as const : 'ok' as const

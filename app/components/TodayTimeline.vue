@@ -100,6 +100,9 @@ function check(b: { id?: string, taskId?: string | null }, s: number, e: number)
   }, 180)
 }
 const problemOf = (s: number, e: number) => spanProblem(s, e, span.value, props.nowMs)
+// A started block's resize keeps its (past) start: only the new end must be inside the span, a quarter after now.
+const endProblem = (s: number, e: number) => (e - s < QUARTER || e < ceilQuarter(props.nowMs) ? 'short' as const : e > span.value.to ? 'late' as const : null)
+const resizeProblem = (s: number, e: number) => (s < props.nowMs ? endProblem(s, e) : problemOf(s, e))
 const problemText = (s: number, e: number) => props.moves.problemOn(props.day.today, s, e, props.nowMs)
 
 type Drag = { id: string, mode: 'move' | 'resize', x0: number, s0: number, e0: number, moved: boolean, pointer: number }
@@ -137,9 +140,9 @@ async function up(ev: PointerEvent, b: TodayBlock) {
   if (overTomorrow.value) { overTomorrow.value = false; override.value = null; return toTomorrow(b) }
   const o = override.value
   if (!o || (o.s === d.s0 && o.e === d.e0)) { override.value = null; return }
-  const p = problemOf(o.s, o.e)
   // A started block only changes its end: the start is in the past and stays.
-  if (p && !(d.mode === 'resize' && p === 'past')) { override.value = null; emit('say', problemText(o.s, o.e)); return }
+  const p = d.mode === 'resize' ? resizeProblem(o.s, o.e) : problemOf(o.s, o.e)
+  if (p) { override.value = null; emit('say', p === 'short' && d.mode === 'resize' ? t('today.move.tooShort') : problemText(o.s, o.e)); return }
   await save(b, o.s, o.e)
 }
 function cancelDrag() { drag.value = null; override.value = null; overTomorrow.value = false; live.value = null }
@@ -163,8 +166,8 @@ function key(ev: KeyboardEvent, b: TodayBlock) {
   if (ev.shiftKey) { if (!b.resizable) return; e = Math.max(s + QUARTER, e + step) }
   else { if (!b.movable) return; s += step; e += step }
   ev.preventDefault()
-  const p = problemOf(s, e)
-  if (p && !(ev.shiftKey && p === 'past')) { emit('say', problemText(s, e)); return }
+  const p = ev.shiftKey ? resizeProblem(s, e) : problemOf(s, e)
+  if (p) { emit('say', p === 'short' && ev.shiftKey ? t('today.move.tooShort') : problemText(s, e)); return }
   override.value = { id: b.id, s, e }
   check({ id: b.id }, s, e)
   emit('say', `${range(s, e)}`)
@@ -189,6 +192,7 @@ async function toTomorrow(b: TodayBlock) {
   const daySpan = props.moves.spanOn(d)
   const others = await props.moves.othersOn(d, b.id)
   const f = firstFree(others, dur, Math.max(want, daySpan.from), daySpan)
+  if (!f.free || props.moves.problemOn(d, f.at, f.at + dur, props.nowMs)) { emit('say', t('today.day.noFreeNext')); return emit('open', { kind: 'block', block: b }) }
   const s = new Date(f.at).toISOString(), e = new Date(f.at + dur).toISOString()
   const r = stateOf(b) === 'started' ? await props.moves.moveRest(b, s, e) : await props.moves.move(b, s, e)
   emit('done', { ...r, id: b.id })

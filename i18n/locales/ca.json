@@ -258,6 +258,7 @@
       "nothingToSchedule": "Res per programar.",
       "dropTomorrow": "→ Demà",
       "noFreeHour": "Avui no hi cap una hora lliure: tria on va.",
+      "noFreeNext": "L'endemà no hi cap sense trepitjar res: tria on va.",
       "move": "Mou",
       "moveOf": "Mou {title}",
       "rescheduleOf": "Reprograma {title}",
