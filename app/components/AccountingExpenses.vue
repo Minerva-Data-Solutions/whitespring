@@ -97,18 +97,24 @@ const filteredProject = computed(() => {
 })
 const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
 // A filtered list says what it shows instead of «every expense» (UI review round 1): «Despeses vençudes · Exemple
-// Serveis · Lloguer» and, when the whole list is on screen, how many.
+// Serveis · Lloguer» and, when the whole list is on screen, how many. Opened from a link (the accounting home), that is
+// the card's heading («Despeses de Lloguer», «Despeses vençudes») with the company, the dates and the count under it
+// (UI review round 5).
 const scope = computed(() => {
   const f = filters.value
   if (!activeFilters.value) return null
   const kind = f.incomplete ? 'incomplete' : f.payment || 'all'
   const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const entity = entities.value.find(e => e.id === f.legalEntityId)?.name
+  const category = categories.value.find(c => c.id === f.categoryId)?.name
   const title = [
-    t(`accounting.expenses.scope.${kind}`), entities.value.find(e => e.id === f.legalEntityId)?.name,
-    categories.value.find(c => c.id === f.categoryId)?.name, filteredSupplier.value?.name, filteredProject.value?.name, dates,
+    t(`accounting.expenses.scope.${kind}`), entity, category, filteredSupplier.value?.name, filteredProject.value?.name, dates,
   ].filter(Boolean).join(' · ')
   const count = !cursor.value && status.value !== 'pending' && !error.value ? t('accounting.expenses.scope.count', { n: items.value.length }, items.value.length) : ''
-  return { title, count }
+  const subject = category ?? filteredSupplier.value?.name ?? filteredProject.value?.name
+  const base = subject && kind === 'all' ? t('accounting.tabs.expenses') : t(`accounting.expenses.scope.${kind}`)
+  const heading = subject ? t('accounting.list.scope.of', { kind: base, name: subject }) : base
+  return { title, count, heading, context: [entity, dates].filter(Boolean).join(' · ') }
 })
 </script>
 
@@ -116,7 +122,7 @@ const scope = computed(() => {
   <section class="card bg-base-100" aria-labelledby="h-expenses">
     <div class="card-body doc-list gap-4">
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
-        <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
+        <h2 id="h-expenses" class="section-title">{{ scope && linked ? scope.heading : t('accounting.tabs.expenses') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <ExportMenu :label="t('accounting.expenses.exports.title')" panel-class="sm:w-72">
             <template v-if="exportEntity">
@@ -128,7 +134,8 @@ const scope = computed(() => {
           </ExportMenu>
           <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
         </div>
-        <p v-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
+        <p v-if="scope && linked" class="col-span-2 text-sm muted">{{ [scope.context, scope.count].filter(Boolean).join(' — ') }}</p>
+        <p v-else-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
         <p v-else class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
       </div>
 

@@ -19,6 +19,11 @@
 // Receivables and payables are as of today (not the period), as the invoice and expense lists compute them: the same
 // SQL (`paymentState`, `overdueOn`), so `overdue` here is what the lists show with `paymentStatus=overdue` and
 // `payment=overdue`. Balances come from `treasury.ts`.
+//
+// Whether anything happened is said from records, never from amounts (UI review round 5): `hasActivity` counts the
+// period's records (an invoice and a credit note that cancel each other out are two records), and `firstSteps` says the
+// company has never recorded anything at all (no invoice, expense, payment or treasury movement ever, and no account
+// with an opening balance), whatever the period or the currency asked.
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { snapshot, type DbOrTx } from '../../database'
@@ -80,8 +85,8 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
     const of = flows.of
 
     const sum = { income: 0n, expenses: 0n, depreciation: 0n, cashIn: 0n, cashOut: 0n, adjustmentsIn: 0n, adjustmentsOut: 0n }
-    // Anything at all in the period, by either basis: the home shows its first steps only when there is nothing.
-    let moved = flows.incomplete.accrual + flows.incomplete.cash + depreciation.unknownCount > 0
+    // Anything at all in the period, by either basis: records (whatever their amounts add up to), or depreciation.
+    let moved = flows.records + flows.incomplete.accrual + flows.incomplete.cash + depreciation.unknownCount > 0
     const monthRows = months.map((month) => {
       const accrualIncome = of('invoices', month)
       const dep = depreciation.months.get(month) ?? 0n
@@ -99,8 +104,13 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
       sum.cashOut += cashOut
       sum.adjustmentsIn += adjIn
       sum.adjustmentsOut += adjOut
-      if (accrualIncome || accrualExpenses || cashIn || cashOut) moved = true
-      return { month, income: money(income), expenses: money(spent), result: money(income - spent), cashIn: money(cashIn), cashOut: money(cashOut), net: money(cashIn - cashOut) }
+      if (dep) moved = true
+      const accrualCount = flows.count(['invoices', 'expenses'], month)
+      const cashCount = flows.count(['payments', 'paid_expenses', 'adjustments_in', 'adjustments_out'], month)
+      return {
+        month, income: money(income), expenses: money(spent), result: money(income - spent), cashIn: money(cashIn), cashOut: money(cashOut), net: money(cashIn - cashOut),
+        accrualCount, cashCount,
+      }
     })
     const accrual = basis === 'accrual'
     const categories = expensesApply ? await byCategory(db, range, basis) : []
@@ -118,6 +128,7 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
         recordedExpenses: expensesApply ? money(categories.reduce((s, c) => s + toCents(c.amount), 0n)) : null,
       },
       hasActivity: moved,
+      firstSteps: await nothingYet(db, entity.id),
       incompleteExpenses: expensesApply ? flows.incomplete[basis] : 0,
       unknownDepreciation: accrual ? depreciation.unknownCount : 0,
       months: monthRows,
@@ -125,7 +136,7 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
       payables: await payables(db, entity.id, entity.currency, day),
       expensesByCategory: categories,
       incomeByClient: await byClient(db, range, basis),
-      accounts: await accountBalances(db, entity.id, day),
+      accounts: orderAccounts(await accountBalances(db, entity.id, day), currency),
       unassigned: await unassigned(db, range),
       latest: await latest(db, entity.id, currency, expensesApply, day),
       currencies: await currenciesOf(db, entity.id, entity.currency),
@@ -189,13 +200,53 @@ async function monthlyFlows(db: DbOrTx, r: Range, expensesApply: boolean) {
      group by 1, 2
     ${expenseSources}`)
   const amounts = new Map<string, bigint>()
+  const counts = new Map<string, number>()
   const incomplete = { accrual: 0, cash: 0 }
+  let records = 0
   for (const row of rows) {
     if (row.source === 'incomplete_accrual') incomplete.accrual = row.n
     else if (row.source === 'incomplete_cash') incomplete.cash = row.n
-    else amounts.set(`${row.source}|${row.month}`, cents(row.amount))
+    else {
+      amounts.set(`${row.source}|${row.month}`, cents(row.amount))
+      counts.set(`${row.source}|${row.month}`, row.n)
+      records += row.n
+    }
   }
-  return { of: (source: string, month: string) => amounts.get(`${source}|${month}`) ?? 0n, incomplete }
+  return {
+    of: (source: string, month: string) => amounts.get(`${source}|${month}`) ?? 0n,
+    /** How many records of these sources the month has (whatever their amounts add up to). */
+    count: (sources: string[], month: string) => sources.reduce((n, s) => n + (counts.get(`${s}|${month}`) ?? 0), 0),
+    records, incomplete,
+  }
+}
+
+/** The company has never recorded anything: no invoice or credit note (drafts too), expense, payment or treasury
+ *  movement, in any currency, and no account with an opening balance. */
+async function nothingYet(db: DbOrTx, legalEntityId: string) {
+  const { rows } = await db.execute<{ any: boolean }>(sql`
+    select exists (select 1 from invoices where legal_entity_id = ${legalEntityId})
+        or exists (select 1 from expenses where legal_entity_id = ${legalEntityId})
+        or exists (select 1 from treasury_movements where legal_entity_id = ${legalEntityId})
+        or exists (select 1 from bank_accounts where legal_entity_id = ${legalEntityId} and opening_balance <> 0) as any`)
+  return !rows[0]!.any
+}
+
+/**
+ * The accounts as the home lists them (UI review round 5): the company's default account first, then those below zero,
+ * then those of the chosen currency and then the others, each by the size of its balance (largest first); by name on a
+ * tie. The flag that orders them is not returned.
+ */
+function orderAccounts(accounts: Awaited<ReturnType<typeof accountBalances>>, currency: string) {
+  const abs = (c: bigint) => (c < 0n ? -c : c)
+  const rank = (a: (typeof accounts)[number]) => (a.isDefault ? 0 : toCents(a.balance) < 0n ? 1 : a.currency === currency ? 2 : 3)
+  return [...accounts]
+    .sort((a, b) => {
+      const r = rank(a) - rank(b)
+      if (r) return r
+      const d = abs(toCents(b.balance)) - abs(toCents(a.balance))
+      return d > 0n ? 1 : d < 0n ? -1 : a.name.localeCompare(b.name, 'ca') || a.id.localeCompare(b.id)
+    })
+    .map(a => ({ id: a.id, name: a.name, kind: a.kind, currency: a.currency, balance: a.balance }))
 }
 
 /**

@@ -121,10 +121,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   neta». El gràfic del resultat té marques regulars i el mes triat es veu a les barres; un interval de més de 12 mesos
   es dibuixa 12 en 12 («‹ Gràfic: … ›»). Les files de categories i clients són enllaços sencers, l'activitat recent diu
   «Total» i «Pendent», i mentre es carrega es diu «Dades anteriors: …» i «Carregant el trimestre passat…».
+- Inici de comptabilitat, ronda 5: els primers passos i l'activitat del període els decideix el servidor pels registres
+  (`firstSteps`, `hasActivity`), no pels imports. El resultat ja no porta insígnia i, a sota, diu el vençut d'avui amb
+  enllaços. Els comptes surten amb el per defecte primer, els negatius i els de saldo més gran. Al mòbil, ingressos i
+  despeses en una fila i «Com es calcula?». A caixa, «Pagaments per categoria» i «Cobraments per client». La frase dels
+  gràfics no tria mesos sense moviment i diu els empats; l'eix mai posa inicials. Esborrar un moviment és un botó amb
+  vora i nom propi, i una llista oberta des de l'Inici té per títol el que mostra.
 - Registrar un moviment de tresoreria mentre s'edita el compte ja no pot fer un deadlock: la societat es bloqueja abans
   que els comptes.
 - `GET /accounting/dashboard` afegeix `hasActivity` i `figures.recordedExpenses` (camps nous, compatibles): la UI ja no
   decideix sola si una societat és buida ni suma res per conciliar les categories. També `latest.invoices[].pending`
-  (el que queda per cobrar de cada factura, com a la llista).
+  (el que queda per cobrar de cada factura, com a la llista), `firstSteps` (la societat no ha registrat mai res) i, a
+  cada mes, `accrualCount` i `cashCount` (quants registres té); `hasActivity` ara es compta per registres.
 - A 375 px, la fitxa d'un compte i l'Inici amb «Mostra la taula mensual» obert ja no es desplacen de costat: la taula es
   desplaça dins la seva regió. Els botons d'esborrar un moviment diuen quin moviment esborren (OR-8).

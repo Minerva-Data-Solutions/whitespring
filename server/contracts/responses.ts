@@ -115,13 +115,16 @@ export const AccountingDashboard = z.object({
     adjustmentsOut: n(money).meta({ description: 'cash: negative account adjustments as a positive amount (part of `expenses`); null in accrual' }),
     recordedExpenses: n(money).meta({ description: 'The expense records\' part of `expenses`, the sum of `expensesByCategory` (accrual: `expenses` − `depreciation`; cash: `expenses` − `adjustmentsOut`); null when expenses do not apply' }),
   }),
-  hasActivity: z.boolean().meta({ description: 'Whether anything moved in the period by either basis (invoices, expenses, depreciation, payments, adjustments, or incomplete ones); false: a quiet period, every figure 0' }),
+  hasActivity: z.boolean().meta({ description: 'Whether the period has any record of the currency by either basis (invoices, credit notes, expenses, payments, adjustments, incomplete ones) or depreciation, counted as records: an invoice and a credit note that cancel out are activity; false: a quiet period, every figure 0' }),
+  firstSteps: z.boolean().meta({ description: 'The company has never recorded anything: no invoice (drafts too), expense, payment or treasury movement in any currency, and no account with an opening balance (whatever the period or currency asked)' }),
   incompleteExpenses: z.number().int().meta({ description: 'Expenses of the period without an amount in the company\'s currency yet (no exchange rate): not in any figure' }),
   unknownDepreciation: z.number().int().meta({ description: 'accrual: assets whose depreciation in the period is unknown (history before Whitespring): not in `depreciation`' }),
   months: z.array(z.object({
     month: z.string().meta({ description: 'YYYY-MM; every month of the period, zeros included' }),
     income: money, expenses: money, result: money.meta({ description: 'Of the chosen basis' }),
     cashIn: money, cashOut: money, net: money.meta({ description: 'Always cash: the cash-flow chart' }),
+    accrualCount: z.number().int().meta({ description: 'Records of the month by accrual (invoices, credit notes, expenses); depreciation is not a record' }),
+    cashCount: z.number().int().meta({ description: 'Records of the month by cash (payments, paid expenses, account adjustments)' }),
   })),
   receivables: z.object({ currency: z.string(), ...Outstanding }).meta({ description: 'Today: what issued invoices of `currency` still owe' }),
   payables: z.object({ currency: z.string().meta({ description: 'The company\'s currency' }), ...Outstanding, incompleteCount: z.number().int().meta({ description: 'Unpaid expenses whose amount is not known yet: not added' }) })
@@ -131,7 +134,7 @@ export const AccountingDashboard = z.object({
   incomeByClient: z.array(z.object({ clientId: n(id).meta({ description: 'null: every other client together' }), name: n(z.string()), amount: money }))
     .meta({ description: 'Income of the period per client (basis\'s amount): the first five and the rest as one row' }),
   accounts: z.array(z.object({ id, name: z.string(), kind: z.enum(['bank', 'cash', 'card']), currency: z.string(), balance: accountBalance }))
-    .meta({ description: 'Every active account of the company, any currency, with today\'s balance in its own currency' }),
+    .meta({ description: 'Every active account of the company, any currency, with today\'s balance in its own currency; the default account first, then those below zero, then those of `currency` and then the others, by the size of their balance' }),
   unassigned: z.object({ payments: z.number().int(), expenses: z.number().int() }).meta({ description: 'Payments and paid expenses of the period with no account: they move no balance' }),
   latest: z.object({
     invoices: z.array(z.object({

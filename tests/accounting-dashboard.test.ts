@@ -170,7 +170,11 @@ describe('the year, to the cent (behaviour 2)', () => {
       ['05', '-500.00', '50.00'], ['06', '2000.00', '50.00'], ['07', '0.00', '50.00'], ['08', '0.00', '50.00'],
       ['09', '400.00', '50.00'], ['10', '300.00', '50.00'], ['11', '50.00', '110.00'], ['12', '0.00', '350.00'],
     ])
-    expect(r.months[10]).toEqual({ month: '2026-11', income: '50.00', expenses: '110.00', result: '-60.00', cashIn: '0.00', cashOut: '12.50', net: '-12.50' })
+    // November: I6, CN1 and E4 by accrual; the bank's commission by cash (records, whatever they add up to).
+    expect(r.months[10]).toEqual({ month: '2026-11', income: '50.00', expenses: '110.00', result: '-60.00', cashIn: '0.00', cashOut: '12.50', net: '-12.50', accrualCount: 3, cashCount: 1 })
+    // December: E5 by accrual (depreciation is not a record) and I1's payment by cash; February: I5 (E8 is archived).
+    expect([r.months[11]!.accrualCount, r.months[11]!.cashCount, r.months[1]!.accrualCount]).toEqual([1, 1, 1])
+    expect(r.firstSteps).toBe(false)
     expect(r.expensesByCategory).toEqual([
       { category: { id: w.rent.id, name: 'Lloguer' }, amount: '1100.00' },
       { category: { id: w.hardware.id, name: 'Maquinari' }, amount: '200.00' },
@@ -287,8 +291,8 @@ describe('one currency at a time (behaviour 3)', () => {
       expenses: [],
       payments: [expect.objectContaining({ invoiceId: y.u1.id, date: '2026-08-20', amount: '100.00' })],
     })
-    // Balances are always every account's, each in its own currency.
-    expect(usd.accounts.map(a => [a.currency, a.balance])).toEqual([['EUR', '482.50'], ['EUR', '325.00'], ['USD', '95.00']])
+    // Balances are always every account's, each in its own currency; the chosen currency's first.
+    expect(usd.accounts.map(a => [a.currency, a.balance])).toEqual([['USD', '95.00'], ['EUR', '482.50'], ['EUR', '325.00']])
 
     const usdCash = await read(w.accountant, w, { ...YEAR, currency: 'USD', basis: 'cash' })
     expect(usdCash.figures).toEqual({ income: '100.00', expenses: '5.00', result: '95.00', depreciation: null, investments: null, adjustmentsIn: '0.00', adjustmentsOut: '5.00', recordedExpenses: null })
@@ -341,6 +345,47 @@ describe('the period', () => {
       ['Client 1', '700.00'], ['Client 3', '600.00'], ['Client 5', '500.00'], ['Client 6', '400.00'], ['Client 2', '300.00'], [null, '300.00'],
     ])
     expect(r.incomeByClient[5]!.clientId).toBeNull()
+  })
+})
+
+describe('activity and first steps come from records, not amounts (code review round 5)', () => {
+  it('an invoice and the credit note that cancels it in the same month are activity, though they add up to 0', async () => {
+    const w = await world()
+    const i = await invoice(w, w.botiga.id, '2026-03-10', '2026-04-10', '100')
+    await creditNote(w, i.id, '2026-03-20', { full: true })
+    const r = await read(w.accountant, w, { from: '2026-03', to: '2026-03' })
+    expect([r.figures.income, r.months[0]!.income, r.months[0]!.accrualCount, r.hasActivity, r.firstSteps]).toEqual(['0.00', '0.00', 2, true, false])
+  })
+
+  it('first steps only for a company that never recorded anything; offsetting historic adjustments are not «nothing»', async () => {
+    const w = await world()
+    // Minerva has accounts: the bank's opening balance is a record of money.
+    expect((await read(w.accountant, w, YEAR)).firstSteps).toBe(false)
+    // «Altra» has nothing at all: first steps, whatever the period.
+    const empty = await accountingDashboard(w.accountant, routes.accountingDashboard.query.parse({ legalEntityId: w.other.id }))
+    expect([empty.firstSteps, empty.hasActivity, empty.accounts]).toEqual([true, false, []])
+    // An account with a zero opening balance is still nothing; two adjustments that cancel out, years ago, are not.
+    const box = await createBankAccount(w.admin, w.other.id, routes.createBankAccount.body.parse({ name: 'Caixa', kind: 'cash', openingDate: '2024-01-01' }))
+    expect((await accountingDashboard(w.accountant, { legalEntityId: w.other.id })).firstSteps).toBe(true)
+    const adjust = (amount: string) => createTreasuryMovement(w.accountant, w.other.id, routes.createTreasuryMovement.body.parse({ kind: 'adjustment', accountId: box.id, movedOn: '2024-03-01', amount, concept: 'Ajust' }))
+    await adjust('100')
+    await adjust('-100')
+    const quiet = await accountingDashboard(w.accountant, routes.accountingDashboard.query.parse({ legalEntityId: w.other.id, ...YEAR }))
+    expect([quiet.firstSteps, quiet.hasActivity, quiet.accounts.map(a => a.balance)]).toEqual([false, false, ['0.00']])
+  })
+
+  it('accounts: the default one first, then those below zero, then the chosen currency by the size of the balance', async () => {
+    const w = await world()
+    await year(w)
+    const main = await createBankAccount(w.admin, w.minerva.id, routes.createBankAccount.body.parse({ name: 'Principal', iban: 'AD1400080001001234567890', openingDate: '2026-01-01', openingBalance: '10', isDefault: true }))
+    const red = await createBankAccount(w.admin, w.minerva.id, routes.createBankAccount.body.parse({ name: 'Visa', kind: 'card', openingDate: '2026-01-01', openingBalance: '-40' }))
+    const big = await createBankAccount(w.admin, w.minerva.id, routes.createBankAccount.body.parse({ name: 'Estalvi', kind: 'cash', openingDate: '2026-01-01', openingBalance: '5000' }))
+    const r = await read(w.accountant, w, YEAR)
+    expect(r.accounts.map(a => [a.id, a.balance])).toEqual([
+      [main.id, '10.00'], [red.id, '-40.00'], [big.id, '5000.00'], [w.bank.id, '482.50'], [w.cash.id, '325.00'], [w.card.id, '95.00'],
+    ])
+    // In dollars, the dollar account comes before the euro ones.
+    expect((await read(w.accountant, w, { ...YEAR, currency: 'USD' })).accounts.map(a => a.name)).toEqual(['Principal', 'Visa', 'Targeta USD', 'Estalvi', 'Banc', 'Caixa'])
   })
 })
 

@@ -7,10 +7,11 @@
 //   under it, with its own small title and key («Resultat mensual»), the `line` series (result, net) as signed bars
 //   around a thick ink zero line, with regular round ticks (at most four, 0 among them) and the month labels.
 // On a narrow chart (< 480 px) with `compactLineOnly`, only the lower drawing, at the full height, its title and
-// `lineHelp` on top (the cash flow's monthly net); with both, the lower one takes 40 px more. The chosen month
+// `lineHelp` on top (the cash flow's monthly net); with `compactBarsOnly`, only the upper one (round 5: the switch of
+// the narrow cash flow draws what it names); with both, the lower one takes 40 px more. The chosen month
 // (`selected`) has a darker band in both, its bars a thicker outline and its axis label in bold ink; a click on a month
-// chooses it (`select`). Every month has a label when they fit («gen.», or «g f m a…» when narrow; `chartMonthAxis`),
-// otherwise every other one. Many months keep thin bars (narrower gaps), never a sideways scroll. Bars are a tone of the palette with an ink outline (main.css › `.chart-plot`); an unknown month has
+// chooses it (`select`). Every month has a label when they fit («gen.»; `chartMonthAxis`), otherwise every other month
+// of the calendar («gen., març, maig…»), quarter or half year; never a letter that could be two months. Many months keep thin bars (narrower gaps), never a sideways scroll. Bars are a tone of the palette with an ink outline (main.css › `.chart-plot`); an unknown month has
 // no bar. Amounts become numbers here only to be drawn. The amounts' axes have round ticks that always include 0.
 import VisXYContainer from '@unovis/vue/containers/xy-container'
 import VisGroupedBar, { VisGroupedBarSelectors } from '@unovis/vue/components/grouped-bar'
@@ -33,6 +34,7 @@ const props = defineProps<{
   height: number
   lineHeight: number
   compactLineOnly?: boolean
+  compactBarsOnly?: boolean
   /** Index of the chosen month. */
   selected: number
 }>()
@@ -56,10 +58,11 @@ const hasLine = computed(() => rows.value.some(r => r.line !== null))
 const narrow = computed(() => width.value > 0 && width.value < NARROW)
 const showBars = computed(() => !(props.compactLineOnly && narrow.value && hasLine.value))
 const box = computed(() => monthlyChartBox(props.height, props.lineHeight, !!props.line))
-const titleHeight = computed(() => (!hasLine.value ? 0 : showBars.value ? CHART_SUBTITLE : TITLE_TWO))
-const shift = computed(() => (narrow.value && showBars.value && hasLine.value ? SHIFT : 0))
-const topHeight = computed(() => (!showBars.value ? 0 : hasLine.value ? props.height - shift.value : box.value))
-const bottomHeight = computed(() => (!hasLine.value ? 0 : showBars.value ? props.lineHeight + shift.value : box.value - TITLE_TWO))
+const drawLine = computed(() => hasLine.value && !(props.compactBarsOnly && narrow.value))
+const titleHeight = computed(() => (!drawLine.value ? 0 : showBars.value ? CHART_SUBTITLE : TITLE_TWO))
+const shift = computed(() => (narrow.value && showBars.value && drawLine.value ? SHIFT : 0))
+const topHeight = computed(() => (!showBars.value ? 0 : drawLine.value ? props.height - shift.value : box.value))
+const bottomHeight = computed(() => (!drawLine.value ? 0 : showBars.value ? props.lineHeight + shift.value : box.value - TITLE_TWO))
 
 const x = (d: Row) => d.i
 const xDomain = computed<[number, number]>(() => [-0.5, Math.max(0, props.labels.length - 1) + 0.5])
@@ -80,17 +83,13 @@ const band = 'color-mix(in oklab, var(--color-base-content) 16%, transparent)'
 const many = computed(() => props.labels.length > 18)
 
 const axis = computed(() => chartMonthAxis(props.labels.length, width.value - LEFT))
-const ticks = computed(() => chartMonthTicks(props.months, axis.value.step))
+const ticks = computed(() => chartMonthTicks(props.months, axis.value))
 const yTicks = computed(() => chartYTicks(rows.value.flatMap(r => r.bars), narrow.value ? 4 : 5))
 const yDomain = computed<[number, number]>(() => [yTicks.value[0]!, yTicks.value.at(-1)!])
 // The line's chart: a regular round step with 0 among the ticks, at most four, so its labels never crowd.
 const lineTicks = computed(() => chartYTicks(rows.value.map(r => r.line), 3, 4))
 const lineDomain = computed<[number, number]>(() => [lineTicks.value[0]!, lineTicks.value.at(-1)!])
-// «gen.», or its first letter when every month has to fit in a narrow chart.
-const tickLabel = (v: number | Date) => {
-  const label = props.labels[Number(v)] ?? ''
-  return axis.value.letter ? label.charAt(0) : label
-}
+const tickLabel = (v: number | Date) => props.labels[Number(v)] ?? ''
 const noLabel = () => ''
 
 const tip = (d: Row) => tooltip(props.names[d.i] ?? '', [

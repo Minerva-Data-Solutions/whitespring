@@ -431,18 +431,24 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
   la mateixa vista, i el que no diu és el valor per defecte; el criteri és el «Criteri de càlcul»). A sota: Ingressos,
   Despeses i Resultat («Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.»; a caixa,
-  «Variació de caixa», entrades menys sortides; amb signe i «Resultat positiu» / «Resultat negatiu», i al costat el que
-  no hi suma); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
+  «Variació de caixa», entrades menys sortides; amb signe, al costat el que no hi suma i, si n'hi ha, una línia amb el
+  vençut d'avui: «Vençut: … per cobrar · … per pagar», cada part un enllaç; al mòbil, ingressos i despeses en una fila i
+  el que compten darrere «Com es calcula?»); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
   antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo d'avui de cada compte actiu, a la seva moneda,
-  en files que obren els seus moviments: tres, els que estan en negatiu i «Mostra els N comptes»); «Flux de caixa»
-  (entrades i sortides per mes i, a sota, la variació de caixa mensual, sempre de caixa; al mòbil, «Entrades i sortides
-  | Variació neta»); «Ingressos i despeses» (per mes i, a sota, el resultat mensual, del criteri triat); a cada gràfic,
+  en files que obren els seus moviments: primer el compte per defecte, després els que estan en negatiu i els de saldo
+  més gran; tres, els negatius i «Mostra'n N més»); «Flux de caixa» (entrades i sortides per mes i, a sota, la variació
+  de caixa mensual, sempre de caixa; al mòbil, «Entrades i sortides | Variació neta», cadascun només el seu gràfic); «Ingressos i despeses» (per mes i, a sota, el resultat mensual, del criteri triat); a cada gràfic,
   un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors («Desembre del 2026: ingressos … · despeses …
-  · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); «Despeses
-  per categoria» (sense amortització, amb la conciliació amb el total) i «Ingressos per client» (els cinc primers i
-  «altres»), cada fila un enllaç a la seva llista; i «Activitat recent» (les cinc últimes factures —amb el total i, si
-  en queda, el pendent—, despeses i cobraments, sigui quin sigui el període). Una societat sense cap document, res
-  pendent ni cap compte amb saldo comença amb tres primers passos. Amb una moneda que no és la de la societat no
+  · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); la frase de
+  cada gràfic només compara els mesos amb moviment i diu els empats («3 mesos amb 0,00 €»); si no hi cap cada mes, l'eix
+  en posa un de cada dos («gen., març, maig…»), mai una inicial; «Despeses per categoria» (sense amortització, amb la
+  conciliació amb el total) i «Ingressos per client» (els cinc primers i «altres»; a caixa, «Pagaments per categoria» i
+  «Cobraments per client»), cada fila un enllaç a la seva llista, que llavors té per títol el que mostra («Factures
+  vençudes», «Despeses de Lloguer») amb la societat, les dates i quantes sota; i «Activitat recent» (les cinc últimes factures —amb el total i, si
+  en queda, el pendent—, despeses i cobraments, sigui quin sigui el període). Una societat que no ha registrat mai res
+  (cap factura, despesa, cobrament ni moviment de tresoreria, cap compte amb saldo inicial: `firstSteps`, del servidor)
+  comença amb tres primers passos; un període sense cap registre (`hasActivity`, per registres i no per imports) té el
+  detall en una línia. Si l'Inici no es pot carregar, ho diu («No hem pogut carregar l'Inici.») amb «Torna-ho a provar». Amb una moneda que no és la de la societat no
   hi ha resultat: mana «Ingressos en USD» i el resultat diu que no està disponible (les despeses es registren a la
   moneda de la societat); sense res al període, el detall és una sola línia que ho diu. Cada
   xifra porta a la llista filtrada (per cobrar vençut → Vendes › Factures amb `paymentStatus=overdue`; per pagar vençut

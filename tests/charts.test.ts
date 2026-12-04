@@ -36,12 +36,13 @@ describe('chart labels', () => {
     expect(chartMonthLabels(['2026-01', '2026-02', '2026-03'], 'ca')).toEqual(['gen.', 'febr.', 'març'])
     expect(chartMonthLabels(['2025-11', '2025-12', '2026-01', '2026-02'], 'ca')).toEqual(['nov. 2025', 'des.', 'gen. 2026', 'febr.'])
   })
-  it('labels every month (short, or by its first letter when narrow), else every other month (UI review round 4)', () => {
-    expect(chartMonthAxis(12, 900)).toEqual({ step: 1, letter: false })
-    expect(chartMonthAxis(12, 300)).toEqual({ step: 1, letter: true })
-    expect(chartMonthAxis(24, 300)).toEqual({ step: 2, letter: false })
-    expect(chartMonthAxis(0, 300)).toEqual({ step: 1, letter: false })
-    expect(chartMonthAxis(12, 0)).toEqual({ step: 1, letter: false })
+  it('labels every month when they fit, else every other month, quarter or half year; never by a letter (UI review round 5)', () => {
+    expect(chartMonthAxis(12, 900)).toBe(1)
+    expect(chartMonthAxis(12, 300)).toBe(2) // gen., març, maig, jul., set., nov.
+    expect(chartMonthAxis(12, 170)).toBe(3)
+    expect(chartMonthAxis(12, 60)).toBe(6)
+    expect(chartMonthAxis(0, 300)).toBe(1)
+    expect(chartMonthAxis(12, 0)).toBe(1)
     const year = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
     expect(chartMonthTicks(year, 3)).toEqual([0, 3, 6, 9]) // gen., abr., jul., oct.
     expect(chartMonthTicks(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04'], 3)).toEqual([2, 5])
@@ -102,11 +103,26 @@ describe('chart summaries', () => {
     const months = ['2026-01', '2026-02', '2026-03']
     const bars = [{ label: 'Ingressos', values: ['100.00', '250.50', '10.00'] }]
     expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: ['20.00', '-10.00', null] }))
-      .toEqual({ kind: 'range', label: 'Resultat', high: { month: '2026-01', amount: '20.00' }, low: { month: '2026-02', amount: '-10.00' } })
+      .toEqual({ kind: 'range', label: 'Resultat', high: { months: ['2026-01'], amount: '20.00' }, low: { months: ['2026-02'], amount: '-10.00' } })
     expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: [null, '5.00', null] }))
       .toEqual({ kind: 'one', label: 'Resultat', month: '2026-02', amount: '5.00' })
     expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: [null, null, null] }))
       .toEqual({ kind: 'peak', label: 'Ingressos', month: '2026-02', amount: '250.50' })
     expect(monthlyTakeaway(months, [{ label: 'X', values: [null, null, null] }])).toBeNull()
+  })
+  it('months without movement are never the best nor the worst; ties are said as several months (UI review round 5)', () => {
+    const months = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05']
+    const flow = [{ label: 'Entrades', values: ['0.00', '0.00', '500.00', '0.00', '300.00'] }, { label: 'Sortides', values: ['0.00', '0.00', '0.00', '0.00', '300.00'] }]
+    const net = { label: 'Variació', values: ['0.00', '0.00', '500.00', '0.00', '0.00'] }
+    // January, February and April had nothing; May moved and netted 0: it is the worst, not January.
+    expect(monthlyTakeaway(months, flow, net)).toEqual({ kind: 'range', label: 'Variació', high: { months: ['2026-03'], amount: '500.00' }, low: { months: ['2026-05'], amount: '0.00' } })
+    // The server's record counts decide: a month whose records add up to 0 counts too, even with every amount 0.
+    const counts = [false, true, true, false, true]
+    expect(monthlyTakeaway(months, flow, net, counts)).toEqual({ kind: 'range', label: 'Variació', high: { months: ['2026-03'], amount: '500.00' }, low: { months: ['2026-02', '2026-05'], amount: '0.00' } })
+    // One month with movement; the same amount in every month that moved.
+    expect(monthlyTakeaway(months, flow, net, [false, false, true, false, false])).toEqual({ kind: 'one', label: 'Variació', month: '2026-03', amount: '500.00' })
+    expect(monthlyTakeaway(months, flow, { label: 'Variació', values: ['0.00', '0.00', '7.00', '7.00', '0.00'] }, [false, false, true, true, false]))
+      .toEqual({ kind: 'flat', label: 'Variació', months: ['2026-03', '2026-04'], amount: '7.00' })
+    expect(monthlyTakeaway(months, flow, net, [false, false, false, false, false])).toBeNull()
   })
 })

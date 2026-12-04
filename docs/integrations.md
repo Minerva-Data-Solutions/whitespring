@@ -271,8 +271,11 @@ cobraments, de les despeses pagades i dels moviments que s'hi anoten a mà. Els 
      inversions, a caixa ajustos d'entrada i de sortida), `months` (del criteri i sempre de caixa), `receivables` i
      `payables` d'avui amb `aging`, `expensesByCategory`, `incomeByClient`, `accounts` amb el saldo, `unassigned`,
      `latest` i `currencies`; `expensesApply: false` i `incompleteExpenses` diuen el que no suma, mai 0.
-     `hasActivity` diu si el període té cap moviment a la moneda, i `figures.recordedExpenses` és el total de
-     `expensesByCategory` (`null` si les despeses no s'apliquen).
+     `hasActivity` diu si el període té cap registre a la moneda (pels recomptes, encara que els imports sumin 0; cada
+     mes porta `accrualCount` i `cashCount`), `firstSteps` si la societat no ha registrat mai res (cap factura,
+     despesa, cobrament ni moviment, cap compte amb saldo inicial), i `figures.recordedExpenses` és el total de
+     `expensesByCategory` (`null` si les despeses no s'apliquen). Els `accounts` venen amb el compte per defecte primer,
+     després els negatius i els de saldo més gran.
   2. Comptes i saldos: `listBankAccounts` (ara amb `kind`, `openingBalance`, `openingDate` i `balance` d'avui; el filtre
      `active` és l'string `"true"`/`"false"`) i `getBankAccount` (amb `beforeOpening` i `currencyMismatch`). Crear i
      editar comptes (`createBankAccount`, `updateBankAccount`) no són eines (`personOnly`).

@@ -73,14 +73,13 @@ export function chartMonthLabels(months: string[], locale: string): string[] {
   })
 }
 
-/** How the month axis is labelled (UI review round 4): every month in short form («gen.») when each has `wide` px, every
- *  month by its first letter («g f m a…») when each has `narrow` px, otherwise every other month in short form. */
-export function chartMonthAxis(count: number, width: number, wide = 40, narrow = 14): { step: 1 | 2, letter: boolean } {
-  if (count <= 0 || width <= 0) return { step: 1, letter: false }
+/** How many months apart the axis labels go (UI review rounds 4 and 5): every month when each has `minPx`, otherwise
+ *  every other month, quarter or half year (the calendar's: «gen., març, maig…»), never an ambiguous letter. Every
+ *  month keeps its bar. */
+export function chartMonthAxis(count: number, width: number, minPx = 40): 1 | 2 | 3 | 6 {
+  if (count <= 0 || width <= 0) return 1
   const per = width / count
-  if (per >= wide) return { step: 1, letter: false }
-  if (per >= narrow) return { step: 1, letter: true }
-  return { step: 2, letter: false }
+  return ([1, 2, 3] as const).find(step => per * step >= minPx) ?? 6
 }
 
 /** A chart of more months than it draws shows a window of `size` (UI review round 4): its first month, `start` moved the
@@ -143,25 +142,36 @@ export function monthlyChartSummary(months: string[], bars: ChartSeries[], line?
   return { from: months[0] ?? null, to: months.at(-1) ?? null, series }
 }
 
+/** One side of a takeaway: the month (or, on a tie, the months) and the amount. */
+export interface TakeawaySide { months: string[], amount: string }
 export type MonthlyTakeaway =
-  | { kind: 'range', label: string, high: { month: string, amount: string }, low: { month: string, amount: string } }
+  | { kind: 'range', label: string, high: TakeawaySide, low: TakeawaySide }
+  | { kind: 'flat', label: string, months: string[], amount: string }
   | { kind: 'one' | 'peak', label: string, month: string, amount: string }
 
-/** The one sentence a monthly chart leads with: the line's best and worst months (result, net); with a single month
- *  known, that month; when the line is unknown, the highest month of the first series. Exact (cents); `null`: nothing. */
-export function monthlyTakeaway(months: string[], bars: ChartSeries[], line?: ChartSeries | null): MonthlyTakeaway | null {
-  const known = line ? line.values.map((v, i) => [v, i] as const).filter((e): e is readonly [string, number] => e[0] != null && e[0] !== '') : []
-  if (line && known.length > 1) {
-    let high = known[0]!
-    let low = known[0]!
-    for (const e of known) {
-      if (toCents(e[0]) > toCents(high[0])) high = e
-      if (toCents(e[0]) < toCents(low[0])) low = e
+/**
+ * The one sentence a monthly chart leads with (UI review rounds 1 and 5): the line's best and worst months (result,
+ * net), each one month or, on a tie, several; the same amount in every month, said once; a single month with movement,
+ * that month; when the line is unknown, the highest month of the first series. Only months with movement count
+ * (`active`: the server's record counts; by default, a month with a known amount other than 0), so a month where
+ * nothing happened is never «the worst». Exact (cents); `null`: nothing moved.
+ */
+export function monthlyTakeaway(months: string[], bars: ChartSeries[], line?: ChartSeries | null, active?: boolean[]): MonthlyTakeaway | null {
+  const all = [...bars, ...(line ? [line] : [])]
+  const moved = (i: number) => active?.[i] ?? all.some(s => s.values[i] != null && s.values[i] !== '' && toCents(s.values[i]!) !== 0n)
+  if (line) {
+    const known = line.values.map((v, i) => [v, i] as const).filter((e): e is readonly [string, number] => e[0] != null && e[0] !== '' && moved(e[1]))
+    if (known.length === 1) return { kind: 'one', label: line.label, month: months[known[0]![1]]!, amount: known[0]![0] }
+    if (known.length > 1) {
+      const cents = known.map(([v]) => toCents(v))
+      const hi = cents.reduce((a, b) => (b > a ? b : a))
+      const lo = cents.reduce((a, b) => (b < a ? b : a))
+      const side = (c: bigint): TakeawaySide => ({ months: known.filter((_, k) => cents[k] === c).map(([, i]) => months[i]!), amount: known[cents.indexOf(c)]![0] })
+      if (hi === lo) return { kind: 'flat', label: line.label, ...side(hi) }
+      return { kind: 'range', label: line.label, high: side(hi), low: side(lo) }
     }
-    if (toCents(high[0]) !== toCents(low[0])) return { kind: 'range', label: line.label, high: { month: months[high[1]]!, amount: high[0] }, low: { month: months[low[1]]!, amount: low[0] } }
   }
-  if (line && known.length) return { kind: 'one', label: line.label, month: months[known[0]![1]]!, amount: known[0]![0] }
   const first = bars[0]
-  const peak = first ? chartPeak(first.values) : null
+  const peak = first ? chartPeak(first.values.map((v, i) => (moved(i) ? v : null))) : null
   return first && peak !== null ? { kind: 'peak', label: first.label, month: months[peak]!, amount: first.values[peak]! } : null
 }

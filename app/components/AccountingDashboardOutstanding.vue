@@ -57,7 +57,7 @@ const restFrom = computed(() => (lastUsed.value >= 0 && lastUsed.value < props.d
     <div class="flex flex-col gap-3 min-w-0">
       <div>
         <h3 :id="`${uid}-h`" class="section-title">{{ title }}<span class="muted font-semibold"> · {{ data.currency }}</span></h3>
-        <p class="text-sm muted mt-0.5">{{ help }}</p>
+        <p class="text-sm muted mt-0.5 max-md:hidden">{{ help }}</p>
       </div>
 
       <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">

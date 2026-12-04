@@ -14,9 +14,11 @@ export interface Dashboard {
     income: string, expenses: string, result: string, depreciation: string | null, investments: string | null
     adjustmentsIn: string | null, adjustmentsOut: string | null, recordedExpenses: string | null
   }
-  hasActivity: boolean
+  /** The period has records (even if they add up to 0); `firstSteps`: the company never recorded anything. Both the
+   *  server's (code review round 5). */
+  hasActivity: boolean, firstSteps: boolean
   incompleteExpenses: number, unknownDepreciation: number
-  months: { month: string, income: string, expenses: string, result: string, cashIn: string, cashOut: string, net: string }[]
+  months: { month: string, income: string, expenses: string, result: string, cashIn: string, cashOut: string, net: string, accrualCount: number, cashCount: number }[]
   receivables: Outstanding
   payables: Outstanding & { incompleteCount: number }
   expensesByCategory: { category: { id: string, name: string }, amount: string }[]
@@ -117,17 +119,4 @@ export function dashboardQueryOf(prefs: DashboardPrefs, entity: string, currency
     basis: prefs.basis,
     ...(currency ? { currency } : {}),
   }
-}
-
-/**
- * A company with nothing yet: nothing moved in the period, no document of this currency ever, nothing pending, and no
- * account with money in it (code review round 4: an account with a balance or with movements — an opening balance, a
- * transfer, an adjustment of another period — is something to show, with the controls to find its period). Only in the
- * company's own currency (another one is a view, not a company without anything).
- */
-export function isFirstSteps(d: Pick<Dashboard, 'hasActivity' | 'expensesApply' | 'latest' | 'receivables' | 'payables' | 'accounts'>): boolean {
-  return !d.hasActivity && d.expensesApply
-    && !d.latest.invoices.length && !d.latest.expenses.length && !d.latest.payments.length
-    && !d.receivables.count && !d.payables.count
-    && d.accounts.every(a => amountSign(a.balance) === 0)
 }

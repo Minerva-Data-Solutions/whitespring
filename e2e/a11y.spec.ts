@@ -464,7 +464,7 @@ const VIEWS: View[] = [
     const show = page.getByRole('button', { name: 'Mostra la taula mensual', exact: true })
     while (await show.count()) await show.first().click()
     // Every account, not only the first three (UI review round 4).
-    const accounts = page.getByRole('button', { name: /^Mostra els \d+ comptes$/ })
+    const accounts = page.getByRole('region', { name: /^Comptes/ }).getByRole('button', { name: /^Mostra'n \d+ més$/ })
     if (await accounts.count()) await accounts.click()
     // The breakdowns by days overdue are folded (UI review round 3): open them.
     for (const b of await page.getByRole('button', { name: 'Desglossament per dies de retard', exact: true, expanded: false }).all()) if (await b.isVisible()) await b.click()
@@ -474,7 +474,8 @@ const VIEWS: View[] = [
     await page.route('**/api/v1/accounting/dashboard**', async (r) => {
       const d = await (await r.fetch()).json() as Record<string, unknown>
       const none = (o: unknown) => ({ ...(o as Record<string, unknown>), count: 0 })
-      r.fulfill({ json: { ...d, hasActivity: false, receivables: none(d.receivables), payables: none(d.payables), accounts: [], latest: { invoices: [], expenses: [], payments: [] } } })
+      // The server says a company never recorded anything (`firstSteps`, code review round 5).
+      r.fulfill({ json: { ...d, hasActivity: false, firstSteps: true, receivables: none(d.receivables), payables: none(d.payables), accounts: [], latest: { invoices: [], expenses: [], payments: [] } } })
     })
   }, act: async (page) => { await page.getByRole('heading', { name: 'Encara no hi ha moviments a Exemple Serveis' }).waitFor() } },
   { name: 'accounting-home-error', role: 'admin', path: '/accounting', spa: true, before: async (page) => {

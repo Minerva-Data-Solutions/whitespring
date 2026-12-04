@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// «Com anem?» on the accounting home (UI review rounds 1 and 2): the period's result leads (big, signed, and said in
-// a word: «Resultat positiu», «Resultat negatiu»; never only a colour), with income and expenses beside it as the
+// «Com anem?» on the accounting home (UI review rounds 1 to 5): the period's result leads (big and signed: the sign says
+// it, never a colour; round 5 dropped the badge that repeated it), with income and expenses beside it as the
 // figures it comes from, and right under the amount what it is and what it is not («Ingressos menys despeses del
 // període, amb amortització. No és el saldo dels comptes.»: UI review round 4).
 // Names follow the basis: «Facturat» «Ingressos · Despeses · Resultat»; «Cobrat i pagat» «Entrades · Sortides ·
@@ -10,11 +10,14 @@
 // In another currency than the company's, expenses do not apply (they are recorded in the company's): there is no
 // result to give, so the income of that currency leads («Ingressos en USD») and the result says it is not available —
 // never a result of 0,00 nor one that only counts income.
+// Right under what the result is, one line with what is overdue today, when something is («Vençut: 6.569,00 € per
+// cobrar · 355,30 € per pagar»), each part a link to its overdue list (round 5). On a phone income and expenses share
+// one row under the result, and what each counts is behind «Com es calcula?» (warnings always show).
 // Every amount is the server's.
 import { amountSign, type Dashboard } from '~/utils/dashboard'
 import { chartFill } from '~/utils/charts'
 
-const props = defineProps<{ d: Dashboard, incomeTo: string, expensesTo: string, incompleteTo: string }>()
+const props = defineProps<{ d: Dashboard, incomeTo: string, expensesTo: string, incompleteTo: string, overdueCollectTo: string, overduePayTo: string }>()
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -25,14 +28,13 @@ const m = (amount: string | null | undefined) => money(amount, props.d.currency)
 const word = (k: 'income' | 'expenses' | 'result') => t(`accounting.dashboard.figures.${b.value}.${k}`)
 const noExpenses = computed(() => !props.d.expensesApply)
 const quiet = computed(() => amountSign(props.d.figures.income) === 0 && amountSign(props.d.figures.expenses) === 0)
-const result = computed(() => {
-  const sign = amountSign(props.d.figures.result)
-  const value = sign > 0 ? `+${m(props.d.figures.result)}` : m(props.d.figures.result)
-  const badge = quiet.value
-    ? { text: t('accounting.dashboard.figures.quiet'), tone: 'badge-ghost' }
-    : { text: t(`accounting.dashboard.figures.${b.value}.${sign > 0 ? 'up' : sign < 0 ? 'down' : 'even'}`), tone: sign > 0 ? 'badge-success' : sign < 0 ? 'badge-error' : 'badge-ghost' }
-  return { sign, value, badge }
-})
+const result = computed(() => (amountSign(props.d.figures.result) > 0 ? `+${m(props.d.figures.result)}` : m(props.d.figures.result)))
+/** What is overdue today, each side with its link: only the sides that have something. */
+const overdue = computed(() => [
+  { key: 'collect', amount: props.d.receivables.overdue, currency: props.d.receivables.currency, to: props.overdueCollectTo },
+  { key: 'pay', amount: props.d.payables.overdue, currency: props.d.payables.currency, to: props.overduePayTo },
+].filter(o => amountSign(o.amount) > 0))
+const explain = ref(false)
 const cue = computed(() => (cash.value ? t('accounting.dashboard.figures.toCashFlow') : ''))
 const incomeKey = chartFill('teal', true)
 const expensesKey = chartFill('sand')
@@ -50,6 +52,11 @@ const expensesKey = chartFill('sand')
         <AccountingDashboardFigureLink :to="incomeTo" :value="m(d.figures.income)" :cue="cue || t('accounting.dashboard.figures.seeInvoices')" size="xl" />
         <p v-if="amountSign(d.figures.income) === 0" class="text-sm font-semibold">{{ t(`accounting.dashboard.figures.${b}.noIncome`) }}</p>
         <p class="text-meta muted">{{ t(`accounting.dashboard.figures.${cash ? (amountSign(d.figures.adjustmentsIn) > 0 ? 'incomeCashAdjustments' : 'incomeCash') : 'incomeAccrual'}`, { amount: m(d.figures.adjustmentsIn) }) }}</p>
+        <p v-if="overdue.length" class="overdue-line">
+          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
+          <span>{{ t('accounting.dashboard.figures.overdue') }}
+            <template v-for="(o, k) in overdue" :key="o.key"><template v-if="k"> · </template><NuxtLink :to="o.to" class="link font-semibold"><span class="num">{{ money(o.amount, o.currency) }}</span> {{ t(`accounting.dashboard.figures.overdue${o.key === 'collect' ? 'Collect' : 'Pay'}`) }}</NuxtLink></template></span>
+        </p>
       </section>
       <section class="fig" :aria-labelledby="`${uid}-r`">
         <div class="fig-head"><h3 :id="`${uid}-r`" class="text-sm font-semibold">{{ word('result') }}</h3></div>
@@ -61,17 +68,19 @@ const expensesKey = chartFill('sand')
       </section>
     </div>
 
-    <div v-else class="card-body p-0 grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] [&_p]:grow-0">
+    <div v-else class="card-body p-0 grid grid-cols-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] [&_p]:grow-0">
       <!-- the result leads -->
       <section class="fig fig-lead" :aria-labelledby="`${uid}-r`">
         <div class="fig-head">
           <h3 :id="`${uid}-r`" class="text-sm font-semibold">{{ word('result') }}</h3>
         </div>
-        <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span class="num text-[2rem] sm:text-[2.375rem] leading-none font-extrabold tracking-tight break-words">{{ result.value }}</span>
-          <span class="badge" :class="result.badge.tone"><AppIcon v-if="!quiet && result.sign < 0" name="warn" :size="12" aria-hidden="true" />{{ result.badge.text }}</span>
+        <p class="num text-[2rem] sm:text-[2.375rem] leading-none font-extrabold tracking-tight break-words">{{ result }}</p>
+        <p class="text-sm">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}<template v-if="quiet"> <span class="muted">{{ t('accounting.dashboard.figures.quiet') }}</span></template></p>
+        <p v-if="overdue.length" class="overdue-line">
+          <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
+          <span>{{ t('accounting.dashboard.figures.overdue') }}
+            <template v-for="(o, k) in overdue" :key="o.key"><template v-if="k"> · </template><NuxtLink :to="o.to" class="link font-semibold"><span class="num">{{ money(o.amount, o.currency) }}</span> {{ t(`accounting.dashboard.figures.overdue${o.key === 'collect' ? 'Collect' : 'Pay'}`) }}</NuxtLink></template></span>
         </p>
-        <p class="text-sm">{{ t(`accounting.dashboard.figures.${b}.resultHelp`) }}</p>
         <!-- what the result leaves out, beside it (not only under expenses) -->
         <p v-if="d.incompleteExpenses" class="text-meta flex items-start gap-1.5">
           <AppIcon name="warn" :size="14" class="mt-0.5 shrink-0" />
@@ -92,7 +101,7 @@ const expensesKey = chartFill('sand')
           <h3 :id="`${uid}-i`" class="text-sm font-semibold">{{ word('income') }}</h3>
         </div>
         <AccountingDashboardFigureLink class="fig-value" :to="incomeTo" :value="m(d.figures.income)" :cue="cue || t('accounting.dashboard.figures.seeInvoices')" />
-        <p class="text-meta muted">
+        <p :id="`${uid}-in-how`" class="text-meta muted" :class="{ 'max-md:hidden': !explain }">
           <template v-if="!cash">{{ t('accounting.dashboard.figures.incomeAccrual') }}</template>
           <template v-else-if="amountSign(d.figures.adjustmentsIn) > 0">{{ t('accounting.dashboard.figures.incomeCashAdjustments', { amount: m(d.figures.adjustmentsIn) }) }}</template>
           <template v-else>{{ t('accounting.dashboard.figures.incomeCash') }}</template>
@@ -105,7 +114,7 @@ const expensesKey = chartFill('sand')
           <h3 :id="`${uid}-e`" class="text-sm font-semibold">{{ word('expenses') }}</h3>
         </div>
         <AccountingDashboardFigureLink class="fig-value" :to="expensesTo" :value="m(d.figures.expenses)" :cue="cue || t('accounting.dashboard.figures.seeExpenses')" />
-        <div class="text-meta muted flex flex-col gap-1">
+        <div :id="`${uid}-out-how`" class="text-meta muted flex flex-col gap-1" :class="{ 'max-md:hidden': !explain }">
           <template v-if="!cash">
             <p>{{ t('accounting.dashboard.figures.expensesAccrual') }}</p>
             <p v-if="amountSign(d.figures.depreciation) !== 0">{{ t('accounting.dashboard.figures.depreciation', { amount: m(d.figures.depreciation) }) }}</p>
@@ -115,25 +124,34 @@ const expensesKey = chartFill('sand')
           <p v-else>{{ t('accounting.dashboard.figures.expensesCash') }}</p>
         </div>
       </section>
+      <!-- on a phone, what income and expenses count is one tap away -->
+      <div class="fig-how md:hidden">
+        <button type="button" class="btn btn-ghost btn-sm -ml-3" :aria-expanded="explain" :aria-controls="`${uid}-in-how ${uid}-out-how`" @click="explain = !explain">
+          <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': explain }" />
+          {{ t('accounting.dashboard.figures.how') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* Cells of one card: the result first (on a phone, on top; income and expenses as rows under it). */
+/* Cells of one card: the result first (on a phone, on top, and income and expenses side by side under it). */
 .fig { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.125rem; min-width: 0; }
 .fig + .fig { border-top: 1px solid var(--line); }
-.fig-lead { gap: 0.625rem; padding-block: 1.125rem; }
+.fig-lead { gap: 0.625rem; padding-block: 1.125rem; grid-column: 1 / -1; }
 .fig-head { display: flex; align-items: center; gap: 0.5rem; }
+.fig-how { grid-column: 1 / -1; padding: 0.25rem 1.125rem 0.5rem; border-top: 1px solid var(--line); }
+/* What is overdue today, under the result: the incident tone with a mark, never the colour alone. */
+.overdue-line { display: flex; align-items: flex-start; gap: 0.375rem; font-size: 0.875rem; color: var(--late); }
+.overdue-line :deep(.link) { color: inherit; }
 @media (max-width: 767.98px) {
-  /* A compact row: the name left, the amount (and where it goes) right; what it counts under both. */
-  .fig:not(.fig-lead) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.25rem; align-items: start; }
-  .fig:not(.fig-lead) > :deep(.fig-value) { grid-row: span 1; justify-self: end; align-items: flex-end; text-align: right; }
-  .fig:not(.fig-lead) > :last-child { grid-column: 1 / -1; }
-  .fig:not(.fig-lead) :deep(.fig-cue) { white-space: nowrap; }
+  .fig:not(.fig-lead) { padding: 0.875rem 0.875rem 0.875rem 1.125rem; }
+  .fig:not(.fig-lead) + .fig:not(.fig-lead) { border-left: 1px solid var(--line); padding-left: 0.875rem; }
 }
 @media (min-width: 768px) {
   .fig { padding: 1.25rem 1.375rem; }
+  .fig-lead { grid-column: auto; }
   .fig + .fig { border-top: 0; border-left: 1px solid var(--line); }
 }
 </style>

@@ -46,17 +46,23 @@ const filtersOpen = ref(linked)
 // The client of the filter keeps its name in the field: the rows of a filtered list all carry it.
 const filteredClient = computed(() => (filters.value.clientId ? items.value.find(i => i.client.id === filters.value.clientId)?.client ?? null : null))
 // A filtered list says what it shows instead of «every invoice» (UI review round 1): «Factures vençudes · Exemple
-// Serveis» and, when the whole list is on screen, how many («4 factures amb imports pendents de cobrar.»).
+// Serveis» and, when the whole list is on screen, how many («4 factures amb imports pendents de cobrar.»). Opened from a
+// link (the accounting home), that is the card's heading («Factures vençudes», «Factures de Botiga») with the company,
+// the dates and the count under it (UI review round 5).
 const SCOPES: Record<string, string> = { 'overdue': 'overdue', 'unpaid,partial': 'pending', 'unpaid': 'unpaid', 'partial': 'partial', 'paid': 'paid', 'draft': 'draft', 'issued': 'issued', 'cancelled': 'cancelled', 'issued,cancelled': 'issuedCancelled' }
 const scope = computed(() => {
   const f = filters.value
   if (!activeFilters.value) return null
   const kind = SCOPES[f.paymentStatus] ?? SCOPES[f.status] ?? 'all'
   const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
-  const title = [t(`accounting.invoices.scope.${kind}`), entities.value.find(e => e.id === f.legalEntityId)?.name, filteredClient.value?.name, dates].filter(Boolean).join(' · ')
+  const entity = entities.value.find(e => e.id === f.legalEntityId)?.name
+  const title = [t(`accounting.invoices.scope.${kind}`), entity, filteredClient.value?.name, dates].filter(Boolean).join(' · ')
   const owed = ['overdue', 'pending', 'unpaid', 'partial'].includes(kind)
   const count = !cursor.value && status.value !== 'pending' && !error.value ? t(owed ? 'accounting.invoices.scope.countOwed' : 'accounting.invoices.scope.count', { n: items.value.length }, items.value.length) : ''
-  return { title, count }
+  const client = filteredClient.value?.name
+  const base = client && (kind === 'all' || kind === 'issuedCancelled') ? t('accounting.tabs.invoices') : t(`accounting.invoices.scope.${kind}`)
+  const heading = client ? t('accounting.list.scope.of', { kind: base, name: client }) : base
+  return { title, count, heading, context: [entity, dates].filter(Boolean).join(' · ') }
 })
 
 // ---- exports: one company and a period of invoice (or payment) dates
@@ -83,7 +89,7 @@ function closeNew() {
   <section class="card bg-base-100" aria-labelledby="h-invoices">
     <div class="card-body doc-list gap-4">
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
-        <h2 id="h-invoices" class="section-title">{{ t('accounting.tabs.invoices') }}</h2>
+        <h2 id="h-invoices" class="section-title">{{ scope && linked ? scope.heading : t('accounting.tabs.invoices') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
           <ExportMenu :label="t('accounting.invoices.exports.title')">
             <template v-if="exportEntity">
@@ -99,7 +105,8 @@ function closeNew() {
           </ExportMenu>
           <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="newOpen" aria-controls="new-invoice" @click="newOpen ? closeNew() : (newOpen = true)"><AppIcon name="plus" :size="16" />{{ t('accounting.invoices.new') }}</button>
         </div>
-        <p v-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
+        <p v-if="scope && linked" class="col-span-2 text-sm muted">{{ [scope.context, scope.count].filter(Boolean).join(' — ') }}</p>
+        <p v-else-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
         <p v-else class="col-span-2 text-sm muted">{{ t('accounting.invoices.help') }}</p>
       </div>
       <NewDocumentForm

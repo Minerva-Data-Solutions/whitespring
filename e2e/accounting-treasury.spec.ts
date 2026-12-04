@@ -185,7 +185,7 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Cobrat i pagat' })).toBeChecked()
   await expect(page.getByRole('radio', { name: 'Cobrat i pagat' })).toBeFocused()
-  await expect(page.getByText('Cobrat i pagat: segons la data dels cobraments i els pagaments.')).toBeVisible()
+  await expect(page.getByText('Cobrat i pagat: segons la data en què has cobrat o pagat.')).toBeVisible()
   await expect(page).toHaveURL(/[?&]basis=cash/)
   await figuresMatch(page, await dashboard(page, { ...lastYear, basis: 'cash' }), 'cash')
   await expect(page.getByRole('region', { name: 'Flux de caixa', exact: true })).toBeVisible()
@@ -262,7 +262,9 @@ test('keyboard only: «Mostra la taula mensual» opens a chart\'s table; a figur
   await expect(page.getByRole('button', { name: /^Filtres/ })).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('combobox', { name: 'Cobrament', exact: true })).toHaveValue('overdue')
   // The list says what it shows (not «every invoice»).
-  await expect(page.getByText(`Factures vençudes · ${d.legalEntity.name}`)).toBeVisible()
+  // Opened from a link, the card's heading is what it shows, with the company under it (UI review round 5).
+  await expect(page.getByRole('heading', { level: 2, name: 'Factures vençudes', exact: true })).toBeVisible()
+  await expect(page.getByText(new RegExp(`^${d.legalEntity.name} — `))).toBeVisible()
   const rows = page.getByRole('tabpanel').locator('ul.rows > li')
   await expect(rows).toHaveCount(d.receivables.overdueCount)
   for (const row of await rows.all()) await expect(row).toContainText('Vençuda')
@@ -284,8 +286,8 @@ test('keyboard only: an account from Inici › Comptes — a transfer and an adj
 
   await open(page, '/accounting')
   const accounts = page.getByRole('region', { name: /^Comptes/ })
-  // Three accounts show, the rest behind «Mostra els N comptes» (UI review round 4): opened from the keyboard.
-  const more = accounts.getByRole('button', { name: /^Mostra els \d+ comptes$/ })
+  // Three accounts show, the rest behind «Mostra'n N més» (UI review rounds 4 and 5): opened from the keyboard.
+  const more = accounts.getByRole('button', { name: /^Mostra'n \d+ més$/ })
   if (await more.count()) {
     await tabTo(page, async () => more.evaluate(el => el === document.activeElement), { max: 200 })
     await focusShown(page)
@@ -362,7 +364,7 @@ test('keyboard only: an account from Inici › Comptes — a transfer and an adj
   await expect(table).toContainText(`Comissió ${run}`)
 
   // Delete the adjustment: the button names the movement; a confirmation first; the focus lands on «Moviments».
-  await tabTo(page, async () => (await focusAria(page)).endsWith(`: Ajust · Comissió ${run}`))
+  await tabTo(page, async () => { const a = await focusAria(page); return a.startsWith('Esborra l\'ajust del ') && a.endsWith(`: Comissió ${run}`) })
   await focusShown(page)
   await page.keyboard.press('Enter')
   const ask = page.getByRole('dialog', { name: 'Vols esborrar aquest moviment?' })

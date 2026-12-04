@@ -101,11 +101,12 @@ describe('balance and movements (behaviour 5)', () => {
     expect(await getBankAccount(w.accountant, w.bank.id)).toMatchObject({ id: w.bank.id, balance: '810.80', beforeOpening: 0, currencyMismatch: 0 })
     expect((await listAccountMovements(w.accountant, w.cash.id, NOV)).movements.map(m => [m.type, m.amount, m.balance, m.counterAccount?.name])).toEqual([['transfer_in', '200.00', '250.00', 'Banc']])
     expect((await listBankAccounts(w.accountant, w.minerva.id)).map(a => [a.name, a.balance])).toEqual([['Banc', '810.80'], ['Caixa', '250.00'], ['Dòlars', '0.00']])
-    // For the dashboard: the active accounts of the company with their balance at a day.
+    // For the dashboard: the active accounts of the company with their balance at a day (and whether each is the default
+    // one, which the dashboard orders by).
     expect(await accountBalances(getDb(), w.minerva.id, '2026-11-05')).toEqual([
-      { id: w.bank.id, name: 'Banc', kind: 'bank', currency: 'EUR', balance: '1023.30' },
-      { id: w.cash.id, name: 'Caixa', kind: 'cash', currency: 'EUR', balance: '50.00' },
-      { id: w.usd.id, name: 'Dòlars', kind: 'card', currency: 'USD', balance: '0.00' },
+      { id: w.bank.id, name: 'Banc', kind: 'bank', currency: 'EUR', balance: '1023.30', isDefault: false },
+      { id: w.cash.id, name: 'Caixa', kind: 'cash', currency: 'EUR', balance: '50.00', isDefault: false },
+      { id: w.usd.id, name: 'Dòlars', kind: 'card', currency: 'USD', balance: '0.00', isDefault: false },
     ])
 
     // A shorter range starts from the balance before it.

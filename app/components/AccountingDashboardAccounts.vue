@@ -3,8 +3,9 @@
 // of the company, each in its own currency (nothing converted, so nothing is added up across them; the title says
 // «totes les monedes» when they are not all the page's), as compact rows — name, kind · currency, the balance on the
 // right and a chevron — each one link to the account's movements (its accessible name says so). No cards inside the
-// card (round 4). The first three show, and «Mostra els 8 comptes» (a disclosure button) the rest; an account below zero
-// always shows, also folded, and says so in words. «Configura els comptes» (Configuració › Comptes) is a visible button.
+// card (round 4). In the server's order (round 5: the default account first, then those below zero, then the largest
+// balances); the first three show, and «Mostra'n 6 més» (a disclosure button) the rest; an account below zero always
+// shows, also folded, and says so in words. «Configura els comptes» (Configuració › Comptes) is a visible button.
 // Without accounts it points there; payments and paid expenses of the period with no account (they move no balance)
 // are said under the list. A cell of a bigger card (`bare`) or a card of its own.
 import type { Dashboard } from '~/utils/dashboard'
@@ -40,7 +41,7 @@ const unassignedText = computed(() => {
       <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div class="mr-auto">
           <h3 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.accounts.title') }}<span v-if="mixed" class="muted font-semibold"> · {{ t('accounting.dashboard.accounts.allCurrencies') }}</span></h3>
-          <p v-if="accounts.length" class="text-sm muted mt-0.5">{{ t('accounting.dashboard.accounts.help') }}</p>
+          <p v-if="accounts.length" class="text-sm muted mt-0.5 max-md:hidden">{{ t('accounting.dashboard.accounts.help') }}</p>
         </div>
         <NuxtLink v-if="accounts.length" to="/accounting/settings#cfg-banks" class="btn btn-sm gap-2"><AppIcon name="settings" :size="16" />{{ t('accounting.dashboard.accounts.configure') }}</NuxtLink>
       </div>
@@ -62,7 +63,7 @@ const unassignedText = computed(() => {
       </ul>
       <button v-if="folded > 0 || all" type="button" class="btn btn-ghost btn-sm -ml-3 self-start" :aria-expanded="all" :aria-controls="`${uid}-list`" @click="all = !all">
         <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': all }" />
-        {{ all ? t('accounting.dashboard.accounts.less') : t('accounting.dashboard.accounts.all', { n: accounts.length }) }}
+        {{ all ? t('accounting.dashboard.accounts.less') : t('accounting.dashboard.accounts.more', { n: folded }, folded) }}
       </button>
       <div v-if="!accounts.length" class="flex flex-col items-start gap-2">
         <p class="font-semibold">{{ t('accounting.dashboard.accounts.none') }}</p>

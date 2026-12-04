@@ -634,6 +634,41 @@ Per ordre de risc:
   - **Textos.** «Falta una part de l'amortització d'1 actiu; el resultat no la inclou.» (plural: «de 3 actius»);
     «700,00 € corresponen a compres registrades com a actius; la despesa es reconeix a poc a poc amb l'amortització.»;
     sota els gràfics, «Mostra la taula mensual».
+- **Revisió UI/UX (ronda 5, 2026-12-04).** Decisions del líder sobre el cinquè informe (UI 7, UX 7) i la revisió de
+  codi, INICIALS; l'última ronda abans de publicar. Canvien part de la ronda 4:
+  - **Primers passos, del servidor.** `GET /accounting/dashboard` torna `firstSteps` (camp nou, compatible): la societat
+    no té cap factura (esborranys inclosos), despesa, cobrament ni moviment de tresoreria, de cap moneda, ni cap compte
+    amb saldo inicial. No depèn del període ni de la moneda: uns ajustos d'anys enrere que es compensen ja no amaguen
+    els controls. La UI només el llegeix (fora `isFirstSteps`).
+  - **Activitat per registres.** `hasActivity` compta els registres del període (els recomptes de `monthlyFlows`), no
+    els imports: una factura de 100 € i la rectificativa de −100 € del mateix mes són activitat. Cada mes porta
+    `accrualCount` (factures, rectificatives i despeses) i `cashCount` (cobraments, despeses pagades i ajustos).
+    Proves a `tests/accounting-dashboard.test.ts`.
+  - **Resultat.** Sense la insígnia «Resultat positiu / negatiu» (el signe ja ho diu). Just sota l'explicació, només si
+    n'hi ha: «Vençut: 6.569,00 € per cobrar · 355,30 € per pagar», cada part un enllaç a la llista de vençudes.
+  - **Comptes.** El servidor els ordena: el compte per defecte, els que estan en negatiu, els de la moneda triada i
+    després els altres, cadascun pel saldo més gran (en valor absolut), i pel nom si empaten. Plegats, tres i els
+    negatius; el botó diu «Mostra'n N més».
+  - **Mòbil.** Ingressos i despeses en una fila de dues columnes sota el resultat; el que compten va darrere «Com es
+    calcula?» (els avisos es veuen sempre). Fora del mòbil hi són sempre. Al mòbil no surten les explicacions que
+    repeteixen els blocs (la de «Situació d'avui», la de per cobrar i per pagar i la dels comptes).
+  - **Criteri de caixa.** «Pagaments per categoria» i «Cobraments per client» (els enllaços de les categories, «Mostra
+    les despeses pagades de Lloguer»); ajuda: «Cobrat i pagat: segons la data en què has cobrat o pagat.».
+  - **Commutador del flux de caixa al mòbil.** Cada opció dibuixa només el seu gràfic: «Entrades i sortides», les
+    barres; «Variació neta», la variació.
+  - **Eix dels mesos.** Sense inicials: si no hi cap cada mes, un de cada dos del calendari («gen., març, maig, jul.,
+    set., nov.»), o cada trimestre o semestre; totes les barres hi són (`chartMonthAxis`).
+  - **Frase dels gràfics.** Només compten els mesos amb moviment (els recomptes del servidor; l'amortització, pel seu
+    import): un mes sense res mai és «el pitjor». Els empats es diuen («el pitjor, 3 mesos amb 0,00 €»); el mateix
+    import a tots, una frase («2 mesos amb +7,00 €»); un sol mes, «Només hi ha moviment un mes, novembre: …».
+  - **Error.** L'Inici és una sola petició: «No hem pogut carregar l'Inici.» i «Torna-ho a provar. Els filtres es
+    queden com estan.», amb el botó i els controls.
+  - **Fitxa del compte.** Esborrar és un botó amb vora (44 px al mòbil, al final de la fila, al costat de l'import;
+    «Esborra», amb text, a l'escriptori), amb el nom «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la
+    transferència del 4 de des.: Transferència a Caixa».
+  - **Llistes obertes des d'una xifra.** Si els filtres vénen d'un enllaç, el títol de la targeta és el que mostra
+    («Factures vençudes», «Factures de Botiga», «Despeses de Lloguer») i a sota la societat, les dates i quantes n'hi
+    ha; les llistes sense enllaç no canvien.
 
 ### OR-6 — Exportacions de vendes
 

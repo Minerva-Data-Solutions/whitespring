@@ -3067,7 +3067,8 @@
     "list": {
       "scope": {
         "since": "{date} –",
-        "until": "– {date}"
+        "until": "– {date}",
+        "of": "{kind} de {name}"
       },
       "document": "Document",
       "state": "Estat",
@@ -3191,7 +3192,7 @@
       },
       "basisHelp": {
         "accrual": "Facturat: segons la data dels documents.",
-        "cash": "Cobrat i pagat: segons la data dels cobraments i els pagaments."
+        "cash": "Cobrat i pagat: segons la data en què has cobrat o pagat."
       },
       "previousData": "Dades anteriors: {range}",
       "loading": {
@@ -3213,17 +3214,14 @@
         "detailNone": "No hi ha ingressos, despeses ni cobraments en aquest període.",
         "detailNoneCurrency": "No hi ha ingressos ni cobraments en {currency} en aquest període. Les despeses es registren en {companyCurrency}."
       },
-      "loadFailed": "No hem pogut carregar el resum.",
-      "loadFailedText": "Torna-ho a provar; els filtres es queden com estan.",
+      "loadFailed": "No hem pogut carregar l'Inici.",
+      "loadFailedText": "Torna-ho a provar. Els filtres es queden com estan.",
       "figures": {
         "accrual": {
           "income": "Ingressos",
           "expenses": "Despeses",
           "result": "Resultat",
           "resultHelp": "Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.",
-          "up": "Resultat positiu",
-          "down": "Resultat negatiu",
-          "even": "Resultat zero",
           "incomeIn": "Ingressos en {currency}",
           "noIncome": "Sense ingressos en aquest període"
         },
@@ -3232,13 +3230,14 @@
           "expenses": "Sortides",
           "result": "Variació de caixa",
           "resultHelp": "Entrades menys sortides del període. No és el saldo dels comptes.",
-          "up": "Variació positiva",
-          "down": "Variació negativa",
-          "even": "Sense variació",
           "incomeIn": "Entrades en {currency}",
           "noIncome": "Sense entrades en aquest període"
         },
-        "quiet": "Sense activitat en aquest període",
+        "quiet": "Sense activitat en aquest període.",
+        "overdue": "Vençut:",
+        "overdueCollect": "per cobrar",
+        "overduePay": "per pagar",
+        "how": "Com es calcula?",
         "incomeAccrual": "Base de les factures emeses, menys les rectificatives.",
         "incomeCash": "Cobraments rebuts.",
         "incomeCashAdjustments": "Cobraments rebuts i {amount} d'ajustos d'entrada als comptes.",
@@ -3313,13 +3312,19 @@
         "resultTitle": "Resultat mensual"
       },
       "byCategory": {
-        "title": "Despeses per categoria",
+        "title": {
+          "accrual": "Despeses per categoria",
+          "cash": "Pagaments per categoria"
+        },
         "count": "{n} categoria | {n} categories",
         "subtitle": {
           "accrual": "Sense amortització",
           "cash": "Sense comissions ni ajustos dels comptes"
         },
-        "none": "No hi ha cap despesa en aquest període.",
+        "none": {
+          "accrual": "No hi ha cap despesa en aquest període.",
+          "cash": "No hi ha cap pagament en aquest període."
+        },
         "onlyApart": {
           "accrual": "No hi ha despeses registrades per categoria. El total del període és amortització.",
           "cash": "No hi ha despeses pagades per categoria. El total del període són comissions i ajustos dels comptes."
@@ -3333,14 +3338,23 @@
           "cash": "Per categoria {recorded} + comissions i ajustos {apart} = sortides {total}"
         },
         "notApply": "No hi ha despeses registrades en {chosen}: es registren en {currency}.",
-        "open": "Mostra les despeses de {name}"
+        "open": {
+          "accrual": "Mostra les despeses de {name}",
+          "cash": "Mostra les despeses pagades de {name}"
+        }
       },
       "byClient": {
-        "title": "Ingressos per client",
+        "title": {
+          "accrual": "Ingressos per client",
+          "cash": "Cobraments per client"
+        },
         "count": "{n} client | {n} clients",
         "others": "Altres clients",
         "open": "Mostra les factures de {name}",
-        "none": "No hi ha cap ingrés en aquest període."
+        "none": {
+          "accrual": "No hi ha cap ingrés en aquest període.",
+          "cash": "No hi ha cap cobrament en aquest període."
+        }
       },
       "breakdown": {
         "more": "Mostra'n {n} més | Mostra'n {n} més",
@@ -3359,7 +3373,7 @@
         "and": "{a} i {b}",
         "negative": "En negatiu",
         "seeMovements": "Mostra els moviments",
-        "all": "Mostra els {n} comptes",
+        "more": "Mostra'n {n} més | Mostra'n {n} més",
         "less": "Mostra'n menys"
       },
       "latest": {
@@ -3432,7 +3446,10 @@
       "expense": "Despesa {number}",
       "expenseNoNumber": "Despesa",
       "delete": "Esborra",
-      "deleteLabel": "Esborra el moviment del {date}: {movement}",
+      "deleteAdjustmentLabel": "Esborra l'ajust del {date}: {what}",
+      "deleteAdjustmentLabelBare": "Esborra l'ajust del {date}",
+      "deleteTransferLabel": "Esborra la transferència del {date}: {what}",
+      "deleteTransferLabelBare": "Esborra la transferència del {date}",
       "deleteTitle": "Vols esborrar aquest moviment?",
       "deleteTransfer": "La transferència desapareix dels dos comptes i els saldos tornen a ser els d'abans. Queda a l'auditoria.",
       "deleteAdjustment": "L'ajust desapareix i el saldo torna a ser el d'abans. Queda a l'auditoria.",
@@ -4781,8 +4798,12 @@
       "unknown": "{n} mes sense dada | {n} mesos sense dada"
     },
     "takeaway": {
-      "range": "{label}: el millor mes, {high} ({highAmount}); el pitjor, {low} ({lowAmount}).",
-      "one": "{label}, {month}: {amount}.",
+      "range": "{label}: el millor mes, {high}; el pitjor, {low}.",
+      "month": "{month} ({amount})",
+      "months": "{n} mesos amb {amount}",
+      "flat": "{label}: {n} mesos amb {amount}.",
+      "one": "Només hi ha moviment un mes, {month}: {label} {amount}.",
+      "none": "No hi ha moviment en aquest període.",
       "peak": "{label}: el mes més alt, {month} ({amount})."
     }
   },

@@ -133,10 +133,10 @@ export async function companyBalances(db: DbOrTx, legalEntityId: string, on: str
 
 /**
  * For the dashboard (OR-4): every active account of a company (any kind and currency), by name, with its balance at
- * `on` in its own currency.
+ * `on` in its own currency, and whether it is the company's default account (the dashboard orders by it).
  */
 export async function accountBalances(db: DbOrTx, legalEntityId: string, on: string) {
-  const accounts = await db.select({ id: bankAccounts.id, name: bankAccounts.name, kind: bankAccounts.kind, currency: bankAccounts.currency })
+  const accounts = await db.select({ id: bankAccounts.id, name: bankAccounts.name, kind: bankAccounts.kind, currency: bankAccounts.currency, isDefault: bankAccounts.isDefault })
     .from(bankAccounts).where(and(eq(bankAccounts.legalEntityId, legalEntityId), eq(bankAccounts.active, true)))
     .orderBy(bankAccounts.name, bankAccounts.id)
   const balances = await companyBalances(db, legalEntityId, on)

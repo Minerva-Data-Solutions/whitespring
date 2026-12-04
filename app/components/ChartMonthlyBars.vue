@@ -13,12 +13,14 @@
 // names and marks. It leads with one takeaway (the line's best and worst months, `monthlyTakeaway`); the sentence with
 // every total is in «Mostra la taula mensual». `compactLineOnly`: on a narrow chart only the line's bars by default (the
 // cash flow's monthly net, with `lineHelp` under its title), and a two-way switch (`compactLabels`: «Entrades i
-// sortides | Variació neta») draws both; the month's sentence and the table have every series either way (round 4).
+// sortides | Variació neta») draws only what it names (round 5); the month's sentence and the table have every series
+// either way. `active` (one per month, from the server's record counts) says which months had any movement: only those
+// are the best or the worst of the takeaway (round 5).
 // More than 12 months (UI review round 4): the drawing shows 12 of them (the last ones first), «‹ Gràfic: gener –
 // desembre del 2026 ›» moves them, and it always holds the chosen month; the takeaway, the month list and the table
 // keep every month of the period.
 import { amountSign } from '~/utils/dashboard'
-import { chartMonthLabels, chartTone, chartWindowStart, monthlyChartBox, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
+import { chartMonthLabels, chartTone, chartWindowStart, monthlyChartBox, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries, type TakeawaySide } from '~/utils/charts'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -37,11 +39,13 @@ const props = withDefaults(defineProps<{
   height?: number
   lineHeight?: number
   compactLineOnly?: boolean
-  /** With `compactLineOnly`, the switch's names: every series, only the line. */
+  /** With `compactLineOnly`, the switch's names: the bars only, the line only. */
   compactLabels?: [string, string]
+  /** Per month, whether anything moved (records, whatever they add up to). */
+  active?: boolean[]
   headingLevel?: 2 | 3 | 4
   bare?: boolean
-}>(), { line: null, lineTitle: undefined, lineHelp: undefined, summary: undefined, height: 200, lineHeight: 112, compactLineOnly: false, compactLabels: undefined, headingLevel: 2, bare: false })
+}>(), { line: null, lineTitle: undefined, lineHelp: undefined, summary: undefined, height: 200, lineHeight: 112, compactLineOnly: false, compactLabels: undefined, active: undefined, headingLevel: 2, bare: false })
 const { t, locale } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -97,6 +101,7 @@ const windowText = computed(() => {
 // ---- a narrow cash flow: only its monthly net, or every series
 const view = ref<'net' | 'all'>('net')
 const lineOnly = computed(() => props.compactLineOnly && !!line.value && view.value === 'net')
+const barsOnly = computed(() => props.compactLineOnly && !!line.value && view.value === 'all')
 
 const signed = (a: string) => (amountSign(a) > 0 ? `+${money(a, props.currency)}` : money(a, props.currency))
 // The line's key is beside its own title, in the drawing.
@@ -117,10 +122,15 @@ const monthWord = (m: string) => (oneYear.value ? new Intl.DateTimeFormat(locale
 const takeaway = computed(() => {
   if (props.summary) return props.summary
   if (empty.value) return t('charts.empty')
-  const k = monthlyTakeaway(props.months, bars.value, line.value)
-  if (!k) return t('charts.empty')
-  if (k.kind === 'range') return t('charts.takeaway.range', { label: k.label, high: monthWord(k.high.month), highAmount: signed(k.high.amount), low: monthWord(k.low.month), lowAmount: signed(k.low.amount) })
-  if (k.kind === 'one') return t('charts.takeaway.one', { label: k.label, month: monthWord(k.month), amount: signed(k.amount) })
+  const k = monthlyTakeaway(props.months, bars.value, line.value, props.active)
+  if (!k) return t('charts.takeaway.none')
+  /** «novembre (+5.616,62 €)», or on a tie «3 mesos amb 0,00 €». */
+  const side = (x: TakeawaySide) => (x.months.length === 1
+    ? t('charts.takeaway.month', { month: monthWord(x.months[0]!), amount: signed(x.amount) })
+    : t('charts.takeaway.months', { n: x.months.length, amount: signed(x.amount) }))
+  if (k.kind === 'range') return t('charts.takeaway.range', { label: k.label, high: side(k.high), low: side(k.low) })
+  if (k.kind === 'flat') return t('charts.takeaway.flat', { label: k.label, n: k.months.length, amount: signed(k.amount) })
+  if (k.kind === 'one') return t('charts.takeaway.one', { label: k.label.toLocaleLowerCase(locale.value), month: monthWord(k.month), amount: signed(k.amount) })
   return t('charts.takeaway.peak', { label: k.label, month: monthWord(k.month), amount: money(k.amount, props.currency) })
 })
 const sentence = computed(() => {
@@ -148,7 +158,7 @@ const totals = computed(() => monthlyChartSummary(props.months, bars.value, line
   >
     <LazyChartMonthlyBarsPlot
       :months="wMonths" :labels="wLabels" :names="wNames" :bars="wBars" :line="wLine" :line-title="lineTitle" :line-help="lineHelp" :currency="currency"
-      :height="height" :line-height="lineHeight" :compact-line-only="lineOnly" :selected="selected - (windowed ? start : 0)"
+      :height="height" :line-height="lineHeight" :compact-line-only="lineOnly" :compact-bars-only="barsOnly" :selected="selected - (windowed ? start : 0)"
       @ready="ready = true" @select="i => (selected = i + (windowed ? start : 0))"
     />
     <template #readout>

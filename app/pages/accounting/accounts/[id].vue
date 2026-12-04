@@ -60,7 +60,12 @@ function documentLabel(d: NonNullable<Movement['document']>) {
   if (d.kind === 'invoice') return t('accounting.account.invoice', { number: d.number ?? '' })
   return d.number ? t('accounting.account.expense', { number: d.number }) : t('accounting.account.expenseNoNumber')
 }
-const deleteLabel = (mv: Movement) => t('accounting.account.deleteLabel', { date: day(mv.date), movement: [typeLabel(mv), mv.concept].filter(Boolean).join(' · ') })
+/** «Esborra l'ajust del 4 de des.: Comissió» / «Esborra la transferència del 4 de des.: Transferència a Caixa» (round 5). */
+const deleteLabel = (mv: Movement) => {
+  const what = mv.type === 'adjustment' ? mv.concept : [typeLabel(mv), mv.concept].filter(Boolean).join(' · ')
+  const key = mv.type === 'adjustment' ? 'deleteAdjustmentLabel' : 'deleteTransferLabel'
+  return what ? t(`accounting.account.${key}`, { date: day(mv.date), what }) : t(`accounting.account.${key}Bare`, { date: day(mv.date) })
+}
 const documentPath = (d: NonNullable<Movement['document']>) => (d.kind === 'invoice' ? `/accounting/invoices/${d.id}` : `/accounting/expenses/${d.id}`)
 
 async function reload() {
@@ -159,7 +164,8 @@ async function remove(mv: Movement) {
                     <span class="num">{{ m(mv.balance) }}</span>
                   </span>
                 </div>
-                <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-sm btn-square shrink-0 -mr-1.5" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="16" /></button>
+                <!-- a bounded 44 px button at the end of the row, beside the amount (UI review round 5) -->
+                <button v-if="manual(mv)" type="button" class="btn btn-sm btn-square size-11 self-end shrink-0" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="16" /></button>
               </li>
               <li class="mv-edge font-semibold"><span>{{ t('accounting.account.balanceEnd') }}</span><span class="num">{{ m(list.balanceAfter) }}</span></li>
             </ul>
@@ -201,7 +207,7 @@ async function remove(mv: Movement) {
                   </td>
                   <td class="num text-right whitespace-nowrap">{{ m(mv.balance) }}</td>
                   <td class="text-right">
-                    <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
+                    <button v-if="manual(mv)" type="button" class="btn btn-sm gap-1.5" :aria-label="deleteLabel(mv)" @click="remove(mv)"><AppIcon name="trash" :size="14" />{{ t('accounting.account.delete') }}</button>
                   </td>
                 </tr>
               </tbody>
