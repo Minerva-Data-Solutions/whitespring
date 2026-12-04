@@ -449,7 +449,7 @@ html { scroll-padding-top: 5rem; }
 .today-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--color-base-100); border: 1.5px solid var(--color-base-content); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.625rem; display: grid; gap: 0.375rem; min-width: min(320px, calc(100vw - 4rem)); font-size: 0.8125rem; }
 .today-fold > summary::-webkit-details-marker { display: none; }
 .today-chart-ph { border-bottom: 1.5px solid var(--line); opacity: .6; }
-.today-plot { --vis-font-family: var(--font-sans); --vis-axis-font-family: var(--font-sans); --vis-axis-tick-label-color: var(--color-base-content); --vis-axis-tick-label-font-size: 11px; --vis-axis-domain-color: var(--color-base-content); --vis-grouped-bar-stroke-color: var(--color-base-content); --vis-grouped-bar-stroke-width: 1.5px; --vis-xy-label-text-color: var(--color-base-content); }
+
 
 /* The timeline: rows hours · planned lanes · short labels · done · calendar. */
 .tl { display: grid; grid-template-columns: 70px minmax(0, 1fr); margin-top: 0.625rem; user-select: none; }
@@ -540,6 +540,8 @@ html { scroll-padding-top: 5rem; }
   --vis-tooltip-padding: 0.375rem 0.625rem;
   --vis-tooltip-transition-duration: 150ms;
 }
+/* Today's week and team: the shared chart tokens (`.chart-plot`) with ink tick labels, a smaller size and labels on bars. */
+.today-plot { --vis-axis-tick-label-color: var(--color-base-content); --vis-axis-tick-label-font-size: 11px; --vis-xy-label-text-color: var(--color-base-content); }
 .chart-tooltip { font-size: 0.8125rem; line-height: 1.4; }
 /* The chosen month's label on the x axis (ChartMonthlyBarsPlot marks its tick): ink and bold, with the darker band. */
 .chart-plot g.tick.tick-chosen > text { fill: var(--color-base-content) !important; font-weight: 800; }
