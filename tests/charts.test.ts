@@ -1,10 +1,11 @@
 // v0.29.0 accounting-treasury OR-5a: what the chart components compute before drawing — amounts (decimal strings) only
 // become numbers to draw, unknown stays a gap (never 0), totals and peaks are exact (cents), months read «gen.» and
-// carry the year when the range crosses one, narrow charts show fewer ticks, long labels are cut with the full text kept.
+// carry the year when the range crosses one, narrow charts label whole quarters, the amounts' axis has round ticks with 0
+// (and below it when a month is negative), and each chart leads with one takeaway (UI review round 1).
 import { describe, expect, it } from 'vitest'
 import {
-  chartMonthLabels, chartNumber, chartPeak, chartSortItems, chartTickStep, chartTotal, chartTruncate, monthlyChartSummary,
-  horizontalChartSummary, chartTone,
+  chartMonthLabels, chartMonthTicks, chartNumber, chartPeak, chartSortItems, chartTickStep, chartTotal, chartYTicks, monthlyChartSummary,
+  monthlyTakeaway, chartTone,
 } from '../app/utils/charts'
 
 describe('chart amounts', () => {
@@ -34,17 +35,27 @@ describe('chart labels', () => {
     expect(chartMonthLabels(['2026-01', '2026-02', '2026-03'], 'ca')).toEqual(['gen.', 'febr.', 'març'])
     expect(chartMonthLabels(['2025-11', '2025-12', '2026-01', '2026-02'], 'ca')).toEqual(['nov. 2025', 'des.', 'gen. 2026', 'febr.'])
   })
-  it('shows every tick when they fit and every nth when the chart is narrow', () => {
+  it('labels every month when they fit, else whole quarters, halves or years of the calendar', () => {
     expect(chartTickStep(12, 900)).toBe(1)
-    expect(chartTickStep(12, 300)).toBe(2)
-    expect(chartTickStep(24, 300)).toBe(4)
+    expect(chartTickStep(12, 300)).toBe(3)
+    expect(chartTickStep(24, 300)).toBe(6)
+    expect(chartTickStep(36, 150)).toBe(12)
     expect(chartTickStep(0, 300)).toBe(1)
     expect(chartTickStep(12, 0)).toBe(1)
+    const year = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
+    expect(chartMonthTicks(year, 3)).toEqual([0, 3, 6, 9]) // gen., abr., jul., oct.
+    expect(chartMonthTicks(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04'], 3)).toEqual([2, 5])
+    expect(chartMonthTicks(['2026-02', '2026-03'], 3)).toEqual([0])
+    expect(chartMonthTicks(year, 1)).toHaveLength(12)
   })
-  it('cuts long labels with an ellipsis and leaves short ones', () => {
-    expect(chartTruncate('Lloguer', 12)).toBe('Lloguer')
-    expect(chartTruncate('Serveis professionals independents', 12)).toBe('Serveis pro…')
-    expect(chartTruncate('Serveis professionals independents', 12)).toHaveLength(12)
+  it('gives the amounts\' axis round ticks with 0, and ticks below it for negative months', () => {
+    expect(chartYTicks([6692.05, 1200, null])).toEqual([0, 2000, 4000, 6000, 8000])
+    expect(chartYTicks([5634.62, -1667.43])).toEqual([-2000, 0, 2000, 4000, 6000])
+    expect(chartYTicks([-10.5, -3])).toEqual([-12, -10, -8, -6, -4, -2, 0])
+    expect(chartYTicks([11000, -10490.52])).toEqual([-15000, -10000, -5000, 0, 5000, 10000, 15000])
+    expect(chartYTicks([11000, -10490.52], 4)).toEqual([-15000, -10000, -5000, 0, 5000, 10000, 15000])
+    expect(chartYTicks([])).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
+    expect(chartYTicks([0, 0])).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
   })
   it('sorts categories by amount, largest first, exactly (cents), then by name', () => {
     const items = [
@@ -75,9 +86,15 @@ describe('chart summaries', () => {
     })
     expect(monthlyChartSummary([], [{ label: 'X', values: [] }])).toEqual({ from: null, to: null, series: [{ label: 'X', total: null, unknown: 0, peak: null }] })
   })
-  it('horizontal: count, total and the largest item', () => {
-    expect(horizontalChartSummary([{ label: 'Lloguer', amount: '50.00' }, { label: 'Programari', amount: '120.25' }]))
-      .toEqual({ count: 2, total: '170.25', top: { label: 'Programari', amount: '120.25' } })
-    expect(horizontalChartSummary([])).toEqual({ count: 0, total: null, top: null })
+  it('leads with the line\'s best and worst months; one month; or the first series\' highest when the line is unknown', () => {
+    const months = ['2026-01', '2026-02', '2026-03']
+    const bars = [{ label: 'Ingressos', values: ['100.00', '250.50', '10.00'] }]
+    expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: ['20.00', '-10.00', null] }))
+      .toEqual({ kind: 'range', label: 'Resultat', high: { month: '2026-01', amount: '20.00' }, low: { month: '2026-02', amount: '-10.00' } })
+    expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: [null, '5.00', null] }))
+      .toEqual({ kind: 'one', label: 'Resultat', month: '2026-02', amount: '5.00' })
+    expect(monthlyTakeaway(months, bars, { label: 'Resultat', values: [null, null, null] }))
+      .toEqual({ kind: 'peak', label: 'Ingressos', month: '2026-02', amount: '250.50' })
+    expect(monthlyTakeaway(months, [{ label: 'X', values: [null, null, null] }])).toBeNull()
   })
 })

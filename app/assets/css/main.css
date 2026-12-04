@@ -437,6 +437,8 @@ html { scroll-padding-top: 5rem; }
 }
 .chart-tooltip { font-size: 0.8125rem; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .chart-plot { --vis-tooltip-transition-duration: 0ms; } }
+/* Overdue (accounting home): the incident tone, hatched, so it never depends on the colour alone. */
+.owed-late { background: repeating-linear-gradient(135deg, var(--tone-rose) 0 4px, color-mix(in oklab, var(--tone-rose) 55%, var(--color-base-content)) 4px 6px); }
 /* Where the drawing goes until it arrives (and in the server's HTML): the same height, a few quiet rules. */
 .chart-placeholder { border-bottom: 1.5px solid var(--line); background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); opacity: .6; }
 /* Legend keys: a bar is its tone with the ink outline; a line is a short ink stroke with its dot. */

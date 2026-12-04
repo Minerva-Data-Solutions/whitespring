@@ -99,5 +99,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - Els comptes que ja existien passen a ser bancs amb saldo inicial 0 el dia que es van crear. Les factures i els
   pressupostos només accepten i ofereixen comptes de tipus banc (`400 invalid_bank_account`), i només un banc pot ser el
   compte per defecte; un banc sense IBAN és `400 validation_error` (OR-2).
+- Inici de comptabilitat, revisió UI/UX (ronda 1): tres seccions («Resultat del període», «Situació avui», «Detall
+  del període»); el resultat mana amb el signe i una paraula, i el vençut és una targeta pròpia. El control del criteri
+  és «Calcula segons» i a caixa les xifres són «Entrades · Sortides · Saldo del període». Les categories i els clients
+  són una llista (nom sencer, import i barra), amb una línia que concilia el total; els gràfics comencen amb una frase
+  curta, tenen el 0 marcat i els mesos alineats al trimestre. Al mòbil els controls es pleguen sota «Canvia» i els
+  comptes són files. Les llistes que obre l'Inici diuen el seu abast («Factures vençudes · Exemple Serveis»).
+- `GET /accounting/dashboard` afegeix `hasActivity` i `figures.recordedExpenses` (camps nous, compatibles): la UI ja no
+  decideix sola si una societat és buida ni suma res per conciliar les categories.
 - A 375 px, la fitxa d'un compte i l'Inici amb «Mostra les dades» obert ja no es desplacen de costat: la taula es
   desplaça dins la seva regió. Els botons d'esborrar un moviment diuen quin moviment esborren (OR-8).

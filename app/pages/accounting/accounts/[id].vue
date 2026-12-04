@@ -8,6 +8,7 @@
 // open TreasuryMovementDialog (not for an archived account); a transfer or an adjustment is deleted with a
 // confirmation. «Exporta» downloads the same period as CSV. Only with the accounting flag.
 import { groupedIban } from '~/utils/documents'
+import { dayPeriod, type DayPreset } from '~/utils/periods'
 
 interface Detail {
   id: string, legalEntityId: string, name: string, kind: 'bank' | 'cash' | 'card', iban: string | null, currency: string,
@@ -32,36 +33,10 @@ const id = computed(() => String(route.params.id))
 const moveDialog = ref<{ open: (kind: 'transfer' | 'adjustment', from?: HTMLElement) => Promise<void> }>()
 
 // ---- the period (the same presets as the other exports, plus the last 90 days)
-const PRESETS = ['last90', 'thisMonth', 'thisQuarter', 'lastQuarter', 'thisYear', 'lastYear', 'custom'] as const
-type Preset = typeof PRESETS[number]
-const preset = ref<Preset>('last90')
-const range = ref({ from: '', to: '' })
-const pad = (n: number) => String(n).padStart(2, '0')
-const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
-const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-function presetRange(p: Exclude<Preset, 'custom'>, today: string) {
-  const year = Number(today.slice(0, 4))
-  const month = Number(today.slice(5, 7))
-  if (p === 'last90') return { from: addDays(today, -89), to: today }
-  if (p === 'thisMonth') return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${lastDay(year, month)}` }
-  if (p === 'thisYear' || p === 'lastYear') {
-    const y = p === 'thisYear' ? year : year - 1
-    return { from: `${y}-01-01`, to: `${y}-12-31` }
-  }
-  let q = Math.floor((month - 1) / 3) + (p === 'lastQuarter' ? 0 : 1)
-  const y = q === 0 ? year - 1 : year
-  if (q === 0) q = 4
-  return { from: `${y}-${pad(q * 3 - 2)}-01`, to: `${y}-${pad(q * 3)}-${lastDay(y, q * 3)}` }
-}
-range.value = presetRange('last90', todayInTz(tz.value))
-watch(preset, (p) => { if (p !== 'custom') range.value = presetRange(p, todayInTz(tz.value)) })
-const dayIndex = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
-const rangeOk = computed(() => {
-  const { from, to } = range.value
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return false
-  const days = dayIndex(to) - dayIndex(from) + 1
-  return days >= 1 && days <= 366
-})
+const PRESETS = ['last90', 'thisMonth', 'thisQuarter', 'lastQuarter', 'thisYear', 'lastYear', 'custom'] as const satisfies readonly DayPreset[]
+const preset = ref<DayPreset>('last90')
+const range = ref(dayPeriod('last90', todayInTz(tz.value)))
+const rangeOk = computed(() => dayRangeOk(range.value.from, range.value.to))
 const query = computed(() => (rangeOk.value ? { ...range.value } : null))
 
 const { data: account, error, refresh } = await useFetch<Detail>(() => `/api/v1/bank-accounts/${id.value}` as string)
@@ -110,13 +85,6 @@ async function remove(mv: Movement) {
   catch (e) { toasts.error(e) }
 }
 
-/** Esc closes «Exporta» and gives the focus back to its button. */
-function closeExport(e: KeyboardEvent) {
-  const menu = e.currentTarget as HTMLDetailsElement
-  if (!menu.open) return
-  menu.open = false
-  menu.querySelector('summary')?.focus()
-}
 </script>
 
 <template>
@@ -159,27 +127,12 @@ function closeExport(e: KeyboardEvent) {
         <div class="card-body gap-3">
           <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
             <h2 id="h-account-movements" ref="heading" class="section-title flex-1 min-w-40" tabindex="-1">{{ t('accounting.account.movements') }}</h2>
-            <details v-if="exportHref" class="relative" @keydown.esc="closeExport">
-              <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.account.export') }}</summary>
-              <div class="absolute right-0 z-10 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-box border border-[var(--line)] bg-base-100 p-2 shadow">
-                <a :href="exportHref" download class="btn btn-ghost btn-sm justify-start gap-2 w-full"><AppIcon name="download" :size="16" />{{ t('accounting.account.exportCsv') }}</a>
-              </div>
-            </details>
+            <ExportMenu v-if="exportHref" :label="t('accounting.account.export')" panel-class="sm:w-64">
+              <a :href="exportHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.account.exportCsv') }}</a>
+            </ExportMenu>
           </div>
-          <div class="flex flex-wrap gap-3">
-            <label class="form-control w-full sm:w-48"><span class="label">{{ t('accounting.account.period') }}</span>
-              <select v-model="preset" class="select select-sm w-full">
-                <option v-for="p in PRESETS" :key="p" :value="p">{{ t(`accounting.account.presets.${p}`) }}</option>
-              </select>
-            </label>
-            <label class="form-control flex-1 min-w-36 sm:flex-none sm:w-40"><span class="label">{{ t('accounting.account.from') }}</span>
-              <input v-model="range.from" type="date" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'" @change="preset = 'custom'">
-            </label>
-            <label class="form-control flex-1 min-w-36 sm:flex-none sm:w-40"><span class="label">{{ t('accounting.account.to') }}</span>
-              <input v-model="range.to" type="date" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'" @change="preset = 'custom'">
-            </label>
-          </div>
-          <p v-if="!rangeOk" class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
+          <DayRangeFields v-model:preset="preset" v-model:range="range" :presets="PRESETS" inline described-by="account-range" />
+          <p v-if="!rangeOk" id="account-range" class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
           <LoadError v-else-if="listError" compact :text="t('accounting.account.loadFailed')" @retry="refreshList()" />
           <div v-else-if="list" class="relative overflow-x-auto" role="region" tabindex="0" :aria-label="t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) })" :aria-busy="listStatus === 'pending' || undefined">
             <table class="w-full text-[0.8125rem] sm:text-sm [&_td]:py-1.5 [&_th]:py-1.5 [&_td:not(:first-child)]:pl-3">

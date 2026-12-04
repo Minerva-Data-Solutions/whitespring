@@ -29,22 +29,17 @@ const { t } = useI18n()
 const { money, day } = useFormat()
 const toasts = useToasts()
 
-const filters = usePersistedRef('accounting.expenses', { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.expenses', expenseFilters())
 // The accounting home (treasury OR-5b) links here with filters in the address (`payment`, `incomplete`, `categoryId`,
 // `legalEntityId`, `from`, `to`…): shown with the others cleared and «Filtres» open; the page then takes them out of it.
-const route = useRoute()
-const asked = Object.fromEntries(Object.keys(filters.value).map(k => [k, route.query[k]]).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
-const filtersOpen = ref(Object.keys(asked).some(k => k !== 'q'))
-useLinkFilters(() => { if (Object.keys(asked).length) filters.value = { ...emptyFilters(), ...asked } })
+const { linked } = useAddressFilters(filters, expenseFilters)
+const filtersOpen = ref(linked)
 const activeFilters = computed(() => {
   const f = filters.value
-  return (['legalEntityId', 'supplierId', 'categoryId', 'projectId', 'payment', 'status', 'needsReview', 'noReceipt', 'incomplete', 'includeArchived'] as const).filter(k => f[k]).length + (f.from || f.to ? 1 : 0)
+  return (Object.keys(f) as (keyof typeof f)[]).filter(k => !['q', 'from', 'to'].includes(k) && f[k]).length + (f.from || f.to ? 1 : 0)
 })
-function emptyFilters() {
-  return { legalEntityId: '', supplierId: '', categoryId: '', projectId: '', payment: '', status: '', needsReview: '', noReceipt: '', incomplete: '', includeArchived: '', from: '', to: '', q: '' }
-}
 function clearFilters(all = false) {
-  filters.value = { ...emptyFilters(), q: all ? '' : filters.value.q }
+  filters.value = { ...expenseFilters(), q: all ? '' : filters.value.q }
 }
 const query = computed(() => Object.fromEntries(Object.entries(filters.value).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v)))
 
@@ -100,14 +95,21 @@ const filteredProject = computed(() => {
   const p = filters.value.projectId ? items.value.find(i => i.project?.id === filters.value.projectId)?.project : null
   return p ? { id: p.id, name: p.name ?? t('accounting.expenses.projectHidden') } : null
 })
-/** Esc closes «Exporta» and gives the focus back to its button (the link that had it is hidden). */
-function closeExports(e: KeyboardEvent) {
-  const menu = e.currentTarget as HTMLDetailsElement
-  if (!menu.open) return
-  menu.open = false
-  menu.querySelector('summary')?.focus()
-}
 const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.find(i => i.supplier?.id === filters.value.supplierId)?.supplier ?? null : null))
+// A filtered list says what it shows instead of «every expense» (UI review round 1): «Despeses vençudes · Exemple
+// Serveis · Lloguer» and, when the whole list is on screen, how many.
+const scope = computed(() => {
+  const f = filters.value
+  if (!activeFilters.value) return null
+  const kind = f.incomplete ? 'incomplete' : f.payment || 'all'
+  const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const title = [
+    t(`accounting.expenses.scope.${kind}`), entities.value.find(e => e.id === f.legalEntityId)?.name,
+    categories.value.find(c => c.id === f.categoryId)?.name, filteredSupplier.value?.name, filteredProject.value?.name, dates,
+  ].filter(Boolean).join(' · ')
+  const count = !cursor.value && status.value !== 'pending' && !error.value ? t('accounting.expenses.scope.count', { n: items.value.length }, items.value.length) : ''
+  return { title, count }
+})
 </script>
 
 <template>
@@ -116,20 +118,18 @@ const filteredSupplier = computed(() => (filters.value.supplierId ? items.value.
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-expenses" class="section-title">{{ t('accounting.tabs.expenses') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="sm:relative group" @keydown.esc="closeExports">
-            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.title') }}</summary>
-            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-72 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
-              <template v-if="exportEntity">
-                <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
-                <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>
-                <p class="text-meta muted">{{ filters.from || filters.to ? t('accounting.expenses.exports.helpDates') : t('accounting.expenses.exports.helpAll') }}</p>
-              </template>
-              <p v-else class="text-sm">{{ t('accounting.expenses.exports.pickEntity') }}</p>
-            </div>
-          </details>
+          <ExportMenu :label="t('accounting.expenses.exports.title')" panel-class="sm:w-72">
+            <template v-if="exportEntity">
+              <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.register') }}</a>
+              <a :href="withholdingsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.expenses.exports.withholdings', quarter) }}</a>
+              <p class="text-meta muted">{{ filters.from || filters.to ? t('accounting.expenses.exports.helpDates') : t('accounting.expenses.exports.helpAll') }}</p>
+            </template>
+            <p v-else class="text-sm">{{ t('accounting.expenses.exports.pickEntity') }}</p>
+          </ExportMenu>
           <NuxtLink to="/accounting/expenses/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.expenses.new') }}</NuxtLink>
         </div>
-        <p class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
+        <p v-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
+        <p v-else class="col-span-2 text-sm muted">{{ t('accounting.expenses.help') }}</p>
       </div>
 
       <DocumentListFilters id="expense-filters" v-model:q="filters.q" v-model:open="filtersOpen" :count="activeFilters" :placeholder="t('accounting.expenses.searchPlaceholder')" @clear="clearFilters()">

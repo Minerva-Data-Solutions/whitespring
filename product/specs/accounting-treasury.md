@@ -486,6 +486,40 @@ Per ordre de risc:
   - Captures de la revisió (escriptori 1280 i 375 px, clar i fosc, caixa, USD, any passat, interval, carregant, error,
     societat buida i els dos enllaços) a l'scratchpad de la sessió, `ui-treasury/final-*.png`.
 
+- **Revisió UI/UX (ronda 1, 2026-12-03).** Decisions del líder sobre l'informe del jutge, INICIALS:
+  - **Ordre i àmbits.** Tres seccions amb títol: «Resultat del període» (rang · societat · moneda · criteri), «Situació
+    avui · 3 de desembre» (no depèn del període: «Vençut», «Per cobrar», «Per pagar», «Comptes») i «Detall del període»
+    (gràfics i desglossos), i al final «Últims moviments». El resultat mana (import amb signe i una paraula: «Benefici»,
+    «Pèrdua», «Saldo positiu», «Sense activitat en USD», «Només ingressos»); ingressos i despeses al costat, com a
+    enllaços. «Vençut» és una targeta pròpia, la primera de «Situació avui», amb cobrar i pagar. Al mòbil el mateix
+    ordre del DOM; ingressos i despeses són files compactes.
+  - **Criteri i noms.** El control és «Calcula segons» amb una frase per criteri; a caixa les xifres es diuen «Entrades
+    · Sortides · Saldo del període». La moneda va als títols quan una part no és la de la pàgina («Per pagar · EUR»,
+    «Comptes · totes les monedes»); amb una moneda sense despeses: «—» i «No hi ha despeses registrades en USD.».
+  - **API.** `GET /accounting/dashboard` afegeix `hasActivity` (el període té cap moviment a la moneda: si no, la
+    societat buida ensenya els primers passos encara que tingui pendents d'abans) i `figures.recordedExpenses` (el
+    total de les categories, perquè la línia de conciliació sota «Despeses per categoria» —«Despeses registrades: X.
+    Amortització, a part: Y.» o els ajustos a caixa— surti del servidor). Proves a `tests/accounting-dashboard.test.ts`.
+  - **Gràfics.** Cada gràfic comença amb una frase curta (el millor i el pitjor mes, o el mes que destaca) i la frase
+    llarga va dins «Mostra les dades». Eix y amb valors rodons que sempre inclouen el 0 (i els negatius), una línia de
+    zero marcada i etiquetes de mes alineades al trimestre (gen., abr., jul., oct.). Les categories i els clients són
+    una llista HTML (nom sencer, import, barra a sota; «10 categories», «4 clients»): fora `ChartHorizontalBars`.
+  - **Targetes.** Mida segons el contingut (cap `h-full`). «Dies de retard» és una taula amb columnes amb títol
+    («Import pendent», «Factures»/«Despeses»); les franges buides després de l'última amb import es pleguen en una
+    línia («Res amb més de 30 dies de retard»). Les xifres que enllacen (`AccountingDashboardFigureLink`) porten una
+    línia «Mostra …» amb fletxa, fons en passar-hi i anell de focus. «Gestiona els comptes» és un botó; al mòbil cada
+    compte és una fila (nom a l'esquerra, saldo a la dreta).
+  - **Mòbil.** Els controls es pleguen en una línia de resum («Exemple Serveis · Aquest any · EUR · Meritació») amb
+    «Canvia» (botó de desplegar, `aria-expanded`).
+  - **Llistes.** Una llista filtrada des de l'Inici diu el seu abast («Factures vençudes · Exemple Serveis — 4 factures
+    …») en lloc de l'ajuda general. Estats: error «No hem pogut carregar el resum.»; societat buida, tres punts de
+    partida sense numerar (primera factura, primera despesa, comptes).
+  - **Refactor de la UI.** `useDashboardQuery` (estat de la consulta fora d'`AccountingDashboard.vue`), `dayPeriod` i
+    `DAY_PRESETS` (`app/utils/periods.ts`), `DayRangeFields` i `ExportMenu` (factures, despeses, actius i compte), els
+    filtres de cada llista definits un cop (`app/utils/list-filters.ts`, `useAddressFilters`), i els mesos amb
+    `isMonth`, `monthCount`, `lastDayOf` i `dayRangeOk` de `shared/utils/tz.ts`. Captures a l'scratchpad de la sessió,
+    `ui-treasury/r2/final-*.png`.
+
 ### OR-6 — Exportacions de vendes
 
 - **Goal:** el registre de factures emeses i el de cobraments surten en CSV i JSON.

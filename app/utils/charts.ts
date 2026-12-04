@@ -2,6 +2,7 @@
 // amounts are the API's decimal strings, they become numbers just to draw (never to add up: totals are cents), and an
 // unknown value stays unknown (a gap in the chart, «—» in the table), never 0.
 import { fromCents, toCents } from '#shared/utils/money'
+import { monthIndex } from '#shared/utils/tz'
 
 /** The six category tones of the house palette (`--tone-*` in main.css), in the order series take them. */
 export const CHART_TONES = ['sky', 'rose', 'sand', 'sage', 'lilac', 'teal'] as const
@@ -9,7 +10,7 @@ export type ChartTone = typeof CHART_TONES[number]
 
 /** A series of a monthly chart: one value per month (same order as the months), `null` when unknown. */
 export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone }
-/** A bar of a horizontal chart (a category, a client): its amount and, if any, where its list is. */
+/** A row of a breakdown (a category, a client): its amount and, if any, where its list is. */
 export interface ChartItem { label: string, amount: string, to?: string }
 
 /** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line). */
@@ -56,17 +57,41 @@ export function chartMonthLabels(months: string[], locale: string): string[] {
   })
 }
 
-/** Show every `step`-th tick so labels keep `minPx` each: all of them when they fit, fewer on a phone. */
+/** Steps between month labels: every month, every quarter, every half year, every year, every two. */
+const MONTH_STEPS = [1, 3, 6, 12, 24]
+
+/** How many months apart the labels go so each keeps `minPx`: every month when they fit, else whole quarters (then
+ *  halves, years), so a narrow chart always reads «gen., abr., jul., oct.». */
 export function chartTickStep(count: number, width: number, minPx = 44): number {
   if (count <= 0 || width <= 0) return 1
   const fit = Math.max(1, Math.floor(width / minPx))
-  return Math.max(1, Math.ceil(count / fit))
+  return MONTH_STEPS.find(step => Math.ceil(count / step) <= fit) ?? MONTH_STEPS.at(-1)!
 }
 
-/** A label cut to `max` characters with «…» (the full text stays in the tooltip and the table). */
-export function chartTruncate(label: string, max: number): string {
-  const chars = Array.from(label)
-  return chars.length <= max ? label : `${chars.slice(0, Math.max(1, max - 1)).join('').trimEnd()}…`
+/** The indexes of the months (`YYYY-MM`) that carry a label with `step`: those that start a quarter, a half year or a
+ *  year in the calendar (not counted from the first month), or the first one when none does. */
+export function chartMonthTicks(months: string[], step: number): number[] {
+  const ticks = months.map((m, i) => (monthIndex(m) % step === 0 ? i : -1)).filter(i => i >= 0)
+  return ticks.length ? ticks : months.length ? [0] : []
+}
+
+/** Round values for the amounts' axis: `count` or so ticks from below the lowest value (0 if none is negative) to above
+ *  the highest, at a round step (1, 2, 2.5 or 5 × 10ⁿ), so 0 is always one of them and negative months have ticks. */
+export function chartYTicks(values: (number | null)[], count = 5): number[] {
+  const known = values.filter((v): v is number => v !== null && Number.isFinite(v))
+  const lo = Math.min(0, ...known)
+  let hi = Math.max(0, ...known)
+  if (lo === hi) hi = 1
+  const raw = (hi - lo) / Math.max(1, count - 1)
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  // The finest round step that needs at most seven ticks (or two more than asked): the axis hugs the data (−15 k…15 k,
+  // not ±20 k).
+  const span = (s: number) => [Math.floor(lo / s + 1e-9), Math.ceil(hi / s - 1e-9)] as const
+  const step = [1, 2, 2.5, 5, 10, 20].map(f => f * mag).find((s) => { const [a, b] = span(s); return b - a + 1 <= Math.max(count + 2, 7) })!
+  const [first, last] = span(step)
+  const ticks: number[] = []
+  for (let k = first; k <= last; k++) ticks.push(Number((k * step).toPrecision(12)))
+  return ticks
 }
 
 /** Items by amount, largest first (exact, in cents), then by label. A new array: the input stays as it was. */
@@ -92,8 +117,25 @@ export function monthlyChartSummary(months: string[], bars: ChartSeries[], line?
   return { from: months[0] ?? null, to: months.at(-1) ?? null, series }
 }
 
-/** What the summary of a horizontal chart says: how many items, their total and the largest. */
-export function horizontalChartSummary(items: ChartItem[]): { count: number, total: string | null, top: { label: string, amount: string } | null } {
-  const top = chartSortItems(items)[0]
-  return { count: items.length, total: chartTotal(items.map(i => i.amount)).total, top: top ? { label: top.label, amount: top.amount } : null }
+export type MonthlyTakeaway =
+  | { kind: 'range', label: string, high: { month: string, amount: string }, low: { month: string, amount: string } }
+  | { kind: 'one' | 'peak', label: string, month: string, amount: string }
+
+/** The one sentence a monthly chart leads with: the line's best and worst months (result, net); with a single month
+ *  known, that month; when the line is unknown, the highest month of the first series. Exact (cents); `null`: nothing. */
+export function monthlyTakeaway(months: string[], bars: ChartSeries[], line?: ChartSeries | null): MonthlyTakeaway | null {
+  const known = line ? line.values.map((v, i) => [v, i] as const).filter((e): e is readonly [string, number] => e[0] != null && e[0] !== '') : []
+  if (line && known.length > 1) {
+    let high = known[0]!
+    let low = known[0]!
+    for (const e of known) {
+      if (toCents(e[0]) > toCents(high[0])) high = e
+      if (toCents(e[0]) < toCents(low[0])) low = e
+    }
+    if (toCents(high[0]) !== toCents(low[0])) return { kind: 'range', label: line.label, high: { month: months[high[1]]!, amount: high[0] }, low: { month: months[low[1]]!, amount: low[0] } }
+  }
+  if (line && known.length) return { kind: 'one', label: line.label, month: months[known[0]![1]]!, amount: known[0]![0] }
+  const first = bars[0]
+  const peak = first ? chartPeak(first.values) : null
+  return first && peak !== null ? { kind: 'peak', label: first.label, month: months[peak]!, amount: first.values[peak]! } : null
 }

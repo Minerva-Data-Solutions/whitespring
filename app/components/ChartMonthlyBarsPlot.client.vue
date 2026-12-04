@@ -3,17 +3,21 @@
 // `LazyChartMonthlyBarsPlot`: the library is a chunk of its own, never imported by the server (Nitro would copy its map
 // and graph dependencies into `.output/server`). Only direct subpath imports, never the `@unovis/*` barrels. Bars are a
 // tone of the palette with an ink outline (main.css › `.chart-plot`), the line ink; an unknown month has no bar and
-// leaves a gap in the line. Amounts become numbers here only to be drawn.
+// leaves a gap in the line. Amounts become numbers here only to be drawn. The amounts' axis has round ticks that always
+// include 0 (and go below it when a month is negative), with 0 drawn in ink; on a narrow chart the months are labelled
+// by whole quarters of the calendar (UI review round 1).
 import VisXYContainer from '@unovis/vue/containers/xy-container'
 import VisGroupedBar, { VisGroupedBarSelectors } from '@unovis/vue/components/grouped-bar'
 import VisLine from '@unovis/vue/components/line'
 import VisScatter from '@unovis/vue/components/scatter'
 import VisAxis from '@unovis/vue/components/axis'
+import VisPlotline from '@unovis/vue/components/plotline'
 import VisTooltip from '@unovis/vue/components/tooltip'
 import { CurveType } from '@unovis/ts/types/curve'
-import { chartNumber, chartTickStep, type ChartSeries, type ChartTone } from '~/utils/charts'
+import { chartMonthTicks, chartNumber, chartTickStep, chartYTicks, type ChartSeries, type ChartTone } from '~/utils/charts'
 
 const props = defineProps<{
+  /** The months (`YYYY-MM`). */ months: string[]
   /** Axis label per month («gen.»). */ labels: string[]
   /** Full name per month, for the tooltip («Gener del 2026»). */ names: string[]
   bars: (ChartSeries & { tone: ChartTone })[]
@@ -40,7 +44,9 @@ const ink = 'var(--color-base-content)'
 const paper = 'var(--color-base-100)'
 
 const step = computed(() => chartTickStep(props.labels.length, width.value - 56))
-const ticks = computed(() => props.labels.map((_, i) => i).filter(i => i % step.value === 0))
+const ticks = computed(() => chartMonthTicks(props.months, step.value))
+const yTicks = computed(() => chartYTicks(rows.value.flatMap(r => [...r.bars, r.line]), width.value < 480 ? 4 : 5))
+const yDomain = computed<[number, number]>(() => [yTicks.value[0]!, yTicks.value.at(-1)!])
 const tickLabel = (v: number | Date) => props.labels[Number(v)] ?? ''
 
 const triggers = computed(() => ({
@@ -56,7 +62,7 @@ watch(width, w => { if (w) emit('ready') }, { once: true })
 
 <template>
   <div ref="root" class="chart-plot absolute inset-0">
-    <VisXYContainer v-if="width" :data="rows" :height="height" :duration="duration" :padding="{ top: 8 }">
+    <VisXYContainer v-if="width" :data="rows" :height="height" :duration="duration" :padding="{ top: 8 }" :y-domain="yDomain">
       <VisGroupedBar
         :x="x" :y="ys" :color="barColor" :bar-style="barStyle" :group-padding="0.3" :bar-padding="0.12"
         :rounded-corners="3" :group-max-width="72" :duration="duration"
@@ -66,7 +72,8 @@ watch(width, w => { if (w) emit('ready') }, { once: true })
         <VisScatter :x="x" :y="lineY" :size="7" :color="paper" :stroke-color="ink" :stroke-width="2" :duration="duration" />
       </template>
       <VisAxis type="x" :tick-values="ticks" :tick-format="tickLabel" :grid-line="false" :tick-line="false" :duration="duration" />
-      <VisAxis type="y" :num-ticks="width < 480 ? 4 : 5" :tick-format="axisAmount" :tick-line="false" :domain-line="false" :duration="duration" />
+      <VisAxis type="y" :tick-values="yTicks" :tick-format="axisAmount" :tick-line="false" :domain-line="false" :duration="duration" />
+      <VisPlotline axis="y" :value="0" :color="ink" :line-width="1.5" :duration="duration" />
       <VisTooltip :triggers="triggers" />
     </VisXYContainer>
   </div>

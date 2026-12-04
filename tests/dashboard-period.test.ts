@@ -2,7 +2,9 @@
 // year ends), the interval's choices and limit, the civil days a figure's list is filtered by, and the sign of an amount
 // read exactly (never through a float).
 import { describe, expect, it } from 'vitest'
-import { amountSign, listLink, monthChoices, monthCount, monthDays, periodMonths } from '../app/utils/dashboard'
+import { amountSign, listLink, monthChoices, monthDays, periodMonths } from '../app/utils/dashboard'
+import { dayPeriod } from '../app/utils/periods'
+import { monthCount } from '../shared/utils/tz'
 
 describe('dashboard periods', () => {
   it('works out every preset from today', () => {
@@ -50,5 +52,17 @@ describe('dashboard periods', () => {
     expect(amountSign('-0.00')).toBe(0)
     expect(amountSign('12.30')).toBe(1)
     expect(amountSign(null)).toBe(0)
+  })
+})
+
+describe('day periods (exports, an account\'s movements)', () => {
+  it('works out every preset from today; quarters cross the year', () => {
+    expect(dayPeriod('last90', '2026-12-03')).toEqual({ from: '2026-09-05', to: '2026-12-03' })
+    expect(dayPeriod('thisMonth', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+    expect(dayPeriod('thisQuarter', '2026-12-03')).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+    expect(dayPeriod('lastQuarter', '2026-12-03')).toEqual({ from: '2026-07-01', to: '2026-09-30' })
+    expect(dayPeriod('lastQuarter', '2027-02-10')).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+    expect(dayPeriod('thisYear', '2026-12-03')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+    expect(dayPeriod('lastYear', '2026-12-03')).toEqual({ from: '2025-01-01', to: '2025-12-31' })
   })
 })

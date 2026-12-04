@@ -14,15 +14,11 @@ type DocumentKind = 'invoices' | 'quotes'
 export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record<string, string>>) {
   const toasts = useToasts()
   const { t } = useI18n()
-  const route = useRoute()
+  const keys = Object.keys(filters.value)
+  const cleared = (keepSearch: boolean) => Object.fromEntries(keys.map(k => [k, keepSearch && k === 'q' ? filters.value.q ?? '' : '']))
   // Any filter of the list given in the address (`clientId`, and the accounting home's `paymentStatus`, `legalEntityId`,
   // `from`, `to`…): shown with the other filters cleared.
-  const asked = Object.fromEntries(Object.keys(filters.value).map(k => [k, route.query[k]]).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
-  const cleared = (keepSearch: boolean) => Object.fromEntries(Object.keys(filters.value).map(k => [k, keepSearch && k === 'q' ? filters.value.q ?? '' : '']))
-  const applyAsked = () => { if (Object.keys(asked).length) filters.value = { ...cleared(false), ...asked } }
-  applyAsked()
-  // After the stored filters come back (usePersistedRef restores them once mounted, and registered its hook first).
-  onMounted(applyAsked)
+  const { linked } = useAddressFilters(filters, () => cleared(false))
   const activeFilters = computed(() => {
     const f = filters.value
     return Object.keys(f).filter(k => !['q', 'from', 'to'].includes(k) && f[k]).length + (f.from || f.to ? 1 : 0)
@@ -81,7 +77,7 @@ export async function useDocumentList<T>(kind: DocumentKind, filters: Ref<Record
   }
 
   await Promise.all([entitiesReq, pageReq])
-  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters, linked: Object.keys(asked).some(k => k !== 'q' && k !== 'clientId') }
+  return { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters, linked }
 }
 
 /**

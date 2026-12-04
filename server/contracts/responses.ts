@@ -113,7 +113,9 @@ export const AccountingDashboard = z.object({
     investments: n(money).meta({ description: 'accrual: the part of the period\'s expenses turned into assets (not in `expenses`, informative); null in cash' }),
     adjustmentsIn: n(money).meta({ description: 'cash: positive account adjustments (part of `income`); null in accrual' }),
     adjustmentsOut: n(money).meta({ description: 'cash: negative account adjustments as a positive amount (part of `expenses`); null in accrual' }),
+    recordedExpenses: n(money).meta({ description: 'The expense records\' part of `expenses`, the sum of `expensesByCategory` (accrual: `expenses` − `depreciation`; cash: `expenses` − `adjustmentsOut`); null when expenses do not apply' }),
   }),
+  hasActivity: z.boolean().meta({ description: 'Whether anything moved in the period by either basis (invoices, expenses, depreciation, payments, adjustments, or incomplete ones); false: a quiet period, every figure 0' }),
   incompleteExpenses: z.number().int().meta({ description: 'Expenses of the period without an amount in the company\'s currency yet (no exchange rate): not in any figure' }),
   unknownDepreciation: z.number().int().meta({ description: 'accrual: assets whose depreciation in the period is unknown (history before Whitespring): not in `depreciation`' }),
   months: z.array(z.object({

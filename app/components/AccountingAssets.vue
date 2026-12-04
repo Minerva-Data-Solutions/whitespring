@@ -84,13 +84,6 @@ const rangeOk = computed(() => {
 })
 const registerHref = computed(() => `/api/v1/assets/register?${new URLSearchParams({ legalEntityId: exportEntity.value, year: String(exportYear.value) })}`)
 const scheduleHref = computed(() => `/api/v1/assets/schedule?${new URLSearchParams({ legalEntityId: exportEntity.value, from: exportFrom.value, to: exportTo.value })}`)
-/** Esc closes «Exporta» and gives the focus back to its button. */
-function closeExports(e: KeyboardEvent) {
-  const menu = e.currentTarget as HTMLDetailsElement
-  if (!menu.open) return
-  menu.open = false
-  menu.querySelector('summary')?.focus()
-}
 </script>
 
 <template>
@@ -99,33 +92,30 @@ function closeExports(e: KeyboardEvent) {
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-assets" class="section-title">{{ t('accounting.tabs.assets') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="sm:relative group" @keydown.esc="closeExports">
-            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.title') }}</summary>
-            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-80 max-w-[calc(100vw-2rem)] max-sm:max-h-[calc(100dvh-14rem)] max-sm:overflow-y-auto rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-3">
-              <template v-if="exportEntity">
-                <p class="text-meta muted">{{ t('accounting.assets.exports.scope') }}</p>
-                <fieldset class="flex flex-col gap-2">
-                  <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.register') }}</legend>
-                  <label class="form-control w-32"><span class="label">{{ t('accounting.assets.exports.year') }}</span>
-                    <input v-model.number="exportYear" type="number" min="2000" max="2100" step="1" class="input input-sm w-full" :aria-invalid="yearOk ? undefined : 'true'">
-                  </label>
-                  <a v-if="yearOk" :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.registerLink', { year: exportYear }) }}</a>
-                  <p v-else class="text-sm" role="status">{{ t('accounting.assets.exports.yearInvalid') }}</p>
-                  <p class="text-meta muted">{{ t('accounting.assets.exports.registerHelp') }}</p>
-                </fieldset>
-                <fieldset class="flex flex-col gap-2 border-t border-[var(--line)] pt-3">
-                  <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.schedule') }}</legend>
-                  <div class="flex flex-wrap gap-2">
-                    <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.from') }}</span><input v-model="exportFrom" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
-                    <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.to') }}</span><input v-model="exportTo" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
-                  </div>
-                  <a v-if="rangeOk" :href="scheduleHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.scheduleLink') }}</a>
-                  <p v-else class="text-sm" role="status">{{ t('errors.invalid_month_range') }}</p>
-                </fieldset>
-              </template>
-              <p v-else class="text-sm">{{ t('accounting.assets.exports.pickEntity') }}</p>
-            </div>
-          </details>
+          <ExportMenu :label="t('accounting.assets.exports.title')" panel-class="sm:w-80 max-sm:max-h-[calc(100dvh-14rem)] max-sm:overflow-y-auto gap-3">
+            <template v-if="exportEntity">
+              <p class="text-meta muted">{{ t('accounting.assets.exports.scope') }}</p>
+              <fieldset class="flex flex-col gap-2">
+                <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.register') }}</legend>
+                <label class="form-control w-32"><span class="label">{{ t('accounting.assets.exports.year') }}</span>
+                  <input v-model.number="exportYear" type="number" min="2000" max="2100" step="1" class="input input-sm w-full" :aria-invalid="yearOk ? undefined : 'true'">
+                </label>
+                <a v-if="yearOk" :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.registerLink', { year: exportYear }) }}</a>
+                <p v-else class="text-sm" role="status">{{ t('accounting.assets.exports.yearInvalid') }}</p>
+                <p class="text-meta muted">{{ t('accounting.assets.exports.registerHelp') }}</p>
+              </fieldset>
+              <fieldset class="flex flex-col gap-2 border-t border-[var(--line)] pt-3">
+                <legend class="text-sm font-semibold">{{ t('accounting.assets.exports.schedule') }}</legend>
+                <div class="flex flex-wrap gap-2">
+                  <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.from') }}</span><input v-model="exportFrom" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
+                  <label class="form-control w-36"><span class="label">{{ t('accounting.assets.exports.to') }}</span><input v-model="exportTo" type="month" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'"></label>
+                </div>
+                <a v-if="rangeOk" :href="scheduleHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.assets.exports.scheduleLink') }}</a>
+                <p v-else class="text-sm" role="status">{{ t('errors.invalid_month_range') }}</p>
+              </fieldset>
+            </template>
+            <p v-else class="text-sm">{{ t('accounting.assets.exports.pickEntity') }}</p>
+          </ExportMenu>
           <NuxtLink to="/accounting/assets/new" class="btn btn-primary btn-sm gap-2"><AppIcon name="plus" :size="16" />{{ t('accounting.assets.new') }}</NuxtLink>
         </div>
         <p class="col-span-2 text-sm muted">{{ t('accounting.assets.help') }}</p>

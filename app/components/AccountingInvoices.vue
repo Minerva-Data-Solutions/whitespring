@@ -10,6 +10,8 @@
 // range of at most 366 days (the server checks it too). On a phone its panel takes the header's width.
 // The accounting home (treasury OR-5b) links here with filters in the address (`paymentStatus`, `legalEntityId`, `from`,
 // `to`, `clientId`; «Pendents» = `unpaid,partial`) and with `new=1` for «Nova factura».
+import { dayPeriod, type DayPreset } from '~/utils/periods'
+
 interface Named { id: string, name: string }
 interface Item {
   id: string, kind: 'invoice' | 'credit_note', status: 'draft' | 'issued' | 'cancelled', number: string | null, legalEntity: Named, client: Named, currency: string,
@@ -37,51 +39,36 @@ const dated = (i: Item) => i.issueDate ?? i.operationDate
 const dateText = (i: Item) => (dated(i) ? day(dated(i)) : t('accounting.list.created', { date: day(i.createdAt) }))
 const linkName = (i: Item) => [i.number, i.client.name, summary(i), dated(i) ? '' : dateText(i)].filter(Boolean).join(' · ')
 
-const filters = usePersistedRef('accounting.invoices', { clientId: '', legalEntityId: '', status: '', paymentStatus: '', from: '', to: '', q: '' })
+const filters = usePersistedRef('accounting.invoices', invoiceFilters())
 const { entities, activeEntities, query, error, status, refresh, items, cursor, loadingMore, loadMore, draft, clientError, creating, create, activeFilters, clearFilters, linked } = await useDocumentList<Item>('invoices', filters)
 // Filters a link asked for (the accounting home) are shown open, so the person sees why the list is shorter.
 const filtersOpen = ref(linked)
 // The client of the filter keeps its name in the field: the rows of a filtered list all carry it.
 const filteredClient = computed(() => (filters.value.clientId ? items.value.find(i => i.client.id === filters.value.clientId)?.client ?? null : null))
+// A filtered list says what it shows instead of «every invoice» (UI review round 1): «Factures vençudes · Exemple
+// Serveis» and, when the whole list is on screen, how many («4 factures amb imports pendents de cobrar.»).
+const SCOPES: Record<string, string> = { 'overdue': 'overdue', 'unpaid,partial': 'pending', 'unpaid': 'unpaid', 'partial': 'partial', 'paid': 'paid', 'draft': 'draft', 'issued': 'issued', 'cancelled': 'cancelled', 'issued,cancelled': 'issuedCancelled' }
+const scope = computed(() => {
+  const f = filters.value
+  if (!activeFilters.value) return null
+  const kind = SCOPES[f.paymentStatus] ?? SCOPES[f.status] ?? 'all'
+  const dates = f.from && f.to ? `${day(f.from)} – ${day(f.to)}` : f.from ? t('accounting.list.scope.since', { date: day(f.from) }) : f.to ? t('accounting.list.scope.until', { date: day(f.to) }) : ''
+  const title = [t(`accounting.invoices.scope.${kind}`), entities.value.find(e => e.id === f.legalEntityId)?.name, filteredClient.value?.name, dates].filter(Boolean).join(' · ')
+  const owed = ['overdue', 'pending', 'unpaid', 'partial'].includes(kind)
+  const count = !cursor.value && status.value !== 'pending' && !error.value ? t(owed ? 'accounting.invoices.scope.countOwed' : 'accounting.invoices.scope.count', { n: items.value.length }, items.value.length) : ''
+  return { title, count }
+})
 
 // ---- exports: one company and a period of invoice (or payment) dates
 const tz = useTz()
-const PRESETS = ['thisQuarter', 'lastQuarter', 'thisYear', 'lastYear', 'custom'] as const
-type Preset = typeof PRESETS[number]
+const PRESETS = ['thisQuarter', 'lastQuarter', 'thisYear', 'lastYear', 'custom'] as const satisfies readonly DayPreset[]
 const exportEntity = computed(() => filters.value.legalEntityId || (entities.value.length === 1 ? entities.value[0]!.id : ''))
-const exportPreset = ref<Preset>('thisQuarter')
-const exportRange = ref({ from: '', to: '' })
-const pad = (n: number) => String(n).padStart(2, '0')
-const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
-function presetRange(p: Exclude<Preset, 'custom'>, today: string) {
-  const year = Number(today.slice(0, 4))
-  if (p === 'thisYear' || p === 'lastYear') {
-    const y = p === 'thisYear' ? year : year - 1
-    return { from: `${y}-01-01`, to: `${y}-12-31` }
-  }
-  let q = Math.floor((Number(today.slice(5, 7)) - 1) / 3) + (p === 'lastQuarter' ? 0 : 1)
-  const y = q === 0 ? year - 1 : year
-  if (q === 0) q = 4
-  return { from: `${y}-${pad(q * 3 - 2)}-01`, to: `${y}-${pad(q * 3)}-${lastDay(y, q * 3)}` }
-}
-watch(exportPreset, (p) => { if (p !== 'custom') exportRange.value = presetRange(p, todayInTz(tz.value)) }, { immediate: true })
-const dayIndex = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
-const rangeOk = computed(() => {
-  const { from, to } = exportRange.value
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return false
-  const days = dayIndex(to) - dayIndex(from) + 1
-  return days >= 1 && days <= 366
-})
+const exportPreset = ref<DayPreset>('thisQuarter')
+const exportRange = ref(dayPeriod('thisQuarter', todayInTz(tz.value)))
+const rangeOk = computed(() => dayRangeOk(exportRange.value.from, exportRange.value.to))
 const exportQuery = computed(() => new URLSearchParams({ legalEntityId: exportEntity.value, ...exportRange.value }))
 const registerHref = computed(() => `/api/v1/invoices/register?${exportQuery.value}`)
 const paymentsHref = computed(() => `/api/v1/invoice-payments/register?${exportQuery.value}`)
-/** Esc closes «Exporta» and gives the focus back to its button. */
-function closeExports(e: KeyboardEvent) {
-  const menu = e.currentTarget as HTMLDetailsElement
-  if (!menu.open) return
-  menu.open = false
-  menu.querySelector('summary')?.focus()
-}
 
 // `?new=1` (the accounting home's «Nova factura») opens the form; the page then takes it out of the address.
 const newOpen = ref(useRoute().query.new === '1')
@@ -98,36 +85,22 @@ function closeNew() {
       <div class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
         <h2 id="h-invoices" class="section-title">{{ t('accounting.tabs.invoices') }}</h2>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <details class="sm:relative group" @keydown.esc="closeExports">
-            <summary class="btn btn-sm gap-2 list-none [&::-webkit-details-marker]:hidden"><AppIcon name="download" :size="16" />{{ t('accounting.invoices.exports.title') }}</summary>
-            <div class="absolute inset-x-0 sm:inset-x-auto sm:right-0 z-20 mt-1 sm:w-80 max-w-[calc(100vw-2rem)] rounded-box border-[1.5px] border-base-content bg-base-100 raised p-3 flex flex-col gap-2">
-              <template v-if="exportEntity">
-                <label class="form-control w-full"><span class="label">{{ t('accounting.invoices.exports.period') }}</span>
-                  <select v-model="exportPreset" class="select select-sm w-full">
-                    <option v-for="p in PRESETS" :key="p" :value="p">{{ t(`accounting.invoices.exports.presets.${p}`) }}</option>
-                  </select>
-                </label>
-                <div class="flex items-end gap-2">
-                  <label class="form-control flex-1 min-w-0"><span class="label">{{ t('accounting.invoices.exports.from') }}</span>
-                    <input v-model="exportRange.from" type="date" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'" @change="exportPreset = 'custom'">
-                  </label>
-                  <label class="form-control flex-1 min-w-0"><span class="label">{{ t('accounting.invoices.exports.to') }}</span>
-                    <input v-model="exportRange.to" type="date" class="input input-sm w-full" :aria-invalid="rangeOk ? undefined : 'true'" @change="exportPreset = 'custom'">
-                  </label>
-                </div>
-                <template v-if="rangeOk">
-                  <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.invoices.exports.register') }}</a>
-                  <a :href="paymentsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.invoices.exports.payments') }}</a>
-                </template>
-                <p v-else class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
-                <p class="text-meta muted">{{ t('accounting.invoices.exports.help') }}</p>
+          <ExportMenu :label="t('accounting.invoices.exports.title')">
+            <template v-if="exportEntity">
+              <DayRangeFields v-model:preset="exportPreset" v-model:range="exportRange" :presets="PRESETS" described-by="invoice-export-range" />
+              <template v-if="rangeOk">
+                <a :href="registerHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.invoices.exports.register') }}</a>
+                <a :href="paymentsHref" download class="btn btn-ghost btn-sm justify-start gap-2"><AppIcon name="download" :size="16" />{{ t('accounting.invoices.exports.payments') }}</a>
               </template>
-              <p v-else class="text-sm">{{ t('accounting.invoices.exports.pickEntity') }}</p>
-            </div>
-          </details>
+              <p v-else id="invoice-export-range" class="text-sm" role="status">{{ t('errors.invalid_date_range') }}</p>
+              <p class="text-meta muted">{{ t('accounting.invoices.exports.help') }}</p>
+            </template>
+            <p v-else class="text-sm">{{ t('accounting.invoices.exports.pickEntity') }}</p>
+          </ExportMenu>
           <button ref="newButton" type="button" class="btn btn-primary btn-sm gap-2" :aria-expanded="newOpen" aria-controls="new-invoice" @click="newOpen ? closeNew() : (newOpen = true)"><AppIcon name="plus" :size="16" />{{ t('accounting.invoices.new') }}</button>
         </div>
-        <p class="col-span-2 text-sm muted">{{ t('accounting.invoices.help') }}</p>
+        <p v-if="scope" class="col-span-2 text-sm"><span class="font-semibold">{{ scope.title }}</span><span v-if="scope.count" class="muted"> — {{ scope.count }}</span></p>
+        <p v-else class="col-span-2 text-sm muted">{{ t('accounting.invoices.help') }}</p>
       </div>
       <NewDocumentForm
         v-if="newOpen" id="new-invoice" v-model:client-id="draft.clientId" v-model:legal-entity-id="draft.legalEntityId" :title="t('accounting.invoices.new')"

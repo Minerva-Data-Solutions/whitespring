@@ -18,7 +18,7 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
 </script>
 
 <template>
-  <section class="card bg-base-100 h-full" :aria-labelledby="`${uid}-h`">
+  <section class="card bg-base-100" :aria-labelledby="`${uid}-h`">
     <div class="card-body gap-3 [&_p]:grow-0">
       <h2 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.latest.title') }}</h2>
       <div v-more role="tablist" class="tabs tabs-border" :aria-labelledby="`${uid}-h`" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
@@ -33,15 +33,13 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
         <template v-if="tab === 'invoices'">
           <p v-if="!latest.invoices.length" class="text-sm muted py-3">{{ t('accounting.dashboard.latest.noneInvoices', { currency }) }}</p>
           <ul v-else class="rows">
-            <li v-for="i in latest.invoices" :key="i.id" class="flex items-start gap-3 !py-2.5">
-              <div class="min-w-0 flex-1">
-                <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold break-words"><span class="num">{{ i.number }}</span><template v-if="i.name"> · {{ i.name }}</template></NuxtLink>
-                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                  <span class="text-meta muted">{{ day(i.date) }}</span>
-                  <span class="badge badge-sm" :class="invoiceTone[i.state]"><AppIcon v-if="i.state === 'overdue'" name="warn" :size="12" aria-hidden="true" />{{ t(`accounting.dashboard.latest.states.${i.state}`) }}</span>
-                </p>
-              </div>
-              <span class="num font-semibold shrink-0">{{ money(i.amount, currency) }}</span>
+            <li v-for="i in latest.invoices" :key="i.id" class="latest-row">
+              <NuxtLink :to="`/accounting/invoices/${i.id}`" class="link link-hover font-semibold break-words min-w-0"><span class="num">{{ i.number }}</span><template v-if="i.name"> · {{ i.name }}</template></NuxtLink>
+              <span class="latest-meta">
+                <span class="text-meta muted">{{ day(i.date) }}</span>
+                <span class="badge badge-sm" :class="invoiceTone[i.state]"><AppIcon v-if="i.state === 'overdue'" name="warn" :size="12" aria-hidden="true" />{{ t(`accounting.dashboard.latest.states.${i.state}`) }}</span>
+              </span>
+              <span class="latest-amount num font-semibold">{{ money(i.amount, currency) }}</span>
             </li>
           </ul>
           <NuxtLink :to="salesLink" class="link link-hover text-sm font-semibold inline-flex items-center gap-1 w-fit mt-auto pt-2">{{ t('accounting.dashboard.latest.allInvoices') }}<AppIcon name="right" :size="14" /></NuxtLink>
@@ -50,15 +48,13 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
           <p v-if="!expensesApply" class="text-sm muted py-3">{{ t('accounting.dashboard.latest.expensesNotApply', { currency: companyCurrency }) }}</p>
           <p v-else-if="!latest.expenses.length" class="text-sm muted py-3">{{ t('accounting.dashboard.latest.noneExpenses') }}</p>
           <ul v-else class="rows">
-            <li v-for="e in latest.expenses" :key="e.id" class="flex items-start gap-3 !py-2.5">
-              <div class="min-w-0 flex-1">
-                <NuxtLink :to="`/accounting/expenses/${e.id}`" class="link link-hover font-semibold break-words"><span class="num">{{ e.number }}</span> · {{ e.name }}</NuxtLink>
-                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                  <span class="text-meta muted">{{ day(e.date) }}</span>
-                  <ExpensePaymentBadge :status="e.state" small />
-                </p>
-              </div>
-              <span class="num font-semibold shrink-0">{{ money(e.amount, companyCurrency) }}</span>
+            <li v-for="e in latest.expenses" :key="e.id" class="latest-row">
+              <NuxtLink :to="`/accounting/expenses/${e.id}`" class="link link-hover font-semibold break-words min-w-0"><span class="num">{{ e.number }}</span> · {{ e.name }}</NuxtLink>
+              <span class="latest-meta">
+                <span class="text-meta muted">{{ day(e.date) }}</span>
+                <ExpensePaymentBadge :status="e.state" small />
+              </span>
+              <span class="latest-amount num font-semibold">{{ money(e.amount, companyCurrency) }}</span>
             </li>
           </ul>
           <NuxtLink :to="expensesLink" class="link link-hover text-sm font-semibold inline-flex items-center gap-1 w-fit mt-auto pt-2">{{ t('accounting.dashboard.latest.allExpenses') }}<AppIcon name="right" :size="14" /></NuxtLink>
@@ -66,12 +62,10 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
         <template v-else>
           <p v-if="!latest.payments.length" class="text-sm muted py-3">{{ t('accounting.dashboard.latest.nonePayments', { currency }) }}</p>
           <ul v-else class="rows">
-            <li v-for="p in latest.payments" :key="p.id" class="flex items-start gap-3 !py-2.5">
-              <div class="min-w-0 flex-1">
-                <NuxtLink :to="`/accounting/invoices/${p.invoiceId}`" class="link link-hover font-semibold break-words">{{ t('accounting.dashboard.latest.paymentOf', { number: p.number }) }}<template v-if="p.name"> · {{ p.name }}</template></NuxtLink>
-                <p class="text-meta muted">{{ day(p.date) }} · {{ t(`accounting.payments.methods.${p.method}`) }}</p>
-              </div>
-              <span class="num font-semibold shrink-0">{{ money(p.amount, currency) }}</span>
+            <li v-for="p in latest.payments" :key="p.id" class="latest-row">
+              <NuxtLink :to="`/accounting/invoices/${p.invoiceId}`" class="link link-hover font-semibold break-words min-w-0">{{ t('accounting.dashboard.latest.paymentOf', { number: p.number }) }}<template v-if="p.name"> · {{ p.name }}</template></NuxtLink>
+              <span class="latest-meta text-meta muted">{{ day(p.date) }} · {{ t(`accounting.payments.methods.${p.method}`) }}</span>
+              <span class="latest-amount num font-semibold">{{ money(p.amount, currency) }}</span>
             </li>
           </ul>
         </template>
@@ -79,3 +73,16 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
     </div>
   </section>
 </template>
+
+<style scoped>
+/* A row: the document, its date and state, the amount. On a phone the date and state go under the name; from `sm`
+   everything is one line, so the full-width card reads like a short table. */
+.latest-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.125rem; align-items: start; padding-block: 0.625rem !important; }
+.latest-meta { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.latest-amount { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
+@media (min-width: 640px) {
+  .latest-row { grid-template-columns: minmax(0, 1fr) 16rem 8rem; align-items: center; }
+  .latest-meta { grid-column: 2; grid-row: 1; }
+  .latest-amount { grid-column: 3; }
+}
+</style>

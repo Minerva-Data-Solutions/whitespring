@@ -456,8 +456,8 @@ const VIEWS: View[] = [
   { name: 'accounting-home', role: 'admin', path: '/accounting', act: homeDrawn },
   { name: 'accounting-home-cash', role: 'admin', path: '/accounting?basis=cash', act: homeDrawn },
   { name: 'accounting-home-usd', role: 'admin', path: '/accounting?currency=USD', act: async (page) => {
-    // Nothing in dollars to draw: the charts say so in words.
-    await page.getByText('No s\'hi apliquen').first().waitFor()
+    // Nothing in dollars to draw: the charts and the expenses say so in words.
+    await page.getByText('No hi ha despeses registrades en USD.').first().waitFor()
   } },
   { name: 'accounting-home-data', role: 'admin', path: '/accounting', act: async (page) => {
     await homeDrawn(page)
@@ -468,7 +468,8 @@ const VIEWS: View[] = [
   { name: 'accounting-home-empty', role: 'admin', path: '/accounting', spa: true, before: async (page) => {
     await page.route('**/api/v1/accounting/dashboard**', async (r) => {
       const d = await (await r.fetch()).json() as Record<string, unknown>
-      r.fulfill({ json: { ...d, accounts: [], latest: { invoices: [], expenses: [], payments: [] } } })
+      const none = (o: unknown) => ({ ...(o as Record<string, unknown>), count: 0 })
+      r.fulfill({ json: { ...d, hasActivity: false, receivables: none(d.receivables), payables: none(d.payables), accounts: [], latest: { invoices: [], expenses: [], payments: [] } } })
     })
   }, act: async (page) => { await page.getByRole('heading', { name: 'Encara no hi ha moviments a Exemple Serveis' }).waitFor() } },
   { name: 'accounting-home-error', role: 'admin', path: '/accounting', spa: true, before: async (page) => {

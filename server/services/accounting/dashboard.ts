@@ -80,6 +80,8 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
     const of = flows.of
 
     const sum = { income: 0n, expenses: 0n, depreciation: 0n, cashIn: 0n, cashOut: 0n, adjustmentsIn: 0n, adjustmentsOut: 0n }
+    // Anything at all in the period, by either basis: the home shows its first steps only when there is nothing.
+    let moved = flows.incomplete.accrual + flows.incomplete.cash + depreciation.unknownCount > 0
     const monthRows = months.map((month) => {
       const accrualIncome = of('invoices', month)
       const dep = depreciation.months.get(month) ?? 0n
@@ -97,9 +99,11 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
       sum.cashOut += cashOut
       sum.adjustmentsIn += adjIn
       sum.adjustmentsOut += adjOut
+      if (accrualIncome || accrualExpenses || cashIn || cashOut) moved = true
       return { month, income: money(income), expenses: money(spent), result: money(income - spent), cashIn: money(cashIn), cashOut: money(cashOut), net: money(cashIn - cashOut) }
     })
     const accrual = basis === 'accrual'
+    const categories = expensesApply ? await byCategory(db, range, basis) : []
 
     return {
       legalEntity: { id: entity.id, name: entity.name, currency: entity.currency },
@@ -110,13 +114,16 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
         investments: accrual ? fromCents(cents(investments.cost)) : null,
         adjustmentsIn: accrual ? null : money(sum.adjustmentsIn),
         adjustmentsOut: accrual ? null : money(sum.adjustmentsOut),
+        // The records' part of `expenses` (what the categories add up to), so the home can say what is apart.
+        recordedExpenses: expensesApply ? money(categories.reduce((s, c) => s + toCents(c.amount), 0n)) : null,
       },
+      hasActivity: moved,
       incompleteExpenses: expensesApply ? flows.incomplete[basis] : 0,
       unknownDepreciation: accrual ? depreciation.unknownCount : 0,
       months: monthRows,
       receivables: await receivables(db, entity.id, currency, day),
       payables: await payables(db, entity.id, entity.currency, day),
-      expensesByCategory: expensesApply ? await byCategory(db, range, basis) : [],
+      expensesByCategory: categories,
       incomeByClient: await byClient(db, range, basis),
       accounts: await accountBalances(db, entity.id, day),
       unassigned: await unassigned(db, range),

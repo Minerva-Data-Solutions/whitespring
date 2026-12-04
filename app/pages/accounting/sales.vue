@@ -7,7 +7,7 @@ useHead({ title: `${t('accounting.pages.sales.title')} · ${t('accounting.title'
 if (!me.value?.canManageAccounting) throw createError({ statusCode: 404, statusMessage: 'not_found' })
 
 const tabs = ['invoices', 'quotes', 'catalog'] as const
-const tab = usePageTab('accounting.salesTab', tabs, ['legalEntityId', 'status', 'paymentStatus', 'from', 'to', 'q', 'new'])
+const tab = usePageTab('accounting.salesTab', tabs, [...Object.keys(invoiceFilters()), 'new'])
 </script>
 
 <template>

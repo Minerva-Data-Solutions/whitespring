@@ -160,7 +160,9 @@ describe('the year, to the cent (behaviour 2)', () => {
     const r = await read(w.accountant, w, YEAR)
     expect(AccountingDashboard.strict().safeParse(JSON.parse(JSON.stringify(r))).error).toBeUndefined()
     expect(r).toMatchObject({ legalEntity: { id: w.minerva.id, name: 'Minerva', currency: 'EUR' }, ...YEAR, basis: 'accrual', currency: 'EUR', today: '2026-12-03', expensesApply: true })
-    expect(r.figures).toEqual({ income: '3750.00', expenses: '1860.00', result: '1890.00', depreciation: '400.00', investments: '2400.00', adjustmentsIn: null, adjustmentsOut: null })
+    expect(r.figures).toEqual({ income: '3750.00', expenses: '1860.00', result: '1890.00', depreciation: '400.00', investments: '2400.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: '1460.00' })
+    // Something happened in the period (the home shows its figures, not its first steps).
+    expect(r.hasActivity).toBe(true)
     // E6 and E7 have no rate: counted, never added.
     expect([r.incompleteExpenses, r.unknownDepreciation]).toEqual([2, 0])
     expect(cols(r, 'income', 'expenses')).toEqual([
@@ -218,7 +220,7 @@ describe('the year, to the cent (behaviour 2)', () => {
     await year(w)
     const r = await read(w.accountant, w, { ...YEAR, basis: 'cash' })
     expect(AccountingDashboard.strict().safeParse(JSON.parse(JSON.stringify(r))).error).toBeUndefined()
-    expect(r.figures).toEqual({ income: '1325.00', expenses: '917.50', result: '407.50', depreciation: null, investments: null, adjustmentsIn: '25.00', adjustmentsOut: '12.50' })
+    expect(r.figures).toEqual({ income: '1325.00', expenses: '917.50', result: '407.50', depreciation: null, investments: null, adjustmentsIn: '25.00', adjustmentsOut: '12.50', recordedExpenses: '905.00' })
     // E7 was paid without a known amount.
     expect([r.incompleteExpenses, r.unknownDepreciation]).toEqual([1, 0])
     expect(cols(r, 'income', 'expenses')).toEqual(cols(r, 'cashIn', 'cashOut'))
@@ -273,7 +275,7 @@ describe('one currency at a time (behaviour 3)', () => {
     const y = await year(w)
     const usd = await read(w.accountant, w, { ...YEAR, currency: 'USD' })
     expect(usd).toMatchObject({ currency: 'USD', expensesApply: false, incompleteExpenses: 0, expensesByCategory: [], incomeByClient: [{ clientId: w.estudi.id, name: 'Estudi', amount: '1000.00' }] })
-    expect(usd.figures).toEqual({ income: '1000.00', expenses: '0.00', result: '1000.00', depreciation: '0.00', investments: '0.00', adjustmentsIn: null, adjustmentsOut: null })
+    expect(usd.figures).toEqual({ income: '1000.00', expenses: '0.00', result: '1000.00', depreciation: '0.00', investments: '0.00', adjustmentsIn: null, adjustmentsOut: null, recordedExpenses: null })
     expect(usd.months.filter(m => m.income !== '0.00').map(m => [m.month, m.income])).toEqual([['2026-08', '1000.00']])
     expect(usd.receivables).toMatchObject({ currency: 'USD', total: '1000.00', count: 1, open: '0.00', overdue: '1000.00', overdueCount: 1 })
     expect(usd.receivables.aging[2]).toEqual({ fromDays: 61, toDays: 90, amount: '1000.00', count: 1 })
@@ -288,11 +290,11 @@ describe('one currency at a time (behaviour 3)', () => {
     expect(usd.accounts.map(a => [a.currency, a.balance])).toEqual([['EUR', '482.50'], ['EUR', '325.00'], ['USD', '95.00']])
 
     const usdCash = await read(w.accountant, w, { ...YEAR, currency: 'USD', basis: 'cash' })
-    expect(usdCash.figures).toEqual({ income: '100.00', expenses: '5.00', result: '95.00', depreciation: null, investments: null, adjustmentsIn: '0.00', adjustmentsOut: '5.00' })
+    expect(usdCash.figures).toEqual({ income: '100.00', expenses: '5.00', result: '95.00', depreciation: null, investments: null, adjustmentsIn: '0.00', adjustmentsOut: '5.00', recordedExpenses: null })
 
     // A currency with nothing: zeros, every month still there.
     const gbp = await read(w.accountant, w, { ...YEAR, currency: 'GBP' })
-    expect([gbp.figures.income, gbp.months.length, gbp.receivables.total, gbp.incomeByClient, gbp.latest.invoices]).toEqual(['0.00', 12, '0.00', [], []])
+    expect([gbp.figures.income, gbp.months.length, gbp.receivables.total, gbp.incomeByClient, gbp.latest.invoices, gbp.hasActivity]).toEqual(['0.00', 12, '0.00', [], [], false])
   })
 })
 
@@ -307,6 +309,8 @@ describe('the period', () => {
     const nov = await read(w.accountant, w, { from: '2026-11', to: '2026-11' })
     expect([nov.months.length, nov.figures.income, nov.figures.expenses, nov.figures.depreciation]).toEqual([1, '50.00', '110.00', '50.00'])
     expect((await read(w.accountant, w, { from: '2024-01', to: '2026-12' })).months).toHaveLength(36)
+    // A quiet period has nothing to show in either basis (the home offers its first steps only then).
+    expect([nov.hasActivity, (await read(w.accountant, w, { from: '2024-01', to: '2024-03', basis: 'cash' })).hasActivity]).toEqual([true, false])
     await expectFail(read(w.accountant, w, { from: '2023-12', to: '2026-12' }), 400, 'invalid_month_range')
     await expectFail(read(w.accountant, w, { from: '2026-05', to: '2026-04' }), 400, 'invalid_month_range')
     expect(routes.accountingDashboard.query.safeParse({ from: '2026-13' }).success).toBe(false)

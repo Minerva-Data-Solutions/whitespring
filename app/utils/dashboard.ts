@@ -12,8 +12,9 @@ export interface Dashboard {
   from: string, to: string, basis: DashboardBasis, currency: string, today: string, expensesApply: boolean
   figures: {
     income: string, expenses: string, result: string, depreciation: string | null, investments: string | null
-    adjustmentsIn: string | null, adjustmentsOut: string | null
+    adjustmentsIn: string | null, adjustmentsOut: string | null, recordedExpenses: string | null
   }
+  hasActivity: boolean
   incompleteExpenses: number, unknownDepreciation: number
   months: { month: string, income: string, expenses: string, result: string, cashIn: string, cashOut: string, net: string }[]
   receivables: Outstanding
@@ -36,45 +37,38 @@ export type DashboardPeriod = typeof DASHBOARD_PERIODS[number]
 /** The server's limit for a range of months (else 400 invalid_month_range). */
 export const DASHBOARD_MAX_MONTHS = 36
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1
-const monthOf = (i: number) => `${Math.floor(i / 12)}-${pad((i % 12) + 1)}`
-export const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
+import { isMonth, lastDayOf, monthIndex, monthOfIndex } from '#shared/utils/tz'
 
 /** The months (`YYYY-MM`, both included) of a preset on `today` (`YYYY-MM-DD`). «This year» and «this quarter» end with
  *  the current month, as the server's default: the months to come have nothing yet. */
 export function periodMonths(p: Exclude<DashboardPeriod, 'custom'>, today: string): { from: string, to: string } {
-  const now = index(today.slice(0, 7))
+  const now = monthIndex(today)
   const year = Math.floor(now / 12)
   const quarterStart = now - (now % 3)
   switch (p) {
-    case 'thisMonth': return { from: monthOf(now), to: monthOf(now) }
-    case 'thisQuarter': return { from: monthOf(quarterStart), to: monthOf(now) }
-    case 'lastQuarter': return { from: monthOf(quarterStart - 3), to: monthOf(quarterStart - 1) }
-    case 'last12': return { from: monthOf(now - 11), to: monthOf(now) }
+    case 'thisMonth': return { from: monthOfIndex(now), to: monthOfIndex(now) }
+    case 'thisQuarter': return { from: monthOfIndex(quarterStart), to: monthOfIndex(now) }
+    case 'lastQuarter': return { from: monthOfIndex(quarterStart - 3), to: monthOfIndex(quarterStart - 1) }
+    case 'last12': return { from: monthOfIndex(now - 11), to: monthOfIndex(now) }
     case 'lastYear': return { from: `${year - 1}-01`, to: `${year - 1}-12` }
-    default: return { from: `${year}-01`, to: monthOf(now) }
+    default: return { from: `${year}-01`, to: monthOfIndex(now) }
   }
 }
-
-/** How many months a range has, both ends included (0 or less when `to` is before `from`). */
-export const monthCount = (from: string, to: string) => index(to) - index(from) + 1
 
 /** The months a person can pick for an interval: from the current one back to January `years` years ago, newest first
  *  (plus `extra` months, e.g. one an address asked for, when they are older). */
 export function monthChoices(today: string, years = 6, extra: string[] = []): string[] {
-  const now = index(today.slice(0, 7))
+  const now = monthIndex(today)
   const first = (Math.floor(now / 12) - years) * 12
   const list: string[] = []
-  for (let i = now; i >= first; i--) list.push(monthOf(i))
+  for (let i = now; i >= first; i--) list.push(monthOfIndex(i))
   for (const m of extra) if (isMonth(m) && !list.includes(m)) list.push(m)
   return list.sort().reverse()
 }
 
 /** The first and last civil day of a range of months: what the lists filter by (document dates). */
 export function monthDays(from: string, to: string): { from: string, to: string } {
-  const [y, m] = to.split('-').map(Number) as [number, number]
-  return { from: `${from}-01`, to: `${to}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}` }
+  return { from: `${from}-01`, to: lastDayOf(to) }
 }
 
 /** A list's address with its filters (empty values left out). */

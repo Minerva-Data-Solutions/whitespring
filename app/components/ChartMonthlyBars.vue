@@ -3,8 +3,10 @@
 // (result, net) on the same scale (accounting-treasury OR-5a). Data in, nothing fetched: one value per month as the API's
 // decimal string, `null` when unknown (no bar, a gap in the line, «—» in the table: never 0). The frame, the summary, the
 // legend and the table are rendered here (also on the server); the drawing is `ChartMonthlyBarsPlot`, client-only and
-// loaded apart with the chart library, so the library only reaches the pages that draw a chart.
-import { chartMonthLabels, chartTone, monthlyChartSummary, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
+// loaded apart with the chart library, so the library only reaches the pages that draw a chart. It leads with one
+// takeaway (the line's best and worst months, `monthlyTakeaway`); the sentence with every total is in «Mostra les dades».
+import { amountSign } from '~/utils/dashboard'
+import { chartMonthLabels, chartTone, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -34,9 +36,21 @@ const legend = computed<ChartLegendItem[]>(() => [
 const labels = computed(() => chartMonthLabels(props.months, locale.value))
 const names = computed(() => props.months.map(m => formatMonth(m, locale.value, true)))
 
-const sentence = computed(() => {
+// Month names in a sentence: «novembre» when the period is one year, «novembre del 2025» when it crosses one.
+const oneYear = computed(() => new Set(props.months.map(m => m.slice(0, 4))).size <= 1)
+const monthWord = (m: string) => (oneYear.value ? new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`)) : formatMonth(m, locale.value))
+const signed = (a: string) => (amountSign(a) > 0 ? `+${money(a, props.currency)}` : money(a, props.currency))
+const takeaway = computed(() => {
   if (props.summary) return props.summary
   if (empty.value) return t('charts.empty')
+  const k = monthlyTakeaway(props.months, bars.value, props.line)
+  if (!k) return t('charts.empty')
+  if (k.kind === 'range') return t('charts.takeaway.range', { label: k.label, high: monthWord(k.high.month), highAmount: signed(k.high.amount), low: monthWord(k.low.month), lowAmount: signed(k.low.amount) })
+  if (k.kind === 'one') return t('charts.takeaway.one', { label: k.label, month: monthWord(k.month), amount: signed(k.amount) })
+  return t('charts.takeaway.peak', { label: k.label, month: monthWord(k.month), amount: money(k.amount, props.currency) })
+})
+const sentence = computed(() => {
+  if (empty.value) return undefined
   const s = monthlyChartSummary(props.months, bars.value, props.line)
   const parts = s.series.map((p) => {
     const base = p.total === null
@@ -54,9 +68,9 @@ const totals = computed(() => monthlyChartSummary(props.months, bars.value, prop
 </script>
 
 <template>
-  <ChartCard :title="title" :summary="sentence" :legend="legend" :height="height" :ready="ready" :empty="empty" :heading-level="headingLevel">
+  <ChartCard :title="title" :summary="takeaway" :details="sentence" :legend="legend" :height="height" :ready="ready" :empty="empty" :heading-level="headingLevel">
     <LazyChartMonthlyBarsPlot
-      :labels="labels" :names="names" :bars="bars" :line="line" :currency="currency" :height="height"
+      :months="months" :labels="labels" :names="names" :bars="bars" :line="line" :currency="currency" :height="height"
       @ready="ready = true"
     />
     <template #table>
