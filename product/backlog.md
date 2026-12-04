@@ -67,3 +67,10 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
     numeració, PDF, enviament i cobraments; despeses amb proveïdors, categories, subscripcions, actius i nòmines; i un
     panell de tresoreria. Tot per API, MCP i assistent, només per a l'administrador i el comptable.
     → En marxa: [mapa `accounting`](plans/accounting/map.md) (2026-12-01), en quatre versions des de la v0.26.0.
+
+## 2026-12-04
+
+15. **Avui, el dia d'un cop d'ull:** en entrar, cada persona veu el que ha de fer durant el dia (urgents, programació
+    del dia, prioritats, estats, llista ràpida i la resta), molt visual i amb gràfics de la mateixa biblioteca que la
+    comptabilitat; refactorització d'UI i UX amb el nasty judge.
+    → Planificada: [mapa `today-cockpit`](plans/today-cockpit/map.md) · [spec](specs/today-cockpit.md) (2026-12-04), v0.31.0.

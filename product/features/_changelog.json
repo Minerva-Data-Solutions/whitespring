@@ -1,4 +1,12 @@
 {
+  "v0.31.0": {
+    "status": "planned",
+    "date": null,
+    "theme": "Avui: el dia d'un cop d'ull i replanificar des d'Avui",
+    "features": [
+      "today-cockpit"
+    ]
+  },
   "v0.28.1": {
     "status": "planned",
     "theme": "Adreça pròpia de la instal·lació i landing del producte",

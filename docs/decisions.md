@@ -182,6 +182,18 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
 | Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
 
+## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Avui en eines comparables](../product/plans/today-cockpit/decisions/01-avui-en-eines-comparables.md) | INICIAL (recerca) | endarrerit → avui → després; agenda a part de la llista; planificat vs disponible; persona i equip separats |
+| [Judici de l'Avui actual](../product/plans/today-cockpit/decisions/02-judici-de-l-avui-actual.md) | INICIAL (recerca) | UI 5 · UX 4: pàgina de pendents; cal agenda proporcional, «Ara» al servidor, hores separades, primer cop d'ull mòbil |
+| [Què hi ha a Avui i en quin ordre](../product/plans/today-cockpit/decisions/03-que-hi-ha-a-avui-i-en-quin-ordre.md) | CONFIRMAT (revisat després del prototip) | Ara \| Atenció → El dia → columnes; vençudes a Tasques, no a Atenció; admin + L'equip avui; alçades naturals |
+| [Visualitzacions i gràfics](../product/plans/today-cockpit/decisions/04-visualitzacions-i-grafics.md) | CONFIRMAT | línia del temps HTML/CSS amb carrils dinàmics i conflictes; Unovis per a la setmana i l'equip (amplia accounting 19, que la limitava a l'Inici de comptabilitat); alternativa textual |
+| [Accions i dades](../product/plans/today-cockpit/decisions/05-accions-i-dades.md) | CONFIRMAT (revisat) | replanificar des d'Avui (arrossegar, teclat, diàleg; avui i altres dies; el restant d'un bloc); `GET /today` ampliat i `/today/team`; el calendari extern no es mou |
+| [Prototip](../product/plans/today-cockpit/decisions/06-prototip.md) | CONFIRMAT | set rondes del jutge (UI 8,8 · UX 8,5); composició i llenguatge visual congelats |
+| Decisions de construcció ([spec](../product/specs/today-cockpit.md#decisions-locked)) | INICIAL | prioritat d'Ara (temporitzador → bloc → reunió → suggerència); tres semàntiques d'hores; durades exactes; una regla de franja; `dryRun` i `/remaining` atòmic; Per programar derivat; desfer per inverses |
+
 ## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0 i v0.28.0 publicades)
 
 | Decisió | Estat | Resum |

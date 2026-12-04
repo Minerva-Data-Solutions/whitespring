@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avui — prototip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Prototip de l'Avui nou (today-cockpit, tiquet 06), ronda 6. Dades fictícies.
+   Ronda 6 (petició del propietari: «busquem el 9»): cap informació repetida, el dia al costat d'Ara, temps viu,
+   i els blocs del dia es mouen (arrossegar, teclat o diàleg) per a canvis d'última hora i per passar-los a demà.
+   Tota la pàgina surt d'un sol estat (S): moure, completar, aturar o bloquejar actualitza tot alhora i es pot desfer.
+   Calendari extern: només ocupació, sense títols, i no es mou des d'aquí. */
+:root {
+  --paper: #fbf8f2; --stone: #f2ece0; --ink: #342f2b; --muted: #5e564e;
+  --primary: #4d5575; --primary-c: #f8f5ef; --accent: #c24a2c;
+  --sky: #c9d4e6; --sage: #c6d9ba; --sand: #ecd8af; --rose: #edc6b8; --lilac: #e1c4e5; --teal: #a7d7d3; --peach: #f3d6bd;
+  --focus: #4d5575; --shadow: #342f2b; --hair: rgba(52,47,43,.22); --line: rgba(52,47,43,.12);
+  --b: 1.5px; --r: 14px; --rs: 8px; --gap: 16px;
+}
+:root[data-theme="dark"] {
+  --paper: #24211e; --stone: #1b1917; --ink: #ede6d9; --muted: #c9c0b3;
+  --primary: #8f98bd; --primary-c: #1b1917; --accent: #f0906f;
+  --sky: #324a63; --sage: #3c4e31; --sand: #5d4d2d; --rose: #603e33; --lilac: #553e58; --teal: #205050; --peach: #5e4430;
+  --focus: #a9b1d3; --shadow: rgba(237,230,217,.32); --hair: rgba(237,230,217,.22); --line: rgba(237,230,217,.1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--stone); color: var(--ink); font: 14px/1.45 "DM Sans", system-ui, sans-serif; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 16px 24px 72px; }
+.proto-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: var(--b) solid var(--ink); border-radius: var(--rs); overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; font-weight: 600; background: var(--paper); color: var(--ink); border: 0; padding: 6px 10px; cursor: pointer; min-height: 32px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.card { background: var(--paper); border: var(--b) solid var(--ink); border-radius: var(--r); padding: 16px; min-width: 0; }
+.flexcol { display: flex; flex-direction: column; }
+h1 { font-size: 24px; line-height: 1.15; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0; font-weight: 700; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 8px; align-items: center; }
+.between { justify-content: space-between; }
+.wrapflex { flex-wrap: wrap; }
+.push { margin-top: auto !important; padding-top: 10px; }
+.btn { font: inherit; font-weight: 600; font-size: 14px; min-height: 36px; padding: 0 14px; border-radius: var(--rs); border: var(--b) solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; white-space: nowrap; }
+.btn-primary { background: var(--primary); color: var(--primary-c); box-shadow: 3px 3px 0 var(--shadow); }
+.btn-quiet { border-color: transparent; background: transparent; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; }
+.btn-sm { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: var(--b) solid var(--ink); white-space: nowrap; color: var(--ink); }
+.pill.late { background: var(--rose); } .pill.today { background: var(--sand); } .pill.ok { background: var(--sage); } .pill.info { background: var(--sky); } .pill.plain { background: var(--paper); }
+.flag { font-size: 12px; font-weight: 600; white-space: nowrap; }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Capçalera: data, rellotge viu i assistent. Res més: els recomptes viuen a les seves targetes. */
+.head { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 14px; }
+.clock { font-size: 24px; font-weight: 700; color: var(--muted); margin-left: 10px; font-variant-numeric: tabular-nums; }
+.jump { display: none; }
+
+/* Graella: fila 1 Ara | El dia · fila 2 Tasques | Atenció | Llista */
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); margin-bottom: var(--gap); align-items: start; }
+.now { grid-column: span 5; background: var(--sage); display: flex; flex-direction: column; gap: 10px; }
+.att { grid-column: span 7; }
+.day { grid-column: 1 / -1; display: flex; flex-direction: column; }
+.now .task { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.next { border-top: var(--b) dashed var(--ink); padding-top: 10px; display: grid; gap: 2px; }
+.next strong.when { font-size: 16px; }
+.hrs { background: var(--paper); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.meter .track { position: relative; height: 14px; border: var(--b) solid var(--ink); border-radius: 5px; background: var(--paper); overflow: hidden; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--sky); border-right: var(--b) solid var(--ink); }
+.meter .fill.over { background: var(--rose); }
+.meter .val { font-weight: 700; }
+.meter.unknown .track { background: repeating-linear-gradient(135deg, var(--paper) 0 5px, var(--line) 5px 10px); }
+
+/* El dia */
+.day-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.confs { position: relative; }
+.confs > summary { list-style: none; cursor: pointer; }
+.confs > summary::-webkit-details-marker { display: none; }
+.pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--paper); border: var(--b) solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow); padding: 10px; display: grid; gap: 6px; min-width: 300px; font-size: 13px; }
+.tl { display: grid; grid-template-columns: 70px minmax(0, 1fr); margin-top: 10px; user-select: none; }
+.tl .labs, .tl .area { display: grid; grid-template-rows: 18px var(--planh, 34px) 20px 34px 34px; }
+.tl .lab { font-size: 12px; font-weight: 600; display: flex; align-items: center; }
+.tl .area { position: relative; }
+.tl .hours { position: relative; font-size: 11px; color: var(--muted); }
+.tl .hours span { position: absolute; transform: translateX(-50%); }
+.tl .lane { position: relative; border-top: 1px solid var(--hair); }
+.tl .lane.cal { border-bottom: 1px solid var(--hair); }
+.tl .labrow { position: relative; }
+.guide { position: absolute; top: 18px; bottom: 0; border-left: 1px dashed var(--hair); pointer-events: none; }
+.nowline { position: absolute; top: 14px; bottom: 0; border-left: 2px solid var(--accent); z-index: 4; pointer-events: none; }
+.nowtag { position: absolute; top: -4px; z-index: 4; transform: translateX(-50%); font-size: 11px; font-weight: 700; background: var(--ink); color: var(--paper); padding: 0 5px; border-radius: 4px; pointer-events: none; }
+.clashband { position: absolute; top: 18px; bottom: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); z-index: 1; pointer-events: none; }
+.clashband.bb { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent) 0 4px, transparent 4px 8px); }
+.seg-b { position: absolute; height: 26px; border: var(--b) solid var(--ink); border-radius: 7px; padding: 0 7px; font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; z-index: 2; color: var(--ink); }
+.rs { top: 3px; }
+.p-web { background: var(--sky); } .p-bot { background: var(--lilac); } .p-cal { background: var(--teal); } .p-int { background: var(--sand); } .p-nad { background: var(--peach); }
+.seg-b.short { padding: 0; justify-content: center; }
+.seg-b.movable { cursor: grab; }
+.seg-b.dragging { cursor: grabbing; z-index: 6; box-shadow: 3px 3px 0 var(--shadow); }
+.seg-b .grip { position: absolute; right: 0; top: 0; bottom: 0; width: 14px; cursor: ew-resize; border-left: var(--b) solid var(--ink); background: repeating-linear-gradient(90deg, transparent 0 2px, var(--hair) 2px 3px); }
+.seg-b .lbl { overflow: hidden; text-overflow: ellipsis; }
+.seg-b.session { background: var(--primary); color: var(--primary-c); }
+.seg-b.running { background: var(--sage); border-style: dashed; }
+.seg-b.busy { background: repeating-linear-gradient(135deg, var(--paper) 0 6px, var(--line) 6px 12px); font-weight: 500; }
+.shortlab { position: absolute; top: 2px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tray { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
+.chip { font: inherit; font-size: 12px; font-weight: 600; border: var(--b) dashed var(--ink); border-radius: 999px; padding: 0 12px; min-height: 32px; background: var(--paper); color: var(--ink); cursor: grab; touch-action: none; }
+.drop { margin-left: auto; border: var(--b) dashed var(--ink); border-radius: 10px; padding: 6px 12px; font-weight: 600; }
+.drop.over { background: var(--sand); }
+.ghost { position: fixed; pointer-events: none; z-index: 60; transform: translate(-50%, -50%); }
+.dragtag { position: absolute; top: -2px; z-index: 7; transform: translateY(-100%); background: var(--ink); color: var(--paper); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
+.tl-legend #hint.on { color: var(--ink); font-weight: 700; }
+.pop .confrow { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.agenda .sub { display: block; font-size: 12px; color: var(--muted); }
+.toast.compact { padding: 4px; }
+.toast.compact #toast-t { display: none; }
+.proto-clean .proto-bar { display: none; }
+.tl-legend { display: flex; gap: 10px; font-size: 12px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+.tl-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.sw { width: 12px; height: 12px; border: var(--b) solid var(--ink); border-radius: 3px; display: inline-block; }
+.agenda { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 2px; }
+.agenda li { display: grid; grid-template-columns: 100px 110px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 8px; min-height: 34px; }
+.agenda li.cur { background: var(--sage); }
+.agenda li.clash { background: var(--rose); }
+.agenda li.nowrow { background: var(--ink); color: var(--paper); font-weight: 700; }
+.agenda li.ispast { color: var(--muted); }
+.agenda .h { font-weight: 700; font-variant-numeric: tabular-nums; }
+.agenda .k { font-size: 12px; font-weight: 600; }
+.day.listview .tl, .day.listview .tl-legend, .day.listview .drop { display: none; }
+.day:not(.listview) .agenda { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Tasques, atenció, llista */
+.items { list-style: none; padding: 0; margin: 0; display: grid; }
+.items li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); }
+.items li:last-child { border-bottom: 0; }
+.items .title { overflow-wrap: anywhere; }
+.items .meta { font-size: 12px; color: var(--muted); }
+.items .side { display: flex; gap: 4px; align-items: center; position: relative; }
+.items.plainrows li { grid-template-columns: minmax(0, 1fr) auto; }
+.check { width: 40px; height: 44px; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; padding: 0; color: var(--ink); }
+.check span { width: 20px; height: 20px; border: var(--b) solid var(--ink); border-radius: 5px; background: var(--paper); display: grid; place-items: center; }
+.check[aria-checked="true"] span { background: var(--ink); color: var(--paper); }
+.check[aria-checked="true"] span::after { content: "✓"; font-size: 13px; font-weight: 700; line-height: 1; }
+.items li.done .title { text-decoration: line-through; color: var(--muted); }
+.donetoday { font-size: 12px; border-top: 1px dashed var(--hair); }
+.menu { position: relative; }
+.menu > summary { list-style: none; cursor: pointer; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu .pop { min-width: 170px; gap: 0; padding: 6px; }
+.menu .pop button { font: inherit; text-align: left; background: transparent; border: 0; color: var(--ink); min-height: 36px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+.menu .pop button:hover { background: var(--stone); }
+.att ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.att li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--stone); }
+.att li.sev-high { background: var(--rose); } .att li.sev-mid { background: var(--sand); }
+.att li.cut { display: none; }
+.att .t { font-weight: 600; }
+.att .why { font-size: 12px; }
+.att .more { margin-top: 8px; white-space: normal; text-align: left; }
+.quick form { display: flex; gap: 6px; padding-top: 10px; }
+.quick input { flex: 1; min-width: 0; font: inherit; min-height: 40px; padding: 0 10px; border: var(--b) solid var(--ink); border-radius: var(--rs); background: var(--paper); color: var(--ink); }
+.diff { background: var(--stone); border: var(--b) solid var(--ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 10px 0; }
+textarea, select { font: inherit; padding: 8px 10px; border: var(--b) solid var(--ink); border-radius: var(--rs); background: var(--paper); color: var(--ink); }
+textarea { width: 100%; min-height: 56px; }
+select { min-height: 40px; }
+
+/* Sota el dia: tres columnes que creixen amb el seu contingut (cap targeta s'estira per igualar una veïna) */
+.flow { display: grid; grid-template-columns: minmax(0, 4.6fr) minmax(0, 3.7fr) minmax(0, 3.7fr); gap: var(--gap); align-items: start; }
+.col { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+.stack { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+.goals { display: grid; gap: 8px; margin-top: 10px; }
+.goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 12px; }
+.goal .bar { grid-column: 1 / -1; grid-row: 2; }
+.goal .bar { height: 10px; border: var(--b) solid var(--ink); border-radius: 5px; overflow: hidden; background: var(--paper); }
+.goal .bar i { display: block; height: 100%; background: var(--teal); border-right: var(--b) solid var(--ink); }
+.week svg { width: 100%; height: 128px; display: block; margin-top: 8px; }
+.week .pl { fill: var(--sky); stroke: var(--ink); stroke-width: 1.5; }
+.week .ov { fill: var(--rose); stroke: var(--ink); stroke-width: 1.5; }
+.week .cap { stroke: var(--ink); stroke-width: 2.5; }
+.week text { fill: var(--ink); font-size: 11px; font-family: inherit; }
+details.card > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::after { content: "Amaga"; flex: none; font-size: 12px; font-weight: 600; border: var(--b) solid var(--ink); border-radius: 6px; padding: 2px 8px; }
+details.card:not([open]) > summary::after { content: "Mostra"; }
+.team { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+.person .track { grid-column: 1 / -1; grid-row: 2; }
+.person > .small { grid-row: 1; grid-column: 2; }
+.person .track { position: relative; height: 16px; border: var(--b) solid var(--ink); border-radius: 5px; background: var(--paper); }
+.person .track i { position: absolute; inset: 0 auto 0 0; background: var(--sky); border-radius: 3px 0 0 3px; border-right: var(--b) solid var(--ink); }
+.person .track i.over { background: var(--rose); }
+.person .track b { position: absolute; top: -5px; bottom: -5px; border-left: 2px solid var(--ink); }
+.fact { background: var(--stone); border-radius: 10px; padding: 8px 10px; }
+.fact b { display: block; font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fact span { font-size: 12px; }
+.lastweek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.projbars { display: grid; gap: 6px; margin-top: 10px; }
+.projbars div { display: grid; grid-template-columns: 120px minmax(0, 1fr) 36px; gap: 8px; align-items: center; font-size: 12px; }
+.projbars i { display: block; height: 10px; border: var(--b) solid var(--ink); border-radius: 4px; background: var(--sky); }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 10px; padding: 6px 6px 6px 14px; display: flex; gap: 12px; align-items: center; box-shadow: 3px 3px 0 var(--shadow); z-index: 40; font-size: 13px; max-width: calc(100vw - 32px); }
+.toast button { font: inherit; font-weight: 700; font-size: 13px; background: var(--paper); color: var(--ink); border: 0; border-radius: 6px; min-height: 32px; padding: 0 10px; cursor: pointer; }
+dialog { border: var(--b) solid var(--ink); border-radius: var(--r); background: var(--paper); color: var(--ink); padding: 18px; width: min(520px, calc(100vw - 32px)); box-shadow: 4px 4px 0 var(--shadow); }
+dialog::backdrop { background: rgba(27,25,23,.45); }
+dialog fieldset { border: 0; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
+dialog label.opt { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); }
+dialog .fields { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0 4px; }
+dialog .fields label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+
+/* Mòbil */
+@media (max-width: 760px) {
+  .wrap { padding: 10px 16px 80px; }
+  h1, .clock { font-size: 20px; }
+  .head { margin-bottom: 8px; }
+  .head .kbd { display: none; }
+  .grid, .flow { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .col { gap: 12px; }
+  .now, .day, .att { grid-column: auto; }
+  .card { padding: 14px; }
+  .now .task { font-size: 16px; }
+  .btn, .btn-sm, .seg button, .menu .pop button, .chip { min-height: 44px; }
+  .check { width: 44px; height: 44px; }
+  .items li { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .jump { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; }
+  .jump a { font-size: 13px; font-weight: 600; border: var(--b) solid var(--ink); border-radius: 999px; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; background: var(--paper); text-decoration: none; white-space: nowrap; }
+  .tl, .tl-legend, .view-toggle, .drop { display: none !important; }
+  .day .agenda { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; white-space: normal !important; }
+  .agenda li { grid-template-columns: 86px minmax(0, 1fr) auto; }
+  .agenda .k { grid-column: 2; grid-row: 1; }
+  .agenda .d { grid-column: 2; }
+  .agenda .act { grid-column: 3; grid-row: 1 / 3; }
+  .day:not(.showpast) .agenda li.ispast { display: none; }
+  .pop { min-width: 0; width: calc(100vw - 64px); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="proto-bar" role="region" aria-label="Controls del prototip">
+    <span>Prototip, ronda 7 · dades fictícies · <strong>today-cockpit</strong> tiquet 06</span>
+    <span class="row wrapflex">
+      <span class="seg" role="group" aria-label="Qui mira">
+        <button type="button" data-role="member" aria-pressed="false">Treballadora</button>
+        <button type="button" data-role="admin" aria-pressed="true">Admin</button>
+      </span>
+      <span class="seg" role="group" aria-label="Cas">
+        <button type="button" data-case="running" aria-pressed="true">11:20 · en marxa</button>
+        <button type="button" data-case="idle" aria-pressed="false">11:20 · sense temporitzador</button>
+        <button type="button" data-case="noblock" aria-pressed="false">14:45 · sense bloc</button>
+        <button type="button" data-case="busy" aria-pressed="false">12:20 · reunió</button>
+        <button type="button" data-case="unknown" aria-pressed="false">Sense jornada</button>
+      </span>
+      <span class="seg" role="group" aria-label="Tema">
+        <button type="button" data-theme-set="light" aria-pressed="true">Clar</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Fosc</button>
+      </span>
+    </span>
+  </div>
+
+  <main>
+    <p id="live" class="sr" aria-live="polite"></p>
+
+    <header class="head">
+      <h1>Dijous, 4 de desembre<span class="clock" id="clock" aria-label="Hora actual"></span></h1>
+      <button class="btn btn-sm" type="button" data-open="assistant" aria-keyshortcuts="Meta+J Control+J"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></svg>Assistent <span class="small muted kbd">⌘J</span></button>
+    </header>
+
+    <nav class="jump" aria-label="Salta a">
+      <a href="#att-h">Atenció</a><a href="#day-h">El dia</a><a href="#tasks-h">Tasques</a><a href="#quick-h">La meva llista</a>
+    </nav>
+
+    <div class="grid">
+      <section class="card now" id="now" aria-labelledby="now-h"></section>
+
+      <section class="card att flexcol" aria-labelledby="att-h">
+        <div class="row between"><h2 id="att-h" tabindex="-1">Necessita atenció <span class="num" id="att-count"></span></h2><a class="small" href="#">Tots</a></div>
+        <ol id="att-list"></ol>
+        <button class="btn btn-sm more" type="button" id="att-more" aria-expanded="false" aria-controls="att-list" hidden></button>
+      </section>
+
+
+      <section class="card day" id="day" aria-labelledby="day-h">
+        <div class="day-head">
+          <h2 id="day-h">El dia</h2>
+          <div class="row">
+            <span id="conf"></span>
+            <span class="seg view-toggle" role="group" aria-label="Com es veu el dia">
+              <button type="button" data-view="chart" aria-pressed="true">Gràfic</button>
+              <button type="button" data-view="list" aria-pressed="false">Llista</button>
+            </span>
+          </div>
+        </div>
+        <!-- 8:00–19:00. Els blocs són botons: arrossega'ls, o fletxes (15 min) i Maj+fletxes (durada); Retorn obre les opcions. -->
+        <div class="tl">
+          <div class="labs" aria-hidden="true"><span></span><span class="lab">Planificat</span><span></span><span class="lab">Fet</span><span class="lab">Calendari</span></div>
+          <div class="area" id="area">
+            <div class="hours" aria-hidden="true"><span style="left:0%">8</span><span style="left:9.09%">9</span><span style="left:18.18%">10</span><span style="left:27.27%">11</span><span style="left:36.36%">12</span><span style="left:45.45%">13</span><span style="left:54.55%">14</span><span style="left:63.64%">15</span><span style="left:72.73%">16</span><span style="left:81.82%">17</span><span style="left:90.91%">18</span><span style="left:100%">19</span></div>
+            <div class="lane plan" id="lane-plan" role="group" aria-label="Blocs planificats"></div>
+            <div class="labrow" id="lane-labs" aria-hidden="true"></div>
+            <div class="lane" id="lane-done" aria-hidden="true"></div>
+            <div class="lane cal" id="lane-cal" aria-hidden="true"></div>
+            <div id="overlay" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="small" id="spill" aria-hidden="true" hidden style="margin:4px 0 0"></p>
+        <div class="tray" id="tray"></div>
+        <div class="tl-legend" aria-hidden="true">
+          <span><i class="sw p-web"></i>Web nova</span><span><i class="sw p-bot"></i>Botiga</span><span><i class="sw p-cal"></i>Cal Pons</span><span><i class="sw p-nad"></i>Campanya</span><span><i class="sw p-int"></i>Intern</span>
+          <span>● en curs · ○ a punt · ✓ feta</span>
+          <span><i class="sw" style="background:var(--primary)"></i>Fet</span>
+          <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--paper) 0 3px,var(--line) 3px 6px)"></i>Ocupat</span>
+          <span class="muted" id="hint">· Arrossega un bloc per moure'l; la vora dreta en canvia la durada; clica'l per a més opcions (un altre dia, treure'l).</span>
+        </div>
+        <button class="btn btn-sm" type="button" id="pastfold" aria-expanded="false" aria-controls="agenda" hidden></button>
+        <ol class="agenda" id="agenda" aria-label="El dia en ordre"></ol>
+      </section>
+
+
+
+    </div>
+
+    <div class="flow">
+      <div class="col">
+        <section class="card tasks flexcol" aria-labelledby="tasks-h">
+          <div class="row between"><h2 id="tasks-h" tabindex="-1">Tasques d'avui <span class="num" id="tasks-count"></span></h2><a class="small" href="#">Al tauler</a></div>
+          <ul class="items" id="tasks" style="margin-top:4px"></ul>
+          <p class="donetoday small" id="donetoday" style="margin:8px 0 0;padding-top:8px"></p>
+        </section>
+        <section class="card" aria-labelledby="goals-h">
+          <div class="row between"><h2 id="goals-h">Objectius de la setmana</h2><a class="small" href="#">Tots</a></div>
+          <div class="goals">
+            <div class="goal"><span>Tancar 3 propostes</span><div class="bar" aria-hidden="true"><i style="width:66.7%"></i></div><span class="num">2 de 3</span></div>
+            <div class="goal"><span>Publicar la web de Forn Vidal</span><div class="bar" aria-hidden="true"><i style="width:0;border:0"></i></div><span>encara no</span></div>
+          </div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card quick" aria-labelledby="quick-h">
+          <div class="row between"><h2 id="quick-h">La meva llista</h2><span class="small muted">privada · <span id="qcount"></span></span></div>
+          <ul class="items" id="qlist" style="margin-top:6px">
+            <li><button class="check" role="checkbox" aria-checked="false" type="button" aria-label="Fet: Demanar pressupost d'impremta" data-q><span></span></button><div class="title">Demanar pressupost d'impremta <span class="pill today">ve d'ahir</span></div><span></span></li>
+            <li><button class="check" role="checkbox" aria-checked="false" type="button" aria-label="Fet: Preparar la factura de novembre" data-q><span></span></button><div class="title">Preparar la factura de novembre</div><span></span></li>
+            <li><button class="check" role="checkbox" aria-checked="false" type="button" aria-label="Fet: Respondre la Clara" data-q><span></span></button><div class="title">Respondre la Clara</div><span></span></li>
+            <li class="done"><button class="check" role="checkbox" aria-checked="true" type="button" aria-label="Fet: Comprar tòner" data-q><span></span></button><div class="title">Comprar tòner</div><span></span></li>
+            <li class="done"><button class="check" role="checkbox" aria-checked="true" type="button" aria-label="Fet: Pagar el domini" data-q><span></span></button><div class="title">Pagar el domini</div><span></span></li>
+          </ul>
+          <form id="qform"><label class="sr" for="q">Afegeix a la llista d'avui</label><input id="q" placeholder="Afegeix una cosa…" autocomplete="off"><button class="btn" type="submit">Afegeix</button></form>
+        </section>
+        <section class="card" aria-labelledby="clients-h">
+          <div class="row between"><h2 id="clients-h">Propers passos amb clients</h2><a class="small" href="#">Pipeline</a></div>
+          <ul class="items plainrows" style="margin-top:4px">
+            <li><div><div class="title">Trucar a Forn Vidal per la fase 2</div><div class="meta">Forn Vidal</div></div><span class="pill today">Avui</span></li>
+            <li><div><div class="title">Enviar la proposta a Cal Pons</div><div class="meta">Cal Pons</div></div><span class="pill plain">Divendres</span></li>
+            <li><div><div class="title">Reunió de seguiment amb Botiga</div><div class="meta">Botiga</div></div><span class="pill plain">Dilluns</span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card week flexcol" aria-labelledby="week-h">
+          <h2 id="week-h">La teva setmana</h2>
+          <span class="small muted" id="week-sub"></span>
+          <div id="week-svg"></div>
+          <p class="small" style="margin:6px 0 0" id="week-note"></p><ul class="sr" id="week-alt"></ul>
+          <p class="small muted admin-only" style="margin:8px 0 0">Setmana passada: 14 tasques fetes · 31 h registrades · 2 objectius tancats.</p>
+        </section>
+        <details class="card admin-only" id="team" open>
+          <summary><h2 id="team-h">L'equip avui <span class="small muted">· 1 persona sobrecarregada · 2 projectes en risc</span></h2></summary>
+          <ul class="team">
+            <li class="person"><strong>Mia</strong><div class="track" aria-hidden="true"><i style="width:60%"></i><b style="left:80%"></b></div><span class="small"><span class="num">6/8 h</span> <span class="pill ok">○ 2 h sense planificar</span></span></li>
+            <li class="person"><strong>Bo</strong><div class="track" aria-hidden="true"><i class="over" style="width:90%"></i><b style="left:80%"></b></div><span class="small"><span class="num">9/8 h</span> <span class="pill late">⚠ +1 h</span></span></li>
+            <li class="person"><strong>Aran</strong><div class="track" aria-hidden="true"><i style="width:70%"></i><b style="left:80%"></b></div><span class="small"><span class="num">7/8 h</span> <span class="pill today">◑ 1 h sense planificar</span></span></li>
+            <li class="person"><strong>Júlia</strong><div class="track" aria-hidden="true"></div><span class="small"><span class="pill info">— No disponible avui</span></span></li>
+          </ul>
+          <p class="small" style="margin:12px 0 0">En risc: <a href="#">Campanya de Nadal</a> (fora de pla) · <a href="#">Botiga</a> (fita vençuda) · <a href="#">Planificació</a></p>
+        </details>
+        <section class="card member-only flexcol" aria-labelledby="last-h" hidden>
+          <div class="row between"><h2 id="last-h">La setmana passada</h2><a class="small" href="#">Resum</a></div>
+          <div class="lastweek">
+            <div class="fact"><b>14</b><span>tasques fetes</span></div>
+            <div class="fact"><b>31 h</b><span>registrades</span></div>
+            <div class="fact"><b>2</b><span>objectius tancats</span></div>
+          </div>
+          <div class="projbars">
+            <div><span>Web nova</span><i aria-hidden="true" style="width:100%"></i><span class="num">12 h</span></div>
+            <div><span>Botiga</span><i aria-hidden="true" style="width:75%"></i><span class="num">9 h</span></div>
+            <div><span>Campanya de Nadal</span><i aria-hidden="true" style="width:58%"></i><span class="num">7 h</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toast-t" role="status"></span><button type="button" id="toast-undo">Desfés</button></div>
+
+<dialog id="move" aria-labelledby="mv-h">
+  <h2 id="mv-h"></h2>
+  <p class="small" id="mv-sub" style="margin:4px 0 0"></p>
+  <div class="fields">
+    <label>Dia<select id="mv-day"></select></label>
+    <label>Comença<select id="mv-start"></select></label>
+    <label>Durada<select id="mv-dur"></select></label>
+  </div>
+  <p class="small" id="mv-preview" aria-live="polite"></p>
+  <div class="row wrapflex">
+    <button class="btn btn-primary" type="button" id="mv-save">Desa</button>
+    <button class="btn" type="button" id="mv-unplan">Treu del dia</button>
+    <button class="btn btn-quiet" type="button" data-close>Cancel·la</button>
+  </div>
+</dialog>
+
+<dialog id="switch" aria-labelledby="switch-h">
+  <h2 id="switch-h">Canvia de tasca</h2>
+  <p class="small" id="switch-sub"></p>
+  <fieldset id="switch-opts"><legend class="sr">Tasca</legend></fieldset>
+  <p class="small"><a href="#">Cerca una altra tasca</a></p>
+  <div class="row"><button class="btn btn-primary" type="button" id="switch-go">Comença aquesta</button><button class="btn" type="button" data-close>Cancel·la</button></div>
+</dialog>
+
+<dialog id="review" aria-labelledby="rv-h">
+  <h2 id="rv-h">Proposta: nova fita a Botiga</h2>
+  <p class="small">De l'agent de planificació · fa 1 h. Si l'aproves, es fa ara amb el teu nom i queda a l'auditoria.</p>
+  <div class="diff">Crear la fita <strong>«Lliurament beta»</strong> al projecte Botiga, el <strong>18/12</strong>, sense compartir amb el client.</div>
+  <div id="rej1" hidden><label class="small" for="rej1t">Per què la rebutges? L'agent ho llegirà.</label><textarea id="rej1t"></textarea></div>
+  <div class="row wrapflex" style="margin-top:10px">
+    <button class="btn btn-primary" type="button" id="rv-ok">Aprova</button>
+    <button class="btn" type="button" id="rv-rej">Rebutja…</button>
+    <button class="btn" type="button" id="rv-send" hidden>Envia el rebuig</button>
+    <button class="btn btn-quiet" type="button" data-close>Ara no</button>
+  </div>
+</dialog>
+
+<dialog id="assistant" aria-labelledby="as-h">
+  <h2 id="as-h">Pregunta a l'assistent</h2>
+  <p class="small">L'assistent veu el mateix Avui que tu. Les coses amb imports, el client o esborrar et demanaran confirmació.</p>
+  <div class="chips small" aria-label="Context" id="as-ctx"></div>
+  <label class="sr" for="as-t">Què necessites?</label><textarea id="as-t" placeholder="Per exemple: passa la trucada a Cal Pons a les 17:00"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn btn-primary" type="button" data-close data-say="Missatge enviat a l'assistent">Envia</button><button class="btn" type="button" data-close>Tanca</button></div>
+</dialog>
+
+<script>
+  // ---------- utilitats ----------
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)]
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const T = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m }
+  const F = m => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`
+  const D = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`) : `${r} min` }
+  const DAY0 = 480, DAY1 = 1140, SPAN = DAY1 - DAY0, pct = m => (m - DAY0) / SPAN * 100
+  const mobile = () => matchMedia('(max-width: 760px)').matches
+  const live = $('#live'), say = t => { live.textContent = ''; setTimeout(() => { live.textContent = t }, 30) }
+
+  // ---------- dades (al producte: GET /api/v1/today, tot calculat al servidor) ----------
+  const TASKS = {
+    t0: { title: 'Correu i planificació', short: 'Correu', proj: 'int', projName: 'Administració', prio: 'Normal' },
+    t1: { title: 'Maquetar la fitxa de producte', short: 'Fitxa de producte', proj: 'web', projName: 'Web nova', client: 'Forn Vidal', prio: 'Alta', due: 'fri' },
+    t2: { title: 'Enviar els textos legals', short: 'Textos legals', proj: 'web', projName: 'Web nova', prio: 'Urgent', due: 'late' },
+    t3: { title: 'Trucar a la gestoria', short: 'Gestoria', proj: 'int', projName: 'Administració', prio: 'Normal' },
+    t4: { title: 'Proves de rendiment', short: 'Proves', proj: 'bot', projName: 'Botiga', prio: 'Alta', due: 'today' },
+    t5: { title: 'Revisar el briefing', short: 'Briefing', proj: 'nad', projName: 'Campanya de Nadal', prio: 'Normal', due: 'today' },
+    t6: { title: 'Trucada a Cal Pons', short: 'Cal Pons', proj: 'cal', projName: 'Cal Pons', prio: 'Normal' }
+  }
+  const BLOCKS = [['b1', 't0', '9:15', '10:00'], ['b2', 't1', '10:00', '12:00'], ['b3', 't3', '13:00', '13:15'], ['b4', 't2', '13:30', '14:30'], ['b5', 't4', '15:30', '17:00'], ['b6', 't6', '16:30', '17:00']]
+  const ATT = [
+    { id: 'h1', kind: 'health', sev: 'high', t: 'Campanya de Nadal: fora de pla', why: "Pressupost al 104 % amb el 70 % fet · n'ets la responsable", btn: 'Mira', aria: 'Mira la salut de Campanya de Nadal' },
+    { id: 'prop1', kind: 'prop', sev: 'mid', t: 'Proposta: nova fita a Botiga', why: "De l'agent de planificació · fa 1 h", btn: 'Revisa', aria: 'Revisa la proposta nova fita a Botiga', open: 'review' },
+    { id: 'prop2', kind: 'prop', sev: 'mid', t: 'Proposta: canvi de pressupost', why: "Campanya de Nadal · cal permís d'economia", btn: 'Revisa', aria: 'Revisa la proposta de canvi de pressupost' },
+    { id: 'req1', kind: 'req', t: 'Sol·licitud de Forn Vidal', why: '«Canviar la foto de portada» · fa 3 h', btn: 'Respon', aria: 'Respon la sol·licitud de Forn Vidal' },
+    { id: 'blk1', kind: 'blocked', t: 'Accés al domini', why: 'Bloquejada fa 5 dies · espera el client · Web nova', btn: 'Obre', aria: 'Obre la tasca bloquejada Accés al domini' }
+  ]
+  // altres dies (al producte: els blocs i el calendari d'aquell dia, GET /api/v1/planning)
+  const DAYS = [['today', 'Avui, dj 4/12'], ['fri', 'Demà, dv 5/12', 'demà'], ['mon', 'Dl 8/12'], ['tue', 'Dt 9/12']]
+  const OTHER = {
+    fri: [{ s: T('9:00'), e: T('13:00'), label: '«Fitxa de producte»' }, { s: T('14:00'), e: T('19:00'), label: '«Textos legals» i «Botiga»' }],
+    mon: [{ s: T('9:00'), e: T('10:00'), label: 'Ocupat al calendari' }, { s: T('10:00'), e: T('13:00'), label: '«Botiga»' }],
+    tue: [{ s: T('10:00'), e: T('11:00'), label: 'Ocupat al calendari' }]
+  }
+  const ICON = { health: '<path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>', prop: '<path d="M5 12l4 4 10-10"/>', req: '<path d="M4 6h16v10H8l-4 4z"/>', blocked: '<path d="M7 7l10 10M17 7 7 17"/>' }
+  const KIND = { health: ['projecte fora de pla', 'projectes fora de pla'], prop: ['proposta', 'propostes'], req: ['sol·licitud', 'sol·licituds'], blocked: ['bloquejada', 'bloquejades'] }
+  const STATE = { todo: ['○', 'A punt'], doing: ['●', 'En curs'], review: ['◐', 'En revisió'], blocked: ['✕', 'Bloquejada'], done: ['✓', 'Feta'] }
+  const PRIO = { Urgent: '‼ Urgent', Alta: '↑ Alta', Normal: 'Normal' }
+  const DUE = { late: ['late', 'Vençuda ahir'], today: ['today', 'Venç avui'] }
+  const dueTxt = t => DUE[t.due] ? DUE[t.due][1].toLowerCase() : t.due === 'fri' ? 'venç divendres' : ''
+
+  let S, real0, attOpen = false, undo = [], drag = null
+  const nowMin = () => S.now + Math.floor((Date.now() - real0) / 60000)
+  const nowSec = () => S.now * 60 + (Date.now() - real0) / 1000
+
+  function initCase (c) {
+    const tasks = JSON.parse(JSON.stringify(TASKS))
+    Object.values(tasks).forEach(t => { t.status = 'todo' })
+    tasks.t0.status = 'done'; tasks.t1.status = 'doing'
+    S = { case: c, now: T(c === 'noblock' ? '14:45' : '11:20'), jornada: c === 'unknown' ? null : 480, tasks,
+      blocks: BLOCKS.map(([id, task, s, e]) => ({ id, task, s: T(s), e: T(e) })),
+      busy: [{ s: T('12:00'), e: T('13:00') }, { s: T('15:30'), e: T('16:15') }],
+      sessions: [{ task: 't0', s: T('8:45'), e: T('10:00') }], timer: null, later: [], unplanned: [], att: ATT.map(a => a.id) }
+    if (c === 'busy') S.now = T('12:20')
+    if (c === 'running' || c === 'unknown') S.timer = { task: 't1', since: T('10:05') }
+    if (c === 'noblock') { tasks.t1.status = 'done'; tasks.t2.status = 'done'; S.sessions.push({ task: 't1', s: T('10:05'), e: T('12:00') }, { task: 't2', s: T('13:30'), e: T('14:30') }) }
+    real0 = Date.now(); undo = []; attOpen = false; hideToast()
+  }
+
+  // ---------- derivats ----------
+  const blockOf = id => S.blocks.find(b => b.task === id)
+  const live_ = b => S.tasks[b.task].status !== 'done'
+  const rank = t => t.due === 'late' ? 0 : t.due === 'today' ? 1 : 2
+  function todayTasks (exclude) {
+    return Object.entries(S.tasks).map(([id, t]) => ({ id, ...t, block: blockOf(id) }))
+      .filter(t => t.id !== exclude && !['done', 'blocked'].includes(t.status) && (t.due === 'late' || t.due === 'today' || t.block || S.unplanned.includes(t.id)))
+      .sort((a, b) => rank(a) - rank(b) || (a.block?.s ?? 9999) - (b.block?.s ?? 9999))
+  }
+  function overlaps (blocks) {
+    const act = blocks.filter(live_), out = []
+    act.forEach((a, i) => {
+      S.busy.forEach(c => { const s = Math.max(a.s, c.s), e = Math.min(a.e, c.e); if (s < e) out.push({ s, e, kind: 'busy', a }) })
+      act.slice(i + 1).forEach(b => { const s = Math.max(a.s, b.s), e = Math.min(a.e, b.e); if (s < e) out.push({ s, e, kind: 'block', a, b }) })
+    })
+    return out.sort((x, y) => x.s - y.s)
+  }
+  const confText = c => c.kind === 'busy' ? `«${S.tasks[c.a.task].short}» xoca amb el calendari` : `«${S.tasks[c.a.task].short}» i «${S.tasks[c.b.task].short}» se solapen`
+  function nextItem (now, blocksOnly) {
+    const items = S.blocks.filter(b => live_(b) && b.s > now).map(b => ({ s: b.s, e: b.e, label: `Bloc: ${S.tasks[b.task].title}` }))
+    if (!blocksOnly) S.busy.filter(c => c.s > now).forEach(c => items.push({ s: c.s, e: c.e, label: 'Ocupat al calendari' }))
+    return items.sort((a, b) => a.s - b.s)[0]
+  }
+  function ara () {
+    const now = nowMin()
+    if (S.timer) return { kind: 'running', id: S.timer.task }
+    const cur = S.blocks.find(b => b.s <= now && now < b.e && live_(b))
+    if (cur) return { kind: 'block', id: cur.task, block: cur }
+    const list = todayTasks(null)
+    const pick = list.find(t => !t.block) || list[0]
+    const busy = S.busy.find(c => c.s <= now && now < c.e)
+    return { kind: busy ? 'busy' : 'suggest', id: pick?.id, busy }
+  }
+  const planned = () => S.blocks.reduce((m, b) => m + b.e - b.s, 0)
+  const registered = () => S.sessions.reduce((m, x) => m + x.e - x.s, 0) + (S.timer ? nowMin() - S.timer.since : 0)
+  function ahead () {
+    const now = nowMin(), iv = S.blocks.filter(b => live_(b) && b.e > now).map(b => [Math.max(b.s, now), b.e]).sort((a, b) => a[0] - b[0])
+    let tot = 0, cs = -1, ce = -1
+    iv.forEach(([s, e]) => { if (s > ce) { if (ce > cs) tot += ce - cs; cs = s; ce = e } else ce = Math.max(ce, e) })
+    if (ce > cs) tot += ce - cs
+    return tot
+  }
+  const firstFree = (dur, min, ignore) => {
+    for (let s = min; s + dur <= DAY1; s += 15) {
+      const clash = [...S.blocks.filter(b => live_(b) && b !== ignore), ...S.busy].some(x => Math.max(s, x.s) < Math.min(s + dur, x.e))
+      if (!clash) return s
+    }
+    return min
+  }
+  const minStart = () => Math.ceil(nowMin() / 15) * 15
+  // regla única per a punter, teclat, safata i diàleg: avui, de l'hora vigent a les 19:00
+  const fitsToday = (s, e) => s >= minStart() && e <= DAY1 && e - s >= 15
+
+  // ---------- canvis (cadascun es pot desfer) ----------
+  function commit (fn, msg, focusSel) {
+    undo.push({ msg, snap: JSON.stringify({ tasks: S.tasks, blocks: S.blocks, sessions: S.sessions, timer: S.timer, later: S.later, unplanned: S.unplanned, att: S.att }) })
+    fn(); renderAll()
+    const n = overlaps(S.blocks).length
+    toast(`${msg}${n ? ` · avui ⚠ ${n} conflicte${n > 1 ? 's' : ''}` : ''}`); say(msg)
+    if (focusSel) focusVis(focusSel)
+  }
+  function doUndo () {
+    const u = undo.pop(); if (!u) return
+    Object.assign(S, JSON.parse(u.snap)); renderAll(); toast(`Desfet: ${u.msg}`); say(`Desfet: ${u.msg}`)
+  }
+  // el botó Desfés queda mentre hi hagi canvis per desfer; el text s'amaga als 9 s
+  let toastTimer
+  function toast (t) {
+    const el = $('#toast'), ub = $('#toast-undo'), last = undo[undo.length - 1]
+    $('#toast-t').textContent = t; el.classList.remove('compact'); el.hidden = false
+    ub.hidden = !last; if (last) { ub.textContent = 'Desfés'; ub.setAttribute('aria-label', `Desfés: ${last.msg}`); ub.title = `Desfés: ${last.msg}` }
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { if (!undo.length) return hideToast(); if (el.contains(document.activeElement)) return; el.classList.add('compact'); ub.textContent = `↶ Desfés: ${undo[undo.length - 1].msg.slice(0, 48)}` }, 9000)
+  }
+  function hideToast () { $('#toast').hidden = true }
+  const visible = el => !!el && el.getClientRects().length > 0
+  const focusVis = sel => { const el = $$(sel).find(visible); el?.focus(); return el }
+  $('#toast-undo').addEventListener('click', doUndo)
+
+  const closeTimer = () => { if (S.timer) { S.sessions.push({ task: S.timer.task, s: S.timer.since, e: nowMin() }); S.timer = null } }
+  const startTask = id => commit(() => { closeTimer(); S.timer = { task: id, since: nowMin() }; if (S.tasks[id].status === 'todo') S.tasks[id].status = 'doing' }, `En marxa: «${S.tasks[id].title}»`, '#now [data-act="stop"]')
+  const setStatus = (id, st) => commit(() => { if (S.timer?.task === id && ['done', 'blocked'].includes(st)) closeTimer(); S.tasks[id].status = st }, st === 'done' ? `Feta: «${S.tasks[id].title}»` : st === 'blocked' ? `«${S.tasks[id].title}» bloquejada: ara és a Necessita atenció` : `«${S.tasks[id].title}»: ${STATE[st][1]}`)
+  // un bloc començat no es mou sencer: el que ja ha passat es queda i es mou el que queda
+  const started = b => b.s < nowMin() && nowMin() < b.e
+  function moveBlock (b, s, e, verb = 'ara és') {
+    if (s === b.s && e === b.e) return
+    if (started(b) && s !== b.s) return commit(() => { const now = nowMin(); b.e = now; S.blocks.push({ id: 'n' + Date.now(), task: b.task, s, e }) }, `El que queda de «${S.tasks[b.task].short}» passa a ${F(s)}–${F(e)}`, '#day-h')
+    commit(() => { b.s = s; b.e = e }, `«${S.tasks[b.task].short}» ${verb} ${F(s)}–${F(e)}`, `[data-bid="${b.id}"]`)
+  }
+  const dayName = k => DAYS.find(d => d[0] === k)[1]
+  const otherClash = (day, s, e) => OTHER[day].concat(S.later.filter(x => x.day === day).map(x => ({ s: x.s, e: x.e, label: `«${S.tasks[x.task].short}»` }))).filter(x => Math.max(s, x.s) < Math.min(e, x.e))
+  const freeOn = (day, dur, want) => { for (let s = want; s + dur <= DAY1; s += 15) if (!otherClash(day, s, s + dur).length) return s; for (let s = DAY0; s < want; s += 15) if (!otherClash(day, s, s + dur).length) return s; return null }
+  function toDay (b, day, s, dur) {
+    const keepPast = started(b), e = s + dur, n = otherClash(day, s, e).length
+    commit(() => { if (keepPast) b.e = nowMin(); else S.blocks = S.blocks.filter(x => x.id !== b.id); S.later.push({ task: b.task, day, s, e }) },
+      `«${S.tasks[b.task].short}» ${keepPast ? '(el que queda) ' : ''}passa a ${dayName(day).toLowerCase()}, ${F(s)}–${F(e)}${n ? ' · ⚠ xoca amb ' + otherClash(day, s, e).map(x => x.label).join(', ') : ''}`, '#day-h')
+  }
+  const toTomorrow = b => { const dur = Math.max(15, b.e - Math.max(b.s, started(b) ? nowMin() : b.s)), s = freeOn('fri', dur, b.s); toDay(b, 'fri', s ?? b.s, dur) }
+  const unplan = b => commit(() => { S.blocks = S.blocks.filter(x => x.id !== b.id); if (!S.unplanned.includes(b.task)) S.unplanned.push(b.task) }, `«${S.tasks[b.task].short}» fora del dia: és a «Per programar»`, '#day-h')
+  const schedule = (id, s, dur) => commit(() => { S.blocks.push({ id: 'n' + Date.now(), task: id, s, e: s + dur }); S.unplanned = S.unplanned.filter(x => x !== id) }, `«${S.tasks[id].short}» programada a les ${F(s)}–${F(s + dur)}`)
+
+  // ---------- pintar ----------
+  function renderNow () {
+    const a = ara(), now = nowMin(), t = a.id ? S.tasks[a.id] : null, nx = nextItem(now), nb = nextItem(now, true)
+    let pill = '', lead = '', btns = ''
+    if (a.kind === 'running') {
+      pill = `● en marxa&nbsp;<span class="num" id="tick"></span>`
+      btns = `<button class="btn btn-primary" type="button" data-act="stop">Atura</button><button class="btn" type="button" data-act="switch">Canvia de tasca…</button><button class="btn btn-quiet" type="button" data-act="complete">Completa i atura</button>`
+    } else if (a.kind === 'block') {
+      pill = `Bloc ${F(a.block.s)}–${F(a.block.e)} · sense temporitzador`
+      btns = `<button class="btn btn-primary" type="button" data-act="start" data-id="${a.id}">Comença</button><button class="btn" type="button" data-act="switch">Una altra tasca…</button>`
+    } else if (a.kind === 'busy') {
+      pill = `Ocupat al calendari fins a les ${F(a.busy.e)}`
+      lead = t ? `<div class="small"><strong>Ara tens el calendari ocupat.</strong> Quan acabi, a les ${F(a.busy.e)}, et suggerim:</div>` : ''
+      btns = t ? `<button class="btn" type="button" data-act="start" data-id="${a.id}">Comença igualment</button>${blockOf(a.id) ? '' : `<button class="btn" type="button" data-act="plan" data-id="${a.id}">Programa…</button>`}` : ''
+    } else if (t) {
+      const free = nx ? nx.s - now : null
+      pill = nx ? `${D(free)} lliures fins a les ${F(nx.s)}` : 'Res més al calendari avui'
+      const why = [t.due === 'late' ? 'vençuda' : t.due === 'today' ? 'venç avui' : '', blockOf(a.id) ? '' : 'no té bloc'].filter(Boolean).join(', ')
+      lead = `<div class="small"><strong>Suggerida</strong>${why ? ' · ' + why : ''}</div>`
+      btns = `<button class="btn btn-primary" type="button" data-act="start" data-id="${a.id}">Comença</button>${blockOf(a.id) ? '' : `<button class="btn" type="button" data-act="plan" data-id="${a.id}">Programa…</button>`}<button class="btn btn-quiet" type="button" data-act="switch">Una altra</button>`
+    }
+    const st = t ? STATE[t.status] : null
+    const body = t ? `${lead}<div class="task">${esc(t.title)}</div>
+      <div class="small">${esc(t.projName)}${t.client ? ' · ' + esc(t.client) : ''} · <span class="pill ${t.status === 'doing' ? 'ok' : 'info'}">${st[0]} ${st[1]}</span> <span class="flag">${PRIO[t.prio]}</span>${t.due === 'fri' ? ' · venç divendres' : t.due ? ' · ' + DUE[t.due][1].toLowerCase() : ''}</div>` : '<div class="task">Res pendent per avui</div>'
+    const next = nx ? `<div class="next"><span class="small"><strong>Després</strong> · en ${D(nx.s - now)}</span><span><strong class="when num">${F(nx.s)}–${F(nx.e)}</strong> ${esc(nx.label)}</span></div>` : ''
+    const p = planned(), j = S.jornada
+    const meter = j ? `<div class="meter"><div class="track" aria-hidden="true"><div class="fill${p > j ? ' over' : ''}" style="width:${Math.min(100, p / j * 100)}%"></div></div><span class="val num">${D(p)} planificades de ${D(j)}</span></div>
+      <div class="small">${p <= j ? `${D(j - p)} de la jornada sense planificar` : `⚠ ${D(p - j)} per sobre de la jornada`}</div>`
+      : `<div class="meter unknown"><div class="track" aria-hidden="true"></div><span class="val num">${D(p)} planificades</span></div><div class="small">Sense jornada no es pot dir quant et queda. <a href="#">Posa-la</a></div>`
+    $('#now').innerHTML = `<h2 id="now-h" class="sr">Ara</h2>
+      <div class="row between wrapflex"><strong aria-hidden="true">Ara</strong>${pill ? `<span class="pill plain">${pill}</span>` : ''}</div>
+      <div>${body}</div><div class="row wrapflex">${btns}</div>${next}
+      <div class="hrs" aria-label="Les teves hores d'avui">${meter}<div class="small">Registrat <strong class="num" id="reg">${D(registered())}</strong> · blocs pendents: <strong class="num">${D(ahead())}</strong> de franja</div></div>`
+    tick()
+  }
+
+  function renderDay () {
+    const now = nowMin(), area = $('#area'), W = area.clientWidth || 600, conf = overlaps(S.blocks)
+    const inConf = new Set(conf.flatMap(c => [c.a.id, c.b?.id].filter(Boolean)))
+    const rows = {}, ends = []
+    ;[...S.blocks].sort((a, b) => a.s - b.s).forEach(b => { let r = ends.findIndex(e => e <= b.s); if (r < 0) r = ends.length; ends[r] = b.e; rows[b.id] = r })
+    $('#day').style.setProperty('--planh', `${4 + Math.max(1, ends.length) * 30}px`)
+    let labEnd = -99, labs = '', spill = []
+    $('#lane-plan').innerHTML = [...S.blocks].sort((a, b) => a.s - b.s).map(b => {
+      const t = S.tasks[b.task], st = STATE[t.status], w = (b.e - b.s) / SPAN * W
+      const movable = t.status !== 'done' && b.s >= now, resizable = t.status !== 'done' && b.e > now, past = t.status !== 'done' && b.s < now
+      const short = w < 64
+      if (short) {
+        const text = `↑ ${t.short} · ${D(b.e - b.s)}`, tw = text.length * 6.2, x = Math.min(Math.max(pct(b.s) / 100 * W, labEnd + 8), W - tw)
+        if (x < labEnd + 8) spill.push(text.slice(2)); else { labs += `<span class="shortlab" style="left:${x}px">${esc(text)}</span>`; labEnd = x + tw }
+      }
+      const aria = `${t.title}, ${F(b.s)} a ${F(b.e)}, ${st[1].toLowerCase()}${inConf.has(b.id) ? ', en conflicte' : ''}.${movable ? ' Fletxes: mou 15 minuts.' : ''}${resizable ? ' Maj i fletxes: durada.' : ''} Retorn: ${past ? 'reprograma' : 'opcions'}.`
+      return `<div class="seg-b p-${t.proj}${short ? ' short' : ''}${movable ? ' movable' : ''}" style="left:${pct(b.s)}%;width:${(b.e - b.s) / SPAN * 100}%;top:${4 + rows[b.id] * 30}px" data-bid="${b.id}" tabindex="0" role="button" aria-label="${esc(aria)}"><span aria-hidden="true">${st[0]}</span>${short ? '' : `<span class="lbl" aria-hidden="true">${esc(t.short)}</span>`}${resizable && !short ? '<span class="grip" aria-hidden="true"></span>' : ''}</div>`
+    }).join('')
+    $('#lane-labs').innerHTML = labs
+    $('#spill').hidden = !spill.length; $('#spill').textContent = spill.length ? `Blocs curts sense lloc per a l'etiqueta: ${spill.join(', ')}` : ''
+    const ses = [...S.sessions.map(x => ({ ...x, run: false })), ...(S.timer ? [{ task: S.timer.task, s: S.timer.since, e: now, run: true }] : [])]
+    $('#lane-done').innerHTML = ses.map(x => { const w = (x.e - x.s) / SPAN * W; return `<span class="seg-b ${x.run ? 'running' : 'session'} rs" style="left:${pct(x.s)}%;width:${(x.e - x.s) / SPAN * 100}%">${w > 44 ? esc(S.tasks[x.task].short.split(' ')[0]) + (x.run ? ' · en marxa' : ' · ' + D(x.e - x.s)) : ''}</span>` }).join('')
+    $('#lane-cal').innerHTML = S.busy.map(c => `<span class="seg-b busy rs" style="left:${pct(c.s)}%;width:${(c.e - c.s) / SPAN * 100}%">Ocupat</span>`).join('')
+    const guides = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(h => `<i class="guide" style="left:${h / 11 * 100}%"></i>`).join('')
+    $('#overlay').innerHTML = guides + conf.map(c => `<i class="clashband${c.kind === 'block' ? ' bb' : ''}" style="left:${pct(c.s)}%;width:${(c.e - c.s) / SPAN * 100}%"></i>`).join('') +
+      `<i class="nowline" style="left:${pct(now)}%"></i><span class="nowtag" style="left:${pct(now)}%">ara ${F(now)}</span>`
+    $('#conf').innerHTML = conf.length
+      ? `<details class="confs"><summary class="pill late" id="conf-sum" aria-label="${conf.length} conflictes a l'agenda: mostra'ls">⚠ ${conf.length} conflicte${conf.length > 1 ? 's' : ''}</summary><div class="pop">${conf.map(c => `<div class="confrow"><span><strong class="num">${F(c.s)}–${F(c.e)}</strong> · ${esc(confText(c))}</span><button class="btn btn-sm" type="button" data-act="move" data-bid="${(c.b || c.a).id}" aria-label="Mou ${esc(S.tasks[(c.b || c.a).task].title)}">Mou</button></div>`).join('')}</div></details>`
+      : '<span class="pill ok">✓ Sense conflictes</span>'
+    // safata: per programar + demà
+    const open = todayTasks(null).filter(t => S.unplanned.includes(t.id) || (!t.block && t.id !== S.timer?.task && !S.later.some(x => x.task === t.id)))
+    $('#tray').innerHTML = `<strong>Per programar:</strong>${open.length ? open.map(t => `<button class="chip" type="button" data-act="plan" data-id="${t.id}" data-drag="${t.id}" aria-label="Programa ${esc(t.title)}">${esc(t.short)} · ${t.due ? dueTxt(t) : 'sense data'}</button>`).join('') : '<span class="muted">res</span>'}
+      <span class="drop" id="drop-tomorrow" aria-hidden="true">→ Demà${S.later.some(x => x.day === 'fri') ? ` · ${S.later.filter(x => x.day === 'fri').map(x => `${esc(S.tasks[x.task].short)} ${F(x.s)}`).join(', ')}` : ' · arrossega-hi un bloc'}</span>`
+      + (S.later.some(x => x.day !== 'fri') ? `<span class="muted">Altres dies: ${S.later.filter(x => x.day !== 'fri').map(x => `${esc(S.tasks[x.task].short)} ${esc(dayName(x.day).toLowerCase())} ${F(x.s)}`).join(', ')}</span>` : '')
+    renderAgenda(now, conf)
+  }
+
+  function renderAgenda (now, conf) {
+    const clash = new Set(conf.flatMap(c => [c.a.id, c.b?.id].filter(Boolean)))
+    const withBtns = mobile() || $('#day').classList.contains('listview')
+    const rows = []
+    const ses = [...S.sessions.map(x => ({ ...x })), ...(S.timer ? [{ task: S.timer.task, s: S.timer.since, e: now, run: true }] : [])]
+    const sub = x => x.run ? `En marxa des de les ${F(x.s)} · ${D(x.e - x.s)}` : `Fet ${F(x.s)}–${F(x.e)} · ${D(x.e - x.s)}`
+    const used = new Set()
+    S.blocks.forEach(b => {
+      const t = S.tasks[b.task], st = STATE[t.status][1].toLowerCase(), act = t.status !== 'done'
+      const mine = ses.filter(x => x.task === b.task && !used.has(x) && Math.max(x.s, b.s) < Math.max(Math.min(x.e, b.e), x.s + 1)); mine.forEach(x => used.add(x))
+      rows.push({ s: b.s, e: b.e, k: `Bloc · ${st}`, d: `${t.title} · ${t.projName}${clash.has(b.id) ? ' · conflicte' : ''}`, sub: mine.map(sub).join(' · '), clash: clash.has(b.id), cur: b.s <= now && now < b.e && t.status !== 'done', open: mine.some(x => x.run), bid: act ? b.id : null, late: act && b.e <= now })
+    })
+    ses.filter(x => !used.has(x)).forEach(x => rows.push({ s: x.s, e: x.e, k: x.run ? 'Fet · en marxa' : 'Fet', d: `${S.tasks[x.task].title} · ${x.run ? D(x.e - x.s) + ' fins ara' : D(x.e - x.s)}`, cur: x.run, open: x.run }))
+    S.busy.forEach(c => rows.push({ s: c.s, e: c.e, k: 'Calendari', d: 'Ocupat', clash: conf.some(x => x.kind === 'busy' && x.s >= c.s && x.e <= c.e) }))
+    rows.push({ s: now, e: now, k: 'Ara', now: true })
+    rows.sort((a, b) => a.s - b.s || (a.now ? 1 : 0) - (b.now ? 1 : 0))
+    const past = rows.filter(r => !r.now && !r.open && !r.late && r.e <= now).length
+    $('#agenda').innerHTML = rows.map(r => r.now
+      ? `<li class="nowrow"><span class="h">${F(now)}</span><span class="k">Ara</span><span class="d"></span></li>`
+      : `<li class="${[r.e <= now && !r.open && !r.late ? 'ispast' : '', r.cur ? 'cur' : '', r.clash ? 'clash' : ''].join(' ')}"><span class="h">${F(r.s)}–${F(r.e)}</span><span class="k">${r.late ? 'Bloc · no fet' : r.k}</span><span class="d">${esc(r.d)}${r.sub ? `<span class="sub">${esc(r.sub)}</span>` : ''}</span>${r.bid && withBtns ? `<span class="act"><button class="btn btn-sm" type="button" data-act="move" data-bid="${r.bid}" aria-label="${r.late ? 'Reprograma' : 'Mou'} ${esc(r.d.split(' · ')[0])}">${r.late ? 'Reprograma' : 'Mou'}</button></span>` : '<span></span>'}</li>`).join('')
+    const pf = $('#pastfold'), showing = $('#day').classList.contains('showpast')
+    pf.hidden = !mobile() || !past; pf.textContent = showing ? 'Amaga el que ja ha passat' : `Mostra el que ja ha passat (${past})`
+  }
+
+  function renderTasks () {
+    const a = ara(), list = todayTasks(a.id)
+    $('#tasks-count').textContent = `· ${list.length} més${a.id ? ', a part de la d\'Ara' : ''}`
+    $('#tasks').innerHTML = list.map(t => {
+      const st = STATE[t.status], b = t.block, now = nowMin()
+      const lt = S.later.find(x => x.task === t.id)
+      const when = b ? `bloc ${F(b.s)}${b.e <= now ? ' (passat)' : ''}` : lt ? `bloc ${dayName(lt.day).toLowerCase()} ${F(lt.s)}` : 'sense bloc'
+      const opts = Object.entries(STATE).filter(([k]) => k !== t.status).map(([k, [g, n]]) => `<button type="button" data-act="status" data-id="${t.id}" data-st="${k}">${g} ${n}</button>`).join('')
+      return `<li><button class="check" role="checkbox" aria-checked="false" type="button" data-act="done" data-id="${t.id}" aria-label="Completa ${esc(t.title)}"><span></span></button>
+        <div><div class="title">${esc(t.title)}</div><div class="meta">${t.due && DUE[t.due] ? `<span class="pill ${DUE[t.due][0]}">${DUE[t.due][1]}</span> ` : ''}${esc(t.projName)} · ${when} · <span class="flag">${PRIO[t.prio]}</span></div></div>
+        <div class="side">${b || lt ? (b && b.e <= now ? `<button class="btn btn-sm" type="button" data-act="move" data-bid="${b.id}" aria-label="Reprograma ${esc(t.title)}">Reprograma</button>` : '') : `<button class="btn btn-sm" type="button" data-act="plan" data-id="${t.id}" aria-label="Programa ${esc(t.title)}">Programa</button>`}
+          <details class="menu"><summary class="btn btn-sm btn-quiet" data-act="menu" data-id="${t.id}" aria-label="Estat de ${esc(t.title)}: ${st[1]}. Canvia'l">${st[0]} ${st[1]} ▾</summary><div class="pop" role="group" aria-label="Estat nou">${opts}</div></details></div></li>`
+    }).join('') || '<li><span></span><div class="muted">No queda res més per avui.</div><span></span></li>'
+    const done = Object.values(S.tasks).filter(t => t.status === 'done').map(t => esc(t.short))
+    $('#donetoday').innerHTML = done.length ? `<strong>✓ Fetes avui:</strong> ${done.join(', ')}` : ''
+  }
+
+  function renderAtt () {
+    const items = [...ATT.filter(x => S.att.includes(x.id)),
+      ...Object.entries(S.tasks).filter(([, t]) => t.status === 'blocked').map(([id, t]) => ({ id, kind: 'blocked', t: t.title, why: `Bloquejada ara · ${t.projName} · digues què espera`, btn: 'Desbloqueja', aria: `Desbloqueja ${t.title}`, act: id }))]
+    const limit = mobile() ? 2 : 99
+    $('#att-count').textContent = `· ${items.length}`
+    $('#att-list').innerHTML = items.map((x, i) => `<li class="${x.sev ? 'sev-' + x.sev : ''}${!attOpen && i >= limit ? ' cut' : ''}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[x.kind]}</svg><div><div class="t">${esc(x.t)}</div><div class="why">${esc(x.why)}</div></div><button class="btn btn-sm" type="button" data-att="${x.id}" aria-label="${esc(x.aria)}"${x.open ? ` data-open="${x.open}" aria-haspopup="dialog"` : x.act ? ` data-act="status" data-st="todo" data-id="${x.act}"` : ` data-say="Prototip: al producte obre la pàgina d'aquest avís"`}>${x.btn}</button></li>`).join('')
+    const rest = items.slice(limit), by = {}
+    rest.forEach(x => { by[x.kind] = (by[x.kind] || 0) + 1 })
+    const more = $('#att-more')
+    more.hidden = items.length <= limit
+    more.setAttribute('aria-expanded', String(attOpen))
+    more.textContent = attOpen ? 'Mostra menys' : `Mostra ${rest.length} més: ${Object.entries(by).map(([k, n]) => `${n} ${KIND[k][n === 1 ? 0 : 1]}`).join(', ')}`
+    $('#as-ctx').innerHTML = `<span class="pill plain">Avui · dijous 4/12 · ${F(nowMin())}</span><span class="pill plain">${items.length} avisos</span><span class="pill plain">${overlaps(S.blocks).length} conflictes</span><span class="pill plain">${D(planned())} planificades</span>`
+  }
+
+  function renderWeek () {
+    const today = planned() / 60, fri = 9 + S.later.filter(x => x.day === 'fri').reduce((m, x) => m + x.e - x.s, 0) / 60
+    const days = [['dl', 7, 8], ['dt', 8, 8], ['dc', 6, 8], ['dj · avui', today, 8], ['dv', fri, 6]], k = 8, base = 96
+    const known = !!S.jornada
+    const bars = days.map(([d, h, cap], i) => {
+      const x = 4 + i * 56, over = known && h > cap, y = base - h * k
+      return `<rect class="${over ? 'ov' : 'pl'}" x="${x}" y="${y}" width="36" height="${h * k}" rx="3"/>` +
+        (known ? `<line class="cap" x1="${x - 4}" x2="${x + 40}" y1="${base - cap * k}" y2="${base - cap * k}"/>` : '') +
+        `<text x="${x + 18}" y="${Math.min(y, known ? base - cap * k : y) - 5}" text-anchor="middle"${i >= 3 ? ' font-weight="700"' : ''}>${known ? `${String(+h.toFixed(2)).replace('.', ',')}/${cap}` : `${String(+h.toFixed(2)).replace('.', ',')} h`}</text>` +
+        `<text x="${x + 18}" y="${base + 14}" text-anchor="middle"${i === 3 ? ' font-weight="700"' : ''}>${d}</text>`
+    }).join('')
+    $('#week-svg').innerHTML = `<svg viewBox="0 0 300 130" aria-hidden="true"><g transform="translate(12,10)">${bars}</g></svg>`
+    $('#week-sub').textContent = known ? 'planificat · ratlla = jornada' : 'planificat · sense jornada'
+    const NAME = { dl: 'Dilluns', dt: 'Dimarts', dc: 'Dimecres', 'dj · avui': 'Dijous (avui)', dv: 'Divendres' }, h2 = h => String(+h.toFixed(2)).replace('.', ',')
+    const over = days.filter(([, h, cap]) => known && h > cap)
+    $('#week-note').textContent = known
+      ? (over.length ? over.map(([d, h, cap]) => `⚠ ${NAME[d]}: ${h2(h)} h de ${cap} h (+${h2(h - cap)} h)`).join(' · ') : 'Cap dia per sobre de la jornada.')
+      : 'Sense jornada no es pot dir si és massa.'
+    $('#week-alt').innerHTML = days.map(([d, h, cap]) => `<li>${NAME[d]}: ${h2(h)} h planificades${known ? ` de ${cap} h${h > cap ? ', per sobre' : ''}` : ''}</li>`).join('')
+  }
+
+  function renderQuick () { const l = $$('#qlist li'); $('#qcount').textContent = `${l.filter(x => x.classList.contains('done')).length} de ${l.length} fetes` }
+
+  function renderAll () {
+    const f = document.activeElement, ds = f?.dataset || {}
+    const key = f?.id ? '#' + f.id : ds.att ? `[data-att="${ds.att}"]` : ds.bid ? `[data-bid="${ds.bid}"]${ds.act ? `[data-act="${ds.act}"]` : ':not([data-act])'}` : ds.act ? `[data-act="${ds.act}"]${ds.id ? `[data-id="${ds.id}"]` : ''}` : null
+    renderNow(); renderDay(); renderTasks(); renderAtt(); renderWeek(); renderQuick()
+    if (key && !document.contains(f)) focusVis(key) || (ds.bid && focusVis(`[data-bid="${ds.bid}"]`)) || (f.closest?.('#tasks') && focusVis('#tasks-h')) || (f.closest?.('#att-list') && focusVis('#att-h'))
+  }
+
+  function tick () {
+    const el = $('#tick'); $('#clock').textContent = F(nowMin())
+    if (el && S.timer) { const s = Math.max(0, Math.floor(nowSec() - S.timer.since * 60)); el.textContent = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
+  }
+  let lastMin
+  setInterval(() => { tick(); const m = nowMin(); if (m !== lastMin) { lastMin = m; if (!drag && !document.querySelector('dialog[open], details.menu[open], details.confs[open]')) renderAll() } }, 1000)
+
+  // ---------- moure blocs: ratolí/tacte ----------
+  const area = $('#area')
+  area.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.seg-b[data-bid]'); if (!el) return
+    const b = S.blocks.find(x => x.id === el.dataset.bid), t = S.tasks[b.task], now = nowMin()
+    const mode = e.target.classList.contains('grip') ? 'resize' : 'move'
+    drag = { el, b, mode, x0: e.clientX, s: b.s, e: b.e, moved: false, ok: mode === 'move' ? t.status !== 'done' && b.s >= now : t.status !== 'done' && b.e > now }
+    el.setPointerCapture(e.pointerId)
+  })
+  area.addEventListener('pointermove', e => {
+    if (!drag) return
+    const dx = e.clientX - drag.x0; if (Math.abs(dx) > 4) drag.moved = true
+    if (!drag.moved || !drag.ok) return
+    const dm = Math.round(dx / area.clientWidth * SPAN / 15) * 15, min = minStart(), b = drag.b, len = drag.e - drag.s
+    if (drag.mode === 'move') { drag.ns = Math.min(Math.max(drag.s + dm, min), DAY1 - len); drag.ne = drag.ns + len }
+    else { drag.ns = drag.s; drag.ne = Math.min(Math.max(drag.e + dm, Math.max(drag.s + 15, min)), DAY1) }
+    drag.el.classList.add('dragging'); drag.el.style.left = pct(drag.ns) + '%'; drag.el.style.width = (drag.ne - drag.ns) / SPAN * 100 + '%'
+    const fake = S.blocks.filter(x => x !== b).concat([{ id: 'tmp', task: b.task, s: drag.ns, e: drag.ne }])
+    const n = overlaps(fake).filter(c => c.a.id === 'tmp' || c.b?.id === 'tmp').length
+    $('#dragtag')?.remove(); drag.el.parentElement.insertAdjacentHTML('beforeend', `<span class="dragtag" id="dragtag" style="left:${pct(drag.ns)}%;top:${drag.el.offsetTop}px">${F(drag.ns)}–${F(drag.ne)}${n ? ` · ⚠ ${n}` : ' · ✓'}</span>`)
+    const dz = $('#drop-tomorrow'), r = dz.getBoundingClientRect(), over = drag.mode === 'move' && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 30 && e.clientY < r.bottom + 30
+    dz.classList.toggle('over', over); drag.tomorrow = over
+  })
+  const cancelDrag = () => { if (!drag) return; drag = null; $('#drop-tomorrow')?.classList.remove('over'); renderDay(); say('Moviment cancel·lat') }
+  area.addEventListener('pointercancel', cancelDrag)
+  addEventListener('keydown', e => { if (e.key === 'Escape' && drag) { e.preventDefault(); cancelDrag() } })
+  area.addEventListener('pointerup', () => {
+    if (!drag) return
+    const d = drag; drag = null; $('#drop-tomorrow')?.classList.remove('over')
+    if (!d.moved) { openMove(d.b.id, d.el); return }
+    if (!d.ok) { renderDay(); if (S.tasks[d.b.task].status !== 'done') openMove(d.b.id, d.el); else say('Aquest bloc ja està fet'); return }
+    if (d.tomorrow) toTomorrow(d.b); else if (d.ns != null) moveBlock(d.b, d.ns, d.ne, d.mode === 'move' ? 'ara és' : 'ara dura fins a les')
+    else renderDay()
+  })
+  // teclat: fletxes = mou 15 min; Maj+fletxes = durada; Retorn/espai = opcions
+  area.addEventListener('keydown', e => {
+    const el = e.target.closest('.seg-b[data-bid]'); if (!el) return
+    const b = S.blocks.find(x => x.id === el.dataset.bid), t = S.tasks[b.task], now = nowMin(), min = minStart()
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMove(b.id, el); return }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const d = e.key === 'ArrowRight' ? 15 : -15
+    if (e.shiftKey) { if (t.status === 'done' || b.e <= now) return say('No es pot canviar'); const ne = Math.min(Math.max(b.e + d, Math.max(b.s + 15, min)), DAY1); moveBlock(b, b.s, ne, 'ara dura') }
+    else { if (t.status === 'done') return say('Ja està fet'); if (b.s < now) return say('Ja ha començat: prem Retorn per moure el que queda o reprogramar-lo'); const ns = Math.min(Math.max(b.s + d, min), DAY1 - (b.e - b.s)); moveBlock(b, ns, ns + b.e - b.s) }
+  })
+  // ajuda visible quan un bloc té el focus
+  area.addEventListener('focusin', e => { const el = e.target.closest('.seg-b[data-bid]'); if (!el) return; const b = S.blocks.find(x => x.id === el.dataset.bid); $('#hint').classList.add('on'); $('#hint').textContent = `«${S.tasks[b.task].short}» ${F(b.s)}–${F(b.e)} · ${b.s >= nowMin() ? '← → mou 15 min · Maj+← → durada · ' : ''}Retorn: ${b.s < nowMin() ? 'reprograma' : 'opcions'}` })
+  const HINT = $('#hint').textContent
+  area.addEventListener('focusout', () => { $('#hint').classList.remove('on'); $('#hint').textContent = HINT })
+  // arrossegar de «Per programar» al dia
+  $('#tray').addEventListener('pointerdown', e => {
+    const chip = e.target.closest('[data-drag]'); if (!chip || mobile()) return
+    const g = document.createElement('div'); g.className = 'ghost pill info'; g.textContent = chip.textContent; g.hidden = true; document.body.append(g)
+    const id = chip.dataset.drag, x0 = e.clientX, y0 = e.clientY
+    const lane = $('#lane-plan').getBoundingClientRect(), base = chip.textContent
+    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 5) {
+      g.hidden = false; g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px'
+      const inLane = ev.clientX >= lane.left && ev.clientX <= lane.right && ev.clientY >= lane.top - 20 && ev.clientY <= lane.bottom + 20
+      const s = Math.max(minStart(), Math.round(((ev.clientX - lane.left) / lane.width * SPAN + DAY0) / 15) * 15)
+      g.textContent = inLane ? (fitsToday(s, s + 60) ? `${base} → ${F(s)}–${F(s + 60)}` : `${base} · no hi cap`) : base } }
+    const clean = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc_); g.remove() }
+    const cancel = () => { clean(); chip.dataset.dragged = '1'; say('Moviment cancel·lat') }
+    const esc_ = ev => { if (ev.key === 'Escape') { ev.preventDefault(); cancel() } }
+    addEventListener('pointercancel', cancel); addEventListener('keydown', esc_)
+    const up = ev => {
+      clean()
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 5) return // clic: el gestiona data-act="plan"
+      chip.dataset.dragged = '1'
+      const r = $('#lane-plan').getBoundingClientRect()
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top - 20 && ev.clientY <= r.bottom + 20) {
+        const s = Math.max(minStart(), Math.min(DAY1 - 60, Math.round(((ev.clientX - r.left) / r.width * SPAN + DAY0) / 15) * 15))
+        if (fitsToday(s, s + 60)) schedule(id, s, 60); else { toast("Avui ja no hi cap una hora abans de les 19:00: tria un altre moment"); openMove(id, chip, true) }
+      }
+    }
+    addEventListener('pointermove', mv); addEventListener('pointerup', up)
+  })
+
+  // ---------- diàleg de moure / programar ----------
+  let mv = null, opener = null
+  function openMove (target, from, isNew) {
+    const now = nowMin(), min = minStart()
+    const b = isNew ? null : S.blocks.find(x => x.id === target), id = isNew ? target : b.task, t = S.tasks[id]
+    const started = b && b.s < now && now < b.e, gone = b && b.e <= now, done = t.status === 'done'
+    mv = { b, id, started, gone }
+    $('#mv-h').textContent = b ? `Mou «${t.title}»` : `Programa «${t.title}»`
+    const left = started ? b.e - now : null
+    $('#mv-sub').textContent = done ? 'Aquest bloc ja està fet: no es pot moure.'
+      : started ? `Ara és ${F(b.s)}–${F(b.e)} i ja ha començat. El que ja ha passat es queda; aquí mous el que queda (${D(left)}).`
+      : gone ? `Era ${F(b.s)}–${F(b.e)} i no s'ha fet. Reprograma'l per a avui o un altre dia.`
+      : b ? `Ara és ${F(b.s)}–${F(b.e)}.` : `${t.projName}${t.due ? ' · ' + dueTxt(t) : ''}. Proposem el primer forat lliure.`
+    mv.dur = b ? (started ? left : b.e - b.s) : 60
+    mv.s0 = b && !started && !gone ? b.s : null
+    $('#mv-day').innerHTML = DAYS.filter(d => !(!b && d[0] !== 'today')).map(d => `<option value="${d[0]}">${d[1]}</option>`).join('')
+    const durs = [...new Set([15, 30, 45, 60, 90, 120, 180, mv.dur])].sort((a, c) => a - c)
+    $('#mv-dur').innerHTML = durs.map(d => `<option value="${d}"${d === mv.dur ? ' selected' : ''}>${D(d)}</option>`).join('')
+    fillStarts()
+    ;['#mv-day', '#mv-start', '#mv-dur'].forEach(x => { $(x).disabled = done })
+    $('#mv-save').hidden = done; $('#mv-unplan').hidden = !b || done
+    $('#mv-unplan').textContent = started ? 'Treu el que queda' : 'Treu del dia'
+    preview(); opener = from; $('#move').showModal()
+  }
+  // mateixa franja per a tots els camins: de les 8:00 (o d'ara, avui) a les 19:00
+  function fillStarts () {
+    const day = $('#mv-day').value, today = day === 'today', min = today ? minStart() : DAY0, dur = +$('#mv-dur').value
+    const want = today ? (mv.s0 ?? (mv.b ? firstFree(dur, min, mv.b) : firstFree(dur, min))) : (freeOn(day, dur, mv.b ? Math.max(DAY0, mv.b.s) : 540) ?? DAY0)
+    const starts = []; for (let s = min; s <= DAY1 - 15; s += 15) starts.push(s)
+    if (today && mv.s0 != null && !starts.includes(mv.s0)) starts.unshift(mv.s0)
+    const cur = +$('#mv-start').value, keep = mv.dayWas === day && starts.includes(cur)
+    $('#mv-start').innerHTML = starts.map(s => `<option value="${s}"${s === (keep ? cur : want) ? ' selected' : ''}>${F(s)}</option>`).join('')
+    mv.dayWas = day
+  }
+  function preview () {
+    if (!mv) return
+    const day = $('#mv-day').value, s = +$('#mv-start').value, e = s + +$('#mv-dur').value, out = e > DAY1
+    let clashes
+    if (day === 'today') {
+      const fake = S.blocks.filter(x => x !== mv.b).concat([{ id: 'tmp', task: mv.id, s, e }])
+      clashes = overlaps(fake).filter(c => c.a.id === 'tmp' || c.b?.id === 'tmp').map(c => `${F(c.s)}–${F(c.e)} ${c.kind === 'busy' ? 'amb el calendari' : 'amb «' + S.tasks[c.a.id === 'tmp' ? c.b.task : c.a.task].short + '»'}`)
+    } else clashes = otherClash(day, s, e).map(x => `${F(Math.max(s, x.s))}–${F(Math.min(e, x.e))} amb ${x.label}`)
+    $('#mv-preview').textContent = out ? `Passaria de les 19:00, el final de la franja: escurça'l, avança'l o tria un altre dia.`
+      : `Quedarà ${day === 'today' ? 'avui' : dayName(day).toLowerCase()}, ${F(s)}–${F(e)} · ${clashes.length ? '⚠ ' + clashes.join(', ') : 'sense conflictes'}`
+    $('#mv-save').disabled = out
+    $('#mv-save').textContent = !mv.b ? 'Programa' : day === 'today' ? 'Desa' : `Passa a ${DAYS.find(d => d[0] === day)[2] || dayName(day).toLowerCase()}`
+  }
+  $('#mv-day').addEventListener('change', () => { fillStarts(); preview() })
+  $('#mv-start').addEventListener('change', preview); $('#mv-dur').addEventListener('change', preview)
+  $('#mv-save').addEventListener('click', () => {
+    const day = $('#mv-day').value, s = +$('#mv-start').value, d = +$('#mv-dur').value, m = mv
+    if (s + d > DAY1) return
+    if (day === 'today' && s !== m.s0 && !fitsToday(s, s + d)) { fillStarts(); preview(); $('#mv-preview').textContent = "Aquesta hora ja ha passat mentre decidies: t'hem posat la primera disponible. " + $('#mv-preview').textContent; return }
+    $('#move').close()
+    if (!m.b) return schedule(m.id, s, d)
+    if (day !== 'today') { opener = $('#day-h'); return toDay(m.b, day, s, d) }
+    moveBlock(m.b, s, s + d)
+  })
+  $('#mv-unplan').addEventListener('click', () => { const b = mv.b, st = mv.started; opener = $('#day-h'); $('#move').close(); if (st) commit(() => { b.e = nowMin(); if (!S.unplanned.includes(b.task)) S.unplanned.push(b.task) }, `El que queda de «${S.tasks[b.task].short}» és a «Per programar»`, '#day-h'); else unplan(b) })
+  $('#day-h').tabIndex = -1
+
+  // ---------- accions (delegació) ----------
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]'); if (!el) return
+    const a = el.dataset.act, id = el.dataset.id
+    if (a === 'plan') { if (el.dataset.dragged) { delete el.dataset.dragged; return } openMove(id, el, true) }
+    if (a === 'move') openMove(el.dataset.bid, el)
+    if (a === 'start') startTask(id)
+    if (a === 'stop') { const t = S.tasks[S.timer.task].title, d = nowMin() - S.timer.since; commit(closeTimer, `Temporitzador aturat: ${D(d)} a «${t}»`, '#now [data-act="start"], #now .btn-primary') }
+    if (a === 'complete') { const id2 = S.timer.task; commit(() => { closeTimer(); S.tasks[id2].status = 'done' }, `Feta i aturada: «${S.tasks[id2].title}»`, '#now .btn-primary') }
+    if (a === 'done') setStatus(id, 'done')
+    if (a === 'status') { const m = el.closest('details'); if (m) m.open = false; setStatus(id, el.dataset.st) }
+    if (a === 'switch') openSwitch(el)
+  })
+  function openSwitch (from) {
+    const cur = S.timer?.task, list = todayTasks(cur)
+    $('#switch-sub').textContent = cur ? `S'aturarà «${S.tasks[cur].title}» amb ${D(nowMin() - S.timer.since)} i començarà la que triïs.` : 'El temporitzador començarà a la que triïs.'
+    $('#switch-opts').innerHTML = '<legend class="sr">Tasca</legend>' + list.map((t, i) => `<label class="opt"><input type="radio" name="t" value="${t.id}"${i === 0 ? ' checked' : ''}> ${esc(t.title)}${t.due ? ' · ' + dueTxt(t) : t.block ? ' · bloc ' + F(t.block.s) : ''}</label>`).join('')
+    opener = from; $('#switch').showModal()
+  }
+  $('#switch-go').addEventListener('click', () => { const v = $('#switch input:checked')?.value; $('#switch').close(); if (v) startTask(v) })
+  // revisió de proposta: sempre s'obre a l'estat inicial
+  $('#review').addEventListener('close', () => { $('#rej1').hidden = true; $('#rv-ok').hidden = false; $('#rv-rej').hidden = false; $('#rv-send').hidden = true })
+  $('#rv-rej').addEventListener('click', () => { $('#rej1').hidden = false; $('#rv-ok').hidden = true; $('#rv-rej').hidden = true; $('#rv-send').hidden = false; $('#rej1t').focus() })
+  const resolveProp = msg => { opener = $('#att-h'); $('#review').close(); commit(() => { S.att = S.att.filter(x => x !== 'prop1') }, msg) ; $('#att-list button')?.focus() }
+  $('#rv-ok').addEventListener('click', () => resolveProp('Proposta aprovada: fita «Lliurament beta» creada'))
+  $('#rv-send').addEventListener('click', () => resolveProp('Proposta rebutjada amb el motiu'))
+  $('#att-more').addEventListener('click', () => { const i = $$('#att-list li').findIndex(li => li.classList.contains('cut')); attOpen = !attOpen; renderAtt(); if (attOpen && i >= 0) $$('#att-list li')[i]?.querySelector('button')?.focus() })
+  $('#pastfold').addEventListener('click', () => { const d = $('#day'), on = !d.classList.toggle('showpast') ? false : true; $('#pastfold').setAttribute('aria-expanded', String(on)); renderDay(); if (on) $('#agenda li')?.setAttribute('tabindex', '-1'), $('#agenda li')?.focus() })
+
+  // llista ràpida
+  $('#qlist').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); b.closest('li').classList.toggle('done', on); renderQuick(); say(on ? 'Fet' : 'Pendent') })
+  $('#qform').addEventListener('submit', e => {
+    e.preventDefault(); const v = $('#q').value.trim(); if (!v) return
+    const li = document.createElement('li'); li.innerHTML = '<button class="check" role="checkbox" aria-checked="false" type="button" data-q><span></span></button><div class="title"></div><span></span>'
+    li.querySelector('.title').textContent = v; li.querySelector('button').setAttribute('aria-label', `Fet: ${v}`)
+    $('#qlist').insertBefore(li, $('#qlist li.done')); $('#q').value = ''; renderQuick(); say(`Afegit: ${v}`)
+  })
+
+  // diàlegs, dreceres, controls del prototip
+  document.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; opener = b; $('#' + b.dataset.open).showModal() })
+  $$('dialog').forEach(d => d.addEventListener('close', () => { opener?.focus?.(); mv = null }))
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()))
+  document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (!b) return; say(b.dataset.say); if (b.closest('#att-list')) toast(b.dataset.say) })
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(), typing = /input|textarea|select/i.test(document.activeElement?.tagName)
+    if ((e.metaKey || e.ctrlKey) && k === 'j') { e.preventDefault(); opener = document.activeElement; $('#assistant').showModal() }
+    if ((e.metaKey || e.ctrlKey) && k === 'z' && !typing && !document.querySelector('dialog[open]')) { e.preventDefault(); doUndo() }
+  })
+  const press = (sel, b) => $$(sel).forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+  $$('[data-case]').forEach(b => b.addEventListener('click', () => { initCase(b.dataset.case); renderAll(); press('[data-case]', b) }))
+  $$('[data-theme-set]').forEach(b => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.themeSet; press('[data-theme-set]', b) }))
+  $$('[data-role]').forEach(b => b.addEventListener('click', () => {
+    const admin = b.dataset.role === 'admin'
+    $$('.admin-only').forEach(el => { el.hidden = !admin }); $$('.member-only').forEach(el => { el.hidden = admin })
+    press('[data-role]', b)
+  }))
+  $$('[data-view]').forEach(b => b.addEventListener('click', () => { $('#day').classList.toggle('listview', b.dataset.view === 'list'); press('[data-view]', b); renderDay() }))
+  matchMedia('(max-width: 760px)').addEventListener('change', renderAll)
+  addEventListener('resize', () => { if (!drag) renderDay() })
+  if (mobile()) $('#team').open = false
+  if (new URLSearchParams(location.search).has('clean')) document.documentElement.classList.add('proto-clean')
+  initCase('running'); renderAll()
+</script>
+</body>
+</html>
