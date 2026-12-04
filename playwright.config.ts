@@ -126,6 +126,9 @@ export default defineConfig({
     // denied, whatever is granted, so nothing could be shown.
     { name: 'push', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.64' } } },
     { name: 'push-mobile', testMatch: /push\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, baseURL: `http://127.0.0.1:${PUSH_PORT}`, channel: 'chromium', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.65' } } },
+    // The product's own site and the installation's address (v0.28.1): landing, redirects, axe in light and dark.
+    { name: 'landing', testMatch: /landing\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.70' } } },
+    { name: 'landing-mobile', testMatch: /landing\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.71' } } },
     { name: 'keyboard-client-mobile', testMatch: /keyboard-client\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.5' } } },
   ],
   webServer: [
@@ -140,6 +143,9 @@ export default defineConfig({
     appServer(PORT, {
       // OAuth on for the consent page; the suite never asks for a real client document (no outbound request).
       MCP_OAUTH: 'on',
+      // `site.test` plays the product's own site (v0.28.1): the landing at /, everything else sent to 127.0.0.1. The
+      // tests reach it with `X-Forwarded-Host`, as a proxy would send it (e2e/landing.spec.ts).
+      LANDING_HOSTS: 'site.test',
       // Calendar integration on (CalDAV only, no Google client); the fixture's credentials use this throwaway key.
       CALENDAR_ENCRYPTION_KEY: 'ZTJlLW9ubHktY2FsZW5kYXIta2V5LW5vdC1yZWFsLTA=',
       // The assistant talks to the local fake model (the admin still has to turn it on).

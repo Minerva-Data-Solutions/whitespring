@@ -172,6 +172,28 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [La salut de projectes en eines comparables](../product/plans/project-health/decisions/01-la-salut-de-projectes-en-eines-comparables.md) | INICIAL (recerca) | estat declarat o calculat, mai combinats; en ordre / en risc / fora de pla + gris; avanç per tasques fetes |
+| [Quins senyals de risc i amb quins llindars](../product/plans/project-health/decisions/02-quins-senyals-de-risc-i-amb-quins-llindars.md) | CONFIRMAT | avanç = estimació feta ÷ total; vuit senyals; llindars per defecte editables per l'admin |
+| [Com es resumeix l'estat d'un projecte](../product/plans/project-health/decisions/03-com-es-resumeix-l-estat-d-un-projecte.md) | CONFIRMAT | quatre estats amb motius; greus: pressupost > 100 %, venciment passat, bossa esgotada; reconeixement amb motiu i data; només canvis d'estat |
+| [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
+| Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
+
+## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [Avui en eines comparables](../product/plans/today-cockpit/decisions/01-avui-en-eines-comparables.md) | INICIAL (recerca) | endarrerit → avui → després; agenda a part de la llista; planificat vs disponible; persona i equip separats |
+| [Judici de l'Avui actual](../product/plans/today-cockpit/decisions/02-judici-de-l-avui-actual.md) | INICIAL (recerca) | UI 5 · UX 4: pàgina de pendents; cal agenda proporcional, «Ara» al servidor, hores separades, primer cop d'ull mòbil |
+| [Què hi ha a Avui i en quin ordre](../product/plans/today-cockpit/decisions/03-que-hi-ha-a-avui-i-en-quin-ordre.md) | CONFIRMAT (revisat després del prototip) | Ara \| Atenció → El dia → columnes; vençudes a Tasques, no a Atenció; admin + L'equip avui; alçades naturals |
+| [Visualitzacions i gràfics](../product/plans/today-cockpit/decisions/04-visualitzacions-i-grafics.md) | CONFIRMAT | línia del temps HTML/CSS amb carrils dinàmics i conflictes; Unovis per a la setmana i l'equip (amplia accounting 19, que la limitava a l'Inici de comptabilitat); alternativa textual |
+| [Accions i dades](../product/plans/today-cockpit/decisions/05-accions-i-dades.md) | CONFIRMAT (revisat) | replanificar des d'Avui (arrossegar, teclat, diàleg; avui i altres dies; el restant d'un bloc); `GET /today` ampliat i `/today/team`; el calendari extern no es mou |
+| [Prototip](../product/plans/today-cockpit/decisions/06-prototip.md) | CONFIRMAT | set rondes del jutge (UI 8,8 · UX 8,5); composició i llenguatge visual congelats |
+| Decisions de construcció ([spec](../product/specs/today-cockpit.md#decisions-locked)) | INICIAL | prioritat d'Ara (temporitzador → bloc → reunió → suggerència); tres semàntiques d'hores; durades exactes; una regla de franja; `dryRun` i `/remaining` atòmic; Per programar derivat; desfer per inverses |
+
 ## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0 i v0.28.0 publicades, v0.29.0 construïda, sense publicar)
 
 | Decisió | Estat | Resum |
@@ -427,6 +449,19 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Menú i Configuració](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | CONFIRMAT (propietari, 2026-11-16: «revisat») | el menú mostra el que espera resposta (comptadors de `GET /api/v1/me/attention`), ensenya les dreceres, es pot reduir a un rail i al mòbil es fa servir amb teclat; Configuració s'ordena en «El meu compte» i «Empresa», cada secció amb adreça pròpia (`/settings?tab=…`) |
 | Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
 | Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
+
+## Adreça pròpia i landing del producte (v0.28.1)
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| La instal·lació de Minerva, a un subdomini de Minerva | CONFIRMAT (propietari, 2026-12-04) | `whitespring.minerva-ds.com`; whitespring.app queda per al producte |
+| Què fa l'adreça vella | CONFIRMAT (propietari, 2026-12-04) | `/` ensenya la landing; la resta de camins redirigeix a la nova adreça amb el mateix camí (301; 308 per a les escriptures) |
+| `/` a la instal·lació | CONFIRMAT (propietari, 2026-12-04) | obre l'app; és una variable genèrica (`LANDING=off`), sense res de Minerva al codi |
+| Com es configura | INICIAL | `LANDING` (`on` per defecte, com abans) i `LANDING_HOSTS` (llista de noms); la regla és `shared/utils/site.ts` i la decideix el primer middleware. Qualsevol altre nom (una IP, localhost) és la instal·lació |
+| Què serveix el web del producte | INICIAL | `/`, els fitxers del build, les traduccions (`/_i18n/`), les imatges de `/landing/` i `/icons/`, i les dues lectures públiques que fa la landing (`settings/public`, `public/github`); ni el manifest ni el service worker: no és l'app |
+| La landing és del producte | INICIAL | al web del producte diu «Whitespring» amb el color per defecte, sense «Entra»; a una instal·lació que la mantingui, ofereix «Entra» |
+| Landing revisada pel jutge | CONFIRMAT (propietari, 2026-12-04: «tres rondes… 9 de 10») | tres rondes i una comprovació final de Codex: UI 7 → 8 → 8,5 → 9 i UX 6 → 8 → 8 → 9 |
+| Captures de la landing | INICIAL | reals, amb les dades de mostra de `scripts/demo-seed.ts` i un portal fictici; només WebP (a les amplades que es mostren; «Amplia» obre la més gran), triades pel navegador segons l'amplada i el tema |
 
 ## ADR
 

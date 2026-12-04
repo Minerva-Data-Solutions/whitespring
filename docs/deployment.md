@@ -21,6 +21,8 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
+| `LANDING` | no | What `/` shows on `APP_URL`: `on` (default) the public landing, `off` the app (Today, or the sign-in page). |
+| `LANDING_HOSTS` | no | Comma-separated host names of this server that are *not* the installation: there `/` shows Whitespring's own landing (no sign-in, nothing to install) and every other path is redirected to `APP_URL` with the same path and query (301; 308 for writes). For moving an installation to a new address, see *Moving to a new address*. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations, password resets, notices and (v0.26.0) invoices and quotes with their PDF attached (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
 | `WHITESPRING_SCHEDULER` | no | Set to `off` to disable the in-process schedule (long-session alerts every 5 minutes, due-soon digest from 07:00 local time, automation rules and webhook deliveries every 5 seconds, and from v0.27.0 recurring expenses and expense notices). On by default; safe with several replicas (idempotent). With it off, no automation rule runs. |
 | `API_RATE_READ_PER_MINUTE`, `API_RATE_WRITE_PER_MINUTE` | no | Per-token API limits (default 600 / 120). Browser sessions are not counted. |
@@ -273,6 +275,13 @@ rate, «no tax» reason and the next number of each series (e.g. 400 to continue
 email PDFs (without it, invoices can still be marked as sent and shared by signed link), and the assistant's provider
 for «Proposa línies» (suggested quote lines). New public routes `/d/<token>` and `/u/<token>` (see *Domain and TLS*). A new notice
 kind, `invoice_overdue`, is sent by the in-process scheduler from 08:00 local time the day after an invoice falls due.
+
+## Upgrading to v0.28.1 (the installation's own address and the product's landing)
+
+Nothing to migrate. Two optional variables: `LANDING=off` opens the app at `/`, and `LANDING_HOSTS` lists other host
+names of the same server that show Whitespring's landing and redirect everything else to `APP_URL` (see *Moving to a
+new address*). Without them `/` keeps showing the landing, as before. The landing's pictures are new real captures of
+the app (WebP).
 
 ## Upgrading to v0.29.0 (accounting: home, treasury and navigation)
 
@@ -537,6 +546,26 @@ If Traefik is installed on the server **after** the first deploy (Dokploy server
 attaches Traefik to the isolated network only at deploy time. Symptom: valid certificate, but HTTPS requests hang.
 
 `.app` is on the browsers' HSTS preload list: it only works over HTTPS, so the certificate must be valid from day one.
+
+### Moving to a new address
+
+Changing `APP_URL` moves the whole installation; nothing is stored with the old address (links are built when they
+are sent). To keep what was already given out working, keep the old domain pointing at the same service and list it in
+`LANDING_HOSTS`: its `/` shows the landing and every other path (portal, `/d/` and `/u/` links, `/feeds/` calendars,
+`/mcp`) is redirected to the new address.
+
+1. DNS for the new domain → the server (see the checklist above).
+2. Dokploy → Domains → add the new domain to `app` (port 3000, HTTPS, Let's Encrypt). Keep the old one.
+3. Environment: `APP_URL=https://<new domain>`, `LANDING_HOSTS=<old domain>` and, if `/` should open the app,
+   `LANDING=off`. Deploy.
+4. Check: `https://<new domain>/health` and `/ready` → 200; `https://<old domain>/today` → 301 to the new address.
+
+What people redo, because browsers keep these per address: sign in again; reinstall the installed app (Dock, Home
+Screen) and turn push on again on each device (Settings → Notices; a device left on the old address stops being
+refreshed and goes with its session); point MCP clients and agents at `https://<new domain>/mcp` (a client that does
+not follow the redirect stops at the old one) and authorise them again when asked: a token already issued keeps
+working, but renewing it names the old address and is refused. API tokens (`ws_…`) keep working. A Google Calendar connection, if any, needs
+the new redirect URI `https://<new domain>/calendar/google/callback` in the Google Cloud client.
 
 ### Without Dokploy: Caddy
 

@@ -1,4 +1,20 @@
 {
+  "v0.31.0": {
+    "status": "planned",
+    "date": null,
+    "theme": "Avui: el dia d'un cop d'ull i replanificar des d'Avui",
+    "features": [
+      "today-cockpit"
+    ]
+  },
+  "v0.30.0": {
+    "status": "planned",
+    "date": null,
+    "theme": "Salut dels projectes: cartera en risc amb motius",
+    "features": [
+      "project-health"
+    ]
+  },
   "v0.29.0": {
     "status": "unreleased",
     "date": null,
@@ -6,6 +22,12 @@
     "features": [
       "accounting-treasury"
     ]
+  },
+  "v0.28.1": {
+    "status": "released",
+    "date": "2026-12-04",
+    "theme": "Adreça pròpia de la instal·lació i landing del producte",
+    "features": []
   },
   "v0.28.0": {
     "status": "released",
