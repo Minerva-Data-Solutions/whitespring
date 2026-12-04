@@ -13,7 +13,8 @@ export type ChartTone = typeof CHART_TONES[number]
  *  readout («ingressos»; by default the name in lower case). */
 export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone, strong?: boolean, short?: string }
 /** A row of a breakdown (a category, a client): its amount and, if any, where its list is. */
-export interface ChartItem { label: string, amount: string, to?: string }
+/** A row of a breakdown: `to` opens its list, and `linkLabel` says what it opens («Mostra les despeses de Lloguer»). */
+export interface ChartItem { label: string, amount: string, to?: string, linkLabel?: string }
 
 /** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line); `wideOnly`,
  *  only on a wide chart (a narrow one leaves that series out of the drawing). */
@@ -72,15 +73,24 @@ export function chartMonthLabels(months: string[], locale: string): string[] {
   })
 }
 
-/** Steps between month labels: every month, every quarter, every half year, every year, every two. */
-const MONTH_STEPS = [1, 3, 6, 12, 24]
+/** How the month axis is labelled (UI review round 4): every month in short form («gen.») when each has `wide` px, every
+ *  month by its first letter («g f m a…») when each has `narrow` px, otherwise every other month in short form. */
+export function chartMonthAxis(count: number, width: number, wide = 40, narrow = 14): { step: 1 | 2, letter: boolean } {
+  if (count <= 0 || width <= 0) return { step: 1, letter: false }
+  const per = width / count
+  if (per >= wide) return { step: 1, letter: false }
+  if (per >= narrow) return { step: 1, letter: true }
+  return { step: 2, letter: false }
+}
 
-/** How many months apart the labels go so each keeps `minPx`: every month when they fit, else whole quarters (then
- *  halves, years), so a narrow chart always reads «gen., abr., jul., oct.». */
-export function chartTickStep(count: number, width: number, minPx = 44): number {
-  if (count <= 0 || width <= 0) return 1
-  const fit = Math.max(1, Math.floor(width / minPx))
-  return MONTH_STEPS.find(step => Math.ceil(count / step) <= fit) ?? MONTH_STEPS.at(-1)!
+/** A chart of more months than it draws shows a window of `size` (UI review round 4): its first month, `start` moved the
+ *  least so the chosen month (`selected`) is in it, and never past either end; 0 when every month fits. */
+export function chartWindowStart(count: number, size: number, start: number, selected: number): number {
+  if (count <= size) return 0
+  let s = start
+  if (selected < s) s = selected
+  else if (selected >= s + size) s = selected - size + 1
+  return Math.min(Math.max(0, s), count - size)
 }
 
 /** The indexes of the months (`YYYY-MM`) that carry a label with `step`: those that start a quarter, a half year or a
@@ -91,8 +101,9 @@ export function chartMonthTicks(months: string[], step: number): number[] {
 }
 
 /** Round values for the amounts' axis: `count` or so ticks from below the lowest value (0 if none is negative) to above
- *  the highest, at a round step (1, 2, 2.5 or 5 × 10ⁿ), so 0 is always one of them and negative months have ticks. */
-export function chartYTicks(values: (number | null)[], count = 5): number[] {
+ *  the highest, at a round step (1, 2, 2.5 or 5 × 10ⁿ), so 0 is always one of them and negative months have ticks; at
+ *  most `max` of them (by default seven, or two more than asked). */
+export function chartYTicks(values: (number | null)[], count = 5, max = Math.max(count + 2, 7)): number[] {
   const known = values.filter((v): v is number => v !== null && Number.isFinite(v))
   const lo = Math.min(0, ...known)
   let hi = Math.max(0, ...known)
@@ -102,7 +113,7 @@ export function chartYTicks(values: (number | null)[], count = 5): number[] {
   // The finest round step that needs at most seven ticks (or two more than asked): the axis hugs the data (−15 k…15 k,
   // not ±20 k).
   const span = (s: number) => [Math.floor(lo / s + 1e-9), Math.ceil(hi / s - 1e-9)] as const
-  const step = [1, 2, 2.5, 5, 10, 20].map(f => f * mag).find((s) => { const [a, b] = span(s); return b - a + 1 <= Math.max(count + 2, 7) })!
+  const step = [1, 2, 2.5, 5, 10, 20, 25, 50].map(f => f * mag).find((s) => { const [a, b] = span(s); return b - a + 1 <= max })!
   const [first, last] = span(step)
   const ticks: number[] = []
   for (let k = first; k <= last; k++) ticks.push(Number((k * step).toPrecision(12)))

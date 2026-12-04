@@ -185,12 +185,13 @@ describe('the year, to the cent (behaviour 2)', () => {
     expect([summary.totals.cost, summary.depreciation.total, summary.investments.cost]).toEqual(['1460.00', r.figures.depreciation, r.figures.investments])
     expect(summary.incompleteCount).toBe(r.incompleteExpenses)
 
-    expect(r.latest.invoices.map(i => [i.number, i.kind, i.date, i.name, i.amount, i.state])).toEqual([
-      [y.i6.number, 'invoice', '2026-11-25', 'Botiga', '165.00', 'unpaid'],
-      [y.cn1.number, 'credit_note', '2026-11-05', 'Estudi', '-110.00', 'issued'],
-      [y.i3.number, 'invoice', '2026-10-20', 'Botiga', '330.00', 'overdue'],
-      [y.i4.number, 'invoice', '2026-09-01', 'Estudi', '440.00', 'overdue'],
-      [y.i2.number, 'invoice', '2026-06-15', 'Estudi', '2200.00', 'overdue'],
+    // `pending`: what is still to collect, as the invoice list says (I4 less its credit note, I2 less its payment).
+    expect(r.latest.invoices.map(i => [i.number, i.kind, i.date, i.name, i.amount, i.pending, i.state])).toEqual([
+      [y.i6.number, 'invoice', '2026-11-25', 'Botiga', '165.00', '165.00', 'unpaid'],
+      [y.cn1.number, 'credit_note', '2026-11-05', 'Estudi', '-110.00', null, 'issued'],
+      [y.i3.number, 'invoice', '2026-10-20', 'Botiga', '330.00', '330.00', 'overdue'],
+      [y.i4.number, 'invoice', '2026-09-01', 'Estudi', '440.00', '330.00', 'overdue'],
+      [y.i2.number, 'invoice', '2026-06-15', 'Estudi', '2200.00', '2000.00', 'overdue'],
     ])
     expect(r.latest.invoices[0]!.id).toBe(y.i6.id)
     expect(r.latest.expenses.map(e => [e.id, e.date, e.name, e.amount, e.state])).toEqual([
@@ -282,7 +283,7 @@ describe('one currency at a time (behaviour 3)', () => {
     // Payables only exist in the company's currency, whichever is chosen.
     expect(usd.payables.currency).toBe('EUR')
     expect(usd.latest).toEqual({
-      invoices: [{ id: y.u1.id, kind: 'invoice', number: y.u1.number, date: '2026-08-10', name: 'Estudi', amount: '1100.00', state: 'overdue' }],
+      invoices: [{ id: y.u1.id, kind: 'invoice', number: y.u1.number, date: '2026-08-10', name: 'Estudi', amount: '1100.00', pending: '1000.00', state: 'overdue' }],
       expenses: [],
       payments: [expect.objectContaining({ invoiceId: y.u1.id, date: '2026-08-20', amount: '100.00' })],
     })

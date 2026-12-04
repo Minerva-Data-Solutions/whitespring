@@ -19,9 +19,10 @@ export function useChartPlot(currency: () => string) {
   /** Unovis animates for 600 ms unless told 0. */
   const duration = import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : undefined
 
+  // Two decimals at most, so a step of 250 reads «1,25 k€» and not a rounded «1,3 k€».
   const compact = computed(() => {
-    try { return new Intl.NumberFormat(locale.value, { style: 'currency', currency: currency(), notation: 'compact', maximumFractionDigits: 1 }) }
-    catch { return new Intl.NumberFormat(locale.value, { notation: 'compact', maximumFractionDigits: 1 }) }
+    try { return new Intl.NumberFormat(locale.value, { style: 'currency', currency: currency(), notation: 'compact', maximumFractionDigits: 2 }) }
+    catch { return new Intl.NumberFormat(locale.value, { notation: 'compact', maximumFractionDigits: 2 }) }
   })
   const axisAmount = (v: number | Date) => compact.value.format(Number(v))
 

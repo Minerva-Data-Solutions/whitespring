@@ -2,7 +2,7 @@
 // year ends), the interval's choices and limit, the civil days a figure's list is filtered by, and the sign of an amount
 // read exactly (never through a float).
 import { describe, expect, it } from 'vitest'
-import { amountSign, dashboardQueryOf, dashboardViewFromQuery, listLink, monthChoices, monthDays, periodMonths, type DashboardPrefs } from '../app/utils/dashboard'
+import { amountSign, dashboardQueryOf, dashboardViewFromQuery, isFirstSteps, listLink, monthChoices, monthDays, periodMonths, type DashboardPrefs } from '../app/utils/dashboard'
 import { dayPeriod } from '../app/utils/periods'
 import { monthCount } from '../shared/utils/tz'
 
@@ -89,5 +89,33 @@ describe('a shared view of the home (code review round 3)', () => {
     // Read back, it is the same view in a browser that remembers another one.
     const q = dashboardQueryOf({ basis: 'accrual', period: 'thisYear', from: '', to: '' }, 'e1', '')
     expect(dashboardViewFromQuery(q, stored)).toEqual({ prefs: { basis: 'accrual', period: 'thisYear', from: '', to: '' }, entity: 'e1', currency: null })
+  })
+})
+
+describe('first steps of the home (code review round 4)', () => {
+  const none = { currency: 'EUR', total: '0.00', count: 0, open: '0.00', openCount: 0, overdue: '0.00', overdueCount: 0, aging: [] }
+  const empty = {
+    hasActivity: false, expensesApply: true, latest: { invoices: [], expenses: [], payments: [] },
+    receivables: none, payables: { ...none, incompleteCount: 0 }, accounts: [],
+  }
+  const account = (balance: string) => ({ id: 'a', name: 'Banc', kind: 'bank' as const, currency: 'EUR', balance })
+
+  it('only for a company with nothing: no activity, documents, pending amounts nor money in an account', () => {
+    expect(isFirstSteps(empty)).toBe(true)
+    // An empty account (just created) is still a company with nothing.
+    expect(isFirstSteps({ ...empty, accounts: [account('0.00')] })).toBe(true)
+  })
+
+  it('an account with a balance (an opening balance, a transfer, an adjustment of another period) shows the page', () => {
+    expect(isFirstSteps({ ...empty, accounts: [account('1500.00')] })).toBe(false)
+    expect(isFirstSteps({ ...empty, accounts: [account('0.00'), account('-20.00')] })).toBe(false)
+  })
+
+  it('anything else is not first steps either', () => {
+    expect(isFirstSteps({ ...empty, hasActivity: true })).toBe(false)
+    expect(isFirstSteps({ ...empty, receivables: { ...none, count: 1 } })).toBe(false)
+    expect(isFirstSteps({ ...empty, latest: { ...empty.latest, payments: [{ id: 'p', invoiceId: 'i', number: 'F-1', date: '2026-01-01', name: null, amount: '1.00', method: 'transfer' }] } })).toBe(false)
+    // Another currency is a view of a company, not a company without anything.
+    expect(isFirstSteps({ ...empty, expensesApply: false })).toBe(false)
   })
 })

@@ -3184,16 +3184,25 @@
       "to": "Fins a",
       "rangeInvalid": "Tria un interval d'1 a 36 mesos, amb «Des de» abans de «Fins a» o el mateix mes.",
       "currency": "Moneda",
-      "basis": "Calcula segons",
+      "basis": "Criteri de càlcul",
       "bases": {
         "accrual": "Facturat",
         "cash": "Cobrat i pagat"
       },
       "basisHelp": {
-        "accrual": "Facturat: segons la data de les factures i les despeses.",
+        "accrual": "Facturat: segons la data dels documents.",
         "cash": "Cobrat i pagat: segons la data dels cobraments i els pagaments."
       },
-      "updating": "S'està actualitzant… Es mostren les dades anteriors.",
+      "previousData": "Dades anteriors: {range}",
+      "loading": {
+        "thisYear": "Carregant aquest any…",
+        "thisMonth": "Carregant aquest mes…",
+        "thisQuarter": "Carregant aquest trimestre…",
+        "lastQuarter": "Carregant el trimestre passat…",
+        "last12": "Carregant els últims 12 mesos…",
+        "lastYear": "Carregant l'any passat…",
+        "custom": "Carregant l'interval triat…"
+      },
       "newInvoice": "Nova factura",
       "newExpense": "Nova despesa",
       "sections": {
@@ -3211,7 +3220,7 @@
           "income": "Ingressos",
           "expenses": "Despeses",
           "result": "Resultat",
-          "resultHelp": "Ingressos menys despeses, amortització inclosa.",
+          "resultHelp": "Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.",
           "up": "Resultat positiu",
           "down": "Resultat negatiu",
           "even": "Resultat zero",
@@ -3222,7 +3231,7 @@
           "income": "Entrades",
           "expenses": "Sortides",
           "result": "Variació de caixa",
-          "resultHelp": "Entrades menys sortides.",
+          "resultHelp": "Entrades menys sortides del període. No és el saldo dels comptes.",
           "up": "Variació positiva",
           "down": "Variació negativa",
           "even": "Sense variació",
@@ -3235,14 +3244,14 @@
         "incomeCashAdjustments": "Cobraments rebuts i {amount} d'ajustos d'entrada als comptes.",
         "expensesAccrual": "Cost de les despeses registrades, per la data del document.",
         "depreciation": "Inclou {amount} d'amortització dels actius.",
-        "investments": "{amount} convertits en actius no hi són: entren a poc a poc com a amortització.",
+        "investments": "{amount} corresponen a compres registrades com a actius; la despesa es reconeix a poc a poc amb l'amortització.",
         "expensesCash": "Despeses pagades, pel dia del pagament. Les transferències entre comptes no hi compten.",
         "expensesCashAdjustments": "Despeses pagades i {amount} de comissions i ajustos de sortida.",
         "seeInvoices": "Mostra les factures",
         "seeExpenses": "Mostra les despeses",
         "toCashFlow": "Ves al flux de caixa",
         "incomplete": "{n} despesa sense import en {currency} (falta el canvi) no hi suma. | {n} despeses sense import en {currency} (falta el canvi) no hi sumen.",
-        "unknownDepreciation": "{n} actiu amb part de l'amortització desconeguda no hi suma. | {n} actius amb part de l'amortització desconeguda no hi sumen.",
+        "unknownDepreciation": "Falta una part de l'amortització d'1 actiu; el resultat no la inclou. | Falta una part de l'amortització de {n} actius; el resultat no la inclou.",
         "seeIncomplete": "Mostra-les",
         "seeAssets": "Mostra els actius",
         "resultUnavailable": "Resultat no disponible: les despeses es registren en {currency}.",
@@ -3289,7 +3298,9 @@
         "outShort": "sortides",
         "netShort": "variació",
         "netTitle": "Variació de caixa mensual",
-        "netHelp": "Entrades menys sortides"
+        "netHelp": "Entrades menys sortides",
+        "viewAll": "Entrades i sortides",
+        "viewNet": "Variació neta"
       },
       "incomeExpenses": {
         "title": "Ingressos i despeses",
@@ -3321,12 +3332,14 @@
           "accrual": "Per categoria {recorded} + amortització {apart} = despeses {total}",
           "cash": "Per categoria {recorded} + comissions i ajustos {apart} = sortides {total}"
         },
-        "notApply": "No hi ha despeses registrades en {chosen}: es registren en {currency}."
+        "notApply": "No hi ha despeses registrades en {chosen}: es registren en {currency}.",
+        "open": "Mostra les despeses de {name}"
       },
       "byClient": {
         "title": "Ingressos per client",
         "count": "{n} client | {n} clients",
         "others": "Altres clients",
+        "open": "Mostra les factures de {name}",
         "none": "No hi ha cap ingrés en aquest període."
       },
       "breakdown": {
@@ -3345,7 +3358,9 @@
         "unassignedExpenses": "{n} despesa pagada | {n} despeses pagades",
         "and": "{a} i {b}",
         "negative": "En negatiu",
-        "seeMovements": "Mostra els moviments"
+        "seeMovements": "Mostra els moviments",
+        "all": "Mostra els {n} comptes",
+        "less": "Mostra'n menys"
       },
       "latest": {
         "title": "Activitat recent",
@@ -3362,6 +3377,8 @@
         "allInvoices": "Totes les factures",
         "allExpenses": "Totes les despeses",
         "paymentOf": "Cobrament de {number}",
+        "total": "Total",
+        "pending": "Pendent",
         "states": {
           "unpaid": "Pendent de cobrament",
           "partial": "Cobrada en part",
@@ -4738,8 +4755,8 @@
   },
   "charts": {
     "legend": "Llegenda",
-    "showData": "Mostra les dades",
-    "hideData": "Amaga les dades",
+    "showData": "Mostra la taula mensual",
+    "hideData": "Amaga la taula mensual",
     "dataOf": "Dades: {title}",
     "empty": "No hi ha dades per a aquest període.",
     "month": "Mes",
@@ -4748,6 +4765,11 @@
     "pickMonth": "Mes que es mostra",
     "prevMonth": "Mes anterior",
     "nextMonth": "Mes següent",
+    "view": "Què es dibuixa",
+    "window": "Gràfic: {range}",
+    "windowGroup": "Mesos del gràfic",
+    "windowPrev": "12 mesos anteriors",
+    "windowNext": "12 mesos següents",
     "tableCaption": "{title} per mes, en {currency}",
     "readout": "{month}: {values}",
     "monthly": {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// «Comptes» on the accounting home (treasury OR-5b, UI review rounds 1 and 2): today's balance of every active account
+// «Comptes» on the accounting home (treasury OR-5b, UI review rounds 1 to 4): today's balance of every active account
 // of the company, each in its own currency (nothing converted, so nothing is added up across them; the title says
-// «totes les monedes» when they are not all the page's), as tiles that are one link each to the account's page, which
-// they say («Mostra els moviments ›»). A balance below zero says so in words too. «Configura els comptes» (Configuració ›
-// Comptes) is a visible button. Without accounts it points there; payments and paid expenses of the period with no
-// account (they move no balance) are said under the tiles. A cell of a bigger card (`bare`) or a card of its own.
+// «totes les monedes» when they are not all the page's), as compact rows — name, kind · currency, the balance on the
+// right and a chevron — each one link to the account's movements (its accessible name says so). No cards inside the
+// card (round 4). The first three show, and «Mostra els 8 comptes» (a disclosure button) the rest; an account below zero
+// always shows, also folded, and says so in words. «Configura els comptes» (Configuració › Comptes) is a visible button.
+// Without accounts it points there; payments and paid expenses of the period with no account (they move no balance)
+// are said under the list. A cell of a bigger card (`bare`) or a card of its own.
 import type { Dashboard } from '~/utils/dashboard'
 import type { IconName } from '~/utils/icons'
 
@@ -12,10 +14,15 @@ const props = defineProps<{ accounts: Dashboard['accounts'], unassigned: Dashboa
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
+const FIRST = 3
+const all = ref(false)
 const icon: Record<Dashboard['accounts'][number]['kind'], IconName> = { bank: 'building', cash: 'wallet', card: 'money' }
 const tone = { bank: 'var(--tone-sky)', cash: 'var(--tone-sage)', card: 'var(--tone-lilac)' } as const
 const negative = (a: string) => a.trim().startsWith('-') && /[1-9]/.test(a)
 const mixed = computed(() => props.accounts.some(a => a.currency !== props.currency))
+/** Folded: the first three and any account below zero. */
+const shown = computed(() => (all.value ? props.accounts : props.accounts.filter((a, i) => i < FIRST || negative(a.balance))))
+const folded = computed(() => props.accounts.length - props.accounts.filter((a, i) => i < FIRST || negative(a.balance)).length)
 const unassignedText = computed(() => {
   const parts = [
     props.unassigned.payments ? t('accounting.dashboard.accounts.unassignedPayments', { n: props.unassigned.payments }, props.unassigned.payments) : '',
@@ -37,25 +44,27 @@ const unassignedText = computed(() => {
         </div>
         <NuxtLink v-if="accounts.length" to="/accounting/settings#cfg-banks" class="btn btn-sm gap-2"><AppIcon name="settings" :size="16" />{{ t('accounting.dashboard.accounts.configure') }}</NuxtLink>
       </div>
-      <ul v-if="accounts.length" class="grid gap-2 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        <li v-for="a in accounts" :key="a.id">
+      <ul v-if="accounts.length" :id="`${uid}-list`" class="acct-list">
+        <li v-for="a in shown" :key="a.id">
           <NuxtLink :to="`/accounting/accounts/${a.id}`" class="acct group">
-            <span class="flex items-center gap-2.5 min-w-0">
-              <span class="grid place-items-center size-8 shrink-0 rounded-full border-[1.5px] border-base-content" :style="{ background: tone[a.kind] }" aria-hidden="true"><AppIcon :name="icon[a.kind]" :size="14" /></span>
-              <span class="min-w-0">
-                <span class="block font-semibold break-words">{{ a.name }}</span>
-                <span class="block text-meta muted">{{ t(`accounting.accountKinds.${a.kind}`) }} · {{ a.currency }}</span>
-              </span>
+            <span class="grid place-items-center size-7 shrink-0 rounded-full border-[1.5px] border-base-content" :style="{ background: tone[a.kind] }" aria-hidden="true"><AppIcon :name="icon[a.kind]" :size="13" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold break-words">{{ a.name }}</span>
+              <span class="block text-meta muted">{{ t(`accounting.accountKinds.${a.kind}`) }} · {{ a.currency }}<span class="sr-only">. {{ t('accounting.dashboard.accounts.seeMovements') }}</span></span>
             </span>
-            <span class="flex flex-col items-end sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between gap-x-2 sm:mt-2 shrink-0">
-              <span class="num text-base sm:text-lg font-bold whitespace-nowrap" :class="negative(a.balance) ? 'text-[var(--late)]' : ''">{{ money(a.balance, a.currency) }}</span>
+            <span class="flex flex-col items-end shrink-0">
+              <span class="num font-bold whitespace-nowrap" :class="negative(a.balance) ? 'text-[var(--late)]' : ''">{{ money(a.balance, a.currency) }}</span>
               <span v-if="negative(a.balance)" class="text-meta font-semibold text-[var(--late)] inline-flex items-center gap-1 whitespace-nowrap"><AppIcon name="warn" :size="12" />{{ t('accounting.dashboard.accounts.negative') }}</span>
             </span>
-            <span class="acct-cue">{{ t('accounting.dashboard.accounts.seeMovements') }}<AppIcon name="right" :size="14" class="shrink-0 transition-transform motion-reduce:transition-none group-hover:translate-x-0.5" /></span>
+            <AppIcon name="right" :size="16" class="shrink-0 muted transition-transform motion-reduce:transition-none group-hover:translate-x-0.5" />
           </NuxtLink>
         </li>
       </ul>
-      <div v-else class="flex flex-col items-start gap-2">
+      <button v-if="folded > 0 || all" type="button" class="btn btn-ghost btn-sm -ml-3 self-start" :aria-expanded="all" :aria-controls="`${uid}-list`" @click="all = !all">
+        <AppIcon name="right" :size="14" class="transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': all }" />
+        {{ all ? t('accounting.dashboard.accounts.less') : t('accounting.dashboard.accounts.all', { n: accounts.length }) }}
+      </button>
+      <div v-if="!accounts.length" class="flex flex-col items-start gap-2">
         <p class="font-semibold">{{ t('accounting.dashboard.accounts.none') }}</p>
         <p class="text-sm muted">{{ t('accounting.dashboard.accounts.noneText') }}</p>
         <NuxtLink to="/accounting/settings#cfg-banks" class="btn btn-sm mt-1">{{ t('accounting.dashboard.accounts.configure') }}</NuxtLink>
@@ -66,12 +75,11 @@ const unassignedText = computed(() => {
 </template>
 
 <style scoped>
-/* On a phone each account is a row (name left, balance right, «Mostra els moviments ›» under both); from `sm` a tile
-   with the balance under the name. A light edge: the tiles are inside a card. */
-.acct { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; row-gap: 0.375rem; height: 100%; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-box); }
-.acct-cue { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); }
-.acct:hover .acct-cue { text-decoration-color: currentColor; }
-@media (min-width: 640px) { .acct { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0.75rem 0.875rem; } .acct-cue { margin-top: 0.375rem; } }
-.acct:hover { background: var(--hover); border-color: var(--color-base-300); }
-.acct:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Rows with a hairline between them (one column; two side by side on a wide screen). */
+.acct-list { display: grid; column-gap: 2.5rem; }
+@media (min-width: 1024px) { .acct-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.acct-list > li { border-top: 1px solid var(--line); }
+.acct { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.375rem; margin-inline: -0.375rem; border-radius: var(--radius-field); }
+.acct:hover { background: var(--hover); }
+.acct:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 </style>

@@ -6,6 +6,8 @@
 // cents); nothing is added up here: what the rows total and what is apart is said by the caller (`footer` slot).
 // UI review round 2: the first six rows, then «Mostra'n N més» (a disclosure button), so the two lists side by side keep
 // a similar height; a cell of a bigger card (`bare`) or a card of its own.
+// UI review round 4: a row with `to` is one link (name, amount, bar and a trailing chevron; hover and visible focus) whose
+// accessible name starts with what it opens («Mostra les despeses de Lloguer», the item's `linkLabel`), then the amount.
 import { toCents } from '#shared/utils/money'
 import { chartSortItems, type ChartItem, type ChartTone } from '~/utils/charts'
 
@@ -23,6 +25,7 @@ const props = withDefaults(defineProps<{
   empty: string
   bare?: boolean
 }>(), { countText: undefined, subtitle: undefined, keepOrder: false, bare: false })
+const NuxtLink = resolveComponent('NuxtLink')
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -47,16 +50,18 @@ const width = (amount: string) => {
         <p v-if="subtitle" class="w-full text-sm muted">{{ subtitle }}</p>
       </div>
       <p v-if="!rows.length" class="text-sm muted">{{ empty }}</p>
-      <ul v-else :id="`${uid}-list`" class="flex flex-col gap-2.5">
-        <li v-for="(item, i) in shown" :key="`${i}-${item.label}`" class="flex flex-col gap-1">
-          <div class="flex items-start justify-between gap-3 text-sm">
-            <NuxtLink v-if="item.to" :to="item.to" class="link link-hover font-medium break-words min-w-0">{{ item.label }}</NuxtLink>
-            <span v-else class="font-medium break-words min-w-0">{{ item.label }}</span>
-            <span class="num font-semibold whitespace-nowrap">{{ money(item.amount, currency) }}</span>
-          </div>
-          <span class="block h-2.5 rounded-full bg-[var(--hover)]" aria-hidden="true">
-            <span v-if="width(item.amount)" class="block h-full rounded-full border border-base-content" :style="{ width: `${width(item.amount)}%`, minWidth: '0.75rem', background: `var(--tone-${tone})` }" />
-          </span>
+      <ul v-else :id="`${uid}-list`" class="flex flex-col gap-0.5 -mx-2">
+        <li v-for="(item, i) in shown" :key="`${i}-${item.label}`">
+          <component :is="item.to ? NuxtLink : 'div'" :to="item.to" class="brow group" :class="{ 'is-link': item.to }">
+            <span class="flex items-start gap-2 text-sm">
+              <span class="font-medium break-words min-w-0 flex-1"><span v-if="item.to && item.linkLabel" class="sr-only">{{ item.linkLabel }}</span><span :aria-hidden="item.to && item.linkLabel ? 'true' : undefined">{{ item.label }}</span></span>
+              <span class="num font-semibold whitespace-nowrap">{{ money(item.amount, currency) }}</span>
+              <AppIcon name="right" :size="14" class="shrink-0 mt-0.5 muted transition-transform motion-reduce:transition-none group-hover:translate-x-0.5" :class="{ invisible: !item.to }" />
+            </span>
+            <span class="block h-2.5 rounded-full bg-[var(--hover)] mr-[1.375rem]" aria-hidden="true">
+              <span v-if="width(item.amount)" class="block h-full rounded-full border border-base-content" :style="{ width: `${width(item.amount)}%`, minWidth: '0.75rem', background: `var(--tone-${tone})` }" />
+            </span>
+          </component>
         </li>
       </ul>
       <button v-if="more" type="button" class="btn btn-ghost btn-sm -ml-3 self-start" :aria-expanded="all" :aria-controls="`${uid}-list`" @click="all = !all">
@@ -67,3 +72,10 @@ const width = (amount: string) => {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* A row; one that opens its list is a link with the hover and focus of the app's rows. */
+.brow { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.375rem 0.5rem; border-radius: var(--radius-field); }
+.brow.is-link:hover { background: var(--hover); }
+.brow.is-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+</style>

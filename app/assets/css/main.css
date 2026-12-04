@@ -209,6 +209,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 /* Surfaces: paper with an ink outline, flat. The offset shadow marks what you act on (see .raised, primary buttons, dialogs). */
 .card { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: none; }
+/* A supporting card (the accounting home's detail and recent activity): a hairline instead of the strong edge, so the
+   main answer and what needs action keep it. */
+.card.card-quiet { border-width: 1px; border-color: var(--line); }
 .card-body { --card-p: 1.125rem; --card-fs: 0.9375rem; }
 @media (min-width: 640px) { .card-body { --card-p: 1.5rem; } }
 .raised { box-shadow: 4px 4px 0 var(--shadow-ink); }

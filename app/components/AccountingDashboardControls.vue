@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the accounting home shows (treasury OR-5b, UI review rounds 1 and 2): company (only with more than one), period,
-// currency (only when there is more than one) and «Calcula segons: Facturat | Cobrat i pagat» (two native radio buttons
+// currency (only when there is more than one) and «Criteri de càlcul: Facturat | Cobrat i pagat» (two native radio buttons
 // in a fieldset: arrow keys, the chosen one in ink, so it never depends on colour), with one line under them that says
 // what the chosen basis counts (the technical name, «meritació» or «caixa», is said there) and, when the currency is not
 // the company's, what the currency filters. An interval of months has two selects (Safari on a Mac has no

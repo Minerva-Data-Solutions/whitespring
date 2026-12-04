@@ -1,25 +1,26 @@
 <script setup lang="ts">
-// Comptabilitat › Inici (accounting-treasury OR-5b, UI review rounds 1 and 2): everything GET /accounting/dashboard says
+// Comptabilitat › Inici (accounting-treasury OR-5b, UI review rounds 1 to 4): everything GET /accounting/dashboard says
 // about one company, each figure linked to the list that explains it. The page only asks and shows: every amount, count
 // and month is the server's (`app/utils/dashboard.ts` works out the months to ask for and the lists' addresses); what
 // is asked lives in `useDashboardQuery`, the controls in AccountingDashboardControls.
 //
-// Four blocks, each one card (the strong edge is only theirs; inside, spacing and light rules), in reading order, the
-// same on a phone:
+// Four blocks, each one card, in reading order, the same on a phone. The strong edge is only for the first two (the answer
+// and what needs action); the detail and the recent activity are quiet cards (a hairline); inside, spacing and light rules:
 //   «Resultat del període» (the period, basis and currency chosen): the result, with income and expenses;
 //   «Situació d'avui · 4 de desembre» (whatever the period), right after it: «Per cobrar» and «Per pagar» side by side,
 //     each with its overdue part as the call to act and the breakdown by days overdue folded (one that has nothing is one
-//     line), and the accounts' balances;
+//     line), and the accounts' balances (flat rows, three and the negative ones, the rest folded);
 //   «Detall del període»: the monthly charts (in «Cobrat i pagat» both are the same one, so only the cash flow), expenses
 //     per category (without depreciation, reconciled with the total under the list) and income per client; with nothing
 //     at all in the period (in another currency, typically), one line that says so instead;
 //   «Activitat recent»: the latest invoices, expenses and payments, whatever the period.
 // States: skeletons of the same shape while the first answer comes (nothing moves); while a new one comes, only what it
-// changes is dimmed (the period's blocks; today's and the latest too when the company or the currency changed) and
-// «S'està actualitzant… Es mostren les dades anteriors.» goes beside the period's title; a failed load says so with
-// «Torna-ho a provar» (never zeros) and keeps every control; a company with nothing at all yet (no activity in the
-// period, no documents and nothing pending) gets three independent starting points and only the company selector.
-import { amountSign, listLink, monthDays } from '~/utils/dashboard'
+// changes is dimmed (the period's blocks; today's and the latest too when the company or the currency changed), their
+// subtitles say «Dades anteriors: gener – desembre del 2025» and «Carregant el trimestre passat…» (the period asked)
+// goes under the period's title; a failed load says so with «Torna-ho a provar» (never zeros) and keeps every control;
+// a company with nothing at all yet (`isFirstSteps`: no activity, no documents, nothing pending, no account with a
+// balance) gets three independent starting points, only the company selector and its accounts, if any.
+import { amountSign, isFirstSteps, listLink, monthDays } from '~/utils/dashboard'
 import type { ChartItem, ChartSeries } from '~/utils/charts'
 
 const { t, locale } = useI18n()
@@ -40,23 +41,24 @@ const scopeChanging = computed(() => {
 })
 const cash = computed(() => d.value?.basis === 'cash')
 const m = (amount: string | null | undefined) => money(amount, d.value?.currency ?? 'EUR')
-const monthName = (mo: string) => formatMonth(mo, locale.value, true)
-const rangeText = computed(() => {
+/** «Gener – desembre del 2026» (`heading`) or «gener – desembre del 2026» inside a sentence. */
+function rangeOf(heading: boolean) {
   if (!d.value) return ''
   const { from, to } = d.value
-  if (from === to) return monthName(from)
+  if (from === to) return formatMonth(from, locale.value, heading)
   if (from.slice(0, 4) === to.slice(0, 4)) {
     const name = new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}-01T00:00:00Z`))
-    return `${name.charAt(0).toUpperCase()}${name.slice(1)} – ${formatMonth(to, locale.value)}`
+    return `${heading ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : name} – ${formatMonth(to, locale.value)}`
   }
-  return `${monthName(from)} – ${formatMonth(to, locale.value)}`
-})
+  return `${formatMonth(from, locale.value, heading)} – ${formatMonth(to, locale.value)}`
+}
+const rangeText = computed(() => rangeOf(true))
 const todayText = computed(() => (d.value ? new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d.value.today}T00:00:00Z`)) : ''))
 const otherCurrency = computed(() => !!d.value && !d.value.expensesApply)
-// Nothing at all yet: no activity in the period by either basis, no document of this currency ever, nothing pending.
-const firstSteps = computed(() => !!d.value && !d.value.hasActivity && !otherCurrency.value
-  && !d.value.latest.invoices.length && !d.value.latest.expenses.length && !d.value.latest.payments.length
-  && !d.value.receivables.count && !d.value.payables.count)
+/** While a new answer comes, what shows is the previous one: its subtitle says so, and the status names what is asked. */
+const shownRange = computed(() => (busy.value ? t('accounting.dashboard.previousData', { range: rangeOf(false) }) : rangeText.value))
+const loadingText = computed(() => t(`accounting.dashboard.loading.${query.period.value}`))
+const firstSteps = computed(() => !!d.value && isFirstSteps(d.value))
 
 // ---- links to the lists (document dates for «Facturat»; the lists have no «paid on» filter, so «Cobrat i pagat» opens the ledger)
 const lq = computed(() => (d.value ? { entity: d.value.legalEntity.id, ...monthDays(d.value.from, d.value.to) } : { entity: '', from: '', to: '' }))
@@ -106,11 +108,11 @@ const accrualLine = computed<ChartSeries>(() => ({ label: t('accounting.dashboar
 
 // ---- where it goes, where it comes from
 const categoryItems = computed<ChartItem[]>(() => (d.value?.expensesByCategory ?? []).map(c => ({
-  label: c.category.name, amount: c.amount,
+  label: c.category.name, amount: c.amount, linkLabel: t('accounting.dashboard.byCategory.open', { name: c.category.name }),
   to: spent(cash.value ? { categoryId: c.category.id, payment: 'paid' } : { categoryId: c.category.id, ...periodQ.value }),
 })))
 const clientItems = computed<ChartItem[]>(() => (d.value?.incomeByClient ?? []).map(c => ({
-  label: c.name ?? t('accounting.dashboard.byClient.others'), amount: c.amount,
+  label: c.name ?? t('accounting.dashboard.byClient.others'), amount: c.amount, linkLabel: c.name ? t('accounting.dashboard.byClient.open', { name: c.name }) : undefined,
   to: c.clientId ? sales(cash.value ? { clientId: c.clientId } : { clientId: c.clientId, status: issued, ...periodQ.value }) : undefined,
 })))
 const named = (list: { clientId: string | null }[]) => list.filter(c => c.clientId).length
@@ -195,8 +197,8 @@ const categorySubtitle = computed(() => (!d.value || otherCurrency.value ? undef
         <section class="flex flex-col gap-3" :aria-labelledby="`${uid}-period`">
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <h2 :id="`${uid}-period`" class="text-lg font-bold">{{ t('accounting.dashboard.sections.period') }}</h2>
-            <p class="text-sm muted">{{ rangeText }} · {{ d.legalEntity.name }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
-            <p v-if="busy" class="w-full text-sm font-semibold inline-flex items-center gap-2" role="status"><span class="loading loading-spinner loading-xs" aria-hidden="true" />{{ t('accounting.dashboard.updating') }}</p>
+            <p class="text-sm muted">{{ shownRange }} · {{ d.legalEntity.name }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
+            <p v-if="busy" class="w-full text-sm font-semibold inline-flex items-center gap-2" role="status"><span class="loading loading-spinner loading-xs" aria-hidden="true" />{{ loadingText }}</p>
           </div>
           <div class="dim" :class="{ 'is-dim': busy }">
             <AccountingDashboardSummary :d="d" :income-to="incomeTo" :expenses-to="expensesTo" :incomplete-to="incompleteTo" />
@@ -250,22 +252,23 @@ const categorySubtitle = computed(() => (!d.value || otherCurrency.value ? undef
         <section class="flex flex-col gap-3" :aria-labelledby="`${uid}-detail`">
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <h2 :id="`${uid}-detail`" class="text-lg font-bold">{{ t('accounting.dashboard.sections.detail') }}</h2>
-            <p class="text-sm muted">{{ rangeText }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
+            <p class="text-sm muted">{{ shownRange }} · {{ d.currency }} · {{ t(`accounting.dashboard.bases.${d.basis}`) }}</p>
           </div>
           <!-- nothing at all in the period (in another currency, typically): one line instead of empty charts and lists -->
-          <div v-if="!d.hasActivity" class="card bg-base-100 dim" :class="{ 'is-dim': busy }">
+          <div v-if="!d.hasActivity" class="card card-quiet bg-base-100 dim" :class="{ 'is-dim': busy }">
             <p class="card-body py-4 text-sm flex-row items-start gap-2">
               <AppIcon name="help" :size="16" class="mt-0.5 shrink-0" />
               <span>{{ otherCurrency ? t('accounting.dashboard.sections.detailNoneCurrency', { currency: d.currency, companyCurrency: d.legalEntity.currency }) : t('accounting.dashboard.sections.detailNone') }}</span>
             </p>
           </div>
-          <div v-else class="card bg-base-100 dim" :class="{ 'is-dim': busy }">
+          <div v-else class="card card-quiet bg-base-100 dim" :class="{ 'is-dim': busy }">
             <!-- side by side only on a wide screen: below ~480 px a chart drops to its monthly net -->
             <div class="grid" :class="cash ? '' : '2xl:grid-cols-2 divided'">
               <div id="dashboard-cash-flow" class="scroll-mt-20 min-w-0">
                 <ChartMonthlyBars
                   :title="t('accounting.dashboard.cashFlow.title')" :months="cashMonths" :bars="cashBars" :line="cashLine"
                   :line-title="t('accounting.dashboard.cashFlow.netTitle')" :line-help="t('accounting.dashboard.cashFlow.netHelp')"
+                  :compact-labels="[t('accounting.dashboard.cashFlow.viewAll'), t('accounting.dashboard.cashFlow.viewNet')]"
                   :currency="d.currency" :heading-level="3" compact-line-only bare
                 />
               </div>

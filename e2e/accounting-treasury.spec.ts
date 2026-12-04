@@ -1,7 +1,7 @@
 // accounting-treasury OR-8 (A19): the accounting home and treasury with the keyboard and a visible focus — the menu's
 // «Comptabilitat» group marks its entry on every detail page (the old `?tab=` links are in accounting.spec.ts); on the
 // home, the period, the currency and «Facturat | Cobrat i pagat» change from the keyboard and every figure is the API's,
-// formatted; a chart's month is chosen with «‹ ›» and a sentence of its own says its values; «Mostra les dades» opens a chart's
+// formatted; a chart's month is chosen with «‹ ›» and a sentence of its own says its values; «Mostra la taula mensual» opens a chart's
 // table, and a figure (overdue receivables, a category) opens its list
 // with the filter shown; an account opened from Inici › Comptes takes a transfer and an adjustment through dialogs that
 // keep the focus (Esc closes them and gives it back), both balances move, the adjustment is deleted after a
@@ -192,7 +192,7 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
   await noSideScroll(page)
 })
 
-test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens its list, filtered', async ({ page }) => {
+test('keyboard only: «Mostra la taula mensual» opens a chart\'s table; a figure opens its list, filtered', async ({ page }) => {
   await open(page, '/accounting')
   const d = await dashboard(page, { from: `${today().slice(0, 4)}-01`, to: today().slice(0, 7), basis: 'accrual' })
 
@@ -214,10 +214,10 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   if (!mobile(page)) await expect(flow.getByRole('list', { name: 'Llegenda' })).toHaveText(/^\s*Entrades\s*Sortides\s*$/)
 
   // The cash flow's table has one row per month of the period.
-  await tabTo(page, async () => (await inside(flow)) && (await focusText(page)) === 'Mostra les dades')
+  await tabTo(page, async () => (await inside(flow)) && (await focusText(page)) === 'Mostra la taula mensual')
   await focusShown(page)
   await page.keyboard.press('Enter')
-  await expect(flow.getByRole('button', { name: 'Amaga les dades' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(flow.getByRole('button', { name: 'Amaga la taula mensual' })).toHaveAttribute('aria-expanded', 'true')
   const flowData = flow.getByRole('region', { name: 'Dades: Flux de caixa' })
   await expect(flowData.getByRole('table')).toBeVisible()
   await expect(flowData.locator('tbody tr')).toHaveCount(d.months.length)
@@ -225,8 +225,9 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   await expect(flowData).toBeFocused() // a wide table scrolls inside its own region
   await focusShown(page)
 
-  // Expenses per category: a list (full names, amounts, bars), each category a link to the expenses of the period; under
-  // it, how they add up to the expenses of the period (with depreciation apart).
+  // Expenses per category: a list (full names, amounts, bars), each row one link to the expenses of the period, named
+  // «Mostra les despeses de …» (UI review round 4); under it, how they add up to the expenses of the period (with
+  // depreciation apart).
   const top = d.expensesByCategory[0]!
   const categories = page.getByRole('region', { name: 'Despeses per categoria', exact: true })
   await expect(categories.getByRole('listitem').filter({ hasText: top.category.name }).first()).toContainText(await fmt(page, top.amount, d.currency))
@@ -234,8 +235,9 @@ test('keyboard only: «Mostra les dades» opens a chart\'s table; a figure opens
   await expect(categories).toContainText(Number(d.figures.depreciation) !== 0
     ? `Per categoria ${await money(d.figures.recordedExpenses)} + amortització ${await money(d.figures.depreciation)} = despeses ${await money(d.figures.expenses)}`
     : `Despeses del període: ${await money(d.figures.recordedExpenses)}.`)
-  await tabTo(page, async () => (await inside(categories)) && (await focusText(page)) === top.category.name, { max: 30 })
-  await expect(categories.getByRole('link', { name: top.category.name, exact: true })).toBeFocused()
+  const topLink = categories.getByRole('link', { name: `Mostra les despeses de ${top.category.name}` }).first()
+  await tabTo(page, async () => topLink.evaluate(el => el === document.activeElement), { max: 30 })
+  await expect(topLink).toBeFocused()
   await focusShown(page)
   await page.keyboard.press('Enter')
   await page.waitForURL(/\/accounting\/expenses(\?|$)/)
@@ -282,6 +284,14 @@ test('keyboard only: an account from Inici › Comptes — a transfer and an adj
 
   await open(page, '/accounting')
   const accounts = page.getByRole('region', { name: /^Comptes/ })
+  // Three accounts show, the rest behind «Mostra els N comptes» (UI review round 4): opened from the keyboard.
+  const more = accounts.getByRole('button', { name: /^Mostra els \d+ comptes$/ })
+  if (await more.count()) {
+    await tabTo(page, async () => more.evaluate(el => el === document.activeElement), { max: 200 })
+    await focusShown(page)
+    await page.keyboard.press('Enter')
+    await expect(accounts.getByRole('button', { name: 'Mostra\'n menys' })).toHaveAttribute('aria-expanded', 'true')
+  }
   await expect(accounts.getByRole('listitem').filter({ hasText: from.name })).toContainText('100,00')
   await tabTo(page, async () => (await inside(accounts)) && (await focusText(page)).startsWith(from.name), { max: 200 })
   await focusShown(page)
@@ -390,6 +400,7 @@ test('keyboard only: an account from Inici › Comptes — a transfer and an adj
 
   // The other account got the transfer: 100 + 40.
   await open(page, '/accounting')
+  if (await more.count()) await more.click()
   await expect(accounts.getByRole('listitem').filter({ hasText: to.name })).toContainText('140,00')
   await expect(accounts.getByRole('listitem').filter({ hasText: from.name })).toContainText('60,00')
 })

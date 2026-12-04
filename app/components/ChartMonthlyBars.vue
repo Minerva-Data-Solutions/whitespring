@@ -11,10 +11,14 @@
 // 2026: ingressos 3.510,00 € · despeses 11.403,86 € · resultat −7.893,86 €»), as a polite live region: the values are
 // reachable by keyboard and by touch, never only by hovering, and never read as the period's totals. The legend is only
 // names and marks. It leads with one takeaway (the line's best and worst months, `monthlyTakeaway`); the sentence with
-// every total is in «Mostra les dades». `compactLineOnly`: on a narrow chart only the line's bars (the cash flow's
-// monthly net, with `lineHelp` under its title); the other series stay in the month's sentence and the table.
+// every total is in «Mostra la taula mensual». `compactLineOnly`: on a narrow chart only the line's bars by default (the
+// cash flow's monthly net, with `lineHelp` under its title), and a two-way switch (`compactLabels`: «Entrades i
+// sortides | Variació neta») draws both; the month's sentence and the table have every series either way (round 4).
+// More than 12 months (UI review round 4): the drawing shows 12 of them (the last ones first), «‹ Gràfic: gener –
+// desembre del 2026 ›» moves them, and it always holds the chosen month; the takeaway, the month list and the table
+// keep every month of the period.
 import { amountSign } from '~/utils/dashboard'
-import { chartMonthLabels, chartTone, monthlyChartBox, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
+import { chartMonthLabels, chartTone, chartWindowStart, monthlyChartBox, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
 
 const props = withDefaults(defineProps<{
   title: string
@@ -33,9 +37,11 @@ const props = withDefaults(defineProps<{
   height?: number
   lineHeight?: number
   compactLineOnly?: boolean
+  /** With `compactLineOnly`, the switch's names: every series, only the line. */
+  compactLabels?: [string, string]
   headingLevel?: 2 | 3 | 4
   bare?: boolean
-}>(), { line: null, lineTitle: undefined, lineHelp: undefined, summary: undefined, height: 200, lineHeight: 112, compactLineOnly: false, headingLevel: 2, bare: false })
+}>(), { line: null, lineTitle: undefined, lineHelp: undefined, summary: undefined, height: 200, lineHeight: 112, compactLineOnly: false, compactLabels: undefined, headingLevel: 2, bare: false })
 const { t, locale } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -47,7 +53,6 @@ const all = computed(() => [...bars.value, ...(line.value ? [line.value] : [])])
 const known = (v: string | null | undefined) => v != null && v !== ''
 const empty = computed(() => !props.months.length || all.value.every(s => s.values.every(v => !known(v))))
 const boxHeight = computed(() => monthlyChartBox(props.height, props.lineHeight, !!line.value))
-const labels = computed(() => chartMonthLabels(props.months, locale.value))
 const names = computed(() => props.months.map(m => formatMonth(m, locale.value, true)))
 
 // ---- the chosen month: the last one with something, again whenever the months change
@@ -56,12 +61,46 @@ const lastMoved = () => {
   return Math.max(0, props.months.length - 1)
 }
 const selected = ref(lastMoved())
-watch(() => props.months.join(), () => { selected.value = lastMoved() })
 const step = (d: -1 | 1) => { selected.value = Math.min(props.months.length - 1, Math.max(0, selected.value + d)) }
+
+// ---- the drawing's window: twelve months at most, the last ones first, always holding the chosen month
+const WINDOW = 12
+const windowed = computed(() => props.months.length > WINDOW)
+const start = ref(chartWindowStart(props.months.length, WINDOW, props.months.length - WINDOW, selected.value))
+watch(() => props.months.join(), () => {
+  selected.value = lastMoved()
+  start.value = chartWindowStart(props.months.length, WINDOW, props.months.length - WINDOW, selected.value)
+})
+watch(selected, (i) => { start.value = chartWindowStart(props.months.length, WINDOW, start.value, i) })
+/** «‹ ›» of the window: twelve months back or forward; the chosen month goes along (the nearest one in the window). */
+const move = (d: -1 | 1) => {
+  const s = Math.min(Math.max(0, start.value + d * WINDOW), props.months.length - WINDOW)
+  start.value = s
+  selected.value = Math.min(Math.max(selected.value, s), s + WINDOW - 1)
+}
+const end = computed(() => (windowed.value ? start.value + WINDOW : props.months.length))
+const slice = <T,>(list: T[]) => (windowed.value ? list.slice(start.value, end.value) : list)
+const wMonths = computed(() => slice(props.months))
+const wLabels = computed(() => chartMonthLabels(wMonths.value, locale.value))
+const wNames = computed(() => slice(names.value))
+const wBars = computed(() => bars.value.map(s => ({ ...s, values: slice(s.values) })))
+const wLine = computed(() => (line.value ? { ...line.value, values: slice(line.value.values) } : null))
+/** «gener – desembre del 2026», «febrer del 2025 – gener del 2026». */
+const windowText = computed(() => {
+  const from = wMonths.value[0]
+  const to = wMonths.value.at(-1)
+  if (!from || !to) return ''
+  const first = from.slice(0, 4) === to.slice(0, 4) ? new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(new Date(`${from}-01T00:00:00Z`)) : formatMonth(from, locale.value)
+  return t('charts.window', { range: `${first} – ${formatMonth(to, locale.value)}` })
+})
+
+// ---- a narrow cash flow: only its monthly net, or every series
+const view = ref<'net' | 'all'>('net')
+const lineOnly = computed(() => props.compactLineOnly && !!line.value && view.value === 'net')
 
 const signed = (a: string) => (amountSign(a) > 0 ? `+${money(a, props.currency)}` : money(a, props.currency))
 // The line's key is beside its own title, in the drawing.
-const legend = computed<ChartLegendItem[]>(() => bars.value.map(s => ({ label: s.label, tone: s.tone, strong: s.strong, mark: 'bar' as const, wideOnly: props.compactLineOnly && !!line.value })))
+const legend = computed<ChartLegendItem[]>(() => bars.value.map(s => ({ label: s.label, tone: s.tone, strong: s.strong, mark: 'bar' as const, wideOnly: lineOnly.value })))
 const word = (s: ChartSeries) => s.short ?? s.label.toLocaleLowerCase(locale.value)
 /** «Desembre del 2026: ingressos 3.510,00 € · despeses 11.403,86 € · resultat −7.893,86 €». */
 const readout = computed(() => t('charts.readout', {
@@ -108,12 +147,19 @@ const totals = computed(() => monthlyChartSummary(props.months, bars.value, line
     :empty="empty" :heading-level="headingLevel" :bare="bare"
   >
     <LazyChartMonthlyBarsPlot
-      :months="months" :labels="labels" :names="names" :bars="bars" :line="line" :line-title="lineTitle" :line-help="lineHelp" :currency="currency"
-      :height="height" :line-height="lineHeight" :compact-line-only="compactLineOnly" :selected="selected"
-      @ready="ready = true" @select="i => (selected = i)"
+      :months="wMonths" :labels="wLabels" :names="wNames" :bars="wBars" :line="wLine" :line-title="lineTitle" :line-help="lineHelp" :currency="currency"
+      :height="height" :line-height="lineHeight" :compact-line-only="lineOnly" :selected="selected - (windowed ? start : 0)"
+      @ready="ready = true" @select="i => (selected = i + (windowed ? start : 0))"
     />
     <template #readout>
       <div class="flex flex-col gap-1.5">
+        <fieldset v-if="compactLineOnly && line && compactLabels" class="seg-switch inline-flex self-start @min-[30rem]:hidden">
+          <legend class="sr-only">{{ t('charts.view') }}</legend>
+          <label v-for="(k, i) in (['all', 'net'] as const)" :key="k" class="seg-opt">
+            <input v-model="view" type="radio" :name="`${uid}-view`" :value="k" class="sr-only">
+            <span>{{ compactLabels[i] }}</span>
+          </label>
+        </fieldset>
         <div v-if="months.length > 1" class="flex items-center gap-1" role="group" :aria-label="t('charts.pickMonth')">
           <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="selected <= 0" :aria-label="t('charts.prevMonth')" @click="step(-1)"><AppIcon name="left" :size="16" /></button>
           <label :for="`${uid}-month`" class="sr-only">{{ t('charts.month') }}</label>
@@ -123,6 +169,11 @@ const totals = computed(() => monthlyChartSummary(props.months, bars.value, line
           <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="selected >= months.length - 1" :aria-label="t('charts.nextMonth')" @click="step(1)"><AppIcon name="right" :size="16" /></button>
         </div>
         <p class="text-sm num chart-readout" aria-live="polite" aria-atomic="true">{{ readout }}</p>
+        <div v-if="windowed" class="flex items-center gap-1 text-meta" role="group" :aria-label="t('charts.windowGroup')">
+          <button type="button" class="btn btn-ghost btn-xs btn-square" :disabled="start <= 0" :aria-label="t('charts.windowPrev')" @click="move(-1)"><AppIcon name="left" :size="14" /></button>
+          <span class="font-semibold" aria-live="polite">{{ windowText }}</span>
+          <button type="button" class="btn btn-ghost btn-xs btn-square" :disabled="start >= months.length - WINDOW" :aria-label="t('charts.windowNext')" @click="move(1)"><AppIcon name="right" :size="14" /></button>
+        </div>
       </div>
     </template>
     <template #table>
@@ -150,3 +201,13 @@ const totals = computed(() => monthlyChartSummary(props.months, bars.value, line
     </template>
   </ChartCard>
 </template>
+
+<style scoped>
+/* The narrow cash flow's switch: two segments, the chosen one filled in ink; the focus ring on the segment. */
+.seg-switch { border: 1.5px solid var(--color-base-content); border-radius: var(--radius-field); overflow: hidden; }
+.seg-opt { position: relative; cursor: pointer; padding: 0.25rem 0.75rem; font-size: 0.8125rem; font-weight: 600; }
+.seg-opt + .seg-opt { border-left: 1.5px solid var(--color-base-content); }
+.seg-opt:has(input:checked) { background: var(--color-base-content); color: var(--color-base-100); }
+.seg-opt:not(:has(input:checked)):hover { background: var(--hover); }
+.seg-opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+</style>

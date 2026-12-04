@@ -136,6 +136,7 @@ export const AccountingDashboard = z.object({
   latest: z.object({
     invoices: z.array(z.object({
       id, kind: z.enum(['invoice', 'credit_note']), number: z.string(), date, name: n(z.string()), amount: money.meta({ description: 'Total' }),
+      pending: n(money).meta({ description: 'What is still to collect, as the invoice list computes it (0 when paid or cancelled); null for a credit note' }),
       state: z.enum(['unpaid', 'partial', 'paid', 'overdue', 'cancelled', 'issued']).meta({ description: 'Invoice: its payment state (or cancelled) · credit note: issued' }),
     })),
     expenses: z.array(z.object({ id, number: z.string(), date, name: z.string(), amount: n(money).meta({ description: 'Total in the company\'s currency; null while incomplete' }), state: z.enum(['pending', 'paid', 'overdue']) })),

@@ -296,14 +296,15 @@ async function unassigned(db: DbOrTx, r: Range) {
 }
 
 /**
- * The last issued invoices and credit notes (by invoice date) and payments (by payment date) of the currency, and the
- * last recorded expenses (by document date; only in the company's currency).
+ * The last issued invoices and credit notes (by invoice date, with what is still to collect: the same SQL as the invoice
+ * list) and payments (by payment date) of the currency, and the last recorded expenses (by document date; only in the
+ * company's currency).
  */
 async function latest(db: DbOrTx, legalEntityId: string, currency: string, expensesApply: boolean, day: string) {
   const s = paymentState(day)
-  const { rows: docs } = await db.execute<{ id: string, kind: 'invoice' | 'credit_note', number: string, issue_date: string, name: string | null, total: string, status: string, payment_status: string | null, overdue: boolean }>(sql`
+  const { rows: docs } = await db.execute<{ id: string, kind: 'invoice' | 'credit_note', number: string, issue_date: string, name: string | null, total: string, pending: string | null, status: string, payment_status: string | null, overdue: boolean }>(sql`
     select ${invoices.id} as id, ${invoices.kind} as kind, ${invoices.number} as number, ${invoices.issueDate}::text as issue_date,
-           ${invoices.clientSnapshot}->>'name' as name, ${invoices.total}::text as total, ${invoices.status} as status,
+           ${invoices.clientSnapshot}->>'name' as name, ${invoices.total}::text as total, ${s.pendingTotal}::text as pending, ${invoices.status} as status,
            ${s.paymentStatus} as payment_status, ${s.overdue} as overdue
       from ${invoices}
      where ${invoices.legalEntityId} = ${legalEntityId} and ${invoices.currency} = ${currency} and ${invoices.status} in ('issued', 'cancelled')
@@ -325,6 +326,7 @@ async function latest(db: DbOrTx, legalEntityId: string, currency: string, expen
   return {
     invoices: docs.map(d => ({
       id: d.id, kind: d.kind, number: d.number, date: d.issue_date, name: d.name, amount: fromCents(toCents(d.total)),
+      pending: d.pending === null ? null : fromCents(toCents(d.pending)),
       state: (d.status === 'cancelled' ? 'cancelled' : d.kind === 'credit_note' ? 'issued' : d.overdue ? 'overdue' : d.payment_status!) as 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled' | 'issued',
     })),
     expenses: spent.map(e => ({ id: e.id, number: e.number, date: e.issue_date, name: e.name, amount: e.total === null ? null : fromCents(toCents(e.total)), state: e.state })),

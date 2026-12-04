@@ -24,7 +24,7 @@ export interface Dashboard {
   accounts: { id: string, name: string, kind: 'bank' | 'cash' | 'card', currency: string, balance: string }[]
   unassigned: { payments: number, expenses: number }
   latest: {
-    invoices: { id: string, kind: 'invoice' | 'credit_note', number: string, date: string, name: string | null, amount: string, state: 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled' | 'issued' }[]
+    invoices: { id: string, kind: 'invoice' | 'credit_note', number: string, date: string, name: string | null, amount: string, pending: string | null, state: 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled' | 'issued' }[]
     expenses: { id: string, number: string, date: string, name: string, amount: string | null, state: 'pending' | 'paid' | 'overdue' }[]
     payments: { id: string, invoiceId: string, number: string, date: string, name: string | null, amount: string, method: string }[]
   }
@@ -117,4 +117,17 @@ export function dashboardQueryOf(prefs: DashboardPrefs, entity: string, currency
     basis: prefs.basis,
     ...(currency ? { currency } : {}),
   }
+}
+
+/**
+ * A company with nothing yet: nothing moved in the period, no document of this currency ever, nothing pending, and no
+ * account with money in it (code review round 4: an account with a balance or with movements — an opening balance, a
+ * transfer, an adjustment of another period — is something to show, with the controls to find its period). Only in the
+ * company's own currency (another one is a view, not a company without anything).
+ */
+export function isFirstSteps(d: Pick<Dashboard, 'hasActivity' | 'expensesApply' | 'latest' | 'receivables' | 'payables' | 'accounts'>): boolean {
+  return !d.hasActivity && d.expensesApply
+    && !d.latest.invoices.length && !d.latest.expenses.length && !d.latest.payments.length
+    && !d.receivables.count && !d.payables.count
+    && d.accounts.every(a => amountSign(a.balance) === 0)
 }

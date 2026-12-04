@@ -598,6 +598,42 @@ Per ordre de risc:
     «Saldo net» i «Saldo del període»; «Saldo» només per als comptes. Ajuda del criteri: «Facturat: segons la data de
     les factures i les despeses.» / «Cobrat i pagat: segons la data dels cobraments i els pagaments.». «Nova factura» és
     el botó principal i «Nova despesa» el secundari, com a les llistes.
+- **Revisió UI/UX (ronda 4, 2026-12-04).** Decisions del líder sobre el quart informe (UI 7, UX 6) i la revisió de
+  codi, INICIALS; canvien part de la ronda 3:
+  - **Primers passos.** Només quan la societat no té cap document, res pendent, cap activitat al període i cap compte
+    amb saldo (`isFirstSteps` a `app/utils/dashboard.ts`, amb proves a `tests/dashboard-period.test.ts`). Un compte amb
+    saldo ja ensenya l'Inici sencer, amb tots els controls; sense saldo, els primers passos ensenyen els comptes que hi
+    hagi.
+  - **Comptes.** Files planes, sense targetes dins la targeta: icona, nom, «Caixa · EUR», el saldo a la dreta i una
+    fletxa; tota la fila és l'enllaç als moviments. Se'n veuen tres i «Mostra els N comptes» (botó de desplegar) la
+    resta; un compte en negatiu es veu sempre, també plegat, amb «En negatiu».
+  - **Resultat.** Sota l'import: «Ingressos menys despeses del període, amb amortització. No és el saldo dels
+    comptes.» (a caixa, «Entrades menys sortides del període. No és el saldo dels comptes.»). El control es diu
+    «Criteri de càlcul»; l'ajuda, «Facturat: segons la data dels documents.» / «Cobrat i pagat: segons la data dels
+    cobraments i els pagaments.».
+  - **Flux de caixa al mòbil.** Un commutador «Entrades i sortides | Variació neta» (dos botons de ràdio; per defecte
+    la variació); la frase del mes i la taula tenen totes les sèries en tots dos casos.
+  - **Gràfic del resultat.** Marques regulars d'un pas rodó amb el 0 (com a molt quatre), la línia del 0 més gruixuda
+    i, al mòbil, 40 px més d'alçada (que treu al principal). El mes triat també es veu a les barres (contorn més
+    gruixut), no només a la banda. Cada mes té etiqueta si hi cap («gen.» o, estret, la inicial «g f m a…»); si no, un
+    de cada dos (`chartMonthAxis`).
+  - **Intervals de més de 12 mesos.** El dibuix ensenya 12 mesos (per defecte, els últims) amb «‹ Gràfic: gener –
+    desembre del 2026 ›»; el mes triat hi és sempre (`chartWindowStart`). Les xifres de dalt, la frase i la taula són
+    de tot l'interval.
+  - **Jerarquia.** Només el resultat i «Situació d'avui» tenen la vora forta; «Detall del període» i «Activitat
+    recent» són targetes discretes (una línia fina, `.card-quiet`).
+  - **Categories i clients.** Cada fila és un sol enllaç (nom, import, barra i fletxa), amb `hover` i focus visible; el
+    nom accessible comença per «Mostra les despeses de Lloguer» / «Mostra les factures de Client Exemple» i acaba amb
+    l'import.
+  - **Activitat recent.** L'import d'una factura diu «Total 627,00 €» i, si encara en queda part per cobrar, «Pendent
+    429,30 €» a sota: `latest.invoices[].pending` és un camp nou de `GET /accounting/dashboard` (compatible), calculat
+    com a la llista de factures (`paymentState`; 0 si està cobrada o anul·lada, `null` en una rectificativa).
+  - **Càrrega.** Mentre arriba la resposta, els subtítols del bloc que es manté diuen «Dades anteriors: gener –
+    desembre del 2025» i l'estat, «Carregant el trimestre passat…» (el període que s'ha demanat). «Situació d'avui» es
+    manté sencera si no canvien la societat ni la moneda.
+  - **Textos.** «Falta una part de l'amortització d'1 actiu; el resultat no la inclou.» (plural: «de 3 actius»);
+    «700,00 € corresponen a compres registrades com a actius; la despesa es reconeix a poc a poc amb l'amortització.»;
+    sota els gràfics, «Mostra la taula mensual».
 
 ### OR-6 — Exportacions de vendes
 
@@ -687,7 +723,7 @@ Per ordre de risc:
     `accounting.spec` i no es repeteixen. (2) Inici: període («Any passat» escrit al `select`), moneda (USD: les despeses
     «No s'hi apliquen») i «Meritació | Caixa» amb les fletxes; després de cada canvi, ingressos, despeses, resultat i
     per cobrar són els de `GET /accounting/dashboard` llegit per la prova i formatats com la pàgina (Intl, `ca`). (3)
-    «Mostra les dades» del flux de caixa obre una taula d'una fila per mes; la categoria més gran, des de la taula del
+    «Mostra la taula mensual» del flux de caixa obre una taula d'una fila per mes; la categoria més gran, des de la taula del
     seu gràfic, obre Despeses amb «Filtres» obert i la categoria triada; «Per cobrar › Mostra les vençudes» obre
     Factures amb `overdue` i tantes files com diu l'API. (4) Dos comptes de caixa per execució (fets per API), un obert
     des d'Inici › Comptes: transferència i ajust per diàleg (Esc tanca i torna el focus, 12 tabulacions no en surten),

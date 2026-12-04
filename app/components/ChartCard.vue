@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The frame of every chart (accounting-treasury OR-5a, UI review rounds 1 to 3): title, one short takeaway that
+// The frame of every chart (accounting-treasury OR-5a, UI review rounds 1 to 4): title, one short takeaway that
 // describes the drawing (`aria-describedby`), a readout (`readout` slot: a chosen month's values, said as a sentence of
 // their own so they never read as the period's totals), a legend in text (a series is never told only by its colour;
-// names and marks only), the drawing as one image with its name, and «Mostra les dades» opening the full description in
+// names and marks only), the drawing as one image with its name, and «Mostra la taula mensual» opening the full description in
 // words (`details`) and a real table with the same numbers. The drawing comes in its own chunk and only in the browser:
 // until it is on screen (and in the server's HTML) a placeholder of the same height holds its place, so nothing moves
 // when it arrives. Rendered on the server; it knows nothing of the chart library. The legend and the drawing share a size

@@ -429,16 +429,20 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 - **Inici:** capçalera amb la societat, el període (Aquest any per defecte · Aquest mes · Aquest trimestre · Trimestre
   passat · Últims 12 mesos · Any passat · Interval; com a molt 36 mesos), la moneda i el commutador **Facturat | Cobrat
   i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
-  la mateixa vista, i el que no diu és el valor per defecte). A sota: Ingressos, Despeses i Resultat («Ingressos menys
-  despeses, amortització inclosa.»; a caixa, «Variació de caixa», entrades menys sortides; amb signe i «Resultat
-  positiu» / «Resultat negatiu», i al costat el que no hi suma); «Situació d'avui»: Per cobrar i Per pagar (obert i
-  vençut, el vençut dit amb text i, plegat, per antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo
-  d'avui de cada compte actiu, a la seva moneda, enllaç a la seva fitxa); «Flux de caixa» (entrades i sortides per mes
-  i, a sota, la variació de caixa mensual, sempre de caixa); «Ingressos i despeses» (per mes i, a sota, el resultat
-  mensual, del criteri triat); a cada gràfic, un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors
-  («Desembre del 2026: ingressos … · despeses … · resultat …»); «Despeses per categoria» (sense amortització, amb la
-  conciliació amb el total); «Ingressos per client» (els cinc primers i «altres») i «Activitat recent» (les cinc
-  últimes factures, despeses i cobraments, sigui quin sigui el període). Amb una moneda que no és la de la societat no
+  la mateixa vista, i el que no diu és el valor per defecte; el criteri és el «Criteri de càlcul»). A sota: Ingressos,
+  Despeses i Resultat («Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.»; a caixa,
+  «Variació de caixa», entrades menys sortides; amb signe i «Resultat positiu» / «Resultat negatiu», i al costat el que
+  no hi suma); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
+  antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo d'avui de cada compte actiu, a la seva moneda,
+  en files que obren els seus moviments: tres, els que estan en negatiu i «Mostra els N comptes»); «Flux de caixa»
+  (entrades i sortides per mes i, a sota, la variació de caixa mensual, sempre de caixa; al mòbil, «Entrades i sortides
+  | Variació neta»); «Ingressos i despeses» (per mes i, a sota, el resultat mensual, del criteri triat); a cada gràfic,
+  un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors («Desembre del 2026: ingressos … · despeses …
+  · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); «Despeses
+  per categoria» (sense amortització, amb la conciliació amb el total) i «Ingressos per client» (els cinc primers i
+  «altres»), cada fila un enllaç a la seva llista; i «Activitat recent» (les cinc últimes factures —amb el total i, si
+  en queda, el pendent—, despeses i cobraments, sigui quin sigui el període). Una societat sense cap document, res
+  pendent ni cap compte amb saldo comença amb tres primers passos. Amb una moneda que no és la de la societat no
   hi ha resultat: mana «Ingressos en USD» i el resultat diu que no està disponible (les despeses es registren a la
   moneda de la societat); sense res al període, el detall és una sola línia que ho diu. Cada
   xifra porta a la llista filtrada (per cobrar vençut → Vendes › Factures amb `paymentStatus=overdue`; per pagar vençut
@@ -466,7 +470,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   - Per cobrar i per pagar són una foto d'avui (no depenen del període) i coincideixen amb els filtres de vençudes de les
     llistes. Per pagar és a la moneda de la societat.
 - **Gràfics:** Unovis (Apache-2.0), només al navegador i només a l'Inici. Cada gràfic té títol, un resum en una frase
-  lligat al dibuix, llegenda amb text i «Mostra les dades» amb una taula de les mateixes xifres; un mes sense dada no té
+  lligat al dibuix, llegenda amb text i «Mostra la taula mensual» amb una taula de les mateixes xifres; un mes sense dada no té
   barra i a la taula diu «—», mai 0. Colors del tema en clar i fosc, sense animació si la persona en demana menys i
   sense desplaçament lateral a 375 px.
 - **Comptes de tresoreria** (Configuració › Comptes; crear-los i editar-los és d'un admin, en persona, amb la marca):

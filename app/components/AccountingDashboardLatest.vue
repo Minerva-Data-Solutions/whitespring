@@ -2,7 +2,10 @@
 // «Activitat recent» on the accounting home (treasury OR-5b): the last five issued invoices, recorded expenses and
 // payments of the company (in the chosen currency), whatever the period (said under the title, with the company and the
 // currency: UI review round 3), as three tabs (arrow keys move between them). Each row opens its
-// document (a payment, its invoice) and says its state in words. An expense still without an amount shows «—», never 0.
+// document (a payment, its invoice) and says its state in words. An invoice's amount says it is its «Total» and, when part
+// of it is still to collect (as the invoice list computes it, the server's `pending`), «Pendent» under it (round 4). An
+// expense still without an amount shows «—», never 0. A quiet card (a hairline, not the strong edge: round 4).
+import { amountSign } from '~/utils/dashboard'
 import type { Dashboard } from '~/utils/dashboard'
 
 const props = defineProps<{ latest: Dashboard['latest'], currency: string, companyCurrency: string, expensesApply: boolean, legalEntityId: string, entityName: string }>()
@@ -15,11 +18,13 @@ const tab = ref<Tab>('invoices')
 
 const invoiceTone = { unpaid: 'status-pill pstatus-draft', partial: 'status-pill pstatus-on_hold', paid: 'status-pill pstatus-active', overdue: 'badge-error', cancelled: 'status-pill pstatus-archived', issued: 'status-pill pstatus-draft' } as const
 const salesLink = computed(() => `/accounting/sales?${new URLSearchParams({ tab: 'invoices', legalEntityId: props.legalEntityId })}`)
+/** Part of the invoice still to collect, when it is neither all of it nor nothing. */
+const partly = (i: Dashboard['latest']['invoices'][number]) => i.pending !== null && amountSign(i.pending) > 0 && i.pending !== i.amount
 const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams({ tab: 'expenses', legalEntityId: props.legalEntityId })}`)
 </script>
 
 <template>
-  <section class="card bg-base-100" :aria-labelledby="`${uid}-h`">
+  <section class="card card-quiet bg-base-100" :aria-labelledby="`${uid}-h`">
     <div class="card-body gap-3 [&_p]:grow-0">
       <div>
         <h2 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.latest.title') }}</h2>
@@ -43,7 +48,10 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
                 <span class="text-meta muted">{{ day(i.date) }}</span>
                 <span class="badge badge-sm" :class="invoiceTone[i.state]"><AppIcon v-if="i.state === 'overdue'" name="warn" :size="12" aria-hidden="true" />{{ t(`accounting.dashboard.latest.states.${i.state}`) }}</span>
               </span>
-              <span class="latest-amount num font-semibold">{{ money(i.amount, currency) }}</span>
+              <span class="latest-amount flex flex-col items-end">
+                <span class="inline-flex items-baseline gap-1.5"><span class="text-meta muted">{{ t('accounting.dashboard.latest.total') }}</span><span class="num font-semibold">{{ money(i.amount, currency) }}</span></span>
+                <span v-if="partly(i)" class="inline-flex items-baseline gap-1.5 text-meta"><span class="muted">{{ t('accounting.dashboard.latest.pending') }}</span><span class="num font-semibold">{{ money(i.pending, currency) }}</span></span>
+              </span>
             </li>
           </ul>
           <NuxtLink :to="salesLink" class="link link-hover text-sm font-semibold inline-flex items-center gap-1 w-fit mt-auto pt-2">{{ t('accounting.dashboard.latest.allInvoices') }}<AppIcon name="right" :size="14" /></NuxtLink>
@@ -85,7 +93,7 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
 .latest-meta { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .latest-amount { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
 @media (min-width: 640px) {
-  .latest-row { grid-template-columns: minmax(0, 1fr) 16rem 8rem; align-items: center; }
+  .latest-row { grid-template-columns: minmax(0, 1fr) 16rem 10rem; align-items: center; }
   .latest-meta { grid-column: 2; grid-row: 1; }
   .latest-amount { grid-column: 3; }
 }

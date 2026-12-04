@@ -1,11 +1,12 @@
 // v0.29.0 accounting-treasury OR-5a: what the chart components compute before drawing — amounts (decimal strings) only
 // become numbers to draw, unknown stays a gap (never 0), totals and peaks are exact (cents), months read «gen.» and
-// carry the year when the range crosses one, narrow charts label whole quarters, the amounts' axis has round ticks with 0
-// (and below it when a month is negative), and each chart leads with one takeaway (UI review round 1).
+// carry the year when the range crosses one, narrow charts label every month by its letter (or every other month), a long
+// interval draws a 12-month window, the amounts' axis has round ticks with 0 (and below it when a month is negative), and
+// each chart leads with one takeaway (UI review rounds 1 and 4).
 import { describe, expect, it } from 'vitest'
 import {
-  chartMonthLabels, chartMonthTicks, chartNumber, chartPeak, chartSortItems, chartTickStep, chartTotal, chartYTicks, monthlyChartSummary,
-  monthlyTakeaway, chartTone,
+  chartMonthLabels, chartMonthTicks, chartNumber, chartPeak, chartSortItems, chartMonthAxis, chartTotal, chartYTicks, monthlyChartSummary,
+  monthlyTakeaway, chartTone, chartWindowStart,
 } from '../app/utils/charts'
 
 describe('chart amounts', () => {
@@ -35,18 +36,26 @@ describe('chart labels', () => {
     expect(chartMonthLabels(['2026-01', '2026-02', '2026-03'], 'ca')).toEqual(['gen.', 'febr.', 'març'])
     expect(chartMonthLabels(['2025-11', '2025-12', '2026-01', '2026-02'], 'ca')).toEqual(['nov. 2025', 'des.', 'gen. 2026', 'febr.'])
   })
-  it('labels every month when they fit, else whole quarters, halves or years of the calendar', () => {
-    expect(chartTickStep(12, 900)).toBe(1)
-    expect(chartTickStep(12, 300)).toBe(3)
-    expect(chartTickStep(24, 300)).toBe(6)
-    expect(chartTickStep(36, 150)).toBe(12)
-    expect(chartTickStep(0, 300)).toBe(1)
-    expect(chartTickStep(12, 0)).toBe(1)
+  it('labels every month (short, or by its first letter when narrow), else every other month (UI review round 4)', () => {
+    expect(chartMonthAxis(12, 900)).toEqual({ step: 1, letter: false })
+    expect(chartMonthAxis(12, 300)).toEqual({ step: 1, letter: true })
+    expect(chartMonthAxis(24, 300)).toEqual({ step: 2, letter: false })
+    expect(chartMonthAxis(0, 300)).toEqual({ step: 1, letter: false })
+    expect(chartMonthAxis(12, 0)).toEqual({ step: 1, letter: false })
     const year = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)
     expect(chartMonthTicks(year, 3)).toEqual([0, 3, 6, 9]) // gen., abr., jul., oct.
     expect(chartMonthTicks(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04'], 3)).toEqual([2, 5])
     expect(chartMonthTicks(['2026-02', '2026-03'], 3)).toEqual([0])
     expect(chartMonthTicks(year, 1)).toHaveLength(12)
+    expect(chartMonthTicks(year, 2)).toEqual([0, 2, 4, 6, 8, 10])
+  })
+  it('a long interval draws a 12-month window that always holds the chosen month (UI review round 4)', () => {
+    expect(chartWindowStart(12, 12, 5, 3)).toBe(0) // everything fits
+    expect(chartWindowStart(24, 12, 12, 23)).toBe(12) // the last twelve
+    expect(chartWindowStart(24, 12, 12, 4)).toBe(4) // moved back to the chosen month
+    expect(chartWindowStart(24, 12, 0, 15)).toBe(4) // moved forward to it
+    expect(chartWindowStart(24, 12, -12, 0)).toBe(0) // never before the first
+    expect(chartWindowStart(24, 12, 24, 23)).toBe(12) // nor past the last
   })
   it('gives the amounts\' axis round ticks with 0, and ticks below it for negative months', () => {
     expect(chartYTicks([6692.05, 1200, null])).toEqual([0, 2000, 4000, 6000, 8000])
@@ -56,6 +65,9 @@ describe('chart labels', () => {
     expect(chartYTicks([11000, -10490.52], 4)).toEqual([-15000, -10000, -5000, 0, 5000, 10000, 15000])
     expect(chartYTicks([])).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
     expect(chartYTicks([0, 0])).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
+    // the monthly result's axis: a regular round step with 0, at most four ticks (UI review round 4)
+    expect(chartYTicks([3510, -7893.86], 3, 4)).toEqual([-10000, -5000, 0, 5000])
+    expect(chartYTicks([1200, 800], 3, 4)).toEqual([0, 500, 1000, 1500])
   })
   it('sorts categories by amount, largest first, exactly (cents), then by name', () => {
     const items = [

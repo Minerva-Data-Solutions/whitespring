@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // «Com anem?» on the accounting home (UI review rounds 1 and 2): the period's result leads (big, signed, and said in
 // a word: «Resultat positiu», «Resultat negatiu»; never only a colour), with income and expenses beside it as the
-// figures it comes from, and right under the amount what it is («Ingressos menys despeses, amortització inclosa.»).
+// figures it comes from, and right under the amount what it is and what it is not («Ingressos menys despeses del
+// període, amb amortització. No és el saldo dels comptes.»: UI review round 4).
 // Names follow the basis: «Facturat» «Ingressos · Despeses · Resultat»; «Cobrat i pagat» «Entrades · Sortides ·
 // Variació de caixa». Income and expenses open what explains them (the lists, or the cash-flow
 // chart in «Cobrat i pagat»: the lists do not filter by the day money moved). What is not added (incomplete expenses,

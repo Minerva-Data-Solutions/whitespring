@@ -42,7 +42,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
 - Gràfics (OR-5a): biblioteca **Unovis** 1.8.1 (`@unovis/ts`, `@unovis/vue`, Apache-2.0) i tres components de dades:
   `ChartMonthlyBars` (barres per mes d'una a tres sèries i una línia opcional, com ingressos, despeses i resultat),
   `ChartHorizontalBars` (una barra per categoria o client, de més a menys) i `ChartCard` (títol, resum en una frase,
-  llegenda amb text, el dibuix com a imatge amb nom i «Mostra les dades» amb una taula de les mateixes xifres). Un mes
+  llegenda amb text, el dibuix com a imatge amb nom i «Mostra la taula mensual» amb una taula de les mateixes xifres). Un mes
   sense dada no té barra ni punt i a la taula surt «—», mai 0. Colors del tema en clar i fosc, sense animació si la
   persona en demana menys, i sense desplaçament lateral a 375 px. La biblioteca només es carrega al navegador, en un
   fragment a part, a les pàgines que dibuixen un gràfic (l'Inici).
@@ -115,9 +115,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   («Per categoria … + amortització … = despeses …»). Només s'atenua el que canvia mentre es carrega. Al mòbil, el compte
   és una llista amb «Import · Saldo» en una línia. Un enllaç a l'Inici diu sempre la societat, el període i el criteri,
   i obre la mateixa vista en qualsevol navegador.
+- Inici de comptabilitat, ronda 4: els comptes són files planes (tres, els que estan en negatiu i «Mostra els N
+  comptes»), i una societat amb comptes amb saldo ja no queda als primers passos. El resultat diu que no és el saldo
+  dels comptes; el control es diu «Criteri de càlcul». Al mòbil, el flux de caixa té «Entrades i sortides | Variació
+  neta». El gràfic del resultat té marques regulars i el mes triat es veu a les barres; un interval de més de 12 mesos
+  es dibuixa 12 en 12 («‹ Gràfic: … ›»). Les files de categories i clients són enllaços sencers, l'activitat recent diu
+  «Total» i «Pendent», i mentre es carrega es diu «Dades anteriors: …» i «Carregant el trimestre passat…».
 - Registrar un moviment de tresoreria mentre s'edita el compte ja no pot fer un deadlock: la societat es bloqueja abans
   que els comptes.
 - `GET /accounting/dashboard` afegeix `hasActivity` i `figures.recordedExpenses` (camps nous, compatibles): la UI ja no
-  decideix sola si una societat és buida ni suma res per conciliar les categories.
-- A 375 px, la fitxa d'un compte i l'Inici amb «Mostra les dades» obert ja no es desplacen de costat: la taula es
+  decideix sola si una societat és buida ni suma res per conciliar les categories. També `latest.invoices[].pending`
+  (el que queda per cobrar de cada factura, com a la llista).
+- A 375 px, la fitxa d'un compte i l'Inici amb «Mostra la taula mensual» obert ja no es desplacen de costat: la taula es
   desplaça dins la seva regió. Els botons d'esborrar un moviment diuen quin moviment esborren (OR-8).
