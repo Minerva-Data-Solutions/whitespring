@@ -418,10 +418,10 @@ test('Today: a quick capture sends once, locked while it is out, and a failed lo
   await expect(page).toHaveURL(/\/today$/)
   const failed = page.getByRole('alert').filter({ hasText: 'No s\'han pogut carregar les dades' })
   await expect(failed).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Ara' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Ara', exact: true })).toHaveCount(0)
   fail = false
   await failed.getByRole('button', { name: 'Torna-ho a provar' }).click()
-  await expect(page.getByRole('heading', { name: 'Ara' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ara', exact: true })).toBeVisible()
   // A slow add: the box is read-only meanwhile and a second Enter adds nothing.
   let posts = 0
   await page.route('**/api/v1/quick-items', async (r) => {
