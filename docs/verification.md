@@ -14,7 +14,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Proves de comportament | `bun run test` (2026-12-04) | 1.118 correctes, 2 omeses i 1 fallada que no és d'aquesta versió (`tests/calendar-pull.test.ts` › «moving the event moves the block…», que ja fallava a la v0.28.1). La primera tirada va trobar dos codis d'error nous sense missatge en català (`block_not_started`, `task_done`): afegits |
 | Tipus | `bun run typecheck` | net |
 
-## v0.28.1 — adreça pròpia i landing del producte
+## v0.28.1 — adreça pròpia i landing del producte (publicada 2026-12-04)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -23,6 +23,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Revisió UI/UX (nasty judge) | Codex `gpt-6-astra`, només lectura, amb captures completes a 1440 i 390 px en clar i fosc: tres rondes i una comprovació final | UI 7 → 8 → 8,5 → 9; UX 6 → 8 → 8 → 9. Queden, menors: un retall llegible de la llista de projectes al mòbil i fer clicable la captura principal |
 | Proves de comportament | `bun run test` (2026-12-04) | 1.102 correctes, 2 omeses i 1 fallada que no és d'aquesta versió: `tests/calendar-pull.test.ts` › «moving the event moves the block…» també falla a `main` sense aquests canvis |
 | Suite e2e sencera | `bun run build && bun run test:e2e` (2026-12-04) | 1.121 correctes, 5 omeses. Les fallades de la primera tirada, totes explicades i tornades a passar sobre el codi final: tres vistes d'axe perquè una altra execució de Playwright a la mateixa carpeta va esborrar-ne les traces; l'assistent, els agents amb teclat i moure un projecte perquè les proves feien servir `localhost` com a web del producte i les crides internes del servidor arriben amb aquest nom (corregit: `localhost` mai compta com a web del producte). Queda `navigation` › «Today: a quick capture…», que depèn de l'hora: a les 13:45 hi ha un bloc planificat i la targeta «Ara» no ensenya la suggerència |
+| Desplegament i canvi d'adreça | 2026-12-04: PR #7 a `main` (`efc7af7`, GitHub i Gitea) i `compose.deploy` (12:21 UTC). Registre `A whitespring.minerva-ds.com → 37.27.18.28` creat a Route 53 des de Dokploy (proveïdor DNS del panell); domini nou al servei `app` amb Let's Encrypt; `APP_URL=https://whitespring.minerva-ds.com`, `LANDING=off`, `LANDING_HOSTS=whitespring.app`; segon desplegament (12:35 UTC). Comprovat des de fora, sense sessió | adreça nova: `/health` i `/ready` 200, `/` → 302 `/today`, certificat de Let's Encrypt fins al 4-3-2027, descobriment OAuth amb `resource` i `issuer` nous. whitespring.app: `/` ensenya la landing (sense «Entra» ni manifest), `/today`, `/d/…` i `/feeds/…` → 301 i `POST /mcp` → 308 cap a l'adreça nova. **No comprovat:** les pantalles amb sessió |
 | Tipus | `bun run typecheck` | net |
 
 ## v0.28.0 — comptabilitat: actius i amortitzacions (publicada)
