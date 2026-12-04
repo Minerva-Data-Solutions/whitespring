@@ -412,7 +412,7 @@ cap assentament, i la regularització de l'impost d'un bé d'inversió només s'
   la baixa, desfer-la, arxivar un actiu o una categoria i retirar un fitxer.
 - Spec: [accounting-assets](../product/specs/accounting-assets.md).
 
-### Comptabilitat: inici, tresoreria i navegació (v0.29.0, construïda, sense publicar)
+### Comptabilitat: inici, tresoreria i navegació (v0.29.0, publicada 2026-12-04)
 Un resum de tota la comptabilitat a l'entrada del mòdul, com l'inici d'Akaunting, i els comptes de cada societat amb el
 seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extractes) i res no es converteix de moneda.
 - **Qui:** només amb la marca, al servidor (sense, `403`, també amb «Imports» o per a un agent sense la marca; les

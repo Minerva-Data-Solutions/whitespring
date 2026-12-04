@@ -1,8 +1,8 @@
 # Changelog — v0.29.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcció** (2026-12-03).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-04).
 
-## [0.29.0] — sense publicar
+## [0.29.0] — 2026-12-04
 
 ### Added
 

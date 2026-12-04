@@ -68,7 +68,7 @@ en quatre versions:
    fitxers, període tancat, inversions i amortització al resum de despeses, registre d'actius i quadre exportables
    (CSV i JSON), per API, MCP i l'assistent, directes per als agents
    ([brief](../product/features/accounting-assets.md), [spec](../product/specs/accounting-assets.md)).
-4. **v0.29.0 `accounting-treasury`** (construïda, sense publicar, 2026-12-03): Comptabilitat com a grup del menú
+4. **v0.29.0 `accounting-treasury`** (publicada 2026-12-04): Comptabilitat com a grup del menú
    (Inici, Vendes, Despeses, Configuració; els enllaços antics redirigeixen), Inici com el d'Akaunting per meritació i
    per caixa calculat al servidor (ingressos, despeses i resultat, flux de caixa, per cobrar i per pagar d'avui amb
    antiguitat, despeses per categoria, ingressos per client, saldos i últims moviments, gràfics accessibles amb Unovis,
@@ -84,7 +84,7 @@ Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2
 
 Després: Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT), amb les decisions i el prototip tancats (2026-12-04):
 [mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·
-[spec](../product/specs/today-cockpit.md); a punt per construir des de l'OR-1. Els gràfics (OR-5) esperen el PR #6.
+[spec](../product/specs/today-cockpit.md); a punt per construir des de l'OR-1. Els gràfics (OR-5) fan servir Unovis, a `main` des de la v0.29.0 (PR #6 fusionat el 2026-12-04).
 
 ## Pendent del propietari
 

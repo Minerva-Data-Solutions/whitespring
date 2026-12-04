@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.29.0 — comptabilitat: inici, tresoreria i navegació (construïda, sense publicar)
+## v0.29.0 — comptabilitat: inici, tresoreria i navegació (publicada 2026-12-04)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
@@ -19,6 +19,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Revisió UI/UX (nasty judge) | Codex `gpt-6-astra`, només lectura: revisió de codi contra `main` i captures completes (escriptori 1280 px i mòbil 375 px, clar i fosc, estats de càrrega, error, buit, una altra moneda, interval i la fitxa d'un compte); sis rondes i un polit final | UI 6 → 7 → 7 → 7 → 7 → 7; UX 5 → 6 → 6 → 6 → 7 → 7. **No arriba al 8,5 demanat.** Errors reals corregits pel camí: un bloqueig mutu entre un moviment i editar el compte (prova de cursa), enllaços compartits que agafaven la vista recordada de qui els obre, i «primers passos» i «sense activitat» calculats per imports en comptes de registres. La ronda 6 de codi no troba res |
 | Proves de comportament | `bun run test` (2026-12-04, amb `main` fusionat) | 1.191 correctes, 2 omeses, 0 fallades |
 | Suite e2e sencera | `bun run build && bun run test:e2e` (2026-12-04, amb `main` fusionat) | 1.195 correctes, 5 omeses, 6 fallades. Dues no són d'aquesta versió i fallen igual a `main` (comprovat en una còpia de `main` amb la mateixa base de dades buida): la prova del suggeriment d'Avui depèn de l'hora (entre les 13:00 i les 14:30 hi ha un bloc planificat de les dades de prova i Avui ensenya el bloc) i la navegació per teclat de les pestanyes del projecte (`project-move`, `hour-bank`, `templates`). La sisena (`accounting-treasury`, el grup del menú amb el teclat) passa en tornar-la a executar |
+| Desplegament | 2026-12-04: PR #6 a `main` (`715945c`, GitHub i Gitea), etiqueta `v0.29.0` als dos remots i release a GitHub; `compose.deploy` (13:31 UTC), servint a les 13:32 UTC. Comprovat des de fora, sense sessió, a `https://whitespring.minerva-ds.com` | `/health`, `/ready`, `/login` i `/manifest.webmanifest` 200; `/accounting` 302 (cap a l'entrada); l'OpenAPI té `/accounting/dashboard` i els moviments de tresoreria; `/accounting/dashboard`, `/invoices/register` i `/invoice-payments/register` 401 sense sessió; whitespring.app segueix ensenyant la landing (200). **No comprovat:** les pantalles amb sessió i la migració 0050 sobre les dades reals (només que l'app arrenca i `/ready` respon) |
 | Tipus | `bun run typecheck` | net |
 
 Comportaments de l'[spec](../product/specs/accounting-treasury.md#behaviors):

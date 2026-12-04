@@ -194,7 +194,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Prototip](../product/plans/today-cockpit/decisions/06-prototip.md) | CONFIRMAT | set rondes del jutge (UI 8,8 · UX 8,5); composició i llenguatge visual congelats |
 | Decisions de construcció ([spec](../product/specs/today-cockpit.md#decisions-locked)) | INICIAL | prioritat d'Ara (temporitzador → bloc → reunió → suggerència); tres semàntiques d'hores; durades exactes; una regla de franja; `dryRun` i `/remaining` atòmic; Per programar derivat; desfer per inverses |
 
-## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0 i v0.28.0 publicades, v0.29.0 construïda, sense publicar)
+## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0, v0.28.0 i v0.29.0 publicades)
 
 | Decisió | Estat | Resum |
 |---|---|---|
