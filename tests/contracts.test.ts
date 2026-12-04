@@ -25,7 +25,7 @@ import { commentOnRequest, createRequestForClient, createTaskFromRequest, getReq
 import { importCsv } from '../server/services/imports'
 import { createHourlyRate, hourlyImpact, listHourlyRates, setBilling, updateHourlyRate } from '../server/services/hourly'
 import { acceptInvitation, createInvitation, listPendingInvitations, peekInvitation } from '../server/services/invitations'
-import { copyBlock, createBlock, listBlocks, planningLoad, updateBlock } from '../server/services/planning'
+import { copyBlock, createBlock, listBlocks, moveRemaining, planningLoad, previewBlock, updateBlock } from '../server/services/planning'
 import { portalBeginUpload, portalMarkRead, portalNotificationPreferences, portalNotifications, portalUnreadNotifications, portalSetNotificationPreference, portalComment, portalComments, portalCreateRequest, portalDocuments, portalStoreDocument, portalWithdrawDocument, portalDecide, portalReplyRequest, portalRequest, portalRequests, portalDeliverables, portalProject, portalProjects, portalUpdates } from '../server/services/portal'
 import { setProjectPortal, publishProjectInfo } from '../server/services/publishing'
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
@@ -510,6 +510,11 @@ beforeAll(async () => {
   r('updateBlock', await updateBlock(admin, block.id, block.version, { endsAt: new Date('2026-12-01T12:00:00Z') }))
   r('listBlocks', await listBlocks(admin, { from: new Date('2026-11-30T00:00:00Z'), to: new Date('2026-12-07T00:00:00Z') }))
   r('today', await getToday(admin))
+  r('previewBlock', await previewBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-01T10:00:00Z'), endsAt: new Date('2026-12-01T13:00:00Z'), ignoreId: block.id }))
+  {
+    const running = await createBlock(admin, { taskId: task.id, startsAt: new Date('2026-12-02T09:00:00Z'), endsAt: new Date('2026-12-02T11:00:00Z') })
+    r('moveRemainingBlock', await moveRemaining(admin, running.id, { version: running.version, startsAt: new Date('2026-12-02T14:00:00Z'), endsAt: new Date('2026-12-02T15:00:00Z') }, undefined, new Date('2026-12-02T10:00:00Z')))
+  }
   r('feedStatus', await feedStatus(admin))
 
   p = await getProject(admin, project.id)
