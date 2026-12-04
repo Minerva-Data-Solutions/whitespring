@@ -160,6 +160,7 @@ const scope = computed(() => {
             <span aria-hidden="true" class="muted">–</span>
             <input v-model="filters.to" type="date" class="input input-sm flex-1 min-w-0 sm:w-40" :aria-label="t('common.to')" :min="filters.from || undefined">
           </div>
+          <DateRangeText :from="filters.from" :to="filters.to" class="mt-1" />
         </fieldset>
         <div class="flex flex-wrap gap-x-4 gap-y-2 w-full">
           <label class="flex items-center gap-2 text-sm cursor-pointer"><input v-model="filters.status" type="checkbox" true-value="to_confirm" false-value="" class="checkbox checkbox-sm">{{ t('accounting.expenses.onlyToConfirm') }}</label>

@@ -3,11 +3,11 @@
 // what the bank charged, else what was payable), transfers (− leaving, + arriving) and adjustments (signed). Movements
 // before the opening date or not in the account's currency do not count and are counted. Transfers and adjustments are
 // direct (agents too), never between companies or currencies; deleting one undoes it. Audited without amounts.
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authorize, needsApproval } from '../server/contracts/authorize'
 import { routes } from '../server/contracts/routes'
-import { getDb } from '../server/database'
+import { getDb, type Tx } from '../server/database'
 import { auditEvents, bankAccounts, internalMemberships, treasuryMovements } from '../server/database/schema'
 import { inputSchemaFor, toolsFor } from '../server/mcp/tools'
 import { actorFromBearer, loadActor, type Actor } from '../server/services/access/actor'
@@ -206,6 +206,30 @@ describe('what a movement may be', () => {
     expect(two.id).toBe(one.id)
     expect(await getDb().select().from(treasuryMovements)).toHaveLength(1)
     expect(routes.createTreasuryMovement.idempotencyKey).toBe(true)
+  })
+
+  it('locks the company before the accounts: a movement recorded while the account is being edited waits, never deadlocks', async () => {
+    const w = await world()
+    let result!: Promise<unknown>
+    await getDb().transaction(async (tx: Tx) => {
+      // What updateBankAccount does: the company FOR UPDATE, then the account FOR UPDATE.
+      await tx.execute(sql`select id from legal_entities where id = ${w.minerva.id} for update`)
+      result = move(w.accountant, w.minerva.id, { kind: 'adjustment', accountId: w.bank.id, amount: '-3', concept: 'Comissió' })
+      result.catch(() => {})
+      // The movement waits on the company (a row lock: it waits on this transaction's id)…
+      for (let i = 0; ; i++) {
+        const { rows } = await getDb().execute<{ n: number }>(sql`select count(*)::int as n from pg_locks where not granted and locktype = 'transactionid'`)
+        if (rows[0]!.n > 0) break
+        if (i > 500) throw new Error('the movement never waited for the company')
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      // …without holding the account: the edit takes it at once (before the fix: a deadlock, one of the two aborted).
+      await tx.execute(sql.raw(`set local lock_timeout = '2s'`))
+      await tx.execute(sql`select id from bank_accounts where id = ${w.bank.id} for update`)
+      await tx.update(bankAccounts).set({ name: 'Banc nou' }).where(eq(bankAccounts.id, w.bank.id))
+    })
+    await expect(result).resolves.toMatchObject({ kind: 'adjustment', accountId: w.bank.id })
+    expect(await getDb().select().from(treasuryMovements)).toHaveLength(1)
   })
 })
 

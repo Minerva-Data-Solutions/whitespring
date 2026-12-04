@@ -449,20 +449,22 @@ const VIEWS: View[] = [
     await page.getByRole('region', { name: 'Per categoria', exact: true }).getByRole('table').waitFor()
     await page.getByRole('region', { name: 'Amortització del període' }).waitFor()
   } },
-  // v0.29.0 accounting-treasury (OR-8): the home by accrual, by cash, in dollars (expenses do not apply) and with every
-  // chart's table open; a company with nothing yet and a failed load (both answered by the test, reached client-side);
+  // v0.29.0 accounting-treasury (OR-8): the home by «Facturat», by «Cobrat i pagat», in dollars (expenses do not apply)
+  // and with every chart's table and every breakdown by days overdue open; a company with nothing yet and a failed load (both answered by the test, reached client-side);
   // an account with its movements and its transfer and adjustment dialogs; Configuració › Comptes editing a cash box;
   // Vendes with «Exporta» open; and the two lists a figure opens, with their filters open.
   { name: 'accounting-home', role: 'admin', path: '/accounting', act: homeDrawn },
   { name: 'accounting-home-cash', role: 'admin', path: '/accounting?basis=cash', act: homeDrawn },
   { name: 'accounting-home-usd', role: 'admin', path: '/accounting?currency=USD', act: async (page) => {
-    // Nothing in dollars to draw: the charts and the expenses say so in words.
-    await page.getByText('No hi ha despeses registrades en USD.').first().waitFor()
+    // Expenses are only in euros: no result, said in words (and the charts say there is nothing to draw).
+    await page.getByText('Resultat no disponible: les despeses es registren en EUR.').first().waitFor()
   } },
   { name: 'accounting-home-data', role: 'admin', path: '/accounting', act: async (page) => {
     await homeDrawn(page)
     const show = page.getByRole('button', { name: 'Mostra les dades', exact: true })
     while (await show.count()) await show.first().click()
+    // On a phone the breakdowns by days overdue are folded.
+    for (const b of await page.getByRole('button', { name: 'Desglossament per dies de retard', exact: true, expanded: false }).all()) if (await b.isVisible()) await b.click()
     await page.getByRole('region', { name: 'Dades: Flux de caixa' }).getByRole('table').waitFor()
   } },
   { name: 'accounting-home-empty', role: 'admin', path: '/accounting', spa: true, before: async (page) => {

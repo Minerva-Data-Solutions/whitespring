@@ -48,12 +48,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
   fragment a part, a les pàgines que dibuixen un gràfic (l'Inici).
 - **Inici de comptabilitat** (OR-5b): Comptabilitat › Inici resumeix una societat com la pàgina d'inici d'Akaunting.
   A dalt: societat (si n'hi ha més d'una), període (Aquest any · Aquest mes · Aquest trimestre · Trimestre passat ·
-  Últims 12 mesos · Any passat · Interval de mesos), moneda (si n'hi ha més d'una) i **Meritació | Caixa**, amb què vol
+  Últims 12 mesos · Any passat · Interval de mesos), moneda (si n'hi ha més d'una) i **Facturat | Cobrat i pagat**, amb què vol
   dir cadascun en una frase; el criteri, el període i la societat es recorden en aquest navegador i van a l'adreça (un
   enllaç obre la mateixa vista). A sota: ingressos, despeses (amb l'amortització i el que s'ha convertit en actius) i
-  resultat (amb signe i «Benefici» o «Pèrdua»), el que queda **per cobrar** i **per pagar** avui (no vençut, vençut i
+  resultat (amb signe i «Resultat positiu» o «Resultat negatiu»; en una altra moneda, «Ingressos en USD» i el resultat
+  no disponible) amb una línia del pendent i el vençut d'avui, el que queda **per cobrar** i **per pagar** avui (no vençut, vençut i
   vençut per antiguitat), el flux de caixa i els ingressos i despeses per mes, les despeses per categoria, els ingressos
-  per client, el saldo de cada compte i les últimes factures, despeses i cobraments. Cada xifra porta a la llista que
+  per client, el saldo de cada compte i l'activitat recent (factures, despeses i cobraments). Cada xifra porta a la llista que
   l'explica, ja filtrada. El que no se suma (despeses en una altra moneda, despeses sense canvi, amortització
   desconeguda, cobraments sense compte) es diu amb paraules i un enllaç; una càrrega fallida ho diu amb «Torna-ho a
   provar» (mai zeros) i una societat sense res encara ensenya els primers passos. «Nova factura» i «Nova despesa» hi són

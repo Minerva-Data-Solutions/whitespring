@@ -1,10 +1,15 @@
 <script setup lang="ts">
-// Bars per month for one to three series (income and expenses, cash in and out), side by side, and an optional line
-// (result, net) on the same scale (accounting-treasury OR-5a). Data in, nothing fetched: one value per month as the API's
-// decimal string, `null` when unknown (no bar, a gap in the line, «—» in the table: never 0). The frame, the summary, the
-// legend and the table are rendered here (also on the server); the drawing is `ChartMonthlyBarsPlot`, client-only and
-// loaded apart with the chart library, so the library only reaches the pages that draw a chart. It leads with one
-// takeaway (the line's best and worst months, `monthlyTakeaway`); the sentence with every total is in «Mostra les dades».
+// Bars per month for one to three series (income and expenses, cash in and out), side by side, and an optional `line`
+// series (result, net) drawn apart as a smaller chart of signed bars under them, the same months in the same places
+// (accounting-treasury OR-5a, UI review round 2: on one axis the result compressed the bars). Data in, nothing fetched:
+// one value per month as the API's decimal string, `null` when unknown (no bar, «—» in the table: never 0). The frame,
+// the summary, the legend and the table are rendered here (also on the server); the drawing is `ChartMonthlyBarsPlot`,
+// client-only and loaded apart with the chart library, so the library only reaches the pages that draw a chart.
+// One month is always chosen (the last one with something; a click on the drawing, the month list or «‹ ›» change it)
+// and the legend says every series' value for it, as a polite live region: the values are reachable by keyboard and by
+// touch, not only by hovering. It leads with one takeaway (the line's best and worst months, `monthlyTakeaway`); the
+// sentence with every total is in «Mostra les dades». `compactLineOnly`: on a narrow chart only the line's bars (the
+// cash flow's monthly net), the other series in the legend and the table.
 import { amountSign } from '~/utils/dashboard'
 import { chartMonthLabels, chartTone, monthlyChartSummary, monthlyTakeaway, type ChartLegendItem, type ChartSeries } from '~/utils/charts'
 
@@ -14,36 +19,55 @@ const props = withDefaults(defineProps<{
   months: string[]
   /** One to three series drawn as bars. */
   bars: ChartSeries[]
-  /** A series drawn as a line over the bars (result, net). */
+  /** A series drawn as signed bars under the others (result, net). */
   line?: ChartSeries | null
   currency: string
   /** Replaces the sentence worked out from the data. */
   summary?: string
+  /** Height of the bars' drawing; the line's is `lineHeight`. */
   height?: number
+  lineHeight?: number
+  compactLineOnly?: boolean
   headingLevel?: 2 | 3 | 4
-}>(), { line: null, summary: undefined, height: 280, headingLevel: 2 })
+  bare?: boolean
+}>(), { line: null, summary: undefined, height: 184, lineHeight: 92, compactLineOnly: false, headingLevel: 2, bare: false })
 const { t, locale } = useI18n()
 const { money } = useFormat()
+const uid = useId()
 const ready = ref(false)
+const GAP = 16
 
 const bars = computed(() => props.bars.slice(0, 3).map((s, i) => ({ ...s, tone: chartTone(i, s.tone) })))
-const all = computed(() => [...bars.value, ...(props.line ? [props.line] : [])])
-const empty = computed(() => !props.months.length || all.value.every(s => s.values.every(v => v == null || v === '')))
-const legend = computed<ChartLegendItem[]>(() => [
-  ...bars.value.map(s => ({ label: s.label, tone: s.tone, mark: 'bar' as const })),
-  ...(props.line ? [{ label: props.line.label, tone: 'ink' as const, mark: 'line' as const }] : []),
-])
+const line = computed(() => (props.line ? { ...props.line, tone: props.line.tone ?? 'sky' as const } : null))
+const all = computed(() => [...bars.value, ...(line.value ? [line.value] : [])])
+const known = (v: string | null | undefined) => v != null && v !== ''
+const empty = computed(() => !props.months.length || all.value.every(s => s.values.every(v => !known(v))))
+const boxHeight = computed(() => (line.value ? props.height + props.lineHeight + GAP : props.height))
 const labels = computed(() => chartMonthLabels(props.months, locale.value))
 const names = computed(() => props.months.map(m => formatMonth(m, locale.value, true)))
+
+// ---- the chosen month: the last one with something, again whenever the months change
+const lastMoved = () => {
+  for (let i = props.months.length - 1; i >= 0; i--) if (all.value.some(s => amountSign(s.values[i]) !== 0)) return i
+  return Math.max(0, props.months.length - 1)
+}
+const selected = ref(lastMoved())
+watch(() => props.months.join(), () => { selected.value = lastMoved() })
+const step = (d: -1 | 1) => { selected.value = Math.min(props.months.length - 1, Math.max(0, selected.value + d)) }
+
+const signed = (a: string) => (amountSign(a) > 0 ? `+${money(a, props.currency)}` : money(a, props.currency))
+const legend = computed<ChartLegendItem[]>(() => [
+  ...bars.value.map(s => ({ label: s.label, tone: s.tone, strong: s.strong, mark: 'bar' as const, value: money(s.values[selected.value], props.currency), wideOnly: props.compactLineOnly && !!line.value })),
+  ...(line.value ? [{ label: line.value.label, tone: line.value.tone, strong: line.value.strong, mark: 'bar' as const, value: known(line.value.values[selected.value]) ? signed(line.value.values[selected.value]!) : money(null, props.currency) }] : []),
+])
 
 // Month names in a sentence: «novembre» when the period is one year, «novembre del 2025» when it crosses one.
 const oneYear = computed(() => new Set(props.months.map(m => m.slice(0, 4))).size <= 1)
 const monthWord = (m: string) => (oneYear.value ? new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`)) : formatMonth(m, locale.value))
-const signed = (a: string) => (amountSign(a) > 0 ? `+${money(a, props.currency)}` : money(a, props.currency))
 const takeaway = computed(() => {
   if (props.summary) return props.summary
   if (empty.value) return t('charts.empty')
-  const k = monthlyTakeaway(props.months, bars.value, props.line)
+  const k = monthlyTakeaway(props.months, bars.value, line.value)
   if (!k) return t('charts.empty')
   if (k.kind === 'range') return t('charts.takeaway.range', { label: k.label, high: monthWord(k.high.month), highAmount: signed(k.high.amount), low: monthWord(k.low.month), lowAmount: signed(k.low.amount) })
   if (k.kind === 'one') return t('charts.takeaway.one', { label: k.label, month: monthWord(k.month), amount: signed(k.amount) })
@@ -51,7 +75,7 @@ const takeaway = computed(() => {
 })
 const sentence = computed(() => {
   if (empty.value) return undefined
-  const s = monthlyChartSummary(props.months, bars.value, props.line)
+  const s = monthlyChartSummary(props.months, bars.value, line.value)
   const parts = s.series.map((p) => {
     const base = p.total === null
       ? t('charts.monthly.partNone', { label: p.label })
@@ -64,22 +88,36 @@ const sentence = computed(() => {
     ? t('charts.monthly.summaryOne', { month: formatMonth(s.from!, locale.value), parts })
     : t('charts.monthly.summary', { from: formatMonth(s.from!, locale.value), to: formatMonth(s.to!, locale.value), parts })
 })
-const totals = computed(() => monthlyChartSummary(props.months, bars.value, props.line).series.map(s => s.total))
+const totals = computed(() => monthlyChartSummary(props.months, bars.value, line.value).series.map(s => s.total))
 </script>
 
 <template>
-  <ChartCard :title="title" :summary="takeaway" :details="sentence" :legend="legend" :height="height" :ready="ready" :empty="empty" :heading-level="headingLevel">
+  <ChartCard
+    :title="title" :summary="takeaway" :details="sentence" :legend="legend" :legend-of="names[selected]" :height="boxHeight" :ready="ready"
+    :empty="empty" :heading-level="headingLevel" :bare="bare"
+  >
     <LazyChartMonthlyBarsPlot
-      :months="months" :labels="labels" :names="names" :bars="bars" :line="line" :currency="currency" :height="height"
-      @ready="ready = true"
+      :months="months" :labels="labels" :names="names" :bars="bars" :line="line" :currency="currency"
+      :height="height" :line-height="lineHeight" :compact-line-only="compactLineOnly" :selected="selected"
+      @ready="ready = true" @select="i => (selected = i)"
     />
+    <template v-if="months.length > 1" #readout>
+      <div class="flex items-center gap-1" role="group" :aria-label="t('charts.pickMonth')">
+        <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="selected <= 0" :aria-label="t('charts.prevMonth')" @click="step(-1)"><AppIcon name="left" :size="16" /></button>
+        <label :for="`${uid}-month`" class="sr-only">{{ t('charts.month') }}</label>
+        <select :id="`${uid}-month`" v-model.number="selected" class="select select-sm w-auto min-w-0 font-semibold">
+          <option v-for="(n, i) in names" :key="months[i]" :value="i">{{ n }}</option>
+        </select>
+        <button type="button" class="btn btn-ghost btn-sm btn-square" :disabled="selected >= months.length - 1" :aria-label="t('charts.nextMonth')" @click="step(1)"><AppIcon name="right" :size="16" /></button>
+      </div>
+    </template>
     <template #table>
       <table class="table table-sm">
-        <caption class="sr-only">{{ title }}</caption>
+        <caption class="sr-only">{{ t('charts.tableCaption', { title, currency }) }}</caption>
         <thead>
           <tr>
             <th scope="col">{{ t('charts.month') }}</th>
-            <th v-for="s in all" :key="s.label" scope="col" class="text-right">{{ s.label }}</th>
+            <th v-for="s in all" :key="s.label" scope="col" class="text-right">{{ s.label }} ({{ currency }})</th>
           </tr>
         </thead>
         <tbody>

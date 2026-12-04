@@ -9,12 +9,19 @@ export const CHART_TONES = ['sky', 'rose', 'sand', 'sage', 'lilac', 'teal'] as c
 export type ChartTone = typeof CHART_TONES[number]
 
 /** A series of a monthly chart: one value per month (same order as the months), `null` when unknown. */
-export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone }
+export interface ChartSeries { label: string, values: (string | null)[], tone?: ChartTone, strong?: boolean }
 /** A row of a breakdown (a category, a client): its amount and, if any, where its list is. */
 export interface ChartItem { label: string, amount: string, to?: string }
 
-/** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line). */
-export interface ChartLegendItem { label: string, tone: ChartTone | 'ink', mark?: 'bar' | 'line' }
+/** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line); `value`, its
+ *  value for the chosen month (a readout); `wideOnly`, drawn only on a wide chart (its mark goes on a narrow one). */
+export interface ChartLegendItem { label: string, tone: ChartTone | 'ink', strong?: boolean, mark?: 'bar' | 'line', value?: string, wideOnly?: boolean }
+
+/** The CSS fill of a tone: the palette's, or (`strong`) the tone mixed with the ink, so two series side by side differ
+ *  in lightness and not only in hue, in light and in dark (the ink is dark on paper and light on the dark theme). */
+export const chartFill = (tone: ChartTone | 'ink', strong = false) => (tone === 'ink'
+  ? 'var(--color-base-content)'
+  : strong ? `color-mix(in oklab, var(--tone-${tone}) 58%, var(--color-base-content))` : `var(--tone-${tone})`)
 
 /** The tone of the `i`-th series: the one asked for, or the palette's in order. */
 export const chartTone = (i: number, tone?: ChartTone): ChartTone => tone ?? CHART_TONES[i % CHART_TONES.length]!

@@ -136,6 +136,7 @@ function closeNew() {
             <span aria-hidden="true" class="muted">–</span>
             <input v-model="filters.to" type="date" class="input input-sm flex-1 min-w-0 sm:w-40" :aria-label="t('common.to')" :min="filters.from || undefined">
           </div>
+          <DateRangeText :from="filters.from" :to="filters.to" class="mt-1" />
         </fieldset>
       </DocumentListFilters>
 

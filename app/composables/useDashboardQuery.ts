@@ -69,8 +69,13 @@ export function useDashboardQuery() {
   })
   watch(entities, (list) => { if (entityPref.value && list.length && !list.some(e => e.id === entityPref.value)) entityPref.value = '' })
   watch(error, (e) => { if (e?.statusCode === 404 && entityPref.value) entityPref.value = '' })
+  // The last answer that came, so the controls keep their currencies while a new one comes or after one failed.
+  // (A computed over the current answer: the server renders with it, as watchers do not run there.)
+  const seen = shallowRef<Dashboard | null>(null)
+  watch(data, (v) => { if (v) seen.value = v }, { immediate: true })
+  const last = computed(() => data.value ?? seen.value)
   const currencyValue = computed({
-    get: () => currency.value || data.value?.currency || '',
+    get: () => currency.value || data.value?.currency || (last.value?.legalEntity.id === entity.value ? last.value.currency : '') || '',
     set: (v: string) => { currency.value = v === data.value?.legalEntity.currency ? '' : v },
   })
 
@@ -88,7 +93,7 @@ export function useDashboardQuery() {
     }, { deep: true, immediate: true })
   })
 
-  return { prefs, period, basis, range, rangeOk, months, entity, entityOptions, currencyValue, data, error, status, refresh }
+  return { prefs, period, basis, range, rangeOk, months, entity, entityOptions, currencyValue, last, data, error, status, refresh }
 }
 
 export type DashboardQueryState = ReturnType<typeof useDashboardQuery>

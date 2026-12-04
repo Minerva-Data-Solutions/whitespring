@@ -204,7 +204,10 @@ export const accountColumns = {
 
 /**
  * An active account of the company that money can be recorded on, held `FOR SHARE` until the transaction ends (so
- * archiving it or changing its currency meanwhile waits), else 400 `code`.
+ * archiving it or changing its currency meanwhile waits), else 400 `code`. Lock order: a caller that also locks the
+ * company (or writes a row whose FK checks it) takes the company first, as the configuration does (company, then
+ * account; `createTreasuryMovement`). Paying an invoice or an expense locks its document and then the account and never
+ * touches the company row (neither `invoice_payments` nor the paid columns of `expenses` reference it), so no cycle.
  */
 export async function usableAccount(tx: DbOrTx, accountId: string, legalEntityId: string, code: 'invalid_account' | 'invalid_bank_account') {
   const [a] = await tx.select(accountColumns).from(bankAccounts).where(eq(bankAccounts.id, accountId)).for('share')
@@ -270,13 +273,16 @@ const movementColumns = {
 
 /**
  * POST /legal-entities/{id}/treasury-movements: a transfer or an adjustment. The accounts must be active accounts of
- * that company and, for a transfer, two different ones in the same currency (else 400 invalid_account). They are held
- * `FOR SHARE`, so archiving one meanwhile waits.
+ * that company and, for a transfer, two different ones in the same currency (else 400 invalid_account). The company
+ * and then the accounts are held `FOR SHARE` (the configuration's order), so archiving one meanwhile waits.
  */
 export async function createTreasuryMovement(actor: Actor, legalEntityId: string, input: z.output<typeof TreasuryMovementInput>, key?: string) {
   requireAccounting(actor)
   return onceByKey(actor.userId, key, 'treasury_movements.create', async (tx) => {
-    const [entity] = await tx.select({ id: legalEntities.id }).from(legalEntities).where(eq(legalEntities.id, legalEntityId))
+    // The company first (FOR SHARE), then the accounts: the order `updateBankAccount` and `createBankAccount` take them
+    // in (company FOR UPDATE, then the account). Locking an account first would deadlock with an edit of it: the insert
+    // below checks the company FK (KEY SHARE on the company) while the edit holds the company and waits for the account.
+    const [entity] = await tx.select({ id: legalEntities.id }).from(legalEntities).where(eq(legalEntities.id, legalEntityId)).for('share')
     if (!entity) notFound()
     const ids = input.kind === 'transfer' ? [input.accountId, input.toAccountId!] : [input.accountId]
     if (new Set(ids).size !== ids.length) fail(400, 'invalid_account')

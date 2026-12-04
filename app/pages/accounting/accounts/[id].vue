@@ -4,7 +4,8 @@
 // for a period (the last 90 days by default, or this month, a quarter, a year or any range of at most 366 days): date,
 // what it was (a payment with its invoice, a paid expense, a transfer with the other account, an adjustment), the amount
 // as an entry or an exit (in words and with its sign, not only by colour) and the balance after it, between the balance
-// before the period and at its end. Everything is the server's: the page only shows it. «Transferència» and «Ajust»
+// before the period and at its end (on a phone the balance goes under the amount, «Saldo: …», and the balances before
+// and at the end sit in the amount column, so nothing needs a sideways scroll; UI review round 2). Everything is the server's: the page only shows it. «Transferència» and «Ajust»
 // open TreasuryMovementDialog (not for an archived account); a transfer or an adjustment is deleted with a
 // confirmation. «Exporta» downloads the same period as CSV. Only with the accounting flag.
 import { groupedIban } from '~/utils/documents'
@@ -58,6 +59,7 @@ function documentLabel(d: NonNullable<Movement['document']>) {
   if (d.kind === 'invoice') return t('accounting.account.invoice', { number: d.number ?? '' })
   return d.number ? t('accounting.account.expense', { number: d.number }) : t('accounting.account.expenseNoNumber')
 }
+const deleteLabel = (mv: Movement) => t('accounting.account.deleteLabel', { date: day(mv.date), movement: [typeLabel(mv), mv.concept].filter(Boolean).join(' · ') })
 const documentPath = (d: NonNullable<Movement['document']>) => (d.kind === 'invoice' ? `/accounting/invoices/${d.id}` : `/accounting/expenses/${d.id}`)
 
 async function reload() {
@@ -139,25 +141,28 @@ async function remove(mv: Movement) {
               <caption class="sr-only">{{ t('accounting.account.caption', { name: account.name, from: day(list.from), to: day(list.to) }) }}</caption>
               <thead>
                 <tr class="text-meta muted border-b border-[var(--line)]">
-                  <th scope="col" class="font-normal text-left whitespace-nowrap">{{ t('accounting.account.date') }}</th>
-                  <th scope="col" class="font-normal text-left pl-3">{{ t('accounting.account.movement') }}</th>
+                  <th scope="col" class="font-normal text-left whitespace-nowrap hidden sm:table-cell">{{ t('accounting.account.date') }}</th>
+                  <th scope="col" class="font-normal text-left sm:pl-3">{{ t('accounting.account.movement') }}</th>
                   <th scope="col" class="font-normal text-right pl-3">{{ t('accounting.account.amount') }}</th>
-                  <th scope="col" class="font-normal text-right pl-3">{{ t('accounting.account.balanceAfter') }}</th>
-                  <th scope="col" class="pl-3"><span class="sr-only">{{ t('accounting.account.actions') }}</span></th>
+                  <th scope="col" class="font-normal text-right pl-3 hidden sm:table-cell">{{ t('accounting.account.balanceAfter') }}</th>
+                  <th scope="col" class="pl-3 hidden sm:table-cell"><span class="sr-only">{{ t('accounting.account.actions') }}</span></th>
                 </tr>
               </thead>
               <tbody>
                 <tr class="border-b border-[var(--line)]">
-                  <th scope="row" colspan="3" class="font-normal text-left muted">{{ t('accounting.account.balanceBefore') }}</th>
-                  <td class="num text-right whitespace-nowrap">{{ m(list.balanceBefore) }}</td>
-                  <td />
+                  <td class="hidden sm:table-cell" />
+                  <th scope="row" class="font-normal text-left muted max-sm:pl-0! sm:pl-3">{{ t('accounting.account.balanceBefore') }}</th>
+                  <td class="num text-right whitespace-nowrap"><span class="sm:hidden">{{ m(list.balanceBefore) }}</span></td>
+                  <td class="num text-right whitespace-nowrap hidden sm:table-cell">{{ m(list.balanceBefore) }}</td>
+                  <td class="hidden sm:table-cell" />
                 </tr>
                 <tr v-if="!list.movements.length">
-                  <td colspan="5" class="muted">{{ t('accounting.account.none') }}</td>
+                  <td colspan="5" class="muted max-sm:pl-0!">{{ t('accounting.account.none') }}</td>
                 </tr>
                 <tr v-for="mv in list.movements" :key="`${mv.type}:${mv.id}`" class="border-b border-[var(--line)] align-top">
-                  <td class="whitespace-nowrap">{{ day(mv.date) }}</td>
-                  <td class="min-w-40">
+                  <td class="whitespace-nowrap hidden sm:table-cell">{{ day(mv.date) }}</td>
+                  <td class="sm:min-w-40 max-sm:pl-0!">
+                    <div class="sm:hidden text-meta muted">{{ day(mv.date) }}</div>
                     <div class="font-medium break-words">{{ typeLabel(mv) }}</div>
                     <div v-if="mv.concept || mv.document" class="text-meta muted break-words">
                       <template v-if="mv.concept">{{ mv.concept }}</template>
@@ -168,18 +173,23 @@ async function remove(mv: Movement) {
                   <td class="num text-right whitespace-nowrap">
                     <span class="sr-only">{{ t(mv.amount.startsWith('-') ? 'accounting.account.out' : 'accounting.account.in') }}</span>
                     <span aria-hidden="true">{{ mv.amount.startsWith('-') ? '−' : '+' }}</span>{{ unsigned(mv.amount) }}
+                    <!-- on a phone the balance column is gone: the running balance (and the delete button) go under the amount -->
+                    <span class="sm:hidden block text-meta muted font-normal">{{ t('accounting.account.balanceAfterShort', { amount: m(mv.balance) }) }}</span>
+                    <button v-if="manual(mv)" type="button" class="sm:hidden btn btn-ghost btn-xs -mr-2 mt-0.5" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
                   </td>
-                  <td class="num text-right whitespace-nowrap">{{ m(mv.balance) }}</td>
-                  <td class="text-right">
-                    <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="t('accounting.account.deleteLabel', { date: day(mv.date), movement: [typeLabel(mv), mv.concept].filter(Boolean).join(' · ') })" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
+                  <td class="num text-right whitespace-nowrap hidden sm:table-cell">{{ m(mv.balance) }}</td>
+                  <td class="text-right hidden sm:table-cell">
+                    <button v-if="manual(mv)" type="button" class="btn btn-ghost btn-xs" :aria-label="deleteLabel(mv)" :title="t('accounting.account.delete')" @click="remove(mv)"><AppIcon name="trash" :size="14" /></button>
                   </td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row" colspan="3" class="text-left">{{ t('accounting.account.balanceEnd') }}</th>
-                  <td class="num text-right whitespace-nowrap font-semibold">{{ m(list.balanceAfter) }}</td>
-                  <td />
+                  <td class="hidden sm:table-cell" />
+                  <th scope="row" class="text-left max-sm:pl-0! sm:pl-3">{{ t('accounting.account.balanceEnd') }}</th>
+                  <td class="num text-right whitespace-nowrap font-semibold"><span class="sm:hidden">{{ m(list.balanceAfter) }}</span></td>
+                  <td class="num text-right whitespace-nowrap font-semibold hidden sm:table-cell">{{ m(list.balanceAfter) }}</td>
+                  <td class="hidden sm:table-cell" />
                 </tr>
               </tfoot>
             </table>

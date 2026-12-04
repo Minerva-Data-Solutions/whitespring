@@ -3,6 +3,7 @@
 // Choosing a preset fills the dates (`dayPeriod`, from today in the installation's time zone); touching a date makes it
 // «Interval». The dates say they are invalid (`aria-invalid`, described by `describedBy`) when the range is not 1–366
 // days (`dayRangeOk`, the server's rule); the page decides what to hide and says why. The caller sets the first range.
+// A valid range is also said in words under the fields (DateRangeText): the browser draws the dates in its own format.
 import { dayPeriod, type DayPreset } from '~/utils/periods'
 
 const props = withDefaults(defineProps<{
@@ -40,5 +41,6 @@ const to = computed({ get: () => range.value.to, set: (v: string) => { range.val
         <input v-model="to" type="date" class="input input-sm w-full" v-bind="invalid" @change="preset = 'custom'">
       </label>
     </div>
+    <DateRangeText v-if="ok" :from="range.from" :to="range.to" class="w-full" />
   </div>
 </template>

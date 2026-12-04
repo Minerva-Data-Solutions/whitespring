@@ -520,6 +520,47 @@ Per ordre de risc:
     `isMonth`, `monthCount`, `lastDayOf` i `dayRangeOk` de `shared/utils/tz.ts`. Captures a l'scratchpad de la sessió,
     `ui-treasury/r2/final-*.png`.
 
+- **Revisió UI/UX (ronda 2, 2026-12-04).** Decisions del líder sobre el segon informe (UI 7, UX 6), INICIALS; canvien
+  part de la ronda 1:
+  - **Moneda sense despeses.** Amb una moneda que no és la de la societat no hi ha resultat: mana «Ingressos en USD»
+    («Entrades en USD» a «Cobrat i pagat»), amb «Sense ingressos en aquest període» si és 0, i «Resultat» diu
+    «Resultat no disponible: les despeses es registren en EUR.». Mai un resultat de 0,00 ni un que només compti
+    ingressos. Sota els controls: «La moneda filtra les factures i els cobraments. Les despeses es registren en EUR;
+    els comptes mostren la seva moneda.». Totes les parts diuen la moneda: «Per cobrar · USD», «Per pagar · EUR»,
+    «Factures vençudes · USD», «Despeses vençudes · EUR».
+  - **Estat d'avui sota el resultat.** La targeta del resultat acaba amb una línia «Avui · Pendent de cobrar X · Vençut
+    Y · Pendent de pagar X · Vençut Y» (cada part enllaça a la seva llista; «Cap import vençut» si no n'hi ha). Fora la
+    targeta «Vençut»: «Per cobrar» i «Per pagar» porten la part vençuda com a crida (import, enllaç i nombre) i el
+    «Desglossament per dies de retard» sense caixa pròpia (plegat al mòbil, obert des de `md`). Un costat sense res
+    pendent és una línia; si només en queda un, ocupa la fila amb el desglossament al costat.
+  - **Vores.** Quatre targetes amb la vora forta (resultat, «Situació d'avui», «Detall del període», «Activitat
+    recent»); a dins, espai i línies fines (`ChartCard`, `AccountingDashboardBreakdown` i `AccountingDashboardAccounts`
+    accepten `bare`). Les llistes de categories i clients ensenyen les sis primeres files i «Mostra'n N més».
+  - **Criteri.** «Calcula segons: Facturat | Cobrat i pagat»; l'ajuda diu el nom tècnic: «Facturat (meritació):
+    factures emeses i despeses per la data del document.» / «Cobrat i pagat (caixa): entrades i sortides per la data
+    del cobrament o del pagament.». El resultat es diu «Resultat positiu» / «Resultat negatiu» (amb el signe).
+  - **Gràfics.** Barres positives soles (ingressos/entrades amb el to fort `chartFill(…, true)`, despeses/sortides
+    sorra) i, a sota, alineat (mateixos mesos, marges fixos i domini x), un gràfic petit del resultat o saldo net en
+    barres amb signe i línia de zero. Un mes triat (l'últim amb moviment; «‹ ›», el desplegable de mesos o un clic a la
+    barra) queda ombrejat i la llegenda en diu els valors (regió `aria-live`), així es llegeix amb teclat i amb el dit.
+    Per sota de 480 px el flux de caixa només dibuixa el saldo net (les entrades i sortides, a la llegenda i a la
+    taula). La taula diu la moneda a cada columna. Els dos gràfics van un sota l'altre fins a `2xl`.
+  - **Comptes.** Cada compte és un sol enllaç amb «Mostra els moviments ›»; el botó és «Configura els comptes».
+  - **Vocabulari.** «Activitat recent» (abans «Últims moviments»); sota les categories, «Despeses del període: X.»
+    (Facturat) o «Despeses pagades: X.» (Cobrat i pagat); «Moviments» només per als del compte. «Situació d'avui»,
+    «Import pendent de cobrament/pagament de …».
+  - **Estats.** Mentre arriba una vista nova, «S'està actualitzant…» (visible) en lloc del rang que ja no és; l'error
+    conserva tots els controls, moneda inclosa (les monedes de l'última resposta); una societat sense res només
+    ensenya el selector de societat i els tres punts de partida. Els esquelets tenen la forma nova.
+  - **Dates.** `DateRangeText` diu en paraules l'interval de dates natives («Del 6 de setembre al 4 de desembre del
+    2026») a la pàgina del compte, a les exportacions (`DayRangeFields`) i als filtres de factures i despeses; el camp
+    natiu segueix l'idioma del navegador. `<html lang="ca">` ja hi era.
+  - **Compte al mòbil.** El saldo anterior i el final sempre amb import (a la columna de l'import); cada moviment diu
+    «Saldo: X» sota l'import i la data sobre el concepte, sense desplaçament lateral.
+  - **Concurrència.** `createTreasuryMovement` bloqueja la societat (`FOR SHARE`) abans dels comptes, el mateix ordre
+    que la configuració: registrar un moviment mentre s'edita el compte ja no fa un deadlock (prova a
+    `tests/treasury-movements.test.ts`). Cobrar una factura o pagar una despesa no toca la fila de la societat.
+
 ### OR-6 — Exportacions de vendes
 
 - **Goal:** el registre de factures emeses i el de cobraments surten en CSV i JSON.
