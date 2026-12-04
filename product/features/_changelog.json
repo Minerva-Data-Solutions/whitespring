@@ -1,4 +1,12 @@
 {
+  "v0.30.0": {
+    "status": "planned",
+    "date": null,
+    "theme": "Salut dels projectes: cartera en risc amb motius",
+    "features": [
+      "project-health"
+    ]
+  },
   "v0.26.0": {
     "status": "released",
     "date": "2026-12-02",

@@ -70,7 +70,9 @@ en quatre versions:
 4. `accounting-treasury`: comptes, panell amb gràfics i exportacions.
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
-Després: salut dels projectes (v0.29.0, [mapa `project-health`](../product/plans/project-health/map.md)).
+Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2026-12-02):
+[mapa `project-health`](../product/plans/project-health/map.md) · [brief](../product/features/project-health.md) ·
+[spec](../product/specs/project-health.md); a punt per construir des de l'OR-1.
 
 ## Pendent del propietari
 

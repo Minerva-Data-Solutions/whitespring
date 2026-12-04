@@ -172,6 +172,16 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
+## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0)
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| [La salut de projectes en eines comparables](../product/plans/project-health/decisions/01-la-salut-de-projectes-en-eines-comparables.md) | INICIAL (recerca) | estat declarat o calculat, mai combinats; en ordre / en risc / fora de pla + gris; avanç per tasques fetes |
+| [Quins senyals de risc i amb quins llindars](../product/plans/project-health/decisions/02-quins-senyals-de-risc-i-amb-quins-llindars.md) | CONFIRMAT | avanç = estimació feta ÷ total; vuit senyals; llindars per defecte editables per l'admin |
+| [Com es resumeix l'estat d'un projecte](../product/plans/project-health/decisions/03-com-es-resumeix-l-estat-d-un-projecte.md) | CONFIRMAT | quatre estats amb motius; greus: pressupost > 100 %, venciment passat, bossa esgotada; reconeixement amb motiu i data; només canvis d'estat |
+| [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
+| Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
+
 ## Comptabilitat (mapa [accounting](../product/plans/accounting/map.md), v0.26.0, v0.27.0 i v0.28.0 publicades)
 
 | Decisió | Estat | Resum |
