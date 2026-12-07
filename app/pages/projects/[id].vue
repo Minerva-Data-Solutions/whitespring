@@ -6,7 +6,7 @@ const toasts = useToasts()
 const me = useMe()
 const timer = useTimer()
 const id = String(route.params.id)
-const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`)
+const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`, { query: { health: 'true' } })
 // Every task of the project, a page at a time (ui-review B4): the list groups subtasks under their parent and filters
 // in place (search, status, person), so a project of more than one page is read whole.
 const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true })
@@ -15,7 +15,7 @@ const { data: summary, refresh: reloadSummary, error: summaryError } = await use
  *  the task behind «En risc» changes the header too. Only those two fields: a draft of the project's data is untouched. */
 async function refreshHealth() {
   try {
-    const p = await $fetch<{ healthLevel?: string | null, healthSignal?: string | null }>(`/api/v1/projects/${id}` as string)
+    const p = await $fetch<{ healthLevel?: string | null, healthSignal?: string | null }>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
     if (project.value) Object.assign(project.value, { healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null })
   }
   catch { /* the header keeps the last reading; the page's own errors say the rest */ }

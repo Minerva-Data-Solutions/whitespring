@@ -54,7 +54,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   F2; Esc cancel·la).
   Ronda 3: la capçalera del projecte porta, al costat de l'estat, la insígnia de salut de qui mira (la mateixa que la
   llista de Projectes: `healthLevel` i el motiu principal `healthSignal`, el primer senyal que compta amb el greu primer,
-  a `GET /projects/{id}`), enllaçada al Resum. La llista té «Selecciona / Acaba» al costat de «Filtres» (una casella per
+  a `GET /projects/{id}` amb `health=true`), enllaçada al Resum. La llista té «Selecciona / Acaba» al costat de «Filtres» (una casella per
   fila, en l'ordre de la llista, mares i filles); les hores per sobre de l'estimació es marquen com al tauler (icona i
   «per sobre», `overEstimate`); una data vençuda avisa un sol cop (icona i data; «Vençuda» al nom accessible i al títol).
   Al mòbil, el resum és «64 h de 120 h · 53 %» amb la barra, i una segona línia amb obertes, bloquejades i el detall; cada

@@ -4,7 +4,6 @@
 // cancelled are narrow and folded (the last two weeks) until opened. The board is a focusable region that scrolls
 // sideways inside itself, never the page.
 import type { BoardCard } from './TaskCard.vue'
-import type { TaskRef } from '~/composables/useTaskKeys'
 
 interface Column { status: string, count: number, truncated: boolean, tasks: BoardCard[] }
 // `filtered`: the page applies filters, so an empty board means «nothing matches» and offers to clear them (`clear`).
@@ -158,7 +157,6 @@ function goToColumn(status: string) {
   if (id) cards.setActive(id)
 }
 const activeCard = computed(() => walkable.value.flatMap(c => c.tasks).find(x => x.id === cards.activeId.value) ?? null)
-const toTaskRef = (c: BoardCard): TaskRef => ({ id: c.id, version: c.version, title: c.title, status: c.status, assigneeId: c.assigneeId, priority: c.priority, dueDate: c.dueDate, estimateMinutes: c.estimateMinutes })
 /** After a change made with the letters (or its undo): the board is read again; the active card keeps the focus. */
 async function afterKeys() {
   emit('changed')

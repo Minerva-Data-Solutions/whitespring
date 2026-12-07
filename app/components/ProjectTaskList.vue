@@ -67,28 +67,18 @@ const ordered = computed(() => {
 const items = computed(() => ordered.value.map(o => o.task))
 const titleOf = computed(() => new Map(props.tasks.map(x => [x.id, x.title])))
 const isPriority = (p?: string) => p === 'high' || p === 'urgent'
-const hours = (x: Row) => (x.estimateMinutes != null ? `${formatMinutes(x.loggedMinutes ?? 0)} / ${formatMinutes(x.estimateMinutes)}` : x.loggedMinutes ? formatMinutes(x.loggedMinutes) : null)
 
 const router = useRouter()
 const list = ref<HTMLElement>()
 const tl = useTaskList({
   items, container: list,
-  toRef: x => ({ id: x.id, version: x.version, title: x.title, status: x.status, assigneeId: x.assigneeId, dueDate: x.dueDate, priority: x.priority, estimateMinutes: x.estimateMinutes }),
+  toRef: toTaskRef,
   open: x => router.push(sheetLink(x.id)),
   merge: (tasks, change) => props.merge(tasks, change),
   reload: () => props.reload(),
 })
 const rows = tl.rows
-
-const selecting = ref(false)
-const checks = computed(() => selecting.value || tl.count.value > 0)
-function toggleSelecting() {
-  if (checks.value) {
-    selecting.value = false
-    rows.clearSelection()
-  }
-  else selecting.value = true
-}
+const { checks, toggleSelecting } = tl
 defineExpose({ shown, checks, toggleSelecting })
 </script>
 
@@ -132,13 +122,13 @@ defineExpose({ shown, checks, toggleSelecting })
                   <PriorityBadge v-if="!closed(task.status)" :priority="task.priority" class="@max-5xl:hidden" />
                 </span>
                 <!-- Narrow, the priority opens this line (after a long title it would take a line of its own). -->
-                <span v-if="(!depth && task.parentId && titleOf.has(task.parentId)) || hours(task) || task.subtasks || (!closed(task.status) && isPriority(task.priority))" class="text-meta muted flex flex-wrap items-center gap-x-3 gap-y-0.5 pb-0.5">
+                <span v-if="(!depth && task.parentId && titleOf.has(task.parentId)) || taskHours(task) || task.subtasks || (!closed(task.status) && isPriority(task.priority))" class="text-meta muted flex flex-wrap items-center gap-x-3 gap-y-0.5 pb-0.5">
                   <PriorityBadge v-if="!closed(task.status)" :priority="task.priority" class="@5xl:hidden" />
                   <NuxtLink v-if="!depth && task.parentId && titleOf.has(task.parentId)" :to="sheetLink(task.parentId)" class="link link-hover min-w-0 break-words">
                     <span aria-hidden="true">↳ </span><span class="sr-only">{{ t('projectView.parentLabel') }} </span>{{ titleOf.get(task.parentId) }}
                   </NuxtLink>
-                  <span v-if="hours(task)" class="num whitespace-nowrap inline-flex items-center gap-1" :class="{ 'font-bold text-[var(--late)]': task.overEstimate }" :title="t('projectView.hoursHelp')">
-                    <AppIcon :name="task.overEstimate ? 'warn' : 'time'" :size="12" />{{ hours(task) }}<span v-if="task.overEstimate">{{ t('board.overEstimate') }}</span><span class="sr-only"> ({{ t('projectView.hoursHelp') }})</span>
+                  <span v-if="taskHours(task)" class="num whitespace-nowrap inline-flex items-center gap-1" :class="{ 'font-bold text-[var(--late)]': task.overEstimate }" :title="t('projectView.hoursHelp')">
+                    <AppIcon :name="task.overEstimate ? 'warn' : 'time'" :size="12" />{{ taskHours(task) }}<span v-if="task.overEstimate">{{ t('board.overEstimate') }}</span><span class="sr-only"> ({{ t('projectView.hoursHelp') }})</span>
                   </span>
                   <span v-if="task.subtasks" class="num whitespace-nowrap">{{ t('projectView.subtasksDone', { done: task.subtasks.done, total: task.subtasks.total }) }}</span>
                 </span>

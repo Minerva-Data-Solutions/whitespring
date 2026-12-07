@@ -753,8 +753,8 @@ export const HealthPortfolioRow = ProjectHealth.extend({
 }).meta({ id: 'HealthPortfolioRow' })
 /** GET /projects/{id}: the project and, at a glance, the reader's health (the level the projects list shows). */
 export const ProjectWithHealth = ProjectDetail.extend({
-  healthLevel: n(HealthLevelE).meta({ description: 'Your health reading, evaluated now with your permissions: the same level as GET /projects and GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
-  healthSignal: n(HealthSignalE).meta({ description: 'The main reason: the first signal that counts (a serious one, off track, before the others), as the first reason of the portfolio row; null when none counts' }),
+  healthLevel: n(HealthLevelE).optional().meta({ description: 'Only with `health=true`. Your health reading, evaluated now with your permissions: the same level as GET /projects and GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
+  healthSignal: n(HealthSignalE).optional().meta({ description: 'Only with `health=true`. The main reason: the first signal that counts (a serious one, off track, before the others), as the first reason of the portfolio row; null when none counts' }),
 }).meta({ id: 'ProjectWithHealth' })
 export const HealthPortfolio = z.object({
   items: z.array(HealthPortfolioRow), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),

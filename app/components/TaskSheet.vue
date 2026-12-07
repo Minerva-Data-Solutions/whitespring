@@ -154,7 +154,7 @@ const currentTask = useCurrentTask()
 const sheetRef = computed<TaskRef | null>(() => {
   const s = task.value
   // Only once the task in the address is the one on screen: a letter never acts on the previous one while J/K loads.
-  return s && s.id === taskId.value ? { id: s.id, version: s.version, title: s.title, status: s.status, assigneeId: s.assigneeId, priority: s.priority, dueDate: s.dueDate, estimateMinutes: s.estimateMinutes } : null
+  return s && s.id === taskId.value ? toTaskRef(s) : null
 })
 // While J/K loads the next task, the previous one is no longer «the current task»: ⌘K must not offer to change it.
 watch(sheetRef, (r) => {

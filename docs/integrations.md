@@ -458,7 +458,7 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     la cartera, pitjor primer. `getProjectHealth` (`GET /projects/{id}/health`): nivell, avanç i els vuit senyals amb
     valor, llindar i elements (fins a 20). `listProjectHealthChanges` (`GET /projects/{id}/health/changes`): els canvis
     de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`). `getProject`
-    (`GET /projects/{id}`) porta també `healthLevel` (el mateix que `GET /projects`) i `healthSignal`, el motiu
+    (`GET /projects/{id}`), amb `health=true`, porta també `healthLevel` (el mateix que `GET /projects`) i `healthSignal`, el motiu
     principal (el primer senyal que compta, el greu primer; `null` si cap no compta), amb els permisos de qui llegeix.
   - `acknowledgeHealthSignal` i `withdrawHealthAcknowledgement` (`POST|DELETE /projects/{id}/health/acknowledgements…`)
     són `personOnly`: només una persona amb el seu token personal (com a eina MCP també); els agents i els assistents

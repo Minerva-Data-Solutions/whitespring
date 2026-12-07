@@ -36,13 +36,13 @@ export function formatInstant(iso: string | Date, locale: string, timeZone: stri
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year(at) === year(new Date()) ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit', timeZone }).format(at)
 }
 
-/** Whole days from `today` to `date` (negative = past). Both civil dates. */
 /** A due date the way people say it — «Avui», «Demà», «Ahir», «dv., 20 nov.» — as `DueDate` shows it (and the name of
  *  a control that shows it must start with it). */
 export function dueWords(date: string, today: string, locale: string, t: (key: string) => string) {
   const d = daysUntil(date, today)
   return d === 0 ? t('due.today') : d === 1 ? t('due.tomorrow') : d === -1 ? t('due.yesterday') : formatDay(date, locale, today)
 }
+/** Whole days from `today` to `date` (negative = past). Both civil dates. */
 export const daysUntil = (date: string, today: string) => Math.round((utc(date).getTime() - utc(today).getTime()) / 86_400_000)
 
 /**
@@ -80,3 +80,6 @@ export function formatMinutes(total: number) {
   const m = total % 60
   return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`
 }
+/** A task's hours: logged against the estimate («3 h / 5 h»), or just the logged ones without an estimate; null with neither. */
+export const taskHours = (x: { estimateMinutes?: number | null, loggedMinutes?: number }) =>
+  (x.estimateMinutes != null ? `${formatMinutes(x.loggedMinutes ?? 0)} / ${formatMinutes(x.estimateMinutes)}` : x.loggedMinutes ? formatMinutes(x.loggedMinutes) : null)

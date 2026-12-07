@@ -9,7 +9,8 @@ const me = useMe()
 const toasts = useToasts()
 const timer = useTimer()
 const mine = usePersistedRef('tasks.mine', true)
-const status = usePersistedRef('tasks.status', 'pending,ready,in_progress,blocked,in_review')
+const OPEN = 'pending,ready,in_progress,blocked,in_review'
+const status = usePersistedRef('tasks.status', OPEN)
 const q = usePersistedRef('tasks.q', '')
 const projectId = usePersistedRef('tasks.project', '')
 const personId = usePersistedRef('tasks.person', '')
@@ -21,12 +22,11 @@ const priorityName = (v: string) => (v === 'high,urgent' ? t('tasks.highAndUrgen
 useLinkFilters(() => {
   if (useRoute().query.mine !== '1') return
   mine.value = true
-  status.value = 'pending,ready,in_progress,blocked,in_review'
+  status.value = OPEN
   q.value = ''
   projectId.value = ''
 })
 const statuses = TASK_STATUSES
-const OPEN = 'pending,ready,in_progress,blocked,in_review'
 // List or board (task-board 02): `?view=board` in the address, remembered for next time.
 const route = useRoute()
 const router = useRouter()
@@ -122,8 +122,6 @@ const groups = computed(() => {
   return HORIZONS.map(key => ({ key, rows: by.get(key)! })).filter(g => g.rows.length)
 })
 const ordered = computed(() => groups.value.flatMap(g => g.rows))
-// Hours logged against the estimate (or just the hours, without one), as a project's list and the board's cards.
-const hours = (x: { estimateMinutes: number | null, loggedMinutes: number }) => (x.estimateMinutes != null ? `${formatMinutes(x.loggedMinutes)} / ${formatMinutes(x.estimateMinutes)}` : x.loggedMinutes ? formatMinutes(x.loggedMinutes) : null)
 
 async function setStatus(task: { id: string, version: number }, value: string) {
   let accepted = false
@@ -143,7 +141,6 @@ async function setStatus(task: { id: string, version: number }, value: string) {
 type Row = NonNullable<typeof data.value>[number]
 const list = ref<HTMLElement>()
 const rowsData = computed<Row[]>(() => (view.value === 'list' && !error.value ? ordered.value : []))
-const toTaskRef = (x: Row): TaskRef => ({ id: x.id, version: x.version, title: x.title, status: x.status, assigneeId: x.assigneeId, priority: x.priority, dueDate: x.dueDate, estimateMinutes: x.estimateMinutes })
 /** New values (and versions) from a change made with the letters, into the rows, without reloading the list. */
 function merge(tasks: readonly TaskRef[], change?: TaskChange) {
   if (!data.value) return
@@ -166,17 +163,8 @@ async function showMore() {
   if (added[0]) rows.setActive(added[0].id)
 }
 
-// A visible way into the selection (ui-review B), besides X and ⌘/Maj+click: «Selecciona» shows a box on each row;
-// «Acaba» hides them and empties the selection. A selection made with the keys shows the boxes too.
-const selecting = ref(false)
-const checks = computed(() => selecting.value || tl.count.value > 0)
-function toggleSelecting() {
-  if (checks.value) {
-    selecting.value = false
-    rows.clearSelection()
-  }
-  else selecting.value = true
-}
+// «Selecciona» / «Acaba»: the rows' selection boxes (`useTaskList`).
+const { checks, toggleSelecting } = tl
 
 // «Nova tasca»: the board and the list are read again, and the toast offers to open it.
 const board = ref<{ refresh: () => unknown }>()
@@ -290,8 +278,8 @@ async function created(task: { id: string, title: string }) {
               <!-- The project, then the hours against the estimate and the subtasks done (only when there are any). -->
               <span role="gridcell" class="tl-project text-meta">
                 <NuxtLink :to="`/projects/${task.projectId}`" class="muted link link-hover inline-flex items-center min-h-6 break-words">{{ task.projectName }}</NuxtLink>
-                <span v-if="hours(task)" class="num inline-flex flex-wrap items-center gap-x-1" :class="task.overEstimate ? 'font-bold text-[var(--late)]' : 'muted'" :title="t('board.hoursHelp')">
-                  <AppIcon :name="task.overEstimate ? 'warn' : 'time'" :size="12" /><span class="sr-only">{{ t('board.hours') }}: </span><span class="whitespace-nowrap">{{ hours(task) }}</span><span v-if="task.overEstimate">{{ t('board.overEstimate') }}</span>
+                <span v-if="taskHours(task)" class="num inline-flex flex-wrap items-center gap-x-1" :class="task.overEstimate ? 'font-bold text-[var(--late)]' : 'muted'" :title="t('board.hoursHelp')">
+                  <AppIcon :name="task.overEstimate ? 'warn' : 'time'" :size="12" /><span class="sr-only">{{ t('board.hours') }}: </span><span class="whitespace-nowrap">{{ taskHours(task) }}</span><span v-if="task.overEstimate">{{ t('board.overEstimate') }}</span>
                 </span>
                 <span v-if="task.subtasks" class="num muted whitespace-nowrap">{{ t('board.subtasks', { done: task.subtasks.done, total: task.subtasks.total }) }}</span>
               </span>

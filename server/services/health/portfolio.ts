@@ -34,6 +34,9 @@ function signalRank(s: { state: string, level: string | null, reason: string | n
   if (s.state === 'not_evaluable') return s.reason === 'not_active' ? 3 : 4
   return 5
 }
+/** A row's main reason: its first signal that counts (in `signalRank`'s order, a serious one first), or null. */
+export const mainSignal = <S extends { state: string, level: string | null, reason: string | null }>(signals: S[]) =>
+  signals.filter(s => s.state === 'active').sort((a, b) => signalRank(a) - signalRank(b))[0] ?? null
 
 export interface PortfolioFilter { level?: HealthLevel[], ownerId?: string, limit?: number, cursor?: string }
 

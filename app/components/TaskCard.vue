@@ -13,7 +13,7 @@ const props = defineProps<{ card: BoardCard, showProject?: boolean }>()
 const { t } = useI18n()
 const { sheetLink } = useTaskSheet()
 const closed = computed(() => props.card.status === 'done' || props.card.status === 'cancelled')
-const hours = computed(() => (props.card.estimateMinutes != null ? `${formatMinutes(props.card.loggedMinutes)} / ${formatMinutes(props.card.estimateMinutes)}` : props.card.loggedMinutes ? formatMinutes(props.card.loggedMinutes) : null))
+const hours = computed(() => taskHours(props.card))
 const context = computed(() => [props.showProject ? props.card.projectName : null, props.card.goal ? t('board.goal', { title: props.card.goal.title }) : null].filter(Boolean).join(' · '))
 </script>
 

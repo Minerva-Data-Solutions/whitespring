@@ -1,7 +1,8 @@
 // A list of tasks with the keyboard (keyboard-first OR-4, OR-7, decisions 03 and 04): the active row and the selection
 // (`useActiveRow`), the task letters on the selection or the active row (`useTaskKeys`), the sheet's J/K along this
 // list (`useTaskOrigin`), «the current task» for ⌘K while the list has the focus (`useCurrentTask`) and the changes made
-// from ⌘K or the sheet (`useTaskUpdates`). The same on Tasks, a project's task list and Today's tasks.
+// from ⌘K or the sheet (`useTaskUpdates`), and the rows' selection boxes («Selecciona»: `checks`, `toggleSelecting`).
+// The same on Tasks, a project's task list and Today's tasks.
 //
 //   const list = ref<HTMLElement>()
 //   const tl = useTaskList({
@@ -61,8 +62,21 @@ export function useTaskList<T extends { id: string }>(opts: TaskListOptions<T>) 
     rows.clearSelection()
     rows.focusActive()
   }
+  // A visible way into the selection (ui-review B), besides X and ⌘/Maj+click: «Selecciona» shows a box on each row;
+  // «Acaba» hides them and empties the selection. A selection made with the keys shows the boxes too.
+  const selecting = ref(false)
+  /** Whether the rows show their selection boxes. */
+  const checks = computed(() => selecting.value || count.value > 0)
+  /** «Selecciona» / «Acaba». */
+  function toggleSelecting() {
+    if (checks.value) {
+      selecting.value = false
+      rows.clearSelection()
+    }
+    else selecting.value = true
+  }
   return {
-    rows, keys, count, selectedRefs, clearSelection,
+    rows, keys, count, selectedRefs, clearSelection, checks, toggleSelecting,
     /** A selection bar's button: the action on every selected task. */
     runOnSelection: (action: TaskAction) => keys.run(action, selectedRefs()),
     /** On the container's `focusin`: the list just got the focus, its active row becomes the current task. */

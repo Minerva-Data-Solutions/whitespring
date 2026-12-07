@@ -77,12 +77,15 @@ function selectTasks(actor: Actor, f: TaskFilter, limit: number, after?: TaskKey
     .limit(limit)
 }
 
-type TaskRow = Awaited<ReturnType<typeof selectTasks>>[number]
+/** Logged beyond the estimate. Without an estimate nothing is «over» (unknown is not zero). The list, the board and the
+ *  sheet all say it with this rule, so they never disagree. */
+const isOverEstimate = (estimateMinutes: number | null, loggedMinutes: number) => estimateMinutes != null && loggedMinutes > estimateMinutes
+
 /**
- * Each row also says the minutes logged in closed sessions (everyone's, as on the board and the sheet) and, for a task
- * with subtasks, how many of them are done.
+ * Each row also says the minutes logged in closed sessions (everyone's, as on the sheet) and, for a task with subtasks,
+ * how many of them are done: the list, the CSV and the board's cards.
  */
-async function withProgress(rows: TaskRow[]) {
+export async function withProgress<R extends { id: string, estimateMinutes: number | null }>(rows: R[]) {
   if (!rows.length) return []
   const db = getDb()
   // One array parameter, however many rows (an export lists them all).
@@ -95,10 +98,9 @@ async function withProgress(rows: TaskRow[]) {
   ])
   const logged = new Map(minutes.map(m => [m.id, Math.floor(Number(m.seconds ?? 0) / 60)]))
   const subs = new Map(children.map(s => [s.id, { done: s.done, total: s.total }]))
-  // `overEstimate`: the board's rule (task-board.ts), so a list and a card never disagree.
   return rows.map((r) => {
     const loggedMinutes = logged.get(r.id) ?? 0
-    return { ...r, loggedMinutes, overEstimate: r.estimateMinutes != null && loggedMinutes > r.estimateMinutes, subtasks: subs.get(r.id) ?? null }
+    return { ...r, loggedMinutes, overEstimate: isOverEstimate(r.estimateMinutes, loggedMinutes), subtasks: subs.get(r.id) ?? null }
   })
 }
 
@@ -166,8 +168,7 @@ export async function getTask(actor: Actor, id: string, now = new Date()) {
   const loggedMinutes = Math.floor(Number(logged?.seconds ?? 0) / 60)
   return {
     ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat),
-    // `overEstimate`: the board's rule (task-board.ts), so the sheet, the list and a card never disagree.
-    subtasks, loggedMinutes, overEstimate: t.estimateMinutes != null && loggedMinutes > t.estimateMinutes, upcomingBlocks,
+    subtasks, loggedMinutes, overEstimate: isOverEstimate(t.estimateMinutes, loggedMinutes), upcomingBlocks,
     ...(await (await import('./description-suggestions')).descriptionActivity(db, 'task', id, now)),
   }
 }

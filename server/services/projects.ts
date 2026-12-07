@@ -98,14 +98,11 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}, opts: { 
  * that counts, a serious one (off track) before the others — the first reason of its portfolio row.
  */
 async function readerHealth(actor: Actor, rows: { id: string, name: string, ownerId: string, status: Status }[]) {
-  const { readerReadings } = await import('./health/portfolio')
+  const { mainSignal, readerReadings } = await import('./health/portfolio')
   // Only active projects are judged by their signals: a draft or a paused one is not evaluable whatever they say.
   const active = rows.filter(r => r.status === 'active')
   const views = await readerReadings(actor, active)
-  const map = new Map<string, { level: HealthLevel | null, signal: HealthSignal | null }>(views.map((v) => {
-    const counting = v.signals.filter(s => s.state === 'active')
-    return [v.projectId, { level: v.level, signal: (counting.find(s => s.level === 'off_track') ?? counting[0])?.code ?? null }]
-  }))
+  const map = new Map<string, { level: HealthLevel | null, signal: HealthSignal | null }>(views.map(v => [v.projectId, { level: v.level, signal: mainSignal(v.signals)?.code ?? null }]))
   for (const r of rows) if (r.status !== 'active') map.set(r.id, { level: levelOf(r.status, []), signal: null })
   return map
 }

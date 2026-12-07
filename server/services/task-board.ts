@@ -2,9 +2,9 @@
 // the server with the same visibility as the lists. Seven columns in workflow order; done and cancelled hold the last
 // 14 days. Fixed order — priority, then due date, then last update — and at most 200 cards per column. Moving a card is
 // the ordinary PATCH /tasks/{id} with `version`.
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { goals, projects, tasks, timeEntries, user } from '../database/schema'
+import { goals, projects, tasks, user } from '../database/schema'
 import { TASK_STATUSES, type TASK_PRIORITIES } from '../database/schema/work'
 import type { Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
@@ -13,6 +13,7 @@ import { fail } from './errors'
 import { goalVisible } from './goals/goals'
 import { localNow } from './pipeline/next-steps'
 import { requireVisibleProject } from './projects'
+import { withProgress } from './tasks'
 
 export const BOARD_LIMIT = 200
 export const CLOSED_DAYS = 14
@@ -63,33 +64,27 @@ export async function taskBoard(actor: Actor, f: BoardFilter, now = new Date()) 
     return { status, count: n, truncated: n > rows.length, rows }
   }))
 
-  const ids = columns.flatMap(c => c.rows.map(r => r.id))
   const goalIds = [...new Set(columns.flatMap(c => c.rows.map(r => r.goalId).filter((x): x is string => !!x)))]
-  const [minutes, subtasks, seenGoals] = ids.length
-    ? await Promise.all([
-        db.select({ id: timeEntries.taskId, seconds: sql<string>`sum(${timeEntries.durationSeconds})` }).from(timeEntries)
-          .where(and(inArray(timeEntries.taskId, ids), isNotNull(timeEntries.endedAt))).groupBy(timeEntries.taskId),
-        db.select({ id: tasks.parentId, total: sql<number>`count(*)::int`, done: sql<number>`count(*) filter (where ${tasks.status} = 'done')::int` })
-          .from(tasks).where(inArray(tasks.parentId, ids)).groupBy(tasks.parentId),
-        goalIds.length ? db.select({ id: goals.id, title: goals.title }).from(goals).where(and(inArray(goals.id, goalIds), goalVisible(actor))) : Promise.resolve([]),
-      ])
-    : [[], [], []]
-  const logged = new Map(minutes.map(m => [m.id, Math.floor(Number(m.seconds ?? 0) / 60)]))
-  const subs = new Map(subtasks.map(s => [s.id!, { done: s.done, total: s.total }]))
+  // Hours, «per sobre» and subtasks done as the task list reads them (`withProgress`), so a card and a row never disagree.
+  const [progress, seenGoals] = await Promise.all([
+    withProgress(columns.flatMap(c => c.rows)),
+    goalIds.length ? db.select({ id: goals.id, title: goals.title }).from(goals).where(and(inArray(goals.id, goalIds), goalVisible(actor))) : Promise.resolve([]),
+  ])
+  const byId = new Map(progress.map(r => [r.id, r]))
   const goalTitle = new Map(seenGoals.map(g => [g.id, g.title]))
 
   return {
     columns: columns.map(({ rows, ...c }) => ({
       ...c,
-      tasks: rows.map(({ goalId, ...r }) => ({
-        ...r,
-        overdue: !!r.dueDate && r.dueDate < today && !CLOSED.has(r.status),
-        loggedMinutes: logged.get(r.id) ?? 0,
-        // Without an estimate nothing is «over» (unknown is not zero).
-        overEstimate: r.estimateMinutes != null && (logged.get(r.id) ?? 0) > r.estimateMinutes,
-        subtasks: subs.get(r.id) ?? null,
-        goal: goalId && goalTitle.has(goalId) ? { id: goalId, title: goalTitle.get(goalId)! } : null,
-      })),
+      tasks: rows.map(({ id }) => {
+        const { goalId, loggedMinutes, overEstimate, subtasks, ...r } = byId.get(id)!
+        return {
+          ...r,
+          overdue: !!r.dueDate && r.dueDate < today && !CLOSED.has(r.status),
+          loggedMinutes, overEstimate, subtasks,
+          goal: goalId && goalTitle.has(goalId) ? { id: goalId, title: goalTitle.get(goalId)! } : null,
+        }
+      }),
     })),
   }
 }
