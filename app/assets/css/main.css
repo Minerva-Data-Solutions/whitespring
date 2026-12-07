@@ -472,8 +472,13 @@ html { scroll-padding-top: 5rem; }
 .tl-b.short { padding: 0; justify-content: center; }
 .tl-b.movable { cursor: grab; touch-action: none; }
 .tl-b.dragging { cursor: grabbing; z-index: 6; box-shadow: 3px 3px 0 var(--shadow-ink); }
-.tl-b.st-past { opacity: .72; border-style: dashed; }
-.tl-b.st-done { opacity: .6; }
+/* Past and done blocks fade their fill, never their text: a veil of the page colour under the label keeps the text at full
+   contrast (axe flagged the old whole-block opacity on light themes). */
+.tl-b.st-past, .tl-b.st-done { isolation: isolate; }
+.tl-b.st-past::before, .tl-b.st-done::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--color-base-100); pointer-events: none; z-index: -1; }
+.tl-b.st-past::before { opacity: .35; }
+.tl-b.st-done::before { opacity: .5; }
+.tl-b.st-past { border-style: dashed; }
 .tl-b.st-running { border-width: 2.5px; }
 .tl-b.clash { box-shadow: inset 0 -3px 0 var(--late); }
 .tl-b:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 7; }
