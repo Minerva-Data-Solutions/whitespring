@@ -15,7 +15,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Proves de comportament | `bun run test` (2026-12-07) | 1.327 correctes, 2 omeses; l'única fallada, `calendar-pull` › «moving the event…», és el flake conegut que depèn de l'hora |
 | Tipus | `bun run typecheck` | net |
 | E2E | Suite sencera (2026-12-07, 44 min): 1.323 correctes, 47 omeses, cap fallada. Després de les correccions del jutge, `themes` (11) i les vistes de temes d'`a11y` (55) tornades a passar sobre la build final. Una tanda es va perdre perquè l'ordinador va suspendre la xarxa i el Postgres de proves (repetida). Després de fusionar la v0.33.2, `themes` i `landing` (20) en verd amb reintents: l'inici de sessió de `setup` falla de vegades amb la màquina molt carregada (camps omplerts abans d'hidratar), també sense els temes | en verd |
-## v0.33.2 — marca «Biaix» (sense publicar)
+## v0.33.2 — marca «Biaix» (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -23,6 +23,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | La marca a l'app | Captures de la build de producció amb les dades d'e2e, clar i fosc, 1280 px i 375 px: menú lateral, rail reduït, calaix del mòbil, entrada, portal i landing | comprovat a ull |
 | Tipus i build | `bun run typecheck`, `bun run build` | nets |
 | No executat | `bun run test:e2e` (la BD fixa del 54329 era d'una altra sessió). Les captures de `public/landing/` no s'han refet | pendent |
+| Desplegament | Dokploy des de `main` 2c3f081 (PR #18, 2026-12-07, ordre a les 19:44 UTC, `done` a les 19:58 UTC), etiqueta v0.33.2 a GitHub i Gitea, release a GitHub. Durant la construcció el servidor no responia (TLS sense resposta uns 6 min i `404` uns segons). Comprovat des de fora: `/health`, `/ready`, `/login` i el manifest 200; `/icons/icon-192.png`, `/favicon.ico` i `/icons/whitespring.svg` 200 i idèntics als del repositori (la icona de 192 ja no és la d'abans, `bbdc2cee…`). La versió (`appVersion`, només amb sessió) i les pantalles amb sessió no s'han comprovat a producció | Fet |
 
 ## v0.33.1 — pàgina de dreceres, «Necessita atenció» com a botó i llista ràpida a Avui (publicada 2026-12-07)
 
