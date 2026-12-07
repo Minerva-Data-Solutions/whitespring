@@ -111,7 +111,11 @@ const sheetRef = computed<TaskRef | null>(() => {
   // Only once the task in the address is the one on screen: a letter never acts on the previous one while J/K loads.
   return s && s.id === taskId.value ? { id: s.id, version: s.version, title: s.title, status: s.status, assigneeId: s.assigneeId, priority: s.priority, dueDate: s.dueDate, estimateMinutes: s.estimateMinutes } : null
 })
-watch(sheetRef, (r) => { if (r) currentTask.set(r) })
+// While J/K loads the next task, the previous one is no longer «the current task»: ⌘K must not offer to change it.
+watch(sheetRef, (r) => {
+  if (r) currentTask.set(r)
+  else if (taskId.value && currentTask.current.value?.id !== taskId.value) currentTask.clear()
+})
 /** New values (and `version`) of this task from a change made elsewhere — a letter, ⌘K — onto the sheet. */
 function apply(tasks: readonly TaskRef[]) {
   const s = task.value

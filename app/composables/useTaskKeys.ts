@@ -321,9 +321,11 @@ export function useTaskKeys(opts: TaskKeysOptions) {
         get label() { return actionLabel(a.action, 1) },
         when: () => !busy.value && applies(a), run: () => run(a.action),
       })),
-      { name: 'task.undo', keys: ['mod+z'], scope, group: 'task' as const, get label() { return t('taskKeys.actions.undo') }, when: () => ownsUndo.value, run: undoLast },
     ])
   }
+  // ⌘Z while the toast has something to undo, whoever made the change: a change from ⌘K on a page with no list (the
+  // palette has no letters) is undone too. The stack and the toast are shared, so any instance's entry undoes the last.
+  register([{ name: 'task.undo', keys: ['mod+z'], scope: opts.keys === false ? 'global' : (opts.scope ?? 'list'), group: 'task' as const, get label() { return t('taskKeys.actions.undo') }, when: () => ownsUndo.value, run: undoLast }])
 
   /** The actions that apply to the current task(s) now, with their letter: for ⌘K's actions and for buttons. */
   const actions = computed(() => {
