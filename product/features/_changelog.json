@@ -6,6 +6,11 @@
       "accounting-home-glance"
     ]
   },
+  "v0.33.1": {
+    "status": "planned",
+    "theme": "Pàgina de dreceres a l'app; a Avui, «Necessita atenció» com a botó i la llista ràpida al costat d'«Ara»",
+    "features": []
+  },
   "v0.33.0": {
     "status": "released",
     "date": "2026-12-07",

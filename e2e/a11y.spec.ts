@@ -176,7 +176,7 @@ const VIEWS: View[] = [
   { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
   // v0.11.0 llista ràpida i objectius: Today with the goals strip and the list (decide, carried, done, repetition), every
   // form and menu of an item, the Done history, the Goals page (week, month, new, a past period's summary) and goals.
-  { name: 'quick-more', role: 'admin', path: '/today', open: 'Opcions' },
+  { name: 'quick-more', role: 'admin', path: '/today', open: 'Afegeix amb detalls…' },
   { name: 'quick-edit', role: 'admin', path: '/today', open: 'Accions: Revisar els correus', then: 'Edita' },
   { name: 'quick-edit-series', role: 'admin', path: '/today', open: 'Accions: Mirar la bústia compartida', act: async (page) => { await page.getByRole('button', { name: 'Edita', exact: true }).first().click(); await page.getByRole('button', { name: 'Converteix en tasca', exact: true }).first().click() } },
   { name: 'quick-move', role: 'admin', path: '/today', open: 'Accions: Trucar al gestor' },

@@ -183,6 +183,8 @@
     },
     "att": {
       "title": "Necessita atenció",
+      "count": "{n} cosa espera la teva resposta | {n} coses esperen la teva resposta",
+      "below": "{n} més a sota | {n} més a sota",
       "none": "Res no espera la teva resposta.",
       "why": {
         "proposal": "Proposta per aprovar",
@@ -204,8 +206,6 @@
         "request": "{n} sol·licitud | {n} sol·licituds",
         "blocked": "{n} bloquejada | {n} bloquejades"
       },
-      "more": "Mostra {n} més: {what}",
-      "less": "Mostra menys",
       "beyond": "I {n} més fora d'aquesta llista:",
       "allProposals": "propostes",
       "allBlocked": "bloquejades"
@@ -1188,7 +1188,11 @@
     "addLabel": "Afegeix a la llista",
     "addPlaceholder": "Afegeix a avui… (Retorn)",
     "add": "Afegeix",
-    "more": "Opcions",
+    "more": "Afegeix amb detalls…",
+    "adding": "Afegint…",
+    "details": "Detalls…",
+    "moreBelow": "Més a sota",
+    "addWithOptions": "Afegeix a la llista ràpida",
     "what": "Què",
     "day": "Dia",
     "dayHelp": "buit = sense dia",
@@ -1213,12 +1217,10 @@
       "pick": "Tria data…"
     },
     "plan": "Planifica",
-    "plannedFor": "Era per al {day}.",
+    "plannedFor": "era per al {day}",
     "decide": "Arrossegats per revisar",
-    "decideHelp": "Porten 5 dies o més passant al dia següent: reprograma'ls, deixa'ls sense dia o esborra'ls.",
+    "decideHelp": "Fa 5 dies o més que s'ajornen sols.",
     "reschedule": "Reprograma",
-    "showMore": "Mostra'n {n} més | Mostra'n {n} més",
-    "showLess": "Mostra'n menys",
     "doneToday": "Fets avui",
     "later": "Més endavant",
     "emptyToday": "Res per avui. Apunta-hi el que vulguis no oblidar.",

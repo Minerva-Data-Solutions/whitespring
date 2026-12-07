@@ -15,12 +15,9 @@ const title = ref('')
 const more = ref(false)
 const extra = reactive<QuickDraft>({ title: '', day: '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
 const todayGroup = computed(() => data.value?.days[0])
-// Today shows its first open items; the rest on request, and what was done today folded (ui-review v0.24.0).
-const TODAY_SHOWN = 5
-const allToday = ref(false)
+// Today shows all its open items (on Today the list scrolls inside its card) and what was done today folded.
 const openToday = computed(() => todayGroup.value?.items.filter(x => x.status === 'open') ?? [])
 const doneToday = computed(() => todayGroup.value?.items.filter(x => x.status !== 'open') ?? [])
-const shownToday = computed(() => (allToday.value ? openToday.value : openToday.value.slice(0, TODAY_SHOWN)))
 const ahead = computed(() => (data.value?.days.slice(1) ?? []).filter(d => d.items.length || d.upcoming.length))
 const dayName = (d: string) => formatLongDay(d, locale.value)
 const whereLabel = (day: string | null) => !day ? t('quickList.to.noDay') : day === data.value?.today ? t('quickList.to.today') : dayName(day)
@@ -28,8 +25,6 @@ const whereLabel = (day: string | null) => !day ? t('quickList.to.noDay') : day 
 async function after(id: string, message: string) {
   await refresh()
   announce.value = message
-  // An item past the first few of today unfolds the rest, so the focus can stay on it.
-  if (openToday.value.findIndex(x => x.id === id) >= TODAY_SHOWN) allToday.value = true
   await nextTick()
   const el = document.getElementById(`qi-${id}`)
   // Moved into a folded day: unfold it so focus can stay on the item.
@@ -40,27 +35,83 @@ async function after(id: string, message: string) {
 // One add at a time: while a request is out the text is read-only and the options locked (what is typed then cannot
 // be lost when the form resets), Enter and the button do nothing; on an error everything stays.
 const adding = ref(false)
+const newBox = ref<HTMLInputElement>()
 async function add() {
   const name = title.value.trim()
   if (!name || adding.value) return
   adding.value = true
-  const day = more.value ? (extra.day || null) : data.value?.today
+  // Whether this add came from the dialog is fixed now: nothing opened meanwhile can change it.
+  const fromDialog = more.value
+  const day = fromDialog ? (extra.day || null) : data.value?.today
   try {
-    await $fetch('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(more.value ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, goalId: extra.goalId || null, repeat: extra.repeat } : {}) } })
+    const made = await $fetch<{ id: string }>('/api/v1/quick-items' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { title: name, day, ...(fromDialog ? { note: extra.note || null, clientId: extra.clientId || null, projectId: extra.projectId || null, goalId: extra.goalId || null, repeat: extra.repeat } : {}) } })
     title.value = ''
-    Object.assign(extra, { day: data.value?.today ?? '', note: '', clientId: '', projectId: '', goalId: '', repeat: null })
-    more.value = false
+    adding.value = false
+    if (fromDialog) closeMore()
+    // Added with the button (or the focus was lost while it was disabled): back to the box for the next one, unless
+    // the person has moved somewhere else meanwhile.
+    else if (!document.activeElement || document.activeElement === document.body || document.activeElement === newBox.value || newBox.value?.form?.contains(document.activeElement)) newBox.value?.focus({ preventScroll: true })
     await refresh()
-    // What I just added is never hidden behind «show more».
-    if (day === data.value?.today && openToday.value.length > TODAY_SHOWN) allToday.value = true
+    // What I just added is never hidden behind a folded day or the bottom of the list's scroll area: the list scrolls
+    // (only the list, never the page) to show its row, and the focus stays in the box for the next one.
     announce.value = t('quickList.added', { title: name, where: whereLabel(day ?? null) })
+    await nextTick()
+    reveal(made.id)
   }
   catch (e) { toasts.error(e) }
   finally { adding.value = false }
 }
-function toggleMore() {
-  more.value = !more.value
-  if (more.value && !extra.day) extra.day = data.value?.today ?? ''
+// «Afegeix amb detalls…» opens a dialog with the day, note, links and repetition, so the card keeps its size on Today
+// (owner, 2026-12-07). What is typed in the box goes with it; «Cancel·la» drops the details and keeps the text, so the
+// box always adds just a title for today. While an add is out the dialog cannot be closed; on an error it stays.
+const moreDialog = ref<HTMLDialogElement>()
+const moreButton = ref<HTMLButtonElement>()
+// Whether the list has more below its scroll area's edge on Today («Més a sota», outside the rows; the list itself is
+// real lists a screen reader walks, so this line is only for the eyes). From the scroll position, so folded days,
+// «show more» and a half-hidden row all count.
+const scroller = ref<HTMLElement>()
+const scrollerIn = ref<HTMLElement>()
+const below = ref(false)
+function countBelow() {
+  const s = scroller.value
+  below.value = !!s && s.scrollHeight - s.scrollTop - s.clientHeight > 4
+}
+let watcher: ResizeObserver | undefined
+onMounted(() => {
+  watcher = new ResizeObserver(() => countBelow())
+  if (scroller.value) watcher.observe(scroller.value)
+  if (scrollerIn.value) watcher.observe(scrollerIn.value)
+})
+watch(scrollerIn, (el) => { if (el) watcher?.observe(el) })
+onBeforeUnmount(() => watcher?.disconnect())
+function reveal(id: string) {
+  const row = document.getElementById(`qi-${id}`)?.closest('li')
+  if (!row) return
+  const folded = row.closest('details')
+  if (folded && !folded.open) folded.open = true
+  const s = scroller.value
+  if (!s || s.scrollHeight <= s.clientHeight) return
+  const r = row.getBoundingClientRect()
+  const box = s.getBoundingClientRect()
+  if (r.bottom > box.bottom - 8) s.scrollTop += r.bottom - box.bottom + 24
+  else if (r.top < box.top + 8) s.scrollTop -= box.top - r.top + 24
+  row.classList.add('quick-new')
+  setTimeout(() => row.classList.remove('quick-new'), 1600)
+}
+function resetExtra() { Object.assign(extra, { title: '', day: data.value?.today ?? '', note: '', clientId: '', projectId: '', goalId: '', repeat: null }) }
+async function toggleMore() {
+  if (adding.value) return
+  resetExtra()
+  more.value = true
+  await nextTick()
+  moreDialog.value?.showModal()
+}
+function closeMore() { if (!adding.value) moreDialog.value?.close() }
+function onMoreCancel(e: Event) { if (adding.value) e.preventDefault() }
+function onMoreClosed() {
+  more.value = false
+  resetExtra()
+  moreButton.value?.focus()
 }
 async function toggle(it: Item) {
   try {
@@ -149,20 +200,35 @@ const zone = (key: string, day: string | null) => ({
     <div class="card-body gap-3">
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="h-quick" class="card-title mr-auto">{{ t('quickList.title') }}</h2>
-        <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="more" aria-controls="quick-more" @click="toggleMore">{{ t('quickList.more') }}</button>
         <NuxtLink to="/quick-list/done" class="btn btn-ghost btn-sm">{{ t('quickList.history') }}</NuxtLink>
       </div>
       <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
       <form class="flex flex-col gap-2" :aria-busy="adding || undefined" @submit.prevent="add">
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <label class="sr-only" for="quick-new">{{ t('quickList.addLabel') }}</label>
-          <input id="quick-new" v-model="title" maxlength="300" :readonly="adding" class="input input-sm flex-1 min-w-0" :placeholder="t('quickList.addPlaceholder')" autocomplete="off">
+          <input id="quick-new" ref="newBox" v-model="title" maxlength="300" :readonly="adding" class="input input-sm flex-1 min-w-0" :placeholder="t('quickList.addPlaceholder')" autocomplete="off">
           <button class="btn btn-primary btn-sm gap-1" :aria-label="t('quickList.add')" :disabled="adding"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('quickList.add') }}</span></button>
+          <span class="basis-full h-0 -mt-2 sm:hidden" aria-hidden="true" />
+          <button ref="moreButton" type="button" class="btn btn-sm gap-1.5" aria-haspopup="dialog" :aria-label="t('quickList.more')" :disabled="adding" @click="toggleMore"><AppIcon name="sliders" :size="16" />{{ t('quickList.details') }}</button>
         </div>
-        <fieldset v-if="more" id="quick-more" class="border border-[var(--line)] rounded-box p-3" :disabled="adding"><QuickItemFields v-model="extra" with-repeat /></fieldset>
       </form>
+      <Teleport to="body">
+        <dialog ref="moreDialog" class="modal" aria-labelledby="quick-more-title" @cancel="onMoreCancel" @close="onMoreClosed">
+          <form v-if="more" id="quick-more" class="modal-box flex flex-col gap-4 max-w-xl" :aria-busy="adding || undefined" @submit.prevent="add">
+            <h2 id="quick-more-title" class="section-title">{{ t('quickList.addWithOptions') }}</h2>
+            <label class="form-control"><span class="label">{{ t('quickList.what') }}</span><input v-model="title" required maxlength="300" :readonly="adding" class="input input-sm w-full" autocomplete="off"></label>
+            <fieldset :disabled="adding"><QuickItemFields v-model="extra" with-repeat /></fieldset>
+            <div class="modal-action mt-0">
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="adding" @click="closeMore">{{ t('common.cancel') }}</button>
+              <button class="btn btn-primary btn-sm gap-1" :disabled="adding"><AppIcon name="plus" :size="16" />{{ adding ? t('quickList.adding') : t('quickList.add') }}</button>
+            </div>
+          </form>
+        </dialog>
+      </Teleport>
 
+      <div ref="scroller" class="quick-scroll" role="group" aria-labelledby="h-quick" tabindex="-1" @scroll.passive="countBelow">
+      <div ref="scrollerIn" class="quick-scroll-in">
       <LoadError v-if="error" @retry="refresh()" />
       <template v-else-if="data">
         <div v-if="data.decide.length" class="rounded-box border border-[var(--line)] p-3" role="group" aria-labelledby="h-decide-quick">
@@ -177,14 +243,11 @@ const zone = (key: string, day: string | null) => ({
           <p v-if="!todayGroup?.items.length" class="text-sm muted">{{ t('quickList.emptyToday') }}</p>
           <ul v-else-if="openToday.length" id="quick-today" class="rows" :aria-label="t('quickList.to.today')">
             <QuickItem
-              v-for="it in shownToday" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
+              v-for="it in openToday" :key="`${it.id}-${it.version}`" :item="it" :today="data.today"
               @toggle="toggle" @move="toDay" @reorder="(i, d) => reorder(todayGroup!.items, i, d)" @save="save" @stop="stop" @convert="convert" @remove="remove"
               @dragstart="dragging = $event" @dragend="dragging = null; over = null" @dragover.prevent @drop.prevent.stop="dropOn(data.today, 'today', it)"
             />
           </ul>
-          <button v-if="openToday.length > TODAY_SHOWN" type="button" class="btn btn-ghost btn-sm mt-1" :aria-expanded="allToday" aria-controls="quick-today" @click="allToday = !allToday">
-            {{ allToday ? t('quickList.showLess') : t('quickList.showMore', { n: openToday.length - TODAY_SHOWN }, openToday.length - TODAY_SHOWN) }}
-          </button>
           <details v-if="doneToday.length" class="mt-1">
             <summary class="disclosure cursor-pointer font-semibold py-1 text-sm">{{ t('quickList.doneToday') }} <span class="badge badge-sm num">{{ doneToday.length }}</span></summary>
             <ul class="rows">
@@ -222,6 +285,9 @@ const zone = (key: string, day: string | null) => ({
           </ul>
         </details>
       </template>
+      </div>
+      </div>
+      <p v-if="below" class="quick-below text-xs" aria-hidden="true"><AppIcon name="right" :size="12" class="rotate-90" />{{ t('quickList.moreBelow') }}</p>
     </div>
   </section>
 </template>
