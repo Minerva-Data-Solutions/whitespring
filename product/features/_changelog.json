@@ -1,4 +1,11 @@
 {
+  "v0.34.0": {
+    "status": "planned",
+    "theme": "Inici de comptabilitat: per cobrar, per pagar i flux de caixa d'un cop d'ull",
+    "features": [
+      "accounting-home-glance"
+    ]
+  },
   "v0.33.0": {
     "status": "released",
     "date": "2026-12-07",

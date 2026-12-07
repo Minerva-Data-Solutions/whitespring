@@ -82,3 +82,5 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
 17. **Després de `keyboard-first`** (FUTUR, [decisió](plans/keyboard-first/decisions/08-api-abast-i-versio.md)):
     moure una tasca a un altre projecte (avui l'API no ho permet), comentaris de tasca, la UI de subtasques, la sintaxi
     en línia en crear (`@persona`, dates al títol) i les dreceres personalitzables.
+18. **Inici de comptabilitat d'un cop d'ull** (captura d'Akaunting): per cobrar, per pagar i flux de caixa amb el nostre estil.
+    → Planificada: [spec](specs/accounting-home-glance.md) (2026-12-07), v0.34.0.
