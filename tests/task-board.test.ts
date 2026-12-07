@@ -77,15 +77,23 @@ describe('task board (task-board OR-1)', () => {
     expect(await listTasks(admin, { projectId: p.id, q: 'Fase\\_2' })).toEqual([])
     expect((await listTasks(admin, { projectId: p.id, q: '50\\_\\%' })).map(t => t.title)).toEqual(['Descompte del 50_% a tot'])
     // The project's task list filters on the page with the same words and wildcards (titleMatcher).
-    const titles = ['Formulari de contacte amb validació', 'Formulari de comanda', 'Descompte del 50_% a tot', 'Fase 2 del llançament']
-    for (const q of ['VALIDACIO formulari', 'Fase_2', 'fase_2 LLANÇAMENT', 'Fase\\ 2', 'Fase\\_2', '50\\_\\%', 'del%llan', '(', 'a.b']) {
+    await createTask(admin, p.id, { title: 'A😀B' })
+    await createTask(admin, p.id, { title: 'Còpia a C:\\ dades 100%' })
+    const titles = ['Formulari de contacte amb validació', 'Formulari de comanda', 'Descompte del 50_% a tot', 'Fase 2 del llançament', 'A😀B', 'Còpia a C:\\ dades 100%']
+    for (const q of ['VALIDACIO formulari', 'Fase_2', 'fase_2 LLANÇAMENT', 'Fase\\ 2', 'Fase\\_2', '50\\_\\%', 'del%llan', '(', 'a.b',
+      'a_b', 'A__B', 'c:\\\\ dades', 'c:\\\\\\ dades', '100\\', 'dades\\', '%%_%', 'copia%100', '\\']) {
       const server = (await listTasks(admin, { projectId: p.id, q })).map(t => t.title).sort()
       expect(titles.filter(titleMatcher(q)).sort(), q).toEqual(server)
     }
+    // Any pattern costs at most title × word: many `%` never backtrack without end (the list filters as one types).
+    const slow = titleMatcher(`${'%a'.repeat(40)}%b`)
+    const started = performance.now()
+    expect(slow('a'.repeat(5000))).toBe(false)
+    expect(performance.now() - started).toBeLessThan(1000)
     // The board's CSV reads the board's filters: `none` is nobody, and «involved» wins over a person.
     const unassigned = (await taskBoard(admin, { projectId: p.id, assigneeId: 'none' })).columns.flatMap(c => c.tasks.map(t => t.title)).sort()
     expect(csvTitles(await tasksCsv(admin, { projectId: p.id, set: 'board', assigneeId: 'none' })).sort()).toEqual(unassigned)
-    expect(unassigned.length).toBe(4)
+    expect(unassigned.length).toBe(6)
     const involved = (await taskBoard(admin, { projectId: p.id, involved: 'me', assigneeId: 'nobody-at-all' })).columns.flatMap(c => c.tasks.map(t => t.title)).sort()
     expect(csvTitles(await tasksCsv(admin, { projectId: p.id, set: 'board', involved: 'me', assigneeId: 'nobody-at-all' })).sort()).toEqual(involved)
   })

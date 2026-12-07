@@ -11,18 +11,25 @@ const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}
 // in place (search, status, person), so a project of more than one page is read whole.
 const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true })
 const { data: summary, refresh: reloadSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
-/** The header's health (level and main reason, the server's reading for me): read again with the counters, so solving
- *  the task behind «En risc» changes the header too, and when the health card acknowledges or withdraws a signal. Only
- *  those two fields change (a new object: the data is a shallow ref); the details' draft keeps what was typed. */
+/** The header's health (level and main reason, the server's reading for me), apart from the project's data: the first
+ *  read brings it, and then only these reads change it, the last one started winning — with the counters (solving the
+ *  task behind «En risc»), after the health card acknowledges or withdraws a signal, and after an edit of the project. */
+type Health = { level: NonNullable<typeof project.value>['healthLevel'] | null, signal: NonNullable<typeof project.value>['healthSignal'] | null }
+const health = shallowRef<Health>({ level: project.value?.healthLevel ?? null, signal: project.value?.healthSignal ?? null })
 let healthReads = 0
 async function refreshHealth() {
   const n = ++healthReads
   try {
     const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
-    if (project.value && n === healthReads) project.value = { ...project.value, healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null }
+    if (n === healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
   }
   catch { /* the header keeps the last reading; the page's own errors say the rest */ }
 }
+watch(() => project.value?.version, (v, old) => {
+  if (v === undefined) return
+  if (old === undefined && !healthReads) health.value = { level: project.value!.healthLevel ?? null, signal: project.value!.healthSignal ?? null }
+  else if (v !== old) void refreshHealth()
+})
 const refreshSummary = () => Promise.all([reloadSummary(), refreshHealth()])
 // Every change to the tasks also changes the summary's counters (open, blocked): they are reloaded together.
 const board = ref<{ refresh: () => Promise<unknown> } | null>(null)
@@ -345,10 +352,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onUnload))
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 100)} %`)
 const { signalName } = useHealth()
 const healthLabel = computed(() => {
-  const p = project.value
-  if (!p?.healthLevel) return ''
-  const level = t(`health.level.${p.healthLevel}`)
-  return p.healthSignal ? t('projectView.healthLinkReason', { level, reason: signalName(p.healthSignal) }) : t('projectView.healthLink', { level })
+  const h = health.value
+  if (!h.level) return ''
+  const level = t(`health.level.${h.level}`)
+  return h.signal ? t('projectView.healthLinkReason', { level, reason: signalName(h.signal) }) : t('projectView.healthLink', { level })
 })
 const amount = computed(() => (project.value?.budget.current as { agreedAmount?: string | null } | null)?.agreedAmount)
 const projectOpen = computed(() => !!project.value && !['completed', 'archived'].includes(project.value.status))
@@ -366,8 +373,8 @@ const financeLinks = computed(() => ({
              its card says why. Its name says the main reason too. -->
         <span class="inline-flex flex-wrap items-center gap-1.5">
           <ProjectStatusBadge :status="project.status" />
-          <NuxtLink v-if="project.healthLevel" :to="{ query: { ...route.query, tab: 'summary' } }" class="inline-flex items-center min-h-9 sm:min-h-6 rounded-sm hover:underline" :aria-label="healthLabel" :title="healthLabel">
-            <HealthBadge :level="project.healthLevel" />
+          <NuxtLink v-if="health.level" :to="{ query: { ...route.query, tab: 'summary' } }" class="inline-flex items-center min-h-9 sm:min-h-6 rounded-sm hover:underline" :aria-label="healthLabel" :title="healthLabel">
+            <HealthBadge :level="health.level" />
           </NuxtLink>
         </span>
         <!-- Phones keep status, client and due date; the area is in «Configuració». -->

@@ -100,7 +100,8 @@ async function load(id: string, opts: { remount?: boolean } = {}) {
     if (taskId.value !== id) return // another task was opened meanwhile
     const before = task.value
     const same = before?.id === id
-    if (same && s.version < before.version) return // an older read than what the sheet shows (two reads crossed)
+    // An older read than what the sheet shows (two reads crossed); a remount (a decided suggestion) always applies.
+    if (same && !opts.remount && s.version < before.version) return
     const keepDraft = same && !opts.remount && descDirty.value
     task.value = s
     if (!keepDraft) {
@@ -173,10 +174,17 @@ function apply(tasks: readonly TaskRef[]) {
   // may come after a `stale` that read someone else's write — the description above all — so the whole task is read
   // again (a draft is kept, and a changed description becomes the conflict to decide); hours and «per sobre» with it.
   Object.assign(s, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)))
-  if (version > s.version) void load(s.id)
+  if (version > s.version) {
+    const p = load(s.id)
+    applying = p
+    void p.finally(() => { if (applying === p) applying = null })
+  }
   changed = true // the page under it shows it on close
   return true
 }
+// The read `apply` started: a `stale` from a shortcut hands the task over (→ apply) and then asks for a reload, which
+// waits for that read instead of making a second one.
+let applying: Promise<void> | null = null
 const updates = useTaskUpdates()
 updates.on(apply)
 useTaskKeys({
@@ -184,7 +192,7 @@ useTaskKeys({
   current: () => (sheetRef.value ? [sheetRef.value] : []),
   // Told to every listener — this sheet's `apply` among them — so the list under it keeps the new version too.
   onUpdated: (tasks: TaskRef[]) => updates.emit(tasks),
-  reload: async () => { if (task.value) await load(task.value.id) },
+  reload: async () => { if (applying) await applying; else if (task.value) await load(task.value.id) },
 })
 const route = useRoute()
 const router = useRouter()
@@ -212,16 +220,19 @@ async function mayLeave() {
   // A field still being saved (a priority, then the title and Esc): it is sent before leaving; if one is refused, the
   // sheet stays, showing what the server has.
   // A refusal counts once the sheet shows the server's values again, so one being reread when leaving counts too.
+  // The description is saved again while more was typed during its save: it leaves only with what is on screen sent.
   const refusedBefore = refused
-  for (let q = queue; ; q = queue) {
-    await q
-    if (q === queue) break // nothing queued meanwhile
+  for (;;) {
+    for (let q = queue; ; q = queue) {
+      await q
+      if (q === queue) break // nothing queued meanwhile
+    }
+    if (refused > refusedBefore) return false
+    editorRef.value?.flush()
+    if (!descDirty.value) return true
+    // With a conflict pending nothing is saved: the person decides (here, or on the sheet with «Keep editing»).
+    if (conflict.value || !await saveDescription()) break
   }
-  if (refused > refusedBefore) return false
-  editorRef.value?.flush()
-  if (!descDirty.value) return true
-  // With a conflict pending nothing is saved: the person decides (here, or on the sheet with «Keep editing»).
-  if (!conflict.value && await saveDescription()) return true
   const text = conflict.value ? t('taskSheet.leaveConflict') : tooLong.value ? t('taskSheet.leaveTooLong') : t('taskSheet.leaveText')
   const go = await confirm({ title: t('taskSheet.leaveTitle'), text, confirmLabel: t('taskSheet.discard'), danger: true })
   if (go) { description.value = task.value?.description ?? null; descError.value = null; return true }

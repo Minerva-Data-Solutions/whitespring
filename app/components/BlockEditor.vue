@@ -135,6 +135,7 @@ function choose(i: number) {
 // applied to the original document in one transaction.
 interface Change { fromA: number, toA: number, fromB: number, toB: number, removed: string, added: string, decision: 'accept' | 'reject' | null }
 const review = reactive({ active: false, original: '', changes: [] as Change[] })
+let settling = false // a review's kept changes are being saved: read-only until the page remounts the editor
 let newDoc: PmNode | null = null
 const left = computed(() => review.changes.filter(c => !c.decision).length)
 function startReview(markdown: string) {
@@ -179,7 +180,11 @@ function finishReview() {
   dirty = false
   const md = clean(baseline)
   announce.value = t('editor.reviewDone')
-  emit('reviewed', md === clean(review.original) ? null : (md.trim() ? md : null))
+  const kept = md === clean(review.original) ? null : (md.trim() ? md : null)
+  // Changes kept: the text stays read-only until the page shows the server's answer (it remounts the editor), so
+  // nothing typed meanwhile is lost if the server refuses them.
+  if (kept !== null) { settling = true; v.setProps({}) }
+  emit('reviewed', kept)
 }
 function postpone() {
   stopMarking()
@@ -304,6 +309,7 @@ onMounted(async () => {
       ctx.set(defaultValueCtx, start)
       ctx.update(editorViewOptionsCtx, prev => ({
         ...prev,
+        editable: () => !settling,
         attributes: { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, 'aria-describedby': `${uid}-help`, 'class': 'be-doc md-body text-sm focus:outline-none' },
       }))
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-' as const, rule: '-' as const }))
