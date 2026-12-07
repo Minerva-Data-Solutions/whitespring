@@ -7,6 +7,7 @@ const route = useRoute()
 const drawer = ref(false)
 const palette = usePalette()
 const { label: keyLabel, aria: keyAria } = useShortcutLabel()
+const hint = useShortcutHint()
 const assistant = useAssistant()
 watch(() => route.fullPath, () => (drawer.value = false))
 
@@ -153,8 +154,8 @@ async function signOut() {
       <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-16 px-4 sm:px-8 lg:px-10">
         <TimerBar class="flex-1 min-w-0" />
         <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">{{ keyLabel('mod+k') }}</kbd></button>
-        <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
-        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">{{ keyLabel('mod+j') }}</kbd></button>
+        <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
+        <button type="button" class="btn btn-sm max-md:btn-square md:gap-2 font-medium" :title="t('assistant.open')" :aria-keyshortcuts="keyAria('mod+j')" :aria-expanded="assistant.mode.value === 'full'" aria-haspopup="dialog" @click="assistant.toggleFull()"><AppIcon name="spark" :size="16" /><span class="hidden md:inline">{{ t('assistant.title') }}</span><span class="sr-only md:hidden">{{ t('assistant.title') }}</span><kbd class="kbd kbd-xs hidden md:inline-flex">{{ keyLabel('mod+j') }}</kbd></button>
         <NotificationBell />
       </header>
       <!-- Under the bar and always in view: no connection, or a new version (installable-app OR-3). -->
@@ -179,7 +180,7 @@ async function signOut() {
             <hr v-if="gi" class="hidden lg:group-data-[collapsed]/side:block mx-2 mb-3 border-0 border-t border-[var(--line)]" aria-hidden="true">
             <ul class="flex flex-col gap-0.5">
               <li v-for="item in group.items" :key="item.to">
-                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item) ? 'page' : undefined" :aria-keyshortcuts="item.keys" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
+                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item) ? 'page' : undefined" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
                   <span class="relative shrink-0">
                     <AppIcon :name="item.icon" />
                     <!-- Rail: a dot on the icon stands for the count (the link's name still says how many). -->
@@ -187,7 +188,7 @@ async function signOut() {
                   </span>
                   <span class="flex-1 truncate lg:group-data-[collapsed]/side:sr-only">{{ item.label }}</span>
                   <span v-if="item.waiting" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content lg:group-data-[collapsed]/side:sr-only"><span aria-hidden="true">{{ shown(item.waiting) }}</span><span class="sr-only">{{ t('nav.waiting', { n: item.waiting }) }}</span></span>
-                  <kbd v-else-if="item.keys" class="kbd kbd-xs uppercase opacity-0 group-hover/item:opacity-100 group-focus-visible/item:opacity-100 transition-opacity max-lg:hidden lg:group-data-[collapsed]/side:hidden" aria-hidden="true">{{ item.keys }}</kbd>
+                  <kbd v-else-if="item.keys && hint.on(item.keys)" class="kbd kbd-xs uppercase opacity-0 group-hover/item:opacity-100 group-focus-visible/item:opacity-100 transition-opacity max-lg:hidden lg:group-data-[collapsed]/side:hidden" aria-hidden="true">{{ item.keys }}</kbd>
                 </NuxtLink>
               </li>
             </ul>
