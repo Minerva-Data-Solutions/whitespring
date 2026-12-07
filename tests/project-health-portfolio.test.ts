@@ -91,6 +91,17 @@ describe('portfolio (OR-2)', () => {
     await expectFail(listPortfolio(admin, { cursor: 'nope' }), 400, 'invalid_cursor')
   })
 
+  it('a cursor after a 200-character name with accents is accepted by its own route', async () => {
+    const { ana, area } = await setup()
+    const long = 'à'.repeat(200)
+    await atRisk(ana, area.id, long)
+    await atRisk(ana, area.id, 'é'.repeat(200))
+    const first = await listPortfolio(ana, { limit: 1 })
+    expect(first.items[0]!.name).toBe(long)
+    const query = routes.listProjectsHealth.query!.parse({ limit: '1', cursor: first.nextCursor })
+    expect((await listPortfolio(ana, query)).items[0]!.name).toBe('é'.repeat(200))
+  })
+
   it('B4: a project the reader cannot see is not there nor counted; another person\'s personal area neither, for the admin', async () => {
     const { admin, ana, area } = await setup()
     const outsider = await makeUser('member', 'Out')

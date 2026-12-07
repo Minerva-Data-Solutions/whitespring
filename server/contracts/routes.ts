@@ -734,7 +734,7 @@ export const routes = {
     level: csvList(HEALTH_LEVELS).meta({ description: 'Comma-separated levels, e.g. `at_risk,off_track`' }),
     ownerId: z.string().min(1).max(100).optional().meta({ description: 'A person\'s id, or `me`' }),
     limit: z.coerce.number().int().min(1).max(200).optional().meta({ description: 'Default 50' }),
-    cursor: z.string().max(400).optional().meta({ description: '`nextCursor` of the previous page' }),
+    cursor: z.string().max(2048).optional().meta({ description: '`nextCursor` of the previous page (it carries the last project\'s name: up to ~1.7 kB)' }),
   }), response: R.HealthPortfolio, errors: ['invalid_cursor'] }),
   acknowledgeHealthSignal: op({ method: 'post', path: '/projects/{id}/health/acknowledgements', tag: 'Projects', auth: 'any', personOnly: true, idempotencyKey: true, summary: 'Acknowledge an active health signal (the project\'s owner or an admin, people only, audited): with a reason, it stops counting until `until` (tomorrow to today + 30 days), or earlier if it worsens (a higher level or a new element). Returns the project\'s health evaluated again', params: P.id, body: z.object({
     signal: z.enum(HEALTH_SIGNALS),
