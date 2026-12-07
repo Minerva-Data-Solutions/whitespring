@@ -261,6 +261,9 @@ function applyLink() {
 // ---- keyboard, before the presets' keymaps
 const keys = $prose(() => new Plugin({
   key: new PluginKey('ws-keys'),
+  // Read-only covers typing; the block menu, task boxes and links write through transactions: held back too while a
+  // review's kept changes are being saved.
+  filterTransaction: (tr: Transaction) => !settling || !tr.docChanged,
   props: {
     handleKeyDown(v, ev) {
       if (slash.open && filtered.value.length) {
@@ -310,8 +313,6 @@ onMounted(async () => {
       ctx.update(editorViewOptionsCtx, prev => ({
         ...prev,
         editable: () => !settling,
-        // Read-only covers typing; the block menu, task boxes and links write through transactions: held back too.
-        filterTransaction: (tr: Transaction) => !settling || !tr.docChanged,
         attributes: { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, 'aria-describedby': `${uid}-help`, 'class': 'be-doc md-body text-sm focus:outline-none' },
       }))
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-' as const, rule: '-' as const }))

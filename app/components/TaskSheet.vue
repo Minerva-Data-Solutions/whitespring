@@ -36,6 +36,11 @@ const task = ref<Sheet | null>(null)
 const failed = ref(false)
 const description = ref<string | null>(null)
 const loads = ref(0) // remounts the editor after a (re)load that brings another description
+let reviewedEditor = -1 // the editor (its `loads`) that finished a review with kept changes: read-only until remounted
+function onReviewed(markdown: string | null) {
+  if (markdown !== null) reviewedEditor = loads.value
+  agentPanel.value?.decide(markdown)
+}
 type EditorApi = { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void, flush: () => void }
 type AgentPanel = { open: (quote: string | null) => void, decide: (markdown: string | null) => void, postponed: () => void, agents: number }
 const editorRef = ref<EditorApi | null>(null)
@@ -44,7 +49,7 @@ const agentPanel = ref<AgentPanel | null>(null)
  *  the server or refused) remounts the editor with the server's description; a rejection keeps what is being written. */
 async function afterAgent(reviewed: boolean) {
   changed = true
-  if (task.value) await load(task.value.id, { remount: reviewed })
+  if (task.value) await load(task.value.id, reviewed ? { remountEditor: reviewedEditor } : {})
 }
 /** A request was sent: only the counts and the version move (the editor stays as it is, with the focus). */
 async function afterSent() {
@@ -86,8 +91,9 @@ watch(() => [task.value?.id, task.value?.description, description.value] as cons
 }, { immediate: true })
 /** The last description this sheet saved, as it was sent: the server may store it trimmed while the editor keeps
  *  sending what it shows, so that text needs no other save. */
-let savedDraft: { id: string, text: string | null } | null = null
-const draftSaved = () => !!task.value && savedDraft?.id === task.value.id && savedDraft.text === description.value
+let savedDraft: { id: string, text: string | null, stored: string | null } | null = null
+const draftSaved = () => !!task.value && savedDraft?.id === task.value.id && savedDraft.stored === task.value.description
+  && savedDraft.text === description.value
 /** Someone else changed the description under a draft: pending until the person decides. */
 const conflict = computed(() => descDirty.value && task.value?.description !== base.value)
 const showTheirs = ref(false)
@@ -97,23 +103,26 @@ watch(conflict, (c) => { if (!c) showTheirs.value = false })
  * Reads the task. The same task read again (a refused change, time added, someone else's write) keeps a description
  * being written: only another task, a description that changed on the server with no draft, or `remount` reset it.
  */
-async function load(id: string, opts: { remount?: boolean } = {}) {
+async function load(id: string, opts: { remountEditor?: number } = {}) {
   failed.value = false
   try {
     const s = await $fetch<Sheet>(`/api/v1/tasks/${id}` as string)
     if (taskId.value !== id) return // another task was opened meanwhile
+    // A decided suggestion remounts the editor that reviewed it, if it is still there (another read may have shown a
+    // newer description in a new editor, where someone may be typing already).
+    const remount = opts.remountEditor !== undefined && opts.remountEditor === loads.value
     const before = task.value
     const same = before?.id === id
     // An older read than what the sheet shows (two reads crossed) is dropped. A remount it was asked for (a decided
     // suggestion: the editor waits read-only) shows the description the sheet has, unless a draft is being written on it.
     if (same && s.version < before.version) {
-      if (opts.remount && !descDirty.value) { description.value = before.description; descError.value = null; loads.value++ }
+      if (remount) { description.value = before.description; descError.value = null; loads.value++ }
       return
     }
-    const keepDraft = same && !opts.remount && descDirty.value
+    const keepDraft = same && !remount && descDirty.value
     task.value = s
     if (!keepDraft) {
-      if (!same || opts.remount || before?.description !== s.description) loads.value++
+      if (!same || remount || before?.description !== s.description) loads.value++
       description.value = s.description
       descError.value = null
     }
@@ -433,11 +442,13 @@ async function saveDescription(opts: { overwrite?: boolean } = {}): Promise<bool
       try {
         const sent = description.value
         const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, description: sent } })
-        Object.assign(s, r)
+        // Onto the task shown (a read meanwhile may have replaced the object), unless that one is already newer.
+        const shown = task.value?.id === s.id ? task.value : s
+        if (r.version === undefined || shown.version <= r.version) Object.assign(shown, r)
         // Ours now: what is typed meanwhile builds on it (no conflict), and the text sent counts as saved even when the
-        // server stored it trimmed.
-        base.value = s.description ?? null
-        savedDraft = { id: s.id, text: sent }
+        // server stored it trimmed — while the server still has that text.
+        base.value = shown.description ?? null
+        savedDraft = { id: s.id, text: sent, stored: shown.description ?? null }
         changed = true
         descError.value = null
         if (sheetRef.value) updates.emit([sheetRef.value])
@@ -666,7 +677,7 @@ const moreSummary = computed(() => {
                 <LazyBlockEditor
                   ref="editorRef" :key="`${task.id}-${loads}`" :source="task.description" :format="task.descriptionFormat" :label="`${t('common.description')}: ${task.title}`"
                   ask-agent :agents="agentPanel?.agents ?? 0" @change="onDescription" @commit="onCommit"
-                  @ask="q => agentPanel?.open(q)" @reviewed="md => agentPanel?.decide(md)" @review-cancelled="agentPanel?.postponed()"
+                  @ask="q => agentPanel?.open(q)" @reviewed="onReviewed" @review-cancelled="agentPanel?.postponed()"
                 />
               </div>
             </ClientOnly>
