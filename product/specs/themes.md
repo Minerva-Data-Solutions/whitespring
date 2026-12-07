@@ -150,3 +150,62 @@ contrast en viu, amb teclat.
 
 Done means: `docs/` (product-spec, data-model, permissions, integrations, decisions, deployment) i `verification.md` diuen
 el que fa la v0.34.0, amb les proves executades.
+
+## Implementació (v0.34.0) — on difereix del pla
+
+Decisions preses en construir-ho, INICIALS (el detall a [docs/product-spec.md](../../docs/product-spec.md#temes-v0340-construïda-sense-publicar)):
+
+- **`preview`, no `dryRun`:** el camp que només comprova es diu `preview` (com a `moveProject` i `addWorkedTime`),
+  perquè `dryRun` és reservat per l'MCP (el de l'eina, que no crida l'API). Torna `ThemePreview`: el tema tal com
+  quedaria, les `variables` CSS (i `color-scheme`) i l'informe `contrast`; un error de contrast no fa fallar la
+  previsualització, el diu l'informe.
+- **Predeterminats de només lectura:** `PATCH`, arxivar i recuperar un id predeterminat és `403 forbidden` (no 404). Un
+  predeterminat s'exporta amb tots els colors; un tema propi, només els seus.
+- **Colors de les paletes oficials** (comentats al costat de cada valor a `shared/utils/theme-presets.ts`; la prova
+  `tests/themes-presets.test.ts` comprova que el CSS i el codi coincideixen i que tots passen el contrast):
+  - Mapatge: fons = la pàgina (`base-200`), superfície = targetes i camps (`base-100`), línies = contorns (`base-300`).
+  - **Dracula:** tots els colors principals són oficials; la pàgina és el fons fosc del kit d'UI de Dracula (`#21222c`),
+    les targetes el Background, les línies el Comment.
+  - **Nord:** línies `nord9` (`nord3` fa 1,7:1 sobre `nord0`), focus `nord13` (apart del primari `nord8`), error i
+    incidències `nord11` barrejat a parts iguals amb `nord6` (`#d6a8af`, cap vermell ni taronja oficial arriba a 4,5:1
+    sobre `nord1`).
+  - **Solarized clar:** text `base02` (`base00` fa 3,6:1 i `base01` 4,4:1 sobre `base2`), primari `base01` amb text
+    `base3` (cap accent arriba a 4,5:1 amb cap text oficial), error i incidències vermell barrejat 80/20 amb `base03`
+    (`#b03130`).
+  - Els sis tons de categoria de les tres paletes no són colors oficials: són tints dels accents de cada paleta fets
+    perquè el text hi arribi a 4,5:1.
+- **Incidències (`--late`):** cada predeterminat en porta un que fa 4,5:1 com a text sobre fons i targetes; un tema
+  propi fa servir el seu `error`.
+- **Color de marca:** només al Whitespring clar (i a Automàtic amb el sistema clar); Whitespring fosc conserva el to
+  més clar de sempre per contrast.
+- **Sense plugin de servidor:** el CSS d'un tema propi viatja a `/me` (`activeTheme`: `id`, `base`, `surface`, `css`) i
+  `app.vue` l'escriu amb `useHead` (`data-theme` a `<html>`, `<style>` i `theme-color`) en el render del servidor. El
+  `<style>` d'un tema propi és `:root[data-theme="custom"]{…}`, generat pel servidor només amb els colors validats: el
+  **nom mai hi arriba**, i el navegador encara descarta el que no tingui exactament aquesta forma.
+- **Abans d'entrar:** `GET /settings/public` diu `defaultTheme` només si és un predeterminat; un tema compartit és de
+  l'equip i la pàgina d'entrada segueix el sistema. Els usuaris de client tenen `theme: null` i `activeTheme` `auto`.
+- **Tries que deixen de valer:** arxivar un tema posa a nul la tria de tothom (creador inclòs) i torna la instal·lació a
+  `auto` si era el seu per defecte; deixar-lo de compartir fa el mateix excepte amb el creador. Recuperar-lo no torna
+  cap tria. A més, en llegir `/me` una tria que ja no es pot fer simplement no s'aplica (pròpia → instal·lació →
+  `auto`).
+- **Recuperar:** el creador i, si continua compartit, un admin; `GET /themes?archived=true` només llista els propis.
+- **Importació de DaisyUI:** es llegeixen deu claus (`base-200` fons, `base-100` targetes, `base-content` text,
+  `base-300` línies, `primary`, `primary-content`, `accent`, `success`, `warning`, `error`), `color-scheme` i `name`; la
+  resta va a `ignored` (`unknown_key` o `unreadable_value`). Els colors `oklch(…)` es converteixen exactament a hex
+  (retallats a sRGB, sense alfa). Sense `color-scheme`, un fons amb luminància < 0,2 fa la base fosca. També s'accepta
+  el JSON d'un mapa d'un sol tema (`{ "<nom>": { … } }`). Text de com a molt 20 kB; sense nom, «Tema importat».
+- **Errors amb detall:** `invalid_theme` porta `path` i `issues` (claus de més com a `unknown_key`); `theme_contrast`
+  porta `checks` i `failed` (una línia per a l'MCP). `theme_not_found` és 404 a les rutes de temes i 400 com a
+  preferència o per defecte.
+- **Nom:** de 1 a 60 caràcters sense caràcters de control.
+- **Per defecte, a General:** el desplegable del tema per defecte és a Configuració › General, no en una secció Aparença
+  d'administració.
+- **«Nou tema»** comença amb la base (clara o fosca) del tema que la persona veu.
+- **Editor:** l'informe es demana 300 ms després de l'últim canvi i només compta l'última resposta; mentre se
+  n'espera una, «Desa» espera la comprovació pendent en lloc de desar a cegues. Un `409 stale` en editar ho diu i torna
+  a carregar el tema.
+- **Triar amb les fletxes:** es pinta a l'instant i es desa 400 ms després de l'última fletxa (Enter o sortir de la
+  pàgina, de seguida); els desaments van en cadena i mana l'últim. Un tema propi es desa de seguida perquè el seu CSS
+  el dona el servidor.
+- **Auditoria:** `theme.create`, `theme.update`, `theme.share`, `theme.unshare`, `theme.archive`, `theme.restore`; el
+  per defecte, dins de `settings.update`. Canviar la pròpia preferència no s'audita.

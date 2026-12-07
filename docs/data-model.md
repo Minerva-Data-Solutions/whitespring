@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0053). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0054). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -9,7 +9,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0053). La font és el codi: `ser
 - **Durades** amb unitat al nom (`_minutes`, `_seconds`, `_bytes`).
 - **Desconegut ≠ zero:** pressupost, tarifa, estimació o quota absents són `NULL`, no `0`.
 - `created_at` / `updated_at` a gairebé totes les taules (`stamps()`).
-- **Concurrència optimista:** les taules que s'editen des de diversos llocs porten `version` (409 `stale` si no coincideix): `projects`, `tasks`, `planned_blocks`, `cost_rates`, `project_hourly_rates`, `project_updates`, `client_requests`, `proposals` i, des de la v0.26.0, la configuració i els documents de comptabilitat (`bank_accounts`, `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`, `invoices`, `quotes`) i, des de la v0.27.0, les despeses (`expense_categories`, `suppliers`, `withholding_types`, `expenses`, `recurring_expenses`) i, des de la v0.28.0, els actius (`asset_categories`, `assets`).
+- **Concurrència optimista:** les taules que s'editen des de diversos llocs porten `version` (409 `stale` si no coincideix): `projects`, `tasks`, `planned_blocks`, `cost_rates`, `project_hourly_rates`, `project_updates`, `client_requests`, `proposals` i, des de la v0.26.0, la configuració i els documents de comptabilitat (`bank_accounts`, `tax_rates`, `tax_exemptions`, `number_series`, `catalog_items`, `invoices`, `quotes`) i, des de la v0.27.0, les despeses (`expense_categories`, `suppliers`, `withholding_types`, `expenses`, `recurring_expenses`) i, des de la v0.28.0, els actius (`asset_categories`, `assets`) i, des de la v0.34.0, els temes (`themes`).
 - **Arxivar abans d'esborrar:** `archived_at`, `revoked_at`, `deleted_at`, `status = 'inactive'`. Revocar un accés conserva la fila i l'historial.
 - **Secrets** només com a hash (`token_hash`, `code_hash`) o xifrats (`secret_enc`, AES-256-GCM). Mai en clar.
 - Ids `uuid` (`defaultRandom()`), excepte les taules de Better Auth (`text`).
@@ -20,14 +20,14 @@ Esquema vigent de PostgreSQL (migracions 0000–0053). La font és el codi: `ser
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0); `single_key_shortcuts` (boolean, per defecte `true`, v0.33.0, migració 0052): la preferència «Dreceres d'una tecla» |
+| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0); `single_key_shortcuts` (boolean, per defecte `true`, v0.33.0, migració 0052): la preferència «Dreceres d'una tecla»; `theme` (text nul, v0.34.0, migració 0054): el tema triat, un id predeterminat o l'uuid d'un tema com a text (nul = el de la instal·lació) |
 | `session`, `account`, `verification`, `rate_limit` | Taules de Better Auth (sense plugins) | contrasenyes a `account.password` (hash de Better Auth) |
 
 ### Instal·lació, àrees i accés (`core.ts`)
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0); `health_thresholds` (jsonb, v0.30.0, migració 0053: els sis llindars de la salut dels projectes, amb els valors per defecte; una clau que falta pren el seu valor per defecte); `version` (v0.30.0, migració 0053, 1 per defecte: puja a cada `PATCH /settings`) | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després; un `PATCH /settings` amb una `version` antiga és 409 `stale` (sense `version`, com abans) |
+| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0); `health_thresholds` (jsonb, v0.30.0, migració 0053: els sis llindars de la salut dels projectes, amb els valors per defecte; una clau que falta pren el seu valor per defecte); `version` (v0.30.0, migració 0053, 1 per defecte: puja a cada `PATCH /settings`); `default_theme` (text not null, `'auto'` per defecte, v0.34.0, migració 0054): el tema de qui no n'ha triat cap, un id predeterminat o l'uuid d'un tema compartit | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després; un `PATCH /settings` amb una `version` antiga és 409 `stale` (sense `version`, com abans) |
 | `legal_entities` | Societats emissores d'un projecte i, des de la v0.26.0, de les factures | desactivar, no esborrar. v0.26.0 (migracions 0046–0047): dades fiscals (`legal_name`, `address_line1/2`, `postal_code`, `city`, `region`, `registry_text`; `tax_id` i `country` ja hi eren) i plantilla (`logo_file_id` → `files`, `accent_color` `#rrggbb` (check), `footer_text`, `default_notes`, `default_due_days` 0–365, 30 per defecte); `default_tax_rate_id` i `foreign_exemption_id` (l'impost i el motiu proposats, de la mateixa societat; nul = res). v0.27.0 (migració 0048): `expenses_closed_until` (date, nul = obert), el període tancat de les despeses (des de la v0.28.0, també de l'amortització). v0.28.0 (migració 0049): `asset_proration` (`daily` \| `whole_month`, per defecte `daily`, check) i `asset_suggest_threshold` (`numeric(14,2)`, nul = sense suggeriment, > 0, check) |
 | `internal_memberships` | Permisos extra d'una persona interna: `can_view_finance`, `can_publish`, `can_edit_others_time` i `can_manage_accounting` (v0.26.0; la migració 0046 la dona als admins existents) | detall a [permissions.md](permissions.md) |
 | `work_areas` / `work_area_members` | Àrees d'empresa (`business`) i personals (`personal`) | una àrea personal per persona (índex únic parcial); la personal és invisible per a tothom excepte el propietari |
@@ -113,6 +113,22 @@ d'economia); la de cada persona es calcula en llegir.
 | `project_health` | La darrera lectura d'equip d'un projecte: `level` (`on_track` · `at_risk` · `off_track` · `not_evaluable`, check), `signals` (jsonb: codi, nivell i elements `tipus:id` de cada senyal que compta), `since` (quan va canviar el nivell), `evaluated_at`, `version` | clau primària `project_id` (cascada); s'escriu amb `version`, de manera que diverses rèpliques registren (i avisen) un canvi un sol cop |
 | `project_health_changes` | Cada canvi de nivell: `from` (nul = primera lectura), `to`, `signals`, `at` | índex per projecte i data; només canvis, sense tendència; la primera lectura no avisa i el resum setmanal la deixa fora |
 | `project_health_acks` | Reconeixements d'un senyal: `signal`, `reason`, `until` (date), `level_at` i `items_at` (el moment del reconeixement), `created_by`, `ended_at`, `ended_by`, `end_reason` (`expired` · `worsened` · `withdrawn`) | un d'actiu per projecte i senyal (índex únic parcial `where ended_at is null`); `ended_at` ⇔ `end_reason` (check); mai s'esborren |
+
+### Temes (`themes.ts`, v0.34.0, migració 0054)
+
+Migració additiva: una taula nova i dues columnes (`user.theme` nul·la i `instance_settings.default_theme` amb `'auto'`
+per defecte); cap dada existent canvia. Els sis predeterminats (`auto`, `whitespring-light`, `whitespring-dark`,
+`dracula`, `nord`, `solarized-light`) no són a la BD: viuen al codi (`shared/utils/theme-presets.ts` i
+`app/assets/css/main.css`).
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `themes` | Temes propis: `name` (text pla, 1–60 caràcters sense caràcters de control, validat al servei), `base` (`light` · `dark`, check `themes_base`), `colors` (jsonb: només les claus de la llista tancada —`background`, `surface`, `text`, `line`, `primary`, `primaryText`, `accent`, `success`, `warning`, `error`, `focus` i els sis `tone*`— amb hex `#rrggbb` en minúscules; les que falten es prenen de la base), `owner_id` → `user`, `shared` (false per defecte), `archived_at`, `version` | índex `themes_owner`; mai s'esborren (arxivar); `version` per a les edicions (409 `stale`) |
+
+`user.theme` i `instance_settings.default_theme` són text, sense FK: els comprova el servei
+(`server/services/themes/preference.ts`). Un tema arxivat o que ja no és compartit deixa d'aplicar-se en llegir (la
+persona veu el de la instal·lació, i la instal·lació `auto`), i arxivar-lo o deixar de compartir-lo també posa a nul
+les tries que l'apuntaven i torna la instal·lació a `auto` si era el seu (vegeu [permissions](permissions.md#temes-v0340)).
 
 ### Economia (`finance.ts`)
 

@@ -2,7 +2,7 @@
 
 ## Version
 
-**v0.34.0** (INICIAL, proposada i acceptada pel propietari el 2026-12-07 amb «tot per defecte»). Una funció petita
+**v0.34.0** (INICIAL, proposada i acceptada pel propietari el 2026-12-07 amb «tot per defecte»), publicada el 2026-12-07. Una funció petita
 després de «Tot amb el teclat» (v0.33.0); la v0.32.0 continua reservada per a l'app de Mac.
 
 ## Plan

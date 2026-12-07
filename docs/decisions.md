@@ -513,6 +513,28 @@ INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first
   lectura.
 
 
+## Temes (camí ràpid, v0.34.0, publicada 2026-12-07)
+
+Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). Sense mapa: les decisions són a la
+[spec](../product/specs/themes.md#decisions-locked); brief a [features/themes](../product/features/themes.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Versió (1) | INICIAL | v0.34.0, una funció (la v0.32.0 és l'app de Mac); l'inici de comptabilitat passa a la v0.35.0 |
+| Qui tria (2) | INICIAL | cada persona a El meu compte, desat al servidor (`user.theme`); l'admin, el per defecte (`instance_settings.default_theme`, `auto`) |
+| Predeterminats (3) | INICIAL | `auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`; ids estables; un color oficial que no arriba al contrast es canvia i es documenta |
+| Temes propis (4) | INICIAL | qualsevol persona interna o agent; privats per defecte, `shared` per a tot l'equip; els gestiona el creador (i un admin si són compartits) |
+| Colors definibles (5) | INICIAL | llista tancada de 17 colors i una base clara o fosca; el que falta, de la base; res de tipus de lletra ni radis |
+| JSON (6) | INICIAL | format propi `whitespring-theme/1` (el mateix que s'exporta) i importació de DaisyUI 5 (CSS o JSON); el que no es reconeix es diu |
+| Editor (7) | INICIAL | selectors amb hex, vista prèvia en viu i informe de contrast calculat pel servidor |
+| Contrast (8) | INICIAL | refusa text sobre fons i targetes i text de botó per sota de 4,5:1; línies i focus < 3:1 i text sobre els tons < 4,5:1, avís |
+| Seguretat (9) | INICIAL | només `#rgb`/`#rrggbb`, normalitzats; el CSS el genera el servidor, mai text de l'usuari a un `<style>`; nom d'1–60 caràcters |
+| Color de marca (10) | INICIAL | només als temes Whitespring |
+| Portal (11) | INICIAL | no canvia: Whitespring automàtic amb el color de marca |
+| Sense parpelleig (12) | INICIAL | la pàgina surt del servidor amb `data-theme` (i el `<style>` d'un tema propi) |
+| API i agents (13) | INICIAL | `/api/v1/themes` i eines MCP; la preferència és `personOnly`; arxivar és `confirm: 'destructive'`; cap `approval` |
+| Diferències en construir-ho ([spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)) | INICIAL | `preview` en lloc de `dryRun` (reservat per l'MCP); predeterminats de només lectura (403); colors canviats de Solarized i Nord pel contrast i tons propis a les tres paletes; el CSS d'un tema propi viatja a `/me` (`activeTheme.css`) i el pinta `app.vue`, sense plugin de servidor; el nom mai arriba al CSS; arxivar o deixar de compartir torna les tries al per defecte i la instal·lació a `auto`; la importació de DaisyUI mapa deu claus i converteix `oklch`; el color de marca només al Whitespring clar; desar a l'editor espera la comprovació pendent |
+
 ## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, planificada)
 
 CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una captura de l'inici d'Akaunting. Detall a la
