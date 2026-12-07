@@ -133,18 +133,21 @@ async function read(id: string, opts: { remountEditor?: EditorApi | null } = {})
     void readOptions(s.id, s.projectId) // not in the queue: a slow one never holds a save, Esc or J/K
   }
   catch (e) {
-    // The task on screen read again: it stays, with what is typed, and the toast says the read failed.
-    if (task.value?.id === id) toasts.error(e)
+    // The task on screen read again: it stays, with what is typed, and the toast says the read failed. Not after a
+    // decided suggestion (its editor waits read-only): the error and its «Retry» read it whole again.
+    if (task.value?.id === id && opts.remountEditor === undefined) toasts.error(e)
     else failed.value = true
   }
 }
-/** The milestones and goals the sheet offers, for the task still open. */
+/** The milestones and goals the sheet offers, for the task still open (the last read asked wins). */
+let optionReads = 0
 async function readOptions(id: string, projectId: string) {
+  const n = ++optionReads
   const [p, g] = await Promise.all([
     $fetch<{ milestones: { id: string, title: string }[] }>(`/api/v1/projects/${projectId}` as string).catch(() => ({ milestones: [] })),
     $fetch<{ id: string, title: string, state: string }[]>('/api/v1/goals', { query: { state: 'open' } }).catch(() => []),
   ])
-  if (task.value?.id !== id) return
+  if (task.value?.id !== id || n !== optionReads) return
   milestones.value = p.milestones
   goals.value = g
 }
@@ -396,7 +399,13 @@ function parseEstimate(text: string): number | null | undefined {
   const m = parseDuration(text)
   return m === null || m > MAX_MINUTES ? undefined : m // undefined: not a duration
 }
-watch(() => [task.value?.id, task.value?.estimateMinutes], () => { estDraft.value = hours(task.value?.estimateMinutes); estInvalid.value = false }, { immediate: true })
+let estTyped: string | null = null // the estimate being saved, as typed
+watch(() => [task.value?.id, task.value?.estimateMinutes] as const, (now, before) => {
+  // Another estimate typed while the previous one is saved stays in the field (it goes on its own Enter).
+  if (before && now[0] === before[0] && estTyped !== null && estDraft.value !== estTyped) return
+  estDraft.value = hours(task.value?.estimateMinutes)
+  estInvalid.value = false
+}, { immediate: true })
 function onEstInput() {
   if (estInvalid.value) estInvalid.value = parseEstimate(estDraft.value) === undefined // once said, it follows the typing
 }
@@ -407,7 +416,9 @@ async function commitEstimate() {
   const m = parseEstimate(typed)
   estInvalid.value = m === undefined
   if (m === undefined) return
-  if (m !== s.estimateMinutes && await patch({ estimateMinutes: m })) await rereadHours(s.id)
+  estTyped = typed
+  try { if (m !== s.estimateMinutes && await patch({ estimateMinutes: m })) await rereadHours(s.id) }
+  finally { estTyped = null }
   // Written as the server has it — unless another estimate was typed meanwhile (it goes on its own Enter).
   if (task.value === s && estDraft.value === typed) estDraft.value = hours(s.estimateMinutes)
 }
@@ -502,6 +513,14 @@ async function saveDescription(opts: { overwrite?: boolean } = {}): Promise<bool
     }
     return false
   })
+}
+/** Everything typed saved (also what was typed during the save), as leaving does; false on a conflict or a failure. */
+async function saveTyped() {
+  for (;;) {
+    if (!await saveDescription()) return false
+    editorRef.value?.flush()
+    if (!descDirty.value || draftSaved()) return true
+  }
 }
 /** The focus stays in the editor when a save fails, unless it has gone on to another field to type in. */
 function backToEditor() {
@@ -686,7 +705,7 @@ const moreSummary = computed(() => {
             <ClientOnly>
               <DescriptionAgent
                 ref="agentPanel" :resource="{ type: 'task', id: task.id }" :label="task.title" :version="task.version"
-                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" :before-review="saveDescription" @changed="afterAgent" @sent="afterSent"
+                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" :before-review="saveTyped" @changed="afterAgent" @sent="afterSent"
               />
               <button
                 v-if="!showEditor" type="button" class="sheet-add-desc btn btn-ghost btn-sm min-h-9 h-auto w-full justify-start gap-2 px-3 font-normal muted rounded-field border-dashed! border-[var(--field-line)]!"
