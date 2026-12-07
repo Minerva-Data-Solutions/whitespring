@@ -2400,7 +2400,6 @@
     "insufficient_scope": "Aquest token només és de lectura.",
     "token_not_allowed": "Aquesta acció només es pot fer amb una sessió iniciada, no amb un token.",
     "agent_not_allowed": "Un agent no pot fer aquesta acció.",
-    "theme_not_found": "Aquest tema no existeix o no el pots fer servir.",
     "theme_not_shared": "Només es pot posar per defecte un tema compartit amb l'equip.",
     "not_agent": "Aquest compte no és un agent.",
     "expiry_required": "Els tokens personals han de tenir caducitat.",
