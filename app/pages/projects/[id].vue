@@ -161,7 +161,8 @@ function mergeTasks(changed: readonly TaskRef[], change?: TaskChange) {
   if (r.rows === tasks.value) return
   tasks.value = r.rows
   void refreshSummary()
-  if (r.nameUnknown) void reloadTasks()
+  // Status, person and due date are what the filters look at: read the list again so it keeps matching them.
+  if (r.nameUnknown || (change && ['status', 'assigneeId', 'dueDate'].includes(change.field))) void reloadTasks()
 }
 
 const paste = ref('')

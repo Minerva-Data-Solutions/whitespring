@@ -90,7 +90,9 @@ function merge(tasks: readonly TaskRef[], change?: TaskChange) {
   if (!data.value) return
   const r = mergeTaskRows(data.value, tasks, { change, nameOf: id => people.value.find(p => p.id === id)?.name })
   if (r.rows !== data.value) data.value = r.rows
-  if (r.nameUnknown) void refresh()
+  // Status, person and due date are what the filters look at: the list is read again so a task that no longer matches
+  // (done, given to someone else, due outside the range) leaves the list and the selection.
+  if (r.nameUnknown || (change && ['status', 'assigneeId', 'dueDate'].includes(change.field))) void refresh()
 }
 const tl = useTaskList({ items: rowsData, container: list, toRef: toTaskRef, open: task => router.push(sheetLink(task.id)), merge, reload: () => refresh(), enabled: () => view.value === 'list' })
 const rows = tl.rows

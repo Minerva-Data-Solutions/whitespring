@@ -121,6 +121,9 @@ function apply(tasks: readonly TaskRef[]) {
   const s = task.value
   const x = tasks.find(r => r.id === s?.id)
   if (!s || !x) return false
+  // More than one write since what the sheet shows (someone else's, met as `stale` and read again): the rest of the task
+  // — the description above all — may have changed too, so the whole task is read again before taking that version.
+  if (x.version > s.version + 1) { void load(s.id); changed = true; return true }
   const { id: _id, ...rest } = x
   Object.assign(s, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)))
   changed = true // the page under it shows it on close

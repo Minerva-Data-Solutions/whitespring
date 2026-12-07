@@ -202,6 +202,9 @@ test('board, arrows and letters: S changes the status, the card keeps the focus,
   const card = (id: string) => page.locator(`[data-card-id="${id}"]`)
   const inColumn = (status: string, id: string) => page.locator(`.board section[data-column="${status}"] [data-card-id="${id}"]`)
   await expect(page.locator('.board section[data-column="pending"] [data-card-id]')).toHaveCount(2)
+  // The filters (the checkbox, the search) each read the board again: wait for the last one before walking it.
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('.board section[data-column="pending"] [data-card-id]')).toHaveCount(2)
   const pending = await page.locator('.board section[data-column="pending"] [data-card-id]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cardId!))
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 
