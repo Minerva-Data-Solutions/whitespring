@@ -64,6 +64,24 @@ const ACTIONS: ActionDef[] = [
   { action: 'open', key: 'enter', single: true },
 ]
 /** The letter of each action (for tooltips and `aria-keyshortcuts` on buttons that do the same). */
+/** The route takes at most this many tasks per call: a bigger selection goes in several calls. */
+const BULK_LIMIT = 100
+
+/**
+ * Our own writes, as «task id @ version it had → version our write gave it». An undo sends the version its change left,
+ * moved forward along this chain: two changes to one task, undone newest first, then do not clash with each other,
+ * while a change by someone else (a version not in the chain) still answers `stale`. Browser memory only, ids and numbers.
+ */
+const ourWrites = new Map<string, number>()
+function wrote(id: string, from: number, to: number | undefined) {
+  if (to !== undefined && to !== from) ourWrites.set(`${id}@${from}`, to)
+}
+function latestOurs(id: string, version: number) {
+  let v = version
+  for (let next = ourWrites.get(`${id}@${v}`); next !== undefined; next = ourWrites.get(`${id}@${v}`)) v = next
+  return v
+}
+
 export const TASK_ACTION_KEYS = Object.fromEntries(ACTIONS.map(a => [a.action, a.key])) as Record<TaskAction, string>
 
 interface TaskRow { id: string, version: number, title: string, status: string, assigneeId: string | null, priority: string, dueDate: string | null, estimateMinutes: number | null }
@@ -147,8 +165,19 @@ export function useTaskKeys(opts: TaskKeysOptions) {
   }
 
   const patchOne = (id: string, body: Record<string, unknown>) => $fetch<TaskRow>(`/api/v1/tasks/${id}` as string, { method: 'PATCH', body })
-  const patchMany = (items: { id: string, version: number }[], set: Record<string, unknown>) =>
-    $fetch<{ results: BulkResult[] }>('/api/v1/tasks' as string, { method: 'PATCH', body: { items, set }, headers: { 'Idempotency-Key': newKey() } })
+  /** The bulk route, in calls of at most `BULK_LIMIT` tasks; the answers are joined in order. */
+  async function patchMany(items: { id: string, version: number }[], set: Record<string, unknown>) {
+    const results: BulkResult[] = []
+    for (let i = 0; i < items.length; i += BULK_LIMIT) {
+      const part = await $fetch<{ results: BulkResult[] }>('/api/v1/tasks' as string, { method: 'PATCH', body: { items: items.slice(i, i + BULK_LIMIT), set }, headers: { 'Idempotency-Key': newKey() } })
+      for (const r of part.results) {
+        const from = items.find(x => x.id === r.id)?.version
+        if (r.ok && from !== undefined) wrote(r.id, from, r.version)
+      }
+      results.push(...part.results)
+    }
+    return { results }
+  }
 
   /** Someone changed it meanwhile: read it again, hand it over, say so. */
   async function reread(task: TaskRef, change: TaskChange) {
@@ -174,6 +203,7 @@ export function useTaskKeys(opts: TaskKeysOptions) {
       else toasts.error(e)
       return
     }
+    wrote(task.id, task.version, r.version)
     const next = fresh(task, r)
     await updated([next], what)
     const before = task[field]
@@ -182,7 +212,9 @@ export function useTaskKeys(opts: TaskKeysOptions) {
       : async (): Promise<UndoOutcome> => {
         const back: TaskChange = { field, value: before, label: '' }
         try {
-          const saved = await patchOne(task.id, { version: r.version, [field]: before })
+          const version = latestOurs(task.id, r.version)
+          const saved = await patchOne(task.id, { version, [field]: before })
+          wrote(task.id, version, saved.version)
           await updated([fresh(next, saved)], back)
           return { done: 1, total: 1, stale: 0 }
         }
@@ -234,7 +266,7 @@ export function useTaskKeys(opts: TaskKeysOptions) {
         const reverted: TaskRef[] = []
         for (const [k, items] of groups) {
           const prev = JSON.parse(k) as string | number | null
-          const res = await patchMany(items.map(x => ({ id: x.id, version: x.version })), { [field]: prev })
+          const res = await patchMany(items.map(x => ({ id: x.id, version: latestOurs(x.id, x.version) })), { [field]: prev })
           for (const r of res.results) {
             const x = items.find(i => i.id === r.id)
             if (r.ok && x) { ok++; reverted.push({ ...x, [field]: prev, version: r.version ?? x.version }) }
