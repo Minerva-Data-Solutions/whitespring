@@ -19,6 +19,9 @@ const form = reactive({
   open: false, mode: 'edit' as 'edit' | 'import', id: null as string | null, version: null as number | null,
   name: '', base: 'light' as 'light' | 'dark', shared: false, busy: false,
 })
+/** Whether the theme being edited was shared when opened: un-sharing it asks first (others may have it chosen). */
+let wasShared = false
+const { confirm } = useConfirm()
 /** The theme's own colours (`#rrggbb`); the rest come from the base. */
 const own = ref<ThemeColorMap>({})
 /** What is being typed in a hex field, until it leaves it (valid or not). */
@@ -41,6 +44,7 @@ function show(mode: 'edit' | 'import') {
 }
 function fill(v: { id?: string | null, version?: number | null, name: string, base: 'light' | 'dark', shared?: boolean, ownColors: ThemeColorMap }) {
   Object.assign(form, { id: v.id ?? null, version: v.version ?? null, name: v.name, base: v.base, shared: v.shared ?? false })
+  wasShared = !!v.id && (v.shared ?? false)
   own.value = { ...v.ownColors }
   drafts.value = {}
   result.value = null
@@ -161,6 +165,7 @@ const blocked = computed(() => {
 async function save() {
   if (state.value === 'pending') await (due ? due() : inflight)
   if (blocked.value) return
+  if (wasShared && !form.shared && !await confirm({ title: t('settings.themes.unshareConfirm.title', { name: form.name.trim() }), text: t('settings.themes.unshareConfirm.text'), confirmLabel: t('settings.themes.unshareConfirm.confirm'), danger: true })) return
   form.busy = true
   error.value = ''
   const body = { name: form.name.trim(), base: form.base, colors: own.value, shared: form.shared }

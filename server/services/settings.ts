@@ -45,14 +45,15 @@ export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
 
 export async function updateSettings(actor: Actor, { version, healthThresholds: thresholds, ...rest }: SettingsPatch) {
   requireAdmin(actor)
-  // The installation's theme (themes, v0.34.0): a preset or a shared theme.
-  if (rest.defaultTheme !== undefined) await assertDefaultTheme(rest.defaultTheme, actor.userId)
   // Null thresholds restore the defaults (project-health OR-6).
   const patch = { ...rest, ...(thresholds !== undefined ? { healthThresholds: thresholds ?? { ...DEFAULT_HEALTH_THRESHOLDS } } : {}) }
   const legal = patch.legalText !== undefined ? { legalText: patch.legalText?.trim() || null, legalUpdatedAt: new Date() } : {}
   // An empty short name means «use the brand name».
   const short = patch.appShortName !== undefined ? { appShortName: patch.appShortName?.trim() || null } : {}
   return getDb().transaction(async (tx) => {
+    // The installation's theme (themes, v0.34.0): a preset or a shared theme, checked inside the transaction with the
+    // theme's row locked, so archiving or un-sharing it at the same moment either sees the new default or waits.
+    if (rest.defaultTheme !== undefined) await assertDefaultTheme(rest.defaultTheme, actor.userId, tx)
     // `version` is optional (older clients do not send it); when sent, a concurrent change in between is 409 stale.
     const [s] = await tx.update(instanceSettings).set({ ...patch, ...legal, ...short, updatedAt: new Date(), version: sql`${instanceSettings.version} + 1` })
       .where(and(eq(instanceSettings.id, 1), version !== undefined ? eq(instanceSettings.version, version) : undefined)).returning()

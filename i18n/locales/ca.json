@@ -933,6 +933,11 @@
       "saved": "Canvis del tema desats.",
       "archivedDone": "Tema arxivat.",
       "restored": "Tema recuperat.",
+      "unshareConfirm": {
+        "title": "Deixar de compartir «{name}»?",
+        "text": "Ningú més no el podrà triar. Qui el tenia triat tornarà al tema de la instal·lació, i si era el tema per defecte, la instal·lació tornarà a Automàtic.",
+        "confirm": "Deixa de compartir"
+      },
       "archiveConfirm": {
         "title": "Arxivar «{name}»?",
         "text": "Ningú no el podrà triar. Qui el tenia triat tornarà al tema de la instal·lació, i si era el tema per defecte, la instal·lació tornarà a Automàtic. El pots recuperar des d'«Arxivats».",

@@ -2,6 +2,7 @@
 // chosen, and which theme a person actually sees. `user.theme` and `instance_settings.default_theme` are text (a preset
 // id or a theme uuid), checked here, not by a foreign key: a theme archived or no longer shared since it was chosen
 // simply stops applying and the next one down is used (own choice → installation default → `auto`).
+import { sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import type { ThemeBase, ThemeColors } from '../../database/schema'
 import { fail } from '../errors'
@@ -70,8 +71,11 @@ export async function assertChoosableTheme(id: string | null, userId: string, db
  * The installation's default: a preset id, or a shared theme. The admin's own private theme is `theme_not_shared`;
  * someone else's private one does not exist for them (`theme_not_found`).
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function assertDefaultTheme(id: string, adminId: string, db: DbOrTx = getDb()) {
   if (isPresetId(id)) return
+  if (UUID.test(id)) await db.execute(sql`select 1 from themes where id = ${id} for share`)
   const t = await visibleTheme(db, id, adminId)
   if (!t) fail(400, 'theme_not_found')
   if (!t.shared) fail(400, 'theme_not_shared')
