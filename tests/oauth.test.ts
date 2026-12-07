@@ -200,7 +200,7 @@ describe('the Mac app (desktop-app 03)', () => {
     const { challenge } = pkce()
     const r = await validateAuthorize(macParams(challenge))
     expect(fetched).toBe(0) // never fetched: it is the installation's own client
-    expect(r).toMatchObject({ client: { clientId: MAC, clientName: 'Whitespring per a Mac' }, redirectHost: 'app.whitespring.desktop', loopback: false, native: true })
+    expect(r).toMatchObject({ client: { clientId: MAC, clientName: 'Whitespring per a Mac' }, redirectHost: 'app.whitespring.desktop', loopback: false, native: true, official: true })
     expect(desktopClientDocument()).toMatchObject({ client_id: MAC, client_name: 'Whitespring per a Mac', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' })
   })
 
@@ -215,6 +215,8 @@ describe('the Mac app (desktop-app 03)', () => {
     expect(await other('myapp:/cb')).toBe(false)
     expect(await other('com.example.app:/cb')).toBe(true)
     expect(await other('com.example.app:/elsewhere')).toBe(false)
+    // A native app that is not the installation's own is never presented as Whitespring's.
+    expect(await validateAuthorize(params(challenge, { redirect_uri: 'com.example.app:/cb' }))).toMatchObject({ native: true, official: false })
     expect(redirectAllowed({ clientId: CLIENT, clientName: 'x', redirectUris: ['com.example.app:/cb'] }, 'com.example.app:/cb#x')).toBe(false)
   })
 

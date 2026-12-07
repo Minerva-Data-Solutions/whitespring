@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // OAuth consent (agents-actius 06): which assistant asks, where the browser goes back, which access. Read by default.
 definePageMeta({ layout: 'auth' })
-interface Req { clientName: string, clientId: string, clientHost: string, redirectHost: string, loopback: boolean, native?: boolean, requestedScope: 'read' | 'write' }
+interface Req { clientName: string, clientId: string, clientHost: string, redirectHost: string, loopback: boolean, native?: boolean, official?: boolean, requestedScope: 'read' | 'write' }
 const { t } = useI18n()
 const me = useMe()
 useHead({ title: t('oauth.title') })
@@ -42,7 +42,7 @@ const problem = computed(() => (error.value?.data as { error_description?: strin
         <dt class="muted">{{ t('oauth.as') }}</dt><dd>{{ me?.name }}</dd>
       </dl>
       <p v-if="req.loopback" class="text-xs opacity-80">{{ t('oauth.loopback') }}</p>
-      <p v-else-if="req.native" class="text-xs opacity-80">{{ t('oauth.native') }}</p>
+      <p v-else-if="req.native" class="text-xs opacity-80">{{ t(req.official ? 'oauth.native' : 'oauth.nativeOther') }}</p>
       <fieldset class="flex flex-col gap-2">
         <legend class="text-sm font-medium mb-1">{{ t('oauth.access') }}</legend>
         <label class="flex items-start gap-2 text-sm"><input v-model="scope" type="radio" value="read" class="radio radio-sm mt-0.5">{{ t('oauth.read') }}</label>

@@ -5216,6 +5216,7 @@
     "as": "Com a",
     "loopback": "Tornarà a un programa d'aquest ordinador (adreça local). Accepta-ho només si l'has obert tu ara mateix.",
     "native": "Tornarà a l'app de Whitespring d'aquest Mac. Accepta-ho només si l'has obert tu ara mateix.",
+    "nativeOther": "Tornarà a una app instal·lada en aquest ordinador. Accepta-ho només si l'has obert tu ara mateix.",
     "desktopClient": "Whitespring per a Mac",
     "access": "Què hi podrà fer",
     "read": "Només llegir (recomanat)",

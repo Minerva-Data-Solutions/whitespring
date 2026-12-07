@@ -192,6 +192,8 @@ export async function validateAuthorize(q: AuthorizeParams) {
     // A private scheme has no host: the scheme itself says where it goes back (e.g. app.whitespring.desktop).
     redirectHost: isPrivateScheme(q.redirect_uri) ? new URL(q.redirect_uri).protocol.slice(0, -1) : new URL(q.redirect_uri).host,
     loopback: isLoopback(q.redirect_uri), native: isPrivateScheme(q.redirect_uri),
+    // Only the installation's own Mac app may be named as such on the consent page; any other native app is generic.
+    official: client.clientId === desktopClientId(),
   }
 }
 
