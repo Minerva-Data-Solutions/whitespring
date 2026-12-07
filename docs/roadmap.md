@@ -54,7 +54,7 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
-Planificada: **v0.34.0**, temes: predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i temes propis amb editor, contrast comprovat i JSON ([brief](../product/features/themes.md) · [spec](../product/specs/themes.md)).
+Construïda a la branca `feature/themes`, en revisió (sense publicar): **v0.34.0**, temes ([changelog](../product/v0.34.0/changelog.md) · [brief](../product/features/themes.md) · [spec](../product/specs/themes.md)): sis predeterminats (Automàtic, Whitespring clar i fosc, Dracula, Nord i Solarized clar), tema per persona desat al servidor i per defecte de la instal·lació, temes propis privats o compartits amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP (grup `Themes`). Migració additiva 0054.
 
 Planificada: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
 

@@ -119,6 +119,45 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
 
+### Temes (v0.34.0, construïda, sense publicar)
+- **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
+  instal·lació» (diu quin és), els sis predeterminats —Automàtic (segueix clar/fosc del sistema, com abans), Whitespring
+  clar, Whitespring fosc, Dracula, Nord i Solarized clar— i després els temes propis i els compartits. Cada opció diu el
+  nom, «Clar»/«Fosc» (Automàtic: «Clar o fosc, segons el sistema») i quatre colors decoratius. Triar pinta l'app a l'instant i ho desa al
+  compte (`user.theme`), de manera que la tria segueix la persona a tots els dispositius; amb les fletxes es recorre la
+  llista i es desa quan s'atura (un sol «Tema desat.»), amb Enter de seguida. Els desaments van en ordre i mana l'últim.
+- **Per defecte de la instal·lació:** Configuració › General (admin), «Tema per defecte»: un predeterminat o un tema
+  compartit (`auto` d'entrada). El veu qui no n'ha triat cap; la pàgina d'entrada el fa servir si és un predeterminat
+  (si és un tema compartit, segueix el sistema).
+- **Sense parpelleig:** el servidor diu el tema a `/me` (`activeTheme`) i la pàgina ja surt amb `data-theme` a `<html>`
+  i, per a un tema propi, un `<style>` amb les variables generades pel servidor; la finestra de l'app instal·lada i la
+  barra del navegador prenen la superfície del tema (`theme-color`).
+- **Temes propis:** «Nou tema» (des de la base clara o fosca del tema actual) o «Importar JSON» obren l'editor: nom,
+  base, «Compartir amb l'equip» i els 17 colors (fons, targetes, text, línies, primari i el seu text, accent, èxit,
+  avís, error, focus i els sis tons de categoria), cadascun amb el selector del navegador, un camp hex i «Per defecte»
+  (torna al de la base). Al costat, una **vista prèvia** en viu (botons, camp, targeta, insígnies d'estat, avís i un tros
+  de la línia del temps d'Avui) només dins la mostra, i l'**informe de contrast** en text amb cada ràtio, ✓/avís/error.
+  L'informe el calcula el servidor mentre s'edita (cada canvi, amb una espera curta); «Desa» queda desactivat, i diu per
+  què, mentre el text o el text del botó no arriben a 4,5:1, i espera la comprovació pendent abans de desar.
+- **Importar:** s'enganxa el JSON propi (`whitespring-theme/1`) o un tema de DaisyUI 5 (el bloc
+  `@plugin "daisyui/theme"` o JSON, amb colors hex o `oklch`); l'editor diu què s'ha llegit i què s'ha ignorat, i el tema
+  es pot retocar abans de desar.
+- **Gestionar:** la llista «Temes propis» té, per tema, «Edita» i «Arxiva» (amb confirmació) per a qui el gestiona i
+  «Exporta JSON» (descàrrega). Els arxivats propis tenen «Recupera». Els privats només els veu el creador; els
+  compartits, tot l'equip, i els gestiona el creador o un admin. Arxivar un tema torna qui el tenia triat al de la
+  instal·lació (i la instal·lació a Automàtic si era el seu); deixar-lo de compartir fa el mateix amb els altres.
+- **Color de marca:** només mou el primari del Whitespring clar (i d'Automàtic amb el sistema clar); Whitespring fosc en
+  porta un to més clar per contrast i Dracula, Nord i Solarized, el seu. Alguns colors de les paletes oficials s'han
+  canviat perquè arribin al contrast (vegeu la [spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)).
+- **Portal de client:** no canvia; sempre Whitespring automàtic amb el color de marca.
+- **Accessibilitat:** focus visible i estats que no depenen del color amb tots els temes; axe a Avui, Tasques, un
+  projecte i Aparença amb cada predeterminat, i a l'editor.
+- **API i agents:** `/api/v1/themes` (llistar, llegir, exportar, crear, importar, editar, arxivar, recuperar; `preview`
+  per comprovar sense desar), eines MCP del grup `Themes`; la preferència és de cada persona (`PATCH /me/preferences`) i
+  el per defecte, de l'admin (`PATCH /settings`). Vegeu [permissions](permissions.md#temes-v0340) i
+  [integrations](integrations.md#temes-v0340).
+- Spec: [themes](../product/specs/themes.md).
+
 ### Tot amb el teclat (v0.33.0, publicada 2026-12-07)
 - **Tasca actual:** la del full obert; si no n'hi ha, la fila activa de la llista o la targeta activa del tauler. Les
   lletres hi actuen i cadascuna obre un selector on s'escriu per filtrar i Enter aplica (Esc no canvia res): `S` estat,
@@ -721,7 +760,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 
 ## Interfície
 
-- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc.
+- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc. Des de la v0.34.0, cada persona en pot triar un altre tema (vegeu «Temes»).
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i accions sobre la tasca, i dreceres de teclat (v0.33.0, vegeu «Tot amb el teclat»).
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
