@@ -18,6 +18,18 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Peu de Configuració | `e2e/navigation.spec.ts` › «Settings says which Whitespring version…» (escriptori i 375 px) i les vistes `settings*` d'`e2e/a11y.spec.ts` | 5 i 71 en verd |
 | Tipus | `bun run typecheck` | net |
 | Desplegament | Dokploy des de `main` 40a4d11 (2026-12-07 08:36 UTC), etiqueta v0.31.1 a GitHub i Gitea, release a GitHub; l'OpenAPI de producció té `appVersion` a `Settings`. La pantalla amb sessió no s'ha mirat a producció | publicada |
+## Correcció: pestanyes del projecte amb les fletxes ràpides (2026-12-07, sense versió pròpia)
+
+Prémer les fletxes de pressa a les seccions d'un projecte cancel·la la navegació que encara és en curs; la cancel·lada
+es tractava com un «descartar els canvis» refusat i tornava el focus a la pestanya de la vista a la pantalla, de manera
+que la pestanya amb el focus i la seleccionada se separaven. Ara la navegació més nova mana (`app/pages/projects/[id].vue`).
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Regressió | `e2e/project-move.spec.ts` › «the section tabs keep focus and selection together when the arrows are pressed quickly» (quatre fletxes sense esperar) | falla sense la correcció, passa amb ella |
+| Proves que fallaven a `main` | `project-move`, `hour-bank`, `templates` (teclat a les seccions); la d'Avui que depenia de l'hora ja la va refer la v0.31.0 | en verd |
+| e2e afectades i accessibilitat | `navigation`(+mobile), `project-move`(+mobile), `hour-bank`, `templates`, `keyboard-automations`(+mobile) i les quatre matrius d'axe | 970 correctes, 5 omeses, 0 fallades |
+| Tipus | `bun run typecheck` | net |
 
 ## v0.31.0 — Avui, el dia d'un cop d'ull (publicada 2026-12-07)
 

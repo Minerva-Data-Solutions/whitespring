@@ -67,7 +67,10 @@ function go(leaf: Leaf) {
   if (leaf === navTab.value) return
   pending.value = leaf
   void router.push({ query: { ...route.query, tab: leaf, sessions: undefined } }).then((failure) => {
-    if (pending.value === leaf) pending.value = null
+    // A newer choice took over (arrows pressed quickly cancel the navigation still under way): that one owns the
+    // selection and the focus, so this one must not send the focus back.
+    if (pending.value !== leaf) return
+    pending.value = null
     // Refused (discard declined): the keyboard focus goes back to the tab of the view still on screen.
     if (failure && document.activeElement?.getAttribute('role') === 'tab') {
       const back = document.activeElement.id.startsWith('psub-') ? `psub-${tab.value}` : `ptab-${group.value.key}`
