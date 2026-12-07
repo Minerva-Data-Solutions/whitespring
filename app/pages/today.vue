@@ -150,9 +150,10 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 <template>
   <div class="today flex flex-col gap-3 sm:gap-4">
     <p class="sr-only" aria-live="polite">{{ said }}</p>
-    <PageHeader :title="title">
+    <PageHeader :title="title" keep>
       <template #title-extra><span class="today-clock num" role="timer" aria-live="off" :aria-label="t('today.clock', { time: clock })">{{ clock }}</span></template>
       <template #actions>
+        <TodayAttention v-if="data" :items="data.attention" :total="data.attentionTotal" :at-risk="data.summary.projectsAtRisk" />
         <button type="button" class="btn btn-sm gap-2" @click="jot"><AppIcon name="plus" :size="16" />{{ t('today.jot') }}</button>
         <button type="button" class="btn btn-sm gap-2" aria-keyshortcuts="l" @click="plan({ date: data?.today })"><AppIcon name="week" :size="16" />{{ t('planning.newBlock') }}<kbd class="kbd kbd-xs max-sm:hidden">L</kbd></button>
       </template>
@@ -162,12 +163,16 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 
     <template v-else-if="data">
       <nav class="today-jump sm:hidden" :aria-label="t('today.jump')">
-        <a href="#h-att">{{ t('today.att.title') }}</a><a href="#h-day">{{ t('today.day.title') }}</a><a href="#h-tasks">{{ t('today.tasks.title') }}</a><a href="#h-quick">{{ t('quickList.title') }}</a>
+        <a href="#h-quick">{{ t('quickList.title') }}</a><a href="#h-day">{{ t('today.day.title') }}</a><a href="#h-tasks">{{ t('today.tasks.title') }}</a>
       </nav>
 
       <div class="today-top">
         <TodayNow :day="data" :now-ms="nowMs" @changed="changed()" @switch-task="switchDlg?.open()" />
-        <TodayAttention :items="data.attention" :total="data.attentionTotal" :at-risk="data.summary.projectsAtRisk" />
+        <!-- Beside «Ara», my quick list, which scrolls inside a height that fits the screen; «Necessita atenció» is a button
+             in the header (owner, 2026-12-07) -->
+        <div class="today-side">
+          <QuickList class="today-quick" />
+        </div>
       </div>
 
       <TodayTimeline :day="data" :now-ms="nowMs" :moves="moves" @open="openMove" @done="done" @say="say" />
@@ -180,7 +185,6 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
           <GoalStrip />
         </div>
         <div class="today-col">
-          <QuickList />
           <section class="card today-card" aria-labelledby="h-steps">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 id="h-steps" class="font-bold">{{ t('nextStep.mine') }} <span v-if="data.summary.stepsTotal" class="num font-normal text-sm">· {{ data.summary.stepsTotal }}</span></h2>

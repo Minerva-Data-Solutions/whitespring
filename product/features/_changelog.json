@@ -1,10 +1,23 @@
 {
+  "v0.35.0": {
+    "status": "planned",
+    "theme": "Inici de comptabilitat: per cobrar, per pagar i flux de caixa d'un cop d'ull",
+    "features": [
+      "accounting-home-glance"
+    ]
+  },
   "v0.34.0": {
     "status": "planned",
     "theme": "Temes: predeterminats (Dracula inclòs) i propis",
     "features": [
       "themes"
     ]
+  },
+  "v0.33.1": {
+    "status": "released",
+    "date": "2026-12-07",
+    "theme": "Pàgina de dreceres a l'app; a Avui, «Necessita atenció» com a botó i la llista ràpida al costat d'«Ara»",
+    "features": []
   },
   "v0.33.0": {
     "status": "released",
@@ -15,7 +28,8 @@
     ]
   },
   "v0.32.0": {
-    "status": "planned",
+    "status": "released",
+    "date": "2026-12-07",
     "theme": "App d'escriptori per al Mac",
     "features": [
       "desktop-app"

@@ -183,6 +183,8 @@
     },
     "att": {
       "title": "Necessita atenció",
+      "count": "{n} cosa espera la teva resposta | {n} coses esperen la teva resposta",
+      "below": "{n} més a sota | {n} més a sota",
       "none": "Res no espera la teva resposta.",
       "why": {
         "proposal": "Proposta per aprovar",
@@ -207,8 +209,6 @@
         "request": "{n} sol·licitud | {n} sol·licituds",
         "blocked": "{n} bloquejada | {n} bloquejades"
       },
-      "more": "Mostra {n} més: {what}",
-      "less": "Mostra menys",
       "beyond": "I {n} més fora d'aquesta llista:",
       "allProposals": "propostes",
       "allBlocked": "bloquejades",
@@ -1343,7 +1343,11 @@
     "addLabel": "Afegeix a la llista",
     "addPlaceholder": "Afegeix a avui… (Retorn)",
     "add": "Afegeix",
-    "more": "Opcions",
+    "more": "Afegeix amb detalls…",
+    "adding": "Afegint…",
+    "details": "Detalls…",
+    "moreBelow": "Més a sota",
+    "addWithOptions": "Afegeix a la llista ràpida",
     "what": "Què",
     "day": "Dia",
     "dayHelp": "buit = sense dia",
@@ -1368,12 +1372,10 @@
       "pick": "Tria data…"
     },
     "plan": "Planifica",
-    "plannedFor": "Era per al {day}.",
+    "plannedFor": "era per al {day}",
     "decide": "Arrossegats per revisar",
-    "decideHelp": "Porten 5 dies o més passant al dia següent: reprograma'ls, deixa'ls sense dia o esborra'ls.",
+    "decideHelp": "Fa 5 dies o més que s'ajornen sols.",
     "reschedule": "Reprograma",
-    "showMore": "Mostra'n {n} més | Mostra'n {n} més",
-    "showLess": "Mostra'n menys",
     "doneToday": "Fets avui",
     "later": "Més endavant",
     "emptyToday": "Res per avui. Apunta-hi el que vulguis no oblidar.",
@@ -2677,7 +2679,8 @@
       },
       "install": {
         "title": "Al mòbil i a l'escriptori",
-        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals."
+        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals.",
+        "download": "Baixa l'app de Mac"
       }
     },
     "agentsTitle": "Treballa amb agents des de l'API i MCP",
@@ -4842,8 +4845,7 @@
     "assistant": "Pregunta ràpida a l'assistent (conversa nova)",
     "newTask": "Nova tasca",
     "timer": "Inicia o atura el temporitzador",
-    "editor": "A l'editor de descripcions: / insereix un bloc, Alt+Maj+fletxa el mou (la llista completa és a «/ Dreceres»)",
-    "help": "Mostra aquesta ajuda",
+    "help": "Mostra l'ajuda de dreceres",
     "close": "Tanca un diàleg",
     "plan": "Planifica una tasca",
     "weeks": "Setmana anterior / següent · aquesta setmana (Planificació i Temps)",
@@ -4861,6 +4863,22 @@
     "paletteActions": "A la paleta: les accions de la tasca triada, sense obrir-la",
     "paletteBack": "A la paleta: torna als resultats",
     "paletteOpen": "A la paleta: obre la tasca o fes l'acció",
+    "listTab": "Entra o surt de la llista (és una sola parada de Tab)",
+    "todayMove": "A Avui, a la línia del temps: mou el bloc 15 minuts",
+    "todayResize": "A Avui: allarga o escurça el bloc 15 minuts",
+    "todayOpen": "A Avui: obre «Mou» per triar el dia i l'hora",
+    "editorInsert": "Insereix un bloc (la llista completa de l'editor és al seu botó «Dreceres»)",
+    "editorMove": "Mou el bloc amunt o avall",
+    "editorFormat": "Negreta o cursiva",
+    "editorLink": "Enllaç (dins de l'editor no obre la paleta)",
+    "pickerFilter": "Escriu per filtrar, sense accents ni majúscules («rev» troba «En revisió»)",
+    "pickerMove": "Passa a l'opció següent o l'anterior",
+    "pickerApply": "Aplica l'opció triada",
+    "pickerClose": "Tanca sense canviar res",
+    "pickerDue": "Venciment: avui, demà, un dia de la setmana, un dia i mes, o cap per treure'l",
+    "pickerEstimate": "Estimació en hores o minuts, o cap per treure-la",
+    "typed": { "filter": "abc…", "due": "avui · demà · dl…dg · 15/1 · cap", "estimate": "2 · 1,5 · 1:30 · 45 min · cap" },
+    "seeAll": "Veure totes les dreceres",
     "search": "Cerca una drecera",
     "searchPlaceholder": "Què vols fer o quina tecla (s, {palette}…)",
     "count": "Cap drecera | 1 drecera | {n} dreceres",
@@ -4868,7 +4886,35 @@
     "off": "(desactivada)",
     "singleKeyOff": "Tens desactivades les dreceres d'una tecla: les ratllades no responen.",
     "changeIt": "Canvia-ho",
-    "groups": { "general": "General", "goTo": "Anar a", "task": "Tasca", "lists": "Llistes", "selection": "Selecció", "palette": "Paleta", "planning": "Planificació", "editor": "Editor" }
+    "groups": { "general": "General", "goTo": "Anar a", "task": "Tasca", "pickers": "Dins d'un selector", "lists": "Llistes", "selection": "Selecció", "palette": "Paleta", "planning": "Planificació", "editor": "Editor" },
+    "page": {
+      "lede": "Tot el que es pot fer sense ratolí. Les lletres de tasca actuen sobre el full obert o la fila activa; a qualsevol pàgina, la tecla ? obre aquesta mateixa llista.",
+      "keyboard": "Teclat: les tecles amb color tenen drecera; prem-ne una per veure només les seves",
+      "key": "{key}: {hint}",
+      "legend": "Colors del teclat",
+      "of": "Cap de {total} dreceres | 1 de {total} dreceres | {n} de {total} dreceres",
+      "withKey": "amb la tecla",
+      "showAll": "Mostra-les totes",
+      "groupHints": {
+        "general": "a tot arreu",
+        "goTo": "G i després la lletra",
+        "task": "amb el full obert o una fila activa",
+        "pickers": "després de S, A, P, E o D",
+        "lists": "Tasques, projecte, Avui i tauler",
+        "selection": "S, A, I, D i P actuen sobre totes",
+        "palette": "cerca i accions",
+        "planning": "Planificació, Temps i Avui",
+        "editor": "dins de les descripcions"
+      },
+      "keyHints": { "s": "estat", "a": "persona", "i": "a mi", "d": "venciment", "p": "prioritat", "e": "estimació", "t": "temps", "l": "planifica", "j": "baixa", "k": "puja", "x": "marca", "c": "nova", "g": "anar a", "w": "setmana", "slash": "paleta", "question": "ajuda" },
+      "offTitle": "Les apagues si et molesten",
+      "offText": "Configuració › El meu compte › Teclat › «Dreceres d'una tecla». Apagades, continuen {palette}, {assistant}, les fletxes, Enter i Esc (útil amb lector de pantalla o control per veu).",
+      "offLink": "Obre la configuració del teclat",
+      "layoutTitle": "Teclat català o espanyol",
+      "layoutText": "Bloq Maj no canvia res, / també funciona amb Maj+7 i cap lletra necessita {alt} ni símbols.",
+      "undoTitle": "Cap canvi és definitiu",
+      "undoText": "Cada canvi fet amb el teclat mostra un avís amb «Desfés»; {undo} el desfà mentre és a la pantalla. Si algú l'ha tocat després, ho diu i no el trepitja."
+    }
   },
   "taskKeys": {
     "actions": {
@@ -5368,6 +5414,9 @@
     "returnsTo": "Tornarà a",
     "as": "Com a",
     "loopback": "Tornarà a un programa d'aquest ordinador (adreça local). Accepta-ho només si l'has obert tu ara mateix.",
+    "native": "Tornarà a l'app de Whitespring d'aquest Mac. Accepta-ho només si l'has obert tu ara mateix.",
+    "nativeOther": "Tornarà a una app instal·lada en aquest ordinador. Accepta-ho només si l'has obert tu ara mateix.",
+    "desktopClient": "Whitespring per a Mac",
     "access": "Què hi podrà fer",
     "read": "Només llegir (recomanat)",
     "write": "Llegir i escriure, amb els teus permisos",
@@ -5534,5 +5583,12 @@
       "invalid_upload": "El fitxer no ha arribat sencer. Torna-ho a provar.",
       "generic": "No s'ha pogut pujar el fitxer. Torna-ho a provar."
     }
+  }
+,
+  "desktopApp": {
+    "title": "App de Mac",
+    "text": "Viu a la barra de menús: el temporitzador en marxa, començar la tasca suggerida, canviar-ne o aturar-lo, i apuntar a la llista ràpida des de qualsevol lloc amb una drecera de teclat. Necessita macOS 15 o posterior.",
+    "steps": "Baixa el fitxer .dmg, arrossega Whitespring a Aplicacions i obre-la. A la seva configuració, escriu {address} i prem «Entra».",
+    "download": "Baixa l'app de Mac"
   }
 }

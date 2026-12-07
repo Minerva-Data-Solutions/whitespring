@@ -405,6 +405,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <span>{{ t('settings.singleKeyShortcuts') }}</span>
         </label>
         <p id="single-key-help" class="text-sm">{{ t('settings.singleKeyShortcutsHelp', { palette: keyLabel('mod+k') }) }}</p>
+        <NuxtLink to="/shortcuts" class="link text-sm w-fit">{{ t('shortcuts.seeAll') }}</NuxtLink>
       </div>
     </section>
 
@@ -497,6 +498,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       </div>
       <ConnectModel />
       <ApiGrants />
+      <DesktopApp />
     </section>
 
     <section v-else-if="tab === 'agents' && isAdmin" class="card bg-base-100">

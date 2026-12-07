@@ -320,6 +320,9 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     ella.
   - Sense OAuth, la persona crea un token personal i el posa en una variable d'entorn.
   - Configuració → API mostra els passos amb l'URL de la instal·lació.
+- **L'app de Mac** (v0.32.0) és un client OAuth més amb les mateixes regles d'assistent: la instal·lació en serveix el
+  document (`/oauth/clients/mac`), torna a l'app per l'esquema privat `app.whitespring.desktop:` i demana
+  `APP_URL/api/v1` com a recurs. Sense OAuth, fa servir un token personal.
 - **claude.ai i Claude Desktop** només es poden connectar amb OAuth i a una instal·lació pública per HTTPS. Claude Code
   i Codex funcionen amb qualsevol instal·lació a la qual arribi l'ordinador que els executa.
 
