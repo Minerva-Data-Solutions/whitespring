@@ -403,7 +403,9 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
   - `listProjectsHealth` (`GET /projects/health`: `level` separat per comes, `ownerId` o `me`, `limit` ≤ 200, `cursor`):
     la cartera, pitjor primer. `getProjectHealth` (`GET /projects/{id}/health`): nivell, avanç i els vuit senyals amb
     valor, llindar i elements (fins a 20). `listProjectHealthChanges` (`GET /projects/{id}/health/changes`): els canvis
-    de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`).
+    de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`). `getProject`
+    (`GET /projects/{id}`) porta també `healthLevel` (el mateix que `GET /projects`) i `healthSignal`, el motiu
+    principal (el primer senyal que compta, el greu primer; `null` si cap no compta), amb els permisos de qui llegeix.
   - `acknowledgeHealthSignal` i `withdrawHealthAcknowledgement` (`POST|DELETE /projects/{id}/health/acknowledgements…`)
     són `personOnly`: només una persona amb el seu token personal (com a eina MCP també); els agents i els assistents
     OAuth no les tenen.
@@ -413,6 +415,11 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     `Task.statusChangedAt`.
   - Errors nous: `signal_not_active`, `already_acknowledged`, `invalid_until`. Reutilitzats: `invalid_cursor`, `stale`,
     `forbidden`, `not_found`.
+- **Tasques per pàgines (revisió d'UI, desembre del 2026):** `listTasksPage` (`GET /tasks/page`, grup `Tasks`) torna
+  `{ items, total, nextCursor }`: les mateixes files, filtres i ordre que `GET /tasks` (venciment amb els buits al final,
+  títol, id), `limit` ≤ 500 (100 per defecte), `cursor` = el `nextCursor` anterior (cursor opac; 400 `invalid_cursor` si
+  no és nostre) i `total`, les tasques visibles que compleixen els filtres a totes les pàgines. `GET /tasks` no canvia
+  (un array amb les 500 primeres).
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.

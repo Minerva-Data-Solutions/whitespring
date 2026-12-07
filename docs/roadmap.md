@@ -52,6 +52,8 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
+Feta, sense publicar: **v0.36.0**, Tasques i Projectes revisats per dos jutges externs fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules ([brief](../product/features/ui-review-tasks-projects.md) · [changelog](../product/v0.36.0/changelog.md)).
+
 Planificada: **v0.34.0**, temes: predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i temes propis amb editor, contrast comprovat i JSON ([brief](../product/features/themes.md) · [spec](../product/specs/themes.md)).
 
 Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.

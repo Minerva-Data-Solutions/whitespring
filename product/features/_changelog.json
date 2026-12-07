@@ -1,4 +1,11 @@
 {
+  "v0.36.0": {
+    "status": "planned",
+    "theme": "Tasques i Projectes revisats (UI i UX al 9/10)",
+    "features": [
+      "ui-review-tasks-projects"
+    ]
+  },
   "v0.34.0": {
     "status": "planned",
     "theme": "Temes: predeterminats (Dracula inclòs) i propis",
