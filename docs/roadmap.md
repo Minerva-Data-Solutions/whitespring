@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.31.0 | 2026-12-07 | Avui, el dia d'un cop d'ull: Ara, Necessita atenció, el dia en una línia del temps per moure blocs amb el teclat, el ratolí o un diàleg (amb desfer), tasques, setmana i equip; tot per API |
 | v0.28.1 | 2026-12-04 | La instal·lació a la seva pròpia adreça i whitespring.app com a web del producte, amb una landing nova (nasty judge: UI 9, UX 9) |
 | v0.26.0 | 2026-12-02 | Comptabilitat 1: pressupostos i factures amb número, PDF, enviament, cobraments i rectificatives; per API, MCP i assistent, només amb la marca de comptabilitat |
 | v0.25.1 | 2026-12-02 | Projectes i Avui: els enllaços d'Avui obren el conjunt exacte, esborranys protegits en conflictes, focus mai tapat per les barres (nasty judge: UI 9/10) |
@@ -43,7 +44,7 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Publicada el 2026-12-07: la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
@@ -82,7 +83,7 @@ Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2
 [mapa `project-health`](../product/plans/project-health/map.md) · [brief](../product/features/project-health.md) ·
 [spec](../product/specs/project-health.md); a punt per construir des de l'OR-1.
 
-Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT): construït (2026-12-04) i en revisió al PR
+Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT): publicada el 2026-12-07
 ([mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·
 [spec](../product/specs/today-cockpit.md)). Els gràfics fan servir Unovis, a `main` des de la v0.29.0.
 

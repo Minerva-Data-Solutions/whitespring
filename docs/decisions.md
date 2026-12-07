@@ -182,7 +182,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
 | Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
 
-## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0)
+## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0, publicada 2026-12-07)
 
 | Decisió | Estat | Resum |
 |---|---|---|

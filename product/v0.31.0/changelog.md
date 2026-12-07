@@ -1,8 +1,8 @@
 # Changelog — v0.31.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **no publicada** (planificada).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-07).
 
-## [Unreleased]
+## [0.31.0] — 2026-12-07
 
 ### Added
 
