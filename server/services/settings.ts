@@ -45,6 +45,8 @@ export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
 
 export async function updateSettings(actor: Actor, { version, healthThresholds: thresholds, ...rest }: SettingsPatch) {
   requireAdmin(actor)
+  // Theme ids are stored lower case, as archiving and un-sharing compare them (a uuid may arrive in capitals).
+  if (rest.defaultTheme) rest.defaultTheme = rest.defaultTheme.toLowerCase()
   // Null thresholds restore the defaults (project-health OR-6).
   const patch = { ...rest, ...(thresholds !== undefined ? { healthThresholds: thresholds ?? { ...DEFAULT_HEALTH_THRESHOLDS } } : {}) }
   const legal = patch.legalText !== undefined ? { legalText: patch.legalText?.trim() || null, legalUpdatedAt: new Date() } : {}

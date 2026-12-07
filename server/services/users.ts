@@ -45,6 +45,8 @@ export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
 export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean, theme?: string | null }) {
   requirePerson(actor)
   if (actor.role === 'client') fail(403, 'forbidden')
+  // Theme ids are stored lower case, as archiving and un-sharing compare them (a uuid may arrive in capitals).
+  if (patch.theme) patch = { ...patch, theme: patch.theme.toLowerCase() }
   const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts, theme: patch.theme }).filter(([, v]) => v !== undefined))
   if (Object.keys(set).length) {
     await getDb().transaction(async (tx) => {

@@ -10,6 +10,7 @@ import { loadActor, type Actor } from '../server/services/access/actor'
 import { createAgent } from '../server/services/agents'
 import { getPublicSettings, getSettings, updateSettings } from '../server/services/settings'
 import { getMe, updateMyPreferences } from '../server/services/users'
+import { archiveTheme } from '../server/services/themes/themes'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -63,6 +64,17 @@ describe('a person\'s theme', () => {
     expect(await updateMyPreferences(ana, { theme: shared.id })).toMatchObject({ activeTheme: { id: shared.id, base: 'dark', surface: '#24211e' } })
     await getDb().update(themes).set({ shared: false }).where(eq(themes.id, shared.id))
     expect(await getMe(ana)).toMatchObject({ theme: shared.id, activeTheme: { id: 'auto' } })
+  })
+
+  it('a uuid in capitals is stored lower case, so archiving the theme clears the choice and the installation default', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const shared = await theme(admin, { shared: true })
+    const ana = await makeUser('member', 'Ana')
+    expect(await updateMyPreferences(ana, { theme: shared.id.toUpperCase() })).toMatchObject({ theme: shared.id })
+    expect(await updateSettings(admin, { defaultTheme: shared.id.toUpperCase() })).toMatchObject({ defaultTheme: shared.id })
+    await archiveTheme(admin, shared.id)
+    expect(await getMe(ana)).toMatchObject({ theme: null })
+    expect((await getSettings()).defaultTheme).toBe('auto')
   })
 
   it('only the person changes it: agents get 403 agent_not_allowed, the route is personOnly; clients have none', async () => {
