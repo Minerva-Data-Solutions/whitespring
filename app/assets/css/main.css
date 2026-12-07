@@ -128,14 +128,18 @@ h1 {
   --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
   /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
   --tone-now: var(--tone-sky); --tone-running: var(--tone-sage);
+  /* The Whitespring mark (BrandMark): keep in step with MARK_COLORS in shared/utils/brand-mark.ts. */
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
 }
 :root[data-theme="whitespring-dark"] {
   --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --late: #f0906f;
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
   --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --late: #f0906f;
+    --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
     --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }
