@@ -2,7 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { auditEvents, internalMemberships, projectHealthAcks, projects, tasks, timeEntries } from '../server/database/schema'
+import { auditEvents, budgetRevisions, directCosts, internalMemberships, projectHealthAcks, projects, tasks, timeEntries } from '../server/database/schema'
 import { routes } from '../server/contracts/routes'
 import { loadActor, type Actor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
@@ -206,6 +206,38 @@ describe('acknowledgements (OR-3)', () => {
     const hs = await Promise.race([all, stuck]).finally(() => clearTimeout(timer))
     expect(hs.map(h => h.level)).toEqual(ps.map(() => 'on_track'))
     expect(await db().select().from(projectHealthAcks).where(sql`ended_at is null`)).toHaveLength(12)
+  })
+
+  it('an acknowledged cost_incomplete ends when another session without a cost takes the place of the one silenced', async () => {
+    const { admin, ana, area } = await setup()
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
+    const at = (d: number) => ({ userId: ana.userId, taskId: t.id, startedAt: ago(d), endedAt: new Date(ago(d).getTime() + 3_600_000), source: 'manual' as const })
+    const [first] = await db().insert(timeEntries).values(at(2)).returning() // no rate: unknown cost
+    await acknowledgeSignal(admin, p.id, { signal: 'cost_incomplete', reason: 'Tarifa pendent', until: addDays(await today(), 5) })
+    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'cost_incomplete')).toMatchObject({ state: 'acknowledged' })
+    // Same count, another session: not what was acknowledged.
+    await db().delete(timeEntries).where(eq(timeEntries.id, first!.id))
+    await db().insert(timeEntries).values(at(1))
+    const h = await getProjectHealth(admin, p.id)
+    expect(h.signals.find(s => s.code === 'cost_incomplete')).toMatchObject({ state: 'active', value: '1', acknowledgement: null })
+    expect((await db().select().from(projectHealthAcks))[0]).toMatchObject({ endReason: 'worsened' })
+  })
+
+  it('an acknowledgement of the budget by amount never silences the budget by minutes, nor shows its reason without finance', async () => {
+    const { admin, ana, area } = await setup()
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
+    await db().insert(directCosts).values({ projectId: p.id, description: 'Llicències', amount: '900.00', currency: 'EUR', incurredOn: await today(), createdBy: admin.userId })
+    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'budget_ahead')).toMatchObject({ state: 'active', basis: 'amount' })
+    await acknowledgeSignal(admin, p.id, { signal: 'budget_ahead', reason: 'Marge de 900 € pactat', until: addDays(await today(), 5) })
+    // An hours budget now: the same signal, another basis and another risk.
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: ago(1), endedAt: new Date(ago(1).getTime() + 3_600_000), source: 'manual' })
+    await db().insert(budgetRevisions).values({ projectId: p.id, revision: 2, agreedAmount: '1000.00', budgetMinutes: 60, effectiveDate: await today(), createdBy: admin.userId })
+    const forAna = await getProjectHealth(ana, p.id)
+    expect(forAna.signals.find(s => s.code === 'budget_ahead')).toMatchObject({ state: 'active', basis: 'minutes', acknowledgement: null })
+    expect(JSON.stringify(forAna)).not.toContain('900')
+    expect((await db().select().from(projectHealthAcks))[0]).toMatchObject({ endReason: 'worsened' })
   })
 
   it('B5 end to end: expiry and worsening bring the signal back and say why', async () => {

@@ -9,7 +9,7 @@ import type { HealthLevel, StoredSignal } from '../../database/schema/health'
 import { toZoned } from '../../../shared/utils/tz'
 import type { Actor } from '../access/actor'
 import { emitEvent } from '../automations/events'
-import { projectFinance } from '../finance'
+import { projectFinanceWithUnknown } from '../finance'
 import { notify, recipient } from '../notifications'
 import { requireVisibleProject } from '../projects'
 import { getSettings } from '../settings'
@@ -132,11 +132,12 @@ export async function personReading(actor: Actor, p: { id: string, name: string,
   const { ctx, facts, acks, team, stored } = await evaluateTeam(p.id, now)
   let mine = team.reading
   let full = team.full
+  let finance: FinanceFacts | null = null
   // Completed and archived projects have no health: no level and no signals.
   if (!mine.level) { mine = { ...mine, notEvaluable: 0, signals: [] }; full = [] }
   else if (actor.canViewFinance) {
-    const f = await projectFinance(actor, p.id)
-    const finance: FinanceFacts = { agreedAmount: f.agreedAmount, operatingCost: f.operatingCost, unknownSessions: f.labour.unknown.sessions }
+    const { finance: f, unknownSessionIds } = await projectFinanceWithUnknown(actor, p.id)
+    finance = { agreedAmount: f.agreedAmount, operatingCost: f.operatingCost, unknownSessionIds }
     // The acknowledgements ended by the team reading are no longer active for this one either.
     const ended = new Set(team.ended.map(e => e.id))
     const own = reading(facts, ctx.thresholds, finance, acks.filter(a => !ended.has(a.id)))
@@ -148,7 +149,7 @@ export async function personReading(actor: Actor, p: { id: string, name: string,
     projectId: p.id, name: p.name, ownerId: p.ownerId, ...mine,
     since: stored && mine.level === stored.level ? stored.since : null,
   }
-  return { view, full, today: ctx.today }
+  return { view, full, finance, today: ctx.today }
 }
 
 /** GET /projects/{id}/health: the reader's health of a project they see (404 otherwise), evaluated now. */

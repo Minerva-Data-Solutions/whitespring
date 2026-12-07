@@ -29,6 +29,18 @@ export interface SignalResult {
 }
 export const itemKey = (i: SignalItem) => `${i.type}:${i.id}`
 
+/**
+ * What an acknowledgement records of its signal, to tell later whether it is still the same one (v0.30.0 review): every
+ * element, the budget's basis (minutes and amount are different risks; the amount one is finance content) and the
+ * sessions without a cost (counted, not shown). Never in a response.
+ */
+export function ackKeys(s: Pick<SignalResult, 'code' | 'items' | 'basis'>, finance: FinanceFacts | null) {
+  const keys = s.items.map(itemKey)
+  if (s.basis) keys.push(`basis:${s.basis}`)
+  if (s.code === 'cost_incomplete' && finance) keys.push(...finance.unknownSessionIds.map(id => `session:${id}`))
+  return keys.sort()
+}
+
 export interface Progress { doneMinutes: number, totalMinutes: number, unestimatedTasks: number }
 
 /** Everything the evaluators need about one project, read once. No amounts: those come with `FinanceFacts`. */
@@ -55,7 +67,7 @@ export interface Facts {
 }
 
 /** What only a reader with the finance permission adds (the person reading, never the team one). */
-export interface FinanceFacts { agreedAmount: string | null, operatingCost: string, unknownSessions: number }
+export interface FinanceFacts { agreedAmount: string | null, operatingCost: string, unknownSessionIds: string[] }
 
 const OPEN = sql`${tasks.status} not in ('done', 'cancelled')`
 
@@ -218,8 +230,9 @@ export function hourBankExhausted(f: Facts): SignalResult {
 
 /** Closed sessions without a cost: the reader with finance only. */
 export function costIncomplete(finance: FinanceFacts): SignalResult {
-  const r: SignalResult = { ...base('cost_incomplete'), value: String(finance.unknownSessions), threshold: '1' }
-  return finance.unknownSessions >= 1 ? active(r, 'at_risk') : r
+  const n = finance.unknownSessionIds.length
+  const r: SignalResult = { ...base('cost_incomplete'), value: String(n), threshold: '1' }
+  return n >= 1 ? active(r, 'at_risk') : r
 }
 
 /** Every signal of one reading. Without finance (the team reading, or a person without it) `cost_incomplete` is absent. */

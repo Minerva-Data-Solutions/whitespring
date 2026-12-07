@@ -12,7 +12,7 @@ import { onceByKey } from '../idempotency'
 import { fail, notFound, pgCode } from '../errors'
 import { requireVisibleProject } from '../projects'
 import { getProjectHealth, personReading } from './check'
-import { itemKey } from './signals'
+import { ackKeys } from './signals'
 
 /** How far an acknowledgement may reach (project-health 03): from tomorrow to today + 30; the form proposes today + 14. */
 export const ACK_MAX_DAYS = 30
@@ -37,7 +37,7 @@ export async function acknowledgeSignal(actor: Actor, projectId: string, input: 
   // Read before the transaction: the reading takes its own connections (its evaluation's lock, the finance summary), and
   // holding one here while it waits for another would starve the pool under concurrent acknowledgements. The unique
   // index on the active acknowledgement re-checks the one thing that may have changed meanwhile.
-  const { full, today } = await personReading(actor, p, now)
+  const { full, finance, today } = await personReading(actor, p, now)
   await onceByKey(actor.userId, key, `health.acknowledge:${projectId}`, async (tx) => {
     if (input.until <= today || input.until > addDays(today, ACK_MAX_DAYS)) fail(400, 'invalid_until', { min: addDays(today, 1), max: addDays(today, ACK_MAX_DAYS) })
     const s = full.find(x => x.code === input.signal)
@@ -48,7 +48,7 @@ export async function acknowledgeSignal(actor: Actor, projectId: string, input: 
     // A savepoint: a concurrent acknowledgement of the same signal is a clean 409, not an aborted transaction.
     const row = await tx.transaction(async (sp) => {
       const [r] = await sp.insert(projectHealthAcks).values({
-        projectId, signal: input.signal, reason, until: input.until, levelAt: s!.level!, itemsAt: s!.items.map(itemKey).sort(), createdBy: actor.userId,
+        projectId, signal: input.signal, reason, until: input.until, levelAt: s!.level!, itemsAt: ackKeys(s!, finance), createdBy: actor.userId,
       }).returning({ id: projectHealthAcks.id })
       return r!
     }).catch((err: unknown) => (pgCode(err) === '23505' ? fail(409, 'already_acknowledged') : Promise.reject(err)))

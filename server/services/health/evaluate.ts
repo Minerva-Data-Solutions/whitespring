@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../../database'
 import { projectHealthAcks, user } from '../../database/schema'
 import type { HealthLevel, HealthSignal, SignalLevel, StoredSignal } from '../../database/schema/health'
-import { evaluateSignals, itemKey, type Facts, type FinanceFacts, type Progress, type SignalItem, type SignalResult, type SignalState } from './signals'
+import { ackKeys, evaluateSignals, itemKey, type Facts, type FinanceFacts, type Progress, type SignalItem, type SignalResult, type SignalState } from './signals'
 import type { HealthThresholds } from './thresholds'
 
 /** How many elements of a signal a reading shows; `value` keeps the full count. */
@@ -41,25 +41,31 @@ export async function activeAcks(db: DbOrTx, projectId: string): Promise<AckRow[
   return rows.map(r => ({ ...r.ack, createdByName: r.name }))
 }
 
-/** Has the signal worsened against what was acknowledged: a higher level, or an element that was not there. */
-export function worsenedSince(s: Pick<SignalResult, 'level' | 'items'>, ack: { levelAt: SignalLevel, itemsAt: string[] }) {
+/**
+ * Has the signal worsened against what was acknowledged: a higher level, an element (or session without a cost) that was
+ * not there, or another basis (an acknowledgement of the budget by amount never silences the one by minutes).
+ */
+export function worsenedSince(s: Pick<SignalResult, 'code' | 'level' | 'items' | 'basis'>, ack: { levelAt: SignalLevel, itemsAt: string[] }, finance: FinanceFacts | null = null) {
   if (s.level && SIGNAL_RANK[s.level] > SIGNAL_RANK[ack.levelAt]) return true
   const known = new Set(ack.itemsAt)
-  return s.items.some(i => !known.has(itemKey(i)))
+  const keys = ackKeys(s, finance)
+  if (keys.some(k => !known.has(k))) return true
+  const basis = (k: string) => k.startsWith('basis:')
+  return ack.itemsAt.some(basis) !== keys.some(basis)
 }
 
 /**
  * Applies the active acknowledgements: expired ones (`until` reached) and those whose signal worsened end here, with
  * their reason (B5); the others turn their active signal into `acknowledged`. Returns the signals and the ids ended.
  */
-export function applyAcks(signals: SignalResult[], acks: AckRow[], today: string) {
+export function applyAcks(signals: SignalResult[], acks: AckRow[], today: string, finance: FinanceFacts | null = null) {
   const ended: { id: string, reason: 'expired' | 'worsened' }[] = []
   const out: Signal[] = signals.map(s => ({ ...s, acknowledgement: null }))
   for (const a of acks) {
     if (a.until <= today) { ended.push({ id: a.id, reason: 'expired' }); continue }
     const s = out.find(x => x.code === a.signal)
     if (!s || s.state !== 'active') continue
-    if (worsenedSince(s, a)) { ended.push({ id: a.id, reason: 'worsened' }); continue }
+    if (worsenedSince(s, a, finance)) { ended.push({ id: a.id, reason: 'worsened' }); continue }
     s.state = 'acknowledged'
     s.acknowledgement = { id: a.id, reason: a.reason, until: a.until, createdBy: a.createdBy, createdByName: a.createdByName, createdAt: a.createdAt }
   }
@@ -76,7 +82,7 @@ export async function endAcks(db: DbOrTx, ended: { id: string, reason: 'expired'
 
 /** One reading from the facts: the signals with the acknowledgements applied, and the level. */
 export function reading(f: Facts, t: HealthThresholds, finance: FinanceFacts | null, acks: AckRow[]) {
-  const { signals, ended } = applyAcks(evaluateSignals(f, t, finance), acks, f.today)
+  const { signals, ended } = applyAcks(evaluateSignals(f, t, finance), acks, f.today, finance)
   const level = levelOf(f.project.status, signals)
   const r: Reading = {
     level, progress: f.progress, notEvaluable: signals.filter(s => s.state === 'not_evaluable').length,
