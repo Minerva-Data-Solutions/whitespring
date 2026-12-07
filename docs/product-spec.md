@@ -119,6 +119,32 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
 
+### Tot amb el teclat (v0.33.0)
+- **Tasca actual:** la del full obert; si no n'hi ha, la fila activa de la llista o la targeta activa del tauler. Les
+  lletres hi actuen i cadascuna obre un selector on s'escriu per filtrar i Enter aplica (Esc no canvia res): `S` estat,
+  `A` persona, `I` assignar-me-la, `D` venciment («avui», «demà», «dv», `d/m`, «cap»…), `P` prioritat, `E` estimació
+  («1,5», «1:30», «45 min»), `T` temporitzador, `L` planificar, Enter obrir. Sense tasca actual, `t`, `l` i `c` fan el
+  de sempre.
+- **Llistes:** Tasques, la llista del projecte i les tasques d'Avui tenen fila activa (↑↓ o J/K, Inici/Fi) i són una
+  sola parada de Tab. `X` selecciona, Maj+↑↓ estén, ⌘A/Ctrl+A ho selecciona tot i Esc ho buida; amb selecció, `S`, `A`,
+  `I`, `D` i `P` actuen sobre totes (una barra en diu el recompte i té els mateixos botons).
+- **Tauler:** les fletxes mouen entre targetes i columnes (saltant les plegades i les buides) i `S` canvia l'estat; la
+  targeta segueix a la columna nova amb el focus. «Mou…» i arrossegar continuen per al ratolí i el mòbil.
+- **Full de tasca:** les lletres funcionen fora dels camps; J/K (o ↓↑) passen a la tasca següent o anterior de la llista
+  d'on s'ha obert, i en tancar, la fila activa és l'última vista. `c` crea la tasca i n'obre el full.
+- **⌘K:** amb una tasca actual, les seves accions surten primer, amb la tecla. La cerca no distingeix accents i ensenya
+  l'estat, la persona i el venciment de cada tasca; amb el camp buit, «Les meves obertes» i «Recents». → o Tab sobre una
+  tasca en mostra les accions sense obrir-la; Enter l'obre al lloc, sense canviar de pàgina.
+- **Desfer i errors:** cada canvi fet amb el teclat mostra un avís amb «Desfés» (⌘Z/Ctrl+Z mentre és visible); no hi
+  ha diàlegs, tampoc per cancel·lar. Si algú ha canviat la tasca, es rellegeix i es diu, sense reintentar; en bloc, el
+  que es pot s'aplica i l'avís diu quines han xocat. Desfer mai trepitja un canvi posterior d'una altra persona.
+- **Ajuda i preferència:** `?` mostra totes les dreceres agrupades i amb un camp per buscar; les etiquetes diuen ⌘ al
+  Mac i Ctrl a la resta. A Configuració › El meu compte › Teclat, «Dreceres d'una tecla» les apaga (WCAG 2.1.4): ⌘K,
+  ⌘J, les fletxes, Enter i Esc continuen. Bloq Maj no canvia res i `/` també funciona amb Maj.
+- **API:** `PATCH /tasks` canvia moltes tasques d'un cop (també eina MCP) i `GET /search/suggestions` dona els
+  suggeriments; vegeu [permissions](permissions.md) i [integrations](integrations.md).
+- Spec: [keyboard-first](../product/specs/keyboard-first.md).
+
 ### Avui, planificació i temps
 - **Avui** (v0.31.0, publicada 2026-12-07, el dia d'un cop d'ull; tot calculat al servidor a `GET /api/v1/today`): la data i el rellotge (des de l'hora del servidor); **Ara**, al costat de **Necessita atenció**; **El dia** a tota l'amplada; i a sota tres columnes que creixen amb el seu contingut (Tasques d'avui i objectius · la meva llista i els propers passos amb clients · la setmana i, per a l'admin, l'equip avui). Al mòbil, el mateix ordre amb salts a dalt.
   - **Ara**, per ordre: el temporitzador en marxa (Atura, Canvia de tasca…, Completa i atura) → el bloc en curs d'una tasca no feta (Comença) → ocupat al calendari connectat (diu quan acaba i què fer després) → la suggerència (la primera tasca d'avui sense bloc pendent, amb el motiu; Comença, Programa…) → res. A sota, el pròxim compromís («Després · en 25 min») i les hores amb la seva semàntica: planificades de la jornada (o «sense jornada no es pot dir quant et queda», mai 0), registrat (amb el temporitzador fins ara) i blocs pendents com a franja (els solapaments un sol cop).
@@ -646,7 +672,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 
 - Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc.
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
-- Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i dreceres de teclat.
+- Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i accions sobre la tasca, i dreceres de teclat (v0.33.0, vegeu «Tot amb el teclat»).
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.
 - Les integracions absents (SMTP, calendari, antivirus, push, Typst per als PDF de factures, Akaunting, Minervaly) s'expliquen a la UI; mai se simulen.
 - Instal·lable com a app (v0.25.0): manifest propi de cada instal·lació, franges de «Sense connexió» i de versió nova als dos layouts.

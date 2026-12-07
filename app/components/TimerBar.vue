@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { t } = useI18n()
 const timer = useTimer()
+const hint = useShortcutHint()
 const cur = computed(() => timer.state.value?.current)
 const last = computed(() => timer.state.value?.last)
 // Hour bank (v0.18.0): the server says what closed sessions left this month; the running session comes off it here.
@@ -42,7 +43,7 @@ onReconnect(timer.refresh)
         <span v-if="bank" class="block truncate text-xs">{{ bank }}</span>
       </div>
       <span v-if="timer.state.value?.longRunning" class="badge badge-warning badge-sm gap-1" :title="t('timer.longRunning')"><AppIcon name="warn" :size="12" />{{ t('time.needsReview') }}</span>
-      <button class="btn btn-sm gap-1.5 shrink-0" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>
+      <button class="btn btn-sm gap-1.5 shrink-0" :title="hint.title(t('timer.pause'), 't')" :aria-keyshortcuts="hint.aria('t')" @click="timer.stop()"><AppIcon name="pause" :size="14" />{{ t('timer.pause') }}</button>
     </div>
     <!-- Idle: on a phone the resume button takes the room left (never a cut «No timer…»); the state is still read out. -->
     <div v-else class="flex items-center gap-3 min-w-0 flex-1 text-sm">

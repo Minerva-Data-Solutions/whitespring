@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.33.0 — tot amb el teclat (sense publicar)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Canvis en bloc, cerca sense accents, suggeriments i preferència | `tests/keyboard-first.test.ts` (13: `not_found` per a tasques invisibles i l'àrea personal d'una altra persona, `stale` parcial, `Idempotency-Key` sense avisos ni esdeveniments repetits, la mateixa auditoria que una per una, límit d'1 a 100, token `read` refusat, eina MCP, accents, ordre de «les meves», visibilitat de «recents»); `tests/contracts.test.ts`, `tests/assistant.test.ts`, `tests/proposals.test.ts` | en verd |
+| Nucli de dreceres | `tests/keyboard-core.test.ts` (28: el filtre de quan dispara una drecera, seqüències, la preferència, Bloq Maj, `/` amb Maj, etiquetes ⌘/Ctrl i `aria-keyshortcuts`, dates i estimacions escrites) | en verd |
+| Al navegador, per peça | `e2e/keyboard-task-list.spec.ts` (fila activa, una parada de Tab, `S` + ⌘Z, selecció i bloc amb un `stale`, full amb `T`, `P` i J/K, `c`), `e2e/keyboard-palette.spec.ts` (accions de la tasca a ⌘K, ⌘K a l'editor, suggeriments, «incidencies del», → / ←, ajuda amb cerca, preferència apagada), `e2e/keyboard-project-today.spec.ts` (projecte i Avui, un ⌘Z desfà una sola cosa), `e2e/keyboard-task-board.spec.ts` (fletxes, `S`, ⌘Z, el focus segueix la targeta), amb axe | en verd, cada spec sola |
+| Contrast dels blocs passats i fets a la línia del temps d'Avui | a11y `today` en clar (axe trobava el text del bloc passat a 0,72 d'opacitat: ara s'esvaeix el fons, no el text) | en verd |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`. Ronda 1: seleccions de més de 100 tasques (ara en crides de 100) i desfer dos canvis seguits d'una tasca (ara segueix les versions pròpies). Ronda 2: ⌘Z no desfeia un canvi fet des de ⌘K en una pàgina sense llista (ara la drecera de desfer és global mentre l'avís té què desfer) i ⌘K podia oferir les accions de la tasca anterior mentre el full carregava la següent (ara la «tasca actual» es buida). Ronda 3: després d'un `stale` des de ⌘K, el full prenia la versió nova sense rellegir la descripció (ara rellegeix la tasca sencera) i a Tasques i al projecte una tasca que ja no complia els filtres hi continuava i seleccionada (ara la llista es rellegeix quan canvia l'estat, la persona o el venciment). Després: specs de teclat, `project-move` i `resilience` (51) en verd, amb la prova del tauler esperant l'última lectura dels filtres (5 de 5 repetides) | corregit |
+| Proves de comportament | `bun run test` (2026-12-07) | 1.249 correctes, 2 omeses |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera (2026-12-07, 40 min): 1.222 correctes, 6 omeses, 4 fallades. `resilience` › «quick add…» buscava la llista del projecte, que ara és una graella (prova adaptada). Les altres tres (`keyboard-task-board` › «S… ⌘Z», `keyboard-project-today` › «… un ⌘Z», `hour-bank` › «keyboard only…») passen soles sobre la build final: depenen del temps sota càrrega (l'avís de desfer dura 6 s) | 37 de 37 en verd en tornar-les a passar |
+
 ## v0.31.2 — landing amb captures reals de l'Avui nou (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

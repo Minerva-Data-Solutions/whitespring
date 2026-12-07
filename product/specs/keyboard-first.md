@@ -45,6 +45,12 @@ Decisions de spec, INICIALS:
   instal·lació. La data que s'envia és `YYYY-MM-DD`; el servidor no endevina res.
 - **Temps de l'avís:** 6 s, o fins que el focus hi és; ⌘Z desfà l'últim mentre l'avís és visible. Una pila per pàgina
   (`useUndoStack`, ja existent a Avui).
+- **⌘Z a Avui (OR-7):** hi conviuen dues piles, la de les lletres (avís «Desfés») i la de replanificar la línia del
+  temps (avís propi d'Avui). ⌘Z desfà sempre l'últim canvi i només un: mentre l'avís de les lletres és visible i té
+  alguna cosa per desfer, ⌘Z és seu; moure un bloc després el treu (el moviment passa a ser l'últim).
+- **Llistes de tasques (OR-7):** Tasques, la llista del projecte i Avui comparteixen `useTaskList` (fila activa,
+  lletres, origen del full, tasca actual) i `TaskSelectionBar`; les dues últimes són una graella ARIA amb `div`
+  (`role="row"`/`gridcell`), no `ul`/`li`, perquè axe no admet aquests rols en elements de llista.
 
 ## User stories & flows
 
@@ -157,34 +163,42 @@ Done means: dins del full les lletres actuen sobre la tasca i J/K passen a la se
 Done means: ⌘K mostra les accions de la tasca actual, resultats rics, suggeriments amb el camp buit i accions sobre
 un resultat amb →/Tab.
 
-- [ ] `CommandPalette.vue`: secció d'accions (amb drecera), resultats amb estat, persona i venciment, «Les meves
+- [x] `CommandPalette.vue`: secció d'accions (amb drecera), resultats amb estat, persona i venciment, «Les meves
       obertes» i «Recents», → o Tab obre les accions d'una tasca, Enter obre el full al lloc.
-- [ ] ⌘K a dins de l'editor de blocs continua sent l'enllaç.
-- [ ] e2e: recorregut 1.
+- [x] ⌘K a dins de l'editor de blocs continua sent l'enllaç.
+- [x] e2e: recorregut 1.
 
 ### OR-7 — Projecte i Avui
 
 Done means: la llista de tasques del projecte i les tasques d'Avui tenen la fila activa, la selecció i les lletres.
 
-- [ ] `ProjectTaskList.vue` i `TodayTasks.vue` amb `useActiveRow` i `useTaskKeys`; sense trencar les fletxes de la
+- [x] `ProjectTaskList.vue` i `TodayTasks.vue` amb `useActiveRow` i `useTaskKeys`; sense trencar les fletxes de la
       línia del temps d'Avui (àmbits separats).
-- [ ] e2e: un canvi d'estat i un bloc a cada lloc.
+- [x] e2e: un canvi d'estat i un bloc a cada lloc.
 
 ### OR-8 — Tauler
 
 Done means: al tauler es mou entre targetes i columnes amb fletxes i `S` canvia l'estat.
 
-- [ ] `TaskBoard.vue`: ↑↓ dins la columna, ←→ entre columnes, la targeta activa amb focus; lletres com a la llista.
-- [ ] e2e: canviar l'estat d'una targeta amb `S` i desfer-ho.
+- [x] `TaskBoard.vue`: ↑↓ dins la columna, ←→ entre columnes, la targeta activa amb focus; lletres com a la llista.
+- [x] e2e: canviar l'estat d'una targeta amb `S` i desfer-ho.
+
+Decisions d'implementació (INICIALS): `useActiveCard` és el germà de dues dimensions d'`useActiveRow` (sense selecció:
+X no hi és). Les targetes són una parada de Tab; ←→ salten les columnes plegades (Feta, Cancel·lada) i les buides i
+aterren al mateix índex o al més proper; Inici/Fi van a la primera i l'última de la columna; ↓ des del títol d'una
+columna («Ves a…») hi entra. Al mòbil (un estat cada cop) ←→ canvien l'estat que es mostra. J/K del full recorren el
+tauler en ordre de lectura: columna avall i després la següent. «Mou…» i arrossegar es mantenen (tàctil i ratolí);
+`S` és el camí de teclat. Cada columna és una llista amb nom («Pendent: 2 tasques») i cada targeta descriu les
+tecles (`aria-describedby`).
 
 ### OR-9 — Ajuda i preferència
 
 Done means: `?` ensenya totes les dreceres agrupades i es poden buscar; la preferència s'apaga i s'encén.
 
-- [ ] Ajuda de `?` generada des del registre d'OR-3 (Anar a, Tasca, Llistes, Selecció, Paleta) amb camp de cerca.
-- [ ] Tooltips i `aria-keyshortcuts` a les accions amb drecera.
-- [ ] Configuració › el meu compte: «Dreceres d'una tecla» (amb el text del perquè).
-- [ ] e2e: amb la preferència apagada, cap lletra respon i ⌘K sí; axe sense errors a l'ajuda.
+- [x] Ajuda de `?` generada des del registre d'OR-3 (Anar a, Tasca, Llistes, Selecció, Paleta) amb camp de cerca.
+- [x] Tooltips i `aria-keyshortcuts` a les accions amb drecera.
+- [x] Configuració › el meu compte: «Dreceres d'una tecla» (amb el text del perquè).
+- [x] e2e: amb la preferència apagada, cap lletra respon i ⌘K sí; axe sense errors a l'ajuda.
 
 ### OR-10 — Docs i verificació
 

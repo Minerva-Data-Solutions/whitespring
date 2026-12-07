@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0050). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0052). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -20,7 +20,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0050). La font és el codi: `ser
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0) |
+| `user` | Persones, usuaris de client i agents | `kind` `person` \| `agent`; un agent sempre és `role = 'member'` (check) i només entra amb token; `agent_owner_id` = qui rep els avisos de les seves propostes (null = admins); `workday_start` (`HH:MM`, check; null = el de la instal·lació, v0.14.0); `single_key_shortcuts` (boolean, per defecte `true`, v0.33.0, migració 0052): la preferència «Dreceres d'una tecla» |
 | `session`, `account`, `verification`, `rate_limit` | Taules de Better Auth (sense plugins) | contrasenyes a `account.password` (hash de Better Auth) |
 
 ### Instal·lació, àrees i accés (`core.ts`)
@@ -37,7 +37,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0050). La font és el codi: `ser
 | `api_rate_windows` | Comptadors per token i minut | límits de peticions (v0.4.0) |
 | `email_outbox` | Correus pendents, enviats o fallits | s'escriu a la mateixa transacció que l'acció; reintents amb espera. v0.26.0 (migració 0052): `cc`, `to` amb diverses adreces separades per comes, i un adjunt (`attachment_file_id` → `files` + `attachment_name`, tots dos o cap): el worker el llegeix del disc en enviar i, si ja no hi és, la fila falla (`attachment_missing`) sense enviar-se |
 | `notifications` / `notification_preferences` | Avisos dins l'app (i per correu) per persona | `dedupe_key` els fa idempotents; tipus d'equip i de client separats |
-| `audit_events` | Qui (persona o token), quina acció, sobre què i quins canvis | append-only per convenció; accés, temps aliè, pressupostos, publicacions, propostes |
+| `audit_events` | Qui (persona o token), quina acció, sobre què i quins canvis | append-only per convenció; accés, temps aliè, pressupostos, publicacions, propostes; des de la v0.33.0 també crear i canviar tasques (`task.create`, `task.update`, només els noms dels camps, mai els valors), que alimenta «Recents» de ⌘K |
 
 #### App instal·lable i push (v0.25.0, migració 0046)
 
@@ -316,6 +316,10 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | 0048 | (dades) les 16 categories de despesa inicials (editables; «Atencions a clients» `entertainment` al 0 %, la resta `general` al 100 %) i la sèrie `expense` (`D-{YYYY}-{N:4}`, reinici anual) de cada societat existent |
 | 0049 | (dades) les sis categories d'actiu inicials (editables, sense rangs) i la sèrie `asset` (`A-{N:4}`, sense reinici) de cada societat existent |
 | 0050 | (dades) l'`opening_date` dels comptes existents = el dia del seu `created_at` a la zona horària de la instància |
+
+### Cerca sense accents (v0.33.0, migració 0051)
+
+La migració `--custom` 0051 instal·la l'extensió `unaccent` (contrib, a la imatge oficial de PostgreSQL; si no hi és, la migració s'atura amb un missatge clar) i la funció `public.immutable_unaccent(text)`. `GET /search` compara noms i títols amb `immutable_unaccent(lower(…))`; no hi ha índex perquè un `%…%` no el faria servir.
 
 ## Migracions
 

@@ -26,16 +26,20 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
 
 /** The current actor, as `/me` returns it. */
 export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
-  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart }).from(user).where(eq(user.id, actor.userId))
+  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart, singleKeyShortcuts: user.singleKeyShortcuts }).from(user).where(eq(user.id, actor.userId))
   if (!u) notFound()
   return { ...u, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime, canManageAccounting: actor.canManageAccounting }
 }
 
-/** A person's own preferences (task-hours-by-day 07): only their workday start, for now. Agents have none. */
-export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null }) {
+/**
+ * A person's own preferences: their workday start (task-hours-by-day 07) and whether single-key shortcuts are on
+ * (keyboard-first 07). Agents have none.
+ */
+export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean }) {
   requirePerson(actor)
   if (actor.role === 'client') fail(403, 'forbidden')
-  if (patch.workdayStart !== undefined) await getDb().update(user).set({ workdayStart: patch.workdayStart, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+  const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts }).filter(([, v]) => v !== undefined))
+  if (Object.keys(set).length) await getDb().update(user).set({ ...set, updatedAt: new Date() }).where(eq(user.id, actor.userId))
   return getMe(actor)
 }
 

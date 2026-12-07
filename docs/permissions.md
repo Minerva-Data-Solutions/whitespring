@@ -297,6 +297,15 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
 - **Avís** «suggeriment per a la descripció» a qui ho va demanar, si encara veu el recurs.
 - Els usuaris de client no hi arriben (403) i res surt al portal.
 
+## Canvis en bloc i cerca (v0.33.0)
+
+- `PATCH /tasks` (canvis en bloc) aplica a cada tasca el mateix canvi que `PATCH /tasks/{id}`: mateixos permisos,
+  `version`, auditoria, automatitzacions i avisos. Una tasca que l'actor no veu (també l'àrea personal d'una altra
+  persona) respon `not_found` dins del resultat, mai `forbidden`, per no revelar-ne l'existència. Un token `read` no hi
+  entra. Posar `cancelled` és `confirm: 'destructive'` per a l'assistent.
+- `GET /search/suggestions` («Les meves obertes» i «Recents») fa servir la mateixa visibilitat que la cerca i les
+  llistes: una tasca d'una àrea que l'actor no veu no hi surt mai, encara que l'hagi tocat abans.
+
 ## Tauler de tasques (v0.13.0)
 
 - `GET /task-board` torna les mateixes tasques que la llista per a aquell actor: només de projectes que veu, mai de
