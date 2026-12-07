@@ -14,17 +14,24 @@ import type { ActionT } from './schemas'
 
 const BATCH = 50
 
+/** Trigger parameters that filter an event (project.health_worsened: `level` off_track only takes worsenings to off track). */
+export function paramsMatch(type: string, params: Record<string, unknown> | undefined, data: unknown) {
+  if (type === 'project.health_worsened' && params?.level === 'off_track') return (data as { to?: string } | null)?.to === 'off_track'
+  return true
+}
+
 /** Pass 1: match events to rules. */
 export async function matchEvents() {
   return getDb().transaction(async (tx) => {
     const events = await tx.select().from(automationEvents).where(isNull(automationEvents.processedAt))
       .orderBy(asc(automationEvents.occurredAt)).limit(BATCH).for('update', { skipLocked: true })
     for (const e of events) {
-      const rules = await tx.select({ id: automationRules.id, version: automationRules.version }).from(automationRules).where(and(
+      const candidates = await tx.select({ id: automationRules.id, version: automationRules.version, trigger: automationRules.trigger }).from(automationRules).where(and(
         eq(automationRules.status, 'enabled'),
         sql`${automationRules.trigger}->>'type' = ${e.type}`,
         or(eq(automationRules.scope, 'installation'), e.projectId ? eq(automationRules.projectId, e.projectId) : sql`false`),
       ))
+      const rules = candidates.filter(r => paramsMatch(e.type, r.trigger.params, e.data))
       if (rules.length) {
         await tx.insert(automationRuns).values(rules.map(r => ({ ruleId: r.id, eventId: e.id, eventType: e.type, ruleVersion: r.version }))).onConflictDoNothing()
       }

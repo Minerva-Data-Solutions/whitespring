@@ -63,11 +63,12 @@ export const ScheduleParams = z.object({
 }).strict().meta({ id: 'AutomationScheduleParams' })
 export const DueParams = z.object({ days: z.number().int().min(0).max(14).meta({ description: 'task.due_soon: due date = today + days' }) }).strict().meta({ id: 'AutomationDueParams' })
 export const ThresholdParams = z.object({ percent: z.number().int().min(1).max(200).meta({ description: 'Closed hours over the current hours budget' }) }).strict().meta({ id: 'AutomationThresholdParams' })
+export const LevelParams = z.object({ level: z.enum(['at_risk', 'off_track']).meta({ description: 'project.health_worsened: at_risk (default) = any worsening to at risk or worse; off_track = only to off track' }) }).strict().meta({ id: 'AutomationLevelParams' })
 const NoParams = z.object({}).strict()
 
 export const Trigger = z.object({
   type: z.enum(EVENT_TYPES),
-  params: z.union([ScheduleParams, DueParams, ThresholdParams, NoParams]).default({}).meta({ description: 'Required by schedule.fired, task.due_soon and project.hours_threshold_crossed (see the catalogue)' }),
+  params: z.union([ScheduleParams, DueParams, ThresholdParams, LevelParams, NoParams]).default({}).meta({ description: 'Required by schedule.fired, task.due_soon and project.hours_threshold_crossed; optional `level` for project.health_worsened (see the catalogue)' }),
 }).meta({ id: 'AutomationTrigger' })
 
 export const RuleInput = z.object({

@@ -1654,7 +1654,8 @@
       "planned_project_status_changed": "Un projecte plantejat canvia d'estat",
       "client_activity_logged": "Es registra una reunió, trucada, nota o correu d'un client",
       "goal_target_reached": "Un objectiu d'empresa arriba a la meta",
-      "goal_closed": "Es tanca un objectiu d'empresa"
+      "goal_closed": "Es tanca un objectiu d'empresa",
+      "project_health_worsened": "La salut d'un projecte empitjora"
     },
     "fields": {
       "data_status": "Estat",
@@ -1716,7 +1717,8 @@
       "client_lost_notify_admin": "Client perdut → avisa el responsable comercial",
       "next_step_overdue_notify_owner": "Pas endarrerit amb un client → avisa el responsable comercial",
       "goal_closed_notify_owner": "Objectiu d'empresa tancat com a parcial o no assolit → avisa el responsable",
-      "goal_reached_notify_owner": "Objectiu d'empresa a la meta → avisa el responsable"
+      "goal_reached_notify_owner": "Objectiu d'empresa a la meta → avisa el responsable",
+      "health_worsened_notify_owner": "La salut d'un projecte empitjora → avisa el responsable"
     }
   },
   "assistant": {
@@ -4428,6 +4430,7 @@
     "expense_recurring_due": "Despesa recurrent a punt de renovar-se: {title}",
     "expense_to_confirm": "Despesa recurrent per confirmar: {title}",
     "expense_recurring_failed": "No s'ha pogut crear la despesa recurrent: {title}",
+    "project_health": "Salut del projecte: {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "prefsPush": "Avisos per correu i al dispositiu",
@@ -4459,6 +4462,7 @@
       "expense_recurring_due": "Despeses recurrents que es renoven aviat (els dies d'avís de cada una, si tens la marca de comptabilitat)",
       "expense_to_confirm": "Despeses recurrents creades i per confirmar amb l'import real (si tens la marca de comptabilitat)",
       "expense_recurring_failed": "Una despesa recurrent no s'ha pogut crear (plantilla que ja no val o període tancat), un cop per renovació, si tens la marca de comptabilitat",
+      "project_health": "Un projecte que portes passa a «en risc» o «fora de pla», o hi apareix un risc nou (com a molt un cop al dia per projecte)",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",

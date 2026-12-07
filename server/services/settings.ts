@@ -11,6 +11,7 @@ import { createDefaultSeries } from './accounting/series'
 import { requireAccountingAdmin } from './accounting/access'
 import { renderMarkdown } from './markdown'
 import { pwaWorkerMode } from '../../shared/utils/pwa-worker'
+import { healthThresholds, type HealthThresholds } from './health/thresholds'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
 export async function getSettings(db: DbOrTx = getDb()) {
@@ -19,8 +20,8 @@ export async function getSettings(db: DbOrTx = getDb()) {
 }
 
 /** Settings as the API returns them: where the app icon is stored stays inside (its addresses are in the public settings). */
-export function settingsView<T extends { appIconHash: string | null }>({ appIconHash: _stored, ...s }: T) {
-  return { ...s, appVersion: APP_VERSION }
+export function settingsView<T extends { appIconHash: string | null, healthThresholds: Partial<HealthThresholds> }>({ appIconHash: _stored, ...s }: T) {
+  return { ...s, healthThresholds: healthThresholds(s.healthThresholds), appVersion: APP_VERSION }
 }
 
 /** Branding needed before sign-in (login page). Nothing sensitive. */

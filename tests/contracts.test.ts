@@ -31,6 +31,7 @@ import { setProjectPortal, publishProjectInfo } from '../server/services/publish
 import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, updateDirectCost, updateRate } from '../server/services/rates'
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
 import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule, importHolidays, listAbsences, listHolidays, listSchedules, setSchedule, updateAbsence } from '../server/services/capacity/availability'
+import { getProjectHealth, listHealthChanges } from '../server/services/health/check'
 import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
@@ -491,6 +492,14 @@ beforeAll(async () => {
   r('stopTimer', await stopTimer(admin))
   r('projectSummary', await projectHoursSummary(admin, project.id))
   r('projectFinance', await projectFinance(admin, project.id))
+  {
+    // Project health (v0.30.0): a signal with elements (an overdue milestone) and the first state change.
+    const sick = await createProject(admin, { areaId: area.id, name: 'Salut', budgetMinutes: 600 })
+    const m = await saveMilestone(admin, sick.id, { title: 'Disseny', dueDate: '2020-01-01' })
+    await createTask(admin, sick.id, { title: 'Logo', milestoneId: m.id, estimateMinutes: 60 })
+    r('getProjectHealth', await getProjectHealth(admin, sick.id))
+    r('listProjectHealthChanges', await listHealthChanges(admin, sick.id))
+  }
   const hourly = await createProject(admin, { areaId: area.id, name: 'Support', contractType: 'hourly', billingIncrementMinutes: 15 })
   const price = r('createHourlyRate', await createHourlyRate(admin, hourly.id, { hourlyAmount: '60.00', validFrom: '2026-01-01' })) as { id: string, version: number }
   r('updateHourlyRate', await updateHourlyRate(admin, hourly.id, price.id, { version: price.version, hourlyAmount: '65.00' }))

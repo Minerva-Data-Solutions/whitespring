@@ -139,7 +139,9 @@ export async function updateTask(actor: Actor, id: string, version: number, patc
   if (patch.goalId) await goalsService!.requireTaskGoal(db, actor, current.projectId, patch.goalId)
   try {
     const t = await db.transaction(async (tx) => {
-      const [row] = await tx.update(tasks).set({ ...patch, ...(patch.description !== undefined ? { descriptionFormat: 'markdown' as const } : {}), version: sql`${tasks.version} + 1`, updatedAt: new Date() })
+      // A real status change restarts «since when» (project-health: blocked for how many working days).
+      const statusChangedAt = patch.status !== undefined ? { statusChangedAt: sql`case when ${tasks.status} = ${patch.status} then ${tasks.statusChangedAt} else now() end` } : {}
+      const [row] = await tx.update(tasks).set({ ...patch, ...statusChangedAt, ...(patch.description !== undefined ? { descriptionFormat: 'markdown' as const } : {}), version: sql`${tasks.version} + 1`, updatedAt: new Date() })
         .where(and(eq(tasks.id, id), eq(tasks.version, version))).returning()
       if (!row) fail(409, 'stale', { current })
       // Only real changes are events (automatitzacions 04).

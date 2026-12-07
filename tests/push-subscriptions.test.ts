@@ -311,7 +311,7 @@ describe('OR-6 what is pushed', () => {
     const prefs = await getNotificationPreferences(ana)
     expect(prefs.map(p => p.kind)).toEqual([...TEAM_NOTIFICATION_KINDS])
     expect(prefs.filter(p => p.push).map(p => p.kind).sort()).toEqual([...PUSH_DEFAULT_KINDS].sort())
-    expect(PUSH_DEFAULT_KINDS).toHaveLength(12)
+    expect(PUSH_DEFAULT_KINDS).toHaveLength(13) // + project_health (v0.30.0)
     expect(prefs.every(p => p.email && p.inApp)).toBe(true)
   })
 

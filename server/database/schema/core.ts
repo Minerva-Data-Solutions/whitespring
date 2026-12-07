@@ -9,6 +9,9 @@ import { assistantThreads } from './assistant'
 import { taxExemptions, taxRates } from './accounting'
 import { stamps, ts } from './columns'
 
+/** Project health thresholds (project-health 02). */
+export interface HealthThresholds { budgetMarginPoints: number, dueSoonDays: number, dueSoonPendingPercent: number, inactiveDays: number, requestWorkdays: number, blockedWorkdays: number }
+
 
 export const instanceSettings = pgTable('instance_settings', {
   id: integer('id').primaryKey().default(1),
@@ -32,6 +35,8 @@ export const instanceSettings = pgTable('instance_settings', {
   /** Content hash of the uploaded app icon (PNG files in `FILES_DIR/app-icon/`); null = the neutral Whitespring mark. */
   appIconHash: text('app_icon_hash'),
   appIconUpdatedAt: ts('app_icon_updated_at'),
+  /** Project health thresholds (v0.30.0, project-health 02); missing keys take the defaults of `services/health/thresholds`. */
+  healthThresholds: jsonb('health_thresholds').$type<Partial<HealthThresholds>>().notNull().default(sql`'{"budgetMarginPoints":15,"dueSoonDays":7,"dueSoonPendingPercent":20,"inactiveDays":14,"requestWorkdays":3,"blockedWorkdays":5}'::jsonb`),
   ...stamps(),
 }, t => [
   check('instance_settings_singleton', sql`id = 1`),
@@ -197,7 +202,7 @@ export const passwordResets = pgTable('password_resets', {
 
 // Notifications (v0.5.0, us-diari ticket 02). The title is written for the recipient, only with what they can see.
 /** Kinds the team receives, and kinds client users receive in the portal (portal-client 05). */
-export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed'] as const
+export const TEAM_NOTIFICATION_KINDS = ['task_assigned', 'client_comment', 'due_soon', 'long_session', 'version_approved', 'version_changes_requested', 'client_request', 'client_request_reply', 'client_files', 'proposal_received', 'proposal_resolved', 'agent_message', 'calendar_reauth', 'calendar_rejected_move', 'automation', 'automation_paused', 'webhook_disabled', 'next_step', 'next_step_overdue', 'goal_to_close', 'goal_closed', 'description_suggestion', 'project_moved', 'month_close_due', 'month_close_review', 'hour_bank_threshold', 'capacity_overload', 'invoice_overdue', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'expense_recurring_failed', 'project_health'] as const
 export const CLIENT_NOTIFICATION_KINDS = ['update_published', 'version_published', 'request_reply'] as const
 export const NOTIFICATION_KINDS = [...TEAM_NOTIFICATION_KINDS, ...CLIENT_NOTIFICATION_KINDS] as const
 export const notifications = pgTable('notifications', {
@@ -230,7 +235,7 @@ export const notificationPreferences = pgTable('notification_preferences', {
 
 // Web Push (installable-app 06, v0.25.0). Team only; off without VAPID keys.
 /** Kinds pushed unless the person turns them off: the ones that ask for action. Every other team kind is off by default. */
-export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
+export const PUSH_DEFAULT_KINDS = ['task_assigned', 'client_comment', 'client_request', 'client_request_reply', 'version_approved', 'version_changes_requested', 'proposal_received', 'agent_message', 'long_session', 'expense_payable_overdue', 'expense_recurring_due', 'expense_to_confirm', 'project_health'] as const satisfies readonly (typeof TEAM_NOTIFICATION_KINDS[number])[]
 
 /**
  * One browser or installed app of a person. `endpoint` is a credential (whoever knows it can push to the device):
