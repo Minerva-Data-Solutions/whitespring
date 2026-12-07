@@ -34,8 +34,11 @@ export interface AckInput { signal: HealthSignal, reason: string, until: string 
  */
 export async function acknowledgeSignal(actor: Actor, projectId: string, input: AckInput, key?: string, now = new Date()) {
   const p = await requireAckManager(actor, projectId)
+  // Read before the transaction: the reading takes its own connections (its evaluation's lock, the finance summary), and
+  // holding one here while it waits for another would starve the pool under concurrent acknowledgements. The unique
+  // index on the active acknowledgement re-checks the one thing that may have changed meanwhile.
+  const { full, today } = await personReading(actor, p, now)
   await onceByKey(actor.userId, key, `health.acknowledge:${projectId}`, async (tx) => {
-    const { full, today } = await personReading(actor, p, now)
     if (input.until <= today || input.until > addDays(today, ACK_MAX_DAYS)) fail(400, 'invalid_until', { min: addDays(today, 1), max: addDays(today, ACK_MAX_DAYS) })
     const s = full.find(x => x.code === input.signal)
     if (s?.state === 'acknowledged') fail(409, 'already_acknowledged')

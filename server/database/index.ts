@@ -30,6 +30,17 @@ export function getDb(): Db {
  */
 export const snapshot = <T>(fn: (db: DbOrTx) => Promise<T>) => getDb().transaction(fn, { isolationLevel: 'repeatable read', accessMode: 'read only' })
 
+/**
+ * Runs queries one after another and returns their results in order. Drizzle queries only run when awaited, so this
+ * is the way to issue several of them on one transaction: a transaction is one connection, and `Promise.all` on it
+ * would overlap queries on that client (deprecated in `pg`).
+ */
+export async function inTurn<T extends unknown[]>(queries: [...T]): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
+  const out: unknown[] = []
+  for (const q of queries) out.push(await q)
+  return out as { [K in keyof T]: Awaited<T[K]> }
+}
+
 export async function closeDb() {
   await db?.$client.end()
   db = undefined

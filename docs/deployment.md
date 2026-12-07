@@ -238,6 +238,27 @@ without it.
 - **Caddy:** `encode zstd gzip` inside the site block of the `Caddyfile`.
 - **nginx:** `gzip on;` with `gzip_types application/json text/css application/javascript;` (HTML is on by default).
 
+## Upgrading to v0.30.0 (project health)
+
+Nothing manual: `migrate` applies migrations 0051 and 0052 before `app` starts. Both are additive. 0051 adds three
+tables (`project_health`, `project_health_changes`, `project_health_acks`), `instance_settings.health_thresholds` (the
+default thresholds) and `tasks.status_changed_at` (existing tasks get their `updated_at`, the best known instant of
+their last status change). 0052 adds `instance_settings.version` (1). No existing data is otherwise changed. No new
+environment variable, dependency, public route or image change.
+
+- **The scheduler starts evaluating** in the same process: each project in draft, active or on hold at most once an
+  hour, up to 200 projects per tick, the least recently evaluated first. Opening a project's health or the portfolio
+  also evaluates it.
+- **Nothing is notified on the first evaluation:** a project's first reading is recorded as its starting point (a change
+  from `null`), with no notice, push or `project.health_worsened` event, so projects already at risk when you upgrade
+  do not flood their owners. Notices and events start with the next worsening.
+- **Notices:** a new kind, `project_health`, to the project's owner (at most once a day per project), on by default for
+  push. People can turn it off in their notification preferences.
+- **Settings:** `PATCH /settings` accepts an optional `version`; clients that do not send it keep working. Thresholds
+  are in Settings → «Salut dels projectes» (admin); `healthThresholds: null` restores the defaults.
+- **MCP:** three new read tools in the `Projects` group (portfolio, a project's health, its changes), plus
+  acknowledging and withdrawing a signal for a person's own token (never for agents or OAuth assistants).
+
 ## Upgrading to v0.25.0 (installable app and push)
 
 Nothing manual: `migrate` applies migration 0046 before `app` starts. It only adds: three nullable columns on

@@ -1,6 +1,7 @@
 // Project health over time (v0.30.0, project-health OR-1/OR-4): the detail of one project, the team reading kept in
 // `project_health`, its state changes, the notice to the owner and the `project.health_worsened` event. Several
-// replicas may evaluate at once: the reading is written with `version`, so a change is recorded (and notified) once.
+// replicas may evaluate at once: one project's evaluations take turns (an advisory lock from reading the facts to writing
+// the reading), so a change is recorded (and notified) once and never from stale facts.
 import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
 import { projectHealth, projectHealthChanges, projects } from '../../database/schema'
@@ -29,57 +30,71 @@ async function context(db: DbOrTx, now: Date) {
   return { timezone: s.timezone, today: toZoned(now, s.timezone).date, thresholds: healthThresholds(s.healthThresholds) }
 }
 
+/**
+ * One project's evaluations run one at a time (v0.30.0 review): a transaction-scoped advisory lock taken before the
+ * facts are read and held until the reading is written. Without it an evaluation could read the facts, pause while a
+ * newer one (an acknowledgement's) stores its state, and then overwrite it with stale facts: a reverted acknowledgement,
+ * a fake «worsened» change and notice, `since` moved back. Everything inside uses the transaction's own connection.
+ */
+const lockProject = (tx: DbOrTx, projectId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`whitespring.health:${projectId}`}))`)
+
 /** The team reading of one project, kept if it changed. Returns null for a project without health (completed, archived). */
-async function evaluateTeam(db: DbOrTx, projectId: string, now: Date) {
-  const ctx = await context(db, now)
-  const facts = await loadFacts(db, projectId, ctx.today, ctx.timezone)
-  const acks = await activeAcks(db, projectId)
-  const team = reading(facts, ctx.thresholds, null, acks)
-  await endAcks(db, team.ended)
-  const stored = team.reading.level ? await recordTeamReading(projectId, facts.project, team.reading.level, storedSignals(team.full), now, ctx.today) : null
-  return { ctx, facts, acks, team, stored }
+async function evaluateTeam(projectId: string, now: Date) {
+  return getDb().transaction(async (tx) => {
+    await lockProject(tx, projectId)
+    const ctx = await context(tx, now)
+    const facts = await loadFacts(tx, projectId, ctx.today, ctx.timezone)
+    const acks = await activeAcks(tx, projectId)
+    const team = reading(facts, ctx.thresholds, null, acks)
+    await endAcks(tx, team.ended)
+    const stored = team.reading.level ? await writeTeamReading(tx, projectId, facts.project, team.reading.level, storedSignals(team.full), now, ctx.today) : null
+    return { ctx, facts, acks, team, stored }
+  })
 }
 
 /**
  * Writes the team reading when it changed: a new level records a change (B6); a worse reading notifies the owner (once
  * a day per project) and emits `project.health_worsened` (B7). The first reading of a project is its starting point: it
- * is recorded, but nothing is notified. Returns the stored row.
+ * is recorded, but nothing is notified. Returns the stored row. Takes the project's lock (see `lockProject`).
  */
 export async function recordTeamReading(projectId: string, project: { name: string, ownerId: string }, level: HealthLevel, signals: StoredSignal[], now: Date, today: string) {
-  const db = getDb()
-  const [cur] = await db.select().from(projectHealth).where(eq(projectHealth.projectId, projectId))
+  return getDb().transaction(async (tx) => {
+    await lockProject(tx, projectId)
+    return writeTeamReading(tx, projectId, project, level, signals, now, today)
+  })
+}
+
+/** `recordTeamReading` inside a transaction that already holds the project's lock. Only `tx`: no other connection. */
+async function writeTeamReading(tx: DbOrTx, projectId: string, project: { name: string, ownerId: string }, level: HealthLevel, signals: StoredSignal[], now: Date, today: string) {
+  const [cur] = await tx.select().from(projectHealth).where(eq(projectHealth.projectId, projectId))
   if (!cur) {
-    return db.transaction(async (tx) => {
-      const [row] = await tx.insert(projectHealth).values({ projectId, level, signals, since: now, evaluatedAt: now }).onConflictDoNothing().returning()
-      if (!row) return (await tx.select().from(projectHealth).where(eq(projectHealth.projectId, projectId)))[0]!
-      await tx.insert(projectHealthChanges).values({ projectId, from: null, to: level, signals, at: now })
-      return row
-    })
+    const [row] = await tx.insert(projectHealth).values({ projectId, level, signals, since: now, evaluatedAt: now }).onConflictDoNothing().returning()
+    if (!row) return (await tx.select().from(projectHealth).where(eq(projectHealth.projectId, projectId)))[0]!
+    await tx.insert(projectHealthChanges).values({ projectId, from: null, to: level, signals, at: now })
+    return row
   }
   const levelChanged = cur.level !== level
   if (!levelChanged && JSON.stringify(cur.signals) === JSON.stringify(signals)) {
-    await db.update(projectHealth).set({ evaluatedAt: now }).where(and(eq(projectHealth.projectId, projectId), lt(projectHealth.evaluatedAt, now)))
+    await tx.update(projectHealth).set({ evaluatedAt: now }).where(and(eq(projectHealth.projectId, projectId), lt(projectHealth.evaluatedAt, now)))
     return { ...cur, evaluatedAt: now }
   }
-  return db.transaction(async (tx) => {
-    const [row] = await tx.update(projectHealth).set({ level, signals, since: levelChanged ? now : cur.since, evaluatedAt: now, version: sql`${projectHealth.version} + 1` })
-      .where(and(eq(projectHealth.projectId, projectId), eq(projectHealth.version, cur.version))).returning()
-    // Another replica wrote this reading first: it records the change, notifies and emits; nothing more here.
-    if (!row) return (await tx.select().from(projectHealth).where(eq(projectHealth.projectId, projectId)))[0]!
-    if (levelChanged) await tx.insert(projectHealthChanges).values({ projectId, from: cur.level, to: level, signals, at: now })
-    if ((level === 'at_risk' || level === 'off_track') && worsened({ level: cur.level, signals: cur.signals }, { level, signals })) {
-      await emitEvent(tx, null, 'project.health_worsened', projectId, { from: cur.level, to: level, signals: signals.map(s => s.code) })
-      const owner = await recipient(project.ownerId)
-      const sees = owner && await requireVisibleProject(owner, projectId, tx).then(() => true, () => false)
-      if (sees) {
-        await notify(tx, {
-          userId: project.ownerId, kind: 'project_health', title: `${project.name}: ${LEVEL_TEXT[level]}`, resourceType: 'project', resourceId: projectId,
-          path: `/projects/${projectId}?tab=summary`, dedupeKey: `health:${projectId}:${today}`,
-        })
-      }
+  // The lock serialises this installation's evaluations; `version` still guards any other writer.
+  const [row] = await tx.update(projectHealth).set({ level, signals, since: levelChanged ? now : cur.since, evaluatedAt: now, version: sql`${projectHealth.version} + 1` })
+    .where(and(eq(projectHealth.projectId, projectId), eq(projectHealth.version, cur.version))).returning()
+  if (!row) return (await tx.select().from(projectHealth).where(eq(projectHealth.projectId, projectId)))[0]!
+  if (levelChanged) await tx.insert(projectHealthChanges).values({ projectId, from: cur.level, to: level, signals, at: now })
+  if ((level === 'at_risk' || level === 'off_track') && worsened({ level: cur.level, signals: cur.signals }, { level, signals })) {
+    await emitEvent(tx, null, 'project.health_worsened', projectId, { from: cur.level, to: level, signals: signals.map(s => s.code) })
+    const owner = await recipient(project.ownerId, tx)
+    const sees = owner && await requireVisibleProject(owner, projectId, tx).then(() => true, () => false)
+    if (sees) {
+      await notify(tx, {
+        userId: project.ownerId, kind: 'project_health', title: `${project.name}: ${LEVEL_TEXT[level]}`, resourceType: 'project', resourceId: projectId,
+        path: `/projects/${projectId}?tab=summary`, dedupeKey: `health:${projectId}:${today}`,
+      })
     }
-    return row
-  })
+  }
+  return row
 }
 
 /** The scheduler's pass: every project with a health not evaluated in the last hour. Returns how many were evaluated. */
@@ -93,7 +108,7 @@ export async function runHealthCheck(now = new Date()) {
   let n = 0
   for (const p of due) {
     try {
-      await evaluateTeam(db, p.id, now)
+      await evaluateTeam(p.id, now)
       n++
     }
     catch (err) { console.error('[health] evaluation failed', (err as { code?: string }).code ?? (err as Error).name) }
@@ -114,8 +129,7 @@ export interface ProjectHealthView extends Reading {
  * every signal with all its elements (an acknowledgement keeps them all, not the 20 shown).
  */
 export async function personReading(actor: Actor, p: { id: string, name: string, ownerId: string }, now = new Date()) {
-  const db = getDb()
-  const { ctx, facts, acks, team, stored } = await evaluateTeam(db, p.id, now)
+  const { ctx, facts, acks, team, stored } = await evaluateTeam(p.id, now)
   let mine = team.reading
   let full = team.full
   // Completed and archived projects have no health: no level and no signals.
@@ -126,7 +140,7 @@ export async function personReading(actor: Actor, p: { id: string, name: string,
     // The acknowledgements ended by the team reading are no longer active for this one either.
     const ended = new Set(team.ended.map(e => e.id))
     const own = reading(facts, ctx.thresholds, finance, acks.filter(a => !ended.has(a.id)))
-    await endAcks(db, own.ended)
+    await endAcks(getDb(), own.ended)
     mine = own.reading
     full = own.full
   }

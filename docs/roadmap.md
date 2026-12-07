@@ -82,9 +82,12 @@ en quatre versions:
    ([brief](../product/features/accounting-treasury.md), [spec](../product/specs/accounting-treasury.md)).
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
-Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2026-12-02):
-[mapa `project-health`](../product/plans/project-health/map.md) · [brief](../product/features/project-health.md) ·
-[spec](../product/specs/project-health.md); a punt per construir des de l'OR-1.
+**v0.30.0, salut dels projectes:** construïda a la branca `claude/project-health` (OR-1–OR-6), en revisió i sense
+publicar ([changelog](../product/v0.30.0/changelog.md)): Cartera a Projectes, insígnia a la llista, targeta «Salut» al
+Resum amb reconeixements, projectes en risc a Avui, avís al responsable, activador `project.health_worsened`, llindars a
+Configuració, i tot per API, MCP, l'assistent i el resum setmanal ([mapa `project-health`](../product/plans/project-health/map.md) ·
+[brief](../product/features/project-health.md) · [spec](../product/specs/project-health.md)). Queda l'OR-7
+(accessibilitat, e2e de la versió i verificació).
 
 Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT): publicada el 2026-12-07
 ([mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·

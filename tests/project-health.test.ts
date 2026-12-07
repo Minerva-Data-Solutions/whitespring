@@ -304,6 +304,46 @@ describe('acknowledgements are honoured (B5)', () => {
     expect(ended!.endedAt).not.toBeNull()
   })
 
+  it('an evaluation that read its facts before an acknowledgement never overwrites the reading made after it', async () => {
+    const { ana, p } = await overdue()
+    const h0 = await getProjectHealth(ana, p.id)
+    expect(h0.level).toBe('at_risk')
+    const items = signal(h0, 'milestone_overdue')!.items.map(i => `${i.type}:${i.id}`)
+    const waiting = async () => ((await db().execute(sql`select count(*)::int as n from pg_locks where not granted`)).rows[0] as { n: number }).n
+    async function until(n: number) {
+      for (let i = 0; i < 250 && (await waiting()) < n; i++) await new Promise(r => setTimeout(r, 20))
+      expect(await waiting()).toBeGreaterThanOrEqual(n)
+    }
+    // Hold the stored reading: the first evaluation reads its facts (no acknowledgement yet) and stops before writing.
+    let release!: () => void
+    let locked!: () => void
+    const held = new Promise<void>((r) => { release = r })
+    const isLocked = new Promise<void>((r) => { locked = r })
+    const blocker = db().transaction(async (tx) => {
+      await tx.execute(sql`lock table project_health in access exclusive mode`)
+      locked()
+      await held
+    })
+    await isLocked
+    const first = getProjectHealth(ana, p.id)
+    await until(1)
+    // Meanwhile the signal is acknowledged and evaluated again: that evaluation waits its turn.
+    await ack(p.id, ana.userId, addDays(await today(), 5), items)
+    const second = getProjectHealth(ana, p.id)
+    await until(2)
+    release()
+    await blocker
+    await first
+    expect((await second).level).toBe('on_track')
+    // The stored reading is the acknowledged one: no stale write after it, no fake «worsened» change or event.
+    const [stored] = await db().select().from(projectHealth).where(eq(projectHealth.projectId, p.id))
+    expect(stored).toMatchObject({ level: 'on_track', signals: [] })
+    const rows = await db().select().from(projectHealthChanges).where(eq(projectHealthChanges.projectId, p.id))
+    expect(rows.map(r => [r.from, r.to]).sort()).toEqual([['at_risk', 'on_track'], [null, 'at_risk']].sort())
+    expect(await db().select().from(automationEvents).where(eq(automationEvents.type, 'project.health_worsened'))).toHaveLength(0)
+    expect((await getProjectHealth(ana, p.id)).level).toBe('on_track')
+  })
+
   it('a new element ends it (worsened)', async () => {
     const { ana, p } = await overdue()
     const a = await ack(p.id, ana.userId, addDays(await today(), 10), ['milestone:00000000-0000-0000-0000-000000000000'])

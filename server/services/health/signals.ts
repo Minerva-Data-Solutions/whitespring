@@ -1,7 +1,7 @@
 // The eight health signals of a project (v0.30.0, project-health 02): what the database says (facts, loaded once per
 // project) and one pure evaluator per signal. Unknown is never healthy: a signal that cannot be judged says why.
 import { and, asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
-import type { DbOrTx } from '../../database'
+import { inTurn, type DbOrTx } from '../../database'
 import {
   budgetRevisions, clientRequests, comments, deliverables, milestones, projects, projectUpdates, tasks, timeEntries, user,
 } from '../../database/schema'
@@ -65,7 +65,7 @@ export async function loadFacts(db: DbOrTx, projectId: string, today: string, ti
     contractType: projects.contractType, createdAt: projects.createdAt, portalEnabled: projects.portalEnabled,
   }).from(projects).where(eq(projects.id, projectId))
   const team = sql`${user.role} in ('admin', 'member')`
-  const [[est], [rev], [hours], overdue, [comm], [upd], requests, blocked] = await Promise.all([
+  const [[est], [rev], [hours], overdue, [comm], [upd], requests, blocked] = await inTurn([
     db.select({
       done: sql<number>`coalesce(sum(${tasks.estimateMinutes}) filter (where ${tasks.status} = 'done'), 0)::int`,
       total: sql<number>`coalesce(sum(${tasks.estimateMinutes}) filter (where ${tasks.status} <> 'cancelled'), 0)::int`,

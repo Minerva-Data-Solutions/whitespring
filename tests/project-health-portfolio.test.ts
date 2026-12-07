@@ -194,6 +194,20 @@ describe('acknowledgements (OR-3)', () => {
     expect(await db().select().from(projectHealthAcks)).toHaveLength(1)
   })
 
+  it('more concurrent acknowledgements than pool connections all finish (no transaction waits for a second connection)', async () => {
+    const { admin, ana, area } = await setup()
+    const until = addDays(await today(), 5)
+    const ps = []
+    for (let i = 0; i < 12; i++) ps.push(await atRisk(ana, area.id, `Web ${i}`))
+    // Ana and an admin (who also reads the finance summary), half with an Idempotency-Key: 12 > the pool's 10.
+    const all = Promise.all(ps.map((p, i) => acknowledgeSignal(i % 2 ? admin : ana, p.id, { signal: 'milestone_overdue', reason: 'X', until }, i % 3 ? `k-${i}` : undefined)))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stuck = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('pool starved')), 15_000) })
+    const hs = await Promise.race([all, stuck]).finally(() => clearTimeout(timer))
+    expect(hs.map(h => h.level)).toEqual(ps.map(() => 'on_track'))
+    expect(await db().select().from(projectHealthAcks).where(sql`ended_at is null`)).toHaveLength(12)
+  })
+
   it('B5 end to end: expiry and worsening bring the signal back and say why', async () => {
     const { ana, area } = await setup()
     const p = await atRisk(ana, area.id, 'Web')
