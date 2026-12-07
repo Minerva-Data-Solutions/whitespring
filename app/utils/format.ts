@@ -51,6 +51,8 @@ export function formatMoney(amount: string | null | undefined, currency: string,
 
 /** Task statuses in workflow order (labels: `tasks.status.*`). */
 export const TASK_STATUSES = ['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'] as const
+/** Task priorities, lowest first (labels: `tasks.priorities.*`). */
+export const TASK_PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const
 
 /** Pattern for an amount typed by a person: digits and up to two decimals after a comma or a point. */
 export const AMOUNT_PATTERN = String.raw`\d+([.,]\d{1,2})?`
