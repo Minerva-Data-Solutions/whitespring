@@ -107,10 +107,10 @@ watch(conflict, (c) => { if (!c) showTheirs.value = false })
  * being written: only another task, a description that changed on the server with no draft, or `remount` reset it.
  */
 async function read(id: string, opts: { remountEditor?: EditorApi | null } = {}) {
-  failed.value = false
   try {
     const s = await $fetch<Sheet>(`/api/v1/tasks/${id}` as string)
     if (taskId.value !== id) return // another task was opened meanwhile
+    failed.value = false // only a read that worked clears the error (a «Retry» that fails again keeps it)
     // A decided suggestion remounts the editor that reviewed it, if it is still there (another read may have shown a
     // newer description in a new editor, where someone may be typing already).
     const remount = opts.remountEditor !== undefined && opts.remountEditor === editorRef.value
@@ -135,7 +135,7 @@ async function read(id: string, opts: { remountEditor?: EditorApi | null } = {})
   catch (e) {
     // The task on screen read again: it stays, with what is typed, and the toast says the read failed. Not after a
     // decided suggestion (its editor waits read-only): the error and its «Retry» read it whole again.
-    if (task.value?.id === id && opts.remountEditor === undefined) toasts.error(e)
+    if (task.value?.id === id && opts.remountEditor === undefined && !failed.value) toasts.error(e)
     else failed.value = true
   }
 }
@@ -163,6 +163,7 @@ async function follow(id: string | null, before: string | null) {
       firstSeen = id
     }
     task.value = null
+    failed.value = false
     editingDue.value = false
     descOpen.value = false
     await nextTick()
@@ -399,28 +400,24 @@ function parseEstimate(text: string): number | null | undefined {
   const m = parseDuration(text)
   return m === null || m > MAX_MINUTES ? undefined : m // undefined: not a duration
 }
-let estTyped: string | null = null // the estimate being saved, as typed
-watch(() => [task.value?.id, task.value?.estimateMinutes] as const, (now, before) => {
-  // Another estimate typed while the previous one is saved stays in the field (it goes on its own Enter).
-  if (before && now[0] === before[0] && estTyped !== null && estDraft.value !== estTyped) return
-  estDraft.value = hours(task.value?.estimateMinutes)
-  estInvalid.value = false
-}, { immediate: true })
+// While an estimate is being saved the field is read-only (it keeps the focus): one estimate at a time, no answer
+// racing what is typed next.
+const estSaving = ref(false)
+watch(() => [task.value?.id, task.value?.estimateMinutes], () => { estDraft.value = hours(task.value?.estimateMinutes); estInvalid.value = false }, { immediate: true })
 function onEstInput() {
   if (estInvalid.value) estInvalid.value = parseEstimate(estDraft.value) === undefined // once said, it follows the typing
 }
 async function commitEstimate() {
   const s = task.value
   if (!s || estDraft.value.trim() === hours(s.estimateMinutes)) { estInvalid.value = false; return }
-  const typed = estDraft.value
-  const m = parseEstimate(typed)
+  if (estSaving.value) return
+  const m = parseEstimate(estDraft.value)
   estInvalid.value = m === undefined
   if (m === undefined) return
-  estTyped = typed
+  estSaving.value = true
   try { if (m !== s.estimateMinutes && await patch({ estimateMinutes: m })) await rereadHours(s.id) }
-  finally { estTyped = null }
-  // Written as the server has it — unless another estimate was typed meanwhile (it goes on its own Enter).
-  if (task.value === s && estDraft.value === typed) estDraft.value = hours(s.estimateMinutes)
+  finally { estSaving.value = false }
+  if (task.value === s) estDraft.value = hours(s.estimateMinutes) // written as the server has it
 }
 /** «Per sobre» is the server's (the PATCH answers the task, not the sheet): read it again, with the hours, at once. Only
  *  those two fields, so a description being written is never touched. */
@@ -433,6 +430,7 @@ async function rereadHours(id: string) {
   catch { /* the next read of the sheet brings it */ }
 }
 function stepEstimate(delta: 1 | -1) {
+  if (estSaving.value) return
   const now = parseEstimate(estDraft.value)
   if (now === undefined) { estInvalid.value = true; return }
   estDraft.value = hours(Math.max(0, Math.round((now ?? 0) / 15) * 15 + delta * 15))
@@ -689,7 +687,7 @@ const moreSummary = computed(() => {
                 <div class="form-control min-w-0">
                   <label :for="`${uid}-est`" class="label">{{ t('taskSheet.estimateHours') }}</label>
                   <input
-                    :id="`${uid}-est`" ref="estInput" v-model="estDraft" type="text" inputmode="decimal" autocomplete="off" :placeholder="t('taskSheet.estimatePlaceholder')"
+                    :id="`${uid}-est`" ref="estInput" v-model="estDraft" :readonly="estSaving" :aria-busy="estSaving" type="text" inputmode="decimal" autocomplete="off" :placeholder="t('taskSheet.estimatePlaceholder')"
                     class="input input-sm w-full num max-sm:h-9" :style="estInvalid ? { borderColor: 'var(--color-error)' } : undefined" :aria-invalid="estInvalid" :aria-describedby="estInvalid ? `${uid}-est-err` : undefined"
                     @input="onEstInput" @blur="commitEstimate" @keydown.enter.prevent="commitEstimate"
                     @keydown.up.prevent="stepEstimate(1)" @keydown.down.prevent="stepEstimate(-1)"
