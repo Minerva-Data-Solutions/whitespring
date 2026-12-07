@@ -1,5 +1,6 @@
 // task-board OR-3: moving a card with «Mou…» (the one-click alternative to dragging): announced, the focus follows the
 // card to its new column; a cancel can be undone; a stale version puts the card back. Desktop and 375 px.
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
@@ -117,6 +118,21 @@ async function tabTo(page: Page, match: (el: { text: string, id: string }) => bo
   throw new Error('focus target not reached with Tab')
 }
 
+/** From a focused card, the arrows to the card titled `title` (down each column, then on to the next one). */
+async function arrowTo(page: Page, title: string) {
+  const focusedTitle = () => page.evaluate(() => document.activeElement?.closest('[data-card-id]')?.querySelector('a')?.textContent?.trim() ?? '')
+  for (let i = 0; i < 30; i++) {
+    if (await focusedTitle() === title) return
+    const before = await page.evaluate(() => document.activeElement?.id)
+    await page.keyboard.press('ArrowDown')
+    if (await page.evaluate(() => document.activeElement?.id) === before) {
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Home')
+    }
+  }
+  throw new Error(`card «${title}» not reached with the arrows`)
+}
+
 // task-board OR-5: the whole walk with the keyboard only — move with «Mou…», reach the column (its button on a wide
 // screen, the status select on a phone), open the task sheet and close it, with visible focus.
 test('board, keyboard only: move a card, reach its column, open and close the task', async ({ page }) => {
@@ -131,7 +147,11 @@ test('board, keyboard only: move a card, reach its column, open and close the ta
     await tabTo(page, f => f.text === 'Estat següent')
     for (let i = 0; i < 7 && !(await page.getByRole('link', { name: title, exact: true }).count()); i++) await page.keyboard.press('Enter')
   }
-  await tabTo(page, f => f.text === `Mou… ${title}`)
+  // The cards are one Tab stop (keyboard-first OR-8): Tab reaches the board, the arrows the card, Tab its «Mou…».
+  await tabTo(page, f => f.id.startsWith('board-card-'))
+  await expectVisibleFocus(page)
+  await arrowTo(page, title)
+  await tabTo(page, f => f.text === `Mou… ${title}`, 8)
   await expectVisibleFocus(page)
   await page.keyboard.press('Enter')
   await tabTo(page, f => f.text === 'Bloquejada', 8)
@@ -157,4 +177,76 @@ test('board, keyboard only: move a card, reach its column, open and close the ta
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveJSProperty('open', false)
   await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.trim())).toBe(title)
+})
+
+// keyboard-first OR-8 (decision 04): the board with arrows and letters. The cards are one Tab stop; ↑↓ within a column,
+// ←→ between columns (same index or the nearest); S → «rev» → Enter moves the card to «En revisió», where it keeps the
+// focus; the toast says it and ⌘Z puts it back; Enter opens the sheet. Desktop and 375 px (one column at a time: ←→
+// switch the status shown). Its own project and tasks.
+test('board, arrows and letters: S changes the status, the card keeps the focus, ⌘Z undoes it', async ({ page }) => {
+  const api = page.request
+  const tag = `Taul${Date.now().toString(36)}`
+  const team = (await (await api.get('/api/v1/areas')).json() as { id: string, name: string }[]).find(a => a.name === 'Equip')!
+  const project = await (await api.post('/api/v1/projects', { data: { areaId: team.id, name: `Projecte ${tag}`, status: 'active' } })).json() as { id: string }
+  const ids: string[] = []
+  for (let i = 1; i <= 3; i++) ids.push((await (await api.post(`/api/v1/projects/${project.id}/tasks`, { data: { title: `${tag} ${i}` } })).json() as { id: string }).id)
+  const read = async (id: string) => (await (await api.get(`/api/v1/tasks/${id}`)).json()) as { status: string, version: number }
+  const third = await read(ids[2]!)
+  expect((await api.patch(`/api/v1/tasks/${ids[2]}`, { data: { version: third.version, status: 'ready' } })).status()).toBe(200)
+
+  await open(page, '/tasks?view=board')
+  await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
+  await page.getByRole('searchbox').fill(tag)
+  const pick = page.getByRole('combobox', { name: 'Estat que es mostra' })
+  if (await pick.isVisible()) await pick.selectOption('pending')
+  const card = (id: string) => page.locator(`[data-card-id="${id}"]`)
+  const inColumn = (status: string, id: string) => page.locator(`.board section[data-column="${status}"] [data-card-id="${id}"]`)
+  await expect(page.locator('.board section[data-column="pending"] [data-card-id]')).toHaveCount(2)
+  const pending = await page.locator('.board section[data-column="pending"] [data-card-id]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cardId!))
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+
+  // From nowhere, ↓ enters the board on the first card; ↓ walks the column, → goes to the next one with cards (the
+  // nearest index), ← comes back.
+  await page.keyboard.press('ArrowDown')
+  await expect(card(pending[0]!)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(card(pending[1]!)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(inColumn('ready', ids[2]!)).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(card(pending[0]!)).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(card(pending[1]!)).toBeFocused()
+  // One Tab stop: the active card has tabindex 0, the others -1, and the other cards' links leave the Tab order.
+  await expect(card(pending[1]!)).toHaveAttribute('tabindex', '0')
+  await expect(card(pending[0]!)).toHaveAttribute('tabindex', '-1')
+  await expect(card(pending[0]!).getByRole('link').first()).toHaveAttribute('tabindex', '-1')
+  await expect(page.locator('.board section[data-column="pending"] ul')).toHaveAttribute('aria-label', 'Pendent: 2 tasques')
+
+  // S → «rev» → Enter: the card is in «En revisió» (a phone shows that column now), it keeps the focus, the toast says it.
+  await page.keyboard.press('s')
+  const picker = page.locator('dialog[open]').getByRole('combobox', { name: / · / })
+  await expect(picker).toBeVisible()
+  await page.keyboard.type('rev')
+  await page.keyboard.press('Enter')
+  await expect(picker).toBeHidden()
+  await expect(inColumn('in_review', pending[1]!)).toBeFocused()
+  await expect(page.locator('.toast').getByText('Estat: En revisió')).toBeVisible()
+  expect((await read(pending[1]!)).status).toBe('in_review')
+  expect(await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze().then(r => r.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`))).toEqual([])
+
+  // ⌘Z (Ctrl+Z) while the toast is on screen: back to «Pendent», still focused.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('.toast').getByText(/^Desfet: Estat: En revisió/)).toBeVisible()
+  await expect(inColumn('pending', pending[1]!)).toBeFocused()
+  expect((await read(pending[1]!)).status).toBe('pending')
+
+  // Enter opens the active card's sheet; Esc closes it and the card has the focus again.
+  await page.keyboard.press('Enter')
+  const sheet = page.locator('dialog.task-sheet')
+  await expect(sheet).toHaveJSProperty('open', true)
+  await expect(page).toHaveURL(new RegExp(`task=${pending[1]}`))
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveJSProperty('open', false)
+  await expect(card(pending[1]!)).toBeFocused()
 })

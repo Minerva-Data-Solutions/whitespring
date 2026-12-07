@@ -1413,6 +1413,12 @@
       "bar": "Accions sobre les tasques seleccionades"
     }
   },
+  "taskBoard": {
+    "keys": {
+      "column": "{status}: cap tasca | {status}: 1 tasca | {status}: {n} tasques",
+      "hint": "Fletxes: entre targetes i columnes. S: canvia l'estat. Enter: obre la tasca."
+    }
+  },
   "goals": {
     "title": "Objectius",
     "subtitle": "Objectius de la setmana o del mes: de l'empresa o teus.",

@@ -5,8 +5,9 @@
 //   useTaskOrigin().provide({ ids: () => rows.map(r => r.id), returnTo: id => rows.setActive(id) })   // a list, in setup
 //   const { neighbour, returnTo } = useTaskOrigin()                                                  // the sheet
 //
-// One list at a time: the last one mounted that provides it (a page shows one list of tasks with keys at a time); it
-// goes away when that list unmounts. Module state filled only in the browser, as the shortcut registry.
+// One list at a time: the last one mounted that provides it (a page shows one list of tasks with keys at a time); when
+// it unmounts, the one before it (still mounted) takes over again — Tasks' list after its board view (OR-8). Module
+// state filled only in the browser, as the shortcut registry.
 export interface TaskOrigin {
   /** The ids in the order the list shows them now. */
   ids: () => readonly string[]
@@ -14,13 +15,21 @@ export interface TaskOrigin {
   returnTo?: (id: string) => void
 }
 
+const providers: TaskOrigin[] = []
 const origin = shallowRef<TaskOrigin | null>(null)
 
 export function useTaskOrigin() {
   function provide(o: TaskOrigin) {
     if (import.meta.server) return
+    providers.push(o)
     origin.value = o
-    if (getCurrentInstance()) onBeforeUnmount(() => { if (origin.value === o) origin.value = null })
+    if (getCurrentInstance()) {
+      onBeforeUnmount(() => {
+        const i = providers.indexOf(o)
+        if (i >= 0) providers.splice(i, 1)
+        origin.value = providers.at(-1) ?? null
+      })
+    }
   }
   /** The task next to `id` in the origin list (`delta` 1: the next one), or null at either end or outside the list. */
   function neighbour(id: string, delta: 1 | -1): string | null {

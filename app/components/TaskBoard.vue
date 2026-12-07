@@ -4,6 +4,7 @@
 // cancelled are narrow and folded (the last two weeks) until opened. The board is a focusable region that scrolls
 // sideways inside itself, never the page.
 import type { BoardCard } from './TaskCard.vue'
+import type { TaskRef } from '~/composables/useTaskKeys'
 
 interface Column { status: string, count: number, truncated: boolean, tasks: BoardCard[] }
 // `filtered`: the page applies filters, so an empty board means «nothing matches» and offers to clear them (`clear`).
@@ -100,12 +101,53 @@ function step(by: number) {
   if (!list.length) return
   current.value = list[(Math.max(0, statusIndex.value) + by + list.length) % list.length]!.status
 }
+
+// ---- the keyboard (keyboard-first OR-8, decision 04): the cards are one Tab stop; ↑↓ within a column, ←→ between
+// columns (the same index or the nearest), Home/End, Enter opens the sheet, and the task letters (S A I D P E T L) act on
+// the active card. S is the keyboard's way to change the status (as dragging is the mouse's, and «Mou…» the touch
+// one): the card moves to its column and keeps the focus. Folded columns and columns without cards are skipped.
+const router = useRouter()
+const { sheetLink } = useTaskSheet()
+const openSheet = (id: string) => router.push(sheetLink(id))
+const walkable = computed(() => (data.value?.columns ?? []).filter(c => !folded(c.status)))
+const cardColumns = computed(() => walkable.value.map(c => ({ key: c.status, ids: c.tasks.map(x => x.id), shown: !narrow.value || c.status === current.value })))
+const shownCards = computed(() => cardColumns.value.reduce((n, c) => n + (c.shown ? c.ids.length : 0), 0))
+const cards = useActiveCard({ columns: cardColumns, container: scroller, open: openSheet, show: (s) => { if (narrow.value) current.value = s } })
+const activeCard = computed(() => walkable.value.flatMap(c => c.tasks).find(x => x.id === cards.activeId.value) ?? null)
+const toTaskRef = (c: BoardCard): TaskRef => ({ id: c.id, version: c.version, title: c.title, status: c.status, assigneeId: c.assigneeId, priority: c.priority, dueDate: c.dueDate, estimateMinutes: c.estimateMinutes })
+/** After a change made with the letters (or its undo): the board is read again; the active card keeps the focus. */
+async function afterKeys() {
+  emit('changed')
+  await refresh()
+}
+useTaskKeys({
+  scope: 'list',
+  current: () => (cards.engaged() && activeCard.value && !openMenu.value ? [toTaskRef(activeCard.value)] : []),
+  onUpdated: () => afterKeys(),
+  reload: () => afterKeys(),
+})
+// Changes made from ⌘K or the sheet over the board: read it again, so its cards keep the new versions.
+useTaskUpdates().on((tasks) => { if (tasks.some(x => walkable.value.some(c => c.tasks.some(y => y.id === x.id)))) void refresh() })
+// The sheet's J/K walk the board in reading order — down a column, then on to the next one; closing the sheet there
+// makes the last task seen the active card.
+useTaskOrigin().provide({ ids: () => cardColumns.value.flatMap(c => c.ids), returnTo: id => cards.setActive(id) })
+// «The current task» for ⌘K: the active card while the board has the focus.
+const currentTask = useCurrentTask()
+function syncCurrent() {
+  const a = activeCard.value
+  if (a && cards.engaged()) currentTask.set(toTaskRef(a))
+}
+watch(activeCard, syncCurrent)
+const onBoardFocus = () => nextTick(syncCurrent)
+onBeforeUnmount(() => { if (currentTask.current.value && walkable.value.some(c => c.tasks.some(x => x.id === currentTask.current.value!.id))) currentTask.clear() })
+const columnLabel = (col: Column) => t('taskBoard.keys.column', { status: statusName(col.status), n: col.count }, col.count)
 defineExpose({ refresh })
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
     <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
+    <p id="board-keys-hint" class="sr-only">{{ t('taskBoard.keys.hint') }}</p>
     <div v-if="undo" class="alert alert-sm py-2 flex flex-wrap items-center gap-2 text-sm">
       <span>{{ t('board.cancelled', { title: undo.card.title }) }}</span>
       <button type="button" class="btn btn-sm" @click="undoCancel">{{ t('board.undo') }}</button>
@@ -137,11 +179,12 @@ defineExpose({ refresh })
     </nav>
     <div
       v-if="data && !error && !empty" id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col items-start overflow-x-auto pb-2 focus-visible:outline-2"
-      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" tabindex="0" role="region"
+      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" :tabindex="shownCards ? undefined : 0" role="region"
       :aria-label="narrow ? t('projectView.statusCount', { status: t(`tasks.status.${current}`), n: data.columns[statusIndex]?.count ?? 0 }) : t('board.label')" :aria-busy="loadState === 'pending'"
+      v-on="cards.containerEvents" @focusin="onBoardFocus"
     >
       <section
-        v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`"
+        v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`" :data-column="col.status"
         class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
         @dragover.prevent="dragging && (over = col.status)" @dragleave="over === col.status && (over = null)" @drop.prevent="drop(col.status)"
       >
@@ -161,12 +204,12 @@ defineExpose({ refresh })
           </h2>
           <button v-if="CLOSED.includes(col.status) && !narrow" type="button" class="btn btn-ghost btn-sm self-start" :aria-expanded="true" @click="toggle(col.status)">{{ t('board.fold', { status: t(`tasks.status.${col.status}`) }) }}</button>
           <p v-if="!col.tasks.length" class="muted text-sm">{{ t('board.emptyColumn') }}</p>
-          <ul v-else class="flex flex-col gap-2">
+          <ul v-else class="flex flex-col gap-2" :aria-label="columnLabel(col)">
             <li
               v-for="card in col.tasks" :key="card.id" class="relative" :class="{ 'opacity-50': dragging?.id === card.id }" :draggable="fine"
               @dragstart="dragging = card" @dragend="dragging = null; over = null"
             >
-              <TaskCard :card="card" :show-project="showProject">
+              <TaskCard :card="card" :show-project="showProject" v-bind="cards.cardProps(card.id)" aria-describedby="board-keys-hint">
                 <template #actions>
                   <StartButton :task-id="card.id" :label="card.title" />
                   <PlanButton :task-id="card.id" :label="card.title" :assignee-id="card.assigneeId" />
@@ -177,7 +220,7 @@ defineExpose({ refresh })
                 </template>
               </TaskCard>
               <ul
-                v-if="openMenu === card.id" :id="`board-menu-${card.id}`" class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
+                v-if="openMenu === card.id" :id="`board-menu-${card.id}`" data-board-menu class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
                 :aria-label="t('board.moveTo', { title: card.title })" @keydown="menuKey($event, card)"
               >
                 <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-9" @click="move(card, s)">{{ statusName(s) }}</button></li>

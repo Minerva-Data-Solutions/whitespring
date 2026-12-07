@@ -174,8 +174,16 @@ Done means: la llista de tasques del projecte i les tasques d'Avui tenen la fila
 
 Done means: al tauler es mou entre targetes i columnes amb fletxes i `S` canvia l'estat.
 
-- [ ] `TaskBoard.vue`: ↑↓ dins la columna, ←→ entre columnes, la targeta activa amb focus; lletres com a la llista.
-- [ ] e2e: canviar l'estat d'una targeta amb `S` i desfer-ho.
+- [x] `TaskBoard.vue`: ↑↓ dins la columna, ←→ entre columnes, la targeta activa amb focus; lletres com a la llista.
+- [x] e2e: canviar l'estat d'una targeta amb `S` i desfer-ho.
+
+Decisions d'implementació (INICIALS): `useActiveCard` és el germà de dues dimensions d'`useActiveRow` (sense selecció:
+X no hi és). Les targetes són una parada de Tab; ←→ salten les columnes plegades (Feta, Cancel·lada) i les buides i
+aterren al mateix índex o al més proper; Inici/Fi van a la primera i l'última de la columna; ↓ des del títol d'una
+columna («Ves a…») hi entra. Al mòbil (un estat cada cop) ←→ canvien l'estat que es mostra. J/K del full recorren el
+tauler en ordre de lectura: columna avall i després la següent. «Mou…» i arrossegar es mantenen (tàctil i ratolí);
+`S` és el camí de teclat. Cada columna és una llista amb nom («Pendent: 2 tasques») i cada targeta descriu les
+tecles (`aria-describedby`).
 
 ### OR-9 — Ajuda i preferència
 
