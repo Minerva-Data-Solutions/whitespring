@@ -868,6 +868,29 @@
     "singleKeyShortcutsHelp": "Lletres, / i ? actuen com a dreceres (S canvia l'estat, g t va a Tasques…). Desactiva-les si fas servir un lector de pantalla o el control per veu i et salten sense voler; {palette}, les fletxes, Enter i Esc continuen funcionant.",
     "singleKeyShortcutsOn": "Dreceres d'una tecla activades.",
     "singleKeyShortcutsOff": "Dreceres d'una tecla desactivades.",
+    "appearance": {
+      "theme": "Tema",
+      "help": "Es desa al teu compte: el veuràs igual al mòbil i a l'app instal·lada. Tria amb les fletxes i Enter.",
+      "installation": "El de la instal·lació",
+      "installationHelp": "Ara: {name}. Si l'administració el canvia, el veuràs canviat.",
+      "light": "Clar",
+      "dark": "Fosc",
+      "system": "Clar o fosc, segons el sistema",
+      "current": "Actual",
+      "saved": "Tema desat.",
+      "custom": "Tema propi",
+      "customInUse": "Ara fas servir un tema propi. Tria'n un altre aquí per canviar-lo.",
+      "defaultTheme": "Tema per defecte",
+      "defaultThemeHelp": "El veu qui no n'ha triat cap, i també la pàgina d'entrada. El color principal només canvia els temes Whitespring.",
+      "preset": {
+        "auto": "Automàtic",
+        "whitespring-light": "Whitespring clar",
+        "whitespring-dark": "Whitespring fosc",
+        "dracula": "Dracula",
+        "nord": "Nord",
+        "solarized-light": "Solarized clar"
+      }
+    },
     "workdayStartCompany": "El de l'empresa ({time})",
     "workdayStartOwn": "Un de propi",
     "newArea": "Nova àrea",
@@ -997,6 +1020,10 @@
       "keyboard": {
         "title": "Teclat",
         "hint": "Si les lletres actuen com a dreceres."
+      },
+      "appearance": {
+        "title": "Aparença",
+        "hint": "El tema de colors amb què veus l'app, a tots els teus dispositius."
       },
       "time": {
         "title": "Temps",
@@ -2370,6 +2397,8 @@
     "insufficient_scope": "Aquest token només és de lectura.",
     "token_not_allowed": "Aquesta acció només es pot fer amb una sessió iniciada, no amb un token.",
     "agent_not_allowed": "Un agent no pot fer aquesta acció.",
+    "theme_not_found": "Aquest tema no existeix o no el pots fer servir.",
+    "theme_not_shared": "Només es pot posar per defecte un tema compartit amb l'equip.",
     "not_agent": "Aquest compte no és un agent.",
     "expiry_required": "Els tokens personals han de tenir caducitat.",
     "agent_inactive": "L'agent està desactivat.",
