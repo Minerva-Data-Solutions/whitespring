@@ -2,6 +2,13 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.31.2 — landing amb captures reals de l'Avui nou
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Captures d'Avui | Build de producció amb dades de mostra (`scripts/demo-seed.ts` i una jornada de 8 h, tres venciments i quatre elements de la llista ràpida), Avui a 1440 px (×2) i 390 px (×3), clar i fosc; WebP a les amplades que es mostren | captures de l'app real substitueixen les del prototip |
+| Landing | `e2e/landing.spec.ts` (`landing`, `landing-mobile`): títol, redireccions del web del producte, axe en clar i fosc | 13 de 13 en verd, 0 violacions |
+
 ## v0.31.1 — la versió a Configuració (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
