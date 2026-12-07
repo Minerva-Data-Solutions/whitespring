@@ -49,8 +49,10 @@ const options = computed(() => [
 
 // Pick: drawn at once, saved once the arrows stop (or at once with Enter, or when leaving the page), so moving through
 // the list sends one change and says «Tema desat.» once. Only the answer to the latest save counts. A theme of one's
-// own is drawn with the CSS the server sends back, so it is saved at once.
+// own is drawn with the CSS the server sends back, so it is saved at once. Saves go one after another (the server ends
+// with the last pick) and a new pick makes every earlier answer stale.
 let seq = 0
+let chain: Promise<unknown> = Promise.resolve()
 let timer: ReturnType<typeof setTimeout> | undefined
 let pending: { theme: string | null, before: Me } | null = null
 function pick(value: string, now = false) {
@@ -59,6 +61,7 @@ function pick(value: string, now = false) {
     const theme = value || null
     const preset = theme ? presetTheme(theme) : presetTheme(settings.value?.defaultTheme ?? 'auto')
     pending = { theme, before: pending?.before ?? me.value }
+    seq++
     me.value = { ...me.value, theme, ...(preset ? { activeTheme: preset } : {}) }
     if (!preset) now = true
   }
@@ -69,9 +72,11 @@ async function save() {
   if (!pending) return
   const { theme, before } = pending
   pending = null
-  const mine = ++seq
+  const mine = seq
+  const run = chain.then(() => $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: { theme } }))
+  chain = run.catch(() => {})
   try {
-    const res = await $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: { theme } })
+    const res = await run
     if (mine === seq) {
       me.value = res
       toasts.success(t('settings.appearance.saved'))

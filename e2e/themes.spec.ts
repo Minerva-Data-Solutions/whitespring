@@ -102,6 +102,10 @@ test('create a theme with the keyboard: a contrast error keeps it from saving; f
   await expect(editor(page).getByRole('textbox', { name: 'Nom', exact: true })).toBeFocused()
   await page.keyboard.type(name)
   await expect(editor(page).locator('[data-contrast-report]')).toBeVisible()
+  // Every colour row fits the dialog, also on a phone: its reset button is inside the visible width.
+  const reset = editor(page).locator('[data-color="toneTeal"] button').last()
+  const box = (await reset.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 
   // Light text on the light page: refused, in words and with the ratio; «Desa» is off and says why.
   await typeHex(page, 'Text', '#eeeeee')

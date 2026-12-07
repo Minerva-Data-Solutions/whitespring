@@ -329,6 +329,11 @@ const title = computed(() => (form.mode === 'import' ? t('settings.themes.editor
 <style scoped>
 .color-row { display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto 6.5rem; align-items: center; gap: 0 0.5rem; padding-block: 0.25rem; border-top: 1px solid var(--line); }
 .color-note { grid-column: 1 / -1; }
+/* Narrow screens: the label takes its own line and the swatch, hex and reset share the next one. */
+@media (max-width: 40rem) {
+  .color-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .color-row > :first-child { grid-column: 1 / -1; }
+}
 .color-swatch { width: 2.25rem; height: 1.75rem; padding: 0; border: 1.5px solid var(--color-base-300); border-radius: 0.375rem; background: none; cursor: pointer; }
 .color-swatch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .contrast-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 0.5rem; }
