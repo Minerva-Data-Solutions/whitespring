@@ -74,6 +74,25 @@ const fresh = (task: TaskRef, r: TaskRow): TaskRef => ({
   ...task, version: r.version, title: r.title, status: r.status, assigneeId: r.assigneeId, priority: r.priority, dueDate: r.dueDate, estimateMinutes: r.estimateMinutes,
 })
 
+/**
+ * The letters' «Desfés» toast (one per page, whichever list or sheet made the change). `owns`: ⌘Z is its now (the toast
+ * is on screen and there is something to undo). A page with an undo of its own (Today's replanning) leaves ⌘Z to it
+ * while it `owns` it, and `dismiss`es it when something of its own happens later: one ⌘Z undoes the last change, never
+ * two.
+ */
+export function useTaskUndo() {
+  const toasts = useToasts()
+  const stack = useUndoStack('task-keys')
+  const id = useState<number | null>('task-keys-undo-toast', () => null)
+  const visible = computed(() => id.value !== null && toasts.toasts.value.some(x => x.id === id.value))
+  const owns = computed(() => visible.value && (stack.stack.value.length > 0 || stack.running.value))
+  function dismiss() {
+    if (id.value !== null) toasts.dismiss(id.value)
+    id.value = null
+  }
+  return { id, visible, owns, dismiss }
+}
+
 export function useTaskKeys(opts: TaskKeysOptions) {
   const { t } = useI18n()
   const me = useMe()
@@ -85,8 +104,7 @@ export function useTaskKeys(opts: TaskKeysOptions) {
   const { aria } = useShortcutLabel()
   // One stack and one «Desfés» toast for every place on the page that changes tasks (a list and the sheet over it).
   const undo = useUndoStack('task-keys')
-  const undoToast = useState<number | null>('task-keys-undo-toast', () => null)
-  const undoVisible = computed(() => undoToast.value !== null && toasts.toasts.value.some(x => x.id === undoToast.value))
+  const { id: undoToast, visible: undoVisible, owns: ownsUndo } = useTaskUndo()
   // ⌘Z only undoes what a toast still offers: once it has gone (6 s, or the page changed) the stack is emptied.
   watch(undoVisible, (v) => { if (!v && !undo.running.value) undo.clear() })
   const route = useRoute()
@@ -271,7 +289,7 @@ export function useTaskKeys(opts: TaskKeysOptions) {
         get label() { return actionLabel(a.action, 1) },
         when: () => !busy.value && applies(a), run: () => run(a.action),
       })),
-      { name: 'task.undo', keys: ['mod+z'], scope, group: 'task' as const, get label() { return t('taskKeys.actions.undo') }, when: () => undoVisible.value, run: undoLast },
+      { name: 'task.undo', keys: ['mod+z'], scope, group: 'task' as const, get label() { return t('taskKeys.actions.undo') }, when: () => ownsUndo.value, run: undoLast },
     ])
   }
 

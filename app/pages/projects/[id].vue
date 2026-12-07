@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TaskChange, TaskRef } from '~/composables/useTaskKeys'
 const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
@@ -151,6 +152,16 @@ async function patchTask(task: { id: string, version: number }, patch: Record<st
 async function setStatus(task: { id: string, version: number }, status: string) {
   // Offering to stop the timer only makes sense once the task really is done or cancelled.
   if (await patchTask(task, { status })) await timer.afterStatusChange(task.id, status)
+}
+/** Tasks changed with the letters, ⌘K or the sheet (keyboard-first OR-7): new values and versions into the list, and
+ *  the counters again. */
+function mergeTasks(changed: readonly TaskRef[], change?: TaskChange) {
+  if (!tasks.value) return
+  const r = mergeTaskRows(tasks.value, changed, { change, nameOf: uid => users.value?.find(u => u.id === uid)?.name })
+  if (r.rows === tasks.value) return
+  tasks.value = r.rows
+  void refreshSummary()
+  if (r.nameUnknown) void reloadTasks()
 }
 
 const paste = ref('')
@@ -384,7 +395,7 @@ const financeLinks = computed(() => ({
 
           <ProjectTaskFilters v-model="taskFilters" :view="tab" :people="taskPeople" :shown="taskList?.shown.length" :total="tasks?.length" />
           <div v-if="tasksError" class="card bg-base-100"><LoadError @retry="refreshTasks()" /></div>
-          <ProjectTaskList v-else-if="tab === 'tasks'" ref="taskList" :tasks="tasks ?? []" :users="users ?? []" :who="who" :patch="patchTask" :set-status="setStatus" :filters="taskFilters" @clear="clearTaskFilters" />
+          <ProjectTaskList v-else-if="tab === 'tasks'" ref="taskList" :tasks="tasks ?? []" :users="users ?? []" :who="who" :patch="patchTask" :set-status="setStatus" :merge="mergeTasks" :reload="refreshTasks" :filters="taskFilters" @clear="clearTaskFilters" />
           <!-- Board (task-board 02): the shared component, this project only. -->
           <TaskBoard v-else ref="board" :project-id="id" :q="taskFilters.q.trim() || undefined" :assignee-id="taskFilters.person || undefined" @changed="afterBoardMove" :filtered="!!taskFilters.q.trim() || !!taskFilters.person" @clear="clearTaskFilters" />
         </template>

@@ -45,6 +45,12 @@ Decisions de spec, INICIALS:
   instal·lació. La data que s'envia és `YYYY-MM-DD`; el servidor no endevina res.
 - **Temps de l'avís:** 6 s, o fins que el focus hi és; ⌘Z desfà l'últim mentre l'avís és visible. Una pila per pàgina
   (`useUndoStack`, ja existent a Avui).
+- **⌘Z a Avui (OR-7):** hi conviuen dues piles, la de les lletres (avís «Desfés») i la de replanificar la línia del
+  temps (avís propi d'Avui). ⌘Z desfà sempre l'últim canvi i només un: mentre l'avís de les lletres és visible i té
+  alguna cosa per desfer, ⌘Z és seu; moure un bloc després el treu (el moviment passa a ser l'últim).
+- **Llistes de tasques (OR-7):** Tasques, la llista del projecte i Avui comparteixen `useTaskList` (fila activa,
+  lletres, origen del full, tasca actual) i `TaskSelectionBar`; les dues últimes són una graella ARIA amb `div`
+  (`role="row"`/`gridcell`), no `ul`/`li`, perquè axe no admet aquests rols en elements de llista.
 
 ## User stories & flows
 
@@ -166,9 +172,9 @@ un resultat amb →/Tab.
 
 Done means: la llista de tasques del projecte i les tasques d'Avui tenen la fila activa, la selecció i les lletres.
 
-- [ ] `ProjectTaskList.vue` i `TodayTasks.vue` amb `useActiveRow` i `useTaskKeys`; sense trencar les fletxes de la
+- [x] `ProjectTaskList.vue` i `TodayTasks.vue` amb `useActiveRow` i `useTaskKeys`; sense trencar les fletxes de la
       línia del temps d'Avui (àmbits separats).
-- [ ] e2e: un canvi d'estat i un bloc a cada lloc.
+- [x] e2e: un canvi d'estat i un bloc a cada lloc.
 
 ### OR-8 — Tauler
 
