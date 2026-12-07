@@ -221,6 +221,12 @@ const Me = z.object({
   canManageAccounting: z.boolean().meta({ description: 'Accounting module (invoices, quotes); not implied by canViewFinance' }),
   workdayStart: clockTime.nullable().meta({ description: 'My own workday start; null = the installation\'s (`/settings`)' }),
   singleKeyShortcuts: z.boolean().meta({ description: 'Letters, `/`, `?` and `g + letter` act as shortcuts in the app (default true); ⌘K, arrows, Enter and Esc always do' }),
+  theme: z.string().nullable().meta({ description: 'My chosen theme: a preset id (`auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`) or a theme uuid; null = the installation\'s (`defaultTheme` in `/settings`). Always null for client users' }),
+  activeTheme: z.object({
+    id: z.string().meta({ description: 'A preset id or a theme uuid' }),
+    base: z.enum(['light', 'dark']).nullable().meta({ description: 'null for `auto` (follows the system)' }),
+    surface: z.string().nullable().meta({ description: 'The surface colour (#rrggbb) for the window and browser bar; null for `auto`' }),
+  }).meta({ description: 'The theme the app is drawn with: my choice while I can still pick it, else the installation\'s default, else `auto`' }),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
 /** PATCH /tasks (keyboard-first, v0.33.0): one change for up to 100 tasks, each with its own `version`. */
@@ -394,7 +400,10 @@ export const routes = {
   exportPipeline: op({ method: 'get', path: '/exports/pipeline.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'All clients with stage, time in stage, sales owner, source and website as CSV' }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
-  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s) and whether single-key shortcuts are on', body: z.object({ workdayStart: clockTime.nullable(), singleKeyShortcuts: z.boolean() }).partial(), response: Me }),
+  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s), whether single-key shortcuts are on and my theme (null = the installation\'s)', body: z.object({
+    workdayStart: clockTime.nullable(), singleKeyShortcuts: z.boolean(),
+    theme: z.string().min(1).max(64).nullable().meta({ description: 'A preset id (`auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`) or the uuid of a theme of mine or shared (`GET /themes`); null = the installation\'s default. Anything else: 400 theme_not_found' }),
+  }).partial(), response: Me, errors: ['theme_not_found'] }),
   myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
@@ -535,9 +544,10 @@ export const routes = {
     clientFileQuotaBytes: z.number().int().min(0).max(1e13).meta({ description: 'Default quota for files uploaded by each client account (bytes)' }),
     legalText: z.string().max(20000).nullable().meta({ description: 'Terms of use and privacy (Markdown, raw HTML escaped); null or empty hides /legal links' }),
     appShortName: z.string().trim().max(12).nullable().meta({ description: 'Name under the installed app\'s icon (up to 12 characters); null or empty = the brand name' }),
+    defaultTheme: z.string().min(1).max(64).meta({ description: 'Theme for people without their own: a preset id (`auto` follows the system) or a shared theme\'s uuid. A theme that is not shared: 400 theme_not_shared; unknown: 400 theme_not_found' }),
     healthThresholds: HealthThresholdsSchema.nullable().meta({ description: 'Project health thresholds, all six; null restores the defaults (15 points, 7 days and 20 %, 14 days, 3 and 5 working days). Applied from the next evaluation' }),
     version: z.number().int().positive().meta({ description: 'The settings\' `version` read; when given and no longer current: 409 stale' }),
-  }).partial(), response: R.Settings, errors: ['stale']}),
+  }).partial(), response: R.Settings, errors: ['stale', 'theme_not_found', 'theme_not_shared']}),
   setAppIcon: op({ method: 'put', path: '/settings/app-icon', tag: 'Settings', auth: 'session', adminOnly: true, summary: 'Replace the icon of the installed app (also the favicon): four PNG files made from one square image. Apps already installed keep their icon until reinstalled or until the person accepts the change', body: z.object({
     png512: iconPng(512), png192: iconPng(192), png180: iconPng(180).meta({ description: 'PNG of 180×180 px as base64, for the iOS home screen (no transparency: iOS fills it with black)' }),
     maskable512: iconPng(512).meta({ description: 'PNG of 512×512 px as base64 with the image inside the central 80 % on an opaque background (Android crops it to a shape)' }),

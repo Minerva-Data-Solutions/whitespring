@@ -104,7 +104,7 @@ const VIEWS: View[] = [
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
-  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'appearance', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
@@ -661,5 +661,30 @@ for (const v of VIEWS) {
       // 375 px: no horizontal page scroll (wide tables scroll inside their own container).
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     })
+  })
+}
+
+// v0.34.0 themes: Today, Tasks, a project and Settings › Aparença under each preset other than «Automàtic» (that one is
+// every view above), with the admin's preference set through the API and given back after each view. A chosen theme
+// does not follow the system, so the light projects only.
+const THEMED = [['today', '/today'], ['tasks', '/tasks'], ['project', `${P}?tab=tasks`], ['settings', '/settings?tab=appearance']] as const
+for (const theme of ['whitespring-light', 'whitespring-dark', 'dracula', 'nord', 'solarized-light']) {
+  test.describe(() => {
+    test.use({ storageState: 'e2e/.state/admin.json' })
+    test.afterEach(async ({ page }) => {
+      expect((await page.request.patch('/api/v1/me/preferences', { data: { theme: null } })).ok()).toBe(true)
+    })
+    for (const [name, path] of THEMED) {
+      test(`theme ${theme} ${name}`, async ({ page }) => {
+        test.skip(test.info().project.name.endsWith('-dark'), 'a chosen theme does not follow the system')
+        expect((await page.request.patch('/api/v1/me/preferences', { data: { theme } })).ok()).toBe(true)
+        await page.goto(path)
+        await page.waitForLoadState('networkidle')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        await page.waitForTimeout(300)
+        expect(await audit(page)).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      })
+    }
   })
 }
