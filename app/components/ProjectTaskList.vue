@@ -13,6 +13,7 @@
 // Esc) and S A I D P E T L on them; Enter opens the sheet. What the letters change comes back through `merge`.
 // «Selecciona» (the page's button, `toggleSelecting`) shows a box on each row for the pointer and the finger, as on
 // Tasques; a selection made with the keys shows them too, and «Acaba» hides them and empties the selection.
+import { titleMatcher } from '#shared/utils/task-list'
 import type { TaskChange, TaskRef } from '~/composables/useTaskKeys'
 interface Row {
   id: string, title: string, status: string, assigneeId: string | null, assigneeName: string | null, dueDate: string | null, version: number,
@@ -34,14 +35,13 @@ const emit = defineEmits<{ clear: [] }>()
 const { t } = useI18n()
 const { sheetLink } = useTaskSheet()
 const closed = (s: string) => s === 'done' || s === 'cancelled'
-const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const shown = computed(() => {
   const { q, person, status } = props.filters
-  const words = norm(q.trim()).split(/\s+/).filter(Boolean)
+  const matches = titleMatcher(q)
   return props.tasks.filter(x =>
     (status === 'all' || (status === 'open' ? !closed(x.status) : x.status === status))
     && (!person || (person === 'none' ? !x.assigneeId : x.assigneeId === person))
-    && words.every(w => norm(x.title).includes(w)))
+    && matches(x.title))
 })
 const filtered = computed(() => !!props.filters.q.trim() || !!props.filters.person || props.filters.status !== 'open')
 

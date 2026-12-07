@@ -40,11 +40,11 @@ type EditorApi = { startReview: (markdown: string) => void, reviewing: () => boo
 type AgentPanel = { open: (quote: string | null) => void, decide: (markdown: string | null) => void, postponed: () => void, agents: number }
 const editorRef = ref<EditorApi | null>(null)
 const agentPanel = ref<AgentPanel | null>(null)
-/** After a suggestion was decided: the sheet (and the page under it) reload. Only a description replaced by an accepted
- *  suggestion remounts the editor; a rejection (or a failure) keeps what is being written. */
-async function afterAgent(replaced: boolean) {
+/** After a suggestion was decided: the sheet (and the page under it) reload. A review the editor applied (accepted on
+ *  the server or refused) remounts the editor with the server's description; a rejection keeps what is being written. */
+async function afterAgent(reviewed: boolean) {
   changed = true
-  if (task.value) await load(task.value.id, { remount: replaced })
+  if (task.value) await load(task.value.id, { remount: reviewed })
 }
 /** A request was sent: only the counts and the version move (the editor stays as it is, with the focus). */
 async function afterSent() {
@@ -100,6 +100,7 @@ async function load(id: string, opts: { remount?: boolean } = {}) {
     if (taskId.value !== id) return // another task was opened meanwhile
     const before = task.value
     const same = before?.id === id
+    if (same && s.version < before.version) return // an older read than what the sheet shows (two reads crossed)
     const keepDraft = same && !opts.remount && descDirty.value
     task.value = s
     if (!keepDraft) {
@@ -181,8 +182,8 @@ updates.on(apply)
 useTaskKeys({
   scope: 'sheet',
   current: () => (sheetRef.value ? [sheetRef.value] : []),
-  // Also told to the list under the sheet, so its rows keep the new version.
-  onUpdated: (tasks: TaskRef[]) => { if (apply(tasks)) updates.emit(tasks) },
+  // Told to every listener — this sheet's `apply` among them — so the list under it keeps the new version too.
+  onUpdated: (tasks: TaskRef[]) => updates.emit(tasks),
   reload: async () => { if (task.value) await load(task.value.id) },
 })
 const route = useRoute()
@@ -210,8 +211,12 @@ onMounted(() => { if (taskId.value) follow(taskId.value, null) })
 async function mayLeave() {
   // A field still being saved (a priority, then the title and Esc): it is sent before leaving; if one is refused, the
   // sheet stays, showing what the server has.
+  // A refusal counts once the sheet shows the server's values again, so one being reread when leaving counts too.
   const refusedBefore = refused
-  await queue
+  for (let q = queue; ; q = queue) {
+    await q
+    if (q === queue) break // nothing queued meanwhile
+  }
   if (refused > refusedBefore) return false
   editorRef.value?.flush()
   if (!descDirty.value) return true
@@ -243,7 +248,7 @@ onBeforeUnmount(() => { removeGuard(); window.removeEventListener('beforeunload'
 
 // ---- Saving. One write at a time, so each one carries the version the previous one returned.
 let queue: Promise<unknown> = Promise.resolve()
-let refused = 0 // writes refused so far (the guard compares)
+let refused = 0 // writes refused and reread so far (the guard compares)
 function serial<T>(fn: () => Promise<T>): Promise<T> {
   const run = queue.then(fn, fn)
   queue = run.catch(() => {})
@@ -267,9 +272,9 @@ async function patch(fields: Record<string, unknown>) {
     }
     catch (e) {
       note('')
-      refused++
       toasts.error(e)
       await load(s.id)
+      refused++
       return false
     }
   })

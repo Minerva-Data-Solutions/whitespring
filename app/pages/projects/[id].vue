@@ -14,10 +14,12 @@ const { data: summary, refresh: reloadSummary, error: summaryError } = await use
 /** The header's health (level and main reason, the server's reading for me): read again with the counters, so solving
  *  the task behind «En risc» changes the header too, and when the health card acknowledges or withdraws a signal. Only
  *  those two fields change (a new object: the data is a shallow ref); the details' draft keeps what was typed. */
+let healthReads = 0
 async function refreshHealth() {
+  const n = ++healthReads
   try {
     const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
-    if (project.value) project.value = { ...project.value, healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null }
+    if (project.value && n === healthReads) project.value = { ...project.value, healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null }
   }
   catch { /* the header keeps the last reading; the page's own errors say the rest */ }
 }

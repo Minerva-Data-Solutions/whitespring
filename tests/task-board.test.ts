@@ -14,6 +14,7 @@ import { taskBoard } from '../server/services/task-board'
 import { createTask, listTasks, updateTask } from '../server/services/tasks'
 import { createEntry, startTimer } from '../server/services/time'
 import { loadActor } from '../server/services/access/actor'
+import { titleMatcher } from '../shared/utils/task-list'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -70,6 +71,17 @@ describe('task board (task-board OR-1)', () => {
     await createTask(admin, p.id, { title: 'Fase 2 del llançament' })
     expect((await listTasks(admin, { projectId: p.id, q: 'Fase_2' })).map(t => t.title)).toEqual(['Fase 2 del llançament'])
     expect((await taskBoard(admin, { projectId: p.id, q: 'fase_2 LLANÇAMENT' })).columns[0]!.tasks.map(t => t.title)).toEqual(['Fase 2 del llançament'])
+    // An escaped space stays inside its word (`Fase\ 2` is the phrase, as on v1); `\_` is a literal underscore.
+    expect((await listTasks(admin, { projectId: p.id, q: 'Fase\\ 2' })).map(t => t.title)).toEqual(['Fase 2 del llançament'])
+    expect((await listTasks(admin, { projectId: p.id, q: '2 Fase\\ 2' })).map(t => t.title)).toEqual(['Fase 2 del llançament'])
+    expect(await listTasks(admin, { projectId: p.id, q: 'Fase\\_2' })).toEqual([])
+    expect((await listTasks(admin, { projectId: p.id, q: '50\\_\\%' })).map(t => t.title)).toEqual(['Descompte del 50_% a tot'])
+    // The project's task list filters on the page with the same words and wildcards (titleMatcher).
+    const titles = ['Formulari de contacte amb validació', 'Formulari de comanda', 'Descompte del 50_% a tot', 'Fase 2 del llançament']
+    for (const q of ['VALIDACIO formulari', 'Fase_2', 'fase_2 LLANÇAMENT', 'Fase\\ 2', 'Fase\\_2', '50\\_\\%', 'del%llan', '(', 'a.b']) {
+      const server = (await listTasks(admin, { projectId: p.id, q })).map(t => t.title).sort()
+      expect(titles.filter(titleMatcher(q)).sort(), q).toEqual(server)
+    }
     // The board's CSV reads the board's filters: `none` is nobody, and «involved» wins over a person.
     const unassigned = (await taskBoard(admin, { projectId: p.id, assigneeId: 'none' })).columns.flatMap(c => c.tasks.map(t => t.title)).sort()
     expect(csvTitles(await tasksCsv(admin, { projectId: p.id, set: 'board', assigneeId: 'none' })).sort()).toEqual(unassigned)
