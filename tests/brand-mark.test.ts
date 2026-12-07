@@ -3,13 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { MARK_COLORS, markSvg } from '../shared/utils/brand-mark'
 import { contrastRatio } from '../shared/utils/contrast'
-import { APP_SURFACE } from '../shared/utils/installed-app'
 
 describe('the Whitespring mark', () => {
   it('the W stands out from the surface it is drawn on in both themes', () => {
     for (const theme of ['light', 'dark'] as const) {
       const c = MARK_COLORS[theme]
-      expect(c.background).toBe(APP_SURFACE[theme]) // the paper and stone of the app
       expect(contrastRatio(c.silhouette, c.background), theme).toBeGreaterThan(4.5)
       // Each fold reads against the W it folds over (logos are exempt from 1.4.11; this keeps the drawing legible).
       expect(contrastRatio(c.retorn, c.silhouette), theme).toBeGreaterThan(1.5)

@@ -1,6 +1,7 @@
 // The Whitespring mark, «Biaix» (owner's design, 2026-12-07): a W folded on a bias. One silhouette and two folds on a
 // 128 × 128 grid; the geometry never changes, only the colours do. Drawn by app/components/BrandMark.vue (in the app,
 // no background) and by scripts/default-icons.ts (the icon files in public/icons/).
+import { APP_SURFACE } from './installed-app'
 
 /** The W, the fold that turns back under it («retorn», shaded) and the face that shows its back («revers», lit). */
 export const MARK_POLYGONS = {
@@ -15,24 +16,21 @@ export const MARK_POLYGONS = {
  * to the deep indigo (the ink would sink into the dark surface) and the lit face to the dark theme's text colour.
  */
 export const MARK_COLORS = {
-  light: { background: '#fbf8f2', silhouette: '#4d5575', retorn: '#342f2b', revers: '#8f98bd' },
-  dark: { background: '#24211e', silhouette: '#8f98bd', retorn: '#4d5575', revers: '#ede6d9' },
+  light: { background: APP_SURFACE.light, silhouette: '#4d5575', retorn: '#342f2b', revers: '#8f98bd' },
+  dark: { background: APP_SURFACE.dark, silhouette: '#8f98bd', retorn: '#4d5575', revers: '#ede6d9' },
 } as const
-
-export type MarkTheme = keyof typeof MARK_COLORS
 
 /**
  * The mark as an SVG document. `background: false` leaves it transparent; `scale` shrinks the W around the centre (a
  * maskable icon keeps it inside its safe circle); `radius` rounds the background (a share of the side).
  */
-export function markSvg(theme: MarkTheme, opts: { size?: number, background?: boolean, scale?: number, radius?: number, title?: string } = {}) {
+export function markSvg(theme: keyof typeof MARK_COLORS, opts: { size?: number, background?: boolean, scale?: number, radius?: number } = {}) {
   const c = MARK_COLORS[theme]
-  const { size = 512, background = true, scale = 1, radius = 0, title = 'Whitespring' } = opts
+  const { size = 512, background = true, scale = 1, radius = 0 } = opts
   const bg = background ? `\n  <rect width="128" height="128"${radius ? ` rx="${+(128 * radius).toFixed(2)}"` : ''} fill="${c.background}"/>` : ''
-  const shape = (Object.keys(MARK_POLYGONS) as (keyof typeof MARK_POLYGONS)[])
-    .map(k => `<polygon id="${k}" fill="${c[k]}" points="${MARK_POLYGONS[k]}"/>`)
+  const shape = Object.entries(MARK_POLYGONS).map(([part, points]) => `<polygon id="${part}" fill="${c[part as keyof typeof MARK_POLYGONS]}" points="${points}"/>`)
   const body = scale === 1
     ? shape.map(s => `\n  ${s}`).join('')
     : `\n  <g transform="translate(64 64) scale(${scale}) translate(-64 -64)">${shape.map(s => `\n    ${s}`).join('')}\n  </g>`
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128" role="img" aria-labelledby="title">\n  <title id="title">${title}</title>${bg}${body}\n</svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128" role="img" aria-labelledby="title">\n  <title id="title">Whitespring</title>${bg}${body}\n</svg>\n`
 }

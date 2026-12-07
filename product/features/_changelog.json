@@ -13,6 +13,11 @@
       "themes"
     ]
   },
+  "v0.33.2": {
+    "status": "planned",
+    "theme": "Marca nova de Whitespring («Biaix»): menú, entrada, portal, landing i icones de l'app",
+    "features": []
+  },
   "v0.33.1": {
     "status": "released",
     "date": "2026-12-07",
