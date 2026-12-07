@@ -183,7 +183,6 @@ const actions = computed<Item[]>(() => [
 ])
 
 const creating = ref(false)
-const { sheetLink } = useTaskSheet()
 async function createTask() {
   const title = q.value.trim()
   // The project chosen now: closing or reopening the palette while this is on its way must not change where it goes.

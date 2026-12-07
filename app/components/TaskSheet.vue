@@ -112,17 +112,23 @@ const sheetRef = computed<TaskRef | null>(() => {
   return s && s.id === taskId.value ? { id: s.id, version: s.version, title: s.title, status: s.status, assigneeId: s.assigneeId, priority: s.priority, dueDate: s.dueDate, estimateMinutes: s.estimateMinutes } : null
 })
 watch(sheetRef, (r) => { if (r) currentTask.set(r) })
+/** New values (and `version`) of this task from a change made elsewhere — a letter, ⌘K — onto the sheet. */
+function apply(tasks: readonly TaskRef[]) {
+  const s = task.value
+  const x = tasks.find(r => r.id === s?.id)
+  if (!s || !x) return false
+  const { id: _id, ...rest } = x
+  Object.assign(s, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)))
+  changed = true // the page under it shows it on close
+  return true
+}
+const updates = useTaskUpdates()
+updates.on(apply)
 useTaskKeys({
   scope: 'sheet',
   current: () => (sheetRef.value ? [sheetRef.value] : []),
-  onUpdated: (tasks: TaskRef[], _change: TaskChange) => {
-    const s = task.value
-    const x = tasks.find(r => r.id === s?.id)
-    if (!s || !x) return
-    const { id: _id, ...rest } = x
-    Object.assign(s, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)))
-    changed = true // the page under it shows it on close
-  },
+  // Also told to the list under the sheet, so its rows keep the new version.
+  onUpdated: (tasks: TaskRef[], _change: TaskChange) => { if (apply(tasks)) updates.emit(tasks) },
   reload: async () => { if (task.value) await load(task.value.id) },
 })
 const route = useRoute()
@@ -135,10 +141,13 @@ async function step(delta: 1 | -1) {
   await saveDescription()
   await router.replace({ query: { ...route.query, task: next } })
 }
-useShortcuts().register([
-  { name: 'sheet.next', keys: ['j', 'arrowdown'], scope: 'sheet', group: 'task', get label() { return t('taskSheet.keys.next') }, when: () => !!taskId.value && !!origin.neighbour(taskId.value, 1), run: () => step(1) },
-  { name: 'sheet.prev', keys: ['k', 'arrowup'], scope: 'sheet', group: 'task', get label() { return t('taskSheet.keys.prev') }, when: () => !!taskId.value && !!origin.neighbour(taskId.value, -1), run: () => step(-1) },
-])
+// One entry, with the `?` help's name and group (KeyboardShortcuts.vue lists it on every page).
+const up = (e: KeyboardEvent) => e.key === 'ArrowUp' || e.key.toLowerCase() === 'k'
+useShortcuts().register({
+  name: 'sheet.nextPrevious', keys: ['j', 'k', 'arrowdown', 'arrowup'], scope: 'sheet', group: 'task', get label() { return t('shortcuts.sheetNext') },
+  when: () => !!taskId.value && !!(origin.neighbour(taskId.value, 1) || origin.neighbour(taskId.value, -1)),
+  run: e => step(up(e) ? -1 : 1),
+})
 watch(taskId, follow)
 // Opened from a shared link or a notification: the dialog exists only once mounted.
 onMounted(() => { if (taskId.value) follow(taskId.value, null) })
@@ -151,6 +160,7 @@ async function patch(fields: Record<string, unknown>) {
     const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, ...fields } })
     Object.assign(s, r)
     changed = true
+    if (sheetRef.value) updates.emit([sheetRef.value]) // the list under it keeps the new version
     if (typeof fields.status === 'string') await timer.afterStatusChange(s.id, fields.status)
     return true
   }

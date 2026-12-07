@@ -77,6 +77,17 @@ test('Tasks: J to the row, S → «rev» → Enter, the toast and ⌘Z; one Tab 
   await expect(row(page, ids[1]!).getByRole('combobox', { name: /^Estat:/ })).toHaveValue('pending')
   expect((await task(page.request, ids[1]!)).status).toBe('pending')
 
+  // The `?` help on Tasks: one row per shortcut, the list's live keys included (no duplicates with the help's own rows).
+  await page.keyboard.press('Shift+?')
+  const help = page.getByRole('dialog', { name: 'Dreceres de teclat' })
+  await expect(help).toBeVisible()
+  for (const name of ['Mou la fila activa', 'Primera o última fila', 'Obre la tasca de la fila activa', 'Marca o desmarca la fila activa', 'Estén la selecció', 'Selecciona tota la llista', 'Canvia l\'estat', 'Al full d\'una tasca']) {
+    await expect(help.getByRole('row', { name: new RegExp(name) })).toHaveCount(1)
+  }
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+
   // Enter opens the active row's sheet; Esc closes it and the row has the focus again.
   await row(page, ids[1]!).focus()
   await page.keyboard.press('Enter')

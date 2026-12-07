@@ -1405,22 +1405,10 @@
     "noBlocks": "Cap bloc planificat.",
     "subtasks": "Subtasques",
     "noSubtasks": "Cap subtasca.",
-    "open": "Obre la tasca",
-    "keys": {
-      "next": "Tasca següent de la llista (al full)",
-      "prev": "Tasca anterior de la llista (al full)"
-    }
+    "open": "Obre la tasca"
   },
   "taskList": {
     "keys": {
-      "next": "Fila següent",
-      "prev": "Fila anterior",
-      "edges": "Primera o última fila",
-      "open": "Obre la fila activa",
-      "toggle": "Marca o desmarca la fila",
-      "extend": "Estén la selecció",
-      "selectAll": "Selecciona totes les files visibles",
-      "clear": "Buida la selecció",
       "selected": "Cap tasca seleccionada | 1 tasca seleccionada | {n} tasques seleccionades",
       "bar": "Accions sobre les tasques seleccionades"
     }

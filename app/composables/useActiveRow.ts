@@ -203,19 +203,21 @@ export function useActiveRow<T extends { id: string }>(opts: ActiveRowOptions<T>
     'data-active': isActive(item.id) ? '' : undefined,
   })
 
+  // The names, groups and labels are the `?` help's (KeyboardShortcuts.vue lists the same rows on every page), so the
+  // help shows one row for each.
   if (opts.keys !== false) {
+    const up = (e: KeyboardEvent) => e.key === 'ArrowUp' || e.key.toLowerCase() === 'k'
     const entries: Shortcut[] = [
-      { name: 'list.next', keys: ['j', 'arrowdown'], scope: 'list', group: 'lists', get label() { return t('taskList.keys.next') }, when: () => ready() && (engaged() || onBody()), run: () => move(1) },
-      { name: 'list.prev', keys: ['k', 'arrowup'], scope: 'list', group: 'lists', get label() { return t('taskList.keys.prev') }, when: () => ready() && (engaged() || onBody()), run: () => move(-1) },
-      { name: 'list.edges', keys: ['home', 'end'], scope: 'list', group: 'lists', get label() { return t('taskList.keys.edges') }, when: () => ready() && engaged(), run: e => edge(e.key === 'End' ? 'last' : 'first') },
+      { name: 'list.move', keys: ['arrowdown', 'arrowup', 'j', 'k'], scope: 'list', group: 'lists', get label() { return t('shortcuts.listMove') }, when: () => ready() && (engaged() || onBody()), run: e => move(up(e) ? -1 : 1) },
+      { name: 'list.ends', keys: ['home', 'end'], scope: 'list', group: 'lists', get label() { return t('shortcuts.listEnds') }, when: () => ready() && engaged(), run: e => edge(e.key === 'End' ? 'last' : 'first') },
     ]
-    if (opts.open) entries.push({ name: 'list.open', keys: ['enter'], scope: 'list', group: 'lists', get label() { return t('taskList.keys.open') }, when: () => ready() && engaged() && !!active.value, run: () => opts.open!(active.value!) })
+    if (opts.open) entries.push({ name: 'list.open', keys: ['enter'], scope: 'list', group: 'lists', get label() { return t('shortcuts.listOpen') }, when: () => ready() && engaged() && !!active.value, run: () => opts.open!(active.value!) })
     if (multiselect) {
       entries.push(
-        { name: 'list.toggle', keys: ['x'], scope: 'list', group: 'selection', get label() { return t('taskList.keys.toggle') }, when: () => ready() && engaged() && !!active.value, run: () => toggle() },
-        { name: 'list.extend', keys: ['shift+arrowdown', 'shift+arrowup'], scope: 'list', group: 'selection', get label() { return t('taskList.keys.extend') }, when: () => ready() && engaged(), run: e => move(e.key === 'ArrowUp' ? -1 : 1, true) },
-        { name: 'list.selectAll', keys: ['mod+a'], scope: 'list', group: 'selection', get label() { return t('taskList.keys.selectAll') }, when: () => ready() && engaged(), run: selectAll },
-        { name: 'list.clear', keys: ['escape'], scope: 'list', group: 'selection', get label() { return t('taskList.keys.clear') }, when: () => ready() && engaged() && selectedIds.value.length > 0, run: clearSelection },
+        { name: 'selection.toggle', keys: ['x'], scope: 'list', group: 'selection', get label() { return t('shortcuts.selectToggle') }, when: () => ready() && engaged() && !!active.value, run: () => toggle() },
+        { name: 'selection.extend', keys: ['shift+arrowdown', 'shift+arrowup'], scope: 'list', group: 'selection', get label() { return t('shortcuts.selectExtend') }, when: () => ready() && engaged(), run: e => move(up(e) ? -1 : 1, true) },
+        { name: 'selection.all', keys: ['mod+a'], scope: 'list', group: 'selection', get label() { return t('shortcuts.selectAll') }, when: () => ready() && engaged(), run: selectAll },
+        { name: 'selection.clear', keys: ['escape'], scope: 'list', group: 'selection', get label() { return t('shortcuts.selectClear') }, when: () => ready() && engaged() && selectedIds.value.length > 0, run: clearSelection },
       )
     }
     register(entries)

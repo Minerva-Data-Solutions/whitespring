@@ -95,9 +95,10 @@ function currentTasks(): TaskRef[] {
   return rows.active.value ? [toTaskRef(rows.active.value)] : []
 }
 /** New values (and versions) from a change made with the letters, into the rows, without reloading the list. */
-function merge(tasks: TaskRef[], change: TaskChange) {
+function merge(tasks: readonly TaskRef[], change?: TaskChange) {
   if (!data.value) return
   const byId = new Map(tasks.map(x => [x.id, x]))
+  if (!data.value.some(r => byId.has(r.id))) return
   let nameUnknown = false
   data.value = data.value.map((row) => {
     const x = byId.get(row.id)
@@ -105,7 +106,7 @@ function merge(tasks: TaskRef[], change: TaskChange) {
     const next: Record<string, unknown> = { ...row }
     for (const [k, v] of Object.entries(x)) if (k !== 'id' && v !== undefined) next[k] = v
     if (x.assigneeId !== undefined && x.assigneeId !== row.assigneeId) {
-      const said = change.field === 'assigneeId' && change.value === x.assigneeId && change.label ? change.label : undefined
+      const said = change?.field === 'assigneeId' && change.value === x.assigneeId && change.label ? change.label : undefined
       const name = x.assigneeId ? people.value.find(p => p.id === x.assigneeId)?.name ?? said : null
       if (name === undefined) nameUnknown = true
       else next.assigneeName = name
@@ -115,6 +116,8 @@ function merge(tasks: TaskRef[], change: TaskChange) {
   if (nameUnknown) void refresh()
 }
 const keys = useTaskKeys({ scope: 'list', current: currentTasks, onUpdated: merge, reload: () => refresh() })
+// Changes made from ⌘K or the sheet over this list: the rows take the new values and versions (no 409 on the next one).
+useTaskUpdates().on(tasks => merge(tasks))
 const BULK = ['status', 'assignee', 'assignMe', 'due', 'priority'] as const
 const { aria, label: keyLabel } = useShortcutLabel()
 const selectionCount = computed(() => rows.selected.value.length)
@@ -176,7 +179,7 @@ onBeforeUnmount(() => currentTask.clear())
           {{ t(`taskKeys.actions.${a}`, selectionCount) }}<kbd class="kbd kbd-xs max-md:hidden" aria-hidden="true">{{ keyLabel(TASK_ACTION_KEYS[a]) }}</kbd>
         </button>
         <button type="button" class="btn btn-sm btn-ghost gap-1.5 sm:ml-auto" aria-keyshortcuts="Escape" @click="clearSelection">
-          {{ t('taskList.keys.clear') }}<kbd class="kbd kbd-xs max-md:hidden" aria-hidden="true">Esc</kbd>
+          {{ t('shortcuts.selectClear') }}<kbd class="kbd kbd-xs max-md:hidden" aria-hidden="true">Esc</kbd>
         </button>
       </div>
       <LoadError v-if="error" @retry="refresh()" />
