@@ -2,6 +2,22 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.31.2 — landing amb captures reals de l'Avui nou (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Captures d'Avui | Build de producció amb dades de mostra (`scripts/demo-seed.ts` i una jornada de 8 h, tres venciments i quatre elements de la llista ràpida), Avui a 1440 px (×2) i 390 px (×3), clar i fosc; WebP a les amplades que es mostren | captures de l'app real substitueixen les del prototip |
+| Landing | `e2e/landing.spec.ts` (`landing`, `landing-mobile`): títol, redireccions del web del producte, axe en clar i fosc | 13 de 13 en verd, 0 violacions |
+| Desplegament | 2026-12-07: PR #10 a `main` (`22c1973`, GitHub i Gitea) i `compose.deploy` | en servei a les 08:54 UTC; whitespring.app ensenya la nota «Captures reals…» i serveix les imatges noves |
+
+## v0.31.1 — la versió a Configuració (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| `appVersion` a `GET /settings` | `tests/contracts.test.ts` (l'esquema de `Settings` i el valor igual al `version` del `package.json`) | en verd |
+| Peu de Configuració | `e2e/navigation.spec.ts` › «Settings says which Whitespring version…» (escriptori i 375 px) i les vistes `settings*` d'`e2e/a11y.spec.ts` | 5 i 71 en verd |
+| Tipus | `bun run typecheck` | net |
+| Desplegament | Dokploy des de `main` 40a4d11 (2026-12-07 08:36 UTC), etiqueta v0.31.1 a GitHub i Gitea, release a GitHub; l'OpenAPI de producció té `appVersion` a `Settings`. La pantalla amb sessió no s'ha mirat a producció | publicada |
 ## Correcció: pestanyes del projecte amb les fletxes ràpides (2026-12-07, sense versió pròpia)
 
 Prémer les fletxes de pressa a les seccions d'un projecte cancel·la la navegació que encara és en curs; la cancel·lada

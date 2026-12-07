@@ -478,5 +478,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
     </section>
       </div>
     </div>
+    <!-- Which Whitespring this installation runs (v0.31.1): from `GET /settings`, the same for everyone. -->
+    <p v-if="settings?.appVersion" class="text-xs muted mt-6" data-app-version>{{ t('settings.appVersion', { v: settings.appVersion }) }}</p>
   </div>
 </template>
