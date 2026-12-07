@@ -13,7 +13,8 @@ const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskP
 const { data: summary, refresh: reloadSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
 /** The header's health (level and main reason, the server's reading for me), apart from the project's data: the first
  *  read brings it, and then only these reads change it, the last one started winning — with the counters (solving the
- *  task behind «En risc»), after the health card acknowledges or withdraws a signal, and after an edit of the project. */
+ *  task behind «En risc»), after the health card acknowledges or withdraws a signal, and after every read of the project
+ *  (an edit, a milestone done…), so a slower full read never puts back an older health. */
 type Health = { level: NonNullable<typeof project.value>['healthLevel'] | null, signal: NonNullable<typeof project.value>['healthSignal'] | null }
 const health = shallowRef<Health>({ level: project.value?.healthLevel ?? null, signal: project.value?.healthSignal ?? null })
 let healthReads = 0
@@ -25,10 +26,10 @@ async function refreshHealth() {
   }
   catch { /* the header keeps the last reading; the page's own errors say the rest */ }
 }
-watch(() => project.value?.version, (v, old) => {
-  if (v === undefined) return
-  if (old === undefined && !healthReads) health.value = { level: project.value!.healthLevel ?? null, signal: project.value!.healthSignal ?? null }
-  else if (v !== old) void refreshHealth()
+watch(project, (p, old) => {
+  if (!p) return
+  if (!old && !healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
+  else void refreshHealth()
 })
 const refreshSummary = () => Promise.all([reloadSummary(), refreshHealth()])
 // Every change to the tasks also changes the summary's counters (open, blocked): they are reloaded together.

@@ -37,7 +37,7 @@ const { sheetLink } = useTaskSheet()
 const closed = (s: string) => s === 'done' || s === 'cancelled'
 const shown = computed(() => {
   const { q, person, status } = props.filters
-  const matches = titleMatcher(q)
+  const matches = titleMatcher(q.trim()) // as the board receives it
   return props.tasks.filter(x =>
     (status === 'all' || (status === 'open' ? !closed(x.status) : x.status === status))
     && (!person || (person === 'none' ? !x.assigneeId : x.assigneeId === person))

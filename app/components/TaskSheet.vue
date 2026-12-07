@@ -84,6 +84,10 @@ const base = ref<string | null>(null)
 watch(() => [task.value?.id, task.value?.description, description.value] as const, ([id, server, draft]) => {
   if (id && draft === server) base.value = server ?? null
 }, { immediate: true })
+/** The last description this sheet saved, as it was sent: the server may store it trimmed while the editor keeps
+ *  sending what it shows, so that text needs no other save. */
+let savedDraft: { id: string, text: string | null } | null = null
+const draftSaved = () => !!task.value && savedDraft?.id === task.value.id && savedDraft.text === description.value
 /** Someone else changed the description under a draft: pending until the person decides. */
 const conflict = computed(() => descDirty.value && task.value?.description !== base.value)
 const showTheirs = ref(false)
@@ -100,8 +104,12 @@ async function load(id: string, opts: { remount?: boolean } = {}) {
     if (taskId.value !== id) return // another task was opened meanwhile
     const before = task.value
     const same = before?.id === id
-    // An older read than what the sheet shows (two reads crossed); a remount (a decided suggestion) always applies.
-    if (same && !opts.remount && s.version < before.version) return
+    // An older read than what the sheet shows (two reads crossed) is dropped. A remount it was asked for (a decided
+    // suggestion: the editor waits read-only) shows the description the sheet has, unless a draft is being written on it.
+    if (same && s.version < before.version) {
+      if (opts.remount && !descDirty.value) { description.value = before.description; descError.value = null; loads.value++ }
+      return
+    }
     const keepDraft = same && !opts.remount && descDirty.value
     task.value = s
     if (!keepDraft) {
@@ -229,7 +237,7 @@ async function mayLeave() {
     }
     if (refused > refusedBefore) return false
     editorRef.value?.flush()
-    if (!descDirty.value) return true
+    if (!descDirty.value || draftSaved()) return true
     // With a conflict pending nothing is saved: the person decides (here, or on the sheet with «Keep editing»).
     if (conflict.value || !await saveDescription()) break
   }
@@ -242,7 +250,7 @@ async function mayLeave() {
 }
 function beforeUnload(e: BeforeUnloadEvent) {
   editorRef.value?.flush()
-  if (!descDirty.value) return
+  if (!descDirty.value || draftSaved()) return
   e.preventDefault()
   e.returnValue = ''
 }
@@ -423,8 +431,13 @@ async function saveDescription(opts: { overwrite?: boolean } = {}): Promise<bool
     for (let attempt = 0; attempt < 2; attempt++) {
       note('saving')
       try {
-        const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, description: description.value } })
+        const sent = description.value
+        const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, description: sent } })
         Object.assign(s, r)
+        // Ours now: what is typed meanwhile builds on it (no conflict), and the text sent counts as saved even when the
+        // server stored it trimmed.
+        base.value = s.description ?? null
+        savedDraft = { id: s.id, text: sent }
         changed = true
         descError.value = null
         if (sheetRef.value) updates.emit([sheetRef.value])

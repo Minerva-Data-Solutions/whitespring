@@ -15,7 +15,7 @@ import {
   wrapInBulletListCommand, wrapInHeadingCommand, wrapInOrderedListCommand,
 } from '@milkdown/kit/preset/commonmark'
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
-import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state'
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import type { Node as PmNode } from '@milkdown/kit/prose/model'
 import { $prose, callCommand, getMarkdown } from '@milkdown/kit/utils'
@@ -310,6 +310,8 @@ onMounted(async () => {
       ctx.update(editorViewOptionsCtx, prev => ({
         ...prev,
         editable: () => !settling,
+        // Read-only covers typing; the block menu, task boxes and links write through transactions: held back too.
+        filterTransaction: (tr: Transaction) => !settling || !tr.docChanged,
         attributes: { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, 'aria-describedby': `${uid}-help`, 'class': 'be-doc md-body text-sm focus:outline-none' },
       }))
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-' as const, rule: '-' as const }))
