@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.32.0 — app d'escriptori per al Mac (sense publicar)
+## v0.32.0 — app d'escriptori per al Mac (publicada 2026-12-07)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|

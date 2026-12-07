@@ -1,8 +1,8 @@
 # Changelog — v0.32.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-07): el servidor; l'app es distribueix des de `whitespring-mac`.
 
-## [0.32.0] — sense publicar
+## [0.32.0] — 2026-12-07
 
 ### Added
 
