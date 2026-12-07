@@ -26,7 +26,7 @@ test('a list that fails to load says so and recovers on retry', async ({ page })
   await expect(page.getByText('Cap tasca amb aquests filtres')).toHaveCount(0) // not «there is nothing»
   await restore()
   await page.getByRole('button', { name: 'Torna-ho a provar' }).click()
-  await expect(page.getByRole('table')).toBeVisible()
+  await expect(page.getByRole('grid', { name: 'Tasques' })).toBeVisible() // keyboard-first OR-4: the list is a grid
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 

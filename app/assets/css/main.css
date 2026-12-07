@@ -144,6 +144,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+/* A list's active row (useActiveRow): the ring inside the row, so a scrolling card never clips it. Selected rows are
+   tinted and carry a check mark (never colour alone). */
+[data-row-id]:focus-visible { outline-offset: -3px; }
+[data-row-id][aria-selected="true"] { background: color-mix(in oklab, var(--focus) 12%, transparent); }
+.row-check { display: inline-flex; vertical-align: middle; margin-right: 0.25rem; color: var(--focus); }
 
 /* Borders are structure: 1.5 px ink wherever a border is drawn. */
 .border { border-width: 1.5px; }

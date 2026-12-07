@@ -88,6 +88,7 @@ const actions = computed<Item[]>(() => [
 ])
 
 const creating = ref(false)
+const { sheetLink } = useTaskSheet()
 async function createTask() {
   const title = q.value.trim()
   // The project chosen now: closing or reopening the palette while this is on its way must not change where it goes.
@@ -95,10 +96,13 @@ async function createTask() {
   if (!title || !project || creating.value) return
   creating.value = true
   try {
-    await $fetch(`/api/v1/projects/${project.id}/tasks` as string, { method: 'POST', body: { title } })
+    const created = await $fetch<{ id: string }>(`/api/v1/projects/${project.id}/tasks` as string, { method: 'POST', body: { title } })
     toasts.success(t('palette.taskCreated', { project: project.name }))
     close()
-    await navigateTo(`/projects/${project.id}`)
+    // keyboard-first OR-5 (decision 05): the new task opens in its sheet over this page, focus outside the fields, ready
+    // for the letters; the lists under it pick it up.
+    await navigateTo(sheetLink(created.id))
+    void refreshNuxtData()
   }
   catch (e) { toasts.error(e) }
   finally { creating.value = false }
