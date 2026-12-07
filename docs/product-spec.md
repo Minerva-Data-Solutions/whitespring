@@ -643,6 +643,27 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   tenen push. No hi ha widgets ni apps natives.
 - Spec: [installable-app](../product/specs/installable-app.md).
 
+### App de Mac (v0.32.0)
+- **Una app nativa petita a la barra de menús** (repositori públic `whitespring-mac`, Swift i SwiftUI, sense
+  dependències), per al Mac amb macOS 15 o posterior. No té finestra web ni icona al Dock: tota la resta és a la web.
+- **Què ensenya:** la tasca en marxa i el temps en `h:mm` (es refresca amb cada lectura, cada 30 s); sense temporitzador,
+  només la icona. Al menú: «Atura», «Canvia de tasca» (la suggerida i les alternatives d'«Ara toca», màxim 8), o
+  «Comença la suggerida» si no n'hi ha cap en marxa; «Apunta a la llista…», «Obre Whitespring» (`/today` amb l'app per
+  defecte), «Actualitza», «Configuració…» i «Surt».
+- **Apunta a la llista:** una drecera global (⌃⌥Espai per defecte; ⌃⌥N, ⌃⌥W o ⌃⇧Espai a Configuració de l'app) obre
+  un camp flotant sobre qualsevol app; Retorn ho afegeix a la llista ràpida d'avui i Esc el tanca.
+- **Dades al moment:** llegeix `GET /timer` cada 30 s, en despertar el Mac i després de cada acció, i compta amb el
+  rellotge del servidor. «Ara toca» es rellegeix com a màxim cada 2 minuts. Cada acció porta la seva `Idempotency-Key`.
+- **Sense connexió:** l'element de la barra canvia d'icona, el menú diu «Sense connexió» i les accions queden
+  desactivades; no es posa res a la cua. Un error de l'API es diu al menú amb el text del codi.
+- **Entrar:** a Configuració de l'app s'escriu l'adreça de la instal·lació i «Entra» obre l'inici de sessió OAuth al
+  navegador (cal `MCP_OAUTH=on`). Sense OAuth, l'app demana un token personal de lectura i escriptura. Els tokens es
+  desen al Clauer del Mac (només en aquest Mac); «Tanca la sessió» els revoca. Si la sessió caduca o es revoca, l'app
+  torna a demanar d'entrar.
+- **Baixar-la:** Configuració → Accés per API i la landing enllacen a la baixada si la instal·lació la configura
+  (`NUXT_PUBLIC_DESKTOP_APP_URL`). Es distribueix com a DMG fora de l'App Store.
+- Spec: [desktop-app](../product/specs/desktop-app.md).
+
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.

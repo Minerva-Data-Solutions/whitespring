@@ -11,6 +11,7 @@ const product = useSite().value === 'product'
 const repo = useRuntimeConfig().public.githubRepo as string
 const code = repo ? `https://github.com/${repo}` : null
 const guide = code ? `${code}/blob/main/docs/deployment.md` : null
+const desktop = useRuntimeConfig().public.desktopAppUrl as string
 const { data: gh } = await useFetch('/api/v1/public/github', { server: false, immediate: !!repo, default: () => ({ url: null as string | null, stars: null as number | null }) })
 const stars = computed(() => (gh.value?.stars == null ? null : new Intl.NumberFormat('ca').format(gh.value.stars)))
 // Signed-in visitors of an installation get a shortcut to the app. Failure just means "not signed in".
@@ -114,6 +115,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
               <li v-for="f in g.items" :key="f" class="feature rounded-box border-[1.5px] border-base-300 bg-base-100 p-5">
                 <h4 class="font-bold leading-snug">{{ t(`landing.features.${f}.title`) }}</h4>
                 <p class="muted mt-2 text-sm leading-relaxed">{{ t(`landing.features.${f}.text`) }}</p>
+                <a v-if="f === 'install' && desktop" :href="desktop" class="link mt-2 inline-block text-sm font-medium" rel="noopener">{{ t('landing.features.install.download') }}</a>
               </li>
             </ul>
             <figure v-if="g.shot" class="min-w-0">

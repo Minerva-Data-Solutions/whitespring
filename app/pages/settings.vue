@@ -480,6 +480,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       </div>
       <ConnectModel />
       <ApiGrants />
+      <DesktopApp />
     </section>
 
     <section v-else-if="tab === 'agents' && isAdmin" class="card bg-base-100">

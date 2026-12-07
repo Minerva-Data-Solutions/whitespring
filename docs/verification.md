@@ -2,6 +2,17 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.32.0 — app d'escriptori per al Mac (publicada 2026-12-07)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 el servidor accepta l'app | `tests/oauth.test.ts` › «the Mac app»: la instal·lació serveix el client i el resol sense xarxa; un esquema privat només si el client el declara exactament i porta un punt (`myapp:` rebutjat, `com.example.app:` acceptat només tal com està declarat); un inici de sessió complet torna per `app.whitespring.desktop:` amb un token que fa `GET /timer`, `POST /timer/start` i `POST /quick-items`; la renovació accepta `/mcp` o `/api/v1` i rebutja qualsevol altre recurs; Configuració → API mostra l'esquema; el descobriment publica `/api/v1` com a recurs | 11 de 11 a `oauth`; `mcp`, `api-access`, `contracts`, `site` en verd; tipus nets |
+| OR-2…OR-6 l'app (`whitespring-mac`) | `scripts/test.sh` (Swift Testing, sense Xcode): adreça de la instal·lació (https, http només a localhost), PKCE amb el vector de l'RFC 7636, descobriment i `iss` obligatori, redirecció exacta sense paràmetres repetits, `state`, accés denegat, una sola renovació alhora (també després d'una que falla), sessió revocada que s'oblida, `401` → renova un cop, res d'una connexió anterior (renovació, descobriment, `401` tardà, tancar sessió) toca la nova, `Idempotency-Key` a cada acció, error de xarxa = sense connexió, `h:mm` amb el rellotge del servidor | 19 de 19 en verd; compila sense avisos |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura. Servidor: ronda 1 8/10 (Compose no passava `NUXT_PUBLIC_DESKTOP_APP_URL`), ronda 2 9/10 aprovat. App: ronda 1 5/10 (respostes d'una connexió aplicades a la següent, token rotat sense desar, doble Retorn, redirecció i `iss`, drecera ocupada), ronda 2 6/10 (renovacions que es trepitjaven, tancar sessió concurrent, reintents de la llista ràpida), ronda 3 6/10 (descobriment d'una connexió anterior, `401` d'un token ja renovat, esborrany que canvia d'instal·lació): tot corregit, amb proves; la ronda 3 no s'ha tornat a jutjar. No es canvia: després d'una renovació fallida per xarxa el token es torna a enviar (si el servidor ja l'havia fet servir, revoca la connexió i l'app demana entrar, el mateix que deixar-lo de banda) | corregit |
+| L'app contra una instal·lació | Build local d'aquesta branca (`MCP_OAUTH=on`) amb dades de demostració i un token personal desat al Clauer: l'app llegeix el temporitzador (el `last_used_at` del token es mou cada minut) | correcte. **No comprovat:** l'element de la barra a la pantalla (l'app de Claude no té permís de gravació de pantalla), l'inici de sessió OAuth complet des de l'app, VoiceOver |
+| OR-7 paquet | `scripts/build-app.sh`: universal (arm64 + x86_64), signatura ad hoc, DMG | `Whitespring.app` 1,1 MB, DMG 480 KB; en marxa 19 MB de memòria i 0 % de CPU. Developer ID, notarització, Gatekeeper i Sparkle: pendents del compte d'Apple. La mesura de 8 h no s'ha fet |
+| OR-8 enllaços | `NUXT_PUBLIC_DESKTOP_APP_URL` buit amaga la targeta i l'enllaç; amb valor, Configuració → Accés per API mostra «App de Mac» amb l'adreça de la instal·lació i «Baixa l'app de Mac» (build de producció local, navegador) | correcte; tipus nets |
+
 ## v0.30.0 — salut dels projectes (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

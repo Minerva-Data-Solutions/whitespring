@@ -2524,7 +2524,8 @@
       },
       "install": {
         "title": "Al mòbil i a l'escriptori",
-        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals."
+        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals.",
+        "download": "Baixa l'app de Mac"
       }
     },
     "agentsTitle": "Treballa amb agents des de l'API i MCP",
@@ -5215,6 +5216,9 @@
     "returnsTo": "Tornarà a",
     "as": "Com a",
     "loopback": "Tornarà a un programa d'aquest ordinador (adreça local). Accepta-ho només si l'has obert tu ara mateix.",
+    "native": "Tornarà a l'app de Whitespring d'aquest Mac. Accepta-ho només si l'has obert tu ara mateix.",
+    "nativeOther": "Tornarà a una app instal·lada en aquest ordinador. Accepta-ho només si l'has obert tu ara mateix.",
+    "desktopClient": "Whitespring per a Mac",
     "access": "Què hi podrà fer",
     "read": "Només llegir (recomanat)",
     "write": "Llegir i escriure, amb els teus permisos",
@@ -5381,5 +5385,12 @@
       "invalid_upload": "El fitxer no ha arribat sencer. Torna-ho a provar.",
       "generic": "No s'ha pogut pujar el fitxer. Torna-ho a provar."
     }
+  }
+,
+  "desktopApp": {
+    "title": "App de Mac",
+    "text": "Viu a la barra de menús: el temporitzador en marxa, començar la tasca suggerida, canviar-ne o aturar-lo, i apuntar a la llista ràpida des de qualsevol lloc amb una drecera de teclat. Necessita macOS 15 o posterior.",
+    "steps": "Baixa el fitxer .dmg, arrossega Whitespring a Aplicacions i obre-la. A la seva configuració, escriu {address} i prem «Entra».",
+    "download": "Baixa l'app de Mac"
   }
 }
