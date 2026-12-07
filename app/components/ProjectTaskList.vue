@@ -116,8 +116,12 @@ defineExpose({ shown, checks, toggleSelecting })
               <span class="min-w-0 flex flex-col">
                 <span class="flex flex-wrap items-center gap-x-2">
                   <span v-if="!checks && rows.isSelected(task.id)" class="row-check" aria-hidden="true"><AppIcon name="check" :size="14" /></span>
-                  <NuxtLink :to="sheetLink(task.id)" class="link link-hover inline-flex items-center min-h-9 @5xl:min-h-6 font-semibold break-words min-w-0" :class="{ 'line-through muted font-normal': closed(task.status) }">
-                    {{ task.title }}<span v-if="depth && task.parentId" class="sr-only">, {{ t('projectView.subtaskOf', { title: titleOf.get(task.parentId) ?? '' }) }}</span>
+                  <!-- A subtask says whose it is in its name, after its visible title (one string: no stray space). -->
+                  <NuxtLink
+                    :to="sheetLink(task.id)" class="link link-hover inline-flex items-center min-h-9 @5xl:min-h-6 font-semibold break-words min-w-0" :class="{ 'line-through muted font-normal': closed(task.status) }"
+                    :aria-label="depth && task.parentId ? `${task.title}, ${t('projectView.subtaskOf', { title: titleOf.get(task.parentId) ?? '' })}` : undefined"
+                  >
+                    {{ task.title }}
                   </NuxtLink>
                   <PriorityBadge v-if="!closed(task.status)" :priority="task.priority" class="@max-5xl:hidden" />
                 </span>

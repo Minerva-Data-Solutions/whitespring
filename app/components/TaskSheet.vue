@@ -719,7 +719,6 @@ const moreSummary = computed(() => {
                 />
               </div>
             </ClientOnly>
-            <p v-if="editorFocused && !problemText" class="text-meta muted">{{ t('taskSheet.descriptionHelp') }}</p>
             <div v-if="conflict" class="rounded-field border-[1.5px] border-base-300 bg-[var(--tone-rose)] px-3 py-2 flex flex-col gap-2 text-sm">
               <p role="alert" class="flex items-start gap-2"><AppIcon name="warn" :size="16" class="mt-0.5 shrink-0" /><span><span class="font-semibold">{{ t('taskSheet.conflictTitle') }}</span> {{ t('taskSheet.conflictText') }}</span></p>
               <details class="sheet-more" :open="showTheirs" @toggle="showTheirs = ($event.target as HTMLDetailsElement).open">
@@ -742,6 +741,9 @@ const moreSummary = computed(() => {
                 <button type="button" class="btn btn-sm btn-ghost" @click="discardDraft">{{ t('taskSheet.discard') }}</button>
               </span>
             </div>
+            <!-- The help goes below the conflict and the error: it disappears when the editor loses the focus, and nothing
+                 above what is clicked may move (a click on «Mostra la seva versió» would land elsewhere). -->
+            <p v-if="editorFocused && !problemText" class="text-meta muted">{{ t('taskSheet.descriptionHelp') }}</p>
           </section>
 
           <section class="flex flex-col gap-2" aria-labelledby="task-sheet-subtasks">

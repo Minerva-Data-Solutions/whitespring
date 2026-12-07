@@ -266,9 +266,12 @@ test('Tasks: more than a page (ui-review B4) — «500 de 501 tasques», «Carre
   const tag = `Pag${Date.now().toString(36)}`
   const team = (await (await page.request.get('/api/v1/areas')).json() as { id: string, name: string }[]).find(a => a.name === 'Equip')!
   const project = await (await page.request.post('/api/v1/projects', { data: { areaId: team.id, name: `Projecte ${tag}`, status: 'active' } })).json() as { id: string }
-  // 500 + 1 (a paste takes at most 500 lines); no due dates, so the order is the title's: «… zz darrera» comes last.
+  // 500 + 1 (a paste creates at most 200, so in three); no due dates, so the order is the title's: «… zz darrera» last.
   const lines = Array.from({ length: 500 }, (_, i) => `${tag} ${String(i + 1).padStart(3, '0')}`)
-  expect((await page.request.post(`/api/v1/projects/${project.id}/tasks/bulk`, { data: { lines }, headers: { 'Idempotency-Key': `${tag}-a` } })).status()).toBe(200)
+  for (let i = 0; i < lines.length; i += 200) {
+    const res = await page.request.post(`/api/v1/projects/${project.id}/tasks/bulk`, { data: { lines: lines.slice(i, i + 200) }, headers: { 'Idempotency-Key': `${tag}-a${i}` } })
+    expect(res.status()).toBe(200)
+  }
   expect((await page.request.post(`/api/v1/projects/${project.id}/tasks/bulk`, { data: { lines: [`${tag} zz darrera`] }, headers: { 'Idempotency-Key': `${tag}-b` } })).status()).toBe(200)
   try { await pagedLists(page, tag, project.id) }
   finally {
