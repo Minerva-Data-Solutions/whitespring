@@ -1,4 +1,11 @@
 {
+  "v0.34.0": {
+    "status": "planned",
+    "theme": "Temes: predeterminats (Dracula inclòs) i propis",
+    "features": [
+      "themes"
+    ]
+  },
   "v0.33.0": {
     "status": "released",
     "date": "2026-12-07",
