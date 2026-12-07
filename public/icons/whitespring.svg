@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Whitespring</title>
+  <rect width="128" height="128" fill="#fbf8f2"/>
+  <polygon id="silhouette" fill="#4d5575" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/>
+  <polygon id="retorn" fill="#342f2b" points="36,89 56,39 64,59 52,89"/>
+  <polygon id="revers" fill="#8f98bd" points="56,39 74,44 84,69 76,89"/>
+</svg>

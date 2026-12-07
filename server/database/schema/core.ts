@@ -39,6 +39,8 @@ export const instanceSettings = pgTable('instance_settings', {
   healthThresholds: jsonb('health_thresholds').$type<Partial<HealthThresholds>>().notNull().default(sql`'{"budgetMarginPoints":15,"dueSoonDays":7,"dueSoonPendingPercent":20,"inactiveDays":14,"requestWorkdays":3,"blockedWorkdays":5}'::jsonb`),
   /** Changes with every PATCH /settings (project-health OR-6): an edit sent with an older one is 409 `stale`. */
   version: integer('version').notNull().default(1),
+  /** Theme for people without their own choice (v0.34.0, themes): a preset id or a shared theme's uuid. */
+  defaultTheme: text('default_theme').notNull().default('auto'),
   ...stamps(),
 }, t => [
   check('instance_settings_singleton', sql`id = 1`),

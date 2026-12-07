@@ -1,7 +1,9 @@
 // Minimal OAuth 2.1 authorization server for MCP (v0.7.0, agents-actius 03/06). Off unless MCP_OAUTH=on.
 // - Clients are public and identified by their metadata document (CIMD): `client_id` is an HTTPS URL we fetch.
 //   No dynamic registration. Redirects must be declared there (loopback: any port).
-// - Authorization code + PKCE S256, `resource` must be APP_URL/mcp, `iss` in the response (RFC 9207).
+// - Authorization code + PKCE S256, `resource` is APP_URL/mcp or (v0.32.0) APP_URL/api/v1, `iss` in the response (RFC 9207).
+// - The Mac app (v0.32.0, desktop-app 03) is a client every installation serves itself (`APP_URL/oauth/clients/mac`),
+//   resolved without the network; it comes back through a private-use scheme (RFC 8252 §7.1).
 // - Access tokens are opaque `ws_…` rows in api_tokens (1 h) tied to the grant; refresh tokens (30 days) rotate and a
 //   reused one revokes the whole grant. The token acts as the person, with the scope they chose (read by default).
 // Errors follow RFC 6749: `{ error, error_description }`.
@@ -15,6 +17,7 @@ import { audit } from './audit'
 import { fail, notFound } from './errors'
 import { safeFetch } from './net'
 import { hashToken } from './tokens'
+import ca from '../../i18n/locales/ca.json'
 
 export const ACCESS_TTL_MS = 3600_000
 export const REFRESH_TTL_MS = 30 * 86_400_000
@@ -26,15 +29,31 @@ const CIMD_TIMEOUT_MS = 5000
 export const oauthEnabled = () => process.env.MCP_OAUTH === 'on'
 export const issuer = () => (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 export const resourceUrl = () => `${issuer()}/mcp`
+/** The JSON API as a resource of its own: what the Mac app asks for (a token works on both; nothing checks audience). */
+export const apiResourceUrl = () => `${issuer()}/api/v1`
+const knownResource = (r: string | undefined) => r === resourceUrl() || r === apiResourceUrl()
+
+// ---- the Mac app: a client of every installation (desktop-app 03)
+
+export const DESKTOP_REDIRECT = 'app.whitespring.desktop:/oauth'
+export const desktopClientId = () => `${issuer()}/oauth/clients/mac`
+/** Its client metadata document, served at its own client_id and never fetched over the network. */
+export function desktopClientDocument() {
+  return {
+    client_id: desktopClientId(), client_name: ca.oauth.desktopClient, redirect_uris: [DESKTOP_REDIRECT],
+    grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none',
+  }
+}
 
 /** OAuth error with its HTTP status. `redirect` = may be sent back to the client's redirect URI. */
 export class OAuthError extends Error {
   constructor(public error: string, public description: string, public status = 400, public redirect = false) { super(error) }
 }
 
-export function protectedResourceMetadata() {
+/** RFC 9728: `mcp` at the root and at /mcp; `api` at /api/v1 (the Mac app). */
+export function protectedResourceMetadata(which: 'mcp' | 'api' = 'mcp') {
   return {
-    resource: resourceUrl(),
+    resource: which === 'api' ? apiResourceUrl() : resourceUrl(),
     authorization_servers: [issuer()],
     scopes_supported: ['read', 'write'],
     bearer_methods_supported: ['header'],
@@ -96,6 +115,10 @@ function validClientIdUrl(id: string) {
 }
 
 export async function clientMetadata(clientId: string): Promise<ClientMetadata> {
+  if (clientId === desktopClientId()) {
+    const d = desktopClientDocument()
+    return { clientId: d.client_id, clientName: d.client_name, redirectUris: d.redirect_uris }
+  }
   if (!validClientIdUrl(clientId)) throw new OAuthError('invalid_client', 'client_id must be an HTTPS metadata document URL', 400)
   const hit = cache.get(clientId)
   if (hit && hit.until > Date.now()) return hit.meta
@@ -114,12 +137,22 @@ export async function clientMetadata(clientId: string): Promise<ClientMetadata> 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 export const isLoopback = (uri: string) => { try { const u = new URL(uri); return u.protocol === 'http:' && LOOPBACK.has(u.hostname) } catch { return false } }
 
-/** Exact match with a declared redirect, except that a loopback redirect may use any port (OAuth 2.1 §2.3.1). */
+/**
+ * A native app's private-use scheme (RFC 8252 §7.1, §8.4): reverse-domain, so it has a dot (never `javascript:`,
+ * `data:` or `file:`), and it is only ever accepted as an exact match with a declared redirect.
+ */
+export const isPrivateScheme = (uri: string) => { try { const p = new URL(uri).protocol; return /^[a-z][a-z0-9+-]*(\.[a-z0-9+-]+)+:$/.test(p) } catch { return false } }
+
+/**
+ * Exact match with a declared redirect, except that a loopback redirect may use any port (OAuth 2.1 §2.3.1). https,
+ * loopback http or a private-use scheme only.
+ */
 export function redirectAllowed(meta: ClientMetadata, redirectUri: string) {
   let r: URL
   try { r = new URL(redirectUri) }
   catch { return false }
   if (r.hash) return false
+  if (isPrivateScheme(redirectUri)) return meta.redirectUris.includes(redirectUri)
   if (r.protocol !== 'https:' && !isLoopback(redirectUri)) return false
   return meta.redirectUris.some((d) => {
     if (d === redirectUri) return true
@@ -148,14 +181,19 @@ export async function validateAuthorize(q: AuthorizeParams) {
   const later = (error: string, description: string): never => { throw new OAuthError(error, description, 400, true) }
   if (q.response_type !== 'code') later('unsupported_response_type', 'only response_type=code')
   if (q.code_challenge_method !== 'S256' || !/^[\w-]{43,128}$/.test(q.code_challenge ?? '')) later('invalid_request', 'PKCE with S256 is required')
-  if (q.resource !== resourceUrl()) later('invalid_target', `resource must be ${resourceUrl()}`)
+  if (!knownResource(q.resource)) later('invalid_target', `resource must be ${resourceUrl()} or ${apiResourceUrl()}`)
   const requested = (q.scope ?? 'read').split(/\s+/).filter(Boolean)
   if (requested.some(s => s !== 'read' && s !== 'write')) later('invalid_scope', 'scopes: read, write')
   if ((q.state?.length ?? 0) > 1000) later('invalid_request', 'state too long')
   return {
     client, redirectUri: q.redirect_uri, codeChallenge: q.code_challenge!, state: q.state ?? null,
     requestedScope: (requested.includes('write') ? 'write' : 'read') as 'read' | 'write',
-    redirectHost: new URL(q.redirect_uri).host, loopback: isLoopback(q.redirect_uri),
+    resource: q.resource!,
+    // A private scheme has no host: the scheme itself says where it goes back (e.g. app.whitespring.desktop).
+    redirectHost: isPrivateScheme(q.redirect_uri) ? new URL(q.redirect_uri).protocol.slice(0, -1) : new URL(q.redirect_uri).host,
+    loopback: isLoopback(q.redirect_uri), native: isPrivateScheme(q.redirect_uri),
+    // Only the installation's own Mac app may be named as such on the consent page; any other native app is generic.
+    official: client.clientId === desktopClientId(),
   }
 }
 
@@ -181,7 +219,7 @@ export async function consent(actor: Actor, q: AuthorizeParams, decision: { appr
     const grantId = existing?.id ?? randomUUID()
     if (existing) await tx.update(oauthGrants).set({ scope, clientName: req.client.clientName, redirectUri: req.redirectUri, updatedAt: new Date() }).where(eq(oauthGrants.id, grantId))
     else await tx.insert(oauthGrants).values({ id: grantId, userId: actor.userId, clientId: req.client.clientId, clientName: req.client.clientName, scope, redirectUri: req.redirectUri })
-    await tx.insert(oauthCodes).values({ codeHash: hashToken(code), grantId, codeChallenge: req.codeChallenge, redirectUri: req.redirectUri, resource: resourceUrl(), expiresAt: new Date(Date.now() + CODE_TTL_MS) })
+    await tx.insert(oauthCodes).values({ codeHash: hashToken(code), grantId, codeChallenge: req.codeChallenge, redirectUri: req.redirectUri, resource: req.resource, expiresAt: new Date(Date.now() + CODE_TTL_MS) })
     await audit(tx, actor, 'oauth.grant', 'oauth_grant', grantId, { client: req.client.clientName, clientId: req.client.clientId, scope, redirectHost: req.redirectHost })
   })
   return { redirectTo: redirectWith(req.redirectUri, { code, state: req.state }) }
@@ -223,7 +261,7 @@ export async function tokenRequest(form: Record<string, string | undefined>) {
   const db = getDb()
   if (form.grant_type === 'authorization_code') {
     if (!form.code || !form.code_verifier || !form.redirect_uri || !form.client_id) throw new OAuthError('invalid_request', 'code, code_verifier, redirect_uri and client_id are required')
-    if (form.resource !== undefined && form.resource !== resourceUrl()) throw new OAuthError('invalid_target', `resource must be ${resourceUrl()}`)
+    if (form.resource !== undefined && !knownResource(form.resource)) throw new OAuthError('invalid_target', `resource must be ${resourceUrl()} or ${apiResourceUrl()}`)
     const outcome = await db.transaction(async (tx) => {
       // One use: claim the code atomically. A second use revokes the grant (RFC 6749 §4.1.2), so this returns
       // instead of throwing: the revocation must commit.
@@ -245,7 +283,7 @@ export async function tokenRequest(form: Record<string, string | undefined>) {
   }
   if (form.grant_type === 'refresh_token') {
     if (!form.refresh_token || !form.client_id) throw new OAuthError('invalid_request', 'refresh_token and client_id are required')
-    if (form.resource !== undefined && form.resource !== resourceUrl()) throw new OAuthError('invalid_target', `resource must be ${resourceUrl()}`)
+    if (form.resource !== undefined && !knownResource(form.resource)) throw new OAuthError('invalid_target', `resource must be ${resourceUrl()} or ${apiResourceUrl()}`)
     const hash = hashToken(form.refresh_token)
     const outcome = await db.transaction(async (tx) => {
       const [r] = await tx.select().from(oauthRefreshTokens).where(eq(oauthRefreshTokens.tokenHash, hash)).for('update')
@@ -287,7 +325,8 @@ export async function listGrants(actor: Actor) {
   if (actor.kind !== 'person') fail(403, 'agent_not_allowed')
   return getDb().select({
     id: oauthGrants.id, clientId: oauthGrants.clientId, clientName: oauthGrants.clientName, scope: oauthGrants.scope,
-    redirectHost: sql<string>`substring(${oauthGrants.redirectUri} from '^[a-z]+://([^/?#]+)')`,
+    // The host it goes back to, or the private scheme of a native app (which has no host).
+    redirectHost: sql<string>`coalesce(substring(${oauthGrants.redirectUri} from '^[a-z][a-z0-9+.-]*://([^/?#]+)'), substring(${oauthGrants.redirectUri} from '^([a-z][a-z0-9+-]*(?:\.[a-z0-9+-]+)+):'))`,
     createdAt: oauthGrants.createdAt, lastUsedAt: oauthGrants.lastUsedAt, revokedAt: oauthGrants.revokedAt,
   }).from(oauthGrants).where(eq(oauthGrants.userId, actor.userId)).orderBy(desc(oauthGrants.createdAt))
 }

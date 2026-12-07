@@ -32,7 +32,9 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Public source repository shown on the landing (owner/name). Empty hides the GitHub button. Env: NUXT_PUBLIC_GITHUB_REPO
-    public: { githubRepo: '' },
+    // Download page of the Mac app (v0.32.0), shown in Settings → API access and on the landing. Empty hides it.
+    // Env: NUXT_PUBLIC_DESKTOP_APP_URL
+    public: { githubRepo: '', desktopAppUrl: '' },
   },
   app: {
     head: { htmlAttrs: { lang: 'ca' }, meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }] },

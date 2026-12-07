@@ -132,6 +132,7 @@ import { today as accountingToday } from '../server/services/accounting/document
 import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
+import { archiveTheme, createTheme, exportTheme, getTheme, importTheme, listThemes, restoreTheme, updateTheme } from '../server/services/themes/themes'
 import { makeUser, resetDb } from './helpers'
 
 type Op = keyof Routes
@@ -793,6 +794,19 @@ beforeAll(async () => {
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01' }))
   r('archiveProjectTemplate', await archiveProjectTemplate(admin, tpl.id, true))
   r('saveProjectAsTemplate', await saveProjectAsTemplate(admin, project.id, { name: 'Des del projecte' }))
+  // ---- themes (v0.34.0)
+  const theme = r('createTheme', await createTheme(admin, { name: 'Oceà', base: 'dark', colors: { background: '#0b1d2a' }, shared: true }, 'theme-k')) as { id: string, version: number }
+  r('createTheme', await createTheme(admin, { name: 'Oceà', base: 'dark', preview: true }))
+  const themeOut = r('getTheme', await exportTheme(admin, theme.id))
+  r('getTheme', await getTheme(admin, theme.id))
+  r('getTheme', await getTheme(admin, 'nord'))
+  r('importTheme', await importTheme(admin, { text: JSON.stringify(themeOut), preview: true }))
+  r('importTheme', await importTheme(admin, { text: '@plugin "daisyui/theme" { name: "d"; --color-base-100: oklch(100% 0 0); --radius-box: 1rem; }' }))
+  const theme2 = r('updateTheme', await updateTheme(admin, theme.id, { name: 'Oceà 2', colors: { line: '#0c1e2b' }, version: theme.version })) as { version: number }
+  r('updateTheme', await updateTheme(admin, theme.id, { version: theme2.version, preview: true }))
+  r('listThemes', await listThemes(admin))
+  r('archiveTheme', await archiveTheme(admin, theme.id))
+  r('restoreTheme', await restoreTheme(admin, theme.id))
   void tpl2
   // ---- assistant chat (v0.21.0)
   process.env.AI_API_KEY = 'sk-test'; process.env.AI_PRICE_INPUT = '1'; process.env.AI_PRICE_OUTPUT = '2'

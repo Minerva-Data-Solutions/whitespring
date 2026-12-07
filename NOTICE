@@ -20,3 +20,8 @@ dependencies it uses: d3 modules (Copyright 2010-2026 Mike Bostock, ISC License;
 Penner, BSD 3-Clause License), stylis (Copyright (c) 2016-present Sultan Tarimo, MIT), striptags (Copyright (c) 2017
 Eric Norris, MIT) and throttle-debounce (Copyright (c) Ivan Nikolić, MIT). Unovis also depends on elkjs (Eclipse Public
 License 2.0), installed to build the application but not part of the bundle nor of the Docker image.
+
+The preset colour themes adapt three palettes, all under the MIT License: Dracula (https://draculatheme.com, Copyright
+(c) 2016 Dracula Theme), Nord (https://www.nordtheme.com, Copyright (c) 2016-present Sven Greb / Arctic Ice Studio) and
+Solarized (https://ethanschoonover.com/solarized, Copyright (c) 2011 Ethan Schoonover). Colours changed for contrast are
+listed in shared/utils/theme-presets.ts.

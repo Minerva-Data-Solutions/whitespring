@@ -1,5 +1,11 @@
+<script setup lang="ts">
+import { MARK_POLYGONS } from '#shared/utils/brand-mark'
+</script>
+
 <template>
-  <span class="grid place-items-center rounded-lg bg-neutral text-neutral-content" aria-hidden="true">
-    <svg viewBox="0 0 24 24" class="size-[62%]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7l3.5 10L12 9l4.5 8L20 7" /></svg>
-  </span>
+  <!-- The Whitespring mark without a background (shared/utils/brand-mark.ts); its colours follow the theme (main.css,
+       `--mark-*`). The box is square and the W fills its width. -->
+  <svg viewBox="16 16 96 96" aria-hidden="true" focusable="false">
+    <polygon v-for="(points, part) in MARK_POLYGONS" :key="part" :points="points" :fill="`var(--mark-${part})`" />
+  </svg>
 </template>

@@ -14,7 +14,7 @@ const router = useRouter()
 const { confirm } = useConfirm()
 const section = (key: string, icon: IconName) => ({ key, icon, label: t(`settings.section.${key}.title`), hint: t(`settings.section.${key}.hint`) })
 const groups = computed(() => [
-  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('keyboard', 'sliders'), section('calendar', 'week'), section('assistant', 'spark'), section('api', 'key')] },
+  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('appearance', 'palette'), section('keyboard', 'sliders'), section('calendar', 'week'), section('assistant', 'spark'), section('api', 'key')] },
   { label: t('settings.groupCompany'), items: [
     ...(isAdmin.value ? [section('general', 'settings')] : []),
     section('areas', 'grid'),
@@ -56,11 +56,23 @@ const { data: invitations, refresh: refreshInvites, error: invitationsError } = 
 const { data: entities, refresh: refreshEntities, error: entitiesError } = await useFetch('/api/v1/legal-entities', { immediate: isAdmin.value, default: () => [] })
 
 // ---- general
-const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1 })
-watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9 }))
+const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1, defaultTheme: 'auto' })
+watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9, defaultTheme: settings.value.defaultTheme ?? 'auto' }))
+/** The installation's theme (themes OR-1, OR-3): the presets and every theme shared with the team. */
+const { data: themeList } = await useThemes()
+const sharedThemes = computed(() => (themeList.value ?? []).filter(x => !x.preset && x.shared))
+const defaultThemes = computed(() => [
+  ...THEME_PRESET_IDS.map(id => ({ value: id as string, label: t(`settings.appearance.preset.${id}`) })),
+  ...sharedThemes.value.map(x => ({ value: x.id, label: x.name })),
+  ...(isThemePresetId(general.defaultTheme) || sharedThemes.value.some(x => x.id === general.defaultTheme) ? [] : [{ value: general.defaultTheme, label: t('settings.appearance.custom') }]),
+])
 async function saveGeneral() {
+  // The theme goes only when it changes: an unchanged shared theme is not checked again.
+  const themeChanged = general.defaultTheme !== (settings.value?.defaultTheme ?? 'auto')
   try {
-    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, ...g }) => ({ ...g, appShortName: g.appShortName.trim() || null, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9) }))(general) })
+    settings.value = await $fetch<Settings>('/api/v1/settings' as string, { method: 'PATCH', body: (({ quotaGb, defaultTheme, ...g }) => ({ ...g, appShortName: g.appShortName.trim() || null, logoUrl: g.logoUrl || null, legalText: g.legalText.trim() || null, clientFileQuotaBytes: Math.round(quotaGb * 1e9), ...(themeChanged ? { defaultTheme } : {}) }))(general) })
+    // Whoever has no theme of their own (the admin too) sees the new default: read again which one applies.
+    if (themeChanged) me.value = await $fetch<Me>('/api/v1/me')
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
@@ -223,6 +235,10 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <label class="form-control"><span class="label">{{ t('settings.logoUrl') }}</span><input v-model="general.logoUrl" type="url" class="input input-sm w-full" placeholder="https://"></label>
           <label class="form-control"><span class="label">{{ t('settings.primaryColor') }}</span><input v-model="general.primaryColor" type="color" class="input input-sm w-24 p-1"></label>
           <label class="form-control"><span class="label">{{ t('settings.appShortName') }}</span><input v-model="general.appShortName" maxlength="12" class="input input-sm w-48" :placeholder="general.brandName" aria-describedby="app-short-name-help"><span id="app-short-name-help" class="text-meta muted">{{ t('settings.appShortNameHelp') }}</span></label>
+          <label class="form-control"><span class="label">{{ t('settings.appearance.defaultTheme') }}</span>
+            <select v-model="general.defaultTheme" class="select select-sm w-56" aria-describedby="default-theme-help"><option v-for="o in defaultThemes" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+            <span id="default-theme-help" class="text-meta muted">{{ t('settings.appearance.defaultThemeHelp') }}</span>
+          </label>
         </fieldset>
         <fieldset class="grid @lg:grid-cols-2 gap-4 border-t border-[var(--line)] pt-6">
           <legend class="section-title mb-3 float-left w-full @lg:col-span-2">{{ t('settings.sectionRegion') }}</legend>
@@ -380,6 +396,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
     </div>
     <CsvImport v-else-if="tab === 'import'" />
 
+    <AppearanceSettings v-else-if="tab === 'appearance'" />
     <section v-else-if="tab === 'keyboard'" class="card bg-base-100" aria-labelledby="single-key-title">
       <div class="card-body gap-3">
         <h2 id="single-key-title" class="section-title">{{ t('settings.singleKeyShortcuts') }}</h2>
@@ -388,6 +405,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <span>{{ t('settings.singleKeyShortcuts') }}</span>
         </label>
         <p id="single-key-help" class="text-sm">{{ t('settings.singleKeyShortcutsHelp', { palette: keyLabel('mod+k') }) }}</p>
+        <NuxtLink to="/shortcuts" class="link text-sm w-fit">{{ t('shortcuts.seeAll') }}</NuxtLink>
       </div>
     </section>
 
@@ -480,6 +498,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       </div>
       <ConnectModel />
       <ApiGrants />
+      <DesktopApp />
     </section>
 
     <section v-else-if="tab === 'agents' && isAdmin" class="card bg-base-100">

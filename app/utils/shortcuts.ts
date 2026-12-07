@@ -15,7 +15,7 @@
 
 export type ShortcutScope = 'global' | 'list' | 'sheet' | 'palette'
 /** Groups of the `?` help (decision 07), in the order it shows them. */
-export const SHORTCUT_GROUPS = ['general', 'goTo', 'task', 'lists', 'selection', 'palette', 'planning', 'editor'] as const
+export const SHORTCUT_GROUPS = ['general', 'goTo', 'task', 'pickers', 'lists', 'selection', 'palette', 'planning', 'editor'] as const
 export type ShortcutGroup = typeof SHORTCUT_GROUPS[number]
 
 export interface Shortcut {
@@ -27,6 +27,8 @@ export interface Shortcut {
   group: ShortcutGroup
   /** What it does, already translated (the help lists it). */
   label: string
+  /** Help-only: what is typed in a field (a picker's «demà», «1:30»), shown as written; never a binding nor a key. */
+  typed?: readonly string[]
   /** Absent: listed in the help only (keys some component handles itself, such as the planning grid's arrows). */
   run?: (e: KeyboardEvent) => unknown
   /** Only while this holds (a task is current, a week is on screen…); the help still lists it. */
@@ -124,4 +126,55 @@ export function resolveShortcut(list: readonly Shortcut[], chord: string, ctx: K
   if (pending && plain) return { kind: 'drop' }
   if (list.some(s => s.run && s.keys.some(k => k.startsWith(`${chord} `) && allowed(s, k, ctx)))) return { kind: 'prefix', prefix: chord }
   return { kind: 'none' }
+}
+
+// ---- the help (the `?` dialog and the /shortcuts page read the same rows: `useShortcutHelp`)
+
+const chordsOf = (s: Shortcut) => s.keys.flatMap(k => k.split(/\s+/))
+
+/**
+ * One row per shortcut (`listed` already has one entry per name). A help-only row of a list gives way to a live list
+ * entry of its group that shares a key with it (on the board, «entre targetes» replaces «mou la fila activa»). Other
+ * help-only rows always stay: the planning grid's arrows are not the week's arrows, though both are ← →.
+ */
+export function helpRows(listed: readonly Shortcut[]) {
+  return listed.filter(s => s.run || s.scope !== 'list'
+    || !listed.some(o => o !== s && o.run && o.scope === 'list' && o.group === s.group && chordsOf(o).some(c => chordsOf(s).includes(c))))
+}
+
+/** Folds case and accents (the help's search and the pickers forgive both). */
+export const foldText = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().trim()
+
+/** Whether a binding uses `key` as a plain key: `s`, the `a` of `g a`, the `k` of the list's «j k». */
+export function bindingUsesKey(binding: string, key: string) {
+  return binding.trim().split(/\s+/).includes(key)
+}
+
+/**
+ * Whether a row answers what was typed in the help's field. One character is a key (`s`, `?`, `x`); longer, what the
+ * shortcut does, what a picker takes (`demà`) or a key as written (`⌘k`, `ctrl+k`, `g a`). `label` writes a binding for
+ * this device.
+ */
+export function shortcutMatches(s: Shortcut, query: string, label: (binding: string) => string) {
+  const f = foldText(query)
+  if (!f) return true
+  if ([...f].length === 1) return s.keys.some(k => bindingUsesKey(k, f))
+  const forms = (k: string) => [k, label(k), k.replace(/mod/g, 'ctrl'), k.replace(/mod/g, 'cmd')].map(foldText)
+  return foldText(s.label).includes(f) || (s.typed ?? []).some(w => foldText(w).includes(f)) || s.keys.some(k => forms(k).some(x => x.includes(f)))
+}
+
+/** The rows in the help's groups and order, without empty groups. */
+export function groupRows(rows: readonly Shortcut[]) {
+  return SHORTCUT_GROUPS.map(group => ({ group, rows: rows.filter(s => s.group === group) })).filter(g => g.rows.length)
+}
+
+/** Which group colours a key of the drawn keyboard when several use it: lists (J, K), a task's letters, then the rest. */
+const KEY_GROUP_ORDER: readonly ShortcutGroup[] = ['lists', 'task', 'selection', 'planning', 'general', 'goTo', 'palette', 'editor', 'pickers']
+
+/**
+ * The group a key of the /shortcuts keyboard is coloured with, in that order (T is the task's timer before the general
+ * one, G is «Anar a», J and K the lists'); null when no row uses it as a plain key (⌘B does not make B a shortcut).
+ */
+export function keyGroup(rows: readonly Shortcut[], key: string): ShortcutGroup | null {
+  return KEY_GROUP_ORDER.find(g => rows.some(s => s.group === g && s.keys.some(k => bindingUsesKey(k, key)))) ?? null
 }

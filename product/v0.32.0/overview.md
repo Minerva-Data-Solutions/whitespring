@@ -7,5 +7,5 @@ la llista ràpida amb una drecera; es baixa signada i s'actualitza sola.
 |---|---|---|---|
 | `desktop-app` | [mapa](../plans/desktop-app/map.md) | [brief](../features/desktop-app.md) | [spec](../specs/desktop-app.md) |
 
-**Estat:** planificada. Abans de construir: el compte de desenvolupador d'Apple de Minerva (D-U-N-S), Xcode al Mac del
-propietari i el repositori públic `whitespring-mac`.
+**Estat:** publicada el 2026-12-07 ([changelog](changelog.md)): el servidor accepta l'app; l'app 0.1.0 és a
+`whitespring-mac`, signada ad hoc fins que hi hagi el compte d'Apple.

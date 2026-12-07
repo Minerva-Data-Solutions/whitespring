@@ -1,7 +1,7 @@
 // keyboard-first OR-3: the shortcut registry's guard (decisions 03 and 07), the labels (⌘ or Ctrl) and the dates and
 // estimates typed in the keyboard pickers. Pure functions: no browser, no database.
 import { describe, expect, it } from 'vitest'
-import { chordOf, isSingleKey, resolveShortcut, type KeyContext, type KeyFacts, type Shortcut } from '../app/utils/shortcuts'
+import { chordOf, groupRows, helpRows, isSingleKey, keyGroup, resolveShortcut, shortcutMatches, type KeyContext, type KeyFacts, type Shortcut } from '../app/utils/shortcuts'
 import { parseDueInput } from '../shared/utils/due-input'
 import { parseEstimateInput } from '../shared/utils/estimate-input'
 import { ariaKeyshortcuts, keyPlatform, shortcutLabel } from '../shared/utils/shortcut-label'
@@ -113,6 +113,60 @@ describe('sequences (g + letter)', () => {
   })
   it('Caps Lock does not break a sequence', () => {
     expect(ran(list, chordOf(key('T')), ctx(), chordOf(key('G')))).toBe('go.tasks')
+  })
+})
+
+describe('the help\'s rows (the ? dialog and the /shortcuts page)', () => {
+  const only = (name: string, keys: string[], over: Partial<Shortcut> = {}) => sc(name, keys, { run: undefined, ...over })
+  const boardHelp = only('board.move', ['arrowup arrowdown arrowleft arrowright'], { scope: 'list', group: 'lists' })
+  const listHelp = only('list.move', ['arrowdown arrowup', 'j k'], { scope: 'list', group: 'lists' })
+  it('a help-only list row gives way to a live list entry of its group that shares a key', () => {
+    const liveList = sc('list.move', ['arrowdown', 'arrowup', 'j', 'k'], { scope: 'list', group: 'lists' })
+    expect(helpRows([liveList, boardHelp]).map(s => s.name)).toEqual(['list.move'])
+    // Nothing live: both are listed.
+    expect(helpRows([listHelp, boardHelp]).map(s => s.name)).toEqual(['list.move', 'board.move'])
+  })
+  it('other help-only rows stay: the week\'s ← → do not hide the planning grid\'s or Today\'s', () => {
+    const weeks = sc('weeks', ['arrowleft', 'arrowright', 'w'], { group: 'planning' })
+    const grid = only('moveBlock', ['arrowup arrowdown arrowleft arrowright'], { group: 'planning' })
+    const today = only('today.moveBlock', ['arrowleft arrowright'], { group: 'planning' })
+    expect(helpRows([weeks, grid, today]).map(s => s.name)).toEqual(['weeks', 'moveBlock', 'today.moveBlock'])
+  })
+  it('the search: one character is a key, longer is what it does, a picker\'s words or a key as written', () => {
+    const label = (b: string) => shortcutLabel(b, 'mac')
+    const status = sc('task.status', ['s'], { group: 'task', label: 'Canvia l\'estat' })
+    const palette = sc('palette', ['mod+k', '/'], { label: 'Obre la paleta' })
+    const goTasks = sc('go.t', ['g t'], { group: 'goTo', label: 'Tasques' })
+    const due = only('picker.due', [], { group: 'pickers', label: 'Venciment', typed: ['avui', 'demà', 'cap'] })
+    expect(shortcutMatches(status, 's', label)).toBe(true)
+    expect(shortcutMatches(status, 'S', label)).toBe(true)
+    expect(shortcutMatches(palette, 's', label)).toBe(false)
+    expect(shortcutMatches(goTasks, 't', label), 'the t of g t').toBe(true)
+    expect(shortcutMatches(palette, 'k', label), 'k alone is not ⌘K').toBe(false)
+    expect(shortcutMatches(status, 'ESTAT', label)).toBe(true)
+    expect(shortcutMatches(palette, '⌘k', label)).toBe(true)
+    expect(shortcutMatches(palette, 'ctrl+k', label)).toBe(true)
+    expect(shortcutMatches(goTasks, 'g t', label)).toBe(true)
+    expect(shortcutMatches(due, 'dema', label), 'accents do not matter').toBe(true)
+    expect(shortcutMatches(due, '', label)).toBe(true)
+  })
+  it('groups keep the help\'s order and leave out empty ones', () => {
+    const rows = [sc('a', ['x'], { group: 'selection' }), sc('b', ['c']), only('c', [], { group: 'pickers' })]
+    expect(groupRows(rows).map(g => g.group)).toEqual(['general', 'pickers', 'selection'])
+  })
+  it('the drawn keyboard: a key takes the tone of lists, then a task\'s letters, then the rest', () => {
+    const rows = [
+      sc('timer', ['t']), sc('go.a', ['g a'], { group: 'goTo' }), only('task.assignee', ['a'], { group: 'task' }),
+      only('task.timer', ['t'], { group: 'task' }), only('list.move', ['arrowdown arrowup', 'j k'], { scope: 'list', group: 'lists' }),
+      only('sheet.next', ['j k'], { scope: 'sheet', group: 'task' }), sc('palette', ['mod+k', '/']), only('editor.format', ['mod+b'], { group: 'editor' }),
+    ]
+    expect(keyGroup(rows, 't')).toBe('task')
+    expect(keyGroup(rows, 'a')).toBe('task')
+    expect(keyGroup(rows, 'g')).toBe('goTo')
+    expect(keyGroup(rows, 'j')).toBe('lists')
+    expect(keyGroup(rows, '/')).toBe('general')
+    expect(keyGroup(rows, 'b'), '⌘B does not make B a shortcut').toBeNull()
+    expect(keyGroup(rows, 'q')).toBeNull()
   })
 })
 

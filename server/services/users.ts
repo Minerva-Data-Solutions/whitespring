@@ -1,12 +1,13 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
-import { internalMemberships, session, user } from '../database/schema'
+import { instanceSettings, internalMemberships, session, user } from '../database/schema'
 import { requireAdmin, requirePerson, type Actor } from './access/actor'
 import { revokeAllTokens } from './access/tokens'
 import { audit } from './audit'
 import { removeConnection } from './calendar-sync/connections'
 import { archiveThreadsOf } from './assistant/threads'
 import { fail, notFound } from './errors'
+import { AUTO_THEME, assertChoosableTheme, resolveActiveTheme } from './themes/preference'
 
 /**
  * Internal users. People by default; `kind: 'agent' | 'all'` includes agents (e.g. task assignee pickers). Admin gets
@@ -26,20 +27,35 @@ export async function listUsers(actor: Actor, f: { kind?: 'person' | 'agent' | '
 
 /** The current actor, as `/me` returns it. */
 export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
-  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart, singleKeyShortcuts: user.singleKeyShortcuts }).from(user).where(eq(user.id, actor.userId))
+  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, workdayStart: user.workdayStart, singleKeyShortcuts: user.singleKeyShortcuts, theme: user.theme, defaultTheme: instanceSettings.defaultTheme })
+    .from(user).leftJoin(instanceSettings, eq(instanceSettings.id, 1)).where(eq(user.id, actor.userId))
   if (!u) notFound()
-  return { ...u, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime, canManageAccounting: actor.canManageAccounting }
+  const { defaultTheme, ...me } = u!
+  // The theme the page is drawn with (themes, v0.34.0). Client users have none: the portal is always Whitespring.
+  const internal = actor.role !== 'client'
+  const activeTheme = internal ? await resolveActiveTheme(db, actor.userId, me.theme, defaultTheme) : AUTO_THEME
+  return { ...me, theme: internal ? me.theme : null, activeTheme, role: actor.role, kind: actor.kind, canViewFinance: actor.canViewFinance, canPublish: actor.canPublish, canEditOthersTime: actor.canEditOthersTime, canManageAccounting: actor.canManageAccounting }
 }
 
 /**
- * A person's own preferences: their workday start (task-hours-by-day 07) and whether single-key shortcuts are on
- * (keyboard-first 07). Agents have none.
+ * A person's own preferences: their workday start (task-hours-by-day 07), whether single-key shortcuts are on
+ * (keyboard-first 07) and their theme (themes, v0.34.0: a preset id or a theme they can see; null = the installation's).
+ * Agents have none.
  */
-export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean }) {
+export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean, theme?: string | null }) {
   requirePerson(actor)
   if (actor.role === 'client') fail(403, 'forbidden')
-  const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts }).filter(([, v]) => v !== undefined))
-  if (Object.keys(set).length) await getDb().update(user).set({ ...set, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+  // Theme ids are stored lower case, as archiving and un-sharing compare them (a uuid may arrive in capitals).
+  if (patch.theme) patch = { ...patch, theme: patch.theme.toLowerCase() }
+  const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts, theme: patch.theme }).filter(([, v]) => v !== undefined))
+  if (Object.keys(set).length) {
+    await getDb().transaction(async (tx) => {
+      // Checked and saved together, with the theme's row locked: archiving or un-sharing it at the same moment either
+      // sees this choice (and clears it) or waits and makes it fail (themes, v0.34.0 review).
+      if (patch.theme !== undefined) await assertChoosableTheme(patch.theme, actor.userId, tx)
+      await tx.update(user).set({ ...set, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+    })
+  }
   return getMe(actor)
 }
 

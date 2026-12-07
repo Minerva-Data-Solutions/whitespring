@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
+import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -672,10 +673,10 @@ export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),
 }).meta({ id: 'PlannedProjectFile' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), healthThresholds: HealthThresholds, version: z.number().int().meta({ description: 'Changes with every PATCH /settings; send it back to detect a concurrent change' }), ...stamps }).meta({ id: 'Settings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), healthThresholds: HealthThresholds, defaultTheme: z.string().meta({ description: 'Theme for people without their own: a preset id (`auto` follows the system) or a shared theme\'s uuid' }), version: z.number().int().meta({ description: 'Changes with every PATCH /settings; send it back to detect a concurrent change' }), ...stamps }).meta({ id: 'Settings' })
 const AppIcons = z.object({ png512: z.string(), png192: z.string(), png180: z.string(), maskable512: z.string() }).meta({ description: 'Addresses of the app icon files (also the favicon); they change when the icon changes' })
 export const AppIcon = z.object({ custom: z.boolean().meta({ description: 'false = the neutral Whitespring mark' }), icons: AppIcons, updatedAt: n(dt) }).meta({ id: 'AppIcon' })
-export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), appShortName: z.string().meta({ description: 'Name under the installed app\'s icon (the brand name unless a short one is set)' }), appIcons: AppIcons, pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }) }).meta({ id: 'PublicSettings' })
+export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), appShortName: z.string().meta({ description: 'Name under the installed app\'s icon (the brand name unless a short one is set)' }), appIcons: AppIcons, pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }), defaultTheme: n(z.string()).meta({ description: 'The installation\'s theme for the pages before sign-in, when it is a preset id; null when it is a shared theme (those pages follow the system)' }) }).meta({ id: 'PublicSettings' })
 export const Legal = z.object({ brandName: z.string(), companyName: z.string(), html: n(z.string()).meta({ description: 'Sanitised HTML; null when not configured' }), updatedAt: n(dt) }).meta({ id: 'Legal' })
 
 /** block-editor 02: read only; what is written through the API is always `markdown`. */
@@ -1565,3 +1566,32 @@ export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
 }).meta({ id: 'ProjectTemplateListItem' })
+
+// ---- themes (v0.34.0, spec `themes`)
+const themeHex = z.string().regex(/^#[0-9a-f]{6}$/).meta({ description: 'Lower-case `#rrggbb`' })
+const ThemeColorsShape = Object.fromEntries(THEME_COLOR_KEYS.map(k => [k, themeHex])) as Record<typeof THEME_COLOR_KEYS[number], typeof themeHex>
+export const ThemeColorsResolved = z.object(ThemeColorsShape).meta({ id: 'ThemeColors', description: 'Every colour: the theme\'s own, the rest from its base (Whitespring light or dark)' })
+export const ThemeOwnColors = z.object(ThemeColorsShape).partial().meta({ id: 'ThemeOwnColors', description: 'Only the colours the theme sets' })
+export const ContrastCheck = z.object({
+  pair: z.string().meta({ description: '`foreground/background` as colour keys, e.g. `text/background`' }),
+  ratio: z.number().meta({ description: 'WCAG contrast ratio, rounded down to two decimals' }),
+  minimum: z.number(), ok: z.boolean(),
+  required: z.boolean().meta({ description: 'true: below the minimum the theme is refused (theme_contrast); false: saved with a warning' }),
+}).meta({ id: 'ContrastCheck' })
+export const ContrastReport = z.object({ ok: z.boolean(), checks: z.array(ContrastCheck), warnings: z.array(ContrastCheck) }).meta({ id: 'ContrastReport' })
+const ThemeIgnoredKey = z.object({ key: z.string(), reason: z.enum(['unknown_key', 'unreadable_value']) })
+export const Theme = z.object({
+  id: z.string().meta({ description: 'A preset id (e.g. `nord`) or a uuid' }), name: z.string(), base: z.enum(THEME_BASES),
+  colors: ThemeColorsResolved, ownColors: ThemeOwnColors, preset: z.boolean(),
+  ownerId: n(uid), ownerName: n(z.string()), shared: z.boolean(), archivedAt: n(dt), version: n(z.number().int()),
+  mine: z.boolean(), canManage: z.boolean().meta({ description: 'I may edit, share and archive it (its owner; an admin too if it is shared)' }), updatedAt: n(dt),
+  warnings: z.array(ContrastCheck).optional().meta({ description: 'After a write: the advisory checks that fail (the theme was saved)' }),
+  ignored: z.array(ThemeIgnoredKey).optional().meta({ description: 'After an import: what was not read' }),
+}).meta({ id: 'Theme' })
+export const ThemePreview = z.object({
+  preview: z.literal(true), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeColorsResolved, ownColors: ThemeOwnColors,
+  variables: z.record(z.string(), z.string()).meta({ description: 'The CSS custom properties (and `color-scheme`) the theme sets' }),
+  contrast: ContrastReport,
+  source: z.enum(['whitespring', 'daisyui']).optional(), ignored: z.array(ThemeIgnoredKey).optional(),
+}).meta({ id: 'ThemePreview', description: 'preview: nothing was saved' })
+export const ThemeExport = z.object({ format: z.literal('whitespring-theme/1'), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeOwnColors }).meta({ id: 'ThemeExport' })

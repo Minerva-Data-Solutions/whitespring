@@ -50,6 +50,10 @@ L'administració **no és especial** pel que fa al contingut.
 | Veure la salut d'un projecte i la cartera (v0.30.0) | Dels projectes que veu; senyals d'economia amb «Imports» | Igual |
 | Reconèixer o retirar un senyal de salut (v0.30.0) | Sí, només persones (auditat) | Només dels projectes dels quals és responsable |
 | Llindars de la salut dels projectes (v0.30.0) | Sí | No |
+| Triar el propi tema (v0.34.0) | Sí, només persones | Sí, només persones |
+| Tema per defecte de la instal·lació (v0.34.0) | Sí (un predeterminat o un tema compartit) | No |
+| Crear temes propis, importar-los i exportar els que veu (v0.34.0) | Sí | Sí (també els agents) |
+| Editar, compartir, arxivar i recuperar un tema propi (v0.34.0) | Els seus i els compartits d'altri | Només els seus |
 
 Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
@@ -165,6 +169,7 @@ Decisió: [via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-vi
   - Res que surti fora: el que veu el client i els imports passen a ser una proposta (`approval_required`), que la mateixa persona confirma a la web.
   - Aprovar, editar ni rebutjar propostes (`assistant_not_allowed`).
   - Cap ruta només de sessió (tokens, persones, agents, configuració).
+- **L'app de Mac (v0.32.0):** és un client OAuth més, amb les mateixes regles d'assistent. Cada instal·lació en serveix el document (`/oauth/clients/mac`) i el resol sense anar a la xarxa. Torna a l'app per l'esquema privat `app.whitespring.desktop:`; un esquema privat només s'accepta si coincideix exactament amb el declarat pel client i porta un punt (mai `javascript:`, `data:` ni `file:`). Demana `APP_URL/api/v1` com a recurs.
 - **Auditoria:** el token porta el nom del client («Claude Code»), i l'auditoria guarda el `token_id`. La connexió (`oauth.grant`) i la desconnexió (`oauth.revoke`, amb el motiu) queden registrades.
 - **Revocar:** a Configuració → API → Assistents connectats, amb el client (RFC 7009), si es reutilitza un codi o un refresh token, en desactivar la persona i en apagar `MCP_OAUTH`. A la petició següent, el token deixa de funcionar.
 
@@ -308,6 +313,40 @@ Decisions: [mapa](../product/plans/automatitzacions/map.md), [catàleg](../produ
   entra. Posar `cancelled` és `confirm: 'destructive'` per a l'assistent.
 - `GET /search/suggestions` («Les meves obertes» i «Recents») fa servir la mateixa visibilitat que la cerca i les
   llistes: una tasca d'una àrea que l'actor no veu no hi surt mai, encara que l'hagi tocat abans.
+
+## Temes (v0.34.0)
+
+Spec: [themes](../product/specs/themes.md) (decisions 2, 4, 11 i 13).
+
+- **Qui en veu:** els predeterminats, tothom de l'equip intern. Un tema propi, el seu creador i, si és compartit
+  (`shared`), tot l'equip intern (persones i agents). El tema privat d'una altra persona no existeix per a ningú més,
+  tampoc per a l'admin: 404 `theme_not_found` a `GET`, `PATCH`, arxivar i recuperar, i 400 `theme_not_found` com a
+  preferència o com a per defecte. `GET /themes?archived=true` només llista els arxivats propis.
+- **Qui en crea:** qualsevol persona interna o agent, també per importació; neixen privats si no es demana `shared`.
+  Cap `approval`: un tema no toca imports ni res que vegi el client.
+- **Qui l'edita, el comparteix, l'arxiva o el recupera:** el creador; si és compartit, també un admin. Els
+  predeterminats són de només lectura (403 `forbidden`). Un membre que no n'és el creador rep 403 en un tema compartit.
+  Edicions amb `version` (409 `stale`). Arxivar és `confirm: 'destructive'` (l'assistent ho deixa pendent al fil); mai
+  s'esborra.
+- **Efecte sobre les tries:** arxivar un tema posa a nul la tria de tothom que el tenia (també el creador) i, si era el
+  per defecte de la instal·lació, la torna a `auto`. Deixar-lo de compartir fa el mateix amb les tries de les altres
+  persones (el creador el conserva). Recuperar-lo no torna cap tria. A més, en llegir `/me` una tria que ja no es pot
+  fer (arxivat o no compartit) simplement deixa d'aplicar-se: tria pròpia → per defecte de la instal·lació → `auto`.
+- **Preferència:** `PATCH /me/preferences` amb `theme` és `personOnly`: un agent rep `agent_not_allowed` i un assistent
+  OAuth o el xat, `assistant_not_allowed`; un token personal `write` sí que pot. Un usuari de client rep 403. Només es
+  pot triar un predeterminat o un tema propi o compartit no arxivat.
+- **Per defecte de la instal·lació:** `PATCH /settings` amb `defaultTheme` (només admin, amb sessió: cap token). Un
+  predeterminat o un tema compartit; el tema privat de l'admin és 400 `theme_not_shared`. Auditat com a
+  `settings.update` (camp `defaultTheme`).
+- **Abans d'entrar:** `GET /settings/public` només diu el per defecte si és un predeterminat (`null` si és un tema
+  compartit, que és de l'equip): la pàgina d'entrada el pinta o segueix el sistema.
+- **CSS al navegador:** `/me` porta `activeTheme.css` només per a un tema visible i no arxivat, generat pel servidor a
+  partir dels colors validats; el nom del tema mai hi arriba.
+- **Auditoria:** `theme.create` (amb `importedFrom` si s'ha importat), `theme.update` (els camps canviats), `theme.share`
+  i `theme.unshare` (amb quantes tries s'han posat a nul i si el per defecte ha tornat a `auto`), `theme.archive`
+  (igual) i `theme.restore`. Canviar la pròpia preferència no s'audita.
+- **Portal:** els usuaris de client no arriben a cap ruta de temes (403), el seu `/me` diu `theme: null` i `activeTheme`
+  `auto`, i el portal sempre es pinta amb Whitespring automàtic i el color de marca.
 
 ## Tauler de tasques (v0.13.0)
 

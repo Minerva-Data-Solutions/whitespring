@@ -28,8 +28,12 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.34.0 | 2026-12-07 | Temes: sis predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i per defecte de la instal·lació, temes propis amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP |
+| v0.33.2 | 2026-12-07 | Marca nova de Whitespring, «Biaix»: la W plegada al menú, l'entrada, el portal i la landing, i com a icona per defecte de l'app instal·lable i `/favicon.ico` |
+| v0.33.1 | 2026-12-07 | La pàgina de dreceres a l'app (`/shortcuts`, del mateix registre que `?`); a Avui, «Necessita atenció» com a botó amb comptador i la llista ràpida al costat d'«Ara», desplaçable |
 | v0.30.0 | 2026-12-07 | Salut dels projectes: vuit senyals amb regles explícites, Cartera a Projectes, targeta al Resum amb reconeixements, projectes en risc a Avui, avís al responsable i activador `project.health_worsened`; llindars a Configuració i tot per API i MCP |
 | v0.33.0 | 2026-12-07 | Tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, fila activa, selecció i canvis en bloc a les llistes i el tauler, J/K al full, desfer amb ⌘Z, `?` amb cerca i dreceres d'una tecla apagables; `PATCH /tasks` en bloc per a agents |
+| v0.32.0 | 2026-12-07 | App de Mac: el servidor accepta l'app nativa per entrar (OAuth amb esquema privat, `/api/v1` com a recurs) i enllaça la baixada; l'app 0.1.0, a la barra de menús, al repositori públic `whitespring-mac` |
 | v0.31.2 | 2026-12-07 | La landing ensenya l'Avui nou real (captures de l'app amb dades de mostra) |
 | v0.31.1 | 2026-12-07 | La versió de Whitespring al peu de Configuració i a `GET /settings` (`appVersion`) |
 | v0.31.0 | 2026-12-07 | Avui, el dia d'un cop d'ull: Ara, Necessita atenció, el dia en una línia del temps per moure blocs amb el teclat, el ratolí o un diàleg (amb desfer), tasques, setmana i equip; tot per API |
@@ -54,9 +58,15 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 
 Feta, sense publicar: **v0.36.0**, Tasques i Projectes revisats per dos jutges externs fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules ([brief](../product/features/ui-review-tasks-projects.md) · [changelog](../product/v0.36.0/changelog.md)).
 
-Planificada: **v0.34.0**, temes: predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i temes propis amb editor, contrast comprovat i JSON ([brief](../product/features/themes.md) · [spec](../product/specs/themes.md)).
+Publicada el 2026-12-07: **v0.34.0**, temes ([changelog](../product/v0.34.0/changelog.md) · [brief](../product/features/themes.md) · [spec](../product/specs/themes.md)): sis predeterminats (Automàtic, Whitespring clar i fosc, Dracula, Nord i Solarized clar), tema per persona desat al servidor i per defecte de la instal·lació, temes propis privats o compartits amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP (grup `Themes`). Migració additiva 0054.
 
-Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.
+Planificada: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
+
+Publicada el 2026-12-07: la v0.33.2 ([changelog](../product/v0.33.2/changelog.md)), la marca nova de Whitespring, «Biaix», al menú, l'entrada, el portal i la landing, i com a icona per defecte de l'app instal·lable i `/favicon.ico`.
+
+Publicada el 2026-12-07: la v0.33.1 ([changelog](../product/v0.33.1/changelog.md)), la pàgina de dreceres a l'app i, a Avui, «Necessita atenció» com a botó i la llista ràpida al costat d'«Ara».
+
+Publicada el 2026-12-07: la v0.32.0 ([changelog](../product/v0.32.0/changelog.md)), l'app de Mac (`whitespring-mac` 0.1.0) i el servidor que l'accepta. Per distribuir-la signada i notaritzada (i amb actualitzacions de Sparkle) falta el compte de desenvolupador d'Apple de Minerva.
 
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
 en quatre versions:

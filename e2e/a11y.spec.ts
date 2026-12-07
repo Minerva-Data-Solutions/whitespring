@@ -71,6 +71,16 @@ const VIEWS: View[] = [
   { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
   { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
+  // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
+  // editing (the theme read, its ignored keys and the sample).
+  { name: 'theme-editor', role: 'admin', path: '/settings?tab=appearance', open: 'Nou tema', act: async (page) => {
+    await page.locator('dialog[data-theme-editor] [data-contrast-report]').waitFor()
+  } },
+  { name: 'theme-import', role: 'admin', path: '/settings?tab=appearance', open: 'Importar JSON', act: async (page) => {
+    await page.getByLabel('Enganxa el tema').fill('@plugin "daisyui/theme" { name: "a11y"; --color-base-200: #f4f1ea; --color-primary: #35506b; --radius-box: 1rem; }')
+    await page.getByRole('button', { name: 'Llegeix', exact: true }).click()
+    await page.locator('dialog[data-theme-editor] [data-ignored-keys]').waitFor()
+  } },
   { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },
@@ -114,10 +124,12 @@ const VIEWS: View[] = [
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
-  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'appearance', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
+  { name: 'shortcuts-page', role: 'member', path: '/shortcuts' },
+  { name: 'shortcuts-page-key', role: 'member', path: '/shortcuts', open: 'S: estat' },
   { name: 'proposals', role: 'admin', path: '/proposals' },
   { name: 'proposal-detail', role: 'admin', path: `/proposals/${state.proposalId}` },
   { name: 'proposal-reject', role: 'admin', path: `/proposals/${state.proposalId}`, open: 'Rebutja' },
@@ -191,7 +203,7 @@ const VIEWS: View[] = [
   { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
   // v0.11.0 llista ràpida i objectius: Today with the goals strip and the list (decide, carried, done, repetition), every
   // form and menu of an item, the Done history, the Goals page (week, month, new, a past period's summary) and goals.
-  { name: 'quick-more', role: 'admin', path: '/today', open: 'Opcions' },
+  { name: 'quick-more', role: 'admin', path: '/today', open: 'Afegeix amb detalls…' },
   { name: 'quick-edit', role: 'admin', path: '/today', open: 'Accions: Revisar els correus', then: 'Edita' },
   { name: 'quick-edit-series', role: 'admin', path: '/today', open: 'Accions: Mirar la bústia compartida', act: async (page) => { await page.getByRole('button', { name: 'Edita', exact: true }).first().click(); await page.getByRole('button', { name: 'Converteix en tasca', exact: true }).first().click() } },
   { name: 'quick-move', role: 'admin', path: '/today', open: 'Accions: Trucar al gestor' },
@@ -674,5 +686,30 @@ for (const v of VIEWS) {
       // 375 px: no horizontal page scroll (wide tables scroll inside their own container).
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     })
+  })
+}
+
+// v0.34.0 themes: Today, Tasks, a project and Settings › Aparença under each preset other than «Automàtic» (that one is
+// every view above), with the admin's preference set through the API and given back after each view. A chosen theme
+// does not follow the system, so the light projects only.
+const THEMED = [['today', '/today'], ['tasks', '/tasks'], ['project', `${P}?tab=tasks`], ['settings', '/settings?tab=appearance']] as const
+for (const theme of ['whitespring-light', 'whitespring-dark', 'dracula', 'nord', 'solarized-light']) {
+  test.describe(() => {
+    test.use({ storageState: 'e2e/.state/admin.json' })
+    test.afterEach(async ({ page }) => {
+      expect((await page.request.patch('/api/v1/me/preferences', { data: { theme: null } })).ok()).toBe(true)
+    })
+    for (const [name, path] of THEMED) {
+      test(`theme ${theme} ${name}`, async ({ page }) => {
+        test.skip(test.info().project.name.endsWith('-dark'), 'a chosen theme does not follow the system')
+        expect((await page.request.patch('/api/v1/me/preferences', { data: { theme } })).ok()).toBe(true)
+        await page.goto(path)
+        await page.waitForLoadState('networkidle')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        await page.waitForTimeout(300)
+        expect(await audit(page)).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      })
+    }
   })
 }

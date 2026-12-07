@@ -97,7 +97,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Spec: [clients-pipeline](../product/specs/clients-pipeline.md).
 
 ### Llista ràpida i objectius (v0.11.0)
-- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn; tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Arrossegats per revisar» («Reprograma»: un dia, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia, s'edita o s'esborra des del menú «Accions» de cada fila. Avui ensenya els 5 primers oberts («Mostra'n N més») i plega els fets del dia. Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
+- **Llista ràpida** a Avui: coses petites per dia que no han de penjar d'un projecte, **privades** (ningú més les veu, tampoc l'administració; sí els assistents que la persona connecta). S'afegeixen amb una línia i Retorn (o amb «Detalls…», un diàleg amb el dia, la nota, els enllaços i la repetició; v0.33.1); tenen dia opcional, nota (Markdown) i enllaç opcional a un client, un projecte o un objectiu. El que no s'ha fet passa sol a avui amb «arrossegat N dies»; als 5 dies va a «Arrossegats per revisar» («Reprograma»: un dia, sense dia o esborrar). Avui desplegat, els 7 dies següents, «més endavant» i «sense dia» plegats; es reordena arrossegant o amb Alt+↑↓ i es mou de dia, s'edita o s'esborra des del menú «Accions» de cada fila. A Avui hi són tots els oberts del dia (v0.33.1: la llista es desplaça dins la seva targeta, amb «Més a sota» quan n'hi ha més, i el que s'acaba d'afegir es mostra ressaltat) i els fets del dia plegats. Els fets queden ratllats i es consulten a «Fets» (amb exportació pròpia en CSV i JSON). S'esborren de debò.
 - **Repeticions:** cada dia, dies laborables, cada setmana (dies triats), cada mes, trimestre o any, «cada N». Una sola oberta alhora: la següent substitueix la no feta, que queda com a «no feta». Editar pot aplicar-se a les següents; es poden aturar.
 - **Convertir en tasca:** un element passa a ser una tasca d'un projecte que la persona veu i queda fet.
 - **Objectius** (menú «Objectius»): setmanals (de dilluns a diumenge) o mensuals, d'empresa (tot l'equip els veu, amb un responsable) o personals (privats). Es mesuren amb un comptador amb meta, amb els elements i les tasques vinculats, o com a fet / no fet; sense res per mesurar no mostren 0 %. Vincular un element a un objectiu d'empresa en comparteix el títol i l'estat; un objectiu d'empresa només pren tasques d'àrees que veu tot l'equip. En acabar el període queden «per tancar» i es tanquen a mà (assolit, parcial, no assolit, descartat) o es porten al període següent; es poden repetir.
@@ -142,6 +142,45 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
 
+### Temes (v0.34.0, publicada 2026-12-07)
+- **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
+  instal·lació» (diu quin és), els sis predeterminats —Automàtic (segueix clar/fosc del sistema, com abans), Whitespring
+  clar, Whitespring fosc, Dracula, Nord i Solarized clar— i després els temes propis i els compartits. Cada opció diu el
+  nom, «Clar»/«Fosc» (Automàtic: «Clar o fosc, segons el sistema») i quatre colors decoratius. Triar pinta l'app a l'instant i ho desa al
+  compte (`user.theme`), de manera que la tria segueix la persona a tots els dispositius; amb les fletxes es recorre la
+  llista i es desa quan s'atura (un sol «Tema desat.»), amb Enter de seguida. Els desaments van en ordre i mana l'últim.
+- **Per defecte de la instal·lació:** Configuració › General (admin), «Tema per defecte»: un predeterminat o un tema
+  compartit (`auto` d'entrada). El veu qui no n'ha triat cap; la pàgina d'entrada el fa servir si és un predeterminat
+  (si és un tema compartit, segueix el sistema).
+- **Sense parpelleig:** el servidor diu el tema a `/me` (`activeTheme`) i la pàgina ja surt amb `data-theme` a `<html>`
+  i, per a un tema propi, un `<style>` amb les variables generades pel servidor; la finestra de l'app instal·lada i la
+  barra del navegador prenen la superfície del tema (`theme-color`).
+- **Temes propis:** «Nou tema» (des de la base clara o fosca del tema actual) o «Importar JSON» obren l'editor: nom,
+  base, «Compartir amb l'equip» i els 17 colors (fons, targetes, text, línies, primari i el seu text, accent, èxit,
+  avís, error, focus i els sis tons de categoria), cadascun amb el selector del navegador, un camp hex i «Per defecte»
+  (torna al de la base). Al costat, una **vista prèvia** en viu (botons, camp, targeta, insígnies d'estat, avís i un tros
+  de la línia del temps d'Avui) només dins la mostra, i l'**informe de contrast** en text amb cada ràtio, ✓/avís/error.
+  L'informe el calcula el servidor mentre s'edita (cada canvi, amb una espera curta); «Desa» queda desactivat, i diu per
+  què, mentre el text o el text del botó no arriben a 4,5:1, i espera la comprovació pendent abans de desar.
+- **Importar:** s'enganxa el JSON propi (`whitespring-theme/1`) o un tema de DaisyUI 5 (el bloc
+  `@plugin "daisyui/theme"` o JSON, amb colors hex o `oklch`); l'editor diu què s'ha llegit i què s'ha ignorat, i el tema
+  es pot retocar abans de desar.
+- **Gestionar:** la llista «Temes propis» té, per tema, «Edita» i «Arxiva» (amb confirmació) per a qui el gestiona i
+  «Exporta JSON» (descàrrega). Els arxivats propis tenen «Recupera». Els privats només els veu el creador; els
+  compartits, tot l'equip, i els gestiona el creador o un admin. Arxivar un tema torna qui el tenia triat al de la
+  instal·lació (i la instal·lació a Automàtic si era el seu); deixar-lo de compartir fa el mateix amb els altres.
+- **Color de marca:** només mou el primari del Whitespring clar (i d'Automàtic amb el sistema clar); Whitespring fosc en
+  porta un to més clar per contrast i Dracula, Nord i Solarized, el seu. Alguns colors de les paletes oficials s'han
+  canviat perquè arribin al contrast (vegeu la [spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)).
+- **Portal de client:** no canvia; sempre Whitespring automàtic amb el color de marca.
+- **Accessibilitat:** focus visible i estats que no depenen del color amb tots els temes; axe a Avui, Tasques, un
+  projecte i Aparença amb cada predeterminat, i a l'editor.
+- **API i agents:** `/api/v1/themes` (llistar, llegir, exportar, crear, importar, editar, arxivar, recuperar; `preview`
+  per comprovar sense desar), eines MCP del grup `Themes`; la preferència és de cada persona (`PATCH /me/preferences`) i
+  el per defecte, de l'admin (`PATCH /settings`). Vegeu [permissions](permissions.md#temes-v0340) i
+  [integrations](integrations.md#temes-v0340).
+- Spec: [themes](../product/specs/themes.md).
+
 ### Tot amb el teclat (v0.33.0, publicada 2026-12-07)
 - **Tasca actual:** la del full obert; si no n'hi ha, la fila activa de la llista o la targeta activa del tauler. Les
   lletres hi actuen i cadascuna obre un selector on s'escriu per filtrar i Enter aplica (Esc no canvia res): `S` estat,
@@ -164,6 +203,13 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Ajuda i preferència:** `?` mostra totes les dreceres agrupades i amb un camp per buscar; les etiquetes diuen ⌘ al
   Mac i Ctrl a la resta. A Configuració › El meu compte › Teclat, «Dreceres d'una tecla» les apaga (WCAG 2.1.4): ⌘K,
   ⌘J, les fletxes, Enter i Esc continuen. Bloq Maj no canvia res i `/` també funciona amb Maj.
+- **Pàgina de dreceres** (`/shortcuts`, «Dreceres de teclat»): les mateixes files que l'ajuda de `?` (un sol registre),
+  amb un teclat dibuixat on cada tecla amb drecera té el color del seu grup i, en prémer-la, deixa només les files que
+  la fan servir; cerca, grups en targetes i tres notes (apagar-les, teclat català, desfer). S'hi arriba des de l'ajuda
+  de `?` («Veure totes les dreceres»), des de ⌘K i des de Configuració › Teclat; no és al menú. L'ajuda i la pàgina
+  també diuen les tecles dels selectors (S, A, P, E, D: escriure per filtrar, ↑↓, Enter, Esc, «avui», «demà», «1:30»…),
+  de la línia del temps d'Avui (← → 15 min, Maj+← → durada, Enter obre «Mou»), Tab per entrar i sortir d'una llista i
+  ⌘B, ⌘I i ⌘K (enllaç) a l'editor.
 - **API:** `PATCH /tasks` canvia moltes tasques d'un cop (també eina MCP) i `GET /search/suggestions` dona els
   suggeriments; vegeu [permissions](permissions.md) i [integrations](integrations.md).
 - Spec: [keyboard-first](../product/specs/keyboard-first.md).
@@ -191,9 +237,9 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
 - Spec: [project-health](../product/specs/project-health.md).
 
 ### Avui, planificació i temps
-- **Avui** (v0.31.0, publicada 2026-12-07, el dia d'un cop d'ull; tot calculat al servidor a `GET /api/v1/today`): la data i el rellotge (des de l'hora del servidor); **Ara**, al costat de **Necessita atenció**; **El dia** a tota l'amplada; i a sota tres columnes que creixen amb el seu contingut (Tasques d'avui i objectius · la meva llista i els propers passos amb clients · la setmana i, per a l'admin, l'equip avui). Al mòbil, el mateix ordre amb salts a dalt.
+- **Avui** (v0.31.0, publicada 2026-12-07, el dia d'un cop d'ull; tot calculat al servidor a `GET /api/v1/today`): la data i el rellotge (des de l'hora del servidor); **Necessita atenció** com a botó amb comptador a la capçalera (v0.33.1); **Ara**, al costat de **la llista ràpida** (v0.33.1: a l'escriptori la fila fa l'alçada d'«Ara», com a mínim 26 rem, i al mòbil la llista es desplaça a partir de 28 rem; el títol i el camp per afegir sempre a la vista); **El dia** a tota l'amplada; i a sota tres columnes que creixen amb el seu contingut (Tasques d'avui i objectius · els propers passos amb clients · la setmana i, per a l'admin, l'equip avui). Al mòbil, el mateix ordre amb salts a dalt (llista ràpida, el dia, tasques).
   - **Ara**, per ordre: el temporitzador en marxa (Atura, Canvia de tasca…, Completa i atura) → el bloc en curs d'una tasca no feta (Comença) → ocupat al calendari connectat (diu quan acaba i què fer després) → la suggerència (la primera tasca d'avui sense bloc pendent, amb el motiu; Comença, Programa…) → res. A sota, el pròxim compromís («Després · en 25 min») i les hores amb la seva semàntica: planificades de la jornada (o «sense jornada no es pot dir quant et queda», mai 0), registrat (amb el temporitzador fins ara) i blocs pendents com a franja (els solapaments un sol cop).
-  - **Necessita atenció:** propostes per aprovar, sol·licituds noves i tasques bloquejades, cadascuna amb la seva acció; des de la v0.30.0, també els meus projectes fora de pla (primer) o en risc, segons la lectura d'equip desada (com a molt d'una hora), amb el motiu més greu: fins a 5 i «Veure'ls tots a la cartera» (`/projects?tab=portfolio&owner=me`); al mòbil les dues primeres i «Mostra N més: 3 propostes, 1 bloquejada». Les vençudes són a Tasques, no aquí.
+  - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb els meus projectes fora de pla (primer) o en risc (v0.30.0: segons la lectura d'equip desada, com a molt d'una hora, amb el motiu més greu; fins a 5 i «Veure'ls tots a la cartera», `/projects?tab=portfolio&owner=me`; el comptador pren el to rosa si n'hi ha un fora de pla), les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.
   - **El dia:** una línia del temps (8:00–19:00, eixamplada si cal) amb els blocs en carrils, el que s'ha fet, l'ocupació del calendari, «ara» i els conflictes (bloc amb ocupat i bloc amb bloc) en bandes i en un desplegable que els diu amb les hores; o la mateixa jornada com a **Llista** (la que llegeixen els lectors de pantalla i la que surt al mòbil, amb el que ha passat plegat). Els blocs **es replanifiquen** des d'aquí: arrossegant (amb l'interval i «✓» o «⚠ N» en viu), la vora dreta per a la durada, el teclat (← → 15 min, Maj+← → durada, Retorn) o el diàleg **Mou** (dia —avui i els sis laborables següents—, inici i durada, amb els conflictes dits abans de desar). Un bloc començat només mou o treu **el que queda** (el passat es queda); un de passat es **reprograma**; un de tasca feta no es mou. **Per programar** (tasques d'avui sense bloc) s'arrossega a la línia o es programa al primer forat d'1 h amb un clic; **→ Demà** passa un bloc al pròxim dia laborable a la mateixa hora o al primer forat. Cada canvi es pot **desfer** (botó o ⌘Z/Ctrl+Z) mentre dura la visita; si algú l'ha canviat mentrestant, es diu i no es desfà. Replanificar mai toca el temps registrat ni el temporitzador.
   - **Tasques d'avui:** les meves obertes que vencen avui o abans o tenen bloc avui, per urgència (vençuda → venç avui → hora del bloc → sense bloc; després prioritat), amb estat (canviable a la fila), prioritat, el seu bloc i «Programa» o «Reprograma».
   - **La teva setmana** (Unovis): hores planificades de dilluns a divendres dins del marc de la jornada, l'avís de cada dia per sobre en paraules i la setmana passada en una línia. **L'equip avui** (admin, plegable; plegat al mòbil): cada persona planificat vs jornada amb la mateixa escala, qui va per sobre, qui té hores sense planificar i qui no hi és.
@@ -666,6 +712,27 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   tenen push. No hi ha widgets ni apps natives.
 - Spec: [installable-app](../product/specs/installable-app.md).
 
+### App de Mac (v0.32.0)
+- **Una app nativa petita a la barra de menús** (repositori públic `whitespring-mac`, Swift i SwiftUI, sense
+  dependències), per al Mac amb macOS 15 o posterior. No té finestra web ni icona al Dock: tota la resta és a la web.
+- **Què ensenya:** la tasca en marxa i el temps en `h:mm` (es refresca amb cada lectura, cada 30 s); sense temporitzador,
+  només la icona. Al menú: «Atura», «Canvia de tasca» (la suggerida i les alternatives d'«Ara toca», màxim 8), o
+  «Comença la suggerida» si no n'hi ha cap en marxa; «Apunta a la llista…», «Obre Whitespring» (`/today` amb l'app per
+  defecte), «Actualitza», «Configuració…» i «Surt».
+- **Apunta a la llista:** una drecera global (⌃⌥Espai per defecte; ⌃⌥N, ⌃⌥W o ⌃⇧Espai a Configuració de l'app) obre
+  un camp flotant sobre qualsevol app; Retorn ho afegeix a la llista ràpida d'avui i Esc el tanca.
+- **Dades al moment:** llegeix `GET /timer` cada 30 s, en despertar el Mac i després de cada acció, i compta amb el
+  rellotge del servidor. «Ara toca» es rellegeix com a màxim cada 2 minuts. Cada acció porta la seva `Idempotency-Key`.
+- **Sense connexió:** l'element de la barra canvia d'icona, el menú diu «Sense connexió» i les accions queden
+  desactivades; no es posa res a la cua. Un error de l'API es diu al menú amb el text del codi.
+- **Entrar:** a Configuració de l'app s'escriu l'adreça de la instal·lació i «Entra» obre l'inici de sessió OAuth al
+  navegador (cal `MCP_OAUTH=on`). Sense OAuth, l'app demana un token personal de lectura i escriptura. Els tokens es
+  desen al Clauer del Mac (només en aquest Mac); «Tanca la sessió» els revoca. Si la sessió caduca o es revoca, l'app
+  torna a demanar d'entrar.
+- **Baixar-la:** Configuració → Accés per API i la landing enllacen a la baixada si la instal·lació la configura
+  (`NUXT_PUBLIC_DESKTOP_APP_URL`). Es distribueix com a DMG fora de l'App Store.
+- Spec: [desktop-app](../product/specs/desktop-app.md).
+
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
@@ -716,7 +783,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 
 ## Interfície
 
-- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc.
+- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc. Des de la v0.34.0, cada persona en pot triar un altre tema (vegeu «Temes»).
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i accions sobre la tasca, i dreceres de teclat (v0.33.0, vegeu «Tot amb el teclat»).
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.

@@ -26,6 +26,8 @@ export const user = pgTable('user', {
   assistantNoticeAt: ts('assistant_notice_at'),
   // Whitespring (keyboard-first 07, v0.33.0): letters, `/`, `?` and `g + letter` act as shortcuts; off = only ⌘K, arrows, Enter, Esc.
   singleKeyShortcuts: boolean('single_key_shortcuts').notNull().default(true),
+  // Whitespring (themes, v0.34.0): a preset id or a theme uuid; null = the installation's default.
+  theme: text('theme'),
 }, t => [
   check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`),
   check('user_workday_start', sql`${t.workdayStart} is null or ${t.workdayStart} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
