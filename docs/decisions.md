@@ -490,6 +490,22 @@ Totes CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»).
 | [Accessibilitat, teclats i ajuda](../product/plans/keyboard-first/decisions/07-accessibilitat-teclats-i-ajuda.md) | CONFIRMAT | preferència «Dreceres d'una tecla» (WCAG 2.1.4); Bloq Maj, `/` amb Maj, ⌘/Ctrl, res amb ⌥; `?` amb cerca |
 | [API, abast i versió](../product/plans/keyboard-first/decisions/08-api-abast-i-versio.md) | CONFIRMAT | v0.33.0; `PATCH /tasks` en bloc amb `version` per tasca; moure de projecte, comentaris, subtasques i sintaxi en línia, FUTUR |
 
+INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first.md)):
+
+- `PATCH /tasks` en bloc: 1–100 tasques, un sol `set`; una transacció per crida amb un *savepoint* per tasca (per desar
+  la resposta de l'`Idempotency-Key`), aplicades per ordre d'id per evitar bloquejos, resultats en l'ordre enviat.
+- Crear i canviar tasques queda a l'auditoria amb els noms dels camps (abans no hi quedava), per a «Recents».
+- «Recents»: temps acabat o en marxa, blocs que toquen els últims 14 dies fins ara i canvis auditats, per l'últim
+  contacte; «Les meves obertes» sense fetes ni cancel·lades, per venciment (sense, al final) i prioritat.
+- Cerca sense accents amb `unaccent` i `immutable_unaccent`, sense índex.
+- Un dia de la setmana escrit és el pròxim, mai avui; `d/m` és la pròxima vegada que arriba.
+- Una tecla que un component ja ha atès (`defaultPrevented`) no dispara cap drecera global (per això ⌘K a l'editor és
+  l'enllaç).
+- Les lletres no actuen amb el focus al cos de la pàgina (només J/K i fletxes hi entren), per no canviar una fila oblidada.
+- Al tauler no hi ha selecció; ←→ salten les columnes plegades i buides; J/K del full recorren el tauler en ordre de
+  lectura.
+
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)
