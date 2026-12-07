@@ -165,7 +165,7 @@ Decisió: [via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-vi
   - Res que surti fora: el que veu el client i els imports passen a ser una proposta (`approval_required`), que la mateixa persona confirma a la web.
   - Aprovar, editar ni rebutjar propostes (`assistant_not_allowed`).
   - Cap ruta només de sessió (tokens, persones, agents, configuració).
-- **L'app de Mac (v0.32.0, en construcció):** és un client OAuth més, amb les mateixes regles d'assistent. Cada instal·lació en serveix el document (`/oauth/clients/mac`) i el resol sense anar a la xarxa. Torna a l'app per l'esquema privat `app.whitespring.desktop:`; un esquema privat només s'accepta si coincideix exactament amb el declarat pel client i porta un punt (mai `javascript:`, `data:` ni `file:`). Demana `APP_URL/api/v1` com a recurs.
+- **L'app de Mac (v0.32.0):** és un client OAuth més, amb les mateixes regles d'assistent. Cada instal·lació en serveix el document (`/oauth/clients/mac`) i el resol sense anar a la xarxa. Torna a l'app per l'esquema privat `app.whitespring.desktop:`; un esquema privat només s'accepta si coincideix exactament amb el declarat pel client i porta un punt (mai `javascript:`, `data:` ni `file:`). Demana `APP_URL/api/v1` com a recurs.
 - **Auditoria:** el token porta el nom del client («Claude Code»), i l'auditoria guarda el `token_id`. La connexió (`oauth.grant`) i la desconnexió (`oauth.revoke`, amb el motiu) queden registrades.
 - **Revocar:** a Configuració → API → Assistents connectats, amb el client (RFC 7009), si es reutilitza un codi o un refresh token, en desactivar la persona i en apagar `MCP_OAUTH`. A la petició següent, el token deixa de funcionar.
 

@@ -465,7 +465,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Landing revisada pel jutge | CONFIRMAT (propietari, 2026-12-04: «tres rondes… 9 de 10») | tres rondes i una comprovació final de Codex: UI 7 → 8 → 8,5 → 9 i UX 6 → 8 → 8 → 9 |
 | Captures de la landing | INICIAL | reals, amb les dades de mostra de `scripts/demo-seed.ts` i un portal fictici; només WebP (a les amplades que es mostren; «Amplia» obre la més gran), triades pel navegador segons l'amplada i el tema |
 
-## App d'escriptori per al Mac (mapa [desktop-app](../product/plans/desktop-app/map.md), v0.32.0, planificada)
+## App d'escriptori per al Mac (mapa [desktop-app](../product/plans/desktop-app/map.md), v0.32.0)
 
 Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installable-app 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md) (esperar ús real).
 
@@ -477,6 +477,11 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Dades al moment](../product/plans/desktop-app/decisions/04-dades-al-moment.md) | CONFIRMAT | `GET /timer` cada 30 s, en despertar i després de cada acció |
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
+| Drecera sense KeyboardShortcuts | INICIAL | una drecera global pròpia (Carbon `RegisterEventHotKey`) amb quatre opcions a triar; sense cap dependència, i sense permís d'Accessibilitat |
+| Clauer clàssic | INICIAL | el Clauer de dades protegides demana un perfil de provisió (Developer ID); fins llavors, l'ítem del Clauer d'inici de sessió, només en aquest Mac i sense sincronitzar |
+| Sparkle i notarització després del compte d'Apple | INICIAL | la primera versió és un DMG signat ad hoc per provar-la; `scripts/build-app.sh` ja signa i notaritza amb Developer ID quan hi sigui; Sparkle entra amb la primera versió signada |
+| «Canvia de tasca» des d'«Ara toca» | INICIAL | el submenú surt de `GET /assist/next-task` (la suggerida i les alternatives, màxim 8), no d'`/today`: una sola lectura curta |
+| Enllaç de baixada buit per defecte | INICIAL | `NUXT_PUBLIC_DESKTOP_APP_URL` no té valor per defecte (res de Minerva al codi); cada instal·lació hi posa la seva pàgina de baixada |
 
 ## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, publicada 2026-12-07)
 

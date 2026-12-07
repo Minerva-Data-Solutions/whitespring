@@ -2,11 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.32.0 — app d'escriptori per al Mac (en construcció)
+## v0.32.0 — app d'escriptori per al Mac (sense publicar)
 
 | Tiquet | Prova | Resultat |
 |---|---|---|
 | OR-1 el servidor accepta l'app | `tests/oauth.test.ts` › «the Mac app»: la instal·lació serveix el client i el resol sense xarxa; un esquema privat només si el client el declara exactament i porta un punt (`myapp:` rebutjat, `com.example.app:` acceptat només tal com està declarat); un inici de sessió complet torna per `app.whitespring.desktop:` amb un token que fa `GET /timer`, `POST /timer/start` i `POST /quick-items`; la renovació accepta `/mcp` o `/api/v1` i rebutja qualsevol altre recurs; Configuració → API mostra l'esquema; el descobriment publica `/api/v1` com a recurs | 11 de 11 a `oauth`; `mcp`, `api-access`, `contracts`, `site` en verd; tipus nets |
+| OR-2…OR-6 l'app (`whitespring-mac`) | `scripts/test.sh` (Swift Testing, sense Xcode): adreça de la instal·lació (https, http només a localhost), PKCE amb el vector de l'RFC 7636, descobriment i `iss`, `state`, accés denegat, una sola renovació alhora amb diverses peticions, sessió revocada que surt, `401` → renova un cop, `Idempotency-Key` a cada acció, error de xarxa = sense connexió, `h:mm` amb el rellotge del servidor | 12 de 12 en verd; compila sense avisos |
+| L'app contra una instal·lació | Build local d'aquesta branca (`MCP_OAUTH=on`) amb dades de demostració i un token personal desat al Clauer: l'app llegeix el temporitzador (el `last_used_at` del token es mou cada minut) | correcte. **No comprovat:** l'element de la barra a la pantalla (l'app de Claude no té permís de gravació de pantalla), l'inici de sessió OAuth complet des de l'app, VoiceOver |
+| OR-7 paquet | `scripts/build-app.sh`: universal (arm64 + x86_64), signatura ad hoc, DMG | `Whitespring.app` 1,1 MB, DMG 480 KB; en marxa 19 MB de memòria i 0 % de CPU. Developer ID, notarització, Gatekeeper i Sparkle: pendents del compte d'Apple. La mesura de 8 h no s'ha fet |
+| OR-8 enllaços | `NUXT_PUBLIC_DESKTOP_APP_URL` buit amaga la targeta i l'enllaç; amb valor, Configuració → Accés per API mostra «App de Mac» amb l'adreça de la instal·lació i «Baixa l'app de Mac» (build de producció local, navegador) | correcte; tipus nets |
 
 ## v0.30.0 — salut dels projectes (publicada 2026-12-07)
 
