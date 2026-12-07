@@ -4530,7 +4530,65 @@
     "plan": "Planifica una tasca",
     "weeks": "Setmana anterior / següent · aquesta setmana (Planificació i Temps)",
     "moveBlock": "Mou un bloc seleccionat · allarga o escurça",
-    "blockActions": "Copia el bloc a l'endemà · elimina'l"
+    "blockActions": "Copia el bloc a l'endemà · elimina'l",
+    "groups": { "general": "General", "goTo": "Anar a", "task": "Tasca", "lists": "Llistes", "selection": "Selecció", "palette": "Paleta", "planning": "Planificació", "editor": "Editor" }
+  },
+  "taskKeys": {
+    "actions": {
+      "status": "Canvia l'estat",
+      "assignee": "Assigna-la a…",
+      "assignMe": "Assigna-me-la | Assigna-me-les",
+      "due": "Canvia el venciment",
+      "priority": "Canvia la prioritat",
+      "estimate": "Canvia l'estimació",
+      "timer": "Comença o atura el temporitzador d'aquesta tasca",
+      "plan": "Planifica un bloc d'aquesta tasca",
+      "open": "Obre la tasca",
+      "undo": "Desfés l'últim canvi"
+    },
+    "fields": { "status": "Estat", "assigneeId": "Persona", "dueDate": "Venciment", "priority": "Prioritat", "estimateMinutes": "Estimació" },
+    "tasks": "1 tasca | {n} tasques",
+    "undo": "Desfés",
+    "stale": "Algú l'ha canviada; torna-ho a provar.",
+    "bulk": {
+      "set": "{n} tasques · {change}",
+      "assigned": "{n} tasques assignades a {name}",
+      "unassigned": "{n} tasques sense assignar",
+      "partial": "{done} de {n} · {change}.",
+      "noneApplied": "No s'ha canviat cap tasca.",
+      "clashed": "{n} l'ha canviada algú. | {n} les ha canviat algú.",
+      "clashedNamed": "L'ha canviada algú: {titles}. | Les ha canviat algú: {titles}.",
+      "failed": "{n} no s'ha pogut canviar. | {n} no s'han pogut canviar."
+    },
+    "undone": "Desfet: {message}",
+    "undonePartial": "Desfet en {done} de {n}.",
+    "undoStaleSome": "{n} l'ha canviada algú després. | {n} les ha canviat algú després.",
+    "undoStale": "No s'ha desfet: algú l'ha canviada després. | No s'ha desfet: algú les ha canviat després.",
+    "undoFailed": "No s'ha pogut desfer. Torna-ho a provar.",
+    "due": {
+      "today": "Avui",
+      "tomorrow": "Demà",
+      "none": "Sense venciment",
+      "inDays": "d'aquí a {n} dia | d'aquí a {n} dies",
+      "daysAgo": "fa {n} dia | fa {n} dies",
+      "placeholder": "Escriu: avui, demà, dv, divendres, 15/12…",
+      "invalid": "No l'entenc. Prova «demà», «dv», «15/12» o «cap»."
+    },
+    "estimate": {
+      "none": "Sense estimació",
+      "placeholder": "Escriu hores: 2, 1,5, 1:30, 45 min…",
+      "invalid": "Escriu hores: «2», «1,5», «1:30» o «45 min» («cap» la treu)."
+    },
+    "picker": {
+      "title": { "status": "Estat", "assignee": "Persona assignada", "priority": "Prioritat", "estimate": "Estimació", "due": "Venciment" },
+      "placeholder": "Escriu per filtrar…",
+      "footer": "↑↓ per moure't · Enter aplica · Esc tanca sense canviar res",
+      "current": "(l'actual)",
+      "count": "Cap opció | 1 opció | {n} opcions",
+      "none": "Cap coincidència.",
+      "loading": "Carregant…",
+      "peopleFailed": "No s'ha pogut carregar l'equip."
+    }
   },
   "capacity": {
     "person": "Persona",
