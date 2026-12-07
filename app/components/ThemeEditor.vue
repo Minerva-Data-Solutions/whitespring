@@ -163,10 +163,19 @@ const blocked = computed(() => {
 })
 
 async function save() {
-  if (state.value === 'pending') await (due ? due() : inflight)
-  if (blocked.value) return
-  if (wasShared && !form.shared && !await confirm({ title: t('settings.themes.unshareConfirm.title', { name: form.name.trim() }), text: t('settings.themes.unshareConfirm.text'), confirmLabel: t('settings.themes.unshareConfirm.confirm'), danger: true })) return
+  // One save at a time: busy before the first wait, so a second «Desa» (or Enter) while the check is pending does nothing.
+  if (form.busy) return
   form.busy = true
+  try {
+    if (state.value === 'pending') await (due ? due() : inflight)
+    if (blocked.value) return
+    if (wasShared && !form.shared && !await confirm({ title: t('settings.themes.unshareConfirm.title', { name: form.name.trim() }), text: t('settings.themes.unshareConfirm.text'), confirmLabel: t('settings.themes.unshareConfirm.confirm'), danger: true })) return
+    await send()
+  }
+  finally { form.busy = false }
+}
+
+async function send() {
   error.value = ''
   const body = { name: form.name.trim(), base: form.base, colors: own.value, shared: form.shared }
   try {
@@ -186,7 +195,6 @@ async function save() {
     }
     else error.value = message(e)
   }
-  finally { form.busy = false }
 }
 
 // ---- import: read the text (writes nothing), then edit it before saving

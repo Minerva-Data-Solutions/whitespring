@@ -62,8 +62,11 @@ export async function resolveActiveTheme(db: DbOrTx, userId: string, own: string
 }
 
 /** A person's choice: a preset id, or the uuid of a theme they can see (else 400 theme_not_found); null = the default. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function assertChoosableTheme(id: string | null, userId: string, db: DbOrTx = getDb()) {
   if (id === null || isPresetId(id)) return
+  if (UUID.test(id)) await db.execute(sql`select 1 from themes where id = ${id} for share`)
   if (!await visibleTheme(db, id, userId)) fail(400, 'theme_not_found')
 }
 
@@ -71,8 +74,6 @@ export async function assertChoosableTheme(id: string | null, userId: string, db
  * The installation's default: a preset id, or a shared theme. The admin's own private theme is `theme_not_shared`;
  * someone else's private one does not exist for them (`theme_not_found`).
  */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function assertDefaultTheme(id: string, adminId: string, db: DbOrTx = getDb()) {
   if (isPresetId(id)) return
   if (UUID.test(id)) await db.execute(sql`select 1 from themes where id = ${id} for share`)

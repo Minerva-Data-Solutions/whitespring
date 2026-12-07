@@ -45,9 +45,15 @@ export async function getMe(actor: Actor, db: DbOrTx = getDb()) {
 export async function updateMyPreferences(actor: Actor, patch: { workdayStart?: string | null, singleKeyShortcuts?: boolean, theme?: string | null }) {
   requirePerson(actor)
   if (actor.role === 'client') fail(403, 'forbidden')
-  if (patch.theme !== undefined) await assertChoosableTheme(patch.theme, actor.userId)
   const set = Object.fromEntries(Object.entries({ workdayStart: patch.workdayStart, singleKeyShortcuts: patch.singleKeyShortcuts, theme: patch.theme }).filter(([, v]) => v !== undefined))
-  if (Object.keys(set).length) await getDb().update(user).set({ ...set, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+  if (Object.keys(set).length) {
+    await getDb().transaction(async (tx) => {
+      // Checked and saved together, with the theme's row locked: archiving or un-sharing it at the same moment either
+      // sees this choice (and clears it) or waits and makes it fail (themes, v0.34.0 review).
+      if (patch.theme !== undefined) await assertChoosableTheme(patch.theme, actor.userId, tx)
+      await tx.update(user).set({ ...set, updatedAt: new Date() }).where(eq(user.id, actor.userId))
+    })
+  }
   return getMe(actor)
 }
 
