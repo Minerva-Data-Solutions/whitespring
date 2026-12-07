@@ -80,62 +80,20 @@ async function setStatus(task: { id: string, version: number }, value: string) {
 
 // The keyboard (keyboard-first OR-4): an active row (↑↓/J/K, Home/End, one Tab stop), a selection (X, Maj+↑↓, ⌘A, Esc)
 // and the task letters (S A I D P E T L) on the selection or the active row; Enter opens the sheet. Changes made with
-// letters update the rows in place with what the server answered (and its `version`).
+// letters, ⌘K or the sheet update the rows in place with what the server answered (and its `version`).
 type Row = NonNullable<typeof data.value>[number]
 const list = ref<HTMLElement>()
 const rowsData = computed<Row[]>(() => (view.value === 'list' && !error.value ? data.value ?? [] : []))
-const openSheet = (id: string) => router.push(sheetLink(id))
-const rows = useActiveRow({ items: rowsData, container: list, open: task => openSheet(task.id), enabled: () => view.value === 'list' })
 const toTaskRef = (x: Row): TaskRef => ({ id: x.id, version: x.version, title: x.title, status: x.status, assigneeId: x.assigneeId, priority: x.priority, dueDate: x.dueDate, estimateMinutes: x.estimateMinutes })
-const selectedRefs = () => rows.selected.value.map(toTaskRef)
-/** What the letters act on: the selection, else the active row — only while the focus is in the list. */
-function currentTasks(): TaskRef[] {
-  if (!rows.engaged()) return []
-  if (rows.selected.value.length) return selectedRefs()
-  return rows.active.value ? [toTaskRef(rows.active.value)] : []
-}
 /** New values (and versions) from a change made with the letters, into the rows, without reloading the list. */
 function merge(tasks: readonly TaskRef[], change?: TaskChange) {
   if (!data.value) return
-  const byId = new Map(tasks.map(x => [x.id, x]))
-  if (!data.value.some(r => byId.has(r.id))) return
-  let nameUnknown = false
-  data.value = data.value.map((row) => {
-    const x = byId.get(row.id)
-    if (!x) return row
-    const next: Record<string, unknown> = { ...row }
-    for (const [k, v] of Object.entries(x)) if (k !== 'id' && v !== undefined) next[k] = v
-    if (x.assigneeId !== undefined && x.assigneeId !== row.assigneeId) {
-      const said = change?.field === 'assigneeId' && change.value === x.assigneeId && change.label ? change.label : undefined
-      const name = x.assigneeId ? people.value.find(p => p.id === x.assigneeId)?.name ?? said : null
-      if (name === undefined) nameUnknown = true
-      else next.assigneeName = name
-    }
-    return next as Row
-  })
-  if (nameUnknown) void refresh()
+  const r = mergeTaskRows(data.value, tasks, { change, nameOf: id => people.value.find(p => p.id === id)?.name })
+  if (r.rows !== data.value) data.value = r.rows
+  if (r.nameUnknown) void refresh()
 }
-const keys = useTaskKeys({ scope: 'list', current: currentTasks, onUpdated: merge, reload: () => refresh() })
-// Changes made from ⌘K or the sheet over this list: the rows take the new values and versions (no 409 on the next one).
-useTaskUpdates().on(tasks => merge(tasks))
-const BULK = ['status', 'assignee', 'assignMe', 'due', 'priority'] as const
-const { aria, label: keyLabel } = useShortcutLabel()
-const selectionCount = computed(() => rows.selected.value.length)
-function clearSelection() {
-  rows.clearSelection()
-  rows.focusActive()
-}
-// The sheet's J/K walk this list, in this order; closing it there makes the last task seen the active row.
-useTaskOrigin().provide({ ids: () => rowsData.value.map(x => x.id), returnTo: id => rows.setActive(id) })
-// «The current task» for ⌘K: the active row while the list has the focus.
-const currentTask = useCurrentTask()
-function syncCurrent() {
-  const a = rows.active.value
-  if (a && rows.engaged()) currentTask.set(toTaskRef(a))
-}
-watch(() => rows.active.value, syncCurrent)
-const onListFocus = () => nextTick(syncCurrent)
-onBeforeUnmount(() => currentTask.clear())
+const tl = useTaskList({ items: rowsData, container: list, toRef: toTaskRef, open: task => router.push(sheetLink(task.id)), merge, reload: () => refresh(), enabled: () => view.value === 'list' })
+const rows = tl.rows
 </script>
 
 <template>
@@ -168,20 +126,8 @@ onBeforeUnmount(() => currentTask.clear())
       <li v-if="involved"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: t('tasks.involvedMe') })" @click="dropQuery('involved', 'status')">{{ t('tasks.involvedMe') }}<AppIcon name="close" :size="14" /></button></li>
     </ul>
     <TaskBoard v-if="view === 'board'" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :q="q" show-project />
-    <div v-else ref="list" class="card bg-base-100 overflow-x-auto" v-on="rows.containerEvents" @focusin="onListFocus">
-      <p class="sr-only" aria-live="polite">{{ selectionCount ? t('taskList.keys.selected', { n: selectionCount }, selectionCount) : '' }}</p>
-      <div v-if="selectionCount" class="flex flex-wrap items-center gap-1 sm:gap-2 px-3 py-2 border-b border-[var(--line)]" role="group" :aria-label="t('taskList.keys.bar')">
-        <span class="font-semibold text-sm num mr-1" aria-hidden="true">{{ t('taskList.keys.selected', { n: selectionCount }, selectionCount) }}</span>
-        <button
-          v-for="a in BULK" :key="a" type="button" class="btn btn-sm btn-ghost gap-1.5" :aria-keyshortcuts="aria(TASK_ACTION_KEYS[a])"
-          :title="`${t(`taskKeys.actions.${a}`, selectionCount)} (${keyLabel(TASK_ACTION_KEYS[a])})`" :disabled="keys.busy.value" @click="keys.run(a, selectedRefs())"
-        >
-          {{ t(`taskKeys.actions.${a}`, selectionCount) }}<kbd class="kbd kbd-xs max-md:hidden" aria-hidden="true">{{ keyLabel(TASK_ACTION_KEYS[a]) }}</kbd>
-        </button>
-        <button type="button" class="btn btn-sm btn-ghost gap-1.5 sm:ml-auto" aria-keyshortcuts="Escape" @click="clearSelection">
-          {{ t('shortcuts.selectClear') }}<kbd class="kbd kbd-xs max-md:hidden" aria-hidden="true">Esc</kbd>
-        </button>
-      </div>
+    <div v-else ref="list" class="card bg-base-100 overflow-x-auto" v-on="rows.containerEvents" @focusin="tl.onFocusin">
+      <TaskSelectionBar :count="tl.count.value" :busy="tl.keys.busy.value" class="px-3 py-2 border-b border-[var(--line)]" @run="tl.runOnSelection" @clear="tl.clearSelection" />
       <LoadError v-if="error" @retry="refresh()" />
       <EmptyState v-else-if="!data?.length" icon="tasks" :title="t('tasks.emptyTitle')" :text="t('tasks.emptyText')" />
       <!-- Phone: fixed layout (start · task · status) so the table can never be wider than the card. -->
