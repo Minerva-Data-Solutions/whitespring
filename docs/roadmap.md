@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.33.0 | 2026-12-07 | Tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, fila activa, selecció i canvis en bloc a les llistes i el tauler, J/K al full, desfer amb ⌘Z, `?` amb cerca i dreceres d'una tecla apagables; `PATCH /tasks` en bloc per a agents |
 | v0.31.2 | 2026-12-07 | La landing ensenya l'Avui nou real (captures de l'app amb dades de mostra) |
 | v0.31.1 | 2026-12-07 | La versió de Whitespring al peu de Configuració i a `GET /settings` (`appVersion`) |
 | v0.31.0 | 2026-12-07 | Avui, el dia d'un cop d'ull: Ara, Necessita atenció, el dia en una línia del temps per moure blocs amb el teclat, el ratolí o un diàleg (amb desfer), tasques, setmana i equip; tot per API |
@@ -46,11 +47,9 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
-
-Planificada: **v0.33.0**, tot amb el teclat ([spec](../product/specs/keyboard-first.md)), amb el pla tancat: ⌘K i lletres que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`.
 
 Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.
 

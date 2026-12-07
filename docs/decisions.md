@@ -477,7 +477,7 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
 
-## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, planificada)
+## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, publicada 2026-12-07)
 
 Totes CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»).
 

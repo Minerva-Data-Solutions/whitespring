@@ -119,7 +119,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
 
-### Tot amb el teclat (v0.33.0)
+### Tot amb el teclat (v0.33.0, publicada 2026-12-07)
 - **Tasca actual:** la del full obert; si no n'hi ha, la fila activa de la llista o la targeta activa del tauler. Les
   lletres hi actuen i cadascuna obre un selector on s'escriu per filtrar i Enter aplica (Esc no canvia res): `S` estat,
   `A` persona, `I` assignar-me-la, `D` venciment («avui», «demà», «dv», `d/m`, «cap»…), `P` prioritat, `E` estimació

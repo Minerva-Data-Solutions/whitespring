@@ -2,7 +2,7 @@
 
 ## Version
 
-**v0.33.0** (CONFIRMAT pel propietari, 2026-12-07). Després de l'app de Mac (v0.32.0).
+**v0.33.0** (CONFIRMAT pel propietari, 2026-12-07), publicada el 2026-12-07. Després de l'app de Mac (v0.32.0).
 
 ## Plan
 

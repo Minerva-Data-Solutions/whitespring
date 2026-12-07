@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.33.0 — tot amb el teclat (sense publicar)
+## v0.33.0 — tot amb el teclat (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -11,6 +11,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Al navegador, per peça | `e2e/keyboard-task-list.spec.ts` (fila activa, una parada de Tab, `S` + ⌘Z, selecció i bloc amb un `stale`, full amb `T`, `P` i J/K, `c`), `e2e/keyboard-palette.spec.ts` (accions de la tasca a ⌘K, ⌘K a l'editor, suggeriments, «incidencies del», → / ←, ajuda amb cerca, preferència apagada), `e2e/keyboard-project-today.spec.ts` (projecte i Avui, un ⌘Z desfà una sola cosa), `e2e/keyboard-task-board.spec.ts` (fletxes, `S`, ⌘Z, el focus segueix la targeta), amb axe | en verd, cada spec sola |
 | Contrast dels blocs passats i fets a la línia del temps d'Avui | a11y `today` en clar (axe trobava el text del bloc passat a 0,72 d'opacitat: ara s'esvaeix el fons, no el text) | en verd |
 | Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`. Ronda 1: seleccions de més de 100 tasques (ara en crides de 100) i desfer dos canvis seguits d'una tasca (ara segueix les versions pròpies). Ronda 2: ⌘Z no desfeia un canvi fet des de ⌘K en una pàgina sense llista (ara la drecera de desfer és global mentre l'avís té què desfer) i ⌘K podia oferir les accions de la tasca anterior mentre el full carregava la següent (ara la «tasca actual» es buida). Ronda 3: després d'un `stale` des de ⌘K, el full prenia la versió nova sense rellegir la descripció (ara rellegeix la tasca sencera) i a Tasques i al projecte una tasca que ja no complia els filtres hi continuava i seleccionada (ara la llista es rellegeix quan canvia l'estat, la persona o el venciment). Després: specs de teclat, `project-move` i `resilience` (51) en verd, amb la prova del tauler esperant l'última lectura dels filtres (5 de 5 repetides) | corregit |
+| Desplegament | Dokploy des de `main` 7088966 (2026-12-07 15:04 UTC), etiqueta v0.33.0 a GitHub i Gitea, release a GitHub. Comprovat des de fora sense sessió: `/health` i `/ready` 200; `/search/suggestions` 401; l'OpenAPI té `/search/suggestions` i el `PATCH /tasks`. Les pantalles amb sessió no s'han mirat a producció | publicada |
 | Proves de comportament | `bun run test` (2026-12-07) | 1.249 correctes, 2 omeses |
 | Tipus | `bun run typecheck` | net |
 | E2E | Suite sencera (2026-12-07, 40 min): 1.222 correctes, 6 omeses, 4 fallades. `resilience` › «quick add…» buscava la llista del projecte, que ara és una graella (prova adaptada). Les altres tres (`keyboard-task-board` › «S… ⌘Z», `keyboard-project-today` › «… un ⌘Z», `hour-bank` › «keyboard only…») passen soles sobre la build final: depenen del temps sota càrrega (l'avís de desfer dura 6 s) | 37 de 37 en verd en tornar-les a passar |

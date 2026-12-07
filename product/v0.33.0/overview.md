@@ -7,4 +7,4 @@ a la següent sense ratolí; moltes alhora amb la selecció; les mateixes accion
 |---|---|---|---|
 | `keyboard-first` | [mapa](../plans/keyboard-first/map.md) | [brief](../features/keyboard-first.md) | [spec](../specs/keyboard-first.md) |
 
-**Estat:** planificada. Primer tiquet: OR-1, canvis en bloc per API.
+**Estat:** publicada el 2026-12-07 ([PR #13](https://github.com/Minerva-Data-Solutions/whitespring/pull/13), [changelog](changelog.md)).
