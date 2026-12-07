@@ -1,9 +1,8 @@
 # Changelog — v0.30.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcció** (OR-1–OR-6 a la branca
-`claude/project-health`, en revisió; sense publicar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-07).
 
-## [Unreleased]
+## [0.30.0] — 2026-12-07
 
 ### Added
 

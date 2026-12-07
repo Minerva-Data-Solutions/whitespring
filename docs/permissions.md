@@ -567,7 +567,7 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
 - **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
   xifrada i mai es mostra ni es comparteix.
 
-## Salut dels projectes (v0.30.0, sense publicar)
+## Salut dels projectes (v0.30.0)
 
 Decisions: [on es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md).
 

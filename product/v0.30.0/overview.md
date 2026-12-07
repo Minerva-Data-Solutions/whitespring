@@ -7,8 +7,7 @@ avisos al responsable i el mateix per API, MCP i l'assistent.
 |---|---|---|---|
 | `project-health` | [mapa](../plans/project-health/map.md) | [brief](../features/project-health.md) | [spec](../specs/project-health.md) |
 
-**Estat:** en construcció: OR-1–OR-6 fets a la branca `claude/project-health`, en revisió; queda l'OR-7. Sense publicar
-([changelog](changelog.md)).
+**Estat:** publicada el 2026-12-07 ([changelog](changelog.md)).
 
 ## Constraints
 
