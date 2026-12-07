@@ -512,7 +512,7 @@ INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first
   lectura.
 
 
-## Temes (camí ràpid, v0.34.0, construïda a `feature/themes`, sense publicar)
+## Temes (camí ràpid, v0.34.0, publicada 2026-12-07)
 
 Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). Sense mapa: les decisions són a la
 [spec](../product/specs/themes.md#decisions-locked); brief a [features/themes](../product/features/themes.md).

@@ -103,7 +103,7 @@ test('create a theme with the keyboard: a contrast error keeps it from saving; f
   await page.keyboard.type(name)
   await expect(editor(page).locator('[data-contrast-report]')).toBeVisible()
   // Every colour row fits the dialog, also on a phone: its reset button is inside the visible width.
-  const reset = editor(page).locator('[data-color="toneTeal"] button').last()
+  const reset = editor(page).locator('[data-color="toneTeal"] > :last-child')
   const box = (await reset.boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 

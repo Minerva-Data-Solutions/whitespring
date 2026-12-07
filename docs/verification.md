@@ -2,6 +2,20 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.34.0 — temes (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Predeterminats amb contrast | `tests/themes-presets.test.ts` (13: cada predeterminat compleix text 4,5:1, línies i focus 3:1, text sobre tons, incidències; el CSS i `shared/utils/theme-presets.ts` diuen el mateix; el color de marca només mou Whitespring clar) | en verd |
+| Preferència i per defecte | `tests/themes-preference.test.ts` (9: propi, compartit, d'una altra persona o arxivat; `personOnly`; només admin i només compartits per defecte; el CSS d'un tema propi només si és visible i mai amb el nom; un uuid en majúscules es desa en minúscules i arxivar el neteja) | en verd |
+| Temes propis per API | `tests/themes-custom.test.ts` (18: hex i claus tancades, contrast refusat i avisos, `preview` sense escriure, `Idempotency-Key`, `stale`, 404 per al privat d'una altra persona, predeterminats 403, agent que crea i comparteix, clients refusats, arxivar i deixar de compartir tornen les tries al per defecte, exportar → importar igual, DaisyUI en CSS i JSON amb oklch) | en verd |
+| Llistes tancades | `tests/assistant.test.ts` (`archiveTheme` i `updateTheme` en deixar de compartir), `tests/contracts.test.ts`, `tests/mcp.test.ts` | en verd |
+| Al navegador | `e2e/themes.spec.ts` (triar Dracula amb les fletxes i recarregar; per defecte Nord, la pàgina d'entrada sí i el portal mai; crear un tema amb teclat amb error de contrast, desar, triar, recarregar, arxivar; importar DaisyUI, compartir, per defecte, exportar; escriptori i mòbil, amb les files de colors dins de la pantalla) i `e2e/a11y.spec.ts` (Avui, Tasques, un projecte i Aparença amb cada predeterminat, l'editor i la importació) amb axe | en verd |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`. Ronda 1: triar temes seguits podia desar l'anterior (ara els desaments van en ordre) i les files de colors no hi cabien al mòbil. Ronda 2: una tria es validava fora de la transacció i podia tornar a apuntar a un tema arxivat (ara es valida i desa junt, amb el tema bloquejat) i dos «Desa» seguits creaven dos temes. Ronda 3: un uuid en majúscules escapava de la neteja en arxivar (ara es desa en minúscules). També: deixar de compartir demana confirmació (assistent i UI) i el per defecte es valida dins de la transacció dels ajustos | corregit |
+| Proves de comportament | `bun run test` (2026-12-07) | 1.327 correctes, 2 omeses; l'única fallada, `calendar-pull` › «moving the event…», és el flake conegut que depèn de l'hora |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera (2026-12-07, 44 min): 1.323 correctes, 47 omeses, cap fallada. Després de les correccions del jutge, `themes` (11) i les vistes de temes d'`a11y` (55) tornades a passar sobre la build final. Una tanda es va perdre perquè l'ordinador va suspendre la xarxa i el Postgres de proves (repetida) | en verd |
+
 ## v0.33.1 — pàgina de dreceres, «Necessita atenció» com a botó i llista ràpida a Avui (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

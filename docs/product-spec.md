@@ -119,7 +119,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
 
-### Temes (v0.34.0, construïda, sense publicar)
+### Temes (v0.34.0, publicada 2026-12-07)
 - **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
   instal·lació» (diu quin és), els sis predeterminats —Automàtic (segueix clar/fosc del sistema, com abans), Whitespring
   clar, Whitespring fosc, Dracula, Nord i Solarized clar— i després els temes propis i els compartits. Cada opció diu el

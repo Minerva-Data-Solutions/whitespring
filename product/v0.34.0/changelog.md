@@ -1,9 +1,8 @@
 # Changelog — v0.34.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcció** (construïda a `feature/themes`, en
-revisió; sense publicar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-07).
 
-## [Unreleased]
+## [0.34.0] — 2026-12-07
 
 ### Added
 
