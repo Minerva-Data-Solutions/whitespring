@@ -2,6 +2,14 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.31.1 — la versió a Configuració (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| `appVersion` a `GET /settings` | `tests/contracts.test.ts` (l'esquema de `Settings` i el valor igual al `version` del `package.json`) | en verd |
+| Peu de Configuració | `e2e/navigation.spec.ts` › «Settings says which Whitespring version…» (escriptori i 375 px) i les vistes `settings*` d'`e2e/a11y.spec.ts` | 5 i 71 en verd |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.31.0 — Avui, el dia d'un cop d'ull (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

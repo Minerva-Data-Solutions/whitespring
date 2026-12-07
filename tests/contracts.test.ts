@@ -354,7 +354,8 @@ beforeAll(async () => {
   await getDb().insert(filesTable).values({ ...proposalDoc, ownerType: 'planned_project', ownerId: qPlanned.id, createdBy: admin.userId })
   r('listPlannedProjectFiles', await listPlannedFiles(admin, qPlanned.id))
   r('updateSettings', await updateSettings(admin, { brandName: 'Studio' }))
-  r('getSettings', await getSettings())
+  r('getSettings', settingsView(await getSettings()))
+  expect(settingsView(await getSettings()).appVersion).toBe((await import('../package.json')).version)
   r('updateSettings', settingsView(await updateSettings(admin, { brandName: 'Studio', appShortName: 'Studio' })))
   r('getSettings', settingsView(await getSettings()))
   // Same shape as setting one (tests/app-identity.test.ts uploads real PNG files).

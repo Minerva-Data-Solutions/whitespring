@@ -2,6 +2,7 @@
 // menu shrinks to a rail without losing its names, a phone can always reach «sign out», and every Settings section has
 // an address of its own. Runs as the admin at desktop width and at 375 px.
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 const hydrated = (page: Page) => page.waitForFunction(() => (document.querySelector('#__nuxt') as unknown as { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating?: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
 const ready = async (page: Page) => { await page.waitForLoadState('networkidle'); await hydrated(page) }
@@ -437,4 +438,10 @@ test('Today: a quick capture sends once, locked while it is out, and a failed lo
   await expect(box).toHaveValue('')
   expect(posts).toBe(1)
   await expect(page.getByText(title, { exact: true })).toHaveCount(1)
+})
+
+test('Settings says which Whitespring version the installation runs', async ({ page }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
+  await page.goto('/settings')
+  await expect(page.locator('[data-app-version]')).toHaveText(`Whitespring v${version}`)
 })

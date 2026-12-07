@@ -840,6 +840,7 @@
     "showAll": "Mostra totes les sessions"
   },
   "settings": {
+    "appVersion": "Whitespring v{v}",
     "title": "Configuració",
     "general": "General",
     "areas": "Àrees",
