@@ -36,6 +36,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       # Optional: owner/name of a source repository shown on the public landing. Empty hides it.
       NUXT_PUBLIC_GITHUB_REPO: ${NUXT_PUBLIC_GITHUB_REPO:-}
+      # Optional: download page of the Mac app, linked from Settings and the landing. Empty hides it.
+      NUXT_PUBLIC_DESKTOP_APP_URL: ${NUXT_PUBLIC_DESKTOP_APP_URL:-}
       # Optional: `off` opens the app at `/` instead of the landing. LANDING_HOSTS: other host names that show the
       # landing at `/` and redirect everything else to APP_URL (v0.28.1).
       LANDING: ${LANDING:-}
