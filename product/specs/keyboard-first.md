@@ -157,10 +157,10 @@ Done means: dins del full les lletres actuen sobre la tasca i J/K passen a la se
 Done means: ⌘K mostra les accions de la tasca actual, resultats rics, suggeriments amb el camp buit i accions sobre
 un resultat amb →/Tab.
 
-- [ ] `CommandPalette.vue`: secció d'accions (amb drecera), resultats amb estat, persona i venciment, «Les meves
+- [x] `CommandPalette.vue`: secció d'accions (amb drecera), resultats amb estat, persona i venciment, «Les meves
       obertes» i «Recents», → o Tab obre les accions d'una tasca, Enter obre el full al lloc.
-- [ ] ⌘K a dins de l'editor de blocs continua sent l'enllaç.
-- [ ] e2e: recorregut 1.
+- [x] ⌘K a dins de l'editor de blocs continua sent l'enllaç.
+- [x] e2e: recorregut 1.
 
 ### OR-7 — Projecte i Avui
 
@@ -181,10 +181,10 @@ Done means: al tauler es mou entre targetes i columnes amb fletxes i `S` canvia 
 
 Done means: `?` ensenya totes les dreceres agrupades i es poden buscar; la preferència s'apaga i s'encén.
 
-- [ ] Ajuda de `?` generada des del registre d'OR-3 (Anar a, Tasca, Llistes, Selecció, Paleta) amb camp de cerca.
-- [ ] Tooltips i `aria-keyshortcuts` a les accions amb drecera.
-- [ ] Configuració › el meu compte: «Dreceres d'una tecla» (amb el text del perquè).
-- [ ] e2e: amb la preferència apagada, cap lletra respon i ⌘K sí; axe sense errors a l'ajuda.
+- [x] Ajuda de `?` generada des del registre d'OR-3 (Anar a, Tasca, Llistes, Selecció, Paleta) amb camp de cerca.
+- [x] Tooltips i `aria-keyshortcuts` a les accions amb drecera.
+- [x] Configuració › el meu compte: «Dreceres d'una tecla» (amb el text del perquè).
+- [x] e2e: amb la preferència apagada, cap lletra respon i ⌘K sí; axe sense errors a l'ajuda.
 
 ### OR-10 — Docs i verificació
 

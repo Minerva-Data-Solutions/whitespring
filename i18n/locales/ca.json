@@ -859,6 +859,10 @@
     "workdayStartHelp": "On comença el temps afegit després en un dia sense res registrat. Només proposa hores: no és cap horari.",
     "myWorkdayStart": "Inici de la meva jornada",
     "myWorkdayStartHelp": "Quan afegeixes temps fet en un dia sense res registrat, es proposa a partir d'aquesta hora.",
+    "singleKeyShortcuts": "Dreceres d'una tecla",
+    "singleKeyShortcutsHelp": "Lletres, / i ? actuen com a dreceres (S canvia l'estat, g t va a Tasques…). Desactiva-les si fas servir un lector de pantalla o el control per veu i et salten sense voler; {palette}, les fletxes, Enter i Esc continuen funcionant.",
+    "singleKeyShortcutsOn": "Dreceres d'una tecla activades.",
+    "singleKeyShortcutsOff": "Dreceres d'una tecla desactivades.",
     "workdayStartCompany": "El de l'empresa ({time})",
     "workdayStartOwn": "Un de propi",
     "newArea": "Nova àrea",
@@ -984,6 +988,10 @@
       "notifications": {
         "title": "Avisos",
         "hint": "Com t'arriben els avisos de la feina, dels clients i dels agents."
+      },
+      "keyboard": {
+        "title": "Teclat",
+        "hint": "Si les lletres actuen com a dreceres."
       },
       "time": {
         "title": "Temps",
@@ -4534,7 +4542,15 @@
     "planTask": "Planifica una tasca",
     "short": "Cerca",
     "searching": "Cercant…",
-    "searchFailed": "La cerca ha fallat."
+    "searchFailed": "La cerca ha fallat.",
+    "taskActions": "Accions de «{task}»",
+    "mine": "Les meves obertes",
+    "recent": "Recents",
+    "due": "venç {day}",
+    "overdue": "vençuda {day}",
+    "loadingActions": "Carregant les accions…",
+    "noActions": "Cap acció disponible.",
+    "footerActions": "↑↓ per moure't · Retorn aplica · ← o Esc per tornar als resultats"
   },
   "shortcuts": {
     "title": "Dreceres de teclat",
@@ -4549,6 +4565,25 @@
     "weeks": "Setmana anterior / següent · aquesta setmana (Planificació i Temps)",
     "moveBlock": "Mou un bloc seleccionat · allarga o escurça",
     "blockActions": "Copia el bloc a l'endemà · elimina'l",
+    "sheetNext": "Al full d'una tasca: la següent o l'anterior de la llista",
+    "listMove": "Mou la fila activa",
+    "listEnds": "Primera o última fila",
+    "listOpen": "Obre la tasca de la fila activa",
+    "boardMove": "Al tauler: entre targetes i columnes",
+    "selectToggle": "Marca o desmarca la fila activa",
+    "selectExtend": "Estén la selecció",
+    "selectAll": "Selecciona tota la llista",
+    "selectClear": "Buida la selecció",
+    "paletteActions": "A la paleta: les accions de la tasca triada, sense obrir-la",
+    "paletteBack": "A la paleta: torna als resultats",
+    "paletteOpen": "A la paleta: obre la tasca o fes l'acció",
+    "search": "Cerca una drecera",
+    "searchPlaceholder": "Què vols fer o quina tecla (s, {palette}…)",
+    "count": "Cap drecera | 1 drecera | {n} dreceres",
+    "none": "Cap drecera coincideix.",
+    "off": "(desactivada)",
+    "singleKeyOff": "Tens desactivades les dreceres d'una tecla: les ratllades no responen.",
+    "changeIt": "Canvia-ho",
     "groups": { "general": "General", "goTo": "Anar a", "task": "Tasca", "lists": "Llistes", "selection": "Selecció", "palette": "Paleta", "planning": "Planificació", "editor": "Editor" }
   },
   "taskKeys": {
