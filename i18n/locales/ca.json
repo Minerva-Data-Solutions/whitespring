@@ -2315,8 +2315,8 @@
     "ctaCode": "Veure el codi",
     "ctaGuide": "Guia d'instal·lació",
     "shotsLabel": "Captures de l'app",
-    "shotToday": "La pàgina Avui de Whitespring: la tasca d'ara amb el temporitzador, el que necessita atenció, les hores del dia i el dia en franges, amb el planificat, el fet i el calendari.",
-    "shotsNote": "Captures amb dades de mostra. La d'Avui és el disseny nou d'aquesta pàgina, encara en construcció.",
+    "shotToday": "La pàgina Avui de Whitespring: la tasca d'ara amb el temporitzador i la jornada, el que necessita atenció i el dia en franges, amb el planificat, el fet i el que queda per programar.",
+    "shotsNote": "Captures reals de l'app amb dades de mostra.",
     "factsLabel": "En poques paraules",
     "facts": {
       "license": {

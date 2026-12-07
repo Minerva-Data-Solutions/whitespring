@@ -6,6 +6,11 @@
       "desktop-app"
     ]
   },
+  "v0.31.2": {
+    "status": "planned",
+    "theme": "Landing: captures reals de l'Avui nou",
+    "features": []
+  },
   "v0.31.0": {
     "status": "released",
     "date": "2026-12-07",
