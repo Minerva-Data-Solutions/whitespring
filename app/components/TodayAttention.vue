@@ -56,7 +56,7 @@ async function toggle() {
       <NuxtLink :to="{ path: '/projects', query: { tab: 'portfolio', owner: 'me' } }" class="link">{{ t('today.att.allAtRisk') }}</NuxtLink>
     </p>
     <p v-if="total - (atRisk ?? 0) > items.length - shownAtRisk" class="text-xs muted mt-2">{{ t('today.att.beyond', { n: total - (atRisk ?? 0) - (items.length - shownAtRisk) }) }}
-      <NuxtLink to="/proposals" class="link">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked' } }" class="link">{{ t('today.att.allBlocked') }}</NuxtLink>
+      <NuxtLink to="/proposals" class="link">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked', view: 'list' } }" class="link">{{ t('today.att.allBlocked') }}</NuxtLink>
     </p>
   </section>
 </template>

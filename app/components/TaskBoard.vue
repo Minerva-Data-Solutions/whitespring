@@ -8,13 +8,19 @@ import type { TaskRef } from '~/composables/useTaskKeys'
 
 interface Column { status: string, count: number, truncated: boolean, tasks: BoardCard[] }
 // `filtered`: the page applies filters, so an empty board means «nothing matches» and offers to clear them (`clear`).
-const props = defineProps<{ projectId?: string, assigneeId?: string, mine?: boolean, q?: string, showProject?: boolean, filtered?: boolean }>()
+// `involved`, `dueFrom` and `dueBefore`: a set opened from Today (as the list applies it); `involved` wins over the person.
+// `priority`: comma-separated priorities (`high,urgent`), as the list's filter.
+const props = defineProps<{ projectId?: string, assigneeId?: string, mine?: boolean, involved?: boolean, q?: string, dueFrom?: string, dueBefore?: string, priority?: string, showProject?: boolean, filtered?: boolean }>()
 // `changed`: a move was accepted — the page reloads what depends on it (the list, the project's counters).
 const emit = defineEmits<{ changed: [], clear: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const timer = useTimer()
-const query = computed(() => ({ projectId: props.projectId, assigneeId: props.mine ? undefined : props.assigneeId || undefined, mine: props.mine ? 'true' : undefined, q: props.q || undefined }))
+const query = computed(() => ({
+  projectId: props.projectId, involved: props.involved ? 'me' as const : undefined,
+  assigneeId: props.involved || props.mine ? undefined : props.assigneeId || undefined, mine: props.mine && !props.involved ? 'true' : undefined,
+  q: props.q || undefined, dueFrom: props.dueFrom, dueBefore: props.dueBefore, priority: props.priority || undefined,
+}))
 const { data, error, refresh, status: loadState } = useFetch<{ columns: Column[] }>('/api/v1/task-board', { query })
 const openClosed = usePersistedRef<string[]>('board.openClosed', [])
 const CLOSED = ['done', 'cancelled']
@@ -82,19 +88,47 @@ function drop(status: string) {
 // readable buttons above the board instead of a minimap; on a phone, a select with counts and «previous»/«next».
 const scroller = ref<HTMLElement | null>(null)
 const overflow = ref(false)
-const measure = () => { const el = scroller.value; overflow.value = !!el && el.scrollWidth > el.clientWidth + 1 }
+// Which edges have more board behind them: a soft shade there says the board goes on (ui-review B).
+const more = reactive({ start: false, end: false })
+// The column in sight (ui-review B): its «Ves a la columna» button is marked. The first column at least half visible
+// (or half the board wide) from the left edge; a jump or the keyboard's focus names it outright, and holds it while
+// the scroll they cause settles (a column at the end cannot reach the left edge).
+const inSight = ref<string | null>(null)
+let heldUntil = 0
+function hold(status: string) {
+  inSight.value = status
+  heldUntil = performance.now() + 700
+}
+const measure = () => {
+  const el = scroller.value
+  overflow.value = !!el && el.scrollWidth > el.clientWidth + 1
+  more.start = !!el && overflow.value && el.scrollLeft > 1
+  more.end = !!el && overflow.value && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+  if (!el || !overflow.value || performance.now() < heldUntil) return
+  const left = el.getBoundingClientRect().left
+  const cols = [...el.querySelectorAll<HTMLElement>('section[data-column]')]
+  const seen = cols.find((c) => {
+    const r = c.getBoundingClientRect()
+    return r.right - Math.max(left, r.left) >= Math.min(r.width, el.clientWidth) / 2
+  })
+  inSight.value = seen?.dataset.column ?? null
+}
 let ro: ResizeObserver | null = null
 watch(scroller, (el) => { ro?.disconnect(); if (el) { ro = new ResizeObserver(measure); ro.observe(el); measure() } }, { flush: 'post' })
-watch(data, () => nextTick(measure))
+watch([data, openClosed], () => nextTick(measure))
 onBeforeUnmount(() => ro?.disconnect())
 async function jump(status: string) {
+  hold(status)
   if (folded(status)) toggle(status)
   await nextTick()
   const head = document.getElementById(`board-col-${status}`)
-  head?.closest('section')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' })
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  head?.closest('section')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: still ? 'auto' : 'smooth' })
   head?.focus({ preventScroll: true })
 }
 const shown = computed(() => (data.value?.columns ?? []).filter(c => !narrow.value || c.status === current.value))
+/** On a phone, the other columns that have tasks: where to go when the one shown is empty. */
+const elsewhere = computed(() => (data.value?.columns ?? []).filter(c => c.status !== current.value && c.count > 0))
 const statusIndex = computed(() => (data.value?.columns ?? []).findIndex(c => c.status === current.value))
 function step(by: number) {
   const list = data.value?.columns ?? []
@@ -113,6 +147,16 @@ const walkable = computed(() => (data.value?.columns ?? []).filter(c => !folded(
 const cardColumns = computed(() => walkable.value.map(c => ({ key: c.status, ids: c.tasks.map(x => x.id), shown: !narrow.value || c.status === current.value })))
 const shownCards = computed(() => cardColumns.value.reduce((n, c) => n + (c.shown ? c.ids.length : 0), 0))
 const cards = useActiveCard({ columns: cardColumns, container: scroller, open: openSheet, show: (s) => { if (narrow.value) current.value = s } })
+/** A column's name with its count on a phone; done and cancelled say theirs is the last 2 weeks (as the server counts). */
+const columnName = (status: string, n: number) => (CLOSED.includes(status)
+  ? t('projectView.statusCountRecent', { status: t(`tasks.status.${status}`), n })
+  : t('projectView.statusCount', { status: t(`tasks.status.${status}`), n }))
+/** «N'hi ha a:» on a phone: that column, with its first card active and focused (Enter opens it, the keys go on). */
+function goToColumn(status: string) {
+  current.value = status
+  const id = data.value?.columns.find(c => c.status === status)?.tasks[0]?.id
+  if (id) cards.setActive(id)
+}
 const activeCard = computed(() => walkable.value.flatMap(c => c.tasks).find(x => x.id === cards.activeId.value) ?? null)
 const toTaskRef = (c: BoardCard): TaskRef => ({ id: c.id, version: c.version, title: c.title, status: c.status, assigneeId: c.assigneeId, priority: c.priority, dueDate: c.dueDate, estimateMinutes: c.estimateMinutes })
 /** After a change made with the letters (or its undo): the board is read again; the active card keeps the focus. */
@@ -126,8 +170,9 @@ useTaskKeys({
   onUpdated: () => afterKeys(),
   reload: () => afterKeys(),
 })
-// Changes made from ⌘K or the sheet over the board: read it again, so its cards keep the new versions.
-useTaskUpdates().on((tasks) => { if (tasks.some(x => walkable.value.some(c => c.tasks.some(y => y.id === x.id)))) void refresh() })
+// Changes made from ⌘K or the sheet over the board: read it again, so its cards keep the new versions — also when the
+// task has no card here, since the change may bring it back into the board's filters (an urgent made urgent again).
+useTaskUpdates().on(() => { void refresh() })
 // The sheet's J/K walk the board in reading order — down a column, then on to the next one; closing the sheet there
 // makes the last task seen the active card.
 useTaskOrigin().provide({ ids: () => cardColumns.value.flatMap(c => c.ids), returnTo: id => cards.setActive(id) })
@@ -138,7 +183,11 @@ function syncCurrent() {
   if (a && cards.engaged()) currentTask.set(toTaskRef(a))
 }
 watch(activeCard, syncCurrent)
-const onBoardFocus = () => nextTick(syncCurrent)
+function onBoardFocus(e: FocusEvent) {
+  const col = (e.target as HTMLElement | null)?.closest<HTMLElement>('section[data-column]')?.dataset.column
+  if (col && !narrow.value) hold(col)
+  void nextTick(syncCurrent)
+}
 onBeforeUnmount(() => { if (currentTask.current.value && walkable.value.some(c => c.tasks.some(x => x.id === currentTask.current.value!.id))) currentTask.clear() })
 const columnLabel = (col: Column) => t('taskBoard.keys.column', { status: statusName(col.status), n: col.count }, col.count)
 defineExpose({ refresh })
@@ -163,73 +212,104 @@ defineExpose({ refresh })
     <div v-if="data && !error && !empty && narrow" class="flex items-center gap-2">
       <button type="button" class="btn btn-sm btn-square" :aria-label="t('projectView.prevStatus')" @click="step(-1)"><AppIcon name="left" :size="16" /></button>
       <select v-model="current" class="select select-sm flex-1 min-w-0 font-semibold" :aria-label="t('projectView.statusShown')" aria-controls="board-panel">
-        <option v-for="col in data.columns" :key="col.status" :value="col.status">{{ t('projectView.statusCount', { status: t(`tasks.status.${col.status}`), n: col.count }) }}</option>
+        <option v-for="col in data.columns" :key="col.status" :value="col.status">{{ columnName(col.status, col.count) }}</option>
       </select>
       <button type="button" class="btn btn-sm btn-square" :aria-label="t('projectView.nextStatus')" @click="step(1)"><AppIcon name="right" :size="16" /></button>
     </div>
     <!-- Wide board that does not fit: readable buttons to reach any column (keyboard and pointer alike). -->
-    <nav v-if="data && !error && !empty && !narrow && overflow" :aria-label="t('projectView.columns')">
+    <nav v-if="data && !error && !empty && !narrow && overflow" :aria-label="t('projectView.columns')" class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span class="text-sm font-semibold muted" aria-hidden="true">{{ t('board.goToColumn') }}</span>
       <ul class="flex flex-wrap gap-1">
         <li v-for="col in data.columns" :key="col.status">
-          <button type="button" class="btn btn-ghost btn-sm gap-1.5" :aria-label="t('board.goTo', { status: t(`tasks.status.${col.status}`), n: col.count }, col.count)" @click="jump(col.status)">
-            <span class="inline-block w-2.5 h-2.5 rounded-full border border-base-300 status-pill" :class="`status-${col.status}`" aria-hidden="true" />{{ t(`tasks.status.${col.status}`) }} <span class="num muted">{{ col.count }}</span>
+          <!-- The column in sight is filled in ink, as the view in use (Llista/Tauler), and says so (`aria-current`). -->
+          <button
+            type="button" class="btn btn-sm gap-1.5" :class="inSight === col.status ? 'bg-base-content! text-base-100! border-base-content!' : 'btn-ghost'"
+            :aria-current="inSight === col.status ? 'true' : undefined" :aria-label="t('board.goTo', { status: t(`tasks.status.${col.status}`), n: col.count }, col.count)" @click="jump(col.status)"
+          >
+            <span class="inline-block w-2.5 h-2.5 rounded-full border border-base-300 status-pill" :class="`status-${col.status}`" aria-hidden="true" />{{ t(`tasks.status.${col.status}`) }} <span class="num" :class="{ muted: inSight !== col.status }">{{ col.count }}</span>
           </button>
         </li>
       </ul>
     </nav>
-    <div
-      v-if="data && !error && !empty" id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col items-start overflow-x-auto pb-2 focus-visible:outline-2"
-      :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" :tabindex="shownCards ? undefined : 0" role="region"
-      :aria-label="narrow ? t('projectView.statusCount', { status: t(`tasks.status.${current}`), n: data.columns[statusIndex]?.count ?? 0 }) : t('board.label')" :aria-busy="loadState === 'pending'"
-      v-on="cards.containerEvents" @focusin="onBoardFocus"
-    >
-      <section
-        v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`" :data-column="col.status"
-        class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
-        @dragover.prevent="dragging && (over = col.status)" @dragleave="over === col.status && (over = null)" @drop.prevent="drop(col.status)"
+    <div v-if="data && !error && !empty" class="relative">
+      <div
+        id="board-panel" ref="scroller" class="board grid gap-3 grid-flow-col items-start overflow-x-auto pb-2 focus-visible:outline-2"
+        :class="narrow ? 'auto-cols-[100%]' : 'auto-cols-max'" :tabindex="shownCards ? undefined : 0" role="region"
+        :aria-label="narrow ? columnName(current, data.columns[statusIndex]?.count ?? 0) : t('board.label')" :aria-busy="loadState === 'pending'"
+        v-on="cards.containerEvents" @focusin="onBoardFocus" @scroll.passive="measure"
       >
-        <template v-if="folded(col.status)">
-          <button
-            :id="`board-col-${col.status}`" type="button" class="btn btn-ghost btn-sm h-auto min-h-24 py-3 px-1 flex-col gap-2" :aria-expanded="false"
-            :aria-label="t('board.openColumn', { status: t(`tasks.status.${col.status}`), n: col.count })" @click="toggle(col.status)"
-          >
-            <span class="[writing-mode:vertical-rl] rotate-180 text-sm">{{ t(`tasks.status.${col.status}`) }}</span>{{ ' ' }}<span class="num font-semibold">{{ col.count }}</span>
-          </button>
-        </template>
-        <template v-else>
-          <!-- On a phone the select above already names the column and its count: the heading stays for screen readers. -->
-          <h2 :id="`board-col-${col.status}`" tabindex="-1" class="flex justify-between items-center gap-2 outline-none focus-visible:outline-2" :class="{ 'sr-only': narrow }">
-            <span class="badge badge-sm status-pill" :class="`status-${col.status}`">{{ t(`tasks.status.${col.status}`) }}</span>
-            <span class="muted text-sm num">{{ CLOSED.includes(col.status) ? t('board.recent', { n: col.count }) : col.count }}</span>
-          </h2>
-          <button v-if="CLOSED.includes(col.status) && !narrow" type="button" class="btn btn-ghost btn-sm self-start" :aria-expanded="true" @click="toggle(col.status)">{{ t('board.fold', { status: t(`tasks.status.${col.status}`) }) }}</button>
-          <p v-if="!col.tasks.length" class="muted text-sm">{{ t('board.emptyColumn') }}</p>
-          <ul v-else class="flex flex-col gap-2" :aria-label="columnLabel(col)">
-            <li
-              v-for="card in col.tasks" :key="card.id" class="relative" :class="{ 'opacity-50': dragging?.id === card.id }" :draggable="fine"
-              @dragstart="dragging = card" @dragend="dragging = null; over = null"
+        <section
+          v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`" :data-column="col.status"
+          class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
+          @dragover.prevent="dragging && (over = col.status)" @dragleave="over === col.status && (over = null)" @drop.prevent="drop(col.status)"
+        >
+          <template v-if="folded(col.status)">
+            <button
+              :id="`board-col-${col.status}`" type="button" class="btn btn-ghost btn-sm h-auto min-h-24 py-3 px-1 flex-col gap-2" :aria-expanded="false"
+              :aria-label="t('board.openColumn', { status: t(`tasks.status.${col.status}`), n: col.count })" @click="toggle(col.status)"
             >
-              <TaskCard :card="card" :show-project="showProject" v-bind="cards.cardProps(card.id)" aria-describedby="board-keys-hint">
-                <template #actions>
-                  <StartButton :task-id="card.id" :label="card.title" />
-                  <PlanButton :task-id="card.id" :label="card.title" :assignee-id="card.assigneeId" />
-                  <button
-                    :id="`board-move-${card.id}`" type="button" class="btn btn-ghost btn-sm ml-auto" aria-haspopup="true" :aria-expanded="openMenu === card.id"
-                    :aria-controls="`board-menu-${card.id}`" :aria-label="`${t('board.move')} ${card.title}`" @click="openMenu = openMenu === card.id ? null : card.id"
-                  >{{ t('board.move') }}</button>
-                </template>
-              </TaskCard>
-              <ul
-                v-if="openMenu === card.id" :id="`board-menu-${card.id}`" data-board-menu class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
-                :aria-label="t('board.moveTo', { title: card.title })" @keydown="menuKey($event, card)"
+              <span class="[writing-mode:vertical-rl] rotate-180 text-sm">{{ t(`tasks.status.${col.status}`) }}</span>{{ ' ' }}<span class="num font-semibold">{{ col.count }}</span>
+            </button>
+          </template>
+          <template v-else>
+            <!-- On a phone the select above already names the column and its count: the heading stays for screen readers. -->
+            <h2 :id="`board-col-${col.status}`" tabindex="-1" class="flex justify-between items-center gap-2 outline-none focus-visible:outline-2" :class="{ 'sr-only': narrow }">
+              <span class="badge badge-sm status-pill" :class="`status-${col.status}`">{{ t(`tasks.status.${col.status}`) }}</span>
+              <span class="muted text-sm num">{{ CLOSED.includes(col.status) ? t('board.recent', { n: col.count }) : col.count }}</span>
+            </h2>
+            <button v-if="CLOSED.includes(col.status) && !narrow" type="button" class="btn btn-ghost btn-sm self-start" :aria-expanded="true" @click="toggle(col.status)">{{ t('board.fold', { status: t(`tasks.status.${col.status}`) }) }}</button>
+            <template v-if="!col.tasks.length">
+              <p class="muted text-sm">{{ t('board.emptyColumn') }}</p>
+              <!-- Phone: one column at a time, so a search that empties it says where its tasks are, one tap away. -->
+              <div v-if="narrow && elsewhere.length" class="flex flex-wrap items-center gap-1">
+                <span class="text-sm">{{ t('board.elsewhere') }}</span>
+                <button
+                  v-for="c in elsewhere" :key="c.status" type="button" class="btn btn-sm gap-1.5"
+                  :aria-label="t('board.goTo', { status: t(`tasks.status.${c.status}`), n: c.count }, c.count)" @click="goToColumn(c.status)"
+                >
+                  {{ t(`tasks.status.${c.status}`) }} <span class="num">{{ c.count }}</span>
+                </button>
+              </div>
+            </template>
+            <ul v-else class="flex flex-col gap-2" :aria-label="columnLabel(col)">
+              <li
+                v-for="card in col.tasks" :key="card.id" class="relative" :class="{ 'opacity-50': dragging?.id === card.id }" :draggable="fine"
+                @dragstart="dragging = card" @dragend="dragging = null; over = null"
               >
-                <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-9" @click="move(card, s)">{{ statusName(s) }}</button></li>
-              </ul>
-            </li>
-          </ul>
-          <p v-if="col.truncated" class="text-meta muted">{{ t('board.truncated', { shown: col.tasks.length, n: col.count }) }}</p>
-        </template>
-      </section>
+                <TaskCard :card="card" :show-project="showProject" v-bind="cards.cardProps(card.id)" aria-describedby="board-keys-hint">
+                  <template #actions>
+                    <StartButton :task-id="card.id" :label="card.title" />
+                    <PlanButton :task-id="card.id" :label="card.title" :assignee-id="card.assigneeId" />
+                    <button
+                      :id="`board-move-${card.id}`" type="button" class="btn btn-ghost btn-sm btn-circle ml-auto" aria-haspopup="true" :aria-expanded="openMenu === card.id"
+                      :aria-controls="`board-menu-${card.id}`" :aria-label="`${t('board.move')} ${card.title}`" :title="t('board.moveHelp')" @click="openMenu = openMenu === card.id ? null : card.id"
+                    ><AppIcon name="swap" :size="16" /></button>
+                  </template>
+                </TaskCard>
+                <ul
+                  v-if="openMenu === card.id" :id="`board-menu-${card.id}`" data-board-menu class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
+                  :aria-label="t('board.moveTo', { title: card.title })" @keydown="menuKey($event, card)"
+                >
+                  <li class="menu-title text-base-content!" aria-hidden="true">{{ t('board.moveMenu') }}</li>
+                  <li v-for="s in TASK_STATUSES.filter(x => x !== card.status)" :key="s"><button type="button" class="min-h-9" @click="move(card, s)">{{ statusName(s) }}</button></li>
+                </ul>
+              </li>
+            </ul>
+            <p v-if="col.truncated" class="text-meta muted">{{ t('board.truncated', { shown: col.tasks.length, n: col.count }) }}</p>
+          </template>
+        </section>
+      </div>
+      <!-- The board goes on past this edge: a shade over the cut column (decorative; the column buttons say it in words). -->
+      <div class="board-edge board-edge-start" :class="{ 'is-on': more.start }" aria-hidden="true" />
+      <div class="board-edge board-edge-end" :class="{ 'is-on': more.end }" aria-hidden="true" />
     </div>
   </div>
 </template>
+
+<style scoped>
+.board-edge { position: absolute; top: 0; bottom: 0.5rem; width: 3rem; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
+.board-edge-start { left: 0; background: linear-gradient(to right, var(--color-base-200), transparent); }
+.board-edge-end { right: 0; background: linear-gradient(to left, var(--color-base-200), transparent); }
+.board-edge.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .board-edge { transition: none; } }
+</style>

@@ -9,7 +9,15 @@ const statuses = ['draft', 'active', 'on_hold', 'completed', 'archived'] as cons
 const status = usePersistedRef<string>('projects.status', 'draft,active,on_hold')
 const areaId = usePersistedRef('projects.area', '')
 const q = usePersistedRef('projects.q', '')
-const { data, refresh, error } = await useFetch('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: q.value || undefined })) })
+// Ordered on the server; by default the worst health first (then due date and name), so what needs attention leads.
+const SORTS = ['health', 'name', 'due'] as const
+const sort = usePersistedRef<typeof SORTS[number]>('projects.sort', 'health')
+// Each project's health is read now with the reader's permissions (as the portfolio): the search waits for a pause in typing.
+const qSent = ref(q.value)
+let qTimer: ReturnType<typeof setTimeout> | undefined
+watch(q, (v) => { clearTimeout(qTimer); qTimer = setTimeout(() => { qSent.value = v }, 250) })
+onBeforeUnmount(() => clearTimeout(qTimer))
+const { data, refresh, error } = await useFetch('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: qSent.value || undefined, sort: sort.value })) })
 const { data: areas } = await useFetch('/api/v1/areas')
 const usableAreas = computed(() => (areas.value ?? []).filter(a => a.isMember && !a.archivedAt))
 const { data: clients } = await useFetch('/api/v1/clients', { query: { status: 'active' } })
@@ -81,9 +89,6 @@ watch(() => route.query.template, (v) => {
   choice.value = { ...choice.value, templateId: v }
   nextTick(() => document.getElementById('new-project')?.scrollIntoView({ block: 'nearest' }))
 })
-// Hours as people say them («12 h», «3 h 30 min»): whole minutes of closed time.
-const hours = (seconds: number) => formatMinutes(Math.round(seconds / 60))
-const pctOf = (x: number) => `${Math.round(x * 100)} %`
 async function createFromTemplate() {
   try {
     const r = await $fetch<{ project: { id: string } }>(`/api/v1/project-templates/${choice.value.templateId}/instantiate` as string, {
@@ -174,56 +179,46 @@ async function createFromTemplate() {
           <option value="">{{ t('common.all') }}</option>
           <option v-for="s in statuses" :key="s" :value="s">{{ t(`projects.status.${s}`) }}</option>
         </select>
+        <select v-model="sort" class="select select-sm w-full sm:w-auto" :aria-label="t('projects.sort')">
+          <option v-for="s in SORTS" :key="s" :value="s">{{ t('projects.sort') }}: {{ t(`projects.sortBy.${s}`) }}</option>
+        </select>
       </div>
       <!-- A table that does not fit (large text, narrow window) scrolls inside its card, never the page. -->
       <div class="card bg-base-100 overflow-x-auto">
         <LoadError v-if="error" @retry="refresh()" />
         <EmptyState v-else-if="!data?.length" icon="projects" :title="t('projects.emptyTitle')" :text="t('projects.emptyText')" />
-        <!-- Each project with what it needs at a glance (owner, hours against budget, open and blocked work), computed by
-             the API. Phones keep the same facts under the name instead of dropping them. -->
+        <!-- Each project with what it needs at a glance, computed by the API: its health (the reader's reading, the same as
+             the portfolio's) on the name's line, the workflow status as a quieter fact, owner, due date, hours against
+             budget and open and blocked work. Phones keep the same facts under the name instead of dropping them. -->
         <table v-else class="table">
           <thead>
             <tr>
-              <th>{{ t('common.project') }}</th><th class="max-md:hidden">{{ t('projectView.owner') }}</th><th class="max-md:hidden">{{ t('common.status') }}</th>
+              <th>{{ t('common.project') }}</th><th class="max-md:hidden">{{ t('projectView.owner') }}</th>
               <th class="max-md:hidden">{{ t('common.dueDate') }}</th><th class="max-md:hidden">{{ t('projectView.tracking') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in data" :key="p.id">
-              <td class="md:min-w-56 align-top">
-                <NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-semibold break-words">{{ p.name }}</NuxtLink>
-                <div class="muted text-meta flex flex-wrap gap-x-2"><span>{{ p.clientName ?? t('projects.internal') }}</span><span aria-hidden="true">·</span><span>{{ p.areaKind === 'personal' ? t('settings.personal') : p.areaName }}</span></div>
-                <div class="md:hidden mt-1.5 flex flex-col gap-1 text-sm">
+            <tr v-for="p in data" :key="p.id" :data-project="p.id">
+              <td class="md:min-w-64 align-top">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <NuxtLink :to="`/projects/${p.id}`" class="link link-hover font-semibold break-words">{{ p.name }}</NuxtLink>
+                  <HealthBadge v-if="p.healthLevel" :level="p.healthLevel" :label="t('health.portfolio.health')" />
+                </div>
+                <div class="muted text-meta flex flex-wrap gap-x-2">
+                  <span>{{ p.clientName ?? t('projects.internal') }}</span><span aria-hidden="true">·</span><span>{{ p.areaKind === 'personal' ? t('settings.personal') : p.areaName }}</span>
+                  <span aria-hidden="true">·</span><span><span class="sr-only">{{ t('common.status') }}: </span>{{ t(`projects.status.${p.status}`) }}</span>
+                </div>
+                <div class="md:hidden mt-1.5 flex flex-col gap-1.5 text-sm">
                   <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <ProjectStatusBadge :status="p.status" />
-                    <HealthBadge v-if="p.healthLevel" :level="p.healthLevel" :label="t('health.portfolio.health')" />
                     <span>{{ p.ownerName }}</span>
                     <DueDate v-if="p.dueDate" :date="p.dueDate" :closed="p.status === 'completed' || p.status === 'archived'" />
                   </div>
-                  <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span class="num">{{ p.budget?.budgetMinutes != null ? t('projectView.hoursOf', { closed: hours(p.tracking.closedSeconds), budget: formatMinutes(p.budget.budgetMinutes) }) : t('projectView.hoursNoBudget', { closed: hours(p.tracking.closedSeconds) }) }}</span>
-                    <span v-if="p.tracking.consumption != null" class="num" :class="{ 'font-bold text-[var(--late)]': p.tracking.consumption > 1 }">({{ pctOf(p.tracking.consumption) }})</span>
-                    <span class="muted">· {{ t('projectView.openTasksN', { n: p.tracking.openTasks }, p.tracking.openTasks) }}</span>
-                    <span v-if="p.tracking.blockedTasks" class="badge badge-sm badge-error">{{ t('projectView.blockedN', { n: p.tracking.blockedTasks }, p.tracking.blockedTasks) }}</span>
-                  </div>
+                  <ProjectTrackingCell :project="p" />
                 </div>
               </td>
               <td class="max-md:hidden align-top whitespace-nowrap">{{ p.ownerName }}</td>
-              <td class="max-md:hidden align-top"><div class="flex flex-col items-start gap-1"><ProjectStatusBadge :status="p.status" /><HealthBadge v-if="p.healthLevel" :level="p.healthLevel" :label="t('health.portfolio.health')" /></div></td>
               <td class="max-md:hidden align-top"><DueDate :date="p.dueDate" :closed="p.status === 'completed' || p.status === 'archived'" /></td>
-              <td class="max-md:hidden align-top min-w-52">
-                <div class="flex items-center gap-2">
-                  <span class="num whitespace-nowrap">{{ p.budget?.budgetMinutes != null ? t('projectView.hoursOf', { closed: hours(p.tracking.closedSeconds), budget: formatMinutes(p.budget.budgetMinutes) }) : t('projectView.hoursNoBudget', { closed: hours(p.tracking.closedSeconds) }) }}</span>
-                  <span v-if="p.tracking.consumption != null" class="flex-1 min-w-12 max-w-24 h-2 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="img" :aria-label="`${t('summary.consumption')}: ${pctOf(p.tracking.consumption)}`">
-                    <span class="block h-full" :class="p.tracking.consumption > 1 ? 'bg-[var(--late)]' : 'bg-base-content'" :style="{ width: `${Math.min(100, Math.round(p.tracking.consumption * 100))}%` }" />
-                  </span>
-                  <span v-if="p.tracking.consumption != null && p.tracking.consumption > 1" class="inline-flex items-center gap-1 text-[var(--late)] font-bold text-meta whitespace-nowrap"><AppIcon name="warn" :size="14" />{{ pctOf(p.tracking.consumption) }}<span class="sr-only">: {{ t('projects.overBudget') }}</span></span>
-                </div>
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-meta">
-                  <span class="muted">{{ t('projectView.openTasksN', { n: p.tracking.openTasks }, p.tracking.openTasks) }}</span>
-                  <span v-if="p.tracking.blockedTasks" class="badge badge-sm badge-error">{{ t('projectView.blockedN', { n: p.tracking.blockedTasks }, p.tracking.blockedTasks) }}</span>
-                </div>
-              </td>
+              <td class="max-md:hidden align-top min-w-52"><ProjectTrackingCell :project="p" /></td>
             </tr>
           </tbody>
         </table>

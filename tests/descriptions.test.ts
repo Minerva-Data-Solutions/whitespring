@@ -109,6 +109,14 @@ describe('task sheet (block-editor OR-2)', () => {
     const sheet = await getTask(bru, t.id, at('2026-11-09T12:00:00Z'))
     expect(sheet.subtasks.map(x => [x.title, x.status])).toEqual([['Capçalera', 'pending'], ['Peu', 'done']])
     expect(sheet.loggedMinutes).toBe(110)
+    expect(sheet.overEstimate).toBe(false) // 110 of 120
+    // Over the estimate by the board's rule; never without an estimate.
+    const tight = await createTask(admin, p.id, { title: 'Justa', estimateMinutes: 30 })
+    await createEntry(ana, { taskId: tight.id, startedAt: at('2026-11-04T09:00:00Z'), endedAt: at('2026-11-04T10:00:00Z') })
+    expect(await getTask(bru, tight.id, at('2026-11-09T12:00:00Z'))).toMatchObject({ loggedMinutes: 60, overEstimate: true })
+    const open = await createTask(admin, p.id, { title: 'Oberta' })
+    await createEntry(ana, { taskId: open.id, startedAt: at('2026-11-05T09:00:00Z'), endedAt: at('2026-11-05T10:00:00Z') })
+    expect(await getTask(bru, open.id, at('2026-11-09T12:00:00Z'))).toMatchObject({ estimateMinutes: null, loggedMinutes: 60, overEstimate: false })
     expect(sheet.upcomingBlocks.map(b => [b.userName, b.startsAt.toISOString().slice(0, 10)])).toEqual(
       [10, 11, 12, 13, 14].map(d => ['Ana', `2026-11-${d}`]))
     const hidden = await createProject(admin, { areaId: closed.id, name: 'Confidencial' })

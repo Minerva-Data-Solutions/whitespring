@@ -19,6 +19,9 @@ const RANK: Record<HealthLevel, number> = { on_track: 0, not_evaluable: 0, at_ri
 export const rankOf = (l: HealthLevel | null | undefined) => (l ? RANK[l] : 0)
 const SIGNAL_RANK: Record<SignalLevel, number> = { at_risk: 1, off_track: 2 }
 
+/** The portfolio's order (project-health spec): off track, at risk, not evaluable, on track. */
+export const PORTFOLIO_ORDER: Record<HealthLevel, number> = { off_track: 0, at_risk: 1, not_evaluable: 2, on_track: 3 }
+
 /** Statuses with a health; `completed` and `archived` have none. */
 export const HEALTH_STATUSES = ['draft', 'active', 'on_hold'] as const
 

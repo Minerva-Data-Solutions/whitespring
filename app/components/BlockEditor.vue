@@ -36,14 +36,17 @@ const announce = ref('')
 const ready = ref(false)
 let editor: Editor | null = null
 let baseline = ''
+const opened = props.source // keyed by the page: a new source is a new editor
 let dirty = false
 // Empty paragraphs come out as raw `<br />`, which the server would show as text: drop them.
 const clean = (markdown: string) => markdown.replace(/^(\s*(?:[-*+]|\d+[.)])(?: \[[ x]\])?) <br \/>$/gm, '$1').replace(/^\s*<br \/>\s*$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
 /** Tell the page what the document is now (the listener is debounced; saving flushes it first). */
 function publish(markdown: string) {
+  const was = dirty
   dirty = markdown !== baseline
   const md = clean(markdown)
   if (dirty) emit('change', md.trim() ? md : null)
+  else if (was) emit('change', opened) // edited back to what it opened with: the page's draft follows
 }
 function commit() {
   if (review.active) return // a review ends with its own decision
@@ -333,7 +336,8 @@ function onFocusOut(ev: FocusEvent) {
   slash.open = false
   commit()
 }
-defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, startReview, reviewing: () => review.active })
+// `flush`: the listener is debounced; before the page leaves (close, another task) it reads what is on screen now.
+defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, flush: () => { if (editor && !review.active) publish(editor.action(getMarkdown())) }, startReview, reviewing: () => review.active })
 </script>
 
 <template>

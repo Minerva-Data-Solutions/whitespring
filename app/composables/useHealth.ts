@@ -19,7 +19,7 @@ export interface ProjectHealthView {
 /** Where each signal is solved, as a tab of the project. */
 const SOLVE: Record<HealthCode, Record<string, string>> = {
   budget_ahead: { tab: 'summary' }, milestone_overdue: { tab: 'milestones' }, project_due: { tab: 'settings' }, inactive: { tab: 'tasks' },
-  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks' }, hour_bank_exhausted: { tab: 'summary' }, cost_incomplete: { tab: 'summary', sessions: 'unvalued' },
+  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks', status: 'blocked' }, hour_bank_exhausted: { tab: 'summary' }, cost_incomplete: { tab: 'summary', sessions: 'unvalued' },
 }
 
 export function useHealth() {
@@ -33,21 +33,30 @@ export function useHealth() {
     return t(/^(1|11)$/.test(String(Number(d.slice(8)))) ? `common.dateRange.${base}Elided` : `common.dateRange.${base}`, { date: long(d) })
   }
   const signalName = (code: HealthCode) => t(`health.signal.${code}`)
+  /** The server's decimal strings («102.5») as people write them here («102,5»). */
+  const num = (v: string | null) => (v == null ? v : Number.isFinite(Number(v)) ? new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(Number(v)) : v)
   /** The value against its threshold, in words; or why it cannot be judged. */
   function detail(s: HealthSignalView) {
     if (s.state === 'not_evaluable') return t(`health.reason.${s.reason ?? 'no_progress'}`)
     const n = Number(s.value ?? 0)
     switch (s.code) {
-      case 'budget_ahead': return t(s.basis === 'amount' ? 'health.detail.budget_ahead_amount' : 'health.detail.budget_ahead_minutes', { value: s.value, threshold: s.threshold })
+      case 'budget_ahead': return t(s.basis === 'amount' ? 'health.detail.budget_ahead_amount' : 'health.detail.budget_ahead_minutes', { value: num(s.value), threshold: num(s.threshold) })
       case 'project_due': return n < 0 ? t('health.detail.project_due_past', { n: -n }) : n === 0 ? t('health.detail.project_due_today') : t('health.detail.project_due_left', { n, threshold: s.threshold })
       case 'inactive': return t('health.detail.inactive', { value: s.value, threshold: s.threshold })
-      case 'hour_bank_exhausted': return s.value == null ? t('health.detail.hour_bank_exhausted_none') : t('health.detail.hour_bank_exhausted', { value: s.value })
+      case 'hour_bank_exhausted': return s.value == null ? t('health.detail.hour_bank_exhausted_none') : t('health.detail.hour_bank_exhausted', { value: num(s.value) })
       default: return t(`health.detail.${s.code}`, { n, threshold: s.threshold }, n)
     }
   }
+  /** `detail` for a column: the value without the formula (the project's «Salut» card and the `title` keep the long one). */
+  function short(s: HealthSignalView) {
+    if (s.state !== 'active' && s.state !== 'acknowledged') return detail(s)
+    const n = Number(s.value ?? 0)
+    if (s.code === 'budget_ahead') return t(s.basis === 'amount' ? 'health.short.budget_ahead_amount' : 'health.short.budget_ahead_minutes', { value: num(s.value), threshold: num(s.threshold) })
+    if (s.code === 'project_due' && n > 0) return t('health.short.project_due_left', { n })
+    if (s.code === 'inactive') return t('health.short.inactive', { value: s.value })
+    return detail(s)
+  }
   const solveLink = (projectId: string, code: HealthCode) => ({ path: `/projects/${projectId}`, query: SOLVE[code] })
-  /** The counting signals in one line: «Fites vençudes: 1 fita vençuda… · Sense activitat: 20 dies…». */
-  const reasons = (signals: HealthSignalView[]) => signals.filter(s => s.state === 'active').map(s => `${signalName(s.code)}: ${detail(s)}`).join(' · ')
   const progressPct = (p: { doneMinutes: number, totalMinutes: number }) => `${Math.round((p.doneMinutes / p.totalMinutes) * 100)} %`
-  return { signalName, detail, solveLink, reasons, dated, progressPct, longDate: (v: string) => long(civil(v)) }
+  return { signalName, detail, short, solveLink, dated, progressPct, longDate: (v: string) => long(civil(v)) }
 }

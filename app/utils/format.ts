@@ -37,6 +37,12 @@ export function formatInstant(iso: string | Date, locale: string, timeZone: stri
 }
 
 /** Whole days from `today` to `date` (negative = past). Both civil dates. */
+/** A due date the way people say it — «Avui», «Demà», «Ahir», «dv., 20 nov.» — as `DueDate` shows it (and the name of
+ *  a control that shows it must start with it). */
+export function dueWords(date: string, today: string, locale: string, t: (key: string) => string) {
+  const d = daysUntil(date, today)
+  return d === 0 ? t('due.today') : d === 1 ? t('due.tomorrow') : d === -1 ? t('due.yesterday') : formatDay(date, locale, today)
+}
 export const daysUntil = (date: string, today: string) => Math.round((utc(date).getTime() - utc(today).getTime()) / 86_400_000)
 
 /**

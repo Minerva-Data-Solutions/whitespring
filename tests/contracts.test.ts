@@ -41,7 +41,7 @@ import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmou
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, settingsView, updateSettings } from '../server/services/settings'
 import { removeAppIcon } from '../server/services/app-identity'
-import { bulkUpdateTasks, createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
+import { bulkUpdateTasks, createTask, createTasksFromLines, getTask, listTaskPage, listTasks, updateTask } from '../server/services/tasks'
 import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday, getTodayTeam } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
@@ -454,6 +454,8 @@ beforeAll(async () => {
   r('createTasksFromLines', await createTasksFromLines(admin, project.id, ['One', 'Two']))
   r('getTask', await getTask(admin, task.id))
   r('listTasks', await listTasks(admin, {}))
+  r('listTasksPage', await listTaskPage(admin, {}))
+  r('listTasksPage', await listTaskPage(admin, { limit: 1 }))
   r('getTaskBoard', await taskBoard(admin, { projectId: project.id }))
 
   await createRate(admin, { userId: null, hourlyAmount: '30.00', currency: 'EUR', validFrom: '2026-01-01' })
@@ -563,7 +565,7 @@ beforeAll(async () => {
   r('setProjectPortal', await setProjectPortal(admin, project.id, { version: p.version, enabled: true, clientObjective: 'Faster site', clientStatus: 'in_progress' }))
   p = await getProject(admin, project.id)
   r('publishProjectInfo', await publishProjectInfo(admin, project.id, p.version))
-  r('getProject', await getProject(admin, project.id))
+  r('getProject', await getProject(admin, project.id, { health: true }))
   const up = r('createUpdate', await createUpdate(admin, project.id, { title: 'Week 1', body: 'Draft' })) as { id: string, version: number }
   const edited = r('editUpdate', await editUpdate(admin, up.id, { version: up.version, body: 'Hello **client**' })) as { version: number }
   const pubUp = r('publishUpdate', await publishUpdate(admin, up.id, edited.version)) as { version: number }
