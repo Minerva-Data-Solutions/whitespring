@@ -2,6 +2,14 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## Pàgina de dreceres (`/shortcuts`, branca `feature/shortcuts-page`, sense publicar)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Files de l'ajuda compartides (`helpRows`, cerca, grups, color de cada tecla) | `tests/keyboard-core.test.ts` (33: les 28 d'abans i 5 noves; una fila d'ajuda d'una llista cedeix a una entrada viva del seu grup, les altres es queden: les fletxes de la setmana ja no amaguen les de la graella ni les d'Avui) | en verd |
+| La pàgina i les entrades | `e2e/shortcuts-page.spec.ts` (escriptori i 375 px: grups i files noves, ⌘/Ctrl, filtre amb `S` i «Mostra-les totes», Espai sobre la tecla, cerca, sense desbordar la pàgina, enllaç de l'ajuda de `?`, ⌘K, Configuració › Teclat, axe); `e2e/keyboard-palette.spec.ts`, `e2e/keyboard-task-list.spec.ts`; a11y `shortcuts-page`, `shortcuts-page-key` i `shortcuts-help` en clar i fosc, escriptori i 375 px | 51 de 51 en verd (2026-12-07, build de producció) |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.33.0 — tot amb el teclat (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

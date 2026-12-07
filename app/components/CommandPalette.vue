@@ -167,6 +167,7 @@ const pages = computed<Item[]>(() => [
       }))
     : []),
   { id: 'p-settings', label: t('nav.settings'), keys: 'g s', group: t('palette.goTo'), run: go('/settings') },
+  { id: 'p-shortcuts', label: t('shortcuts.title'), group: t('palette.goTo'), run: go('/shortcuts') },
 ])
 /** «Nova despesa» (accounting-expenses OR-10) and «Nou actiu» (accounting-assets OR-3): with the accounting flag; also found by typing their name. */
 const accountingActions = computed<Item[]>(() => (me.value?.canManageAccounting ? [

@@ -564,3 +564,27 @@ html { scroll-padding-top: 5rem; }
 .chart-key-bar { flex: none; width: 0.875rem; height: 0.875rem; border: 1.5px solid var(--color-base-content); border-radius: 3px; }
 .chart-key-line { flex: none; position: relative; width: 1.125rem; height: 2px; border-radius: 1px; }
 .chart-key-line::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; translate: -50% -50%; border: 2px solid var(--color-base-content); border-radius: 999px; background: var(--color-base-100); }
+
+/* ---- Shortcuts page (/shortcuts, product/design/dreceres): a drawn keyboard whose keys take their group's tone and
+   filter the list when pressed; then the groups as cards. On a phone the keyboard scrolls inside its card. */
+.sk-g-general { --sk-tone: var(--tone-sage); } .sk-g-goTo { --sk-tone: var(--tone-sky); } .sk-g-task { --sk-tone: var(--tone-lilac); }
+.sk-g-lists { --sk-tone: var(--tone-teal); } .sk-g-selection { --sk-tone: var(--tone-sand); } .sk-g-palette { --sk-tone: var(--tone-rose); }
+.sk-g-pickers, .sk-g-planning, .sk-g-editor { --sk-tone: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-100)); }
+.sk-board { overflow-x: auto; padding: 1rem; }
+.sk-rows { display: grid; gap: 0.5rem; width: max-content; }
+.sk-row { display: flex; gap: 0.5rem; }
+.sk-row:nth-child(2) { padding-left: 22px; } .sk-row:nth-child(3) { padding-left: 52px; }
+.sk-key { flex: 0 0 auto; width: 70px; height: 62px; border: 1.5px solid var(--color-base-300); border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 6px 7px; text-align: left; color: var(--color-base-content); }
+.sk-key > b { font-size: 1.1875rem; line-height: 1; }
+.sk-key > small { font-size: 0.6875rem; letter-spacing: -0.01em; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.sk-key { background: var(--sk-tone); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-ink); }
+button.sk-key:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: none; transform: translate(2px, 2px); }
+.sk-key.dim { border-color: var(--line); color: var(--muted); }
+.sk-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--color-base-300); background: var(--sk-tone); display: inline-block; }
+.sk-groups { columns: 2 440px; column-gap: 1.5rem; }
+.sk-group { break-inside: avoid; margin-bottom: 1.5rem; overflow: hidden; }
+.sk-group > .sk-head { background: var(--sk-tone); border-bottom: 1.5px solid var(--color-base-300); padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 0.75rem; }
+.sk-group > .sk-head > span { font-size: var(--text-meta); font-weight: 400; }
+.sk-group td { vertical-align: top; }
+@media (prefers-reduced-motion: reduce) { button.sk-key:hover, button.sk-key[aria-pressed="true"] { transform: none; } }

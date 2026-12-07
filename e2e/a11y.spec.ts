@@ -101,6 +101,8 @@ const VIEWS: View[] = [
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
+  { name: 'shortcuts-page', role: 'member', path: '/shortcuts' },
+  { name: 'shortcuts-page-key', role: 'member', path: '/shortcuts', open: 'S: estat' },
   { name: 'proposals', role: 'admin', path: '/proposals' },
   { name: 'proposal-detail', role: 'admin', path: `/proposals/${state.proposalId}` },
   { name: 'proposal-reject', role: 'admin', path: `/proposals/${state.proposalId}`, open: 'Rebutja' },

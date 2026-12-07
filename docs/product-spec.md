@@ -141,6 +141,13 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Ajuda i preferència:** `?` mostra totes les dreceres agrupades i amb un camp per buscar; les etiquetes diuen ⌘ al
   Mac i Ctrl a la resta. A Configuració › El meu compte › Teclat, «Dreceres d'una tecla» les apaga (WCAG 2.1.4): ⌘K,
   ⌘J, les fletxes, Enter i Esc continuen. Bloq Maj no canvia res i `/` també funciona amb Maj.
+- **Pàgina de dreceres** (`/shortcuts`, «Dreceres de teclat»): les mateixes files que l'ajuda de `?` (un sol registre),
+  amb un teclat dibuixat on cada tecla amb drecera té el color del seu grup i, en prémer-la, deixa només les files que
+  la fan servir; cerca, grups en targetes i tres notes (apagar-les, teclat català, desfer). S'hi arriba des de l'ajuda
+  de `?` («Veure totes les dreceres»), des de ⌘K i des de Configuració › Teclat; no és al menú. L'ajuda i la pàgina
+  també diuen les tecles dels selectors (S, A, P, E, D: escriure per filtrar, ↑↓, Enter, Esc, «avui», «demà», «1:30»…),
+  de la línia del temps d'Avui (← → 15 min, Maj+← → durada, Enter obre «Mou»), Tab per entrar i sortir d'una llista i
+  ⌘B, ⌘I i ⌘K (enllaç) a l'editor.
 - **API:** `PATCH /tasks` canvia moltes tasques d'un cop (també eina MCP) i `GET /search/suggestions` dona els
   suggeriments; vegeu [permissions](permissions.md) i [integrations](integrations.md).
 - Spec: [keyboard-first](../product/specs/keyboard-first.md).
