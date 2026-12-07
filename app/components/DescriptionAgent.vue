@@ -5,7 +5,11 @@
 // its inbox.
 interface Suggestion { id: string, authorId: string, authorName: string, note: string | null, body: string, stale: boolean, threadId: string | null }
 interface EditorApi { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void }
-const props = defineProps<{ resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null }>()
+const props = defineProps<{
+  resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null
+  /** Before a review starts: save what is typed; false (a conflict, a failed save) and the review does not start. */
+  beforeReview?: () => Promise<boolean>
+}>()
 /** `changed`: a suggestion was decided; `reviewed` when the editor applied a review with accepted changes — saved, or
  *  refused by the server (someone else's edit): either way the editor must show the server's description again. */
 const emit = defineEmits<{ changed: [reviewed: boolean], sent: [] }>()
@@ -50,9 +54,17 @@ async function send() {
 
 // ---- review
 const deciding = ref(false) // a decision on its way to the server
-function review(s: Suggestion) {
+// The version the review is computed on: accepting sends it, so a description changed meanwhile is a `stale`, never
+// replaced unseen.
+let reviewVersion = 0
+async function review(s: Suggestion) {
   // Another review still open, or its kept changes still being saved: this one waits (the buttons say so).
+  if (!props.editor || props.editor.reviewing() || deciding.value) return
+  deciding.value = true
+  try { if (props.beforeReview && !await props.beforeReview()) return }
+  finally { deciding.value = false }
   if (!props.editor || props.editor.reviewing()) return
+  reviewVersion = props.version
   reviewing.value = s
   props.editor.startReview(s.body)
 }
@@ -64,7 +76,7 @@ async function decide(markdown: string | null) {
   deciding.value = true
   try {
     if (markdown === null) await $fetch(`/api/v1/description-suggestions/${s.id}/reject` as string, { method: 'POST', body: {} })
-    else await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: props.version } })
+    else await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: reviewVersion } })
     toasts.success(markdown === null ? t('descriptionAgent.rejected') : t('descriptionAgent.accepted'))
   }
   catch (e) { toasts.error(e) }

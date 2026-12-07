@@ -59,7 +59,7 @@ function afterSent() {
     if (task.value !== s) return
     try {
       const fresh = await $fetch<Sheet>(`/api/v1/tasks/${s.id}` as string)
-      Object.assign(s, { openRequests: fresh.openRequests, openSuggestions: fresh.openSuggestions, version: fresh.version, description: fresh.description })
+      Object.assign(s, { openRequests: fresh.openRequests, openSuggestions: fresh.openSuggestions, version: fresh.version, description: fresh.description, descriptionHtml: fresh.descriptionHtml, descriptionFormat: fresh.descriptionFormat })
     }
     catch { /* the counts stay as they were */ }
   })
@@ -130,14 +130,23 @@ async function read(id: string, opts: { remountEditor?: EditorApi | null } = {})
       descError.value = null
     }
     if (!same) note('')
-    const [p, g] = await Promise.all([
-      $fetch<{ milestones: { id: string, title: string }[] }>(`/api/v1/projects/${s.projectId}` as string).catch(() => ({ milestones: [] })),
-      $fetch<{ id: string, title: string, state: string }[]>('/api/v1/goals', { query: { state: 'open' } }).catch(() => []),
-    ])
-    milestones.value = p.milestones
-    goals.value = g
+    void readOptions(s.id, s.projectId) // not in the queue: a slow one never holds a save, Esc or J/K
   }
-  catch { failed.value = true }
+  catch (e) {
+    // The task on screen read again: it stays, with what is typed, and the toast says the read failed.
+    if (task.value?.id === id) toasts.error(e)
+    else failed.value = true
+  }
+}
+/** The milestones and goals the sheet offers, for the task still open. */
+async function readOptions(id: string, projectId: string) {
+  const [p, g] = await Promise.all([
+    $fetch<{ milestones: { id: string, title: string }[] }>(`/api/v1/projects/${projectId}` as string).catch(() => ({ milestones: [] })),
+    $fetch<{ id: string, title: string, state: string }[]>('/api/v1/goals', { query: { state: 'open' } }).catch(() => []),
+  ])
+  if (task.value?.id !== id) return
+  milestones.value = p.milestones
+  goals.value = g
 }
 
 /** Every read of the sheet goes through the writes' queue, so none lands between a write and its answer (a stale
@@ -394,11 +403,13 @@ function onEstInput() {
 async function commitEstimate() {
   const s = task.value
   if (!s || estDraft.value.trim() === hours(s.estimateMinutes)) { estInvalid.value = false; return }
-  const m = parseEstimate(estDraft.value)
+  const typed = estDraft.value
+  const m = parseEstimate(typed)
   estInvalid.value = m === undefined
   if (m === undefined) return
   if (m !== s.estimateMinutes && await patch({ estimateMinutes: m })) await rereadHours(s.id)
-  estDraft.value = hours(task.value?.estimateMinutes)
+  // Written as the server has it — unless another estimate was typed meanwhile (it goes on its own Enter).
+  if (task.value === s && estDraft.value === typed) estDraft.value = hours(s.estimateMinutes)
 }
 /** «Per sobre» is the server's (the PATCH answers the task, not the sheet): read it again, with the hours, at once. Only
  *  those two fields, so a description being written is never touched. */
@@ -437,11 +448,14 @@ async function saveDescription(opts: { overwrite?: boolean } = {}): Promise<bool
   editorRef.value?.flush()
   const id = task.value?.id
   if (!id) return true
+  const seen = task.value?.description // theirs, as shown when «Save mine anyway» was pressed
   return serial(async () => {
     const s = task.value
     if (!s || s.id !== id) return false
     if (description.value === s.description) { descError.value = null; return true }
     if (tooLong.value || (conflict.value && !opts.overwrite)) return false
+    // Another version of theirs came in while it waited in the queue: the banner shows it, the person decides again.
+    if (opts.overwrite && s.description !== seen) return false
     // A `stale` that only moved other fields (the description is still the one the draft was written on) saves on top
     // of the new version once; a changed description is a conflict.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -672,7 +686,7 @@ const moreSummary = computed(() => {
             <ClientOnly>
               <DescriptionAgent
                 ref="agentPanel" :resource="{ type: 'task', id: task.id }" :label="task.title" :version="task.version"
-                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" @changed="afterAgent" @sent="afterSent"
+                :open-requests="task.openRequests" :open-suggestions="task.openSuggestions" :editor="editorRef" :before-review="saveDescription" @changed="afterAgent" @sent="afterSent"
               />
               <button
                 v-if="!showEditor" type="button" class="sheet-add-desc btn btn-ghost btn-sm min-h-9 h-auto w-full justify-start gap-2 px-3 font-normal muted rounded-field border-dashed! border-[var(--field-line)]!"
