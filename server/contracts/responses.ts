@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
 import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
+import { THEME_BASES, THEME_COLOR_KEYS } from '../database/schema/themes'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
@@ -1548,3 +1549,32 @@ export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
 }).meta({ id: 'ProjectTemplateListItem' })
+
+// ---- themes (v0.34.0, spec `themes`)
+const themeHex = z.string().regex(/^#[0-9a-f]{6}$/).meta({ description: 'Lower-case `#rrggbb`' })
+const ThemeColorsShape = Object.fromEntries(THEME_COLOR_KEYS.map(k => [k, themeHex])) as Record<typeof THEME_COLOR_KEYS[number], typeof themeHex>
+export const ThemeColorsResolved = z.object(ThemeColorsShape).meta({ id: 'ThemeColors', description: 'Every colour: the theme\'s own, the rest from its base (Whitespring light or dark)' })
+export const ThemeOwnColors = z.object(ThemeColorsShape).partial().meta({ id: 'ThemeOwnColors', description: 'Only the colours the theme sets' })
+export const ContrastCheck = z.object({
+  pair: z.string().meta({ description: '`foreground/background` as colour keys, e.g. `text/background`' }),
+  ratio: z.number().meta({ description: 'WCAG contrast ratio, rounded down to two decimals' }),
+  minimum: z.number(), ok: z.boolean(),
+  required: z.boolean().meta({ description: 'true: below the minimum the theme is refused (theme_contrast); false: saved with a warning' }),
+}).meta({ id: 'ContrastCheck' })
+export const ContrastReport = z.object({ ok: z.boolean(), checks: z.array(ContrastCheck), warnings: z.array(ContrastCheck) }).meta({ id: 'ContrastReport' })
+const ThemeIgnoredKey = z.object({ key: z.string(), reason: z.enum(['unknown_key', 'unreadable_value']) })
+export const Theme = z.object({
+  id: z.string().meta({ description: 'A preset id (e.g. `nord`) or a uuid' }), name: z.string(), base: z.enum(THEME_BASES),
+  colors: ThemeColorsResolved, ownColors: ThemeOwnColors, preset: z.boolean(),
+  ownerId: n(uid), ownerName: n(z.string()), shared: z.boolean(), archivedAt: n(dt), version: n(z.number().int()),
+  mine: z.boolean(), canManage: z.boolean().meta({ description: 'I may edit, share and archive it (its owner; an admin too if it is shared)' }), updatedAt: n(dt),
+  warnings: z.array(ContrastCheck).optional().meta({ description: 'After a write: the advisory checks that fail (the theme was saved)' }),
+  ignored: z.array(ThemeIgnoredKey).optional().meta({ description: 'After an import: what was not read' }),
+}).meta({ id: 'Theme' })
+export const ThemePreview = z.object({
+  preview: z.literal(true), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeColorsResolved, ownColors: ThemeOwnColors,
+  variables: z.record(z.string(), z.string()).meta({ description: 'The CSS custom properties (and `color-scheme`) the theme sets' }),
+  contrast: ContrastReport,
+  source: z.enum(['whitespring', 'daisyui']).optional(), ignored: z.array(ThemeIgnoredKey).optional(),
+}).meta({ id: 'ThemePreview', description: 'preview: nothing was saved' })
+export const ThemeExport = z.object({ format: z.literal('whitespring-theme/1'), name: z.string(), base: z.enum(THEME_BASES), colors: ThemeOwnColors }).meta({ id: 'ThemeExport' })
