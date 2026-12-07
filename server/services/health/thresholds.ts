@@ -2,14 +2,12 @@
 // Pure (no database): the contracts import the schema.
 import { z } from 'zod'
 import type { HealthThresholds as Stored } from '../../database/schema/core'
+import { DEFAULT_HEALTH_THRESHOLDS } from '../../../shared/utils/health-thresholds'
 
 export type HealthThresholds = Stored
 
-/** The defaults of ticket 02 (INICIAL): consumption ahead of progress by 15 points; due in 7 days with more than 20 %
- * of the estimate pending; no activity for 14 days; requests waiting more than 3 working days; blocked more than 5. */
-export const DEFAULT_HEALTH_THRESHOLDS: HealthThresholds = {
-  budgetMarginPoints: 15, dueSoonDays: 7, dueSoonPendingPercent: 20, inactiveDays: 14, requestWorkdays: 3, blockedWorkdays: 5,
-}
+/** The defaults of ticket 02 (INICIAL), shared with Settings. */
+export { DEFAULT_HEALTH_THRESHOLDS }
 
 const int = (min: number, max: number, description: string) => z.number().int().min(min).max(max).meta({ description })
 export const HealthThresholdsSchema = z.object({

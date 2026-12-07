@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
+const state = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { accountingClientId: string, creditNoteId: string, plannedQuoteId: string, draftInvoiceId: string, issuedInvoiceId: string, quoteId: string, templateId: string, assistantThreadId: string, bankProjectId: string, healthProjectId: string, projectId: string, pendingInvite: string, requestId: string, proposalId: string, threadId: string, ruleProposalId: string, clientId: string, goalId: string, itemsGoalId: string, lastMonday: string, sheetTaskId: string, reviewTaskId: string }
 /** Seeded expenses (accounting-expenses OR-10), some keyed per project (`toConfirm:a11y`). */
 const ids = state as unknown as Record<string, string>
 type Role = 'admin' | 'member' | 'client' | null
@@ -54,6 +54,13 @@ const VIEWS: View[] = [
   // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
   // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
   // v0.18.0 hour bank: the card on «Seguiment → Hores» (admin and member) and its terms on «Pressupost i contracte».
+  // v0.30.0 project health: the portfolio (admin and member), the «Salut» card of a project at risk, its acknowledgement
+  // form, and the thresholds in Settings.
+  { name: 'projects-portfolio', role: 'admin', path: '/projects?tab=portfolio' },
+  { name: 'projects-portfolio-member', role: 'member', path: '/projects?tab=portfolio&level=at_risk,off_track' },
+  { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
+  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
+  { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
   { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },

@@ -476,9 +476,16 @@ await movement({ kind: 'adjustment', accountId: companyCard.id, movedOn: addDays
 await movement({ kind: 'adjustment', accountId: mainAccount.id, movedOn: addDays(today, -2), amount: '2.35', concept: 'Interessos del compte' })
 await setExpensesPeriod(adm, exemple.id, { closedUntil: addDays(today, -60), reason: 'Trimestre presentat (prova)' })
 
+// v0.30.0 project health: «Llançament Beta» is at risk (an overdue milestone with open work); every project gets its
+// first team reading, so the list shows its badge.
+const launchBeta = await createProject(adm, { areaId: area.id, clientId: beta.id, name: 'Llançament Beta', status: 'active' })
+const launchMilestone = await saveMilestone(adm, launchBeta.id, { title: 'Disseny aprovat', dueDate: addDays(today, -4) })
+await createTask(adm, launchBeta.id, { title: 'Revisar els esbossos', milestoneId: launchMilestone.id, estimateMinutes: 120 })
+await (await import('../server/services/health/check')).runHealthCheck()
+
 await updateSettings(adm, { primaryColor: '#e16c50', legalText: '## Qui som\n\nText fictici per a les proves.\n\n## Dades\n\n- Nom i correu' })
 
 await mkdir('e2e/.state', { recursive: true })
-await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
+await writeFile('e2e/.state/creds.json', JSON.stringify({ ...creds, projectId: web.id, requestId: req.id, proposalId: proposal.id, threadId: thread.id, ruleProposalId: ruleProposal.id, clientId: acme.id, fusteriaId: fusteria.id, goalId: counter.id, itemsGoalId: launch.id, sheetTaskId: t1.id, reviewTaskId: styleA11y.id, lastMonday: addDays(thisMonday, -7), prevMonth, bankProjectId: bankProject.id, healthProjectId: launchBeta.id, assistantThreadId: assistantThread.id, templateId: webTemplate.id, accountingClientId: fiscalClient.id, draftInvoiceId: draftInvoice.id, issuedInvoiceId: issuedInvoice.id, quoteId: quote.id, creditNoteId: creditNote.id, plannedQuoteId: plannedQuote.id, mainAccountId: mainAccount.id, ...expenseIds, ...assetIds }, null, 2), { mode: 0o600 })
 await closeDb()
 console.log(`[e2e] seeded ${dbName}`)

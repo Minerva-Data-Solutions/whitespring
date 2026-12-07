@@ -32,6 +32,10 @@ import { addDirectCost, createRate, listDirectCosts, listRates, rateImpact, upda
 import { capacity, capacityWeek } from '../server/services/capacity/forecast'
 import { addHoliday, createAbsence, deleteAbsence, deleteHoliday, deleteSchedule, importHolidays, listAbsences, listHolidays, listSchedules, setSchedule, updateAbsence } from '../server/services/capacity/availability'
 import { getProjectHealth, listHealthChanges } from '../server/services/health/check'
+import { DEFAULT_HEALTH_THRESHOLDS } from '../server/services/health/thresholds'
+import { acknowledgeSignal, withdrawAcknowledgement } from '../server/services/health/acks'
+import { listPortfolio } from '../server/services/health/portfolio'
+import { addDays, toZoned } from '../shared/utils/tz'
 import { getHourBank, setEnd as setHourBankEnd, setTerms as setHourBankTerms } from '../server/services/hour-bank'
 import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmount, unmarkSent } from '../server/services/month-close'
 import { projectHoursSummary } from '../server/services/reports'
@@ -358,6 +362,7 @@ beforeAll(async () => {
   r('getSettings', settingsView(await getSettings()))
   expect(settingsView(await getSettings()).appVersion).toBe((await import('../package.json')).version)
   r('updateSettings', settingsView(await updateSettings(admin, { brandName: 'Studio', appShortName: 'Studio' })))
+  r('updateSettings', settingsView(await updateSettings(admin, { healthThresholds: { ...DEFAULT_HEALTH_THRESHOLDS, inactiveDays: 10 }, version: (await getSettings()).version })))
   r('getSettings', settingsView(await getSettings()))
   // Same shape as setting one (tests/app-identity.test.ts uploads real PNG files).
   r('setAppIcon', r('removeAppIcon', await removeAppIcon(admin)))
@@ -499,6 +504,12 @@ beforeAll(async () => {
     await createTask(admin, sick.id, { title: 'Logo', milestoneId: m.id, estimateMinutes: 60 })
     r('getProjectHealth', await getProjectHealth(admin, sick.id))
     r('listProjectHealthChanges', await listHealthChanges(admin, sick.id))
+    // OR-2 and OR-3: the portfolio, and acknowledging and withdrawing a signal.
+    r('listProjectsHealth', await listPortfolio(admin, {}))
+    r('listProjectsHealth', await listPortfolio(admin, { level: ['at_risk'], ownerId: 'me', limit: 1 }))
+    const until = addDays(toZoned(new Date(), (await getSettings()).timezone).date, 5)
+    r('acknowledgeHealthSignal', await acknowledgeSignal(admin, sick.id, { signal: 'milestone_overdue', reason: 'El client ho sap', until }))
+    r('withdrawHealthAcknowledgement', await withdrawAcknowledgement(admin, sick.id, 'milestone_overdue'))
   }
   const hourly = await createProject(admin, { areaId: area.id, name: 'Support', contractType: 'hourly', billingIncrementMinutes: 15 })
   const price = r('createHourlyRate', await createHourlyRate(admin, hourly.id, { hourlyAmount: '60.00', validFrom: '2026-01-01' })) as { id: string, version: number }

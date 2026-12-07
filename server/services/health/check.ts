@@ -109,27 +109,38 @@ export interface ProjectHealthView extends Reading {
   since: Date | null
 }
 
-/** GET /projects/{id}/health: the reader's health of a project they see (404 otherwise), evaluated now. */
-export async function getProjectHealth(actor: Actor, projectId: string, now = new Date()): Promise<ProjectHealthView> {
+/**
+ * The reader's reading of a project they see (the caller checked it), evaluated now: the view the API returns and
+ * every signal with all its elements (an acknowledgement keeps them all, not the 20 shown).
+ */
+export async function personReading(actor: Actor, p: { id: string, name: string, ownerId: string }, now = new Date()) {
   const db = getDb()
-  const p = await requireVisibleProject(actor, projectId)
-  const { ctx, facts, acks, team, stored } = await evaluateTeam(db, projectId, now)
+  const { ctx, facts, acks, team, stored } = await evaluateTeam(db, p.id, now)
   let mine = team.reading
+  let full = team.full
   // Completed and archived projects have no health: no level and no signals.
-  if (!mine.level) mine = { ...mine, notEvaluable: 0, signals: [] }
+  if (!mine.level) { mine = { ...mine, notEvaluable: 0, signals: [] }; full = [] }
   else if (actor.canViewFinance) {
-    const f = await projectFinance(actor, projectId)
+    const f = await projectFinance(actor, p.id)
     const finance: FinanceFacts = { agreedAmount: f.agreedAmount, operatingCost: f.operatingCost, unknownSessions: f.labour.unknown.sessions }
     // The acknowledgements ended by the team reading are no longer active for this one either.
     const ended = new Set(team.ended.map(e => e.id))
     const own = reading(facts, ctx.thresholds, finance, acks.filter(a => !ended.has(a.id)))
     await endAcks(db, own.ended)
     mine = own.reading
+    full = own.full
   }
-  return {
+  const view: ProjectHealthView = {
     projectId: p.id, name: p.name, ownerId: p.ownerId, ...mine,
     since: stored && mine.level === stored.level ? stored.since : null,
   }
+  return { view, full, today: ctx.today }
+}
+
+/** GET /projects/{id}/health: the reader's health of a project they see (404 otherwise), evaluated now. */
+export async function getProjectHealth(actor: Actor, projectId: string, now = new Date()): Promise<ProjectHealthView> {
+  const p = await requireVisibleProject(actor, projectId)
+  return (await personReading(actor, p, now)).view
 }
 
 /** GET /projects/{id}/health/changes: the team reading's state changes, newest first. */

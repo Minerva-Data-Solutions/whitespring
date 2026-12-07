@@ -1,7 +1,7 @@
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import {
-  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHourlyRates, projectMembers, projects, tasks, timeEntries, user, workAreas,
+  budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHealth, projectHourlyRates, projectMembers, projects, tasks, timeEntries, user, workAreas,
 } from '../database/schema'
 import type { CONTRACT_TYPES, PROJECT_STATUSES } from '../database/schema/work'
 import { queuePublishForProject } from './calendar-sync/publish'
@@ -51,11 +51,12 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
   const rows = await db.select({
     id: projects.id, name: projects.name, status: projects.status, dueDate: projects.dueDate, currency: projects.currency,
     areaId: projects.areaId, areaName: workAreas.name, areaKind: workAreas.kind, clientId: projects.clientId, clientName: clientAccounts.name,
-    ownerId: projects.ownerId, ownerName: user.name,
+    ownerId: projects.ownerId, ownerName: user.name, storedHealth: projectHealth.level,
   }).from(projects)
     .innerJoin(workAreas, eq(workAreas.id, projects.areaId))
     .innerJoin(user, eq(user.id, projects.ownerId))
     .leftJoin(clientAccounts, eq(clientAccounts.id, projects.clientId))
+    .leftJoin(projectHealth, eq(projectHealth.projectId, projects.id))
     .where(and(
       projectVisible(actor),
       f.status?.length ? inArray(projects.status, f.status) : undefined,
@@ -66,7 +67,7 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
     .orderBy(asc(projects.name))
   const ids = rows.map(r => r.id)
   const [b, track] = await Promise.all([budgets(db, ids), tracking(db, ids)])
-  return rows.map((r) => {
+  return rows.map(({ storedHealth, ...r }) => {
     const current = b.get(r.id)?.current
     const t = track.get(r.id) ?? { closedSeconds: 0, openTasks: 0, blockedTasks: 0 }
     const budgetMinutes = current?.budgetMinutes ?? null
@@ -74,6 +75,8 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
       ...r, budget: budgetView(actor, current),
       // Same numbers as GET /projects/{id}/summary, for the whole list at once: unknown budget → no consumption, never 0.
       tracking: { ...t, consumption: budgetMinutes && budgetMinutes > 0 ? t.closedSeconds / (budgetMinutes * 60) : null },
+      // The team reading (never economics): completed and archived projects have no health, whatever was stored before.
+      healthLevel: r.status === 'completed' || r.status === 'archived' ? null : storedHealth ?? null,
     }
   })
 }

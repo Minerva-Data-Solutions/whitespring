@@ -151,7 +151,7 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 
       <div class="today-top">
         <TodayNow :day="data" :now-ms="nowMs" @changed="changed()" @switch-task="switchDlg?.open()" />
-        <TodayAttention :items="data.attention" :total="data.attentionTotal" />
+        <TodayAttention :items="data.attention" :total="data.attentionTotal" :at-risk="data.summary.projectsAtRisk" />
       </div>
 
       <TodayTimeline :day="data" :now-ms="nowMs" :moves="moves" @open="openMove" @done="done" @say="say" />

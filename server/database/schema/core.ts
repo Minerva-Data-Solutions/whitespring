@@ -37,6 +37,8 @@ export const instanceSettings = pgTable('instance_settings', {
   appIconUpdatedAt: ts('app_icon_updated_at'),
   /** Project health thresholds (v0.30.0, project-health 02); missing keys take the defaults of `services/health/thresholds`. */
   healthThresholds: jsonb('health_thresholds').$type<Partial<HealthThresholds>>().notNull().default(sql`'{"budgetMarginPoints":15,"dueSoonDays":7,"dueSoonPendingPercent":20,"inactiveDays":14,"requestWorkdays":3,"blockedWorkdays":5}'::jsonb`),
+  /** Changes with every PATCH /settings (project-health OR-6): an edit sent with an older one is 409 `stale`. */
+  version: integer('version').notNull().default(1),
   ...stamps(),
 }, t => [
   check('instance_settings_singleton', sql`id = 1`),

@@ -22,6 +22,8 @@ import { setMilestoneSharing } from '../server/services/publishing'
 import { createTask } from '../server/services/tasks'
 import { createEntry } from '../server/services/time'
 import { createUpdate, publishUpdate } from '../server/services/updates'
+import { recordTeamReading } from '../server/services/health/check'
+import { addDays } from '../shared/utils/tz'
 import { fromZoned, toZoned } from '../shared/utils/tz'
 import { expectFail, makeUser, resetDb } from './helpers'
 
@@ -84,6 +86,24 @@ describe('curated tools (agents-actius 04)', () => {
     await expectFail(weeklySummary(out, { scope: 'project', id: web.id }), 404)
     expect((await weeklySummary(out, { scope: 'team' })).done).toEqual([])
     await expectFail(weeklySummary(ana, { scope: 'team', week: '2026-W99' }), 400, 'invalid_week')
+  })
+
+  it('weekly summary: health changes of the week, visible and in scope, never the first reading (project-health OR-5)', async () => {
+    const { admin, ana, out, web, area } = await setup()
+    const week = isoWeekOf(toZoned(new Date(Date.now() - 7 * 86_400_000), TZ).date)
+    const monday = mondayOfIsoWeek(week)
+    const owner = { name: 'Web', ownerId: ana.userId }
+    await recordTeamReading(web.id, owner, 'on_track', [], at(monday, '09:00'), monday) // first reading: not a change
+    await recordTeamReading(web.id, owner, 'at_risk', [{ code: 'inactive', level: 'at_risk', items: [] }], at(addDays(monday, 1), '09:00'), addDays(monday, 1))
+    await recordTeamReading(web.id, owner, 'off_track', [{ code: 'project_due', level: 'off_track', items: [] }], at(addDays(monday, 8), '09:00'), addDays(monday, 8)) // next week
+    const other = await createProject(admin, { areaId: area.id, name: 'Altre' })
+    await recordTeamReading(other.id, { name: 'Altre', ownerId: admin.userId }, 'on_track', [], at(monday, '09:00'), monday)
+    await recordTeamReading(other.id, { name: 'Altre', ownerId: admin.userId }, 'at_risk', [{ code: 'tasks_blocked', level: 'at_risk', items: [] }], at(addDays(monday, 2), '09:00'), addDays(monday, 2))
+    const p = await weeklySummary(ana, { scope: 'project', id: web.id, week })
+    expect(p.healthChanges).toEqual([{ projectId: web.id, projectName: 'Web', from: 'on_track', to: 'at_risk', at: at(addDays(monday, 1), '09:00'), signals: [{ code: 'inactive', level: 'at_risk' }] }])
+    expect((await weeklySummary(ana, { scope: 'person', week })).healthChanges.map(c => c.projectName)).toEqual(['Web'])
+    expect((await weeklySummary(admin, { scope: 'team', week })).healthChanges.map(c => c.projectName)).toEqual(['Web', 'Altre'])
+    expect((await weeklySummary(out, { scope: 'team', week })).healthChanges).toEqual([])
   })
 
   it('client update draft: only what the client already sees goes into the text; done tasks stay internal', async () => {

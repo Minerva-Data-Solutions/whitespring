@@ -1,0 +1,53 @@
+// Project health in words (v0.30.0): presentation only. The server decides the level and each signal's state, value and
+// threshold (GET /projects/{id}/health and /projects/health); this turns them into Catalan and links each signal to the
+// place where it is solved.
+export type HealthLevel = 'on_track' | 'at_risk' | 'off_track' | 'not_evaluable'
+export type HealthCode = 'budget_ahead' | 'milestone_overdue' | 'project_due' | 'inactive' | 'requests_unanswered' | 'tasks_blocked' | 'hour_bank_exhausted' | 'cost_incomplete'
+export interface HealthItem { type: 'milestone' | 'request' | 'task', id: string, title: string, dueDate?: string, since?: string }
+export interface HealthSignalView {
+  code: HealthCode, state: 'active' | 'ok' | 'not_evaluable' | 'acknowledged', level: 'at_risk' | 'off_track' | null
+  reason: string | null, since: string | null, value: string | null, threshold: string | null, basis: 'minutes' | 'amount' | null
+  items?: HealthItem[]
+  acknowledgement: { id: string, reason: string, until: string, createdBy: string, createdByName: string, createdAt: string } | null
+}
+export interface ProjectHealthView {
+  projectId: string, name: string, ownerId: string, level: HealthLevel | null, since: string | null
+  progress: { doneMinutes: number, totalMinutes: number, unestimatedTasks: number } | null
+  notEvaluable: number, signals: HealthSignalView[]
+}
+
+/** Where each signal is solved, as a tab of the project. */
+const SOLVE: Record<HealthCode, Record<string, string>> = {
+  budget_ahead: { tab: 'summary' }, milestone_overdue: { tab: 'milestones' }, project_due: { tab: 'settings' }, inactive: { tab: 'tasks' },
+  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks' }, hour_bank_exhausted: { tab: 'summary' }, cost_incomplete: { tab: 'summary', sessions: 'unvalued' },
+}
+
+export function useHealth() {
+  const { t, locale } = useI18n()
+  const tz = useTz()
+  const civil = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : toZoned(v, tz.value).date)
+  const long = (v: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${v}T00:00:00Z`))
+  /** «Des del 3 de desembre» / «Fins a l'11 de desembre»: days 1 and 11 take an apostrophe. */
+  const dated = (base: 'since' | 'until', v: string) => {
+    const d = civil(v)
+    return t(/^(1|11)$/.test(String(Number(d.slice(8)))) ? `common.dateRange.${base}Elided` : `common.dateRange.${base}`, { date: long(d) })
+  }
+  const signalName = (code: HealthCode) => t(`health.signal.${code}`)
+  /** The value against its threshold, in words; or why it cannot be judged. */
+  function detail(s: HealthSignalView) {
+    if (s.state === 'not_evaluable') return t(`health.reason.${s.reason ?? 'no_progress'}`)
+    const n = Number(s.value ?? 0)
+    switch (s.code) {
+      case 'budget_ahead': return t(s.basis === 'amount' ? 'health.detail.budget_ahead_amount' : 'health.detail.budget_ahead_minutes', { value: s.value, threshold: s.threshold })
+      case 'project_due': return n < 0 ? t('health.detail.project_due_past', { n: -n }) : n === 0 ? t('health.detail.project_due_today') : t('health.detail.project_due_left', { n, threshold: s.threshold })
+      case 'inactive': return t('health.detail.inactive', { value: s.value, threshold: s.threshold })
+      case 'hour_bank_exhausted': return s.value == null ? t('health.detail.hour_bank_exhausted_none') : t('health.detail.hour_bank_exhausted', { value: s.value })
+      default: return t(`health.detail.${s.code}`, { n, threshold: s.threshold }, n)
+    }
+  }
+  const solveLink = (projectId: string, code: HealthCode) => ({ path: `/projects/${projectId}`, query: SOLVE[code] })
+  /** The counting signals in one line: «Fites vençudes: 1 fita vençuda… · Sense activitat: 20 dies…». */
+  const reasons = (signals: HealthSignalView[]) => signals.filter(s => s.state === 'active').map(s => `${signalName(s.code)}: ${detail(s)}`).join(' · ')
+  const progressPct = (p: { doneMinutes: number, totalMinutes: number }) => `${Math.round((p.doneMinutes / p.totalMinutes) * 100)} %`
+  return { signalName, detail, solveLink, reasons, dated, progressPct, longDate: (v: string) => long(civil(v)) }
+}

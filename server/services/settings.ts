@@ -11,7 +11,7 @@ import { createDefaultSeries } from './accounting/series'
 import { requireAccountingAdmin } from './accounting/access'
 import { renderMarkdown } from './markdown'
 import { pwaWorkerMode } from '../../shared/utils/pwa-worker'
-import { healthThresholds, type HealthThresholds } from './health/thresholds'
+import { DEFAULT_HEALTH_THRESHOLDS, healthThresholds, type HealthThresholds } from './health/thresholds'
 
 /** Pass the caller's transaction when inside one: borrowing a second pool connection can exhaust the pool. */
 export async function getSettings(db: DbOrTx = getDb()) {
@@ -40,15 +40,24 @@ export async function getLegal() {
 
 export type SettingsPatch = Partial<Pick<typeof instanceSettings.$inferInsert,
   'companyName' | 'brandName' | 'logoUrl' | 'primaryColor' | 'locale' | 'currency' | 'timezone' | 'longSessionMinutes' | 'workdayStart' | 'legalText' | 'clientFileQuotaBytes' | 'appShortName'>>
+  & { healthThresholds?: HealthThresholds | null, version?: number }
 
-export async function updateSettings(actor: Actor, patch: SettingsPatch) {
+export async function updateSettings(actor: Actor, { version, healthThresholds: thresholds, ...rest }: SettingsPatch) {
   requireAdmin(actor)
+  // Null thresholds restore the defaults (project-health OR-6).
+  const patch = { ...rest, ...(thresholds !== undefined ? { healthThresholds: thresholds ?? { ...DEFAULT_HEALTH_THRESHOLDS } } : {}) }
   const legal = patch.legalText !== undefined ? { legalText: patch.legalText?.trim() || null, legalUpdatedAt: new Date() } : {}
   // An empty short name means «use the brand name».
   const short = patch.appShortName !== undefined ? { appShortName: patch.appShortName?.trim() || null } : {}
-  const [s] = await getDb().update(instanceSettings).set({ ...patch, ...legal, ...short, updatedAt: new Date() }).where(eq(instanceSettings.id, 1)).returning()
-  await audit(getDb(), actor, 'settings.update', 'settings', '1', { fields: Object.keys(patch) })
-  return s!
+  return getDb().transaction(async (tx) => {
+    // `version` is optional (older clients do not send it); when sent, a concurrent change in between is 409 stale.
+    const [s] = await tx.update(instanceSettings).set({ ...patch, ...legal, ...short, updatedAt: new Date(), version: sql`${instanceSettings.version} + 1` })
+      .where(and(eq(instanceSettings.id, 1), version !== undefined ? eq(instanceSettings.version, version) : undefined)).returning()
+    if (!s) fail(409, 'stale')
+    // The thresholds are not private: the audit keeps their new values (project-health OR-6).
+    await audit(tx, actor, 'settings.update', 'settings', '1', { fields: Object.keys(patch), ...(patch.healthThresholds ? { healthThresholds: patch.healthThresholds } : {}) })
+    return s!
+  })
 }
 
 /** Issuing companies: the admin (settings) and whoever has the accounting flag (accounting 14) read them. */
