@@ -2,6 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.33.1 — pàgina de dreceres i llista ràpida a Avui (branca `feature/shortcuts-page`, sense publicar)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Files de l'ajuda compartides (`helpRows`, cerca, grups, color de cada tecla) | `tests/keyboard-core.test.ts` (33: les 28 d'abans i 5 noves; una fila d'ajuda d'una llista cedeix a una entrada viva del seu grup, les altres es queden: les fletxes de la setmana ja no amaguen les de la graella ni les d'Avui) | en verd |
+| La pàgina i les entrades | `e2e/shortcuts-page.spec.ts` (escriptori i 375 px: grups i files noves, ⌘/Ctrl, filtre amb `S` i «Mostra-les totes», Espai sobre la tecla, cerca, sense desbordar la pàgina, enllaç de l'ajuda de `?`, ⌘K, Configuració › Teclat, axe); `e2e/keyboard-palette.spec.ts`, `e2e/keyboard-task-list.spec.ts`; a11y `shortcuts-page`, `shortcuts-page-key` i `shortcuts-help` en clar i fosc, escriptori i 375 px | 51 de 51 en verd (2026-12-07, build de producció) |
+| Avui: «Necessita atenció» com a botó i llista ràpida al costat d'«Ara» | Captures de `/today` amb dades fictícies a 1440, 1100, 375, 320 px i 740×360, clar i fosc, i comprovacions al navegador: el panell no surt de la columna ni passa per sota de les barres, focus a la primera acció, Esc i Maj+Tab el tanquen amb el focus al botó, clic fora; un menú de la llista no queda retallat i, si la fila surt de la vista, el focus va a la llista sense desfer el desplaçament; afegir (Retorn i botó) mostra l'element dins la llista sense moure la pàgina i deixa el focus al camp; «Detalls…» obre el diàleg i Esc torna el focus. Jutge d'UI/UX (Codex, `gpt-6-astra`, captures i codi): 11 rondes, de 7/6 a **9/9**. `e2e/keyboard-goals.spec.ts`, `navigation`, `keyboard`, `keyboard-project-today`, `keyboard-palette`, `resilience`, `connection`, `installable`, `offline`, `shortcuts-page` (escriptori i 375 px); a11y de les vistes d'Avui, la llista ràpida, la paleta, les dreceres i l'assistent, clar i fosc, escriptori i 375 px | 118 + 119 en verd, 4 omeses com sempre (2026-12-07, build de producció); després de fusionar `main` (v0.30.0 amb els projectes en risc al panell, v0.32.0), amb `project-health` i les vistes de salut: 123 + 139 en verd, 5 omeses |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.32.0 — app d'escriptori per al Mac (publicada 2026-12-07)
 
 | Tiquet | Prova | Resultat |

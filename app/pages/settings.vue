@@ -388,6 +388,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
           <span>{{ t('settings.singleKeyShortcuts') }}</span>
         </label>
         <p id="single-key-help" class="text-sm">{{ t('settings.singleKeyShortcutsHelp', { palette: keyLabel('mod+k') }) }}</p>
+        <NuxtLink to="/shortcuts" class="link text-sm w-fit">{{ t('shortcuts.seeAll') }}</NuxtLink>
       </div>
     </section>
 
