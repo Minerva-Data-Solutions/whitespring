@@ -5,8 +5,14 @@
 // its inbox.
 interface Suggestion { id: string, authorId: string, authorName: string, note: string | null, body: string, stale: boolean, threadId: string | null }
 interface EditorApi { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void }
-const props = defineProps<{ resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null }>()
-const emit = defineEmits<{ changed: [], sent: [] }>()
+const props = defineProps<{
+  resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null
+  /** Before a review starts: save what is typed; false (a conflict, a failed save) and the review does not start. */
+  beforeReview?: () => Promise<boolean>
+}>()
+/** `changed`: a suggestion was decided; `reviewed` when the editor applied a review with accepted changes — saved, or
+ *  refused by the server (someone else's edit): either way the editor must show the server's description again. */
+const emit = defineEmits<{ changed: [reviewed: boolean], sent: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const uid = useId()
@@ -47,8 +53,18 @@ async function send() {
 }
 
 // ---- review
-function review(s: Suggestion) {
-  if (!props.editor) return
+const deciding = ref(false) // a decision on its way to the server
+// The version the review is computed on: accepting sends it, so a description changed meanwhile is a `stale`, never
+// replaced unseen.
+let reviewVersion = 0
+async function review(s: Suggestion) {
+  // Another review still open, or its kept changes still being saved: this one waits (the buttons say so).
+  if (!props.editor || props.editor.reviewing() || deciding.value) return
+  deciding.value = true
+  try { if (props.beforeReview && !await props.beforeReview()) return }
+  finally { deciding.value = false }
+  if (!props.editor || props.editor.reviewing()) return
+  reviewVersion = props.version
   reviewing.value = s
   props.editor.startReview(s.body)
 }
@@ -57,13 +73,15 @@ async function decide(markdown: string | null) {
   const s = reviewing.value
   reviewing.value = null
   if (!s) return
+  deciding.value = true
   try {
     if (markdown === null) await $fetch(`/api/v1/description-suggestions/${s.id}/reject` as string, { method: 'POST', body: {} })
-    else await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: props.version } })
+    else await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: reviewVersion } })
     toasts.success(markdown === null ? t('descriptionAgent.rejected') : t('descriptionAgent.accepted'))
   }
   catch (e) { toasts.error(e) }
-  emit('changed')
+  finally { deciding.value = false }
+  emit('changed', markdown !== null)
 }
 const postponed = () => { reviewing.value = null }
 async function reject(s: Suggestion) {
@@ -72,7 +90,7 @@ async function reject(s: Suggestion) {
     toasts.success(t('descriptionAgent.rejected'))
   }
   catch (e) { toasts.error(e) }
-  emit('changed')
+  emit('changed', false)
 }
 defineExpose({ open, decide, postponed, agents: computed(() => active.value.length) })
 </script>
@@ -88,9 +106,9 @@ defineExpose({ open, decide, postponed, agents: computed(() => active.value.leng
       <p v-if="s.note" class="muted">{{ s.note }}</p>
       <p v-if="s.stale" class="text-warning-content bg-warning/20 rounded-field px-2 py-1"><AppIcon name="warn" :size="14" class="inline -mt-0.5" /> {{ t('descriptionAgent.stale') }}</p>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn-sm btn-primary" :disabled="!!reviewing" :aria-label="`${t('descriptionAgent.review')}: ${s.authorName}`" @click="review(s)">{{ t('descriptionAgent.review') }}</button>
-        <button type="button" class="btn btn-sm" :disabled="!!reviewing" :aria-label="`${t('descriptionAgent.reject')}: ${s.authorName}`" @click="reject(s)">{{ t('descriptionAgent.reject') }}</button>
-        <button v-if="s.stale" type="button" class="btn btn-sm btn-ghost" :disabled="!!reviewing" @click="open(null, s.authorId)">{{ t('descriptionAgent.askAgain') }}</button>
+        <button type="button" class="btn btn-sm btn-primary" :disabled="!!reviewing || deciding" :aria-label="`${t('descriptionAgent.review')}: ${s.authorName}`" @click="review(s)">{{ t('descriptionAgent.review') }}</button>
+        <button type="button" class="btn btn-sm" :disabled="!!reviewing || deciding" :aria-label="`${t('descriptionAgent.reject')}: ${s.authorName}`" @click="reject(s)">{{ t('descriptionAgent.reject') }}</button>
+        <button v-if="s.stale" type="button" class="btn btn-sm btn-ghost" :disabled="!!reviewing || deciding" @click="open(null, s.authorId)">{{ t('descriptionAgent.askAgain') }}</button>
       </div>
     </div>
 

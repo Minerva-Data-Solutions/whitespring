@@ -1,5 +1,6 @@
 // The project page's navigation (ui-review projectes ronda 1): six sections as tabs on a wide screen, with the views of
-// the current section as a second row of tabs; on a phone, one select («Secció») whose value is the view (`?tab=`).
+// the current section as a second row of tabs (Tasques: a small Llista / Tauler segment opening its toolbar row, still
+// the next Tab stop); on a phone, one select («Secció») whose value is the view (`?tab=`).
 import { expect, type Page } from '@playwright/test'
 
 const sectionSelect = (page: Page) => page.getByRole('combobox', { name: 'Secció', exact: true })

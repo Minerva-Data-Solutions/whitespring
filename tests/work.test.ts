@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { getDb } from '../server/database'
+import { tasks, timeEntries } from '../server/database/schema'
+import { routes } from '../server/contracts/routes'
 import type { Actor } from '../server/services/access/actor'
 import { createArea, listAreas, setAreaMember } from '../server/services/areas'
 import { getClient, saveClient } from '../server/services/clients'
 import { createProject, getProject, listProjects, saveMilestone, setProjectMember, updateProject } from '../server/services/projects'
 import { setInitialBudget } from '../server/services/budgets'
-import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
+import { createTask, createTasksFromLines, getTask, listTaskPage, listTasks, updateTask } from '../server/services/tasks'
 import { updateUser } from '../server/services/users'
+import { joinPages } from '../shared/utils/task-list'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -120,6 +124,81 @@ describe('tasks (B15, B32, B33)', () => {
     expect(first.map(t => t.title)).toEqual(['Wireframes', 'Copy', 'Deploy'])
     expect(again).toEqual(first)
     expect(await listTasks(ana, { projectId: p.id })).toHaveLength(3)
+  })
+
+  it('each listed task says its logged minutes (closed sessions only) and its subtasks done of all', async () => {
+    const { ana, area } = await setup()
+    const p = await createProject(ana, { areaId: area.id, name: 'Web' })
+    const parent = await createTask(ana, p.id, { title: 'Components', estimateMinutes: 900 })
+    const a = await createTask(ana, p.id, { title: 'Cards', parentId: parent.id })
+    await createTask(ana, p.id, { title: 'Forms', parentId: parent.id })
+    await createTask(ana, p.id, { title: 'Tables', parentId: parent.id })
+    await updateTask(ana, a.id, a.version, { status: 'done' })
+    const start = new Date('2026-12-01T09:00:00Z')
+    await getDb().insert(timeEntries).values([
+      { userId: ana.userId, taskId: parent.id, startedAt: start, endedAt: new Date(start.getTime() + 90 * 60_000 + 59_000), source: 'manual' },
+      { userId: ana.userId, taskId: parent.id, startedAt: new Date('2026-12-02T09:00:00Z'), endedAt: new Date('2026-12-02T09:30:00Z'), source: 'manual' },
+      { userId: ana.userId, taskId: a.id, startedAt: new Date('2026-12-03T09:00:00Z'), endedAt: null, source: 'timer' }, // running: not counted
+    ])
+    const rows = await listTasks(ana, { projectId: p.id })
+    const by = (title: string) => rows.find(r => r.title === title)!
+    expect(by('Components')).toMatchObject({ loggedMinutes: 120, overEstimate: false, subtasks: { done: 1, total: 3 } })
+    expect(by('Cards')).toMatchObject({ loggedMinutes: 0, overEstimate: false, subtasks: null, parentId: parent.id })
+    // Over the estimate: the board's rule (more minutes logged than estimated; never without an estimate).
+    await updateTask(ana, parent.id, (await listTasks(ana, { projectId: p.id })).find(r => r.id === parent.id)!.version, { estimateMinutes: 100 })
+    expect((await listTasks(ana, { projectId: p.id })).find(r => r.id === parent.id)).toMatchObject({ overEstimate: true })
+    expect(await listTasks(ana, { projectId: p.id, q: 'nothing like it' })).toEqual([])
+  })
+
+  it('GET /tasks/page walks every matching task once, in the list\'s order, with the total (ui-review B4)', async () => {
+    const { admin, ana, outsider, area } = await setup()
+    const p = await createProject(ana, { areaId: area.id, name: 'Web' })
+    const hidden = await createProject(admin, { areaId: (await personalOf(admin)), name: 'Mine only' })
+    await createTask(admin, hidden.id, { title: 'Hidden' })
+    // Repeated titles and dates, empty due dates (last), and more than one page of the UI (501 > 500).
+    const dues = [null, '2026-12-01', '2026-12-02', null, '2026-12-01']
+    await getDb().insert(tasks).values(Array.from({ length: 501 }, (_, i) => ({ projectId: p.id, title: i % 7 === 0 ? 'Same' : `Task ${String(i % 13).padStart(2, '0')}`, dueDate: dues[i % 5] })))
+    await getDb().insert(tasks).values({ projectId: p.id, title: 'The last one', status: 'blocked' })
+    const whole = (await listTasks(ana, { projectId: p.id, limit: 'all' })).map(r => r.id)
+    expect(whole).toHaveLength(502)
+    for (const limit of [500, 37]) {
+      const seen: string[] = []
+      let cursor: string | undefined
+      let pages = 0
+      do {
+        const page = await listTaskPage(ana, { projectId: p.id, limit, cursor })
+        expect(page.total).toBe(502)
+        seen.push(...page.items.map(r => r.id))
+        cursor = page.nextCursor ?? undefined
+        pages++
+      } while (cursor)
+      expect(seen).toEqual(whole)
+      expect(pages).toBe(Math.ceil(502 / limit))
+    }
+    // The first page is GET /tasks's rows; the last task of the 502 is on the second page of the UI.
+    const first = await listTaskPage(ana, { projectId: p.id, limit: 500 })
+    expect(first.items.map(r => r.id)).toEqual((await listTasks(ana, { projectId: p.id })).map(r => r.id))
+    expect((await listTaskPage(ana, { projectId: p.id, limit: 500, cursor: first.nextCursor! })).items.map(r => r.title)).toContain('The last one')
+    // Filters (title, status) narrow the rows and the total alike; the route takes a cursor through the query string.
+    expect(await listTaskPage(ana, { projectId: p.id, q: 'last one' })).toMatchObject({ total: 1, nextCursor: null, items: [{ title: 'The last one' }] })
+    expect(await listTaskPage(ana, { status: ['blocked'] })).toMatchObject({ total: 1, items: [{ title: 'The last one' }] })
+    expect(routes.listTasksPage.query!.parse({ limit: '2', cursor: first.nextCursor })).toMatchObject({ limit: 2 })
+    // Visibility: what the reader cannot see is neither listed nor counted.
+    expect((await listTaskPage(admin, { q: 'Hidden' })).total).toBe(1)
+    expect(await listTaskPage(ana, { q: 'Hidden' })).toEqual({ items: [], total: 0, nextCursor: null })
+    expect(await listTaskPage(outsider, {})).toEqual({ items: [], total: 0, nextCursor: null })
+    await expectFail(listTaskPage(ana, { cursor: 'not-a-cursor' }), 400, 'invalid_cursor')
+    await expectFail(listTaskPage(ana, { cursor: Buffer.from(JSON.stringify(['tomorrow', 'x', 'y'])).toString('base64url') }), 400, 'invalid_cursor')
+
+    // A task whose due date moves behind the cursor between two page reads comes twice: the lists keep its newer copy
+    // only, where the newer page puts it (useTaskPages).
+    const moved = first.items[0]!
+    await updateTask(ana, moved.id, moved.version, { dueDate: null, title: 'zzz moved' })
+    const second = await listTaskPage(ana, { projectId: p.id, limit: 500, cursor: first.nextCursor! })
+    const joined = joinPages(first.items, second.items)
+    expect(joined.filter(r => r.id === moved.id)).toEqual([expect.objectContaining({ dueDate: null, title: 'zzz moved' })])
+    expect(joined).toHaveLength(502)
+    expect(joined.at(-1)!.id).toBe(moved.id)
   })
 
   it('concurrent paste with the same key creates the tasks once', async () => {

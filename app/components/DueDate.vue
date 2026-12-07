@@ -7,13 +7,7 @@ const tz = useTz()
 const today = computed(() => todayInTz(tz.value))
 const delta = computed(() => (props.date ? daysUntil(props.date, today.value) : null))
 const late = computed(() => !props.closed && delta.value !== null && delta.value < 0)
-const text = computed(() => {
-  if (!props.date) return '—'
-  if (delta.value === 0) return t('due.today')
-  if (delta.value === 1) return t('due.tomorrow')
-  if (delta.value === -1) return t('due.yesterday')
-  return formatDay(props.date, locale.value, today.value)
-})
+const text = computed(() => (props.date ? dueWords(props.date, today.value, locale.value, t) : '—'))
 </script>
 
 <template>

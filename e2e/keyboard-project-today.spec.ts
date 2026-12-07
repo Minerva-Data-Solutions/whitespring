@@ -1,6 +1,7 @@
 // keyboard-first OR-7: a project's task list and Today's tasks with the keyboard only — the active row (J, one Tab stop),
 // a letter with its picker, the toast and ⌘Z; a selection (X, X) changed in one go and undone; on Today, the task
-// letters' undo and the timeline's own undo never undo two things with one ⌘Z, whichever came last. Desktop only
+// letters' undo and the timeline's own undo never undo two things with one ⌘Z, whichever came last. The project's
+// «N bloquejada» link, subtasks under their parent and the due date read, then edited (ui-review ronda 1). Desktop only
 // (keyboard flows); each test makes its own project and tasks.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
@@ -109,6 +110,76 @@ test('project: J → S → «fet» with the toast and ⌘Z; X, X → P in one go
   await page.keyboard.press('Escape')
   await expect(page.locator('dialog.task-sheet')).toHaveJSProperty('open', false)
   await expect(row(ids[2]!)).toBeFocused()
+})
+
+test('project: «N bloquejada» opens the list filtered (in the address, a removable chip); subtasks under their parent; the due date is read, then edited', async ({ page }) => {
+  const { tag, project, ids } = await fixture(page.request, 2)
+  const sub = await (await page.request.post(`/api/v1/projects/${project.id}/tasks`, { data: { title: `${tag} sub`, parentId: ids[0] } })).json() as { id: string }
+  const blocked = await task(page.request, ids[1]!)
+  expect((await page.request.patch(`/api/v1/tasks/${ids[1]}`, { data: { version: blocked.version, status: 'blocked' } })).status()).toBe(200)
+  await page.goto(`/projects/${project.id}?tab=summary`)
+  await ready(page)
+
+  // The summary's badge is a link: the task list with only the blocked ones, the focus on the first.
+  await page.getByRole('link', { name: /^1 bloquejada/ }).click()
+  await expect(page).toHaveURL(/[?&]tab=tasks(&|$)/)
+  await expect(page).toHaveURL(/[?&]status=blocked(&|$)/)
+  const rows = page.locator('[data-row-id]')
+  await expect(rows).toHaveCount(1)
+  await expect(page.locator(`[data-row-id="${ids[1]}"]`)).toBeFocused()
+  await page.getByRole('button', { name: 'Treu el filtre Estat: Bloquejada' }).click()
+  await expect(page).not.toHaveURL(/status=/)
+  await expect(rows).toHaveCount(3)
+
+  // The subtask goes right after its parent and says whose it is.
+  const order = await rows.evaluateAll(els => els.map(r => (r as HTMLElement).dataset.rowId!))
+  expect(order.indexOf(sub.id)).toBe(order.indexOf(ids[0]!) + 1)
+  await expect(page.getByRole('link', { name: `${tag} sub, subtasca de ${tag} 1`, exact: true })).toBeVisible()
+  expect(await audit(page)).toEqual([])
+
+  // The due date reads as a button; Enter opens the date field (a picked day is saved at once), F2 too, Esc cancels.
+  const due = page.getByRole('button', { name: new RegExp(`^Venciment: ${tag} 1: Sense data`) })
+  await due.focus()
+  await page.keyboard.press('Enter')
+  const field = page.locator(`input[type="date"][aria-label="Venciment: ${tag} 1"]`)
+  await expect(field).toBeFocused()
+  await field.fill('2031-01-15')
+  await expect.poll(async () => (await page.request.get(`/api/v1/tasks/${ids[0]}`).then(r => r.json()) as { dueDate: string | null }).dueDate).toBe('2031-01-15')
+  const said = page.getByRole('button', { name: new RegExp(`^Venciment: ${tag} 1: .*2031`) })
+  await expect(said).toBeFocused()
+  await page.keyboard.press('F2')
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(said).toBeFocused()
+  expect((await page.request.get(`/api/v1/tasks/${ids[0]}`).then(r => r.json()) as { dueDate: string | null }).dueDate).toBe('2031-01-15')
+})
+
+test('project: «Selecciona» shows a box per row in the order shown (subtask after its parent), «Acaba» leaves; the health in the header opens «Resum»', async ({ page }) => {
+  const { tag, project, ids } = await fixture(page.request, 2)
+  const sub = await (await page.request.post(`/api/v1/projects/${project.id}/tasks`, { data: { title: `${tag} sub`, parentId: ids[0] } })).json() as { id: string }
+  await page.goto(`/projects/${project.id}?tab=tasks`)
+  await ready(page)
+  const boxes = page.getByRole('checkbox', { name: /^Selecciona «/ })
+  await expect(boxes).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Selecciona', exact: true }).click()
+  await expect(boxes).toHaveCount(3)
+  const names = await boxes.evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
+  expect(names).toEqual([`Selecciona «${tag} 1»`, `Selecciona «${tag} sub»`, `Selecciona «${tag} 2»`])
+  await page.getByRole('checkbox', { name: `Selecciona «${tag} sub»` }).check()
+  await page.getByRole('checkbox', { name: `Selecciona «${tag} 2»` }).check()
+  await expect(page.getByRole('group', { name: /selecci/i }).getByText('2 tasques seleccionades')).toBeVisible()
+  await expect(page.locator(`[data-row-id="${sub.id}"]`)).toHaveAttribute('aria-selected', 'true')
+  expect(await audit(page)).toEqual([])
+  await page.getByRole('button', { name: 'Acaba', exact: true }).click()
+  await expect(boxes).toHaveCount(0)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(0)
+
+  // The header says the reader's health (as the projects list), named with its main reason when one counts.
+  const health = page.getByRole('link', { name: /^Salut: / })
+  await expect(health).toBeVisible()
+  await health.click()
+  await expect(page).toHaveURL(/[?&]tab=summary(&|$)/)
 })
 
 test('Today: J → S on the task list; with a timeline move, one ⌘Z undoes only the last of the two', async ({ page }) => {

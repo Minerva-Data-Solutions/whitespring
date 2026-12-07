@@ -155,3 +155,129 @@ test('a suggestion from an agent: review change by change with the keyboard, the
   expect(saved.description).toContain('tipografia') // the accepted change
   expect(saved.description).toContain('- Gris') // a rejected removal keeps the text
 })
+
+// ui-review tasques ronda 1: a description that cannot be saved is never lost. Every PATCH fails here (nothing reaches
+// the server): the draft stays in the editor with the focus, «Torna-ho a provar» / «Descarta els canvis» are offered,
+// and closing asks first. An estimate that is not a duration is said in the field, not dropped.
+test('task sheet: a failed save keeps the description, closing asks, a wrong estimate is said', async ({ page }) => {
+  const sheet = page.locator('dialog.task-sheet')
+  await page.route('**/api/v1/tasks/*', route => (route.request().method() === 'PATCH' ? route.abort('internetdisconnected') : route.continue()))
+  await open(page, '/tasks')
+  const [task] = await page.evaluate(async () => (await fetch('/api/v1/tasks?q=Maqueta%20de%20la%20portada')).json()) as { id: string }[]
+  await open(page, `/tasks?task=${task!.id}`)
+  await expect(page.locator('#task-sheet-heading')).toBeFocused()
+  await expect(sheet.getByLabel('Títol')).toHaveValue('Maqueta de la portada')
+
+  // No description yet: one line that opens the editor with the focus in it.
+  const doc = sheet.locator('.be-doc')
+  await expect(doc).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Afegeix una descripció' }).click()
+  await expect(doc).toBeFocused()
+  await page.keyboard.type('Esborrany que no es pot perdre')
+  await page.keyboard.press('ControlOrMeta+s')
+  const problem = sheet.getByRole('alert').filter({ hasText: "No s'ha pogut desar la descripció" })
+  await expect(problem).toBeVisible()
+  await expect(problem.getByRole('button', { name: 'Torna-ho a provar' })).toBeVisible()
+  await expect(problem.getByRole('button', { name: 'Descarta els canvis' })).toBeVisible()
+  await expect(doc).toBeFocused()
+
+  // Closing asks; «Cancel·la» stays on the task with the text and the focus in the editor.
+  await sheet.getByRole('button', { name: 'Tanca la tasca' }).click()
+  const ask = page.getByRole('dialog', { name: "La descripció no s'ha desat" })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Cancel·la' }).click()
+  await expect(sheet).toHaveJSProperty('open', true)
+  await expect(page).toHaveURL(/task=/)
+  await expect(doc).toContainText('Esborrany que no es pot perdre')
+  await expect(doc).toBeFocused()
+
+  // The estimate is in hours; something that is not a duration is said and not saved.
+  await sheet.getByText('Més propietats').click()
+  const estimate = sheet.getByLabel('Estimació (hores)')
+  await estimate.fill('molt')
+  await estimate.press('Enter')
+  await expect(estimate).toHaveAttribute('aria-invalid', 'true')
+  await expect(sheet.getByText('No és una durada.', { exact: false })).toBeVisible()
+
+  // Discarding on close lets it go.
+  await sheet.getByRole('button', { name: 'Tanca la tasca' }).click()
+  await page.getByRole('dialog', { name: "La descripció no s'ha desat" }).getByRole('button', { name: 'Descarta els canvis' }).click()
+  await expect(sheet).toHaveJSProperty('open', false)
+  await expect(page).not.toHaveURL(/task=/)
+})
+
+// ui-review tasques ronda 3: someone else changed the description while it was being edited. Nothing reaches the server
+// (every write is intercepted; «someone else» is a changed copy of the task). The conflict waits for a decision: leaving
+// the editor, closing, J and «back» save nothing (the last three ask); their version can be read; «Desa la meva
+// igualment» saves on top of their version, explicitly.
+test('task sheet: a description changed by someone else meanwhile waits for a decision', async ({ page }) => {
+  const sheet = page.locator('dialog.task-sheet')
+  await open(page, '/tasks')
+  const [task] = await page.evaluate(async () => (await fetch('/api/v1/tasks?q=Maqueta%20de%20la%20portada')).json()) as { id: string }[]
+  const real = await page.evaluate(async id => (await fetch(`/api/v1/tasks/${id}`)).json(), task!.id) as Record<string, unknown> & { version: number }
+  let server: (Record<string, unknown> & { version: number }) | null = null // the task once «someone else» wrote
+  const patches: { version: number, description?: string | null }[] = []
+  const stale = { status: 409, json: { error: true, statusCode: 409, statusMessage: 'stale', data: { code: 'stale' } } }
+  await page.route(`**/api/v1/tasks/${task!.id}`, async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { version: number, description?: string | null }
+      patches.push(body)
+      if (!server) {
+        server = { ...real, description: 'Text de la Mia', descriptionHtml: '<p>Text de la Mia</p>\n', version: real.version + 1 }
+        return route.fulfill(stale)
+      }
+      if (body.version !== server.version) return route.fulfill(stale)
+      server = { ...server, ...body, descriptionHtml: `<p>${body.description}</p>\n`, version: server.version + 1 }
+      return route.fulfill({ json: server })
+    }
+    return server ? route.fulfill({ json: server }) : route.continue()
+  })
+  await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
+  await page.getByRole('link', { name: 'Maqueta de la portada', exact: true }).click()
+  await expect(sheet).toHaveJSProperty('open', true)
+  const url = page.url()
+
+  await sheet.getByRole('button', { name: 'Afegeix una descripció' }).click()
+  const doc = sheet.locator('.be-doc')
+  await expect(doc).toBeFocused()
+  await page.keyboard.type('El meu text')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(sheet.getByRole('alert').filter({ hasText: "Algú ha canviat la descripció mentre l'editaves." })).toBeVisible()
+  expect(patches).toHaveLength(1)
+
+  // Leaving the editor saves nothing.
+  await page.locator('#task-sheet-heading').focus()
+  await page.waitForTimeout(500)
+  expect(patches).toHaveLength(1)
+
+  // Closing, J and «back» ask, and «Cancel·la» stays with the draft; nothing is saved.
+  const ask = page.getByRole('dialog', { name: "La descripció no s'ha desat" })
+  for (const leave of [
+    () => sheet.getByRole('button', { name: 'Tanca la tasca' }).click(),
+    async () => { await page.locator('#task-sheet-heading').focus(); await page.keyboard.press('j') },
+    () => page.goBack(),
+  ]) {
+    await leave()
+    await expect(ask).toContainText("Algú ha canviat la descripció mentre l'editaves")
+    await ask.getByRole('button', { name: 'Cancel·la' }).click()
+    await expect(sheet).toHaveJSProperty('open', true)
+    await expect(page).toHaveURL(url)
+    await expect(doc).toContainText('El meu text')
+  }
+  expect(patches).toHaveLength(1)
+
+  // Their version, readable on the sheet.
+  await sheet.getByText('Mostra la seva versió').click()
+  await expect(sheet.getByRole('region', { name: 'La seva versió de la descripció' })).toContainText('Text de la Mia')
+
+  // «Desa la meva igualment»: on top of their version, said in the write.
+  await sheet.getByRole('button', { name: 'Desa la meva igualment' }).click()
+  await expect(sheet.getByRole('button', { name: 'Desa la meva igualment' })).toHaveCount(0)
+  expect(patches).toHaveLength(2)
+  expect(patches[1]).toMatchObject({ version: real.version + 1, description: 'El meu text' })
+
+  // Nothing pending: closing does not ask.
+  await sheet.getByRole('button', { name: 'Tanca la tasca' }).click()
+  await expect(sheet).toHaveJSProperty('open', false)
+  expect(patches).toHaveLength(2)
+})

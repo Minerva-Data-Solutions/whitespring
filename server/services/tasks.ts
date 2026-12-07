@@ -1,16 +1,19 @@
 import { notifyTaskAssigned } from './notifications'
 import { queuePublishForTask } from './calendar-sync/publish'
-import { and, asc, eq, gt, gte, ilike, inArray, isNotNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../database'
 import { plannedBlocks, projects, tasks, timeEntries, user, workAreas } from '../database/schema'
 import type { TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { requireInternalUser, type Actor } from './access/actor'
 import { visibleProjectIds } from './access/scope'
+import { containsWords } from './text-match'
 import { fail, notFound, pgCode } from './errors'
 import { renderDescription } from './markdown'
 import { onceByKey } from './idempotency'
 import { audit } from './audit'
 import { taskTitlesFromLines } from '../../shared/utils/task-lines'
+import { TASK_LIST_LIMIT } from '../../shared/utils/task-list'
 import { requireVisibleProject } from './projects'
 import { emitEvent, taskEventData } from './automations/events'
 
@@ -34,9 +37,35 @@ export async function assertTaskForPerson(db: DbOrTx, taskId: string, userId: st
   if (row?.kind === 'personal' && row.owner !== userId) fail(400, 'personal_area_private')
 }
 
-export interface TaskFilter { ids?: string[], projectId?: string, assigneeId?: string, involved?: 'me', status?: Status[], q?: string, dueFrom?: string, dueBefore?: string, limit?: number | 'all' }
+/**
+ * `closedSince`: done and cancelled tasks only when updated after it (the board's window, `boardSince`); open ones always.
+ */
+export interface TaskFilter {
+  ids?: string[], projectId?: string, assigneeId?: string, involved?: 'me', status?: Status[], priority?: Priority[], q?: string, dueFrom?: string, dueBefore?: string
+  closedSince?: Date, limit?: number | 'all'
+}
 
-export async function listTasks(actor: Actor, f: TaskFilter = {}) {
+/** The rows a task list reads (GET /tasks, GET /tasks/page, the CSV): the actor's visible tasks matching `f`. */
+function taskConditions(actor: Actor, f: TaskFilter) {
+  return and(
+    sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
+    f.ids ? inArray(tasks.id, f.ids.length ? f.ids : ['00000000-0000-0000-0000-000000000000']) : undefined,
+    f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
+    // `none`: nobody is assigned (as the board's filter).
+    f.assigneeId === 'none' ? isNull(tasks.assigneeId) : f.assigneeId ? eq(tasks.assigneeId, f.assigneeId) : undefined,
+    // Mine or on a project I own (Today's blocked tasks): the same set Today counts.
+    f.involved === 'me' ? or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)) : undefined,
+    f.status?.length ? inArray(tasks.status, f.status) : undefined,
+    f.priority?.length ? inArray(tasks.priority, f.priority) : undefined,
+    f.closedSince ? or(inArray(tasks.status, OPEN_STATUSES), gt(tasks.updatedAt, f.closedSince)) : undefined,
+    containsWords(tasks.title, f.q),
+    f.dueFrom ? gte(tasks.dueDate, f.dueFrom) : undefined,
+    f.dueBefore ? lte(tasks.dueDate, f.dueBefore) : undefined,
+  )
+}
+
+/** The rows by due date (empty last), title and id: `limit` of them, after `cursor`'s key when there is one. */
+function selectTasks(actor: Actor, f: TaskFilter, limit: number, after?: TaskKey) {
   return getDb().select({
     id: tasks.id, title: tasks.title, status: tasks.status, priority: tasks.priority, dueDate: tasks.dueDate,
     estimateMinutes: tasks.estimateMinutes, assigneeId: tasks.assigneeId, assigneeName: user.name,
@@ -44,20 +73,81 @@ export async function listTasks(actor: Actor, f: TaskFilter = {}) {
   }).from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .leftJoin(user, eq(user.id, tasks.assigneeId))
-    .where(and(
-      sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
-      f.ids ? inArray(tasks.id, f.ids.length ? f.ids : ['00000000-0000-0000-0000-000000000000']) : undefined,
-      f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
-      f.assigneeId ? eq(tasks.assigneeId, f.assigneeId) : undefined,
-      // Mine or on a project I own (Today's blocked tasks): the same set Today counts.
-      f.involved === 'me' ? or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)) : undefined,
-      f.status?.length ? inArray(tasks.status, f.status) : undefined,
-      f.q ? ilike(tasks.title, `%${f.q}%`) : undefined,
-      f.dueFrom ? gte(tasks.dueDate, f.dueFrom) : undefined,
-      f.dueBefore ? lte(tasks.dueDate, f.dueBefore) : undefined,
-    ))
+    .where(and(taskConditions(actor, f), after ? afterKey(after) : undefined))
     .orderBy(sql`${tasks.dueDate} asc nulls last`, asc(tasks.title), asc(tasks.id))
-    .limit(f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? 500, 1000))
+    .limit(limit)
+}
+
+/** Logged beyond the estimate. Without an estimate nothing is «over» (unknown is not zero). The list, the board and the
+ *  sheet all say it with this rule, so they never disagree. */
+const isOverEstimate = (estimateMinutes: number | null, loggedMinutes: number) => estimateMinutes != null && loggedMinutes > estimateMinutes
+
+/**
+ * Each row also says the minutes logged in closed sessions (everyone's, as on the sheet) and, for a task with subtasks,
+ * how many of them are done: the list, the CSV and the board's cards.
+ */
+export async function withProgress<R extends { id: string, estimateMinutes: number | null }>(rows: R[]) {
+  if (!rows.length) return []
+  const db = getDb()
+  // One array parameter, however many rows (an export lists them all).
+  const ids = sql`any(${sql.param(rows.map(r => r.id))}::uuid[])`
+  const [minutes, children] = await Promise.all([
+    db.select({ id: timeEntries.taskId, seconds: sql<string>`sum(${timeEntries.durationSeconds})` }).from(timeEntries)
+      .where(and(sql`${timeEntries.taskId} = ${ids}`, isNotNull(timeEntries.endedAt))).groupBy(timeEntries.taskId),
+    db.select({ id: tasks.parentId, total: sql<number>`count(*)::int`, done: sql<number>`(count(*) filter (where ${tasks.status} = 'done'))::int` })
+      .from(tasks).where(sql`${tasks.parentId} = ${ids}`).groupBy(tasks.parentId),
+  ])
+  const logged = new Map(minutes.map(m => [m.id, Math.floor(Number(m.seconds ?? 0) / 60)]))
+  const subs = new Map(children.map(s => [s.id, { done: s.done, total: s.total }]))
+  return rows.map((r) => {
+    const loggedMinutes = logged.get(r.id) ?? 0
+    return { ...r, loggedMinutes, overEstimate: isOverEstimate(r.estimateMinutes, loggedMinutes), subtasks: subs.get(r.id) ?? null }
+  })
+}
+
+/**
+ * Visible tasks, by due date (empty last), title and id: the first TASK_LIST_LIMIT unless `limit` says otherwise
+ * (`all`: an export). Each row with its minutes logged and its subtasks (`withProgress`).
+ */
+export async function listTasks(actor: Actor, f: TaskFilter = {}) {
+  return withProgress(await selectTasks(actor, f, f.limit === 'all' ? Number.MAX_SAFE_INTEGER : Math.min(f.limit ?? TASK_LIST_LIMIT, 1000)))
+}
+
+// ---- GET /tasks/page: a keyset cursor over the list's order (due date with the empty ones last, title, id)
+
+type TaskKey = [dueDate: string | null, title: string, id: string]
+const TaskCursor = z.tuple([z.iso.date().nullable(), z.string(), z.uuid()])
+const encodeKey = (k: TaskKey) => Buffer.from(JSON.stringify(k)).toString('base64url')
+function decodeKey(cursor: string): TaskKey {
+  try {
+    const v = TaskCursor.safeParse(JSON.parse(Buffer.from(cursor, 'base64url').toString()))
+    if (v.success) return v.data
+  }
+  catch { /* falls through */ }
+  return fail(400, 'invalid_cursor')
+}
+/** The rows after `k` in the list's order: the title compares as `order by` does (the column's collation). */
+function afterKey([due, title, rowId]: TaskKey) {
+  const sameDueAfter = sql`(${tasks.title}, ${tasks.id}) > (${title}::text, ${rowId}::uuid)`
+  if (due === null) return and(sql`${tasks.dueDate} is null`, sameDueAfter)
+  return or(sql`${tasks.dueDate} is null`, sql`${tasks.dueDate} > ${due}::date`, and(sql`${tasks.dueDate} = ${due}::date`, sameDueAfter))
+}
+
+/**
+ * GET /tasks/page: the rows of GET /tasks a page at a time (`limit` 100 by default, at most 500; `cursor` continues), and
+ * `total`, how many visible tasks match the filters (all the pages). A task changed between two pages can move: the
+ * cursor never repeats a row nor skips one that stayed put.
+ */
+export async function listTaskPage(actor: Actor, f: Omit<TaskFilter, 'limit' | 'closedSince' | 'ids'> & { limit?: number, cursor?: string } = {}) {
+  const after = f.cursor ? decodeKey(f.cursor) : undefined
+  const limit = Math.min(f.limit ?? 100, 500)
+  const [rows, [count]] = await Promise.all([
+    selectTasks(actor, f, limit + 1, after),
+    getDb().select({ n: sql<number>`count(*)::int` }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(taskConditions(actor, f)),
+  ])
+  const page = rows.slice(0, limit)
+  const last = rows.length > limit ? page[page.length - 1] : undefined
+  return { items: await withProgress(page), total: count?.n ?? 0, nextCursor: last ? encodeKey([last.dueDate, last.title, last.id]) : null }
 }
 
 /**
@@ -76,9 +166,10 @@ export async function getTask(actor: Actor, id: string, now = new Date()) {
       .from(plannedBlocks).innerJoin(user, eq(user.id, plannedBlocks.userId))
       .where(and(eq(plannedBlocks.taskId, id), gt(plannedBlocks.endsAt, now))).orderBy(asc(plannedBlocks.startsAt)).limit(5),
   ])
+  const loggedMinutes = Math.floor(Number(logged?.seconds ?? 0) / 60)
   return {
     ...t, projectName: p!.name, descriptionHtml: renderDescription(t.description, t.descriptionFormat),
-    subtasks, loggedMinutes: Math.floor(Number(logged?.seconds ?? 0) / 60), upcomingBlocks,
+    subtasks, loggedMinutes, overEstimate: isOverEstimate(t.estimateMinutes, loggedMinutes), upcomingBlocks,
     ...(await (await import('./description-suggestions')).descriptionActivity(db, 'task', id, now)),
   }
 }

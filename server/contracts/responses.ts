@@ -709,7 +709,7 @@ export const ProjectListItem = z.object({
     closedSeconds: z.number().int(), openTasks: z.number().int(), blockedTasks: z.number().int(),
     consumption: n(z.number()).meta({ description: 'Fraction of the current hour budget consumed by closed sessions (0.5 = 50 %); null without a budget' }),
   }).meta({ description: 'What the project needs at a glance: closed hours, open and blocked tasks (same numbers as GET /projects/{id}/summary)' }),
-  healthLevel: n(z.enum(HEALTH_LEVELS)).meta({ description: 'The team\'s last health reading (on_track · at_risk · off_track · not_evaluable; evaluated at most an hour ago, never economics); null for completed and archived projects or one not evaluated yet. GET /projects/health reads it now with your permissions' }),
+  healthLevel: n(z.enum(HEALTH_LEVELS)).meta({ description: 'Health level (on_track · at_risk · off_track · not_evaluable). By default the team\'s last stored reading (no economics); with `health=mine`, your reading evaluated now with your permissions, as GET /projects/health (cost signals only with finance). null for completed and archived projects, and for a project never evaluated' }),
 }).meta({ id: 'ProjectListItem' })
 export const BudgetRevision = z.object({ id, revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), agreedAmount: n(money).optional(), reason: n(z.string()).optional() }).meta({ id: 'BudgetRevision' })
 export const HoursSummary = z.object({
@@ -749,10 +749,18 @@ export const ProjectHealth = z.object({
 }).meta({ id: 'ProjectHealth' })
 export const HealthPortfolioRow = ProjectHealth.extend({
   ownerName: z.string(), clientId: n(id), clientName: n(z.string()),
-  signals: z.array(HealthSignal.omit({ items: true })).meta({ description: 'The signals without their elements (GET /projects/{id}/health has them)' }),
+  signals: z.array(HealthSignal.omit({ items: true })).meta({ description: 'The signals without their elements (GET /projects/{id}/health has them), worst first: counting serious, counting, acknowledged, not evaluable (the project not being active first), fine; ties in the fixed order of the eight signals' }),
 }).meta({ id: 'HealthPortfolioRow' })
+/** GET /projects/{id}: the project and, at a glance, the reader's health (the level the projects list shows). */
+export const ProjectWithHealth = ProjectDetail.extend({
+  healthLevel: n(HealthLevelE).optional().meta({ description: 'Only with `health=true`. Your health reading, evaluated now with your permissions: the same level as GET /projects?health=mine and GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
+  healthSignal: n(HealthSignalE).optional().meta({ description: 'Only with `health=true`. The main reason: the first signal that counts (a serious one, off track, before the others), as the first reason of the portfolio row; null when none counts' }),
+}).meta({ id: 'ProjectWithHealth' })
 export const HealthPortfolio = z.object({
   items: z.array(HealthPortfolioRow), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+  counts: z.object({ off_track: z.number().int(), at_risk: z.number().int(), not_evaluable: z.number().int(), on_track: z.number().int() })
+    .meta({ description: 'Projects of each level matching every filter but `level`, across all the pages (not only this one)' }),
+  total: z.number().int().meta({ description: 'Projects matching every filter, across all the pages' }),
 }).meta({ id: 'HealthPortfolio' })
 export const HealthChange = z.object({
   id, from: n(HealthLevelE).meta({ description: 'null: the first reading' }), to: HealthLevelE, at: dt,
@@ -767,14 +775,22 @@ export const TaskDetail = Task.extend({
   projectName: z.string(), descriptionHtml: DescriptionHtml,
   subtasks: z.array(z.object({ id, title: z.string(), status: z.enum(TASK_STATUSES) })),
   loggedMinutes: z.number().int().meta({ description: 'Minutes in closed sessions, everyone\'s (a running session is not counted)' }),
-  upcomingBlocks: z.array(z.object({ id, userId: uid, userName: z.string(), startsAt: dt, endsAt: dt })).meta({ description: 'The next 5 planned blocks for this task (not yet ended)' }),
+  overEstimate: z.boolean().meta({ description: 'More minutes logged than estimated (the board\'s rule); false without an estimate (null), while an estimate of 0 is one: any logged minute is over it' }),
+  upcomingBlocks:z.array(z.object({ id, userId: uid, userName: z.string(), startsAt: dt, endsAt: dt })).meta({ description: 'The next 5 planned blocks for this task (not yet ended)' }),
   openSuggestions: z.number().int().meta({ description: 'Open description suggestions from agents' }),
   openRequests: z.number().int().meta({ description: 'Requests to an agent from the editor not answered yet' }),
 }).meta({ id: 'TaskDetail' })
 export const TaskListItem = z.object({
   id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), estimateMinutes: n(z.number().int()),
   assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(), milestoneId: n(id), parentId: n(id), version: z.number().int(),
+  loggedMinutes: z.number().int().meta({ description: 'Minutes in closed sessions, everyone\'s (a running session is not counted)' }),
+  overEstimate: z.boolean().meta({ description: 'More minutes logged than estimated (the board\'s rule); false without an estimate (null), while an estimate of 0 is one: any logged minute is over it' }),
+  subtasks: n(z.object({ done: z.number().int(), total: z.number().int() })).meta({ description: 'Its subtasks (done of all); null without any' }),
 }).meta({ id: 'TaskListItem' })
+export const TaskListPage = z.object({
+  items: z.array(TaskListItem), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+  total: z.number().int().meta({ description: 'Visible tasks matching every filter, across all the pages' }),
+}).meta({ id: 'TaskListPage' })
 export const CreatedTasks = z.array(z.object({ id, title: z.string() })).meta({ id: 'CreatedTasks' })
 export const BulkTaskResults = z.object({
   results: z.array(z.object({
@@ -1412,6 +1428,7 @@ export const TaskCard = z.object({
   overdue: z.boolean().meta({ description: 'Open and due before today (installation time zone)' }),
   assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(),
   estimateMinutes: n(z.number().int()), loggedMinutes: z.number().int().meta({ description: 'Closed sessions, everyone\'s' }),
+  overEstimate: z.boolean().meta({ description: 'More minutes logged than estimated; false without an estimate (null), while an estimate of 0 is one: any logged minute is over it' }),
   subtasks: n(z.object({ done: z.number().int(), total: z.number().int() })), goal: n(z.object({ id, title: z.string() })).meta({ description: 'Only when the caller can see the goal' }),
   version: z.number().int(),
 }).meta({ id: 'TaskCard' })

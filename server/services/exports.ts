@@ -1,7 +1,8 @@
 // CSV exports reuse the same scoped list functions as the views, so they can never show more than the screen.
 import type { Actor } from './access/actor'
 import { listProjects } from './projects'
-import { listTasks } from './tasks'
+import { boardSince } from './task-board'
+import { listTasks, type TaskFilter } from './tasks'
 import { listEntries } from './time'
 
 type Cell = string | number | boolean | Date | null | undefined
@@ -31,8 +32,15 @@ export async function projectsCsv(actor: Actor) {
     ...(finance ? [(p.budget as { agreedAmount?: string | null } | null)?.agreedAmount] : [])]))
 }
 
-export async function tasksCsv(actor: Actor, projectId?: string) {
-  const rows = await listTasks(actor, { projectId, limit: 'all' })
+/**
+ * The same filters as the task list (`listTasks`), so the file holds what the screen shows: all of it, unpaged.
+ * `set: 'board'`: what the board shows instead — open tasks and those done or cancelled in its window (`boardSince`),
+ * whatever the status filter says (the board has no status filter: its statuses are the columns).
+ */
+export async function tasksCsv(actor: Actor, f: Omit<TaskFilter, 'ids' | 'limit' | 'closedSince'> & { set?: 'list' | 'board' } = {}, now = new Date()) {
+  const { set, ...filter } = f
+  // The board's set as the board reads it: «involved» wins over a person (GET /task-board).
+  const rows = await listTasks(actor, set === 'board' ? { ...filter, assigneeId: filter.involved ? undefined : filter.assigneeId, status: undefined, closedSince: boardSince(now), limit: 'all' } : { ...filter, limit: 'all' })
   return toCsv(['id', 'project', 'title', 'status', 'priority', 'assignee', 'due_date', 'estimate_minutes'],
     rows.map(t => [t.id, t.projectName, t.title, t.status, t.priority, t.assigneeName, t.dueDate, t.estimateMinutes]))
 }

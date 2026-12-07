@@ -26,11 +26,11 @@ async function openList(page: Page, tag: string, n: number) {
   await hydrated(page)
   await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
   await page.getByRole('searchbox').fill(tag)
-  await expect(page.locator('tr[data-row-id]')).toHaveCount(n)
+  await expect(page.locator('[role="row"][data-row-id]')).toHaveCount(n)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  return page.locator('tr[data-row-id]').evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.rowId!))
+  return page.locator('[role="row"][data-row-id]').evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.rowId!))
 }
-const row = (page: Page, id: string) => page.locator(`tr[data-row-id="${id}"]`)
+const row = (page: Page, id: string) => page.locator(`[role="row"][data-row-id="${id}"]`)
 const toast = (page: Page) => page.locator('.toast')
 /** The action picker: its field is named by its heading, «Estat · <task>». */
 const picker = (page: Page) => page.locator('dialog[open]').getByRole('combobox', { name: / · / })
@@ -106,14 +106,14 @@ test('Tasks: X, X → A → «mia»: assigned in one go and undone; with one cha
   // ⌘A selects every visible row, Esc empties the selection; Maj+↓ extends it.
   await page.keyboard.press('j')
   await page.keyboard.press('ControlOrMeta+a')
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(4)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(4)
   await expect(page.getByRole('group', { name: 'Accions sobre les tasques seleccionades' })).toContainText('4 tasques seleccionades')
   await page.keyboard.press('Escape')
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(0)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(0)
   await page.keyboard.press('Shift+ArrowDown')
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(2)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(2)
   await page.keyboard.press('Shift+ArrowUp')
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(1)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(1)
   await page.keyboard.press('Escape')
 
   // X on the first and the third, then A → «mia» → Enter.
@@ -122,7 +122,7 @@ test('Tasks: X, X → A → «mia»: assigned in one go and undone; with one cha
   await page.keyboard.press('j')
   await page.keyboard.press('j')
   await page.keyboard.press('x')
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(2)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(2)
   const bar = page.getByRole('group', { name: 'Accions sobre les tasques seleccionades' })
   await expect(bar.getByRole('button', { name: 'Assigna-la a…' })).toHaveAttribute('aria-keyshortcuts', 'A')
   expect(await audit(page)).toEqual([])
@@ -141,7 +141,7 @@ test('Tasks: X, X → A → «mia»: assigned in one go and undone; with one cha
   expect((await task(page.request, ids[2]!)).assigneeId).toBeNull()
 
   // The same two again, but someone changes the third first: one applies, the toast names the other.
-  await expect(page.locator('tr[aria-selected="true"]')).toHaveCount(2)
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(2)
   const third = await task(page.request, ids[2]!)
   expect((await page.request.patch(`/api/v1/tasks/${ids[2]}`, { data: { version: third.version, priority: 'high' } })).status()).toBe(200)
   await row(page, ids[2]!).focus()
@@ -228,3 +228,87 @@ test('c: the new task opens in its sheet, ready for letters', async ({ page }) =
   await expect(sheet.getByRole('combobox', { name: 'Responsable', exact: true })).toHaveValue(/.+/)
   expect(await audit(page)).toEqual([])
 })
+
+// ui-review B: the list grouped by horizon (named row groups the keys walk across), a visible way into the selection
+// («Selecciona»: a box per row, «Acaba» to leave), «Nova tasca» in the header, and the CSV link with the screen's filters.
+test('Tasks: horizon groups, «Selecciona» with boxes, «Nova tasca», the CSV with the filters', async ({ page }) => {
+  const { tag, project } = await fixture(page.request, 3)
+  const ids = await openList(page, tag, 3)
+  // No due dates: one group, «Sense data», named for screen readers with its count; J/K walk it as before.
+  await expect(page.getByRole('rowgroup', { name: 'Sense data: 3 tasques' })).toBeVisible()
+  await page.keyboard.press('j')
+  await page.keyboard.press('j')
+  await expect(row(page, ids[1]!)).toBeFocused()
+  await expect(page.getByRole('link', { name: /Exporta a CSV/ })).toHaveAttribute('href', new RegExp(`q=${tag}`))
+
+  await page.getByRole('button', { name: 'Selecciona', exact: true }).click()
+  await page.getByRole('checkbox', { name: `Selecciona «${tag} 1»` }).check()
+  await page.getByRole('checkbox', { name: `Selecciona «${tag} 3»` }).check()
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(2)
+  await expect(page.getByRole('group', { name: 'Accions sobre les tasques seleccionades' })).toContainText('2 tasques seleccionades')
+  expect(await audit(page)).toEqual([])
+  await page.getByRole('button', { name: 'Acaba', exact: true }).click()
+  await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: `Selecciona «${tag} 1»` })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Nova tasca', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nova tasca' })
+  await dialog.getByRole('textbox', { name: 'Títol' }).fill(`${tag} 4`)
+  await dialog.getByRole('combobox', { name: 'Projecte' }).selectOption(project.id)
+  await dialog.getByRole('button', { name: 'Crea la tasca' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(toast(page).getByText(`Tasca creada: «${tag} 4».`)).toBeVisible()
+  await expect(page.locator('[role="row"][data-row-id]')).toHaveCount(4)
+  await expect(page.getByRole('button', { name: 'Nova tasca', exact: true })).toBeFocused()
+})
+
+test('Tasks: more than a page (ui-review B4) — «500 de 501 tasques», «Carrega\'n 1 més» adds the last one with the focus; a project of 501 finds it by search', async ({ page }) => {
+  const tag = `Pag${Date.now().toString(36)}`
+  const team = (await (await page.request.get('/api/v1/areas')).json() as { id: string, name: string }[]).find(a => a.name === 'Equip')!
+  const project = await (await page.request.post('/api/v1/projects', { data: { areaId: team.id, name: `Projecte ${tag}`, status: 'active' } })).json() as { id: string }
+  // 500 + 1 (a paste creates at most 200, so in three); no due dates, so the order is the title's: «… zz darrera» last.
+  const lines = Array.from({ length: 500 }, (_, i) => `${tag} ${String(i + 1).padStart(3, '0')}`)
+  for (let i = 0; i < lines.length; i += 200) {
+    const res = await page.request.post(`/api/v1/projects/${project.id}/tasks/bulk`, { data: { lines: lines.slice(i, i + 200) }, headers: { 'Idempotency-Key': `${tag}-a${i}` } })
+    expect(res.status()).toBe(200)
+  }
+  expect((await page.request.post(`/api/v1/projects/${project.id}/tasks/bulk`, { data: { lines: [`${tag} zz darrera`] }, headers: { 'Idempotency-Key': `${tag}-b` } })).status()).toBe(200)
+  try { await pagedLists(page, tag, project.id) }
+  finally {
+    // The 501 leave the other tests' open lists: done, 100 at a time (GET /tasks gives 500 a round).
+    for (let round = 0; round < 3; round++) {
+      const open = await (await page.request.get(`/api/v1/tasks?projectId=${project.id}&status=pending`)).json() as Task[]
+      for (let i = 0; i < open.length; i += 100) {
+        const items = open.slice(i, i + 100).map(x => ({ id: x.id, version: x.version }))
+        await page.request.patch('/api/v1/tasks', { data: { items, set: { status: 'done' } }, headers: { 'Idempotency-Key': `${tag}-done-${round}-${i}` } })
+      }
+      if (open.length < 500) break
+    }
+  }
+})
+
+async function pagedLists(page: Page, tag: string, projectId: string) {
+  await page.goto('/tasks?view=list')
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
+  await page.getByRole('searchbox').fill(tag)
+  await expect(page.locator('[role="row"][data-row-id]')).toHaveCount(500)
+  await expect(page.getByText('500 de 501 tasques').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Carrega\'n 1 més' }).click()
+  await expect(page.locator('[role="row"][data-row-id]')).toHaveCount(501)
+  await expect(page.getByText('501 tasques', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Carrega'n/ })).toHaveCount(0)
+  // The new task is the active row, with the focus: the keys carry on from it (K goes back to the 500th).
+  const last = page.locator('[role="row"][data-row-id]').filter({ hasText: `${tag} zz darrera` })
+  await expect(last).toBeFocused()
+  await page.keyboard.press('k')
+  await expect(page.locator('[role="row"][data-row-id]').filter({ hasText: `${tag} 500` })).toBeFocused()
+
+  // The project's list holds all 501 (it reads every page): the search finds the last one.
+  await page.goto(`/projects/${projectId}?tab=tasks`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  await page.getByRole('searchbox').fill('zz darrera')
+  await expect(page.getByRole('link', { name: `${tag} zz darrera`, exact: true })).toBeVisible()
+}

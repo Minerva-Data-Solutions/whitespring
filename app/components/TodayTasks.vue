@@ -58,7 +58,7 @@ const rows = tl.rows
       <h2 id="h-tasks" tabindex="-1" class="font-bold outline-none focus-visible:outline-2">{{ t('today.tasks.title') }}
         <span class="num font-normal text-sm">· {{ day.now.taskId && day.tasks.some(x => x.id === day.now.taskId) ? t('today.tasks.countBesides', { n: list.length }, list.length) : t('today.tasks.count', { n: list.length }, list.length) }}</span>
       </h2>
-      <NuxtLink :to="{ path: '/tasks', query: { mine: '1' } }" class="link text-xs">{{ t('today.tasks.all') }}</NuxtLink>
+      <NuxtLink :to="{ path: '/tasks', query: { mine: '1', view: 'board' } }" class="link text-xs">{{ t('today.tasks.all') }}</NuxtLink>
     </div>
     <p v-if="!list.length" class="text-sm muted mt-2">{{ t('today.tasks.none') }}</p>
     <div v-else ref="box" class="mt-1" v-on="rows.containerEvents" @focusin="tl.onFocusin">

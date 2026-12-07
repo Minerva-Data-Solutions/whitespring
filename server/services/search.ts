@@ -1,20 +1,17 @@
 // Global search for the command palette and agents (v0.5.0, us-diari 04). Same visibility as the lists: clients are
 // company-wide for internal people; projects and tasks go through access/scope. Wildcards in the query are literal.
 // Accents and case are ignored (keyboard-first, v0.33.0): `immutable_unaccent` comes from migration 0051.
-import { and, asc, eq, inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../database'
 import { auditEvents, clientAccounts, plannedBlocks, projects, tasks, timeEntries, user } from '../database/schema'
 import type { Actor } from './access/actor'
 import { projectVisible, visibleProjectIds } from './access/scope'
 import { fail } from './errors'
 import { OPEN_STATUSES } from './tasks'
+import { matches, pattern } from './text-match'
 
 const LIMIT = 8
 const RECENT_DAYS = 14
-const pattern = (q: string) => `%${q.replace(/[\\%_]/g, c => `\\${c}`)}%`
-/** `column` contains `like` (an escaped pattern), ignoring accents and case. */
-const matches = (column: SQLWrapper, like: string) => sql`immutable_unaccent(${column}) ilike immutable_unaccent(${like})`
-
 /** A task as search and suggestions show it: state, person, due date and priority. */
 const taskFields = {
   id: tasks.id, title: tasks.title, projectId: tasks.projectId, projectName: projects.name, status: tasks.status,

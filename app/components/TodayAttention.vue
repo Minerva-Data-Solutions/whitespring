@@ -189,7 +189,7 @@ defineExpose({ show })
           <NuxtLink data-att-action :to="{ path: '/projects', query: { tab: 'portfolio', owner: 'me' } }" class="link" @click="close(false)">{{ t('today.att.allAtRisk') }}</NuxtLink>
         </p>
         <p v-if="restOther">{{ t('today.att.beyond', { n: restOther }) }}
-          <NuxtLink data-att-action to="/proposals" class="link" @click="close(false)">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink data-att-action :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked' } }" class="link" @click="close(false)">{{ t('today.att.allBlocked') }}</NuxtLink>
+          <NuxtLink data-att-action to="/proposals" class="link" @click="close(false)">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink data-att-action :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked', view: 'list' } }" class="link" @click="close(false)">{{ t('today.att.allBlocked') }}</NuxtLink>
         </p>
       </div>
     </section>

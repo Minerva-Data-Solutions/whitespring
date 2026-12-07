@@ -513,6 +513,24 @@ INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first
   lectura.
 
 
+## Revisió d'UI i UX de Tasques i Projectes (v0.36.0, fast path)
+
+Petició del propietari (2026-12-07): dos jutges externs (GPT-6.2 Astra i Grok 4.7) valoren amb captures la llista i el
+tauler de Tasques, les tasques d'un projecte, la fitxa de tasca i Projectes (llista i cartera), proposen el que falta
+per arribar al 9/10 en UI i en UX i s'itera fins que hi arriben ([revisions](../product/plans/ui-review-tasks-projects/assets/),
+[brief](../product/features/ui-review-tasks-projects.md)).
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Versió v0.36.0 | CONFIRMAT (2026-12-07) | la v0.35.0 queda per a l'Inici de comptabilitat (planificada) |
+| Les dades derivades de la fila les calcula el servidor | INICIAL | `loggedMinutes`, `subtasks` i `overEstimate` a `GET /tasks`, `GET /tasks/{id}` i el tauler; `overEstimate` només amb estimació (`null` no compta, `0` sí) |
+| Una sola lectura de salut a la pantalla | INICIAL | la llista de Projectes (`GET /projects?health=mine`), la capçalera del projecte (`GET /projects/{id}?health=true`: `healthLevel`, `healthSignal`) i la cartera fan servir la lectura de qui mira, només a petició perquè avalua; sense el paràmetre, `GET /projects` torna la lectura d'equip desada, com abans (contracte v1) |
+| Paginació de la llista global | INICIAL | ruta nova `GET /tasks/page` (`{ items, total, nextCursor }`, cursor opac); `GET /tasks` no canvia (contracte estable); la pestanya del projecte llegeix totes les pàgines i filtra al client |
+| Cerca del títol per paraules | INICIAL | `q` troba les paraules en qualsevol ordre, sense accents ni majúscules (`containsWords`), igual a la llista, el tauler, el CSV i la llista del projecte; abans era una frase contínua: només n'amplia els resultats |
+| CSV des del tauler | INICIAL | `set=board` exporta el conjunt del tauler (obertes i tancades dels últims 14 dies), no el de la llista |
+| Els filtres del tauler segueixen els de la llista | INICIAL | prioritat, persona, «implicat», venciment i cerca arriben al servidor també al tauler; els enllaços d'Avui obren el conjunt exacte (una prioritat recordada no el retalla) |
+| Esborrany de descripció protegit | INICIAL | amb un conflicte (`stale`) no es desa res sol fins que la persona tria la seva versió, la de l'altre o descartar |
+
 ## Temes (camí ràpid, v0.34.0, publicada 2026-12-07)
 
 Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). Sense mapa: les decisions són a la

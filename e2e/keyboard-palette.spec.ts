@@ -58,7 +58,8 @@ test('⌘K over an open task: its actions first, status → Feta with a toast', 
 
   // Inside the description editor ⌘K is still the editor's link, not the palette.
   const doc = page.locator('dialog.task-sheet .be-doc')
-  await doc.click()
+  await page.locator('dialog.task-sheet').getByRole('button', { name: 'Afegeix una descripció' }).click() // no description yet
+  await expect(doc).toBeFocused()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('web')
   await page.keyboard.press('Shift+Home')

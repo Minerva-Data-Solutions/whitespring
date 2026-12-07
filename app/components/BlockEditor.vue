@@ -15,7 +15,7 @@ import {
   wrapInBulletListCommand, wrapInHeadingCommand, wrapInOrderedListCommand,
 } from '@milkdown/kit/preset/commonmark'
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
-import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state'
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import type { Node as PmNode } from '@milkdown/kit/prose/model'
 import { $prose, callCommand, getMarkdown } from '@milkdown/kit/utils'
@@ -36,14 +36,17 @@ const announce = ref('')
 const ready = ref(false)
 let editor: Editor | null = null
 let baseline = ''
+const opened = props.source // keyed by the page: a new source is a new editor
 let dirty = false
 // Empty paragraphs come out as raw `<br />`, which the server would show as text: drop them.
 const clean = (markdown: string) => markdown.replace(/^(\s*(?:[-*+]|\d+[.)])(?: \[[ x]\])?) <br \/>$/gm, '$1').replace(/^\s*<br \/>\s*$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
 /** Tell the page what the document is now (the listener is debounced; saving flushes it first). */
 function publish(markdown: string) {
+  const was = dirty
   dirty = markdown !== baseline
   const md = clean(markdown)
   if (dirty) emit('change', md.trim() ? md : null)
+  else if (was) emit('change', opened) // edited back to what it opened with: the page's draft follows
 }
 function commit() {
   if (review.active) return // a review ends with its own decision
@@ -132,6 +135,7 @@ function choose(i: number) {
 // applied to the original document in one transaction.
 interface Change { fromA: number, toA: number, fromB: number, toB: number, removed: string, added: string, decision: 'accept' | 'reject' | null }
 const review = reactive({ active: false, original: '', changes: [] as Change[] })
+let settling = false // a review's kept changes are being saved: read-only until the page remounts the editor
 let newDoc: PmNode | null = null
 const left = computed(() => review.changes.filter(c => !c.decision).length)
 function startReview(markdown: string) {
@@ -176,7 +180,11 @@ function finishReview() {
   dirty = false
   const md = clean(baseline)
   announce.value = t('editor.reviewDone')
-  emit('reviewed', md === clean(review.original) ? null : (md.trim() ? md : null))
+  const kept = md === clean(review.original) ? null : (md.trim() ? md : null)
+  // Changes kept: the text stays read-only until the page shows the server's answer (it remounts the editor), so
+  // nothing typed meanwhile is lost if the server refuses them.
+  if (kept !== null) { settling = true; v.setProps({}) }
+  emit('reviewed', kept)
 }
 function postpone() {
   stopMarking()
@@ -253,6 +261,9 @@ function applyLink() {
 // ---- keyboard, before the presets' keymaps
 const keys = $prose(() => new Plugin({
   key: new PluginKey('ws-keys'),
+  // Read-only covers typing; the block menu, task boxes and links write through transactions: held back too while a
+  // review's kept changes are being saved.
+  filterTransaction: (tr: Transaction) => !settling || !tr.docChanged,
   props: {
     handleKeyDown(v, ev) {
       if (slash.open && filtered.value.length) {
@@ -301,6 +312,7 @@ onMounted(async () => {
       ctx.set(defaultValueCtx, start)
       ctx.update(editorViewOptionsCtx, prev => ({
         ...prev,
+        editable: () => !settling,
         attributes: { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, 'aria-describedby': `${uid}-help`, 'class': 'be-doc md-body text-sm focus:outline-none' },
       }))
       ctx.update(remarkStringifyOptionsCtx, prev => ({ ...prev, bullet: '-' as const, rule: '-' as const }))
@@ -333,7 +345,9 @@ function onFocusOut(ev: FocusEvent) {
   slash.open = false
   commit()
 }
-defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, startReview, reviewing: () => review.active })
+// `flush`: the listener is debounced; before the page leaves (close, another task) it reads what is on screen now.
+// `reviewing`: also while a review's kept changes are being saved (another review waits for the page's answer).
+defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, flush: () => { if (editor && !review.active) publish(editor.action(getMarkdown())) }, startReview, reviewing: () => review.active || settling })
 </script>
 
 <template>
