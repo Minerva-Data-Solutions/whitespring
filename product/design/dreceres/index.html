@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreceres de Whitespring</title>
+<meta name="claude:search" content="Full de referència amb totes les dreceres de teclat de Whitespring v0.33.0: canviar una tasca amb una lletra, recórrer llistes amb J i K, seleccionar i canviar en bloc, la paleta ⌘K, anar a cada pàgina, planificació i l'editor. Un teclat dibuixat ensenya les tecles per colors i, en clicar-ne una, filtra la llista; hi ha cerca i un selector Mac o Windows. Com una chuleta o cheat sheet de dreceres.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style>
+/* VOICE everyday reference for the team, calm and exact, in the product's own «brutalisme suau»
+   IDEA the printed key card that ships with a keyboard: the keys themselves tell you what they do
+   PICTURE a drawn keyboard whose keys light up in the colour of what they do; a key filters the list
+   COLOUR stone ground, paper cards, graphite ink, slate indigo focus, the app's pastel tones per group
+   TYPE DM Sans throughout, weights for hierarchy
+   LAYOUT title and controls on top, keyboard full width, groups in two columns; one column and a scrolling keyboard on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#f2ece0,#1b1917);--card:light-dark(#fbf8f2,#24211e);--ink:light-dark(#342f2b,#ede6d9);--muted:light-dark(#6b6259,#a89e92);--edge:light-dark(#342f2b,#8f887d);--shadow:light-dark(#342f2b,rgba(237,230,217,.32));--focus:light-dark(#4d5575,#a9b1d3);--line:color-mix(in oklab,var(--ink) 14%,transparent);
+--sky:light-dark(#c9d4e6,#324a63);--sage:light-dark(#c6d9ba,#3c4e31);--sand:light-dark(#ecd8af,#5d4d2d);--rose:light-dark(#edc6b8,#603e33);--lilac:light-dark(#e1c4e5,#553e58);--teal:light-dark(#a7d7d3,#205050);--plain:light-dark(#e8e1d3,#2e2a26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:700}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.lede{margin:10px 0 0;max-width:62ch;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1.5px solid var(--edge);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card);font-weight:700}
+input[type=search]{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--edge);border-radius:8px;min-height:44px;padding:0 12px;width:min(320px,100%)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.kb{margin-top:28px;background:var(--card);border:1.5px solid var(--edge);border-radius:14px;padding:18px;box-shadow:4px 4px 0 var(--shadow);overflow-x:auto}
+.rows{display:grid;gap:8px;min-width:620px}
+.row{display:flex;gap:8px}
+.row.r2{padding-left:22px}.row.r3{padding-left:52px}
+.key{flex:0 0 auto;width:56px;height:62px;border:1.5px solid var(--edge);border-radius:8px;background:var(--plain);color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:6px 7px;text-align:left;cursor:default}
+.key b{font-size:19px;line-height:1}
+.key small{font-size:11px;line-height:1.15;color:var(--ink);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.key.on{cursor:pointer;box-shadow:2px 2px 0 var(--shadow)}
+.key.on:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--shadow)}
+.key[aria-pressed=true]{outline:3px solid var(--focus);outline-offset:2px}
+.key.dim{background:transparent;border-color:var(--line);color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--edge);display:inline-block}
+.g-general{background:var(--sage)}.g-goTo{background:var(--sky)}.g-task{background:var(--lilac)}.g-lists{background:var(--teal)}.g-selection{background:var(--sand)}.g-palette{background:var(--rose)}.g-planning,.g-editor,.g-pickers{background:var(--plain)}
+.status{margin:22px 0 0;font-size:15px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.status button{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1.5px solid var(--edge);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.grid{columns:2 460px;column-gap:24px;margin-top:18px}
+section.grp{break-inside:avoid;background:var(--card);border:1.5px solid var(--edge);border-radius:14px;margin:0 0 24px;overflow:hidden}
+.grp h2{margin:0;font-size:20px;line-height:1.2;padding:12px 16px;border-bottom:1.5px solid var(--edge);display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.grp h2 span{font-size:14px;font-weight:400;color:var(--ink);opacity:.8}
+.grp p.note{margin:0;padding:10px 16px 0;font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+td{padding:9px 16px;border-top:1px solid var(--line);vertical-align:top}
+tr:first-child td{border-top:0}
+td.k{width:1%;white-space:nowrap}
+kbd{display:inline-block;font:inherit;font-size:14px;font-weight:700;min-width:26px;text-align:center;padding:1px 7px;border:1.5px solid var(--edge);border-bottom-width:3px;border-radius:6px;background:var(--bg);margin:2px 0}
+.or{color:var(--muted);font-size:13px;margin:0 5px}
+.then{color:var(--muted);font-size:13px;margin:0 3px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.foot{border-top:1.5px solid var(--edge);background:var(--card)}
+.foot .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 32px}
+.foot h3{margin:0 0 6px;font-size:17px}
+.foot p{margin:0;font-size:15px;color:var(--muted)}
+@media(max-width:600px){td{padding:8px 12px}.grp h2{padding:10px 12px}.kb{padding:12px}}
+@media(prefers-reduced-motion:reduce){.key.on:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Dreceres de teclat de Whitespring</h1>
+      <p class="lede">Tot el que es pot fer sense ratolí a la v0.33.0. Les lletres de tasca actuen sobre el full obert o la fila activa; a l'app, <kbd>?</kbd> obre aquesta mateixa llista.</p>
+    </div>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Sistema">
+        <button type="button" id="os-mac" aria-pressed="true">Mac</button>
+        <button type="button" id="os-win" aria-pressed="false">Windows</button>
+      </div>
+      <input type="search" id="q" placeholder="Cerca: estat, ⌘K, g t…" aria-label="Cerca una drecera" autocomplete="off">
+    </div>
+  </div>
+  <div class="kb" aria-label="Teclat: les tecles amb color tenen drecera; clica-les per filtrar">
+    <div class="rows" id="keys"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <p class="status" id="status" role="status"></p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap"><div class="grid" id="groups"></div></div></main>
+
+<footer class="band foot"><div class="wrap">
+  <div><h3>Les apagues si et molesten</h3><p>Configuració › El meu compte › Teclat › «Dreceres d'una tecla». Apagades, continuen ⌘K, ⌘J, les fletxes, Retorn i Esc (útil amb lector de pantalla o control per veu).</p></div>
+  <div><h3>Teclat català o espanyol</h3><p>Bloq Maj no canvia res, <kbd>/</kbd> també funciona amb Maj+7 i cap drecera necessita ⌥ ni símbols.</p></div>
+  <div><h3>Cap canvi és definitiu</h3><p>Cada canvi fet amb el teclat mostra un avís amb «Desfés»; ⌘Z el desfà mentre és a la pantalla. Si algú l'ha tocat després, ho diu i no el trepitja.</p></div>
+</div></footer>
+
+<script>
+{
+const GROUPS = {
+  task: ['Tasca', 'amb el full obert o una fila activa'],
+  lists: ['Llistes i tauler', 'Tasques, projecte, Avui i tauler'],
+  selection: ['Selecció', 'S, A, I, D i P actuen sobre totes'],
+  palette: ['Paleta ⌘K', 'cerca i accions'],
+  general: ['General', 'a tot arreu'],
+  goTo: ['Anar a', 'G i després la lletra'],
+  pickers: ['Dins d\'un selector', 'després de S, A, D, P o E'],
+  planning: ['Planificació, Temps i Avui', 'setmanes i blocs'],
+  editor: ['Editor de descripcions', 'dins del text'],
+}
+// keys: alternatives separated by «|», sequences by a space, chords by «+».
+const S = [
+  ['task', 's', 'Canvia l\'estat'], ['task', 'a', 'Assigna-la a una persona'], ['task', 'i', 'Assigna-me-la'],
+  ['task', 'd', 'Canvia el venciment'], ['task', 'p', 'Canvia la prioritat'], ['task', 'e', 'Canvia l\'estimació'],
+  ['task', 't', 'Comença o atura el temporitzador d\'aquesta tasca'], ['task', 'l', 'Planifica un bloc d\'aquesta tasca'],
+  ['task', 'enter', 'Obre la tasca'], ['task', 'mod+z', 'Desfés l\'últim canvi (mentre es veu l\'avís)'],
+  ['task', 'j|k|arrowdown|arrowup', 'Al full: la tasca següent o l\'anterior de la llista'],
+  ['lists', 'j|k|arrowdown|arrowup', 'Mou la fila activa'], ['lists', 'home|end', 'Primera o última fila'],
+  ['lists', 'enter', 'Obre la tasca de la fila activa'], ['lists', 'arrowup|arrowdown|arrowleft|arrowright', 'Al tauler: entre targetes i columnes'],
+  ['lists', 'tab', 'Entra o surt de la llista (una sola parada)'],
+  ['selection', 'x', 'Marca o desmarca la fila activa'], ['selection', 'shift+arrowdown|shift+arrowup', 'Estén la selecció'],
+  ['selection', 'mod+a', 'Selecciona tota la llista'], ['selection', 'escape', 'Buida la selecció'],
+  ['palette', 'mod+k|/', 'Obre la paleta i la cerca (amb una tasca davant, primer les seves accions)'],
+  ['palette', 'arrowright|tab', 'Les accions de la tasca triada, sense obrir-la'], ['palette', 'arrowleft|shift+tab', 'Torna als resultats'],
+  ['palette', 'enter', 'Obre la tasca al lloc o fes l\'acció'],
+  ['general', 'c', 'Nova tasca (se n\'obre el full)'], ['general', 't', 'Inicia o atura el temporitzador'], ['general', 'l', 'Planifica una tasca'],
+  ['general', 'mod+j', 'Pregunta ràpida a l\'assistent'], ['general', '?', 'Mostra l\'ajuda de dreceres'], ['general', 'escape', 'Tanca un diàleg'],
+  ['goTo', 'g a', 'Avui'], ['goTo', 'g t', 'Tasques'], ['goTo', 'g p', 'Projectes'], ['goTo', 'g l', 'Planificació'], ['goTo', 'g h', 'Temps'],
+  ['goTo', 'g o', 'Objectius'], ['goTo', 'g c', 'Clients'], ['goTo', 'g e', 'Resum econòmic (amb permís)'], ['goTo', 'g s', 'Configuració'],
+  ['pickers', 'type', 'Escriu per filtrar («rev» → En revisió)'], ['pickers', 'arrowdown|arrowup', 'Mou entre opcions'],
+  ['pickers', 'enter', 'Aplica'], ['pickers', 'escape', 'Tanca sense canviar res'],
+  ['pickers', 'text:avui|text:demà|text:dv|text:15/1|text:cap', 'Venciment: avui, demà, un dia (dl…dg), d/m o cap'],
+  ['pickers', 'text:2|text:1,5|text:1:30|text:45 min', 'Estimació en hores o minuts'],
+  ['planning', 'arrowleft|arrowright', 'Setmana anterior o següent'], ['planning', 'w', 'Aquesta setmana'],
+  ['planning', 'arrowup|arrowdown|arrowleft|arrowright', 'Mou un bloc seleccionat'], ['planning', 'shift+arrowup|shift+arrowdown', 'Allarga o escurça un bloc'],
+  ['planning', 'd', 'Copia el bloc a l\'endemà'], ['planning', 'delete', 'Elimina el bloc'],
+  ['planning', 'arrowleft|arrowright', 'Avui, línia del temps: mou el bloc 15 min'], ['planning', 'shift+arrowleft|shift+arrowright', 'Avui: canvia la durada'],
+  ['planning', 'enter', 'Avui: obre «Mou» per triar dia i hora'],
+  ['editor', '/', 'Insereix un bloc'], ['editor', 'alt+shift+arrowup|alt+shift+arrowdown', 'Mou el bloc'],
+  ['editor', 'mod+b|mod+i', 'Negreta o cursiva'], ['editor', 'mod+k', 'Enllaç (dins de l\'editor no obre la paleta)'],
+]
+const KEY_HINT = { s: 'estat', a: 'persona', i: 'a mi', d: 'venciment', p: 'prioritat', e: 'estimació', t: 'temps', l: 'planifica', j: 'baixa', k: 'puja', x: 'marca', c: 'nova', g: 'anar a', w: 'setmana', '/': 'paleta', '?': 'ajuda' }
+const KEY_GROUP = { s: 'task', a: 'task', i: 'task', d: 'task', p: 'task', e: 'task', t: 'task', l: 'task', j: 'lists', k: 'lists', x: 'selection', c: 'general', g: 'goTo', w: 'planning', '/': 'palette', '?': 'general' }
+const ROWS = [['q','w','e','r','t','y','u','i','o','p'], ['a','s','d','f','g','h','j','k','l','ñ','ç'], ['z','x','c','v','b','n','m','/','?']]
+let mac = true, query = '', key = ''
+try { mac = localStorage.getItem('ws-shortcuts-os') !== 'win' } catch {}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const NAMES = () => ({ mod: mac ? '⌘' : 'Ctrl', shift: mac ? '⇧' : 'Maj', alt: mac ? '⌥' : 'Alt', enter: 'Retorn', escape: 'Esc', tab: 'Tab', home: 'Inici', end: 'Fi', delete: 'Supr', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' })
+const cap = k => NAMES()[k] ?? k.toUpperCase()
+const chord = c => c.split('+').map(p => `<kbd>${esc(cap(p))}</kbd>`).join('')
+const one = alt => alt === 'type' ? '<kbd>abc…</kbd>' : alt.startsWith('text:') ? `<kbd>${esc(alt.slice(5))}</kbd>` : alt.split(' ').map(chord).join('<span class="then">després</span>')
+const render = keys => keys.split('|').map(one).join('<span class="or">o</span>')
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const plain = keys => keys.split('|').map(a => a.split(' ').map(c => c.split('+').map(cap).join('')).join(' ')).join(' ')
+const hasKey = (keys, k) => keys.split('|').some(a => a.split(/[ +]/).includes(k))
+function rows() {
+  const f = fold(query.trim())
+  return S.filter(([g, keys, label]) => (!key || hasKey(keys, key)) && (!f || fold(`${label} ${GROUPS[g][0]} ${plain(keys)} ${keys}`).includes(f)))
+}
+function draw() {
+  document.getElementById('os-mac').setAttribute('aria-pressed', mac)
+  document.getElementById('os-win').setAttribute('aria-pressed', !mac)
+  document.getElementById('keys').innerHTML = ROWS.map((r, i) => `<div class="row r${i + 1}">${r.map(k => {
+    const g = KEY_GROUP[k]
+    return g
+      ? `<button type="button" class="key on g-${g}" data-k="${esc(k)}" aria-pressed="${key === k}" aria-label="${esc(k.toUpperCase())}: ${esc(KEY_HINT[k])}"><b>${esc(k.toUpperCase())}</b><small>${esc(KEY_HINT[k])}</small></button>`
+      : `<span class="key dim" aria-hidden="true"><b>${esc(k.toUpperCase())}</b></span>`
+  }).join('')}</div>`).join('')
+  const list = rows()
+  const by = Object.keys(GROUPS).map(g => [g, list.filter(r => r[0] === g)]).filter(([, r]) => r.length)
+  document.getElementById('groups').innerHTML = by.length
+    ? by.map(([g, r]) => `<section class="grp" aria-labelledby="h-${g}"><h2 id="h-${g}" class="g-${g}">${esc(GROUPS[g][0])}<span>${esc(GROUPS[g][1])}</span></h2><table><tbody>${r.map(([, keys, label]) => `<tr><td class="k">${render(keys)}</td><td>${esc(label)}</td></tr>`).join('')}</tbody></table></section>`).join('')
+    : '<p class="empty">Cap drecera coincideix.</p>'
+  const n = list.length
+  document.getElementById('status').innerHTML = `${n === S.length ? `${n} dreceres` : `${n} de ${S.length} dreceres`}${key ? ` amb la tecla <kbd>${esc(key.toUpperCase())}</kbd> <button type="button" id="clear">Mostra-les totes</button>` : ''}`
+}
+document.getElementById('legend').innerHTML = ['task', 'lists', 'selection', 'palette', 'general', 'goTo', 'planning'].map(g => `<span><i class="sw g-${g}"></i>${esc(GROUPS[g][0])}</span>`).join('')
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.key.on')
+  if (b) { key = key === b.dataset.k ? '' : b.dataset.k; draw(); document.querySelector(`.key[data-k="${CSS.escape(key || b.dataset.k)}"]`)?.focus(); return }
+  if (e.target.id === 'clear') { key = ''; draw(); document.getElementById('q').focus(); return }
+  if (e.target.id === 'os-mac' || e.target.id === 'os-win') {
+    mac = e.target.id === 'os-mac'
+    try { localStorage.setItem('ws-shortcuts-os', mac ? 'mac' : 'win') } catch {}
+    draw(); document.getElementById(e.target.id).focus()
+  }
+})
+document.getElementById('q').addEventListener('input', (e) => { query = e.target.value; draw() })
+draw()
+}
+</script>
+</body>
+</html>
