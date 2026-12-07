@@ -39,7 +39,8 @@ export async function projectsCsv(actor: Actor) {
  */
 export async function tasksCsv(actor: Actor, f: Omit<TaskFilter, 'ids' | 'limit' | 'closedSince'> & { set?: 'list' | 'board' } = {}, now = new Date()) {
   const { set, ...filter } = f
-  const rows = await listTasks(actor, set === 'board' ? { ...filter, status: undefined, closedSince: boardSince(now), limit: 'all' } : { ...filter, limit: 'all' })
+  // The board's set as the board reads it: «involved» wins over a person (GET /task-board).
+  const rows = await listTasks(actor, set === 'board' ? { ...filter, assigneeId: filter.involved ? undefined : filter.assigneeId, status: undefined, closedSince: boardSince(now), limit: 'all' } : { ...filter, limit: 'all' })
   return toCsv(['id', 'project', 'title', 'status', 'priority', 'assignee', 'due_date', 'estimate_minutes'],
     rows.map(t => [t.id, t.projectName, t.title, t.status, t.priority, t.assigneeName, t.dueDate, t.estimateMinutes]))
 }

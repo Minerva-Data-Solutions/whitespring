@@ -9,6 +9,7 @@ import { createProject, getProject, listProjects, saveMilestone, setProjectMembe
 import { setInitialBudget } from '../server/services/budgets'
 import { createTask, createTasksFromLines, getTask, listTaskPage, listTasks, updateTask } from '../server/services/tasks'
 import { updateUser } from '../server/services/users'
+import { joinPages } from '../shared/utils/task-list'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -188,6 +189,16 @@ describe('tasks (B15, B32, B33)', () => {
     expect(await listTaskPage(outsider, {})).toEqual({ items: [], total: 0, nextCursor: null })
     await expectFail(listTaskPage(ana, { cursor: 'not-a-cursor' }), 400, 'invalid_cursor')
     await expectFail(listTaskPage(ana, { cursor: Buffer.from(JSON.stringify(['tomorrow', 'x', 'y'])).toString('base64url') }), 400, 'invalid_cursor')
+
+    // A task whose due date moves behind the cursor between two page reads comes twice: the lists keep its newer copy
+    // only, where the newer page puts it (useTaskPages).
+    const moved = first.items[0]!
+    await updateTask(ana, moved.id, moved.version, { dueDate: null, title: 'zzz moved' })
+    const second = await listTaskPage(ana, { projectId: p.id, limit: 500, cursor: first.nextCursor! })
+    const joined = joinPages(first.items, second.items)
+    expect(joined.filter(r => r.id === moved.id)).toEqual([expect.objectContaining({ dueDate: null, title: 'zzz moved' })])
+    expect(joined).toHaveLength(502)
+    expect(joined.at(-1)!.id).toBe(moved.id)
   })
 
   it('concurrent paste with the same key creates the tasks once', async () => {

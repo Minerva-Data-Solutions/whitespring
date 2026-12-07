@@ -1,4 +1,4 @@
-import { TASK_LIST_LIMIT } from '#shared/utils/task-list'
+import { joinPages, TASK_LIST_LIMIT } from '#shared/utils/task-list'
 
 type TaskQuery = Record<string, string | undefined>
 
@@ -22,11 +22,11 @@ export async function useTaskPages(key: string, query: () => TaskQuery, opts: { 
 
   async function read(): Promise<Page> {
     const first = await readPage()
-    const items = [...first.items]
+    let items = first.items
     let next = first.nextCursor
     while (next && (opts.all || items.length < shown)) {
       const page = await readPage(next)
-      items.push(...page.items)
+      items = joinPages(items, page.items)
       next = page.nextCursor
     }
     return { items, total: first.total, nextCursor: next }
@@ -45,7 +45,7 @@ export async function useTaskPages(key: string, query: () => TaskQuery, opts: { 
   /** Rows the server has that are not shown yet (0 on the last page). */
   const more = computed(() => (data.value?.nextCursor ? Math.max(total.value - items.value.length, 1) : 0))
   const loadingMore = ref(false)
-  /** The next page after the rows shown (a task that moved since the last read is not repeated). The new rows, in order. */
+  /** The next page after the rows shown (a task that moved since the last read is not repeated). The rows not shown before, in order. */
   async function loadMore(): Promise<Row[]> {
     const page = data.value
     if (!page?.nextCursor || loadingMore.value) return []
@@ -55,7 +55,7 @@ export async function useTaskPages(key: string, query: () => TaskQuery, opts: { 
       if (data.value !== page) return [] // the filters changed or the list was read again meanwhile
       const have = new Set(page.items.map(x => x.id))
       const added = next.items.filter(x => !have.has(x.id))
-      data.value = { items: [...page.items, ...added], total: next.total, nextCursor: next.nextCursor }
+      data.value = { items: joinPages(page.items, next.items), total: next.total, nextCursor: next.nextCursor }
       shown = data.value.items.length
       return added
     }

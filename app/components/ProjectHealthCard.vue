@@ -5,6 +5,8 @@
 // the server checks it again). Everything comes from GET /projects/{id}/health: nothing is judged here.
 import type { HealthCode, HealthItem, HealthSignalView, ProjectHealthView } from '~/composables/useHealth'
 const props = defineProps<{ projectId: string, canManage: boolean }>()
+/** A signal was acknowledged or withdrawn: the project's level (the header's) may have changed. */
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const { confirm } = useConfirm()
@@ -54,6 +56,7 @@ async function saveAck() {
     data.value = await $fetch<ProjectHealthView>(`/api/v1/projects/${props.projectId}/health/acknowledgements` as string, {
       method: 'POST', headers: { 'Idempotency-Key': key }, body: { signal: form.signal, reason: form.reason, until: form.until },
     })
+    emit('changed')
     toasts.success(t('health.ack.saved', { until: dated('until', form.until) }))
     close()
   }
@@ -64,6 +67,7 @@ async function withdraw(s: HealthSignalView) {
   if (!await confirm({ title: t('health.card.withdrawTitle'), text: t('health.card.withdrawText', { signal: signalName(s.code) }), confirmLabel: t('health.card.withdraw') })) return
   try {
     data.value = await $fetch<ProjectHealthView>(`/api/v1/projects/${props.projectId}/health/acknowledgements/${s.code}` as string, { method: 'DELETE' })
+    emit('changed')
     toasts.success(t('health.card.withdrawn'))
     nextTick(() => document.getElementById(`health-title-${props.projectId}`)?.focus())
   }

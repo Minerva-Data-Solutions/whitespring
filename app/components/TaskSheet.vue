@@ -40,10 +40,11 @@ type EditorApi = { startReview: (markdown: string) => void, reviewing: () => boo
 type AgentPanel = { open: (quote: string | null) => void, decide: (markdown: string | null) => void, postponed: () => void, agents: number }
 const editorRef = ref<EditorApi | null>(null)
 const agentPanel = ref<AgentPanel | null>(null)
-/** After a suggestion was decided: the sheet (and the page under it) reload, editor included. */
-async function afterAgent() {
+/** After a suggestion was decided: the sheet (and the page under it) reload. Only a description replaced by an accepted
+ *  suggestion remounts the editor; a rejection (or a failure) keeps what is being written. */
+async function afterAgent(replaced: boolean) {
   changed = true
-  if (task.value) await load(task.value.id, { remount: true })
+  if (task.value) await load(task.value.id, { remount: replaced })
 }
 /** A request was sent: only the counts and the version move (the editor stays as it is, with the focus). */
 async function afterSent() {
@@ -166,14 +167,12 @@ function apply(tasks: readonly TaskRef[]) {
   const s = task.value
   const x = tasks.find(r => r.id === s?.id)
   if (!s || !x) return false
-  // More than one write since what the sheet shows (someone else's, met as `stale` and read again): the rest of the task
-  // — the description above all — may have changed too, so the whole task is read again before taking that version.
-  if (x.version > s.version + 1) { void load(s.id); changed = true; return true }
-  const { id: _id, ...rest } = x
-  const estimate = s.estimateMinutes
+  const { id: _id, version, ...rest } = x
+  // The fields it brings show at once; the version is never taken from it. A change made elsewhere (a letter, ⌘K, undo)
+  // may come after a `stale` that read someone else's write — the description above all — so the whole task is read
+  // again (a draft is kept, and a changed description becomes the conflict to decide); hours and «per sobre» with it.
   Object.assign(s, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)))
-  // A new estimate from anywhere (a letter, ⌘K, undo): «per sobre» follows at once.
-  if (s.estimateMinutes !== estimate) void rereadHours(s.id)
+  if (version > s.version) void load(s.id)
   changed = true // the page under it shows it on close
   return true
 }
@@ -209,6 +208,11 @@ onMounted(() => { if (taskId.value) follow(taskId.value, null) })
 // ---- Leaving the task with a description not saved (close, Esc, J/K, «back», a link, ⌘K): save it first; if that
 // fails, ask. «Keep editing» stays on the task with the focus in the editor.
 async function mayLeave() {
+  // A field still being saved (a priority, then the title and Esc): it is sent before leaving; if one is refused, the
+  // sheet stays, showing what the server has.
+  const refusedBefore = refused
+  await queue
+  if (refused > refusedBefore) return false
   editorRef.value?.flush()
   if (!descDirty.value) return true
   // With a conflict pending nothing is saved: the person decides (here, or on the sheet with «Keep editing»).
@@ -239,6 +243,7 @@ onBeforeUnmount(() => { removeGuard(); window.removeEventListener('beforeunload'
 
 // ---- Saving. One write at a time, so each one carries the version the previous one returned.
 let queue: Promise<unknown> = Promise.resolve()
+let refused = 0 // writes refused so far (the guard compares)
 function serial<T>(fn: () => Promise<T>): Promise<T> {
   const run = queue.then(fn, fn)
   queue = run.catch(() => {})
@@ -262,6 +267,7 @@ async function patch(fields: Record<string, unknown>) {
     }
     catch (e) {
       note('')
+      refused++
       toasts.error(e)
       await load(s.id)
       return false

@@ -709,7 +709,7 @@ export const ProjectListItem = z.object({
     closedSeconds: z.number().int(), openTasks: z.number().int(), blockedTasks: z.number().int(),
     consumption: n(z.number()).meta({ description: 'Fraction of the current hour budget consumed by closed sessions (0.5 = 50 %); null without a budget' }),
   }).meta({ description: 'What the project needs at a glance: closed hours, open and blocked tasks (same numbers as GET /projects/{id}/summary)' }),
-  healthLevel: n(z.enum(HEALTH_LEVELS)).meta({ description: 'Your health reading (on_track · at_risk · off_track · not_evaluable), evaluated now with your permissions: the same level as GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
+  healthLevel: n(z.enum(HEALTH_LEVELS)).meta({ description: 'Health level (on_track · at_risk · off_track · not_evaluable). By default the team\'s last stored reading (no economics); with `health=mine`, your reading evaluated now with your permissions, as GET /projects/health (cost signals only with finance). null for completed and archived projects, and for a project never evaluated' }),
 }).meta({ id: 'ProjectListItem' })
 export const BudgetRevision = z.object({ id, revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), agreedAmount: n(money).optional(), reason: n(z.string()).optional() }).meta({ id: 'BudgetRevision' })
 export const HoursSummary = z.object({
@@ -753,7 +753,7 @@ export const HealthPortfolioRow = ProjectHealth.extend({
 }).meta({ id: 'HealthPortfolioRow' })
 /** GET /projects/{id}: the project and, at a glance, the reader's health (the level the projects list shows). */
 export const ProjectWithHealth = ProjectDetail.extend({
-  healthLevel: n(HealthLevelE).optional().meta({ description: 'Only with `health=true`. Your health reading, evaluated now with your permissions: the same level as GET /projects and GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
+  healthLevel: n(HealthLevelE).optional().meta({ description: 'Only with `health=true`. Your health reading, evaluated now with your permissions: the same level as GET /projects?health=mine and GET /projects/health (cost signals only with finance). null for completed and archived projects' }),
   healthSignal: n(HealthSignalE).optional().meta({ description: 'Only with `health=true`. The main reason: the first signal that counts (a serious one, off track, before the others), as the first reason of the portfolio row; null when none counts' }),
 }).meta({ id: 'ProjectWithHealth' })
 export const HealthPortfolio = z.object({

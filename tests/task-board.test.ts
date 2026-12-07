@@ -66,9 +66,16 @@ describe('task board (task-board OR-1)', () => {
     expect((await taskBoard(admin, { projectId: p.id, q })).columns[0]).toMatchObject({ count: 1, tasks: [{ title: 'Formulari de contacte amb validació' }] })
     expect((await listTasks(admin, { projectId: p.id, q })).map(t => t.title)).toEqual(['Formulari de contacte amb validació'])
     expect(csvTitles(await tasksCsv(admin, { projectId: p.id, q }))).toEqual(['Formulari de contacte amb validació'])
-    // Wildcards stay literal.
-    expect((await listTasks(admin, { projectId: p.id, q: '_%' })).map(t => t.title)).toEqual(['Descompte del 50_% a tot'])
-    expect(await listTasks(admin, { projectId: p.id, q: 'formulari %' })).toEqual([])
+    // `%` and `_` keep the meaning `q` had before (v1): a word never finds less than the whole phrase did.
+    await createTask(admin, p.id, { title: 'Fase 2 del llançament' })
+    expect((await listTasks(admin, { projectId: p.id, q: 'Fase_2' })).map(t => t.title)).toEqual(['Fase 2 del llançament'])
+    expect((await taskBoard(admin, { projectId: p.id, q: 'fase_2 LLANÇAMENT' })).columns[0]!.tasks.map(t => t.title)).toEqual(['Fase 2 del llançament'])
+    // The board's CSV reads the board's filters: `none` is nobody, and «involved» wins over a person.
+    const unassigned = (await taskBoard(admin, { projectId: p.id, assigneeId: 'none' })).columns.flatMap(c => c.tasks.map(t => t.title)).sort()
+    expect(csvTitles(await tasksCsv(admin, { projectId: p.id, set: 'board', assigneeId: 'none' })).sort()).toEqual(unassigned)
+    expect(unassigned.length).toBe(4)
+    const involved = (await taskBoard(admin, { projectId: p.id, involved: 'me', assigneeId: 'nobody-at-all' })).columns.flatMap(c => c.tasks.map(t => t.title)).sort()
+    expect(csvTitles(await tasksCsv(admin, { projectId: p.id, set: 'board', involved: 'me', assigneeId: 'nobody-at-all' })).sort()).toEqual(involved)
   })
 
   it('done and cancelled hold the last 14 days; counts say how many', async () => {

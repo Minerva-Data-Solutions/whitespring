@@ -185,6 +185,10 @@ describe('portfolio (OR-2)', () => {
     expect(await level(ana, p.id)).toBe((await listPortfolio(ana)).items.find(r => r.projectId === p.id)!.level)
     expect(await level(ana, draft.id)).toBe('not_evaluable')
     expect(await level(ana, done.id)).toBeNull()
+    // By default (GET /projects without `health`): the team's stored reading, never economics, and nothing evaluated.
+    const stored = async (id: string) => (await listProjects(fin, {})).find(x => x.id === id)!.healthLevel
+    expect(await stored(p.id)).toBe('on_track') // the team reading the reader's reading just stored: no cost signal
+    expect(await getProject(fin, p.id)).not.toHaveProperty('healthLevel') // GET /projects/{id} without `health=true`
   })
 
   it('GET /projects/{id} carries the same level as the list and its main reason (a serious signal first), economics only with finance', async () => {

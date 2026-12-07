@@ -12,11 +12,12 @@ const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}
 const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true })
 const { data: summary, refresh: reloadSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
 /** The header's health (level and main reason, the server's reading for me): read again with the counters, so solving
- *  the task behind «En risc» changes the header too. Only those two fields: a draft of the project's data is untouched. */
+ *  the task behind «En risc» changes the header too, and when the health card acknowledges or withdraws a signal. Only
+ *  those two fields change (a new object: the data is a shallow ref); the details' draft keeps what was typed. */
 async function refreshHealth() {
   try {
-    const p = await $fetch<{ healthLevel?: string | null, healthSignal?: string | null }>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
-    if (project.value) Object.assign(project.value, { healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null })
+    const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
+    if (project.value) project.value = { ...project.value, healthLevel: p.healthLevel ?? null, healthSignal: p.healthSignal ?? null }
   }
   catch { /* the header keeps the last reading; the page's own errors say the rest */ }
 }
@@ -507,7 +508,7 @@ const financeLinks = computed(() => ({
         <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
 
         <template v-else-if="tab === 'summary'">
-          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" />
+          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth" />
           <div v-if="summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
           <ProjectHours
             v-else-if="summary" :project="project" :summary="summary" :agreed-amount="amount" :can-finance="!!me?.canViewFinance"

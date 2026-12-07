@@ -17,7 +17,7 @@ const qSent = ref(q.value)
 let qTimer: ReturnType<typeof setTimeout> | undefined
 watch(q, (v) => { clearTimeout(qTimer); qTimer = setTimeout(() => { qSent.value = v }, 250) })
 onBeforeUnmount(() => clearTimeout(qTimer))
-const { data, refresh, error } = await useFetch('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: qSent.value || undefined, sort: sort.value })) })
+const { data, refresh, error } = await useFetch('/api/v1/projects', { query: computed(() => ({ status: status.value || undefined, areaId: areaId.value || undefined, q: qSent.value || undefined, sort: sort.value, health: 'mine' as const })) })
 const { data: areas } = await useFetch('/api/v1/areas')
 const usableAreas = computed(() => (areas.value ?? []).filter(a => a.isMember && !a.archivedAt))
 const { data: clients } = await useFetch('/api/v1/clients', { query: { status: 'active' } })

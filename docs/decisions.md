@@ -524,7 +524,7 @@ per arribar al 9/10 en UI i en UX i s'itera fins que hi arriben ([revisions](../
 |---|---|---|
 | Versió v0.36.0 | CONFIRMAT (2026-12-07) | la v0.35.0 queda per a l'Inici de comptabilitat (planificada) |
 | Les dades derivades de la fila les calcula el servidor | INICIAL | `loggedMinutes`, `subtasks` i `overEstimate` a `GET /tasks`, `GET /tasks/{id}` i el tauler; `overEstimate` només amb estimació (`null` no compta, `0` sí) |
-| Una sola lectura de salut | INICIAL | la llista de Projectes, la capçalera del projecte (`GET /projects/{id}`: `healthLevel`, `healthSignal`) i la cartera fan servir la lectura de qui mira |
+| Una sola lectura de salut a la pantalla | INICIAL | la llista de Projectes (`GET /projects?health=mine`), la capçalera del projecte (`GET /projects/{id}?health=true`: `healthLevel`, `healthSignal`) i la cartera fan servir la lectura de qui mira, només a petició perquè avalua; sense el paràmetre, `GET /projects` torna la lectura d'equip desada, com abans (contracte v1) |
 | Paginació de la llista global | INICIAL | ruta nova `GET /tasks/page` (`{ items, total, nextCursor }`, cursor opac); `GET /tasks` no canvia (contracte estable); la pestanya del projecte llegeix totes les pàgines i filtra al client |
 | Cerca del títol per paraules | INICIAL | `q` troba les paraules en qualsevol ordre, sense accents ni majúscules (`containsWords`), igual a la llista, el tauler, el CSV i la llista del projecte; abans era una frase contínua: només n'amplia els resultats |
 | CSV des del tauler | INICIAL | `set=board` exporta el conjunt del tauler (obertes i tancades dels últims 14 dies), no el de la llista |

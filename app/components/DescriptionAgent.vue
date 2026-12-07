@@ -6,7 +6,8 @@
 interface Suggestion { id: string, authorId: string, authorName: string, note: string | null, body: string, stale: boolean, threadId: string | null }
 interface EditorApi { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void }
 const props = defineProps<{ resource: { type: 'task' | 'project', id: string }, label: string, version: number, openRequests: number, openSuggestions: number, editor: EditorApi | null }>()
-const emit = defineEmits<{ changed: [], sent: [] }>()
+/** `changed`: a suggestion was decided; `replaced` when an accepted one replaced the description. */
+const emit = defineEmits<{ changed: [replaced: boolean], sent: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 const uid = useId()
@@ -57,13 +58,14 @@ async function decide(markdown: string | null) {
   const s = reviewing.value
   reviewing.value = null
   if (!s) return
+  let replaced = false
   try {
     if (markdown === null) await $fetch(`/api/v1/description-suggestions/${s.id}/reject` as string, { method: 'POST', body: {} })
-    else await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: props.version } })
+    else { await $fetch(`/api/v1/description-suggestions/${s.id}/accept` as string, { method: 'POST', body: { description: markdown, version: props.version } }); replaced = true }
     toasts.success(markdown === null ? t('descriptionAgent.rejected') : t('descriptionAgent.accepted'))
   }
   catch (e) { toasts.error(e) }
-  emit('changed')
+  emit('changed', replaced)
 }
 const postponed = () => { reviewing.value = null }
 async function reject(s: Suggestion) {
@@ -72,7 +74,7 @@ async function reject(s: Suggestion) {
     toasts.success(t('descriptionAgent.rejected'))
   }
   catch (e) { toasts.error(e) }
-  emit('changed')
+  emit('changed', false)
 }
 defineExpose({ open, decide, postponed, agents: computed(() => active.value.length) })
 </script>
