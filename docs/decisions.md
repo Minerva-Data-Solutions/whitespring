@@ -477,6 +477,19 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
 
+## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, planificada)
+
+Totes CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [El model de teclat](../product/plans/keyboard-first/decisions/03-el-model-de-teclat.md) | CONFIRMAT | tasca actual = full obert o fila activa; ⌘K hi actua; lletres S A I D P E T L + Enter, cadascuna amb un selector; sense números |
+| [Llistes, selecció i bloc](../product/plans/keyboard-first/decisions/04-llistes-seleccio-i-accions-en-bloc.md) | CONFIRMAT | fila activa amb J/K i una parada de Tab; X, Maj+↑↓, ⌘A; tauler amb fletxes i `S`; Tasques primer |
+| [Cerca, obrir i crear](../product/plans/keyboard-first/decisions/05-cerca-obrir-i-crear.md) | CONFIRMAT | cerca sense accents amb estat, persona i venciment; «Les meves obertes» i «Recents»; obrir al lloc; `c` obre el full |
+| [Desfer, confirmar i errors](../product/plans/keyboard-first/decisions/06-desfer-confirmar-i-errors.md) | CONFIRMAT | avís amb «Desfés» i ⌘Z, cap diàleg; `409` rellegeix sense reintentar; el bloc diu quines han xocat |
+| [Accessibilitat, teclats i ajuda](../product/plans/keyboard-first/decisions/07-accessibilitat-teclats-i-ajuda.md) | CONFIRMAT | preferència «Dreceres d'una tecla» (WCAG 2.1.4); Bloq Maj, `/` amb Maj, ⌘/Ctrl, res amb ⌥; `?` amb cerca |
+| [API, abast i versió](../product/plans/keyboard-first/decisions/08-api-abast-i-versio.md) | CONFIRMAT | v0.33.0; `PATCH /tasks` en bloc amb `version` per tasca; moure de projecte, comentaris, subtasques i sintaxi en línia, FUTUR |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

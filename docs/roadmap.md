@@ -50,6 +50,8 @@ Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.m
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
+Planificada: **v0.33.0**, tot amb el teclat ([spec](../product/specs/keyboard-first.md)), amb el pla tancat: ⌘K i lletres que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`.
+
 Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.
 
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
