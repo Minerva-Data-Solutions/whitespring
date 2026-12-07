@@ -346,7 +346,8 @@ function onFocusOut(ev: FocusEvent) {
   commit()
 }
 // `flush`: the listener is debounced; before the page leaves (close, another task) it reads what is on screen now.
-defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, flush: () => { if (editor && !review.active) publish(editor.action(getMarkdown())) }, startReview, reviewing: () => review.active })
+// `reviewing`: also while a review's kept changes are being saved (another review waits for the page's answer).
+defineExpose({ focus: () => view()?.focus(), isDirty: () => dirty, flush: () => { if (editor && !review.active) publish(editor.action(getMarkdown())) }, startReview, reviewing: () => review.active || settling })
 </script>
 
 <template>

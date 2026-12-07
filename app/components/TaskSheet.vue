@@ -36,9 +36,9 @@ const task = ref<Sheet | null>(null)
 const failed = ref(false)
 const description = ref<string | null>(null)
 const loads = ref(0) // remounts the editor after a (re)load that brings another description
-let reviewedEditor = -1 // the editor (its `loads`) that finished a review with kept changes: read-only until remounted
+let reviewedEditor: EditorApi | null = null // the editor that finished a review with kept changes: read-only until remounted
 function onReviewed(markdown: string | null) {
-  if (markdown !== null) reviewedEditor = loads.value
+  if (markdown !== null) reviewedEditor = editorRef.value
   agentPanel.value?.decide(markdown)
 }
 type EditorApi = { startReview: (markdown: string) => void, reviewing: () => boolean, focus: () => void, flush: () => void }
@@ -52,14 +52,17 @@ async function afterAgent(reviewed: boolean) {
   if (task.value) await load(task.value.id, reviewed ? { remountEditor: reviewedEditor } : {})
 }
 /** A request was sent: only the counts and the version move (the editor stays as it is, with the focus). */
-async function afterSent() {
+function afterSent() {
   const s = task.value
   if (!s) return
-  try {
-    const fresh = await $fetch<Sheet>(`/api/v1/tasks/${s.id}` as string)
-    Object.assign(s, { openRequests: fresh.openRequests, openSuggestions: fresh.openSuggestions, version: fresh.version, description: fresh.description })
-  }
-  catch { /* the counts stay as they were */ }
+  return serial(async () => { // a read, in the writes' queue like every read of the sheet
+    if (task.value !== s) return
+    try {
+      const fresh = await $fetch<Sheet>(`/api/v1/tasks/${s.id}` as string)
+      Object.assign(s, { openRequests: fresh.openRequests, openSuggestions: fresh.openSuggestions, version: fresh.version, description: fresh.description })
+    }
+    catch { /* the counts stay as they were */ }
+  })
 }
 const worked = ref<{ open: () => void } | null>(null)
 /** Time added: the hours on the sheet (and the page under it) move. */
@@ -103,14 +106,14 @@ watch(conflict, (c) => { if (!c) showTheirs.value = false })
  * Reads the task. The same task read again (a refused change, time added, someone else's write) keeps a description
  * being written: only another task, a description that changed on the server with no draft, or `remount` reset it.
  */
-async function load(id: string, opts: { remountEditor?: number } = {}) {
+async function read(id: string, opts: { remountEditor?: EditorApi | null } = {}) {
   failed.value = false
   try {
     const s = await $fetch<Sheet>(`/api/v1/tasks/${id}` as string)
     if (taskId.value !== id) return // another task was opened meanwhile
     // A decided suggestion remounts the editor that reviewed it, if it is still there (another read may have shown a
     // newer description in a new editor, where someone may be typing already).
-    const remount = opts.remountEditor !== undefined && opts.remountEditor === loads.value
+    const remount = opts.remountEditor !== undefined && opts.remountEditor === editorRef.value
     const before = task.value
     const same = before?.id === id
     // An older read than what the sheet shows (two reads crossed) is dropped. A remount it was asked for (a decided
@@ -136,6 +139,10 @@ async function load(id: string, opts: { remountEditor?: number } = {}) {
   }
   catch { failed.value = true }
 }
+
+/** Every read of the sheet goes through the writes' queue, so none lands between a write and its answer (a stale
+ *  object, a base moved by a late answer); a read made inside a write calls `read` itself. */
+const load = (id: string, opts: { remountEditor?: EditorApi | null } = {}) => serial(() => read(id, opts))
 
 async function follow(id: string | null, before: string | null) {
   if (id) {
@@ -301,7 +308,7 @@ async function patch(fields: Record<string, unknown>) {
     catch (e) {
       note('')
       toasts.error(e)
-      await load(s.id)
+      await read(s.id) // already in the queue
       refused++
       return false
     }
@@ -442,13 +449,13 @@ async function saveDescription(opts: { overwrite?: boolean } = {}): Promise<bool
       try {
         const sent = description.value
         const r = await $fetch<Partial<Sheet>>(`/api/v1/tasks/${s.id}` as string, { method: 'PATCH', body: { version: s.version, description: sent } })
-        // Onto the task shown (a read meanwhile may have replaced the object), unless that one is already newer.
-        const shown = task.value?.id === s.id ? task.value : s
-        if (r.version === undefined || shown.version <= r.version) Object.assign(shown, r)
+        Object.assign(s, r)
         // Ours now: what is typed meanwhile builds on it (no conflict), and the text sent counts as saved even when the
-        // server stored it trimmed — while the server still has that text.
-        base.value = shown.description ?? null
-        savedDraft = { id: s.id, text: sent, stored: shown.description ?? null }
+        // server stored it trimmed — while the server still has that text. (No read lands meanwhile: they queue too.)
+        if (task.value === s) {
+          base.value = s.description ?? null
+          savedDraft = { id: s.id, text: sent, stored: s.description ?? null }
+        }
         changed = true
         descError.value = null
         if (sheetRef.value) updates.emit([sheetRef.value])
