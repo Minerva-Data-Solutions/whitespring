@@ -2,6 +2,12 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.32.0 — app d'escriptori per al Mac (en construcció)
+
+| Tiquet | Prova | Resultat |
+|---|---|---|
+| OR-1 el servidor accepta l'app | `tests/oauth.test.ts` › «the Mac app»: la instal·lació serveix el client i el resol sense xarxa; un esquema privat només si el client el declara exactament i porta un punt (`myapp:` rebutjat, `com.example.app:` acceptat només tal com està declarat); un inici de sessió complet torna per `app.whitespring.desktop:` amb un token que fa `GET /timer`, `POST /timer/start` i `POST /quick-items`; la renovació accepta `/mcp` o `/api/v1` i rebutja qualsevol altre recurs; Configuració → API mostra l'esquema; el descobriment publica `/api/v1` com a recurs | 11 de 11 a `oauth`; `mcp`, `api-access`, `contracts`, `site` en verd; tipus nets |
+
 ## v0.30.0 — salut dels projectes (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'Cache-Control', 'no-store')
     return {
       clientName: r.client.clientName, clientId: r.client.clientId, clientHost: new URL(r.client.clientId).host,
-      redirectHost: r.redirectHost, loopback: r.loopback, requestedScope: r.requestedScope,
+      redirectHost: r.redirectHost, loopback: r.loopback, native: r.native, requestedScope: r.requestedScope,
     }
   }
   catch (err) { return oauthError(event, err) }
