@@ -15,9 +15,9 @@ import { expectFail, makeUser, resetDb } from './helpers'
 beforeEach(resetDb)
 
 /** A theme row as OR-2's service would store it (its own API comes in OR-2). */
-async function theme(owner: Actor, o: { shared?: boolean, archived?: boolean, base?: 'light' | 'dark', surface?: string } = {}) {
+async function theme(owner: Actor, o: { shared?: boolean, archived?: boolean, base?: 'light' | 'dark', surface?: string, name?: string } = {}) {
   const [t] = await getDb().insert(themes).values({
-    name: 'Mine', base: o.base ?? 'dark', colors: o.surface ? { surface: o.surface } : {}, ownerId: owner.userId,
+    name: o.name ?? 'Mine', base: o.base ?? 'dark', colors: o.surface ? { surface: o.surface } : {}, ownerId: owner.userId,
     shared: o.shared ?? false, archivedAt: o.archived ? new Date() : null,
   }).returning()
   return t!
@@ -87,7 +87,7 @@ describe('the installation\'s default theme', () => {
     expect((await getSettings()).defaultTheme).toBe('auto')
     expect((await getPublicSettings()).defaultTheme).toBe('auto')
     await updateSettings(admin, { defaultTheme: 'nord' })
-    expect((await getMe(ana)).activeTheme).toEqual({ id: 'nord', base: 'dark', surface: '#3b4252' })
+    expect((await getMe(ana)).activeTheme).toEqual({ id: 'nord', base: 'dark', surface: '#3b4252', css: null })
     expect((await getPublicSettings()).defaultTheme).toBe('nord')
     await updateMyPreferences(ana, { theme: 'solarized-light' })
     expect((await getMe(ana)).activeTheme.id).toBe('solarized-light')
@@ -108,7 +108,7 @@ describe('the installation\'s default theme', () => {
 
     const team = await theme(ana, { shared: true, base: 'light', surface: '#ffffff' })
     expect((await updateSettings(admin, { defaultTheme: team.id })).defaultTheme).toBe(team.id)
-    expect((await getMe(ana)).activeTheme).toEqual({ id: team.id, base: 'light', surface: '#ffffff' })
+    expect((await getMe(ana)).activeTheme).toMatchObject({ id: team.id, base: 'light', surface: '#ffffff' })
     expect((await getPublicSettings()).defaultTheme).toBeNull()
     // No longer shared: nobody gets it any more, not even its owner as the default (auto instead).
     await getDb().update(themes).set({ shared: false }).where(eq(themes.id, team.id))
@@ -121,5 +121,36 @@ describe('the installation\'s default theme', () => {
     await expectFail(updateSettings(ana, { defaultTheme: 'dracula' }), 403)
     expect(routes.updateSettings.adminOnly).toBe(true)
     expect(() => authorize(routes.updateSettings, { ...ana, role: 'admin', tokenId: 'x', scope: 'write' } as Actor)).toThrow()
+  })
+})
+
+describe('the CSS of a theme of one\'s own in /me (OR-3: the server render puts it in a <style>)', () => {
+  it('comes only for a visible, non-archived theme, built from its colours: never its name, nothing else', async () => {
+    const ana = await makeUser('member', 'Ana')
+    const mia = await makeUser('member', 'Mia')
+    // A name that would break out of a <style> if it were ever written there.
+    const own = await theme(ana, { base: 'dark', surface: '#202020', name: '</style><script>alert(1)</script>' })
+    const me = await updateMyPreferences(ana, { theme: own.id })
+    const css = me.activeTheme.css!
+    expect(css.startsWith(':root[data-theme="custom"]{')).toBe(true)
+    expect(css).toContain('--color-base-100:#202020')
+    expect(css).toContain('color-scheme:dark')
+    expect(css).not.toMatch(/[<>`\\]|script|alert/i)
+    // Every declaration is a known property and a hex colour, rgba() or a scheme.
+    for (const decl of css.slice(css.indexOf('{') + 1, -1).split(';')) expect(decl).toMatch(/^(--[a-z0-9-]+|color-scheme):(#[0-9a-f]{6}|rgba\(\d+, \d+, \d+, \.\d+\)|light|dark)$/)
+    // A preset carries none.
+    expect((await updateMyPreferences(ana, { theme: 'nord' })).activeTheme.css).toBeNull()
+    // Someone else's private theme never: not even as the installation's default (refused) nor once archived.
+    const miaPrivate = await theme(mia)
+    await expectFail(updateMyPreferences(ana, { theme: miaPrivate.id }), 400, 'theme_not_found')
+    await updateMyPreferences(ana, { theme: own.id })
+    await getDb().update(themes).set({ archivedAt: new Date() }).where(eq(themes.id, own.id))
+    expect((await getMe(ana)).activeTheme).toEqual({ id: 'auto', base: null, surface: null, css: null })
+    // The shared default reaches everyone without their own, with its CSS; a client user never gets one.
+    const admin = await makeUser('admin', 'Admin')
+    const team = await theme(mia, { shared: true, base: 'light', surface: '#fefefe' })
+    await updateSettings(admin, { defaultTheme: team.id })
+    expect((await getMe(admin)).activeTheme.css).toContain('--color-base-100:#fefefe')
+    expect((await getMe({ ...ana, role: 'client' })).activeTheme.css).toBeNull()
   })
 })

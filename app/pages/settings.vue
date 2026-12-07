@@ -58,10 +58,13 @@ const { data: entities, refresh: refreshEntities, error: entitiesError } = await
 // ---- general
 const general = reactive({ companyName: '', brandName: '', appShortName: '', logoUrl: '', primaryColor: '#4d5575', timezone: '', currency: 'EUR', longSessionMinutes: 600, workdayStart: '09:00', legalText: '', quotaGb: 1, defaultTheme: 'auto' })
 watchEffect(() => settings.value && Object.assign(general, { ...settings.value, appShortName: settings.value.appShortName ?? '', logoUrl: settings.value.logoUrl ?? '', legalText: settings.value.legalText ?? '', quotaGb: (settings.value.clientFileQuotaBytes ?? 1e9) / 1e9, defaultTheme: settings.value.defaultTheme ?? 'auto' }))
-/** The installation's theme (themes OR-1): the presets, and the shared theme in use (OR-3 lists every shared one). */
+/** The installation's theme (themes OR-1, OR-3): the presets and every theme shared with the team. */
+const { data: themeList } = await useThemes()
+const sharedThemes = computed(() => (themeList.value ?? []).filter(x => !x.preset && x.shared))
 const defaultThemes = computed(() => [
   ...THEME_PRESET_IDS.map(id => ({ value: id as string, label: t(`settings.appearance.preset.${id}`) })),
-  ...(isThemePresetId(general.defaultTheme) ? [] : [{ value: general.defaultTheme, label: t('settings.appearance.custom') }]),
+  ...sharedThemes.value.map(x => ({ value: x.id, label: x.name })),
+  ...(isThemePresetId(general.defaultTheme) || sharedThemes.value.some(x => x.id === general.defaultTheme) ? [] : [{ value: general.defaultTheme, label: t('settings.appearance.custom') }]),
 ])
 async function saveGeneral() {
   // The theme goes only when it changes: an unchanged shared theme is not checked again.

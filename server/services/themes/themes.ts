@@ -22,11 +22,14 @@ type Row = typeof themes.$inferSelect
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const notFound = (): never => fail(404, 'theme_not_found')
-const visible = (actor: Actor) => or(eq(themes.ownerId, actor.userId), eq(themes.shared, true))!
+const visible = (actor: Pick<Actor, 'userId'>) => or(eq(themes.ownerId, actor.userId), eq(themes.shared, true))!
 const canManage = (actor: Actor, t: Pick<Row, 'ownerId' | 'shared'>) => t.ownerId === actor.userId || (t.shared && actor.role === 'admin')
 
-/** A theme row `actor` may see (theirs or shared, archived included), or null. Never a preset: check `isPresetId` first. */
-export async function findVisibleTheme(actor: Actor, id: string, db: DbOrTx = getDb()) {
+/**
+ * A theme row `actor` may see (theirs or shared, archived included), or null. Never a preset: check `isPresetId` first.
+ * The one rule of who sees a theme: the API (here) and the theme a person is drawn with (preference.ts) both use it.
+ */
+export async function findVisibleTheme(actor: Pick<Actor, 'userId'>, id: string, db: DbOrTx = getDb()) {
   if (!UUID.test(id)) return null
   const [t] = await db.select().from(themes).where(and(eq(themes.id, id), visible(actor)))
   return t ?? null

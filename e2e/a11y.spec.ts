@@ -61,6 +61,16 @@ const VIEWS: View[] = [
   { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
   { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
+  // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
+  // editing (the theme read, its ignored keys and the sample).
+  { name: 'theme-editor', role: 'admin', path: '/settings?tab=appearance', open: 'Nou tema', act: async (page) => {
+    await page.locator('dialog[data-theme-editor] [data-contrast-report]').waitFor()
+  } },
+  { name: 'theme-import', role: 'admin', path: '/settings?tab=appearance', open: 'Importar JSON', act: async (page) => {
+    await page.getByLabel('Enganxa el tema').fill('@plugin "daisyui/theme" { name: "a11y"; --color-base-200: #f4f1ea; --color-primary: #35506b; --radius-box: 1rem; }')
+    await page.getByRole('button', { name: 'Llegeix', exact: true }).click()
+    await page.locator('dialog[data-theme-editor] [data-ignored-keys]').waitFor()
+  } },
   { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },

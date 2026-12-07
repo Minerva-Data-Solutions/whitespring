@@ -2,13 +2,13 @@
 // chosen, and which theme a person actually sees. `user.theme` and `instance_settings.default_theme` are text (a preset
 // id or a theme uuid), checked here, not by a foreign key: a theme archived or no longer shared since it was chosen
 // simply stops applying and the next one down is used (own choice → installation default → `auto`).
-import { and, eq, isNull, or } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../../database'
-import { themes, type ThemeBase } from '../../database/schema'
+import type { ThemeBase, ThemeColors } from '../../database/schema'
 import { fail } from '../errors'
-import { isPresetId, presetById, WHITESPRING_DARK, WHITESPRING_LIGHT } from './presets'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { resolveColors } from './colors'
+import { themeCss } from './css'
+import { isPresetId, presetById } from './presets'
+import { findVisibleTheme } from './themes'
 
 /** What the page needs to draw a theme before it paints: `data-theme`, its base and the window colour. */
 export interface ActiveTheme {
@@ -18,26 +18,32 @@ export interface ActiveTheme {
   base: ThemeBase | null
   /** The surface colour (the installed app's window and the browser bar); null for `auto` (one per system scheme). */
   surface: string | null
+  /**
+   * A theme of one's own: its CSS (`:root[data-theme="custom"]{…}`), generated here from its validated colours only
+   * (never its name or any other text), for the page's <style> on server render (decisions 9 and 12). null for presets.
+   */
+  css: string | null
 }
 
-export const AUTO_THEME: ActiveTheme = { id: 'auto', base: null, surface: null }
+export const AUTO_THEME: ActiveTheme = { id: 'auto', base: null, surface: null, css: null }
 
-/** A non-archived theme `userId` may pick: their own or shared with the team. `sharedOnly` for the installation's default. */
-async function visibleTheme(db: DbOrTx, id: string, userId: string | null, sharedOnly = false) {
-  if (!UUID.test(id)) return null
-  const who = sharedOnly || !userId ? eq(themes.shared, true) : or(eq(themes.shared, true), eq(themes.ownerId, userId))
-  const [t] = await db.select({ id: themes.id, base: themes.base, colors: themes.colors, shared: themes.shared }).from(themes)
-    .where(and(eq(themes.id, id), isNull(themes.archivedAt), who))
-  return t ?? null
+/**
+ * A non-archived theme `userId` may pick: their own or shared with the team (the same rule as the API's, `findVisibleTheme`).
+ * `sharedOnly` for the installation's default.
+ */
+async function visibleTheme(db: DbOrTx, id: string, userId: string, sharedOnly = false) {
+  const t = await findVisibleTheme({ userId }, id, db)
+  return t && !t.archivedAt && (!sharedOnly || t.shared) ? t : null
 }
 
-function activeOf(t: { id: string, base: ThemeBase, colors: { surface?: string } }): ActiveTheme {
-  return { id: t.id, base: t.base, surface: t.colors.surface ?? (t.base === 'dark' ? WHITESPRING_DARK : WHITESPRING_LIGHT).surface }
+function activeOf(t: { id: string, base: ThemeBase, colors: ThemeColors }): ActiveTheme {
+  const colors = resolveColors(t.base, t.colors)
+  return { id: t.id, base: t.base, surface: colors.surface, css: themeCss(t.base, colors) }
 }
 
 function presetActive(id: string): ActiveTheme {
   const p = presetById(id)
-  return !p || p.id === 'auto' ? AUTO_THEME : { id: p.id, base: p.base, surface: p.colors.surface }
+  return !p || p.id === 'auto' ? AUTO_THEME : { id: p.id, base: p.base, surface: p.colors.surface, css: null }
 }
 
 /**
