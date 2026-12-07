@@ -2,10 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 
-## [0.34.0] — sense publicar
+## [Unreleased]
 
-### Changed
+### Added
 
-- **Inici de comptabilitat** ([brief](../features/accounting-home-glance.md)): «Per cobrar» i «Per pagar» a dalt, amb
-  una barra d'obert i vençut i el desglossament per dies de retard; a sota, el flux de caixa amb entrades amunt, sortides
-  avall i el resultat al mateix eix, i «Entrades − Sortides = Resultat» del període.
+- Temes predeterminats (Automàtic, Whitespring clar i fosc, Dracula, Nord, Solarized clar) i tema per persona.
+- Tema per defecte de la instal·lació (admin).
+- Temes propis amb editor, vista prèvia, informe de contrast, importar i exportar JSON (propi i DaisyUI 5) i compartir.
+- `/api/v1/themes` i les eines MCP corresponents.

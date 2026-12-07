@@ -29,7 +29,9 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
 | v0.33.1 | sense publicar | La pàgina de dreceres a l'app (`/shortcuts`, del mateix registre que `?`); a Avui, «Necessita atenció» com a botó amb comptador i la llista ràpida al costat d'«Ara», desplaçable |
+| v0.30.0 | 2026-12-07 | Salut dels projectes: vuit senyals amb regles explícites, Cartera a Projectes, targeta al Resum amb reconeixements, projectes en risc a Avui, avís al responsable i activador `project.health_worsened`; llindars a Configuració i tot per API i MCP |
 | v0.33.0 | 2026-12-07 | Tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, fila activa, selecció i canvis en bloc a les llistes i el tauler, J/K al full, desfer amb ⌘Z, `?` amb cerca i dreceres d'una tecla apagables; `PATCH /tasks` en bloc per a agents |
+| v0.32.0 | 2026-12-07 | App de Mac: el servidor accepta l'app nativa per entrar (OAuth amb esquema privat, `/api/v1` com a recurs) i enllaça la baixada; l'app 0.1.0, a la barra de menús, al repositori públic `whitespring-mac` |
 | v0.31.2 | 2026-12-07 | La landing ensenya l'Avui nou real (captures de l'app amb dades de mostra) |
 | v0.31.1 | 2026-12-07 | La versió de Whitespring al peu de Configuració i a `GET /settings` (`appVersion`) |
 | v0.31.0 | 2026-12-07 | Avui, el dia d'un cop d'ull: Ara, Necessita atenció, el dia en una línia del temps per moure blocs amb el teclat, el ratolí o un diàleg (amb desfer), tasques, setmana i equip; tot per API |
@@ -48,13 +50,15 @@ Changelogs a `product/v<versió>/changelog.md`.
 
 ## Ara
 
-Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
+Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md)), la salut dels projectes: cartera amb motius, reconeixements, avisos i llindars. Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
-Planificada: **v0.34.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
+Planificada: **v0.34.0**, temes: predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i temes propis amb editor, contrast comprovat i JSON ([brief](../product/features/themes.md) · [spec](../product/specs/themes.md)).
 
-Planificada: **v0.32.0**, app d'escriptori per al Mac ([spec](../product/specs/desktop-app.md)), amb el pla tancat; abans de construir-la, el compte de desenvolupador d'Apple de Minerva, Xcode i el repositori `whitespring-mac`.
+Planificada: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
+
+Publicada el 2026-12-07: la v0.32.0 ([changelog](../product/v0.32.0/changelog.md)), l'app de Mac (`whitespring-mac` 0.1.0) i el servidor que l'accepta. Per distribuir-la signada i notaritzada (i amb actualitzacions de Sparkle) falta el compte de desenvolupador d'Apple de Minerva.
 
 **Comptabilitat** (prioritat 1 del propietari, 2026-12-01; [mapa `accounting`](../product/plans/accounting/map.md)),
 en quatre versions:
@@ -87,9 +91,10 @@ en quatre versions:
    ([brief](../product/features/accounting-treasury.md), [spec](../product/specs/accounting-treasury.md)).
 5. Nòmines i tarifes de cost ([brief](../product/features/accounting-assets-payroll.md)).
 
-Després: salut dels projectes (v0.30.0, INICIAL), amb les decisions tancades (2026-12-02):
-[mapa `project-health`](../product/plans/project-health/map.md) · [brief](../product/features/project-health.md) ·
-[spec](../product/specs/project-health.md); a punt per construir des de l'OR-1.
+**v0.30.0, salut dels projectes:** publicada el 2026-12-07 ([changelog](../product/v0.30.0/changelog.md)): Cartera a Projectes, insígnia a la llista, targeta «Salut» al
+Resum amb reconeixements, projectes en risc a Avui, avís al responsable, activador `project.health_worsened`, llindars a
+Configuració, i tot per API, MCP, l'assistent i el resum setmanal ([mapa `project-health`](../product/plans/project-health/map.md) ·
+[brief](../product/features/project-health.md) · [spec](../product/specs/project-health.md)).
 
 Avui, el dia d'un cop d'ull (v0.31.0, CONFIRMAT): publicada el 2026-12-07
 ([mapa `today-cockpit`](../product/plans/today-cockpit/map.md) · [brief](../product/features/today-cockpit.md) ·

@@ -172,7 +172,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
-## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0)
+## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0, publicada 2026-12-07)
 
 | Decisió | Estat | Resum |
 |---|---|---|
@@ -181,6 +181,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Com es resumeix l'estat d'un projecte](../product/plans/project-health/decisions/03-com-es-resumeix-l-estat-d-un-projecte.md) | CONFIRMAT | quatre estats amb motius; greus: pressupost > 100 %, venciment passat, bossa esgotada; reconeixement amb motiu i data; només canvis d'estat |
 | [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
 | Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
+| Diferències en construir-ho ([spec](../product/specs/project-health.md#implementació-v0300--on-difereix-del-pla)) | INICIAL | a Avui, ítems `project_health` de «Necessita atenció» (no un bloc), de la lectura desada; la primera lectura és un canvi des de `null` sense avís; empitjorar inclou un senyal nou o més greu, avís només fins a en risc o fora de pla i si el responsable encara el veu; llegir avalua i desa; scheduler de 200 per tic; pressupost en import només `fixed_price`; insígnia de la llista desada i cartera en viu (esborrany, actiu, en pausa); `version` opcional a Configuració; «fora de pla»; `project_health` push per defecte |
 
 ## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0, publicada 2026-12-07)
 
@@ -464,7 +465,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | Landing revisada pel jutge | CONFIRMAT (propietari, 2026-12-04: «tres rondes… 9 de 10») | tres rondes i una comprovació final de Codex: UI 7 → 8 → 8,5 → 9 i UX 6 → 8 → 8 → 9 |
 | Captures de la landing | INICIAL | reals, amb les dades de mostra de `scripts/demo-seed.ts` i un portal fictici; només WebP (a les amplades que es mostren; «Amplia» obre la més gran), triades pel navegador segons l'amplada i el tema |
 
-## App d'escriptori per al Mac (mapa [desktop-app](../product/plans/desktop-app/map.md), v0.32.0, planificada)
+## App d'escriptori per al Mac (mapa [desktop-app](../product/plans/desktop-app/map.md), v0.32.0)
 
 Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installable-app 09](../product/plans/installable-app/decisions/09-apps-natives-i-widgets-despres-de-la-pwa.md) (esperar ús real).
 
@@ -476,6 +477,11 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Dades al moment](../product/plans/desktop-app/decisions/04-dades-al-moment.md) | CONFIRMAT | `GET /timer` cada 30 s, en despertar i després de cada acció |
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
+| Drecera sense KeyboardShortcuts | INICIAL | una drecera global pròpia (Carbon `RegisterEventHotKey`) amb quatre opcions a triar; sense cap dependència, i sense permís d'Accessibilitat |
+| Clauer clàssic | INICIAL | el Clauer de dades protegides demana un perfil de provisió (Developer ID); fins llavors, l'ítem del Clauer d'inici de sessió, només en aquest Mac i sense sincronitzar |
+| Sparkle i notarització després del compte d'Apple | INICIAL | la primera versió és un DMG signat ad hoc per provar-la; `scripts/build-app.sh` ja signa i notaritza amb Developer ID quan hi sigui; Sparkle entra amb la primera versió signada |
+| «Canvia de tasca» des d'«Ara toca» | INICIAL | el submenú surt de `GET /assist/next-task` (la suggerida i les alternatives, màxim 8), no d'`/today`: una sola lectura curta |
+| Enllaç de baixada buit per defecte | INICIAL | `NUXT_PUBLIC_DESKTOP_APP_URL` no té valor per defecte (res de Minerva al codi); cada instal·lació hi posa la seva pàgina de baixada |
 
 ## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, publicada 2026-12-07)
 
@@ -506,7 +512,7 @@ INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first
   lectura.
 
 
-## Inici de comptabilitat d'un cop d'ull (camí curt, v0.34.0, planificada)
+## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, planificada)
 
 CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una captura de l'inici d'Akaunting. Detall a la
 [spec](../product/specs/accounting-home-glance.md).
@@ -517,7 +523,7 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Per cobrar / per pagar | CONFIRMAT | total, barra obert/vençut amb text, «Vençut ▾» amb els dies de retard |
 | Flux de caixa | CONFIRMAT | entrades amunt, sortides avall, resultat al mateix eix; «Entrades − Sortides = Resultat» a la dreta; substitueix el gràfic de la v0.29.0 |
 | Ingressos i despeses | CONFIRMAT | el mateix estil al detall del període |
-| Versió i prototip | CONFIRMAT | v0.34.0, després de la v0.33.1; sense prototip |
+| Versió i prototip | CONFIRMAT | v0.35.0 (era la v0.34.0, que han pres els temes), després de la v0.33.1; sense prototip |
 
 ## ADR
 

@@ -25,4 +25,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, s
   vista, amb el focus a la llista). «Arrossegats per revisar» és més compacte. La columna del mig es queda amb els
   propers passos.
 - **Ajuda de `?`:** les fletxes de la setmana ja no amaguen les de la graella ni les d'Avui; files noves per als selectors.
-- La versió del `package.json` (i de Configuració) passa a 0.33.1; la v0.33.0 es va publicar sense pujar-la (hi deia 0.31.1).
+- La versió del `package.json` (i de Configuració) passa a 0.33.1 (la v0.33.0 es va publicar sense pujar-la).

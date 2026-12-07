@@ -47,6 +47,9 @@ L'administració **no és especial** pel que fa al contingut.
 | Amortització de la societat: prorrata i llindar de suggeriment (v0.28.0) | Amb la marca, només persones | No (la veu en lectura amb la marca) |
 | Inici de comptabilitat, saldos i moviments dels comptes, transferències i ajustos, registres de factures emeses i de cobraments (v0.29.0) | Amb la marca | Amb la marca (comptable) |
 | Comptes de tresoreria: crear i editar (tipus, saldo i data inicial, IBAN, moneda) (v0.29.0) | Amb la marca, només persones | No (els veu en lectura amb la marca) |
+| Veure la salut d'un projecte i la cartera (v0.30.0) | Dels projectes que veu; senyals d'economia amb «Imports» | Igual |
+| Reconèixer o retirar un senyal de salut (v0.30.0) | Sí, només persones (auditat) | Només dels projectes dels quals és responsable |
+| Llindars de la salut dels projectes (v0.30.0) | Sí | No |
 
 Les noves administracions tenen per defecte els permisos «Imports», «Publicació» i «Edita hores alienes», i la marca «Comptabilitat» (v0.26.0). Els membres no en tenen cap.
 
@@ -162,6 +165,7 @@ Decisió: [via d'OAuth per a MCP](../product/plans/agents-actius/decisions/06-vi
   - Res que surti fora: el que veu el client i els imports passen a ser una proposta (`approval_required`), que la mateixa persona confirma a la web.
   - Aprovar, editar ni rebutjar propostes (`assistant_not_allowed`).
   - Cap ruta només de sessió (tokens, persones, agents, configuració).
+- **L'app de Mac (v0.32.0):** és un client OAuth més, amb les mateixes regles d'assistent. Cada instal·lació en serveix el document (`/oauth/clients/mac`) i el resol sense anar a la xarxa. Torna a l'app per l'esquema privat `app.whitespring.desktop:`; un esquema privat només s'accepta si coincideix exactament amb el declarat pel client i porta un punt (mai `javascript:`, `data:` ni `file:`). Demana `APP_URL/api/v1` com a recurs.
 - **Auditoria:** el token porta el nom del client («Claude Code»), i l'auditoria guarda el `token_id`. La connexió (`oauth.grant`) i la desconnexió (`oauth.revoke`, amb el motiu) queden registrades.
 - **Revocar:** a Configuració → API → Assistents connectats, amb el client (RFC 7009), si es reutilitza un codi o un refresh token, en desactivar la persona i en apagar `MCP_OAUTH`. A la petició següent, el token deixa de funcionar.
 
@@ -564,6 +568,28 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
 - **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
   xifrada i mai es mostra ni es comparteix.
 
+## Salut dels projectes (v0.30.0)
+
+Decisions: [on es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md).
+
+- **Qui la veu:** qui veu el projecte (persones i agents, també amb un token `read`); un projecte que no es veu ni surt
+  ni compta a la cartera, i la ruta d'un projecte que no es veu respon 404. L'àrea personal d'una altra persona no hi
+  surt mai, tampoc per a l'admin.
+- **Economia:** `cost_incomplete` i el pressupost en import (`basis: "amount"`) només surten a qui té «Imports»; sense
+  el permís són absents (no «ocults») i el nivell és el de la lectura d'equip. Cap resposta porta imports: el valor és
+  un percentatge.
+- **Lectura d'equip:** el que es desa, l'historial (`/health/changes`), l'avís, l'esdeveniment `project.health_worsened`,
+  la insígnia de la llista, Avui i el resum setmanal fan servir la lectura sense economia, de manera que cap d'ells
+  revela imports ni cost a qui no té el permís.
+- **Reconèixer i retirar:** el responsable del projecte o un admin, només persones (`personOnly`: un agent rep
+  `agent_not_allowed` i un assistent OAuth o el xat, `assistant_not_allowed`; un token personal sí que pot). Un membre
+  que no és el responsable rep 403. Es comprova contra la lectura de qui reconeix (amb «Imports» es pot reconèixer
+  `cost_incomplete`). Auditat amb el senyal, la data i l'id, mai el text del motiu.
+- **Avís `project_health`:** només al responsable i només si encara veu el projecte; el títol és el nom del projecte i el
+  nivell, mai imports.
+- **Llindars:** `PATCH /settings` (només admin, amb sessió); l'auditoria en desa els valors nous.
+- **Portal:** res de la salut surt a cap ruta del portal; els usuaris de client reben 403 a totes aquestes rutes.
+
 ## Avui (v0.31.0)
 
 - `GET /today` és de cada persona i només porta el que ja veu: tasques visibles, blocs propis, les seves sessions,
@@ -574,6 +600,8 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
   temporitzador. Treure el que queda (`drop`) és destructiu per a l'assistent (ho deixa pendent al fil).
 - `GET /today/team`: només l'admin (403 a la resta); hores, no tasques; l'àrea personal hi compta com a la vista de
   capacitat però mai s'hi detalla.
+- Des de la v0.30.0, els projectes en risc d'Avui són només els que la persona porta i veu, de la lectura d'equip (mai
+  economia).
 - Res d'Avui surt al portal.
 
 ## Previsió de capacitat (v0.19.0)

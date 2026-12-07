@@ -152,10 +152,32 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   suggeriments; vegeu [permissions](permissions.md) i [integrations](integrations.md).
 - Spec: [keyboard-first](../product/specs/keyboard-first.md).
 
+### Salut dels projectes (v0.30.0, publicada 2026-12-07)
+Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** o és **no avaluable**, i per què. Regles explícites al servidor (`server/services/health/`), cap model; desconegut no és «va bé» i l'avanç mai surt de les hores.
+- **On:** Projectes → **Cartera** (`?tab=portfolio`, filtres d'estat i responsable a l'adreça): els projectes en esborrany, actius i en pausa que la persona veu, primer fora de pla, després en risc, no avaluables i va bé; dins de cada grup, el més antic primer. Cada fila: projecte, client, responsable, insígnia (text + icona), motius en una línia i avanç. A la **llista de Projectes**, una insígnia al costat de l'estat (la darrera lectura d'equip, com a molt d'una hora). Al **Resum del projecte**, la targeta **Salut**: nivell i des de quan, avanç (o per què no se sap), senyals que compten amb valor i llindar enllaçats on es resolen, reconeguts a part (qui, motiu, fins quan) i no avaluables. A **Avui**, els projectes propis en risc o fora de pla dins de «Necessita atenció» (vegeu Avui).
+- **Avanç:** minuts estimats de les tasques fetes ÷ minuts estimats de les no cancel·lades (subtasques incloses); sense cap estimació, desconegut.
+- **Vuit senyals** (llindars per defecte entre parèntesis):
+  - `budget_ahead` — hores consumides per davant de l'avanç (consum ≥ avanç + 15 punts). En minuts contra la revisió vigent del pressupost; sense pressupost en minuts, només per a qui té economia i en projectes `fixed_price`, cost conegut ÷ import acordat. Més del 100 % és **greu**; sense avanç (cap estimació) és no avaluable, també per sobre del 100 %.
+  - `milestone_overdue` — fita oberta vençuda que encara té tasques obertes.
+  - `project_due` — venciment del projecte passat amb feina oberta (**greu**), o a 7 dies amb més del 20 % de l'estimació pendent.
+  - `inactive` — 14 dies sense activitat de l'equip (sessions, tasques, comentaris de l'equip, actualitzacions); sense cap activitat, compta des de la creació. Només projectes actius.
+  - `requests_unanswered` — sol·licitud del client oberta més de 3 dies laborables sense resposta. L'última paraula del client és la sol·licitud o un comentari seu; només respon un comentari de l'equip al fil del client.
+  - `tasks_blocked` — tasca bloquejada més de 5 dies laborables (des de `tasks.status_changed_at`). Dies laborables: jornada de l'empresa menys festius.
+  - `hour_bank_exhausted` — la bossa d'hores del mes amb el que queda ≤ 0 i hores disponibles o gastades (**greu**); sense mes de bossa, no avaluable.
+  - `cost_incomplete` — sessions tancades sense cost; només per a qui té economia.
+- **Nivell:** esborrany i en pausa → no avaluable; completats i arxivats no en tenen. Un senyal greu que compta → fora de pla; qualsevol altre → en risc; cap avaluable → no avaluable; si no, va bé (amb quants no avaluables).
+- **Dues lectures:** la de la persona (amb els seus permisos: els senyals d'economia només amb economia, absents sense) i la **d'equip** (sense economia), que és la que es desa, té historial, avisa i activa regles. Llegir el detall o la cartera avalua i desa la lectura d'equip (també amb un token de lectura).
+- **Reconèixer un senyal:** el responsable o un admin, només persones, amb motiu i data (de demà a avui + 30 dies, 14 per defecte, zona de la instal·lació), contra la seva pròpia lectura. Mentre dura, el senyal no compta; torna sol en arribar la data o si empitjora (nivell més alt o un element nou). «Retira» el torna a fer comptar. Auditat (senyal, data i id; mai el motiu).
+- **Canvis i avisos:** es desen només els canvis de nivell de la lectura d'equip. La primera lectura d'un projecte queda com a canvi des de `null` sense avís ni esdeveniment (desplegar no avisa els projectes que ja estaven en risc). Empitjorar és que el nivell puja, un senyal nou compta, un senyal es fa més greu o té un element nou; si el nivell nou és en risc o fora de pla, avís `project_health` al responsable (si encara veu el projecte; com a molt un per projecte i dia; títol «Projecte: en risc», mai imports; push per defecte, a «La teva feina» de les preferències) i esdeveniment `project.health_worsened` per a les automatitzacions. Millorar no avisa.
+- **Avaluació:** el scheduler avalua cada projecte com a molt un cop per hora, fins a 200 per tic, els més antics primer.
+- **Llindars:** Configuració → **Salut dels projectes** (admin): sis valors, «Restaura els valors per defecte»; s'apliquen a la propera avaluació.
+- **API i agents:** `GET /projects/health` (cartera), `GET /projects/{id}/health`, `GET /projects/{id}/health/changes`, `POST /projects/{id}/health/acknowledgements` i `DELETE …/acknowledgements/{signal}` (persones); `PATCH /settings` amb `healthThresholds`. Les lectures són eines MCP; el resum setmanal porta `healthChanges` i l'assistent troba «com van els projectes?». Res al portal.
+- Spec: [project-health](../product/specs/project-health.md).
+
 ### Avui, planificació i temps
 - **Avui** (v0.31.0, publicada 2026-12-07, el dia d'un cop d'ull; tot calculat al servidor a `GET /api/v1/today`): la data i el rellotge (des de l'hora del servidor); **Necessita atenció** com a botó amb comptador a la capçalera (v0.33.1); **Ara**, al costat de **la llista ràpida** (v0.33.1: a l'escriptori la fila fa l'alçada d'«Ara», com a mínim 26 rem, i al mòbil la llista es desplaça a partir de 28 rem; el títol i el camp per afegir sempre a la vista); **El dia** a tota l'amplada; i a sota tres columnes que creixen amb el seu contingut (Tasques d'avui i objectius · els propers passos amb clients · la setmana i, per a l'admin, l'equip avui). Al mòbil, el mateix ordre amb salts a dalt (llista ràpida, el dia, tasques).
   - **Ara**, per ordre: el temporitzador en marxa (Atura, Canvia de tasca…, Completa i atura) → el bloc en curs d'una tasca no feta (Comença) → ocupat al calendari connectat (diu quan acaba i què fer després) → la suggerència (la primera tasca d'avui sense bloc pendent, amb el motiu; Comença, Programa…) → res. A sota, el pròxim compromís («Després · en 25 min») i les hores amb la seva semàntica: planificades de la jornada (o «sense jornada no es pot dir quant et queda», mai 0), registrat (amb el temporitzador fins ara) i blocs pendents com a franja (els solapaments un sol cop).
-  - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.
+  - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb els meus projectes fora de pla (primer) o en risc (v0.30.0: segons la lectura d'equip desada, com a molt d'una hora, amb el motiu més greu; fins a 5 i «Veure'ls tots a la cartera», `/projects?tab=portfolio&owner=me`; el comptador pren el to rosa si n'hi ha un fora de pla), les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.
   - **El dia:** una línia del temps (8:00–19:00, eixamplada si cal) amb els blocs en carrils, el que s'ha fet, l'ocupació del calendari, «ara» i els conflictes (bloc amb ocupat i bloc amb bloc) en bandes i en un desplegable que els diu amb les hores; o la mateixa jornada com a **Llista** (la que llegeixen els lectors de pantalla i la que surt al mòbil, amb el que ha passat plegat). Els blocs **es replanifiquen** des d'aquí: arrossegant (amb l'interval i «✓» o «⚠ N» en viu), la vora dreta per a la durada, el teclat (← → 15 min, Maj+← → durada, Retorn) o el diàleg **Mou** (dia —avui i els sis laborables següents—, inici i durada, amb els conflictes dits abans de desar). Un bloc començat només mou o treu **el que queda** (el passat es queda); un de passat es **reprograma**; un de tasca feta no es mou. **Per programar** (tasques d'avui sense bloc) s'arrossega a la línia o es programa al primer forat d'1 h amb un clic; **→ Demà** passa un bloc al pròxim dia laborable a la mateixa hora o al primer forat. Cada canvi es pot **desfer** (botó o ⌘Z/Ctrl+Z) mentre dura la visita; si algú l'ha canviat mentrestant, es diu i no es desfà. Replanificar mai toca el temps registrat ni el temporitzador.
   - **Tasques d'avui:** les meves obertes que vencen avui o abans o tenen bloc avui, per urgència (vençuda → venç avui → hora del bloc → sense bloc; després prioritat), amb estat (canviable a la fila), prioritat, el seu bloc i «Programa» o «Reprograma».
   - **La teva setmana** (Unovis): hores planificades de dilluns a divendres dins del marc de la jornada, l'avís de cada dia per sobre en paraules i la setmana passada en una línia. **L'equip avui** (admin, plegable; plegat al mòbil): cada persona planificat vs jornada amb la mateixa escala, qui va per sobre, qui té hores sense planificar i qui no hi és.
@@ -628,6 +650,27 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   tenen push. No hi ha widgets ni apps natives.
 - Spec: [installable-app](../product/specs/installable-app.md).
 
+### App de Mac (v0.32.0)
+- **Una app nativa petita a la barra de menús** (repositori públic `whitespring-mac`, Swift i SwiftUI, sense
+  dependències), per al Mac amb macOS 15 o posterior. No té finestra web ni icona al Dock: tota la resta és a la web.
+- **Què ensenya:** la tasca en marxa i el temps en `h:mm` (es refresca amb cada lectura, cada 30 s); sense temporitzador,
+  només la icona. Al menú: «Atura», «Canvia de tasca» (la suggerida i les alternatives d'«Ara toca», màxim 8), o
+  «Comença la suggerida» si no n'hi ha cap en marxa; «Apunta a la llista…», «Obre Whitespring» (`/today` amb l'app per
+  defecte), «Actualitza», «Configuració…» i «Surt».
+- **Apunta a la llista:** una drecera global (⌃⌥Espai per defecte; ⌃⌥N, ⌃⌥W o ⌃⇧Espai a Configuració de l'app) obre
+  un camp flotant sobre qualsevol app; Retorn ho afegeix a la llista ràpida d'avui i Esc el tanca.
+- **Dades al moment:** llegeix `GET /timer` cada 30 s, en despertar el Mac i després de cada acció, i compta amb el
+  rellotge del servidor. «Ara toca» es rellegeix com a màxim cada 2 minuts. Cada acció porta la seva `Idempotency-Key`.
+- **Sense connexió:** l'element de la barra canvia d'icona, el menú diu «Sense connexió» i les accions queden
+  desactivades; no es posa res a la cua. Un error de l'API es diu al menú amb el text del codi.
+- **Entrar:** a Configuració de l'app s'escriu l'adreça de la instal·lació i «Entra» obre l'inici de sessió OAuth al
+  navegador (cal `MCP_OAUTH=on`). Sense OAuth, l'app demana un token personal de lectura i escriptura. Els tokens es
+  desen al Clauer del Mac (només en aquest Mac); «Tanca la sessió» els revoca. Si la sessió caduca o es revoca, l'app
+  torna a demanar d'entrar.
+- **Baixar-la:** Configuració → Accés per API i la landing enllacen a la baixada si la instal·lació la configura
+  (`NUXT_PUBLIC_DESKTOP_APP_URL`). Es distribueix com a DMG fora de l'App Store.
+- Spec: [desktop-app](../product/specs/desktop-app.md).
+
 ### API, agents i MCP
 - `/api/v1` amb un contracte Zod per ruta (validació + OpenAPI), errors amb `data.code` estable, `Idempotency-Key`, `version` (409 `stale`), filtres i límits; tokens personals i d'agent `read`/`write` amb límit de peticions.
 - Servidor MCP a `/mcp` amb una eina per ruta, en grups, i eines i prompts curats (què faig ara, planifica la setmana…). OAuth opcional (`MCP_OAUTH=on`) per a assistents com claude.ai.
@@ -665,7 +708,8 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 - Regles «quan passa X, fes Y» per projecte (el responsable) o per a tota la instal·lació (l'administració). Disparadors:
   tasques (creada, canvi d'estat o de responsable), portal (el client aprova o demana canvis, sol·licitud nova o que
   canvia d'estat, fitxer, comentari), venciments (a punt de vèncer, vençuda), llindar d'hores del pressupost, propostes
-  resoltes i programacions (dia, setmana o mes). Condicions «és un de / no és cap de»; d'1 a 5 accions en ordre: avisar,
+  resoltes, programacions (dia, setmana o mes) i, des de la v0.30.0, la salut d'un projecte que
+  empitjora (`project.health_worsened`, fins a en risc o només fins a fora de pla). Condicions «és un de / no és cap de»; d'1 a 5 accions en ordre: avisar,
   crear o canviar una tasca, escriure a un agent i enviar un webhook signat.
 - Actuen com qui les crea, amb els permisos revisats a cada execució; el que fa una regla no en dispara cap altra; cap
   acció publica res al client. Neixen desactivades, es proven en sec i tenen registre de 90 dies.

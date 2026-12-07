@@ -84,7 +84,8 @@ function when(r: Rule) {
   const n = Number(p.days)
   const extra = p.frequency ? `${tk(`automations.frequencies.${p.frequency}`, p.frequency)}, ${p.time}`
     : p.days !== undefined ? t('projectView.ruleDays', { n }, n)
-      : p.percent !== undefined ? t('projectView.rulePercent', { n: p.percent }) : ''
+      : p.percent !== undefined ? t('projectView.rulePercent', { n: p.percent })
+        : p.level ? t(`automations.healthLevels.${p.level === 'off_track' ? 'off_track' : 'at_risk'}`) : ''
   const event = tk(`automations.events.${k(r.trigger.type)}`, r.trigger.type)
   return extra ? `${event}: ${extra}` : event
 }

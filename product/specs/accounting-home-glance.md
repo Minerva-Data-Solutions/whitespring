@@ -2,7 +2,7 @@
 
 ## Version & scope
 
-**v0.34.0** · brief [features/accounting-home-glance.md](../features/accounting-home-glance.md) · camí curt del
+**v0.35.0** · brief [features/accounting-home-glance.md](../features/accounting-home-glance.md) · camí curt del
 pathfinder (sense mapa).
 
 **Dins:** R1–R6 del brief. **Fora:** ginys personalitzables, menú «⋮» per targeta, conversió de monedes, canvis d'API.
@@ -23,7 +23,7 @@ CONFIRMADES pel propietari al xat (2026-12-07, «Tot per defecte»), a partir d'
 4. **Mesos:** els del període triat a la capçalera (per defecte, de gener al mes actual); més de 12, es mou com ara.
 5. **Mòbil:** targetes una sota l'altra; barres més estretes; els totals en una línia sota el gràfic.
 6. **Ingressos i despeses** (meritació): al detall del període, amb el mateix estil divergent.
-7. **Versió:** v0.34.0; abans, la v0.33.1 (pàgina de dreceres i llista ràpida a Avui).
+7. **Versió:** v0.35.0 (era la v0.34.0, que han pres els temes); abans, la v0.33.1 (pàgina de dreceres i llista ràpida a Avui).
 8. **Prototip:** no; jutge d'UI amb captures durant la construcció.
 
 Decisions de spec, INICIALS:
@@ -75,5 +75,5 @@ Done means: el flux de caixa té entrades amunt, sortides avall, la línia de re
 - [ ] Proves de `app/utils/charts.ts` si hi ha lògica nova; e2e i axe.
 
 ### OR-3 — Docs i verificació
-- [ ] `docs/product-spec.md` (Comptabilitat: inici), `docs/verification.md`, changelog v0.34.0, roadmap.
+- [ ] `docs/product-spec.md` (Comptabilitat: inici), `docs/verification.md`, changelog v0.35.0, roadmap.
 - [ ] Jutge d'UI amb captures (escriptori i 375 px, clar i fosc).

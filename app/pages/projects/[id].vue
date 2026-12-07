@@ -22,7 +22,7 @@ const assignees = computed(() => [...new Map((tasks.value ?? []).filter(x => x.a
 const who = (u: { name: string, kind?: string }) => (u.kind === 'agent' ? `${u.name} (${t('api.agent')})` : u.name)
 useHead({ title: () => project.value?.name ?? t('projects.title') })
 
-// Automations (v0.9.0): the project owner and admins manage this project's rules.
+// Automations (v0.9.0) and health acknowledgements (v0.30.0): the project's owner or an admin, people only (the server checks it again).
 const canAutomate = computed(() => me.value?.kind === 'person' && (me.value?.role === 'admin' || project.value?.ownerId === me.value?.id))
 
 // ---- navigation: six sections, three of them with views inside (ui-review projectes ronda 1). The address names the
@@ -410,6 +410,7 @@ const financeLinks = computed(() => ({
         <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
 
         <template v-else-if="tab === 'summary'">
+          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" />
           <div v-if="summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
           <ProjectHours
             v-else-if="summary" :project="project" :summary="summary" :agreed-amount="amount" :can-finance="!!me?.canViewFinance"

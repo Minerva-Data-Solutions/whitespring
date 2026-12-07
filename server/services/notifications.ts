@@ -22,9 +22,9 @@ const OPEN = ['pending', 'ready', 'in_progress', 'blocked', 'in_review'] as cons
 const appUrl = () => (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
 /** The recipient as an actor, or null if they cannot be notified (deactivated, not internal). */
-export async function recipient(userId: string) {
+export async function recipient(userId: string, db: DbOrTx = getDb()) {
   try {
-    const a = await loadActor(userId)
+    const a = await loadActor(userId, db)
     return a.role === 'client' ? null : a
   }
   catch { return null }

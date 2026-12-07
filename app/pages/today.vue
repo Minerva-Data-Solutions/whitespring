@@ -153,7 +153,7 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
     <PageHeader :title="title" keep>
       <template #title-extra><span class="today-clock num" role="timer" aria-live="off" :aria-label="t('today.clock', { time: clock })">{{ clock }}</span></template>
       <template #actions>
-        <TodayAttention v-if="data" :items="data.attention" :total="data.attentionTotal" />
+        <TodayAttention v-if="data" :items="data.attention" :total="data.attentionTotal" :at-risk="data.summary.projectsAtRisk" />
         <button type="button" class="btn btn-sm gap-2" @click="jot"><AppIcon name="plus" :size="16" />{{ t('today.jot') }}</button>
         <button type="button" class="btn btn-sm gap-2" aria-keyshortcuts="l" @click="plan({ date: data?.today })"><AppIcon name="week" :size="16" />{{ t('planning.newBlock') }}<kbd class="kbd kbd-xs max-sm:hidden">L</kbd></button>
       </template>

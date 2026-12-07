@@ -9,7 +9,7 @@ import { apiTokens, auditEvents, internalMemberships, oauthGrants, proposals } f
 import { actorFromBearer, loadActor, type Actor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
 import {
-  authorizationServerMetadata, consent, listGrants, protectedResourceMetadata, redirectAllowed, revokeGrant, revokeRequest,
+  authorizationServerMetadata, consent, desktopClientDocument, listGrants, protectedResourceMetadata, redirectAllowed, revokeGrant, revokeRequest,
   setClientMetadataFetcher, tokenRequest, validateAuthorize,
 } from '../server/services/oauth'
 import { createProject } from '../server/services/projects'
@@ -187,5 +187,62 @@ describe('OAuth for MCP (agents-actius 06)', () => {
     // The token row records the client name (audit shows token_id → "Claude Code").
     const [tok] = await getDb().select({ name: apiTokens.name }).from(apiTokens).where(eq(apiTokens.id, assistant.tokenId!))
     expect(tok!.name).toBe('Claude Code')
+  })
+})
+
+// v0.32.0 desktop-app OR-1: the Mac app signs in with the client every installation serves itself.
+describe('the Mac app (desktop-app 03)', () => {
+  const MAC = `${APP.replace(/\/$/, '')}/oauth/clients/mac`
+  const REDIRECT = 'app.whitespring.desktop:/oauth'
+  const macParams = (challenge: string, over: Record<string, string> = {}) => params(challenge, { client_id: MAC, redirect_uri: REDIRECT, resource: `${APP.replace(/\/$/, '')}/api/v1`, scope: 'write', ...over })
+
+  it('the installation serves the Mac client and resolves it without the network', async () => {
+    const { challenge } = pkce()
+    const r = await validateAuthorize(macParams(challenge))
+    expect(fetched).toBe(0) // never fetched: it is the installation's own client
+    expect(r).toMatchObject({ client: { clientId: MAC, clientName: 'Whitespring per a Mac' }, redirectHost: 'app.whitespring.desktop', loopback: false, native: true, official: true })
+    expect(desktopClientDocument()).toMatchObject({ client_id: MAC, client_name: 'Whitespring per a Mac', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' })
+  })
+
+  it('a private-use scheme only for a client that declares exactly it, and only with a dot in the scheme', async () => {
+    const { challenge } = pkce()
+    const e = (over: Record<string, string>) => validateAuthorize(macParams(challenge, over)).then(() => null, (x: { error?: string, redirect?: boolean }) => x)
+    expect(await e({ redirect_uri: 'app.whitespring.desktop:/other' })).toMatchObject({ error: 'invalid_request', redirect: false })
+    expect(await e({ redirect_uri: 'evil.app:/oauth' })).toMatchObject({ error: 'invalid_request', redirect: false })
+    // Another client cannot declare its way to a scheme without a dot, nor use one it did not declare.
+    setClientMetadataFetcher(async () => ({ ...doc, redirect_uris: ['myapp:/cb', 'com.example.app:/cb'] }))
+    const other = (uri: string) => validateAuthorize(params(challenge, { redirect_uri: uri })).then(() => true, () => false)
+    expect(await other('myapp:/cb')).toBe(false)
+    expect(await other('com.example.app:/cb')).toBe(true)
+    expect(await other('com.example.app:/elsewhere')).toBe(false)
+    // A native app that is not the installation's own is never presented as Whitespring's.
+    expect(await validateAuthorize(params(challenge, { redirect_uri: 'com.example.app:/cb' }))).toMatchObject({ native: true, official: false })
+    expect(redirectAllowed({ clientId: CLIENT, clientName: 'x', redirectUris: ['com.example.app:/cb'] }, 'com.example.app:/cb#x')).toBe(false)
+  })
+
+  it('a full sign-in gives a token that works on /api/v1, and the API is a resource of its own', async () => {
+    const ana = await makeUser('member', 'Ana')
+    const { verifier, challenge } = pkce()
+    const p = macParams(challenge)
+    const { redirectTo } = await consent(ana, p, { approve: true, scope: 'write' })
+    const back = new URL(redirectTo)
+    expect(back.protocol).toBe('app.whitespring.desktop:')
+    const tokens = await tokenRequest({ grant_type: 'authorization_code', code: back.searchParams.get('code')!, code_verifier: verifier, redirect_uri: REDIRECT, client_id: MAC, resource: p.resource })
+    const actor = await actorFromBearer(tokens.access_token)
+    expect(actor).toMatchObject({ userId: ana.userId, scope: 'write', oauth: { clientName: 'Whitespring per a Mac' } })
+    authorize(routes.getTimer, actor!)
+    authorize(routes.startTimer, actor!)
+    authorize(routes.createQuickItem, actor!)
+    // The refresh may name either resource; any other is refused.
+    const again = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: MAC, resource: p.resource })
+    expect(again.access_token).toBeTruthy()
+    await expect(tokenRequest({ grant_type: 'refresh_token', refresh_token: again.refresh_token, client_id: MAC, resource: 'https://elsewhere.example/api' })).rejects.toMatchObject({ error: 'invalid_target' })
+    // Settings → API shows where it goes back to.
+    expect((await listGrants(ana)).map(g => [g.clientName, g.redirectHost])).toEqual([['Whitespring per a Mac', 'app.whitespring.desktop']])
+  })
+
+  it('discovery names the API as a protected resource too', () => {
+    expect(protectedResourceMetadata('api')).toMatchObject({ resource: `${APP.replace(/\/$/, '')}/api/v1`, authorization_servers: [APP.replace(/\/$/, '')] })
+    expect(protectedResourceMetadata()).toMatchObject({ resource: `${APP.replace(/\/$/, '')}/mcp` })
   })
 })

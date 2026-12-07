@@ -97,6 +97,8 @@ const SYNONYMS: Record<string, string[]> = {
   canvia: ['update'], mou: ['move'], llegeix: ['get', 'list'], area: ['area'], arees: ['area'],
   membre: ['member'], membres: ['member'], document: ['document'], documents: ['document'], automatitzacio: ['automation'],
   economia: ['finance'], marge: ['finance'], banc: ['bank'], bancs: ['bank'], bossa: ['hour', 'bank'], persona: ['user'], persones: ['user'],
+  // Project health (v0.30.0 OR-5): «com van els projectes?», «quins estan en risc?», «la salut del projecte», «la cartera».
+  salut: ['health'], risc: ['health', 'risk'], van: ['health'], cartera: ['portfolio', 'health'], canvis: ['changes'], canviat: ['changes'],
   notificacio: ['notification'], notificacions: ['notification'], avis: ['notification'], avisos: ['notification'], dispositiu: ['device', 'push'], dispositius: ['device', 'push'],
 }
 /**

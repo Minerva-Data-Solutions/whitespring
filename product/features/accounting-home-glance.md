@@ -2,7 +2,7 @@
 
 ## Version
 
-**v0.34.0** (CONFIRMAT pel propietari, 2026-12-07, «Tot per defecte»). Després de la v0.33.1.
+**v0.35.0** (CONFIRMAT pel propietari, 2026-12-07, «Tot per defecte»; era la v0.34.0, que han pres els temes). Després de la v0.33.1.
 
 ## Plan
 

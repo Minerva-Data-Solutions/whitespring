@@ -21,6 +21,7 @@ Traefik labels, no `dokploy-network`, no `container_name` and no published DB po
 | `POSTGRES_DB`, `POSTGRES_USER` | no | Default `whitespring`. |
 | `WHITESPRING_IMAGE` | with `compose.image.yaml` | Prebuilt image (pin a digest). Only used with the image override; plain `compose.yaml` always builds. |
 | `NUXT_PUBLIC_GITHUB_REPO` | no | `owner/name` of a source repository linked from the public landing. Empty hides the button. |
+| `NUXT_PUBLIC_DESKTOP_APP_URL` | no | Download page of the Mac app (`whitespring-mac`), e.g. `https://github.com/<owner>/whitespring-mac/releases/latest`. Shown in Settings → API access and on the landing; empty hides it. The app signs in with OAuth only when `MCP_OAUTH=on`; otherwise it asks for a personal token. |
 | `LANDING` | no | What `/` shows on `APP_URL`: `on` (default) the public landing, `off` the app (Today, or the sign-in page). |
 | `LANDING_HOSTS` | no | Comma-separated host names of this server that are *not* the installation: there `/` shows Whitespring's own landing (no sign-in, nothing to install) and every other path is redirected to `APP_URL` with the same path and query (301; 308 for writes). For moving an installation to a new address, see *Moving to a new address*. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Outgoing email for invitations, password resets, notices and (v0.26.0) invoices and quotes with their PDF attached (any SMTP server). Without `SMTP_HOST` nothing is sent: invitation and reset links are shared by hand, and Settings → Integrations says so. Mail goes through a database outbox with retries; failures never block the action. |
@@ -143,11 +144,16 @@ authorization server at `/oauth/*`:
 - Public clients identified by their metadata document (CIMD): `client_id` is an HTTPS URL that Whitespring fetches
   (5 s, 64 KB, no redirects, never to private or loopback addresses; cached 24 h). This is the only outbound request
   the app makes, and only while OAuth is on. No dynamic client registration.
-- Authorization code with PKCE S256, `resource` = `APP_URL/mcp`, `iss` in the response. Access tokens last 1 hour;
+- Authorization code with PKCE S256, `resource` = `APP_URL/mcp` (or `APP_URL/api/v1`, v0.32.0), `iss` in the response. Access tokens last 1 hour;
   refresh tokens 30 days, rotated, and reusing one revokes the whole connection.
 - The person signs in, sees the client, where the browser returns and the access (read only by default), and approves.
   The token acts as that person. Outward actions (what the client sees, amounts) become proposals the person confirms in
   the web app. Connections are listed and disconnected in Settings → API.
+
+- The Whitespring Mac app (v0.32.0) uses the same server: every install serves its client document at
+  `APP_URL/oauth/clients/mac` and resolves it without a network request; the app returns through its private scheme
+  `app.whitespring.desktop:`. It needs `MCP_OAUTH=on`; without it the app asks for a personal token instead.
+  Set `NUXT_PUBLIC_DESKTOP_APP_URL` to link its download from Settings and the landing.
 
 Claude Code and Codex work with any install reachable from the computer running them (the callback is local).
 **claude.ai and Claude Desktop need a public HTTPS install**: their servers call the authorization and MCP endpoints
@@ -237,6 +243,27 @@ without it.
   alone.
 - **Caddy:** `encode zstd gzip` inside the site block of the `Caddyfile`.
 - **nginx:** `gzip on;` with `gzip_types application/json text/css application/javascript;` (HTML is on by default).
+
+## Upgrading to v0.30.0 (project health)
+
+Nothing manual: `migrate` applies migration 0053 before `app` starts. It is additive: it adds three
+tables (`project_health`, `project_health_changes`, `project_health_acks`), `instance_settings.health_thresholds` (the
+default thresholds) and `tasks.status_changed_at` (existing tasks get their `updated_at`, the best known instant of
+their last status change) and `instance_settings.version` (1). No existing data is otherwise changed. No new
+environment variable, dependency, public route or image change.
+
+- **The scheduler starts evaluating** in the same process: each project in draft, active or on hold at most once an
+  hour, up to 200 projects per tick, the least recently evaluated first. Opening a project's health or the portfolio
+  also evaluates it.
+- **Nothing is notified on the first evaluation:** a project's first reading is recorded as its starting point (a change
+  from `null`), with no notice, push or `project.health_worsened` event, so projects already at risk when you upgrade
+  do not flood their owners. Notices and events start with the next worsening.
+- **Notices:** a new kind, `project_health`, to the project's owner (at most once a day per project), on by default for
+  push. People can turn it off in their notification preferences.
+- **Settings:** `PATCH /settings` accepts an optional `version`; clients that do not send it keep working. Thresholds
+  are in Settings → «Salut dels projectes» (admin); `healthThresholds: null` restores the defaults.
+- **MCP:** three new read tools in the `Projects` group (portfolio, a project's health, its changes), plus
+  acknowledging and withdrawing a signal for a person's own token (never for agents or OAuth assistants).
 
 ## Upgrading to v0.25.0 (installable app and push)
 

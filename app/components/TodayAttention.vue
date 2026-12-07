@@ -3,9 +3,10 @@
 // in the server's order (proposals and new requests, then blocked work). It is a short daily round, so it no longer
 // takes a card beside «Ara» (owner, 2026-12-07). A disclosure like «Més accions», not a menu: opening it puts the focus
 // on the first action; ↑↓, Home and End move between actions; Esc or «Tanca» closes it and gives the focus back; a
-// click outside or the focus leaving closes it too.
+// click outside or the focus leaving closes it too. v0.30.0: my projects off track first, at risk with the proposals;
+// projects at risk beyond the five go to the portfolio.
 import type { TodayAttention } from '~/utils/today'
-const props = defineProps<{ items: TodayAttention[], total: number }>()
+const props = defineProps<{ items: TodayAttention[], total: number, atRisk?: number }>()
 const { t } = useI18n()
 const { sheetLink } = useTaskSheet()
 
@@ -15,9 +16,15 @@ const button = ref<HTMLButtonElement>()
 const panel = ref<HTMLElement>()
 const place = ref<Record<string, string>>({})
 
-const icon = { proposal: 'proposal', request: 'inbox', blocked: 'warn' } as const
-const link = (x: TodayAttention) => (x.kind === 'proposal' ? `/proposals/${x.id}` : x.kind === 'request' ? `/requests/${x.id}` : sheetLink(x.id))
-const why = (x: TodayAttention) => [t(`today.att.why.${x.kind}`), x.projectName].filter(Boolean).join(' · ')
+const icon = { project_health: 'projects', proposal: 'proposal', request: 'inbox', blocked: 'warn' } as const
+const link = (x: TodayAttention) => (x.kind === 'project_health' ? `/projects/${x.id}?tab=summary` : x.kind === 'proposal' ? `/proposals/${x.id}` : x.kind === 'request' ? `/requests/${x.id}` : sheetLink(x.id))
+// A project's line says its level in words (high = off track) and its most serious signal; never amounts.
+const why = (x: TodayAttention) => (x.kind === 'project_health'
+  ? [t(`health.level.${x.severity === 'high' ? 'off_track' : 'at_risk'}`), x.signal ? t(`health.signal.${x.signal}`) : null].filter(Boolean).join(' · ')
+  : [t(`today.att.why.${x.kind}`), x.projectName].filter(Boolean).join(' · '))
+const shownAtRisk = computed(() => props.items.filter(x => x.kind === 'project_health').length)
+const restAtRisk = computed(() => Math.max(0, (props.atRisk ?? 0) - shownAtRisk.value))
+const restOther = computed(() => Math.max(0, props.total - (props.atRisk ?? 0) - (props.items.length - shownAtRisk.value)))
 const summary = computed(() => {
   const by = new Map<string, number>()
   for (const x of props.items) by.set(x.kind, (by.get(x.kind) ?? 0) + 1)
@@ -177,9 +184,14 @@ defineExpose({ show })
         </li>
       </ol>
       <p v-if="below" class="att-more text-xs" aria-hidden="true"><AppIcon name="right" :size="12" class="rotate-90" />{{ t('today.att.below', { n: below }, below) }}</p>
-      <p v-if="total > items.length" class="att-foot text-xs muted">{{ t('today.att.beyond', { n: total - items.length }) }}
-        <NuxtLink data-att-action to="/proposals" class="link" @click="close(false)">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink data-att-action :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked' } }" class="link" @click="close(false)">{{ t('today.att.allBlocked') }}</NuxtLink>
-      </p>
+      <div v-if="restAtRisk || restOther" class="att-foot text-xs muted">
+        <p v-if="restAtRisk">{{ t('today.att.atRiskBeyond', { n: restAtRisk }, restAtRisk) }}
+          <NuxtLink data-att-action :to="{ path: '/projects', query: { tab: 'portfolio', owner: 'me' } }" class="link" @click="close(false)">{{ t('today.att.allAtRisk') }}</NuxtLink>
+        </p>
+        <p v-if="restOther">{{ t('today.att.beyond', { n: restOther }) }}
+          <NuxtLink data-att-action to="/proposals" class="link" @click="close(false)">{{ t('today.att.allProposals') }}</NuxtLink> · <NuxtLink data-att-action :to="{ path: '/tasks', query: { involved: 'me', status: 'blocked' } }" class="link" @click="close(false)">{{ t('today.att.allBlocked') }}</NuxtLink>
+        </p>
+      </div>
     </section>
   </div>
 </template>

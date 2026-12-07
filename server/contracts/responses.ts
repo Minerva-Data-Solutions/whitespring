@@ -4,10 +4,12 @@
 import { z } from 'zod'
 import { CLIENT_SOURCES, CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, DESCRIPTION_FORMATS, LOST_REASONS, PROJECT_STATUSES, TASK_PRIORITIES, TASK_STATUSES } from '../database/schema/work'
 import { NOTIFICATION_KINDS } from '../database/schema/core'
+import { HEALTH_LEVELS, HEALTH_SIGNALS } from '../database/schema/health'
 import { PWA_WORKER_MODES } from '../../shared/utils/pwa-worker'
 import { PROPOSAL_STATUSES, THREAD_RESOURCE_TYPES } from '../database/schema/agents'
 import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema/automations'
-import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
+import { HealthThresholdsSchema as HealthThresholds } from '../services/health/thresholds'
+import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
 const dt = z.iso.datetime()
 const date = z.iso.date()
@@ -670,7 +672,7 @@ export const PlannedProjectFile = z.object({
   id: id.meta({ description: 'Download it with GET /files/{id}' }), name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(),
   scanStatus: z.enum(['clean', 'not_scanned']), createdAt: dt, createdBy: uid.meta({ description: 'Who asked for the upload link' }), createdByName: z.string(),
 }).meta({ id: 'PlannedProjectFile' })
-export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), ...stamps }).meta({ id: 'Settings' })
+export const Settings = z.object({ id: z.number().int(), companyName: z.string(), brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), currency: z.string(), timezone: z.string(), longSessionMinutes: z.number().int(), workdayStart: z.string().meta({ description: 'HH:MM' }), legalText: n(z.string()).meta({ description: 'Terms of use and privacy (Markdown)' }), legalUpdatedAt: n(dt), clientFileQuotaBytes: z.number().int(), appShortName: n(z.string()).meta({ description: 'Short name under the installed app\'s icon; null = the brand name' }), appIconUpdatedAt: n(dt).meta({ description: 'When the installation\'s own app icon was uploaded; null = the neutral Whitespring mark. Its addresses are in /settings/public' }), appVersion: z.string().meta({ description: 'The Whitespring version this installation runs (e.g. 0.31.1)' }), healthThresholds: HealthThresholds, version: z.number().int().meta({ description: 'Changes with every PATCH /settings; send it back to detect a concurrent change' }), ...stamps }).meta({ id: 'Settings' })
 const AppIcons = z.object({ png512: z.string(), png192: z.string(), png180: z.string(), maskable512: z.string() }).meta({ description: 'Addresses of the app icon files (also the favicon); they change when the icon changes' })
 export const AppIcon = z.object({ custom: z.boolean().meta({ description: 'false = the neutral Whitespring mark' }), icons: AppIcons, updatedAt: n(dt) }).meta({ id: 'AppIcon' })
 export const PublicSettings = z.object({ brandName: z.string(), logoUrl: n(z.string()), primaryColor: z.string(), locale: z.string(), emailEnabled: z.boolean(), hasLegal: z.boolean().meta({ description: 'Whether /legal has a text' }), appShortName: z.string().meta({ description: 'Name under the installed app\'s icon (the brand name unless a short one is set)' }), appIcons: AppIcons, pwaWorker: z.enum(PWA_WORKER_MODES).meta({ description: 'Where the browser registers the service worker (`PWA_WORKER`): everywhere, only on devices with push on, or nowhere' }) }).meta({ id: 'PublicSettings' })
@@ -706,6 +708,7 @@ export const ProjectListItem = z.object({
     closedSeconds: z.number().int(), openTasks: z.number().int(), blockedTasks: z.number().int(),
     consumption: n(z.number()).meta({ description: 'Fraction of the current hour budget consumed by closed sessions (0.5 = 50 %); null without a budget' }),
   }).meta({ description: 'What the project needs at a glance: closed hours, open and blocked tasks (same numbers as GET /projects/{id}/summary)' }),
+  healthLevel: n(z.enum(HEALTH_LEVELS)).meta({ description: 'The team\'s last health reading (on_track · at_risk · off_track · not_evaluable; evaluated at most an hour ago, never economics); null for completed and archived projects or one not evaluated yet. GET /projects/health reads it now with your permissions' }),
 }).meta({ id: 'ProjectListItem' })
 export const BudgetRevision = z.object({ id, revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), agreedAmount: n(money).optional(), reason: n(z.string()).optional() }).meta({ id: 'BudgetRevision' })
 export const HoursSummary = z.object({
@@ -716,9 +719,48 @@ export const HoursSummary = z.object({
   tasks: z.object({ open: z.number().int(), blocked: z.number().int() }).meta({ description: 'Open work: tasks that are not done or cancelled, and how many of those are blocked' }),
 }).meta({ id: 'HoursSummary' })
 
+// ---- project health (v0.30.0, project-health): the reader's reading; amounts never, economics signals only with finance
+const HealthLevelE = z.enum(HEALTH_LEVELS).meta({ description: 'on_track · at_risk · off_track · not_evaluable' })
+const HealthSignalE = z.enum(HEALTH_SIGNALS)
+const HealthItem = z.object({
+  type: z.enum(['milestone', 'request', 'task']), id, title: z.string(),
+  dueDate: date.optional().meta({ description: 'Milestones: their due date' }), since: date.optional().meta({ description: 'Requests and tasks: waiting or blocked since (local date)' }),
+})
+export const HealthSignal = z.object({
+  code: HealthSignalE,
+  state: z.enum(['active', 'ok', 'not_evaluable', 'acknowledged']).meta({ description: '`acknowledged`: active, but a person acknowledged it and it does not count until `acknowledgement.until`' }),
+  level: n(z.enum(['at_risk', 'off_track'])).meta({ description: 'How serious it is when active or acknowledged' }),
+  reason: n(z.enum(['no_budget', 'no_progress', 'no_due_date', 'not_active', 'no_requests', 'not_hour_bank'])).meta({ description: 'Why it is not evaluable' }),
+  since: n(date).meta({ description: 'The date it refers to: oldest element, last activity or due date' }),
+  value: n(z.string()).meta({ description: 'Percentages with one decimal, days and counts as integers' }),
+  threshold: n(z.string()),
+  basis: n(z.enum(['minutes', 'amount'])).meta({ description: 'budget_ahead: closed minutes over the hours budget, or (finance permission, no hours budget) known cost over the agreed amount' }),
+  items: z.array(HealthItem).meta({ description: 'The elements behind it (at most 20; `value` has the count)' }),
+  acknowledgement: n(z.object({ id, reason: z.string(), until: date, createdBy: uid, createdByName: z.string(), createdAt: dt })),
+}).meta({ id: 'HealthSignal' })
+export const ProjectHealth = z.object({
+  projectId: id, name: z.string(), ownerId: uid,
+  level: n(HealthLevelE).meta({ description: 'null: completed or archived projects have no health (and no signals)' }),
+  since: n(dt).meta({ description: 'When the level last changed; null when this reading differs from the team one (it adds economics)' }),
+  progress: n(z.object({ doneMinutes: z.number().int(), totalMinutes: z.number().int(), unestimatedTasks: z.number().int() })).meta({ description: 'Estimate of done tasks over the estimate of tasks not cancelled; null without any estimate' }),
+  notEvaluable: z.number().int().meta({ description: 'Signals that cannot be judged (unknown is not healthy)' }),
+  signals: z.array(HealthSignal),
+}).meta({ id: 'ProjectHealth' })
+export const HealthPortfolioRow = ProjectHealth.extend({
+  ownerName: z.string(), clientId: n(id), clientName: n(z.string()),
+  signals: z.array(HealthSignal.omit({ items: true })).meta({ description: 'The signals without their elements (GET /projects/{id}/health has them)' }),
+}).meta({ id: 'HealthPortfolioRow' })
+export const HealthPortfolio = z.object({
+  items: z.array(HealthPortfolioRow), nextCursor: n(z.string()).meta({ description: 'Pass as `cursor` for the next page; null on the last one' }),
+}).meta({ id: 'HealthPortfolio' })
+export const HealthChange = z.object({
+  id, from: n(HealthLevelE).meta({ description: 'null: the first reading' }), to: HealthLevelE, at: dt,
+  signals: z.array(z.object({ code: HealthSignalE, level: z.enum(['at_risk', 'off_track']) })).meta({ description: 'The signals that counted (team reading: never economics)' }),
+}).meta({ id: 'HealthChange' })
+
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), version: z.number().int(), ...stamps,
+  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
 export const TaskDetail = Task.extend({
   projectName: z.string(), descriptionHtml: DescriptionHtml,
@@ -883,8 +925,9 @@ const TodayNow = z.object({
   busyUntil: n(dt).meta({ description: 'End of the busy time going on now, if any' }),
 })
 const TodayAttentionItem = z.object({
-  kind: z.enum(['proposal', 'request', 'blocked']).meta({ description: 'proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
-  id, title: z.string(), projectName: n(z.string()), since: n(dt), severity: z.enum(['high', 'mid', 'low']),
+  kind: z.enum(['project_health', 'proposal', 'request', 'blocked']).meta({ description: 'project_health: a project I own that is off track (high) or at risk (mid); `id` is the project, `title` its name · proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
+  id, title: z.string(), projectName: n(z.string()), since: n(dt).meta({ description: 'project_health: since its level' }), severity: z.enum(['high', 'mid', 'low']),
+  signal: n(HealthSignalE).meta({ description: 'project_health: its most serious counting signal (team reading, never economics); null for the other kinds' }),
 })
 const TodayBlock = PlannedBlock.extend({
   taskStatus: n(z.enum(TASK_STATUSES)),
@@ -906,7 +949,7 @@ const dayFields = {
     pendingSpanMinutes: z.number().int().meta({ description: 'Clock time covered by pending blocks from now (overlaps once)' }),
     registeredMinutes: z.number().int().meta({ description: 'My sessions today, the open one up to now' }),
   }),
-  attention: z.array(TodayAttentionItem).meta({ description: 'What needs me, ordered (first 20 proposals, 20 requests, 50 blocked). Due tasks are in `tasks`, not here' }),
+  attention: z.array(TodayAttentionItem).meta({ description: 'What needs me, worst first (high, mid, low; then the oldest): the first 5 projects at risk, 20 proposals, 20 requests, 50 blocked. Due tasks are in `tasks`, not here' }),
   attentionTotal: z.number().int(),
   timeline: z.object({
     from: dt, to: dt,
@@ -948,6 +991,7 @@ export const Today = z.object({
     blockedTotal: z.number().int().meta({ description: 'All blocked tasks I am assigned or own the project of; `blocked` lists the first 50' }),
     proposalsToApprove: z.number().int().meta({ description: 'Proposals waiting for my decision (all of them, not a page)' }),
     newRequests: z.number().int().meta({ description: 'New client requests on projects I can see (all of them)' }),
+    projectsAtRisk: z.number().int().meta({ description: 'Projects I own and see whose health is at_risk or off_track (all of them; `attention` lists the first 5)' }),
     horizon: z.object({ yesterday: date, today: date, tomorrow: date, week: date }).meta({ description: 'Civil dates of each horizon: overdue = up to yesterday, today, the coming days = tomorrow to week' }),
   }),
 }).meta({ id: 'Today' })
@@ -1203,6 +1247,10 @@ export const WeeklySummary = z.object({
   budgets: z.array(z.object({ projectId: id, projectName: z.string(), closedSeconds: z.number().int(), budgetMinutes: n(z.number().int()), consumption: n(z.number()), deviationSeconds: n(z.number()) }))
     .meta({ description: 'Hours against budget (all time). Unknown budget = null, never zero' }),
   requests: z.array(z.object({ id, title: z.string(), kind: z.enum(['question', 'change', 'issue']), status: z.enum(['new', 'in_progress', 'resolved', 'discarded']), projectId: id, projectName: z.string() })),
+  healthChanges: z.array(z.object({
+    projectId: id, projectName: z.string(), from: HealthLevelE, to: HealthLevelE, at: dt,
+    signals: z.array(z.object({ code: HealthSignalE, level: z.enum(['at_risk', 'off_track']) })).meta({ description: 'The signals that counted after the change' }),
+  })).meta({ description: 'Health level changes this week (team reading, never economics), oldest first, at most 100; for a person, the projects they own. A project\'s first reading is not a change' }),
 }).meta({ id: 'WeeklySummary' })
 export const ClientUpdateDraft = z.object({
   projectId: id, projectName: z.string(), hasClient: z.boolean(), portalEnabled: z.boolean(),
@@ -1305,13 +1353,13 @@ export const AutomationTest = z.object({
 
 export const AutomationCatalog = z.object({
   events: z.array(z.object({
-    type: z.string(), group: z.string(), hasTask: z.boolean(), params: n(z.enum(['schedule', 'days', 'percent'])),
+    type: z.string(), group: z.string(), hasTask: z.boolean(), params: n(z.enum(['schedule', 'days', 'percent', 'level'])),
     installationOnly: z.boolean().meta({ description: 'Not about a project: installation rules only' }), roles: z.array(z.string()).meta({ description: 'Recipient roles this event resolves to a person' }),
-    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status', 'client_stage', 'lost_reason', 'planned_status', 'activity_kind', 'goal_period', 'goal_outcome']), options: n(z.array(z.string())) })),
+    fields: z.array(z.object({ field: z.string(), kind: z.enum(['task_status', 'task_priority', 'user', 'actor_kind', 'request_kind', 'request_status', 'comment_resource', 'proposal_status', 'client_stage', 'lost_reason', 'planned_status', 'activity_kind', 'goal_period', 'goal_outcome', 'health_level']), options: n(z.array(z.string())) })),
     placeholders: z.array(z.string()),
   })),
   actions: z.array(z.string()), recipientRoles: z.array(z.string()),
-  templates: z.array(z.object({ key: z.string(), trigger: z.object({ type: z.string(), params: z.union([ScheduleParams, DueParams, ThresholdParams]).optional() }), conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })),
+  templates: z.array(z.object({ key: z.string(), trigger: z.object({ type: z.string(), params: z.union([ScheduleParams, DueParams, ThresholdParams, LevelParams]).optional() }), conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })),
   limits: z.object({ actions: z.number().int(), conditions: z.number().int(), values: z.number().int() }),
 }).meta({ id: 'AutomationCatalog' })
 

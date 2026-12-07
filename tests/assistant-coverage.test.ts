@@ -57,6 +57,11 @@ const CASES: [string, string, string][] = [
   ['Què tinc pendent?', 'myAttention', ''],
   ["Escriu a l'agent X", 'postThreadMessage', 'conversation message'],
   ['Quina capacitat té l\'equip?', 'getCapacity', 'capacity forecast'],
+  // Project health (v0.30.0 OR-5): the portfolio, a project's health and its changes.
+  ['Com van els projectes?', 'listProjectsHealth', 'projects health portfolio'],
+  ['Quins projectes estan en risc?', 'listProjectsHealth', 'projects at risk health'],
+  ['Com està de salut el projecte Web?', 'getProjectHealth', 'project health'],
+  ['Quan es va posar en risc el projecte Web?', 'listProjectHealthChanges', 'project health changes'],
   // Accounting (v0.26.0 OR-10): with the accounting flag.
   ['Fes una factura a Acme', 'createInvoice', ''],
   ['Quines factures tenim pendents?', 'listInvoices', ''],
@@ -168,6 +173,14 @@ describe('OR-1 the chat reaches everything', () => {
   it.each(CASES)('«%s» finds %s', (_request, tool, query) => {
     if (!query) expect(core.has(tool), `${tool} should be in the core`).toBe(true)
     else expect(found(query).slice(0, SEARCH_LIMIT), `searchTools(«${query}»)`).toContain(tool)
+  })
+
+  it('project health in Catalan: the portfolio, a project\'s health and its changes (project-health OR-5)', () => {
+    const cases: [string, string][] = [
+      ['com van els projectes', 'listProjectsHealth'], ['quins projectes estan en risc', 'listProjectsHealth'], ['cartera de projectes', 'listProjectsHealth'],
+      ['salut del projecte', 'getProjectHealth'], ['el projecte està en risc', 'getProjectHealth'], ['canvis de salut del projecte', 'listProjectHealthChanges'],
+    ]
+    for (const [q, tool] of cases) expect(found(q).slice(0, 3), `${q}: ${found(q).join()}`).toContain(tool)
   })
 
   it('Catalan words work too, and the page brings its own few tools', () => {

@@ -2,7 +2,7 @@
 // Guided rule editor (automatitzacions 04): every choice comes from GET /automations/catalog, so the form can only build
 // what the server accepts. The server validates again and answers with the exact path of anything wrong.
 interface CatalogField { field: string, kind: string, options: string[] | null }
-type ParamKind = 'schedule' | 'days' | 'percent' | null
+type ParamKind = 'schedule' | 'days' | 'percent' | 'level' | null
 interface CatalogEvent { type: string, group: string, hasTask: boolean, params: ParamKind, installationOnly: boolean, roles: string[], fields: CatalogField[], placeholders: string[] }
 interface Catalog { events: CatalogEvent[], recipientRoles: string[], templates: { key: string, trigger: { type: string, params?: Params }, conditions: Cond[], actions: Act[] }[], limits: { actions: number, conditions: number } }
 interface Cond { field: string, op: 'in' | 'not_in', values: (string | null)[] }
@@ -62,8 +62,8 @@ watch(template, (key) => {
   if (!form.name) form.name = t(`automations.templates.${tpl.key}`)
 })
 // Trigger parameters (07): sensible defaults when the trigger needs a different kind.
-const defaults: Record<Exclude<ParamKind, null>, Params> = { schedule: { frequency: 'daily', time: '09:00' }, days: { days: 1 }, percent: { percent: 80 } }
-const fits = (p: Params, kind: ParamKind) => (kind === 'schedule' ? 'frequency' in p : kind === 'days' ? 'days' in p : kind === 'percent' ? 'percent' in p : !Object.keys(p).length)
+const defaults: Record<Exclude<ParamKind, null>, Params> = { schedule: { frequency: 'daily', time: '09:00' }, days: { days: 1 }, percent: { percent: 80 }, level: { level: 'at_risk' } }
+const fits = (p: Params, kind: ParamKind) => (kind === 'schedule' ? 'frequency' in p : kind === 'days' ? 'days' in p : kind === 'percent' ? 'percent' in p : kind === 'level' ? 'level' in p : !Object.keys(p).length)
 // Changing the trigger drops conditions on fields it does not have, and parameters it does not use.
 watch(() => form.type, () => {
   form.conditions = form.conditions.filter(c => fieldDef(c.field))
@@ -93,6 +93,7 @@ function optionLabel(kind: CatalogField['kind'], v: string) {
   if (kind === 'activity_kind') return t(`activity.kind.${v}`)
   if (kind === 'goal_period') return t(`goals.${v}`)
   if (kind === 'goal_outcome') return t(`goals.outcomes.${v}`)
+  if (kind === 'health_level') return t(`health.level.${v}`)
   return v
 }
 function addCondition() {
@@ -125,6 +126,7 @@ function cleanParams(): Params {
   const kind = event.value?.params ?? null
   if (kind === 'days') return { days: Number(p.days) }
   if (kind === 'percent') return { percent: Number(p.percent) }
+  if (kind === 'level') return { level: p.level === 'off_track' ? 'off_track' : 'at_risk' }
   if (kind === 'schedule') {
     return { frequency: p.frequency, time: p.time, ...(p.frequency === 'weekly' ? { weekdays: [...p.weekdays ?? []].sort() } : {}), ...(p.frequency === 'monthly' ? { dayOfMonth: Number(p.dayOfMonth) } : {}) }
   }
@@ -214,6 +216,13 @@ async function save() {
           <label v-else-if="event.params === 'days'" class="form-control">
             <span class="label text-xs">{{ t('automations.days') }}</span>
             <input v-model.number="form.params.days" type="number" min="0" max="14" class="input input-sm w-24" required>
+          </label>
+          <label v-else-if="event.params === 'level'" class="form-control">
+            <span class="label text-xs">{{ t('automations.healthLevel') }}</span>
+            <select v-model="form.params.level" class="select select-sm">
+              <option value="at_risk">{{ t('automations.healthLevels.at_risk') }}</option>
+              <option value="off_track">{{ t('automations.healthLevels.off_track') }}</option>
+            </select>
           </label>
           <label v-else class="form-control">
             <span class="label text-xs">{{ t('automations.percent') }}</span>

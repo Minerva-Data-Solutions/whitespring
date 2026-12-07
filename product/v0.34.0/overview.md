@@ -1,10 +1,10 @@
-# v0.34.0 — Inici de comptabilitat d'un cop d'ull
+# v0.34.0 — Temes
 
-**Tema:** el primer que es veu a Comptabilitat és quant et deuen, quant deus i com va la caixa, amb l'estil de
-Whitespring.
+**Tema:** cada persona tria com es veu l'app (Automàtic, Whitespring clar i fosc, Dracula, Nord, Solarized clar) o se'n
+fa un de propi amb selectors de color o un JSON, sempre amb el contrast comprovat; l'admin en tria el per defecte.
 
-| Feature | Brief | Spec |
-|---|---|---|
-| `accounting-home-glance` | [brief](../features/accounting-home-glance.md) | [spec](../specs/accounting-home-glance.md) |
+| Feature | Mapa | Brief | Spec |
+|---|---|---|---|
+| `themes` | — (camí ràpid) | [brief](../features/themes.md) | [spec](../specs/themes.md) |
 
-**Estat:** planificada. Primer tiquet: OR-1, per cobrar i per pagar a dalt.
+**Estat:** planificada (2026-12-07). Primer tiquet: OR-1 — Predeterminats i preferència.

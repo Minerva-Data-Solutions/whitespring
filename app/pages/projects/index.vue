@@ -20,10 +20,10 @@ const { data: clients } = await useFetch('/api/v1/clients', { query: { status: '
 // used last, and the address is completed in place.
 const route = useRoute()
 const router = useRouter()
-type Tab = 'projects' | 'templates'
-const tabs = ['projects', 'templates'] as const
+type Tab = 'projects' | 'portfolio' | 'templates'
+const tabs = ['projects', 'portfolio', 'templates'] as const
 const remembered = usePersistedRef<Tab>('projects.tab', 'projects')
-const named = computed<Tab | null>(() => (typeof route.query.template === 'string' && route.query.template ? 'projects' : route.query.tab === 'templates' || route.query.tab === 'projects' ? route.query.tab : null))
+const named = computed<Tab | null>(() => (typeof route.query.template === 'string' && route.query.template ? 'projects' : (tabs as readonly string[]).includes(route.query.tab as string) ? route.query.tab as Tab : null))
 const tab = computed<Tab>({
   get: () => named.value ?? remembered.value,
   set: (v) => { if (v !== tab.value) void router.push({ query: { tab: v } }) },
@@ -107,16 +107,19 @@ async function createFromTemplate() {
           <a href="/api/v1/exports/projects.csv" class="btn btn-ghost btn-sm gap-2" :title="t('projectView.exportCsv')"><AppIcon name="download" :size="16" />{{ t('settings.csv') }}</a>
           <button id="new-project-open" class="btn btn-primary btn-sm gap-2" :aria-expanded="showNew" aria-controls="new-project" @click="showNew ? cancelNew() : (showNew = true)"><AppIcon name="plus" :size="16" />{{ t('projects.new') }}</button>
         </template>
-        <button v-else id="new-template-open" class="btn btn-primary btn-sm gap-2" :aria-expanded="showNewTemplate" aria-controls="new-template" @click="showNewTemplate = !showNewTemplate"><AppIcon name="plus" :size="16" />{{ t('projectTemplates.new') }}</button>
+        <button v-else-if="tab === 'templates'" id="new-template-open" class="btn btn-primary btn-sm gap-2" :aria-expanded="showNewTemplate" aria-controls="new-template" @click="showNewTemplate = !showNewTemplate"><AppIcon name="plus" :size="16" />{{ t('projectTemplates.new') }}</button>
       </template>
     </PageHeader>
     <div v-more role="tablist" class="tabs tabs-border" @keydown="tabKeydown($event, tabs, tab, k => (tab = k))">
       <button v-for="k in tabs" :id="`projects-tab-${k}`" :key="k" role="tab" class="tab" :class="{ 'tab-active': tab === k }" :aria-selected="tab === k" :aria-controls="`projects-panel-${k}`" :tabindex="tab === k ? 0 : -1" @click="tab = k">
-        {{ k === 'projects' ? t('projectTemplates.projectsTab') : t('projectTemplates.tab') }}
+        {{ k === 'projects' ? t('projectTemplates.projectsTab') : k === 'portfolio' ? t('health.portfolio.tab') : t('projectTemplates.tab') }}
       </button>
     </div>
     <div v-if="tab === 'templates'" id="projects-panel-templates" role="tabpanel" aria-labelledby="projects-tab-templates">
       <TemplateList v-model:show-new="showNewTemplate" />
+    </div>
+    <div v-else-if="tab === 'portfolio'" id="projects-panel-portfolio" role="tabpanel" aria-labelledby="projects-tab-portfolio">
+      <HealthPortfolio />
     </div>
     <div v-else id="projects-panel-projects" role="tabpanel" aria-labelledby="projects-tab-projects" class="flex flex-col gap-4 sm:gap-6">
       <form v-if="showNew" id="new-project" class="card raised bg-base-100" v-submit="create">
@@ -193,6 +196,7 @@ async function createFromTemplate() {
                 <div class="md:hidden mt-1.5 flex flex-col gap-1 text-sm">
                   <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <ProjectStatusBadge :status="p.status" />
+                    <HealthBadge v-if="p.healthLevel" :level="p.healthLevel" :label="t('health.portfolio.health')" />
                     <span>{{ p.ownerName }}</span>
                     <DueDate v-if="p.dueDate" :date="p.dueDate" :closed="p.status === 'completed' || p.status === 'archived'" />
                   </div>
@@ -205,7 +209,7 @@ async function createFromTemplate() {
                 </div>
               </td>
               <td class="max-md:hidden align-top whitespace-nowrap">{{ p.ownerName }}</td>
-              <td class="max-md:hidden align-top"><ProjectStatusBadge :status="p.status" /></td>
+              <td class="max-md:hidden align-top"><div class="flex flex-col items-start gap-1"><ProjectStatusBadge :status="p.status" /><HealthBadge v-if="p.healthLevel" :level="p.healthLevel" :label="t('health.portfolio.health')" /></div></td>
               <td class="max-md:hidden align-top"><DueDate :date="p.dueDate" :closed="p.status === 'completed' || p.status === 'archived'" /></td>
               <td class="max-md:hidden align-top min-w-52">
                 <div class="flex items-center gap-2">

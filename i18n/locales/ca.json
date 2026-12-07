@@ -192,23 +192,28 @@
         "blocked": "Bloquejada · digues què espera"
       },
       "action": {
+        "project_health": "Obre",
         "proposal": "Revisa",
         "request": "Obre",
         "blocked": "Revisa"
       },
       "actionOf": {
+        "project_health": "Obre la salut del projecte: {title}",
         "proposal": "Revisa la proposta: {title}",
         "request": "Obre la sol·licitud: {title}",
         "blocked": "Revisa el bloqueig: {title}"
       },
       "kindCount": {
+        "project_health": "{n} projecte en risc | {n} projectes en risc",
         "proposal": "{n} proposta | {n} propostes",
         "request": "{n} sol·licitud | {n} sol·licituds",
         "blocked": "{n} bloquejada | {n} bloquejades"
       },
       "beyond": "I {n} més fora d'aquesta llista:",
       "allProposals": "propostes",
-      "allBlocked": "bloquejades"
+      "allBlocked": "bloquejades",
+      "atRiskBeyond": "I {n} projecte més en risc. | I {n} projectes més en risc.",
+      "allAtRisk": "Veure'ls tots a la cartera"
     },
     "tasks": {
       "title": "Tasques d'avui",
@@ -1026,6 +1031,7 @@
         "hint": "El cost per hora de cada persona, per períodes."
       },
       "automations": { "title": "Automatitzacions", "hint": "Regles de tota la instal·lació: «quan passa X, fes Y», amb els permisos de qui les crea." },
+      "health": { "title": "Salut dels projectes", "hint": "Els llindars que decideixen quan un projecte està en risc." },
       "webhooks": { "title": "Webhooks", "hint": "Destinacions signades on les regles poden enviar esdeveniments (n8n, Zapier, Make)." },
       "assistant": { "title": "Assistent", "hint": "El teu ús de l'assistent i el teu propi ChatGPT." },
       "agents": {
@@ -1676,7 +1682,8 @@
       "planned_project_status_changed": "Un projecte plantejat canvia d'estat",
       "client_activity_logged": "Es registra una reunió, trucada, nota o correu d'un client",
       "goal_target_reached": "Un objectiu d'empresa arriba a la meta",
-      "goal_closed": "Es tanca un objectiu d'empresa"
+      "goal_closed": "Es tanca un objectiu d'empresa",
+      "project_health_worsened": "La salut d'un projecte empitjora"
     },
     "fields": {
       "data_status": "Estat",
@@ -1723,6 +1730,8 @@
     "dayOfMonth": "Dia del mes (29–31: l'últim dia als mesos més curts)",
     "days": "Dies abans del venciment (0 = el mateix dia)",
     "percent": "Percentatge de les hores del pressupost",
+    "healthLevel": "Quan arriba a",
+    "healthLevels": { "at_risk": "En risc o fora de pla", "off_track": "Només fora de pla" },
     "timeHelp": "En l'hora de la instal·lació. Si el servidor estava aturat, s'executa un cop en tornar (si fa menys de 24 h). Els venciments es revisen cada dia a les 08:00.",
     "commentResources": { "deliverable": "Un lliurable", "client_request": "Una sol·licitud" },
     "templates": {
@@ -1738,7 +1747,8 @@
       "client_lost_notify_admin": "Client perdut → avisa el responsable comercial",
       "next_step_overdue_notify_owner": "Pas endarrerit amb un client → avisa el responsable comercial",
       "goal_closed_notify_owner": "Objectiu d'empresa tancat com a parcial o no assolit → avisa el responsable",
-      "goal_reached_notify_owner": "Objectiu d'empresa a la meta → avisa el responsable"
+      "goal_reached_notify_owner": "Objectiu d'empresa a la meta → avisa el responsable",
+      "health_worsened_notify_owner": "La salut d'un projecte empitjora → avisa el responsable"
     }
   },
   "assistant": {
@@ -2054,7 +2064,132 @@
       "omitted": "Alguna automatització o acció no s'ha copiat perquè apunta a algú sense rol o a una conversa."
     }
   },
+  "health": {
+    "level": {
+      "on_track": "Va bé",
+      "at_risk": "En risc",
+      "off_track": "Fora de pla",
+      "not_evaluable": "No avaluable"
+    },
+    "signal": {
+      "budget_ahead": "Hores per davant de l'avanç",
+      "milestone_overdue": "Fites vençudes",
+      "project_due": "Data d'entrega",
+      "inactive": "Sense activitat",
+      "requests_unanswered": "Sol·licituds sense resposta",
+      "tasks_blocked": "Tasques bloquejades",
+      "hour_bank_exhausted": "Bossa d'hores esgotada",
+      "cost_incomplete": "Cost incomplet"
+    },
+    "detail": {
+      "budget_ahead_minutes": "Consum d'hores {value} % · llindar {threshold} % (avanç + marge)",
+      "budget_ahead_amount": "Cost {value} % de l'import acordat · llindar {threshold} % (avanç + marge)",
+      "milestone_overdue": "Cap fita vençuda amb feina oberta | 1 fita vençuda amb feina oberta | {n} fites vençudes amb feina oberta",
+      "project_due_left": "Falten {n} dies · compta a partir de {threshold} dies amb feina pendent",
+      "project_due_past": "Vençut fa {n} dies amb feina oberta",
+      "project_due_today": "Venç avui",
+      "inactive": "{value} dies sense activitat de l'equip · llindar {threshold} dies",
+      "requests_unanswered": "Cap sol·licitud espera massa | 1 sol·licitud espera més de {threshold} dies laborables | {n} sol·licituds esperen més de {threshold} dies laborables",
+      "tasks_blocked": "Cap tasca bloquejada massa temps | 1 tasca bloquejada més de {threshold} dies laborables | {n} tasques bloquejades més de {threshold} dies laborables",
+      "hour_bank_exhausted": "Consum del mes {value} %",
+      "hour_bank_exhausted_none": "Sense hores aquest mes",
+      "cost_incomplete": "Cap sessió sense cost | 1 sessió sense cost conegut | {n} sessions sense cost conegut"
+    },
+    "reason": {
+      "no_budget": "Sense pressupost d'hores",
+      "no_progress": "Cap tasca té estimació: no se sap l'avanç",
+      "no_due_date": "Sense data d'entrega",
+      "not_active": "El projecte no és actiu",
+      "no_requests": "Sense portal ni sol·licituds",
+      "not_hour_bank": "No és una bossa d'hores"
+    },
+    "solve": {
+      "budget_ahead": "Mira les hores",
+      "milestone_overdue": "Obre les fites",
+      "project_due": "Obre les dades del projecte",
+      "inactive": "Obre les tasques",
+      "requests_unanswered": "Obre les sol·licituds",
+      "tasks_blocked": "Obre les tasques bloquejades",
+      "hour_bank_exhausted": "Obre la bossa d'hores",
+      "cost_incomplete": "Mira les sessions sense cost"
+    },
+    "itemOverdue": "vençuda: {date}",
+    "itemSince": "des del {date}",
+    "card": {
+      "title": "Salut",
+      "progress": "Avanç {pct}",
+      "progressDetail": "{done} de {total} estimades, fetes",
+      "unestimated": "Cap tasca sense estimació | 1 tasca sense estimació no compta | {n} tasques sense estimació no compten",
+      "progressUnknown": "Avanç desconegut: cap tasca té estimació.",
+      "signals": "Senyals que compten",
+      "noSignals": "Cap senyal de risc compta ara.",
+      "acknowledged": "Reconeguts",
+      "notEvaluable": "No avaluables",
+      "ok": "Bé",
+      "okList": "Sense problemes",
+      "acknowledge": "Reconeix",
+      "acknowledgeSignal": "Reconeix «{signal}»",
+      "withdraw": "Retira",
+      "withdrawSignal": "Retira el reconeixement de «{signal}»",
+      "withdrawTitle": "Vols retirar el reconeixement?",
+      "withdrawText": "«{signal}» tornarà a comptar ara mateix per a la salut del projecte.",
+      "withdrawn": "Reconeixement retirat.",
+      "noHealth": "Els projectes acabats i arxivats no tenen salut."
+    },
+    "ack": {
+      "title": "Reconeix «{signal}»",
+      "help": "Deixarà de comptar fins a la data, o abans si empitjora (hi entra un element nou o passa a greu).",
+      "reason": "Motiu",
+      "reasonHelp": "Per què ja se sap i es pot esperar. El veu qui veu el projecte.",
+      "until": "No compta fins al",
+      "untilHelp": "De demà a d'aquí a 30 dies.",
+      "save": "Reconeix",
+      "saved": "Senyal reconegut. {until}."
+    },
+    "portfolio": {
+      "tab": "Cartera",
+      "filters": "Filtres de la cartera",
+      "level": "Estat",
+      "owner": "Responsable",
+      "allLevels": "Tots els estats",
+      "atRiskOrWorse": "En risc o fora de pla",
+      "allOwners": "Tothom",
+      "mine": "Els meus",
+      "empty": "Cap projecte",
+      "emptyText": "No hi ha cap projecte obert amb aquests filtres.",
+      "loadMore": "Carrega'n més",
+      "progress": "Avanç",
+      "noProgress": "Sense estimacions",
+      "reasons": "Motius",
+      "noReasons": "Cap senyal de risc",
+      "since": "des del {date}",
+      "health": "Salut",
+      "notEvaluableN": "Cap senyal no avaluable | 1 senyal no avaluable | {n} senyals no avaluables"
+    },
+    "settings": {
+      "intro": "Un projecte entra en risc quan supera algun d'aquests llindars. Els canvis s'apliquen a la propera avaluació (com a molt d'aquí a una hora, o en obrir el projecte).",
+      "budgetMarginPoints": "Marge del consum d'hores sobre l'avanç (punts)",
+      "budgetMarginPointsHelp": "En risc quan el % d'hores consumides arriba al % d'avanç més aquests punts.",
+      "dueSoonDays": "Dies abans de l'entrega",
+      "dueSoonDaysHelp": "A partir de quants dies abans de la data d'entrega es mira la feina pendent.",
+      "dueSoonPendingPercent": "Feina pendent a prop de l'entrega (%)",
+      "dueSoonPendingPercentHelp": "En risc si dins d'aquests dies queda més d'aquest % de l'estimació.",
+      "inactiveDays": "Dies sense activitat",
+      "inactiveDaysHelp": "En risc si l'equip no hi fa res durant aquests dies.",
+      "requestWorkdays": "Dies laborables per respondre una sol·licitud",
+      "requestWorkdaysHelp": "En risc si una sol·licitud del client espera més dies laborables que aquests.",
+      "blockedWorkdays": "Dies laborables d'una tasca bloquejada",
+      "blockedWorkdaysHelp": "En risc si una tasca porta bloquejada més dies laborables que aquests.",
+      "restore": "Restaura els valors per defecte",
+      "restored": "Valors per defecte restaurats.",
+      "defaultValue": "Per defecte: {n}",
+      "stale": "Algú ha canviat la configuració mentrestant: hi ha els valors actuals. Torna a fer el canvi si cal."
+    }
+  },
   "errors": {
+    "signal_not_active": "Aquest senyal ja no compta: no cal reconèixer-lo. Torna a carregar la salut del projecte.",
+    "already_acknowledged": "Aquest senyal ja està reconegut.",
+    "invalid_until": "La data ha de ser entre demà i d'aquí a 30 dies.",
     "revise_required": "Aquest pressupost ja s'ha enviat: per canviar-lo, fes-ne una revisió.",
     "quote_locked": "Aquest pressupost ja està decidit (o enviat) i no es pot canviar ni esborrar.",
     "not_accepted": "Només es factura un pressupost acceptat.",
@@ -2391,7 +2526,8 @@
       },
       "install": {
         "title": "Al mòbil i a l'escriptori",
-        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals."
+        "text": "Instal·la l'app des del navegador. Necessita connexió; les notificacions són opcionals.",
+        "download": "Baixa l'app de Mac"
       }
     },
     "agentsTitle": "Treballa amb agents des de l'API i MCP",
@@ -4450,6 +4586,7 @@
     "expense_recurring_due": "Despesa recurrent a punt de renovar-se: {title}",
     "expense_to_confirm": "Despesa recurrent per confirmar: {title}",
     "expense_recurring_failed": "No s'ha pogut crear la despesa recurrent: {title}",
+    "project_health": "Salut del projecte: {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "prefsPush": "Avisos per correu i al dispositiu",
@@ -4481,6 +4618,7 @@
       "expense_recurring_due": "Despeses recurrents que es renoven aviat (els dies d'avís de cada una, si tens la marca de comptabilitat)",
       "expense_to_confirm": "Despeses recurrents creades i per confirmar amb l'import real (si tens la marca de comptabilitat)",
       "expense_recurring_failed": "Una despesa recurrent no s'ha pogut crear (plantilla que ja no val o període tancat), un cop per renovació, si tens la marca de comptabilitat",
+      "project_health": "Un projecte que portes passa a «en risc» o «fora de pla», o hi apareix un risc nou (com a molt un cop al dia per projecte)",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",
@@ -5123,6 +5261,9 @@
     "returnsTo": "Tornarà a",
     "as": "Com a",
     "loopback": "Tornarà a un programa d'aquest ordinador (adreça local). Accepta-ho només si l'has obert tu ara mateix.",
+    "native": "Tornarà a l'app de Whitespring d'aquest Mac. Accepta-ho només si l'has obert tu ara mateix.",
+    "nativeOther": "Tornarà a una app instal·lada en aquest ordinador. Accepta-ho només si l'has obert tu ara mateix.",
+    "desktopClient": "Whitespring per a Mac",
     "access": "Què hi podrà fer",
     "read": "Només llegir (recomanat)",
     "write": "Llegir i escriure, amb els teus permisos",
@@ -5289,5 +5430,12 @@
       "invalid_upload": "El fitxer no ha arribat sencer. Torna-ho a provar.",
       "generic": "No s'ha pogut pujar el fitxer. Torna-ho a provar."
     }
+  }
+,
+  "desktopApp": {
+    "title": "App de Mac",
+    "text": "Viu a la barra de menús: el temporitzador en marxa, començar la tasca suggerida, canviar-ne o aturar-lo, i apuntar a la llista ràpida des de qualsevol lloc amb una drecera de teclat. Necessita macOS 15 o posterior.",
+    "steps": "Baixa el fitxer .dmg, arrossega Whitespring a Aplicacions i obre-la. A la seva configuració, escriu {address} i prem «Entra».",
+    "download": "Baixa l'app de Mac"
   }
 }

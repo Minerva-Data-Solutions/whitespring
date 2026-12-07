@@ -39,7 +39,8 @@ export interface ProjectFinance {
   hourBank: { month: string, includedSeconds: number, carriedSeconds: number, usedSeconds: number, remainingSeconds: number, overSeconds: number, fee: string } | null
 }
 
-async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
+/** `unknownIds`, when given, collects per project the sessions without a cost (project health: what an acknowledgement silences). */
+async function summarise(projectIds: string[], unknownIds?: Map<string, string[]>): Promise<ProjectFinance[]> {
   if (!projectIds.length) return []
   const db = getDb()
   const [{ timezone }, rates, rows, sessions, open, costs, budgets] = await Promise.all([
@@ -80,6 +81,7 @@ async function summarise(projectIds: string[]): Promise<ProjectFinance[]> {
         unknown.sessions++
         unknown.seconds += s.seconds ?? 0
         unknown.reasons[v.reason] = (unknown.reasons[v.reason] ?? 0) + 1
+        if (unknownIds) unknownIds.set(p.id, [...(unknownIds.get(p.id) ?? []), s.id])
         continue
       }
       labour += v.cents
@@ -117,6 +119,16 @@ export async function projectFinance(actor: Actor, projectId: string) {
   const [p] = await getDb().select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(actor)))
   if (!p) notFound()
   return (await summarise([projectId]))[0]!
+}
+
+/** `projectFinance` plus the ids of its sessions without a cost (internal: never in a response). */
+export async function projectFinanceWithUnknown(actor: Actor, projectId: string) {
+  requireFinance(actor)
+  const [p] = await getDb().select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(actor)))
+  if (!p) notFound()
+  const ids = new Map<string, string[]>()
+  const finance = (await summarise([projectId], ids))[0]!
+  return { finance, unknownSessionIds: ids.get(projectId) ?? [] }
 }
 
 /** Every visible business project, plus totals per currency (no conversion). */

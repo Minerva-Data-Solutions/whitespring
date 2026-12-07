@@ -160,6 +160,8 @@ export const tasks = pgTable('tasks', {
   dueDate: date('due_date', { mode: 'string' }),
   /** The goal it helps with (quick-list-goals 04): a company goal only for tasks in a business area visible to everyone. */
   goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
+  /** When `status` last changed (project-health: blocked since when). Set by the task service. */
+  statusChangedAt: ts('status_changed_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
   ...stamps(),
 }, (t) => [
