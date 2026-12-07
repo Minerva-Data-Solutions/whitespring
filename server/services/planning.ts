@@ -8,7 +8,7 @@ import { taskLabels, visibleTaskIds } from './access/scope'
 import { fail, notFound } from './errors'
 import { onceByKey } from './idempotency'
 import { getSettings } from './settings'
-import { overlapsBusy } from './calendar-sync/busy'
+import { busyIntervals, overlapsBusy } from './calendar-sync/busy'
 import { queuePublish, queueUnpublish } from './calendar-sync/publish'
 import { assertTaskForPerson, requireVisibleTask } from './tasks'
 
@@ -96,11 +96,73 @@ export async function updateBlock(actor: Actor, id: string, version: number, pat
   return view(db, actor, id)
 }
 
-export async function deleteBlock(actor: Actor, id: string) {
+/**
+ * What a block would collide with, without saving (Avui, today-cockpit OR-2): other blocks of the person (named only
+ * when visible) and busy time of the connected calendar, as intervals. `ignoreId` leaves the block being moved out.
+ */
+export async function previewBlock(actor: Actor, q: { taskId?: string, userId?: string, startsAt: Date, endsAt: Date, ignoreId?: string }) {
+  if (actor.role === 'client') fail(403, 'forbidden')
+  assertRange(q.startsAt, q.endsAt)
   const db = getDb()
-  await requireBlock(actor, id, db)
-  await queueUnpublish(db, id)
-  await db.delete(plannedBlocks).where(eq(plannedBlocks.id, id))
+  const userId = q.userId ?? actor.userId
+  if (userId !== actor.userId) await requireInternalUser(db, userId, { personOnly: true })
+  if (q.taskId) await requireVisibleTask(actor, q.taskId)
+  const rows = await db.select({ id: plannedBlocks.id, startsAt: plannedBlocks.startsAt, endsAt: plannedBlocks.endsAt, visible: sql<boolean>`${blockVisible(actor)}` })
+    .from(plannedBlocks).where(and(
+      eq(plannedBlocks.userId, userId), q.ignoreId ? ne(plannedBlocks.id, q.ignoreId) : undefined,
+      lt(plannedBlocks.startsAt, q.endsAt), gt(plannedBlocks.endsAt, q.startsAt),
+    ))
+  const clip = (s: Date, e: Date) => ({ startsAt: new Date(Math.max(s.getTime(), q.startsAt.getTime())), endsAt: new Date(Math.min(e.getTime(), q.endsAt.getTime())) })
+  const busy = await busyIntervals(userId, q.startsAt, q.endsAt)
+  return {
+    startsAt: q.startsAt, endsAt: q.endsAt,
+    overlaps: rows.filter(r => r.visible).map(r => ({ blockId: r.id, ...clip(r.startsAt, r.endsAt) })),
+    hasOverlap: rows.length > 0,
+    busy: busy.map(b => clip(b.startsAt, b.endsAt)),
+  }
+}
+
+/**
+ * A block that has already started: what has passed stays, the rest moves to [startsAt, endsAt) or is dropped
+ * (today-cockpit OR-2). One transaction; never touches time entries or the timer. `now` is cut to the minute.
+ */
+export async function moveRemaining(actor: Actor, id: string, input: { version: number, startsAt?: Date, endsAt?: Date, drop?: boolean }, key?: string, now = new Date()) {
+  const db = getDb()
+  const cut = new Date(Math.floor(now.getTime() / 60_000) * 60_000)
+  if (!input.drop) {
+    if (!input.startsAt || !input.endsAt) fail(400, 'invalid_interval')
+    assertRange(input.startsAt!, input.endsAt!)
+  }
+  const { timezone } = await getSettings()
+  // Checks run inside the idempotent transaction: a retry with the same key gets the first answer, not a 409.
+  const ids = await onceByKey(actor.userId, key, `planning.remaining:${id}`, async (tx) => {
+    const current = await requireBlock(actor, id, tx)
+    if (current.version !== input.version) fail(409, 'stale')
+    if (!(current.startsAt < cut && cut < current.endsAt)) fail(409, 'block_not_started')
+    const [task] = await tx.select({ status: tasks.status }).from(tasks).where(eq(tasks.id, current.taskId))
+    if (task?.status === 'done') fail(409, 'task_done')
+    if (current.userId !== actor.userId || actor.kind !== 'person') await requireInternalUser(tx, current.userId, { personOnly: true })
+    const [b] = await tx.update(plannedBlocks).set({ endsAt: cut, version: sql`${plannedBlocks.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(plannedBlocks.id, id), eq(plannedBlocks.version, input.version))).returning({ id: plannedBlocks.id })
+    if (!b) fail(409, 'stale')
+    if (input.drop) return { cut: id, moved: null as string | null }
+    const [n] = await tx.insert(plannedBlocks).values({
+      userId: current.userId, taskId: current.taskId, startsAt: input.startsAt!, endsAt: input.endsAt!, note: current.note, displayTz: timezone,
+    }).returning({ id: plannedBlocks.id })
+    return { cut: id, moved: n!.id as string | null }
+  })
+  await queuePublish(db, [ids.cut, ...(ids.moved ? [ids.moved] : [])])
+  return { cut: await view(db, actor, ids.cut), moved: ids.moved ? await view(db, actor, ids.moved) : null }
+}
+
+/** Delete a block; with `version`, only that version (409 `stale` and nothing changes if someone edited it since). */
+export async function deleteBlock(actor: Actor, id: string, version?: number) {
+  await requireBlock(actor, id, getDb())
+  await getDb().transaction(async (tx) => {
+    await queueUnpublish(tx, id)
+    const gone = await tx.delete(plannedBlocks).where(and(eq(plannedBlocks.id, id), version == null ? undefined : eq(plannedBlocks.version, version))).returning({ id: plannedBlocks.id })
+    if (!gone.length) fail(409, 'stale')
+  })
 }
 
 /**

@@ -33,7 +33,7 @@ export async function assertTaskForPerson(db: DbOrTx, taskId: string, userId: st
   if (row?.kind === 'personal' && row.owner !== userId) fail(400, 'personal_area_private')
 }
 
-export interface TaskFilter { projectId?: string, assigneeId?: string, involved?: 'me', status?: Status[], q?: string, dueFrom?: string, dueBefore?: string, limit?: number | 'all' }
+export interface TaskFilter { ids?: string[], projectId?: string, assigneeId?: string, involved?: 'me', status?: Status[], q?: string, dueFrom?: string, dueBefore?: string, limit?: number | 'all' }
 
 export async function listTasks(actor: Actor, f: TaskFilter = {}) {
   return getDb().select({
@@ -45,6 +45,7 @@ export async function listTasks(actor: Actor, f: TaskFilter = {}) {
     .leftJoin(user, eq(user.id, tasks.assigneeId))
     .where(and(
       sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
+      f.ids ? inArray(tasks.id, f.ids.length ? f.ids : ['00000000-0000-0000-0000-000000000000']) : undefined,
       f.projectId ? eq(tasks.projectId, f.projectId) : undefined,
       f.assigneeId ? eq(tasks.assigneeId, f.assigneeId) : undefined,
       // Mine or on a project I own (Today's blocked tasks): the same set Today counts.

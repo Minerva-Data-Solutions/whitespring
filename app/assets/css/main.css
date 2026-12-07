@@ -412,6 +412,108 @@ html { scroll-padding-top: 5rem; }
 @media (max-width: 1023.98px) { html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 .card-title { flex-wrap: wrap; }
 
+/* ---- Today (today-cockpit, v0.31.0): «Ara» | «Necessita atenció», «El dia» full width, then columns that grow with
+   their content (no card stretches to match a neighbour). The timeline is HTML/CSS; the week and the team are Unovis. */
+.today-card { background: var(--color-base-100); padding: 1rem; min-width: 0; }
+.today-top { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1024px) { .today-top { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+.today-flow { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1024px) { .today-flow { grid-template-columns: minmax(0, 4.6fr) minmax(0, 3.7fr) minmax(0, 3.7fr); } }
+@media (min-width: 640px) and (max-width: 1023.98px) { .today-flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.today-col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.today-col > .card > .card-body { --card-p: 1rem; }
+.today-clock { font-size: 1.5rem; font-weight: 700; color: var(--muted); }
+@media (max-width: 639.98px) { .today-clock { font-size: 1.25rem; } }
+.today-jump { display: flex; gap: 0.375rem; overflow-x: auto; }
+@media (min-width: 640px) { .today-jump { display: none; } }
+.today-jump a { font-size: 0.8125rem; font-weight: 600; border: 1.5px solid var(--color-base-content); border-radius: 999px; padding: 0 0.875rem; min-height: 44px; display: inline-flex; align-items: center; background: var(--color-base-100); white-space: nowrap; }
+.today-now { background: var(--tone-now); border-color: var(--color-base-content); }
+.today-now.running { background: var(--tone-running); }
+.pill { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; padding: 1px 0.5rem; border-radius: 999px; border: 1.5px solid var(--color-base-content); white-space: nowrap; }
+.meter-track { position: relative; height: 14px; border: 1.5px solid var(--color-base-content); border-radius: 5px; background: var(--color-base-100); overflow: hidden; }
+.meter-track.unknown { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 5px, var(--hatch) 5px 10px); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--tone-sky); border-right: 1.5px solid var(--color-base-content); }
+.meter-fill.over { background: var(--tone-rose); }
+.att-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; padding: 0.4375rem 0.625rem; border-radius: 10px; background: var(--color-base-200); }
+.att-row.sev-high { background: var(--tone-rose); }
+.att-row.sev-mid { background: var(--tone-sand); }
+.today-items { display: grid; container-type: inline-size; }
+.today-items > li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0.25rem 0.5rem; align-items: center; min-height: 44px; padding-block: 0.375rem; border-bottom: 1px solid var(--line); }
+.today-items > li > :nth-child(3) { grid-column: 2; justify-content: flex-start; }
+@container (min-width: 34rem) { .today-items > li { grid-template-columns: 40px minmax(0, 1fr) auto; } .today-items > li > :nth-child(3) { grid-column: 3; justify-content: flex-end; } }
+.today-items > li:last-child { border-bottom: 0; }
+.today-check { width: 40px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.today-check > span { width: 20px; height: 20px; border: 1.5px solid var(--color-base-content); border-radius: 5px; background: var(--color-base-100); }
+.today-check:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: 8px; }
+.today-pop > summary::-webkit-details-marker { display: none; }
+.today-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--color-base-100); border: 1.5px solid var(--color-base-content); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.625rem; display: grid; gap: 0.375rem; min-width: min(320px, calc(100vw - 4rem)); font-size: 0.8125rem; }
+.today-fold > summary::-webkit-details-marker { display: none; }
+.today-chart-ph { border-bottom: 1.5px solid var(--line); opacity: .6; }
+
+
+/* The timeline: rows hours · planned lanes · short labels · done · calendar. */
+.tl { display: grid; grid-template-columns: 70px minmax(0, 1fr); margin-top: 0.625rem; user-select: none; }
+.tl-labs, .tl-area { display: grid; grid-template-rows: 18px var(--planh, 34px) 20px 34px 34px; }
+.tl-labs > span { font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; }
+.tl-area { position: relative; }
+.tl-hours { position: relative; font-size: 0.6875rem; color: var(--muted); }
+.tl-hours > span { position: absolute; transform: translateX(-50%); }
+.tl-lane { position: relative; border-top: 1px solid var(--line); }
+.tl-lane.cal { border-bottom: 1px solid var(--line); }
+.tl-labrow { position: relative; }
+.tl-labrow > span { position: absolute; top: 2px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+.tl-b { position: absolute; height: 26px; border: 1.5px solid var(--color-base-content); border-radius: 7px; padding: 0 0.4375rem; font-size: 0.75rem; font-weight: 600; overflow: visible; white-space: nowrap; display: flex; align-items: center; gap: 0.25rem; z-index: 2; color: var(--color-base-content); text-align: left; }
+.tl-b > .truncate { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tl-b.short { padding: 0; justify-content: center; }
+.tl-b.movable { cursor: grab; touch-action: none; }
+.tl-b.dragging { cursor: grabbing; z-index: 6; box-shadow: 3px 3px 0 var(--shadow-ink); }
+.tl-b.st-past { opacity: .72; border-style: dashed; }
+.tl-b.st-done { opacity: .6; }
+.tl-b.st-running { border-width: 2.5px; }
+.tl-b.clash { box-shadow: inset 0 -3px 0 var(--late); }
+.tl-b:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 7; }
+.tl-b.session { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); height: 24px; }
+.tl-b.session.open { background: var(--tone-running); color: var(--color-base-content); border-style: dashed; border-color: var(--color-base-content); }
+.tl-b.busy { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 6px, var(--hatch) 6px 12px); font-weight: 500; height: 24px; }
+.tl-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; cursor: ew-resize; border-left: 1.5px solid var(--color-base-content); background: repeating-linear-gradient(90deg, transparent 0 2px, var(--hatch) 2px 3px); touch-action: none; }
+.tl-tag { position: absolute; top: -3px; left: 0; z-index: 8; transform: translateY(-100%); background: var(--color-base-content); color: var(--color-base-100); font-size: 0.6875rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
+.tl-now { position: absolute; top: 14px; bottom: 0; border-left: 2px solid var(--late); z-index: 4; pointer-events: none; }
+.tl-nowtag { position: absolute; top: -4px; z-index: 4; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 700; background: var(--color-base-content); color: var(--color-base-100); padding: 0 5px; border-radius: 4px; pointer-events: none; }
+.tl-clash { position: absolute; top: 18px; bottom: 0; background: color-mix(in srgb, var(--late) 14%, transparent); border-inline: 2px solid var(--late); z-index: 1; pointer-events: none; }
+.tl-clash.bb { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--late) 16%, transparent) 0 4px, transparent 4px 8px); }
+.tl-tray { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.625rem; }
+.tl-chip { font-size: 0.75rem; font-weight: 600; border: 1.5px dashed var(--color-base-content); border-radius: 999px; padding: 0 0.75rem; min-height: 32px; background: var(--color-base-100); cursor: grab; touch-action: none; }
+.tl-drop { margin-left: auto; border: 1.5px dashed var(--color-base-content); border-radius: 10px; padding: 0.375rem 0.75rem; font-size: 0.8125rem; font-weight: 600; }
+.tl-drop.over { background: var(--tone-sand); }
+.tl-ghost { position: fixed; pointer-events: none; z-index: 60; transform: translate(-50%, -50%); }
+.tl-legend { display: flex; gap: 0.625rem; font-size: 0.75rem; flex-wrap: wrap; margin-top: 0.625rem; align-items: center; }
+.tl-legend > span { display: inline-flex; gap: 0.3125rem; align-items: center; }
+.tl-legend .sw { width: 12px; height: 12px; border: 1.5px solid var(--color-base-content); border-radius: 3px; display: inline-block; }
+.tl-legend .sw-done { background: var(--color-primary); }
+.tl-legend .sw-busy { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 3px, var(--hatch) 3px 6px); }
+.tl-agenda { display: grid; gap: 2px; margin-top: 0.625rem; }
+.tl-agenda > li { display: grid; grid-template-columns: 100px 130px minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; padding: 0.3125rem 0.625rem; border-radius: 8px; min-height: 34px; }
+.tl-agenda > li.cur { background: var(--tone-running); }
+.tl-agenda > li.clash { background: var(--tone-rose); }
+.tl-agenda > li.nowrow { background: var(--color-base-content); color: var(--color-base-100); font-weight: 700; }
+.tl-agenda > li.ispast { color: var(--muted); }
+/* The chart view keeps the list for screen readers only; the list view and a phone show it. */
+#today-day:not(.is-list) .tl-agenda { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#today-day.is-list .tl, #today-day.is-list .tl-legend, #today-day.is-list .tl-drop { display: none; }
+@media (max-width: 639.98px) {
+  .tl, .tl-legend, .tl-drop { display: none !important; }
+  #today-day .tl-agenda { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; white-space: normal !important; }
+  .tl-agenda > li { grid-template-columns: 5.75rem minmax(0, 1fr) auto; column-gap: 0.5rem; }
+  .tl-agenda > li > :first-child { font-size: 0.8125rem; white-space: nowrap; }
+  .tl-agenda > li > :nth-child(2) { grid-column: 2; grid-row: 1; }
+  .tl-agenda > li > :nth-child(3) { grid-column: 2; }
+  .tl-agenda > li > :nth-child(4) { grid-column: 3; grid-row: 1 / 3; }
+  .tl-agenda:not(.show-past) > li.ispast { display: none; }
+  .tl-chip, .today-items .btn { min-height: 44px; }
+}
+.today-undo { position: fixed; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--color-base-content); color: var(--color-base-100); border-radius: 10px; padding: 0.375rem 0.375rem 0.375rem 0.875rem; display: flex; gap: 0.75rem; align-items: center; box-shadow: 3px 3px 0 var(--shadow-ink); z-index: 40; font-size: 0.8125rem; max-width: calc(100vw - 2rem); }
+.today-undo.compact { padding: 0.25rem; }
+@media (max-width: 1023.98px) { .today-undo { bottom: calc(5rem + env(safe-area-inset-bottom)); } }
 /* Charts (accounting-treasury OR-5a). Unovis paints with `--vis-*` variables, resolved when it paints: here they point at
    the theme's tokens, so light and dark need no redraw (its own dark mode only knows `data-theme="dark"`). Bars are a
    category tone with an ink outline, as the planning blocks: the outline gives the 3:1 against the paper, the tone tells
@@ -438,6 +540,8 @@ html { scroll-padding-top: 5rem; }
   --vis-tooltip-padding: 0.375rem 0.625rem;
   --vis-tooltip-transition-duration: 150ms;
 }
+/* Today's week and team: the shared chart tokens (`.chart-plot`) with ink tick labels, a smaller size and labels on bars. */
+.today-plot { --vis-axis-tick-label-color: var(--color-base-content); --vis-axis-tick-label-font-size: 11px; --vis-xy-label-text-color: var(--color-base-content); }
 .chart-tooltip { font-size: 0.8125rem; line-height: 1.4; }
 /* The chosen month's label on the x axis (ChartMonthlyBarsPlot marks its tick): ink and bold, with the darker band. */
 .chart-plot g.tick.tick-chosen > text { fill: var(--color-base-content) !important; font-weight: 800; }

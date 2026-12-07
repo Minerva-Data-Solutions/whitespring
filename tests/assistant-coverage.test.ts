@@ -37,6 +37,12 @@ const CASES: [string, string, string][] = [
   ['Hores per dia aquesta setmana', 'dailyTotals', 'daily totals hours'],
   ['Planifica 3 h dimarts', 'createBlock', ''],
   ['Mou el bloc a dijous', 'updateBlock', 'move planned block'],
+  // Today (v0.31.0): the day, replanning a block that has started, the collision before moving, the team.
+  ['Què tinc avui?', 'today', ''],
+  ['Passa el bloc de les 4 a demà', 'updateBlock', 'move planned block'],
+  ['Mou el que queda del bloc a les 5', 'moveRemainingBlock', 'block already started rest'],
+  ['Amb què xocaria el bloc a les 3?', 'previewBlock', 'block collide conflicts'],
+  ["Com està l'equip avui?", 'todayTeam', 'team today planned'],
   ['La setmana vinent faig vacances', 'createAbsence', 'absence'],
   ['Objectiu: 3 clients nous aquest mes', 'createGoal', 'create goal'],
   ['Suma 1 a l\'objectiu', 'countGoal', 'count goal'],

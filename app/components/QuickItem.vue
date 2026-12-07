@@ -95,7 +95,7 @@ const dayLabel = (d: string) => formatLongDay(d, locale.value).toLocaleLowerCase
           :id="`qmove-${item.id}`" type="button" class="btn btn-ghost btn-sm btn-square" aria-haspopup="true" :aria-expanded="menu" :aria-controls="`qmenu-${item.id}`"
           :aria-label="t('common.actionsFor', { name: item.title })" :title="t('common.actions')" @click="menu ? closeMenu() : (menu = true)"
         ><AppIcon name="dots" :size="18" /></button>
-        <div v-if="menu" :id="`qmenu-${item.id}`" class="absolute right-0 z-10 mt-1 w-60 bg-base-100 border border-base-300 rounded-box shadow p-1">
+        <div v-if="menu" :id="`qmenu-${item.id}`" class="absolute right-0 z-10 mt-1 w-52 bg-base-100 border border-base-300 rounded-box shadow p-1">
           <template v-if="open">
             <p class="px-3 pt-1.5 pb-0.5 text-meta muted">{{ t('quickList.moveTo', { title: item.title }) }}</p>
             <ul class="menu p-0 w-full" :aria-label="t('quickList.moveTo', { title: item.title })">

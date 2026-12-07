@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.31.0 — Avui, el dia d'un cop d'ull (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Dia, ara, atenció, setmana i equip | `tests/today-day.test.ts` (el dia, «Ara» per ordre, hores amb jornada desconeguda, la setmana; `GET /today/team`: sobrecàrrega, absència com a «fora», hores lliures, un membre rep 403) | en verd |
+| Replanificar el que queda d'un bloc començat | `tests/today-replan.test.ts` (tallar a ara i moure la resta, deixar-la anar, versions, idempotència, bloc no començat) | en verd |
+| Contractes i assistent | `tests/contracts.test.ts` (forma de `Today` i `TodayTeam`), `tests/assistant-coverage.test.ts` (frases per a Avui, moure, la resta d'un bloc, vista prèvia i equip), `tests/assistant.test.ts`, `tests/proposals.test.ts` | en verd |
+| Al navegador (escriptori 1.360 px i mòbil 375 px, dades de demostració) | Moure un bloc amb les fletxes (etiqueta en directe, avís i conflicte actualitzat), desfer amb el botó i amb ⌘Z, Retorn obre «Mou» amb la vista prèvia, arrossegar amb el ratolí, programar una tasca de la safata al primer forat; mòbil: «Ara», «Necessita atenció» amb «Mostra 4 més», agenda en llista | correcte; les dades es van tornar a deixar com eren desfent |
+| Teclat i mòbil al navegador | `e2e/navigation.spec.ts` › «Today: a block moves by keyboard and undo puts it back; a phone moves it from the list» i «a failed load is said with a retry» | vegeu la suite e2e |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`: tres rondes i una final, totes corregides (desfer que mai esborra la feina d'una altra persona —`DELETE` amb `version`—, versions i ids seguits entre desfer, un desfer alhora, franja al redimensionar i a «→ Demà», absències parcials a l'equip, rellegir a cada canvi del dia, el restant comptat des del minut del tall). Una no es fa: les tasques fetes la setmana passada es compten per l'última edició, com al resum setmanal, perquè les tasques no tenen data de finalització | corregit |
+| Proves de comportament, amb la v0.29.0 fusionada | `bun run test` (2026-12-07) | 1.207 correctes, 2 omeses; `tests/calendar-pull.test.ts` › «moving the event moves the block…» va fallar un cop i després va passar tres vegades seguides (depèn de l'hora; la v0.28.1 ja la va veure fallar a `main`) |
+| E2E | Suite sencera sobre la build del 2026-12-04: 1.121 executades abans que Docker es pengés. Fallades: `quick-move` (el menú tapava els desplegables a les columnes noves: menú més estret), `navigation` › «Today: a quick capture…» (el selector «Ara» trobava un altre títol: ara exacte) i push (6–20 min per prova, durant el penjament de Docker). Sobre la build final (2026-12-07): `navigation`, `push` i les vistes d'`a11y` d'Avui i de la llista ràpida | 89 de 89 en verd |
+| Proves de comportament | `bun run test` (2026-12-04) | 1.118 correctes, 2 omeses i 1 fallada que no és d'aquesta versió (`tests/calendar-pull.test.ts` › «moving the event moves the block…», que ja fallava a la v0.28.1). La primera tirada va trobar dos codis d'error nous sense missatge en català (`block_not_started`, `task_done`): afegits |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.29.0 — comptabilitat: inici, tresoreria i navegació (publicada 2026-12-04)
 
 | Tiquet | Prova | Resultat |

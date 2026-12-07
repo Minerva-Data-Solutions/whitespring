@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
 import { clientNextSteps, projects, tasks } from '../database/schema'
 import type { Actor } from './access/actor'
+import { requireAdmin } from './access/actor'
+import { capacityDay } from './capacity/forecast'
 import { visibleProjectIds } from './access/scope'
 import { listBlocks } from './planning'
 import { getSettings } from './settings'
@@ -10,6 +12,8 @@ import { getTimer } from './time'
 import { listSteps } from './pipeline/next-steps'
 import { countNewRequests } from './client-requests'
 import { countProposalsToApprove } from './proposals'
+import { loadDay } from './today-day'
+import { addDays, fromZoned, toZoned } from '../../shared/utils/tz'
 
 /** Each due group lists at most this many; its total comes apart, counted in the database. */
 const GROUP_SHOWN = 20
@@ -20,17 +24,17 @@ const LIST_SHOWN = 50
  * overdue, today, the coming days), my next steps with clients, relevant blocked tasks and the timer. The summary's
  * totals are counts over everything I may see, never the length of a list (ui-review v0.24.0).
  */
-export async function getToday(actor: Actor) {
+export async function getToday(actor: Actor, at?: Date) {
   const db = getDb()
   const { timezone } = await getSettings()
-  const [bounds] = (await db.execute<{ start: Date, end: Date, today: string, yesterday: string, tomorrow: string, week: string }>(sql`
-    select (date_trunc('day', now() at time zone ${timezone}) at time zone ${timezone}) as start,
-           ((date_trunc('day', now() at time zone ${timezone}) + interval '1 day') at time zone ${timezone}) as end,
-           (now() at time zone ${timezone})::date::text as today,
-           ((now() at time zone ${timezone})::date - 1)::text as yesterday,
-           ((now() at time zone ${timezone})::date + 1)::text as tomorrow,
-           ((now() at time zone ${timezone})::date + 7)::text as week`)).rows
-  const { start, end, today, yesterday, tomorrow, week } = bounds!
+  // The database clock (the one that stamps sessions), unless a test passes its own instant.
+  const now = at ?? new Date((await db.execute<{ now: Date }>(sql`select now() as now`)).rows[0]!.now)
+  const today = toZoned(now, timezone).date
+  const yesterday = addDays(today, -1)
+  const tomorrow = addDays(today, 1)
+  const week = addDays(today, 7)
+  const start = fromZoned(today, 0, timezone)
+  const end = fromZoned(tomorrow, 0, timezone)
   const mine = { assigneeId: actor.userId, status: OPEN_STATUSES, limit: GROUP_SHOWN }
   const blockedWhere = and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
     or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)))
@@ -61,7 +65,9 @@ export async function getToday(actor: Actor) {
   const due = [...overdue, ...dueToday, ...upcoming].filter(t => t.dueDate)
   const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
   const timing = summarize(today, [], blocks, [])
+  const day = await loadDay(actor, { timezone, now, blocks, timer, blocked, blockedTotal: blockedTotal[0]?.n ?? 0, proposalsToApprove, newRequests })
   return {
+    ...day,
     today, timezone, blocks, due, blocked, timer, nextSteps,
     summary: {
       ...timing, overdue: c.overdue, dueToday: c.dueToday, upcoming: c.upcoming, dueTotal: c.overdue + c.dueToday + c.upcoming,
@@ -103,3 +109,24 @@ export function summarize(today: string, due: { dueDate: string | null }[], bloc
   }
 }
 
+
+/**
+ * «L'equip avui» (v0.31.0, admin): for each active person, the minutes planned today against what they have available
+ * (unknown without a schedule, never 0), and a state that is also said in words: `off` (holiday, no hours left today
+ * —a whole-day absence leaves none; a partial one only takes its minutes—, or absent with no schedule), `unknown` (no schedule), `over` (more planned than available), `free` (an hour or more unplanned), `ok`.
+ */
+export async function getTodayTeam(actor: Actor, at?: Date) {
+  requireAdmin(actor)
+  const now = at ?? (await getDb().execute<{ now: Date }>(sql`select now() as now`)).rows[0]!.now
+  const day = await capacityDay(actor, new Date(now))
+  const people = day.people.map((p) => {
+    const plannedMinutes = Math.round(p.plannedSeconds / 60)
+    const workdayMinutes = p.availableSeconds == null ? null : Math.round(p.availableSeconds / 60)
+    const state = p.holiday || workdayMinutes === 0 || (p.absent && workdayMinutes == null) ? 'off' as const
+      : workdayMinutes == null ? 'unknown' as const
+        : plannedMinutes > workdayMinutes ? 'over' as const
+          : workdayMinutes - plannedMinutes >= 60 ? 'free' as const : 'ok' as const
+    return { userId: p.userId, name: p.name, plannedMinutes, workdayMinutes, absent: p.absent, holiday: p.holiday, state }
+  })
+  return { date: day.date, people, overloaded: people.filter(p => p.state === 'over').length }
+}

@@ -10,7 +10,8 @@ defineProps<{ title: string, subtitle?: string, back?: { to: string, label: stri
     <NuxtLink v-if="back" :to="back.to" class="link link-hover text-sm font-medium w-fit inline-flex items-center gap-1"><AppIcon name="back" :size="16" />{{ back.label }}</NuxtLink>
     <div class="flex gap-x-4 gap-y-3" :class="stack ? 'flex-col' : 'flex-wrap items-start sm:items-end'">
       <div class="min-w-0" :class="stack ? '' : 'flex-1 basis-48'">
-        <h1 class="page-title break-words">{{ title }}</h1>
+        <div v-if="$slots['title-extra']" class="flex flex-wrap items-baseline gap-x-3"><h1 class="page-title break-words">{{ title }}</h1><slot name="title-extra" /></div>
+        <h1 v-else class="page-title break-words">{{ title }}</h1>
         <div v-if="subtitle || $slots.default" class="muted mt-1.5 max-w-3xl"><slot>{{ subtitle }}</slot></div>
       </div>
       <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2 max-w-full"><slot name="actions" /></div>

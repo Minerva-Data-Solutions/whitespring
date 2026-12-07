@@ -783,6 +783,16 @@ export const PlannedBlockSaved = PlannedBlock.extend({
   overlapsBusy: z.boolean().meta({ description: 'The block falls on busy time of the person\'s connected calendar (allowed, warned)' }),
 }).meta({ id: 'PlannedBlockSaved' })
 export const BusyInterval = z.object({ startsAt: dt, endsAt: dt, tentative: z.boolean() }).meta({ id: 'BusyInterval' })
+export const BlockConflicts = z.object({
+  startsAt: dt, endsAt: dt,
+  overlaps: z.array(z.object({ blockId: id, startsAt: dt, endsAt: dt })).meta({ description: 'Visible blocks of the person in the interval, clipped to it' }),
+  hasOverlap: z.boolean().meta({ description: 'True also when the overlap is with something the actor cannot see' }),
+  busy: z.array(z.object({ startsAt: dt, endsAt: dt })).meta({ description: 'Busy time of the connected calendar, clipped (no titles)' }),
+}).meta({ id: 'BlockConflicts' })
+export const RemainingMoved = z.object({
+  cut: PlannedBlockSaved.meta({ description: 'The block, now ending at the current minute' }),
+  moved: n(PlannedBlockSaved).meta({ description: 'The new block with the rest; null with `drop`' }),
+}).meta({ id: 'RemainingMoved' })
 export const PlanningLoad = z.object({
   from: date, to: date, timezone: z.string(),
   people: z.array(z.object({ userId: uid, userName: z.string(), days: z.array(z.object({ date, minutes: z.number().int() })) })),
@@ -860,7 +870,62 @@ export const QuickList = z.object({
   noDay: z.array(QuickItem),
 }).meta({ id: 'QuickList' })
 
+const TodayNow = z.object({
+  kind: z.enum(['running', 'block', 'busy', 'suggest', 'empty']).meta({ description: 'running: the timer is open · block: a block in progress, no timer · busy: the connected calendar is busy now (taskId = what to do after) · suggest: nothing planned now (taskId = suggestion) · empty' }),
+  taskId: n(id), since: n(dt).meta({ description: 'When the timer started (running)' }), blockId: n(id).meta({ description: 'The block in progress, if any' }),
+  busyUntil: n(dt).meta({ description: 'End of the busy time going on now, if any' }),
+})
+const TodayAttentionItem = z.object({
+  kind: z.enum(['proposal', 'request', 'blocked']).meta({ description: 'proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
+  id, title: z.string(), projectName: n(z.string()), since: n(dt), severity: z.enum(['high', 'mid', 'low']),
+})
+const TodayBlock = PlannedBlock.extend({
+  taskStatus: n(z.enum(TASK_STATUSES)),
+  movable: z.boolean().meta({ description: 'Not started and its task not done: it may move' }),
+  resizable: z.boolean().meta({ description: 'Not over and its task not done: its end may change' }),
+})
+const TodayTask = z.object({
+  id, title: z.string(), projectId: id, projectName: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
+  dueDate: n(date), due: n(z.enum(['overdue', 'today', 'later'])), version: z.number().int(),
+  blockId: n(id).meta({ description: 'The pending block today, else the last one that passed' }), blockStartsAt: n(dt),
+  blockPast: z.boolean().meta({ description: 'Its block today is over and the task is not done: reschedule it' }),
+})
+const dayFields = {
+  serverNow: dt.meta({ description: 'Server clock: the browser draws the clock and the timer from it' }),
+  now: TodayNow, next: n(z.object({ kind: z.enum(['block', 'busy']), startsAt: dt, endsAt: dt, blockId: n(id) })).meta({ description: 'The next commitment: the first start after now among pending blocks and busy time' }),
+  hours: z.object({
+    workdayMinutes: n(z.number().int()).meta({ description: 'Available today (schedule − holidays − absences); null = no schedule: unknown, never 0' }),
+    plannedMinutes: z.number().int().meta({ description: 'Sum of my blocks today (overlaps twice)' }),
+    pendingSpanMinutes: z.number().int().meta({ description: 'Clock time covered by pending blocks from now (overlaps once)' }),
+    registeredMinutes: z.number().int().meta({ description: 'My sessions today, the open one up to now' }),
+  }),
+  attention: z.array(TodayAttentionItem).meta({ description: 'What needs me, ordered (first 20 proposals, 20 requests, 50 blocked). Due tasks are in `tasks`, not here' }),
+  attentionTotal: z.number().int(),
+  timeline: z.object({
+    from: dt, to: dt,
+    blocks: z.array(TodayBlock),
+    sessions: z.array(z.object({ taskId: n(id), taskTitle: n(z.string()), startsAt: dt, endsAt: n(dt).meta({ description: 'null = the timer is open' }) })),
+    busy: z.array(BusyInterval),
+  }).meta({ description: 'The day: span (8:00–19:00 local, widened to fit), my blocks, my sessions and busy time' }),
+  conflicts: z.array(z.object({ kind: z.enum(['busy', 'block']), startsAt: dt, endsAt: dt, blockIds: z.array(id) })).meta({ description: 'Pending blocks (tasks not done) that overlap busy time or each other' }),
+  tasks: z.array(TodayTask).meta({ description: 'My open, not blocked tasks due up to today or with a block today, by urgency: overdue → today → block time → none; then priority' }),
+  toSchedule: z.array(id).meta({ description: 'Ids from `tasks` with no pending block today and none on a later day' }),
+  week: z.object({
+    days: z.array(z.object({ date, plannedMinutes: z.number().int(), workdayMinutes: n(z.number().int()), holiday: n(z.string()), absent: z.boolean() })).meta({ description: 'Monday to Friday of this week' }),
+    lastWeek: n(z.object({ tasksDone: z.number().int(), registeredMinutes: z.number().int(), goalsClosed: z.number().int() })),
+  }),
+}
+export const TodayTeam = z.object({
+  date,
+  people: z.array(z.object({
+    userId: uid, name: z.string(), plannedMinutes: z.number().int(), workdayMinutes: n(z.number().int()).meta({ description: 'Available today; null = no schedule (unknown, never 0)' }),
+    absent: z.boolean(), holiday: z.boolean(),
+    state: z.enum(['off', 'unknown', 'over', 'free', 'ok']).meta({ description: 'off: absent, holiday or no hours · unknown: no schedule · over: more planned than available · free: an hour or more unplanned · ok' }),
+  })),
+  overloaded: z.number().int(),
+}).meta({ id: 'TodayTeam' })
 export const Today = z.object({
+  ...dayFields,
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
