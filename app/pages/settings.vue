@@ -5,6 +5,7 @@ const me = useMe()
 const settings = useSettings()
 const toasts = useToasts()
 const isAdmin = computed(() => me.value?.role === 'admin')
+const { label: keyLabel } = useShortcutLabel()
 // Sections, in two groups: what is this person's own, and what belongs to the company (by role). Each has its own
 // address (`?tab=`), so it can be linked to, and the browser's back button returns to the section before.
 import type { IconName } from '~/utils/icons'
@@ -13,7 +14,7 @@ const router = useRouter()
 const { confirm } = useConfirm()
 const section = (key: string, icon: IconName) => ({ key, icon, label: t(`settings.section.${key}.title`), hint: t(`settings.section.${key}.hint`) })
 const groups = computed(() => [
-  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('calendar', 'week'), section('assistant', 'spark'), section('api', 'key')] },
+  { label: t('settings.groupMine'), items: [section('notifications', 'bell'), section('time', 'time'), section('keyboard', 'sliders'), section('calendar', 'week'), section('assistant', 'spark'), section('api', 'key')] },
   { label: t('settings.groupCompany'), items: [
     ...(isAdmin.value ? [section('general', 'settings')] : []),
     section('areas', 'grid'),
@@ -77,6 +78,24 @@ async function saveOwnStart() {
     toasts.success(t('common.saved'))
   }
   catch (e) { toasts.error(e) }
+}
+
+// ---- my keyboard: «Dreceres d'una tecla» (keyboard-first OR-9, WCAG 2.1.4). Saved at once; the shortcut registry reads
+// `me`, so it applies the moment the server answers.
+const singleKeySaving = ref(false)
+async function saveSingleKey(e: Event) {
+  const box = e.target as HTMLInputElement
+  const on = box.checked
+  singleKeySaving.value = true
+  try {
+    me.value = await $fetch<Me>('/api/v1/me/preferences' as string, { method: 'PATCH', body: { singleKeyShortcuts: on } })
+    toasts.success(t(on ? 'settings.singleKeyShortcutsOn' : 'settings.singleKeyShortcutsOff'))
+  }
+  catch (err) {
+    box.checked = me.value?.singleKeyShortcuts !== false
+    toasts.error(err)
+  }
+  finally { singleKeySaving.value = false }
 }
 
 // ---- areas
@@ -360,6 +379,17 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       <NotificationPrefs :email-configured="emailOn" :push="pushOn" />
     </div>
     <CsvImport v-else-if="tab === 'import'" />
+
+    <section v-else-if="tab === 'keyboard'" class="card bg-base-100" aria-labelledby="single-key-title">
+      <div class="card-body gap-3">
+        <h2 id="single-key-title" class="section-title">{{ t('settings.singleKeyShortcuts') }}</h2>
+        <label class="label cursor-pointer justify-start gap-3 min-h-6">
+          <input type="checkbox" role="switch" class="toggle toggle-sm" :checked="me?.singleKeyShortcuts !== false" :disabled="singleKeySaving" :aria-busy="singleKeySaving" aria-describedby="single-key-help" @change="saveSingleKey">
+          <span>{{ t('settings.singleKeyShortcuts') }}</span>
+        </label>
+        <p id="single-key-help" class="text-sm">{{ t('settings.singleKeyShortcutsHelp', { palette: keyLabel('mod+k') }) }}</p>
+      </div>
+    </section>
 
     <section v-else-if="tab === 'time'" class="flex flex-col gap-4">
       <form class="card bg-base-100" v-submit="saveOwnStart">

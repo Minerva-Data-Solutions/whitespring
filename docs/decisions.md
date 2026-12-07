@@ -478,6 +478,35 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
 
+## Tot amb el teclat (mapa [keyboard-first](../product/plans/keyboard-first/map.md), v0.33.0, publicada 2026-12-07)
+
+Totes CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| [El model de teclat](../product/plans/keyboard-first/decisions/03-el-model-de-teclat.md) | CONFIRMAT | tasca actual = full obert o fila activa; ⌘K hi actua; lletres S A I D P E T L + Enter, cadascuna amb un selector; sense números |
+| [Llistes, selecció i bloc](../product/plans/keyboard-first/decisions/04-llistes-seleccio-i-accions-en-bloc.md) | CONFIRMAT | fila activa amb J/K i una parada de Tab; X, Maj+↑↓, ⌘A; tauler amb fletxes i `S`; Tasques primer |
+| [Cerca, obrir i crear](../product/plans/keyboard-first/decisions/05-cerca-obrir-i-crear.md) | CONFIRMAT | cerca sense accents amb estat, persona i venciment; «Les meves obertes» i «Recents»; obrir al lloc; `c` obre el full |
+| [Desfer, confirmar i errors](../product/plans/keyboard-first/decisions/06-desfer-confirmar-i-errors.md) | CONFIRMAT | avís amb «Desfés» i ⌘Z, cap diàleg; `409` rellegeix sense reintentar; el bloc diu quines han xocat |
+| [Accessibilitat, teclats i ajuda](../product/plans/keyboard-first/decisions/07-accessibilitat-teclats-i-ajuda.md) | CONFIRMAT | preferència «Dreceres d'una tecla» (WCAG 2.1.4); Bloq Maj, `/` amb Maj, ⌘/Ctrl, res amb ⌥; `?` amb cerca |
+| [API, abast i versió](../product/plans/keyboard-first/decisions/08-api-abast-i-versio.md) | CONFIRMAT | v0.33.0; `PATCH /tasks` en bloc amb `version` per tasca; moure de projecte, comentaris, subtasques i sintaxi en línia, FUTUR |
+
+INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first.md)):
+
+- `PATCH /tasks` en bloc: 1–100 tasques, un sol `set`; una transacció per crida amb un *savepoint* per tasca (per desar
+  la resposta de l'`Idempotency-Key`), aplicades per ordre d'id per evitar bloquejos, resultats en l'ordre enviat.
+- Crear i canviar tasques queda a l'auditoria amb els noms dels camps (abans no hi quedava), per a «Recents».
+- «Recents»: temps acabat o en marxa, blocs que toquen els últims 14 dies fins ara i canvis auditats, per l'últim
+  contacte; «Les meves obertes» sense fetes ni cancel·lades, per venciment (sense, al final) i prioritat.
+- Cerca sense accents amb `unaccent` i `immutable_unaccent`, sense índex.
+- Un dia de la setmana escrit és el pròxim, mai avui; `d/m` és la pròxima vegada que arriba.
+- Una tecla que un component ja ha atès (`defaultPrevented`) no dispara cap drecera global (per això ⌘K a l'editor és
+  l'enllaç).
+- Les lletres no actuen amb el focus al cos de la pàgina (només J/K i fletxes hi entren), per no canviar una fila oblidada.
+- Al tauler no hi ha selecció; ←→ salten les columnes plegades i buides; J/K del full recorren el tauler en ordre de
+  lectura.
+
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TaskChange, TaskRef } from '~/composables/useTaskKeys'
 const { t } = useI18n()
 const route = useRoute()
 const toasts = useToasts()
@@ -67,7 +68,10 @@ function go(leaf: Leaf) {
   if (leaf === navTab.value) return
   pending.value = leaf
   void router.push({ query: { ...route.query, tab: leaf, sessions: undefined } }).then((failure) => {
-    if (pending.value === leaf) pending.value = null
+    // A newer choice took over (arrows pressed quickly cancel the navigation still under way): that one owns the
+    // selection and the focus, so this one must not send the focus back.
+    if (pending.value !== leaf) return
+    pending.value = null
     // Refused (discard declined): the keyboard focus goes back to the tab of the view still on screen.
     if (failure && document.activeElement?.getAttribute('role') === 'tab') {
       const back = document.activeElement.id.startsWith('psub-') ? `psub-${tab.value}` : `ptab-${group.value.key}`
@@ -148,6 +152,17 @@ async function patchTask(task: { id: string, version: number }, patch: Record<st
 async function setStatus(task: { id: string, version: number }, status: string) {
   // Offering to stop the timer only makes sense once the task really is done or cancelled.
   if (await patchTask(task, { status })) await timer.afterStatusChange(task.id, status)
+}
+/** Tasks changed with the letters, ⌘K or the sheet (keyboard-first OR-7): new values and versions into the list, and
+ *  the counters again. */
+function mergeTasks(changed: readonly TaskRef[], change?: TaskChange) {
+  if (!tasks.value) return
+  const r = mergeTaskRows(tasks.value, changed, { change, nameOf: uid => users.value?.find(u => u.id === uid)?.name })
+  if (r.rows === tasks.value) return
+  tasks.value = r.rows
+  void refreshSummary()
+  // Status, person and due date are what the filters look at: read the list again so it keeps matching them.
+  if (r.nameUnknown || (change && ['status', 'assigneeId', 'dueDate'].includes(change.field))) void reloadTasks()
 }
 
 const paste = ref('')
@@ -381,7 +396,7 @@ const financeLinks = computed(() => ({
 
           <ProjectTaskFilters v-model="taskFilters" :view="tab" :people="taskPeople" :shown="taskList?.shown.length" :total="tasks?.length" />
           <div v-if="tasksError" class="card bg-base-100"><LoadError @retry="refreshTasks()" /></div>
-          <ProjectTaskList v-else-if="tab === 'tasks'" ref="taskList" :tasks="tasks ?? []" :users="users ?? []" :who="who" :patch="patchTask" :set-status="setStatus" :filters="taskFilters" @clear="clearTaskFilters" />
+          <ProjectTaskList v-else-if="tab === 'tasks'" ref="taskList" :tasks="tasks ?? []" :users="users ?? []" :who="who" :patch="patchTask" :set-status="setStatus" :merge="mergeTasks" :reload="refreshTasks" :filters="taskFilters" @clear="clearTaskFilters" />
           <!-- Board (task-board 02): the shared component, this project only. -->
           <TaskBoard v-else ref="board" :project-id="id" :q="taskFilters.q.trim() || undefined" :assignee-id="taskFilters.person || undefined" @changed="afterBoardMove" :filtered="!!taskFilters.q.trim() || !!taskFilters.person" @clear="clearTaskFilters" />
         </template>

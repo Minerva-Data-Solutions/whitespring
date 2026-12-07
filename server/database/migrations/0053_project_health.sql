@@ -34,6 +34,7 @@ CREATE TABLE "project_health_changes" (
 );
 --> statement-breakpoint
 ALTER TABLE "instance_settings" ADD COLUMN "health_thresholds" jsonb DEFAULT '{"budgetMarginPoints":15,"dueSoonDays":7,"dueSoonPendingPercent":20,"inactiveDays":14,"requestWorkdays":3,"blockedWorkdays":5}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "instance_settings" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "tasks" ADD COLUMN "status_changed_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 -- Existing tasks: the best known instant of their last status change is their last edit (project-health spec).
 UPDATE "tasks" SET "status_changed_at" = "updated_at";--> statement-breakpoint

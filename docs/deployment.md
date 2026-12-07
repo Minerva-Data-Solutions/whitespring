@@ -240,10 +240,10 @@ without it.
 
 ## Upgrading to v0.30.0 (project health)
 
-Nothing manual: `migrate` applies migrations 0051 and 0052 before `app` starts. Both are additive. 0051 adds three
+Nothing manual: `migrate` applies migration 0053 before `app` starts. It is additive: it adds three
 tables (`project_health`, `project_health_changes`, `project_health_acks`), `instance_settings.health_thresholds` (the
 default thresholds) and `tasks.status_changed_at` (existing tasks get their `updated_at`, the best known instant of
-their last status change). 0052 adds `instance_settings.version` (1). No existing data is otherwise changed. No new
+their last status change) and `instance_settings.version` (1). No existing data is otherwise changed. No new
 environment variable, dependency, public route or image change.
 
 - **The scheduler starts evaluating** in the same process: each project in draft, active or on hold at most once an

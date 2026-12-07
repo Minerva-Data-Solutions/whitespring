@@ -362,15 +362,22 @@
     {
       "idx": 51,
       "version": "7",
-      "when": 1796633003523,
-      "tag": "0051_project_health",
+      "when": 1796646220934,
+      "tag": "0051_unaccent",
       "breakpoints": true
     },
     {
       "idx": 52,
       "version": "7",
-      "when": 1796635195712,
-      "tag": "0052_settings_version",
+      "when": 1796646221667,
+      "tag": "0052_single_key_shortcuts",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796659281945,
+      "tag": "0053_project_health",
       "breakpoints": true
     }
   ]

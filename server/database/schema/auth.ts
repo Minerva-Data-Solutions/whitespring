@@ -24,6 +24,8 @@ export const user = pgTable('user', {
   workdayStart: text('workday_start'),
   // Whitespring (agent-chat, v0.21.0): when this person accepted the assistant's data notice; null = not yet.
   assistantNoticeAt: ts('assistant_notice_at'),
+  // Whitespring (keyboard-first 07, v0.33.0): letters, `/`, `?` and `g + letter` act as shortcuts; off = only ⌘K, arrows, Enter, Esc.
+  singleKeyShortcuts: boolean('single_key_shortcuts').notNull().default(true),
 }, t => [
   check('user_agent_is_member', sql`kind <> 'agent' OR role = 'member'`),
   check('user_workday_start', sql`${t.workdayStart} is null or ${t.workdayStart} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),

@@ -5,6 +5,7 @@
 // the server's time; it reads again on entering, on coming back to the tab and after every action.
 import type { TodayBlock, TodayDay, TodayTask } from '~/utils/today'
 import type { MoveResult } from '~/composables/useTodayMoves'
+import type { TaskRef } from '~/composables/useTaskKeys'
 const { t, locale } = useI18n()
 const tz = useTz()
 const me = useMe()
@@ -83,6 +84,7 @@ function openBlock(id: string) {
 }
 async function done(r: MoveResult & { id?: string }) {
   if (!r.ok) return
+  taskUndo.dismiss() // the move is the last change now: ⌘Z is its
   say(r.message)
   showUndo(r.message)
   await nextTick()
@@ -110,7 +112,11 @@ async function undoLast() {
   if (moves.undo.stack.value.length) showUndo(text ?? '')
   else notice.value = null
 }
+// The task letters' undo (keyboard-first OR-7) has a toast of its own: while it is on screen ⌘Z is its (the shortcut
+// registry runs it and marks the key handled), so one ⌘Z never undoes two things.
+const taskUndo = useTaskUndo()
 function onKey(e: KeyboardEvent) {
+  if (e.defaultPrevented || taskUndo.owns.value) return
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTyping(e) && moves.undo.stack.value.length && !busyUi()) {
     e.preventDefault()
     undoLast()
@@ -120,6 +126,16 @@ function onKey(e: KeyboardEvent) {
 async function changed(message?: string) {
   await reload()
   if (message) say(message)
+}
+/** Tasks changed with the letters, ⌘K or the sheet: their new versions at once, then Today again (order, due, what is
+ *  still mine and open). */
+function tasksUpdated(changed: readonly TaskRef[]) {
+  const d = data.value
+  if (!d) return
+  const r = mergeTaskRows(d.tasks, changed)
+  if (r.rows === d.tasks) return
+  data.value = { ...d, tasks: r.rows }
+  void reload()
 }
 
 /** «Apunta»: straight to the quick list's box. */
@@ -160,7 +176,7 @@ const nextSteps = computed(() => (data.value?.nextSteps ?? []) as unknown as imp
 
       <div class="today-flow">
         <div class="today-col">
-          <TodayTasks :day="data" @changed="changed" @move="openBlock" />
+          <TodayTasks :day="data" @changed="changed" @move="openBlock" @updated="tasksUpdated" />
           <GoalStrip />
         </div>
         <div class="today-col">

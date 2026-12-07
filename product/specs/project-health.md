@@ -236,7 +236,7 @@ Decisions preses en construir-ho, INICIALS (el detall a [docs/product-spec.md](.
   quan el que queda és ≤ 0 amb hores disponibles o gastades; sense mes de bossa, `not_hour_bank`.
 - **Llista i cartera:** la insígnia de la llista és la lectura d'equip desada; la cartera es calcula en viu amb els
   permisos de la persona i inclou els projectes en esborrany, actius i en pausa.
-- **Configuració:** `version` opcional als ajustos (migració 0052): un `PATCH /settings` sense `version` funciona com
+- **Configuració:** `version` opcional als ajustos (migració 0053): un `PATCH /settings` sense `version` funciona com
   abans i una d'antiga dona 409 `stale`. `healthThresholds: null` restaura els valors per defecte.
 - **Vocabulari:** a la UI, «Va bé», «En risc», «Fora de pla» (com als tiquets) i «No avaluable»; on el pla deia «En
   ordre», la UI diu «Va bé».

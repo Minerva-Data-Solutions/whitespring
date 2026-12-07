@@ -2,6 +2,28 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.33.0 — tot amb el teclat (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Canvis en bloc, cerca sense accents, suggeriments i preferència | `tests/keyboard-first.test.ts` (13: `not_found` per a tasques invisibles i l'àrea personal d'una altra persona, `stale` parcial, `Idempotency-Key` sense avisos ni esdeveniments repetits, la mateixa auditoria que una per una, límit d'1 a 100, token `read` refusat, eina MCP, accents, ordre de «les meves», visibilitat de «recents»); `tests/contracts.test.ts`, `tests/assistant.test.ts`, `tests/proposals.test.ts` | en verd |
+| Nucli de dreceres | `tests/keyboard-core.test.ts` (28: el filtre de quan dispara una drecera, seqüències, la preferència, Bloq Maj, `/` amb Maj, etiquetes ⌘/Ctrl i `aria-keyshortcuts`, dates i estimacions escrites) | en verd |
+| Al navegador, per peça | `e2e/keyboard-task-list.spec.ts` (fila activa, una parada de Tab, `S` + ⌘Z, selecció i bloc amb un `stale`, full amb `T`, `P` i J/K, `c`), `e2e/keyboard-palette.spec.ts` (accions de la tasca a ⌘K, ⌘K a l'editor, suggeriments, «incidencies del», → / ←, ajuda amb cerca, preferència apagada), `e2e/keyboard-project-today.spec.ts` (projecte i Avui, un ⌘Z desfà una sola cosa), `e2e/keyboard-task-board.spec.ts` (fletxes, `S`, ⌘Z, el focus segueix la targeta), amb axe | en verd, cada spec sola |
+| Contrast dels blocs passats i fets a la línia del temps d'Avui | a11y `today` en clar (axe trobava el text del bloc passat a 0,72 d'opacitat: ara s'esvaeix el fons, no el text) | en verd |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`. Ronda 1: seleccions de més de 100 tasques (ara en crides de 100) i desfer dos canvis seguits d'una tasca (ara segueix les versions pròpies). Ronda 2: ⌘Z no desfeia un canvi fet des de ⌘K en una pàgina sense llista (ara la drecera de desfer és global mentre l'avís té què desfer) i ⌘K podia oferir les accions de la tasca anterior mentre el full carregava la següent (ara la «tasca actual» es buida). Ronda 3: després d'un `stale` des de ⌘K, el full prenia la versió nova sense rellegir la descripció (ara rellegeix la tasca sencera) i a Tasques i al projecte una tasca que ja no complia els filtres hi continuava i seleccionada (ara la llista es rellegeix quan canvia l'estat, la persona o el venciment). Després: specs de teclat, `project-move` i `resilience` (51) en verd, amb la prova del tauler esperant l'última lectura dels filtres (5 de 5 repetides) | corregit |
+| Desplegament | Dokploy des de `main` 7088966 (2026-12-07 15:04 UTC), etiqueta v0.33.0 a GitHub i Gitea, release a GitHub. Comprovat des de fora sense sessió: `/health` i `/ready` 200; `/search/suggestions` 401; l'OpenAPI té `/search/suggestions` i el `PATCH /tasks`. Les pantalles amb sessió no s'han mirat a producció | publicada |
+| Proves de comportament | `bun run test` (2026-12-07) | 1.249 correctes, 2 omeses |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera (2026-12-07, 40 min): 1.222 correctes, 6 omeses, 4 fallades. `resilience` › «quick add…» buscava la llista del projecte, que ara és una graella (prova adaptada). Les altres tres (`keyboard-task-board` › «S… ⌘Z», `keyboard-project-today` › «… un ⌘Z», `hour-bank` › «keyboard only…») passen soles sobre la build final: depenen del temps sota càrrega (l'avís de desfer dura 6 s) | 37 de 37 en verd en tornar-les a passar |
+
+## v0.31.2 — landing amb captures reals de l'Avui nou (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Captures d'Avui | Build de producció amb dades de mostra (`scripts/demo-seed.ts` i una jornada de 8 h, tres venciments i quatre elements de la llista ràpida), Avui a 1440 px (×2) i 390 px (×3), clar i fosc; WebP a les amplades que es mostren | captures de l'app real substitueixen les del prototip |
+| Landing | `e2e/landing.spec.ts` (`landing`, `landing-mobile`): títol, redireccions del web del producte, axe en clar i fosc | 13 de 13 en verd, 0 violacions |
+| Desplegament | 2026-12-07: PR #10 a `main` (`22c1973`, GitHub i Gitea) i `compose.deploy` | en servei a les 08:54 UTC; whitespring.app ensenya la nota «Captures reals…» i serveix les imatges noves |
+
 ## v0.31.1 — la versió a Configuració (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
@@ -10,6 +32,18 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Peu de Configuració | `e2e/navigation.spec.ts` › «Settings says which Whitespring version…» (escriptori i 375 px) i les vistes `settings*` d'`e2e/a11y.spec.ts` | 5 i 71 en verd |
 | Tipus | `bun run typecheck` | net |
 | Desplegament | Dokploy des de `main` 40a4d11 (2026-12-07 08:36 UTC), etiqueta v0.31.1 a GitHub i Gitea, release a GitHub; l'OpenAPI de producció té `appVersion` a `Settings`. La pantalla amb sessió no s'ha mirat a producció | publicada |
+## Correcció: pestanyes del projecte amb les fletxes ràpides (2026-12-07, sense versió pròpia)
+
+Prémer les fletxes de pressa a les seccions d'un projecte cancel·la la navegació que encara és en curs; la cancel·lada
+es tractava com un «descartar els canvis» refusat i tornava el focus a la pestanya de la vista a la pantalla, de manera
+que la pestanya amb el focus i la seleccionada se separaven. Ara la navegació més nova mana (`app/pages/projects/[id].vue`).
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Regressió | `e2e/project-move.spec.ts` › «the section tabs keep focus and selection together when the arrows are pressed quickly» (quatre fletxes sense esperar) | falla sense la correcció, passa amb ella |
+| Proves que fallaven a `main` | `project-move`, `hour-bank`, `templates` (teclat a les seccions); la d'Avui que depenia de l'hora ja la va refer la v0.31.0 | en verd |
+| e2e afectades i accessibilitat | `navigation`(+mobile), `project-move`(+mobile), `hour-bank`, `templates`, `keyboard-automations`(+mobile) i les quatre matrius d'axe | 970 correctes, 5 omeses, 0 fallades |
+| Tipus | `bun run typecheck` | net |
 
 ## v0.31.0 — Avui, el dia d'un cop d'ull (publicada 2026-12-07)
 

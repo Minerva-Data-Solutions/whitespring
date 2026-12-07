@@ -2,8 +2,20 @@
 // Toasts and the «sending» announcement, in one live region.
 // A modal <dialog> makes everything outside it inert — invisible to a screen reader and, for toasts, hidden behind the
 // backdrop. So while a dialog is open the region moves inside the top-most one, and comes back when it closes.
-const { toasts } = useToasts()
+// A toast with an action («Desfés», keyboard-first OR-3) stays while the focus or the pointer is on it.
+const { toasts, hold, release, dismiss } = useToasts()
 const { t } = useI18n()
+const { aria } = useShortcutLabel()
+function onBlur(id: number, e: FocusEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) release(id)
+}
+function onPointerOut(id: number, e: MouseEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(document.activeElement)) release(id)
+}
+async function act(toast: Toast) {
+  dismiss(toast.id)
+  await toast.action?.run()
+}
 // Forms being sent (`v-submit`): said here because the form itself must not move the focus.
 const sending = useState('forms-sending', () => 0)
 const cls = { success: 'alert-success', error: 'alert-error', warning: 'alert-warning', info: 'alert-info' }
@@ -23,8 +35,12 @@ onBeforeUnmount(() => observer?.disconnect())
   <Teleport :to="host ?? 'body'" :disabled="!host">
     <div class="toast toast-end z-50" aria-live="polite" role="status">
       <span v-if="sending > 0" class="sr-only">{{ t('common.sending') }}</span>
-      <div v-for="toast in toasts" :key="toast.id" class="alert text-sm max-w-sm" :class="cls[toast.kind]">
+      <div
+        v-for="toast in toasts" :key="toast.id" class="alert text-sm max-w-sm" :class="cls[toast.kind]"
+        @focusin="hold(toast.id)" @focusout="onBlur(toast.id, $event)" @mouseenter="hold(toast.id)" @mouseleave="onPointerOut(toast.id, $event)"
+      >
         <span>{{ toast.text }}</span>
+        <button v-if="toast.action" type="button" class="btn btn-sm" :aria-keyshortcuts="toast.action.keys ? aria(toast.action.keys) : undefined" @click="act(toast)">{{ toast.action.label }}</button>
       </div>
     </div>
   </Teleport>

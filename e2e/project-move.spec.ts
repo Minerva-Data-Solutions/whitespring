@@ -90,3 +90,22 @@ test('keyboard only: open the dialog, Esc back, choose the area, move', async ({
   await focusShown()
 })
 
+
+// Regression (2026-12-04): arrows pressed quickly on the project's sections cancel the navigation still under way; the
+// cancelled one used to send the focus back to the view on screen, so the focused tab and the selected one drifted apart.
+test('the section tabs keep focus and selection together when the arrows are pressed quickly', async ({ page }) => {
+  test.skip(test.info().project.name.endsWith('-mobile'), 'a phone has the section select, not the tabs')
+  const api = page.request
+  const team = (await (await api.get('/api/v1/areas')).json() as { id: string, name: string }[]).find(a => a.name === 'Equip')!
+  const project = await (await api.post('/api/v1/projects', { data: { areaId: team.id, name: `Fletxes ${test.info().project.name}` } })).json() as { id: string }
+  await page.goto(`/projects/${project.id}`)
+  await page.waitForLoadState('networkidle')
+  await hydrated(page)
+  const tabs = page.getByRole('tablist', { name: 'Seccions del projecte' })
+  await tabs.getByRole('tab', { selected: true }).focus()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight') // no waiting between them
+  await expect(page).toHaveURL(/[?&]tab=automations(&|$)/)
+  await expect(tabs.getByRole('tab', { name: 'Automatitzacions' })).toBeFocused()
+  await expect(tabs.getByRole('tab', { name: 'Automatitzacions' })).toHaveAttribute('aria-selected', 'true')
+})

@@ -29,6 +29,8 @@ test('task sheet: open from Tasks with the keyboard, Esc and «back» close it, 
   const sheet = page.locator('dialog.task-sheet')
   await open(page, '/tasks')
   await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck()
+  // The list is one Tab stop (keyboard-first OR-4): only the first (or active) row's links are reached with Tab.
+  await page.getByRole('searchbox').fill('Maqueta de la portada')
   await expect(page.getByRole('link', { name: 'Maqueta de la portada', exact: true })).toBeVisible()
   await tabToLink(page, 'Maqueta de la portada')
   await page.keyboard.press('Enter')

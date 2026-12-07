@@ -74,3 +74,11 @@ Proposta de Claude a partir del que ja fa Whitespring; el propietari les vol tot
     del dia, prioritats, estats, llista ràpida i la resta), molt visual i amb gràfics de la mateixa biblioteca que la
     comptabilitat; refactorització d'UI i UX amb el nasty judge.
     → Planificada: [mapa `today-cockpit`](plans/today-cockpit/map.md) · [spec](specs/today-cockpit.md) (2026-12-04), v0.31.0.
+
+## 2026-12-07
+
+16. **Tot amb el teclat:** trobar una tasca, canviar-ne l'estat i més coses sense ratolí.
+    → Planificada: [mapa `keyboard-first`](plans/keyboard-first/map.md) · [spec](specs/keyboard-first.md) (2026-12-07), v0.33.0.
+17. **Després de `keyboard-first`** (FUTUR, [decisió](plans/keyboard-first/decisions/08-api-abast-i-versio.md)):
+    moure una tasca a un altre projecte (avui l'API no ho permet), comentaris de tasca, la UI de subtasques, la sintaxi
+    en línia en crear (`@persona`, dates al títol) i les dreceres personalitzables.

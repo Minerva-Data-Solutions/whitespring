@@ -326,6 +326,10 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
 ### Què poden fer
 
 - El mateix que el seu actor per l'API, amb els mateixos permisos, límits per token i auditoria.
+- **Canvis en bloc (v0.33.0):** `bulkUpdateTasks` (`PATCH /tasks`) canvia l'estat, la persona, el venciment o la
+  prioritat de fins a 100 tasques en una crida, cadascuna amb la seva `version`. Respon per tasca (`ok` amb la `version`
+  nova, o `stale`, `not_found`, `forbidden`, `invalid_user`) i mai falla sencera per una; amb `Idempotency-Key`, repetir
+  la crida no torna a aplicar res. És el que fa la selecció de la web.
 - **El que surt fora** (el que veu el client i els imports) no ho poden fer directament: reben `403 approval_required`
   amb la proposta a punt, la proposen (`createProposal`) i una persona amb el permís l'aprova a «Propostes». Si és
   l'assistent d'una persona, la confirma ella mateixa.

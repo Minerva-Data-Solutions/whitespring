@@ -27,8 +27,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en construcci�
     `DELETE /projects/{id}/health/acknowledgements/{signal}` (`personOnly`).
   - Les tres lectures, eines MCP del grup `Projects`; l'assistent les troba amb «com van els projectes?».
   - Errors nous: `signal_not_active`, `already_acknowledged`, `invalid_until`.
-- **Dades:** migració 0051 (`project_health`, `project_health_changes`, `project_health_acks`,
-  `instance_settings.health_thresholds`, `tasks.status_changed_at`) i 0052 (`instance_settings.version`), additives.
+- **Dades:** migració 0053 (`project_health`, `project_health_changes`, `project_health_acks`,
+  `instance_settings.health_thresholds`, `tasks.status_changed_at`, `instance_settings.version`), additiva.
 
 ### Changed
 

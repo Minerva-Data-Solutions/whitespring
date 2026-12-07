@@ -775,6 +775,13 @@ export const TaskListItem = z.object({
   assigneeId: n(uid), assigneeName: n(z.string()), projectId: id, projectName: z.string(), milestoneId: n(id), parentId: n(id), version: z.number().int(),
 }).meta({ id: 'TaskListItem' })
 export const CreatedTasks = z.array(z.object({ id, title: z.string() })).meta({ id: 'CreatedTasks' })
+export const BulkTaskResults = z.object({
+  results: z.array(z.object({
+    id, ok: z.boolean(),
+    version: z.number().int().optional().meta({ description: 'The new version, when ok' }),
+    code: z.enum(['stale', 'not_found', 'forbidden', 'invalid_user']).optional().meta({ description: 'Why this task was not changed, when not ok' }),
+  })).meta({ description: 'One per task, in the order sent' }),
+}).meta({ id: 'BulkTaskResults' })
 
 /** Task and project labels are null when the actor can no longer see that task (history is kept). */
 export const TimeEntry = z.object({
@@ -1113,11 +1120,19 @@ export const PushTestResult = z.object({
   code: n(z.string()).meta({ description: 'Short reason when not sent, e.g. `http_403`, `timeout`' }),
 }).meta({ id: 'PushTestResult' })
 export const PushConfig = z.object({ enabled: z.boolean().meta({ description: 'False without VAPID keys: nothing is queued or sent' }), publicKey: n(z.string()).meta({ description: 'VAPID public key (base64url) for `pushManager.subscribe`; null when off' }) }).meta({ id: 'PushConfig' })
+export const SearchTask = z.object({
+  id, title: z.string(), projectId: id, projectName: z.string(), status: z.enum(TASK_STATUSES),
+  assigneeName: n(z.string()).meta({ description: 'Who it is assigned to; null = nobody' }), dueDate: n(date), priority: z.enum(TASK_PRIORITIES),
+}).meta({ id: 'SearchTask' })
 export const SearchResults = z.object({
   clients: z.array(z.object({ id, name: z.string() })),
   projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()) })),
-  tasks: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), status: z.enum(TASK_STATUSES) })),
+  tasks: z.array(SearchTask),
 }).meta({ id: 'SearchResults' })
+export const SearchSuggestions = z.object({
+  mine: z.array(SearchTask).meta({ description: 'My open tasks, by due date (none last) then priority; up to 8' }),
+  recent: z.array(SearchTask).meta({ description: 'Visible tasks where I logged time, had a planned block or made a change in the last 14 days, most recent first; up to 8' }),
+}).meta({ id: 'SearchSuggestions' })
 export const FeedStatus = z.object({ active: z.boolean(), createdAt: n(dt) }).meta({ id: 'FeedStatus' })
 
 const ImportCounts = z.object({ clients: z.number().int(), projects: z.number().int(), tasks: z.number().int() })
