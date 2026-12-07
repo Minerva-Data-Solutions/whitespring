@@ -16,3 +16,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **planificada**.
 ### Changed
 
 - La cerca no distingeix accents i ensenya l'estat, la persona i el venciment de cada tasca.
+- Les llistes de tasques (Tasques, projecte, Avui) són una graella amb una sola parada de Tab; el tauler també.
+- Crear i canviar tasques queda a l'auditoria (només els noms dels camps).
+
+### Fixed
+
+- A la línia del temps d'Avui, els blocs passats i fets ja no perden contrast al text.
+
+### Upgrade notes
+
+- Dues migracions: 0051 instal·la l'extensió `unaccent` (ve amb la imatge oficial de PostgreSQL; si la base de dades no
+  la té, la migració s'atura i ho diu) i 0052 afegeix la preferència de dreceres.
