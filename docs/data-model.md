@@ -1,6 +1,6 @@
 # Model de dades
 
-Esquema vigent de PostgreSQL (migracions 0000–0052). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
+Esquema vigent de PostgreSQL (migracions 0000–0053). La font és el codi: `server/database/schema/<domini>.ts` (Drizzle) i, per al que Drizzle no expressa, les migracions SQL de `server/database/migrations/`. Aquest document en descriu la intenció i les regles; si hi ha diferències, mana l'esquema i cal corregir aquest document.
 
 ## Convencions
 
@@ -27,7 +27,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0052). La font és el codi: `ser
 
 | Taula | Què guarda | Regles |
 |---|---|---|
-| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0) | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després |
+| `instance_settings` | Una fila (`id = 1`, check): empresa, marca, color primari (`#4d5575` per defecte), idioma, moneda, zona horària, llindar de sessió llarga, quota de fitxers de client, text legal, inici de jornada (`workday_start`, `HH:MM`, 09:00 per defecte, check; v0.14.0); `health_thresholds` (jsonb, v0.30.0, migració 0053: els sis llindars de la salut dels projectes, amb els valors per defecte; una clau que falta pren el seu valor per defecte); `version` (v0.30.0, migració 0053, 1 per defecte: puja a cada `PATCH /settings`) | configurable sense fork; l'inici de jornada només proposa on va el temps afegit després; un `PATCH /settings` amb una `version` antiga és 409 `stale` (sense `version`, com abans) |
 | `legal_entities` | Societats emissores d'un projecte i, des de la v0.26.0, de les factures | desactivar, no esborrar. v0.26.0 (migracions 0046–0047): dades fiscals (`legal_name`, `address_line1/2`, `postal_code`, `city`, `region`, `registry_text`; `tax_id` i `country` ja hi eren) i plantilla (`logo_file_id` → `files`, `accent_color` `#rrggbb` (check), `footer_text`, `default_notes`, `default_due_days` 0–365, 30 per defecte); `default_tax_rate_id` i `foreign_exemption_id` (l'impost i el motiu proposats, de la mateixa societat; nul = res). v0.27.0 (migració 0048): `expenses_closed_until` (date, nul = obert), el període tancat de les despeses (des de la v0.28.0, també de l'amortització). v0.28.0 (migració 0049): `asset_proration` (`daily` \| `whole_month`, per defecte `daily`, check) i `asset_suggest_threshold` (`numeric(14,2)`, nul = sense suggeriment, > 0, check) |
 | `internal_memberships` | Permisos extra d'una persona interna: `can_view_finance`, `can_publish`, `can_edit_others_time` i `can_manage_accounting` (v0.26.0; la migració 0046 la dona als admins existents) | detall a [permissions.md](permissions.md) |
 | `work_areas` / `work_area_members` | Àrees d'empresa (`business`) i personals (`personal`) | una àrea personal per persona (índex únic parcial); la personal és invisible per a tothom excepte el propietari |
@@ -35,7 +35,7 @@ Esquema vigent de PostgreSQL (migracions 0000–0052). La font és el codi: `ser
 | `password_resets` | Enllaços de restabliment d'1 h (hash) | d'un sol ús |
 | `api_tokens` | Tokens personals, d'agent i d'accés OAuth (`ws_…`, hash + prefix) | `read` \| `write`; mai s'esborren (`revoked_at`); `grant_id` per als d'OAuth |
 | `api_rate_windows` | Comptadors per token i minut | límits de peticions (v0.4.0) |
-| `email_outbox` | Correus pendents, enviats o fallits | s'escriu a la mateixa transacció que l'acció; reintents amb espera. v0.26.0 (migració 0052): `cc`, `to` amb diverses adreces separades per comes, i un adjunt (`attachment_file_id` → `files` + `attachment_name`, tots dos o cap): el worker el llegeix del disc en enviar i, si ja no hi és, la fila falla (`attachment_missing`) sense enviar-se |
+| `email_outbox` | Correus pendents, enviats o fallits | s'escriu a la mateixa transacció que l'acció; reintents amb espera. v0.26.0 (migració 0047): `cc`, `to` amb diverses adreces separades per comes, i un adjunt (`attachment_file_id` → `files` + `attachment_name`, tots dos o cap): el worker el llegeix del disc en enviar i, si ja no hi és, la fila falla (`attachment_missing`) sense enviar-se |
 | `notifications` / `notification_preferences` | Avisos dins l'app (i per correu) per persona | `dedupe_key` els fa idempotents; tipus d'equip i de client separats |
 | `audit_events` | Qui (persona o token), quina acció, sobre què i quins canvis | append-only per convenció; accés, temps aliè, pressupostos, publicacions, propostes; des de la v0.33.0 també crear i canviar tasques (`task.create`, `task.update`, només els noms dels camps, mai els valors), que alimenta «Recents» de ⌘K |
 
@@ -68,7 +68,7 @@ Migració additiva: només afegeix columnes nul·lables i dues taules.
 | `budget_revisions` | Pressupost inicial i revisions (import i/o minuts) | numerades per projecte, mai sobreescrites |
 | `project_members` | Membres d'un projecte | |
 | `milestones` | Fites | `shared_with_client` és una publicació (permís i auditoria) |
-| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown` |
+| `tasks` | Tasques i subtasques | fita i pare del mateix projecte (FK compostes; la de fita amb `SET NULL (milestone_id)` a la migració 0001). `description_format` (`plain` · `markdown`, v0.12.0): com es pinta la descripció; les d'abans de la v0.12.0 són `plain`, i el que s'escriu és `markdown`. `status_changed_at` (v0.30.0, migració 0053, `timestamptz not null`): quan va canviar l'estat per última vegada (el servei de tasques el posa només si l'estat canvia de debò); les existents van rebre `updated_at` |
 | `external_refs` | Enllaços a Notion, Akaunting o altres | només URL, cap integració |
 | `import_keys` | Clau externa de cada fila importada per CSV | reimportar no duplica ni actualitza |
 
@@ -101,6 +101,18 @@ només informació (sense FK ni sincronització).
 | `work_schedules` | Jornada setmanal des d'una data: minuts per dia, de dilluns a diumenge; `user_id` nul = la de l'empresa | 7 valors de 0 a 1440 (comprovat a la BD); una fila per persona (o l'empresa) i data; la d'un dia és la més recent ≤ dia, si no la de l'empresa, si no desconeguda |
 | `holidays` | Festius de l'empresa | una data, un festiu |
 | `absences` | «No disponible» d'una persona, de dies sencers o uns minuts al dia | `ends_on ≥ starts_on`; sense tipus ni aprovació; la nota només la llegeix la persona |
+
+### Salut dels projectes (`health.ts`, v0.30.0, migració 0053)
+
+Migracions additives: tres taules noves i columnes amb valor per defecte (`tasks.status_changed_at`,
+`instance_settings.health_thresholds` i `instance_settings.version`). Només es desa la **lectura d'equip** (mai senyals
+d'economia); la de cada persona es calcula en llegir.
+
+| Taula | Què guarda | Regles |
+|---|---|---|
+| `project_health` | La darrera lectura d'equip d'un projecte: `level` (`on_track` · `at_risk` · `off_track` · `not_evaluable`, check), `signals` (jsonb: codi, nivell i elements `tipus:id` de cada senyal que compta), `since` (quan va canviar el nivell), `evaluated_at`, `version` | clau primària `project_id` (cascada); s'escriu amb `version`, de manera que diverses rèpliques registren (i avisen) un canvi un sol cop |
+| `project_health_changes` | Cada canvi de nivell: `from` (nul = primera lectura), `to`, `signals`, `at` | índex per projecte i data; només canvis, sense tendència; la primera lectura no avisa i el resum setmanal la deixa fora |
+| `project_health_acks` | Reconeixements d'un senyal: `signal`, `reason`, `until` (date), `level_at` i `items_at` (el moment del reconeixement), `created_by`, `ended_at`, `ended_by`, `end_reason` (`expired` · `worsened` · `withdrawn`) | un d'actiu per projecte i senyal (índex únic parcial `where ended_at is null`); `ended_at` ⇔ `end_reason` (check); mai s'esborren |
 
 ### Economia (`finance.ts`)
 

@@ -18,7 +18,7 @@ const when = computed(() => {
   const tr = props.rule.trigger
   if (!tr) return '—'
   const p = tr.params ?? {}
-  const extra = p.frequency ? ` (${t(`automations.frequencies.${p.frequency}`)}, ${p.time})` : p.days !== undefined ? ` (${p.days})` : p.percent !== undefined ? ` (${p.percent} %)` : ''
+  const extra = p.frequency ? ` (${t(`automations.frequencies.${p.frequency}`)}, ${p.time})` : p.days !== undefined ? ` (${p.days})` : p.percent !== undefined ? ` (${p.percent} %)` : p.level ? ` (${t(`automations.healthLevels.${p.level === 'off_track' ? 'off_track' : 'at_risk'}`)})` : ''
   return `${te(`automations.events.${k(tr.type)}`) ? t(`automations.events.${k(tr.type)}`) : tr.type}${extra}`
 })
 const actionText = (a: Record<string, any>) => a.text ?? a.title ?? [a.status, a.priority].filter(Boolean).map(val).join(', ')

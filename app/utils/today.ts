@@ -13,7 +13,11 @@ export interface TodayTask {
   dueDate: string | null, due: 'overdue' | 'today' | 'later' | null, version: number
   blockId: string | null, blockStartsAt: string | null, blockPast: boolean
 }
-export interface TodayAttention { kind: 'proposal' | 'request' | 'blocked', id: string, title: string, projectName: string | null, since: string | null, severity: 'high' | 'mid' | 'low' }
+/** `project_health` (v0.30.0): a project I own off track (high) or at risk (mid); `id` is the project, `signal` the reason. */
+export interface TodayAttention {
+  kind: 'project_health' | 'proposal' | 'request' | 'blocked', id: string, title: string, projectName: string | null, since: string | null
+  severity: 'high' | 'mid' | 'low', signal: string | null
+}
 export interface TodaySession { taskId: string | null, taskTitle: string | null, startsAt: string, endsAt: string | null }
 export interface TodayBusy { startsAt: string, endsAt: string, tentative?: boolean }
 export interface TodayConflict { kind: 'busy' | 'block', startsAt: string, endsAt: string, blockIds: string[] }
@@ -29,7 +33,7 @@ export interface TodayDay {
   week: { days: TodayWeekDay[], lastWeek: { tasksDone: number, registeredMinutes: number, goalsClosed: number } | null }
   timer: { current: { taskId: string, taskTitle: string | null, projectId: string | null, projectName: string | null, startedAt: string } | null }
   nextSteps: { id: string, version: number }[]
-  summary: { stepsTotal: number }
+  summary: { stepsTotal: number, projectsAtRisk: number }
 }
 
 export const QUARTER = 15 * 60_000

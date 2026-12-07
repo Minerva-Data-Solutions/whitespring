@@ -1,8 +1,8 @@
 // Weekly summary (agents-actius 04): what was done, what is in progress or blocked, hours of the week, upcoming due
-// dates and open client requests, for a person, a project or the whole visible team. Read-only.
+// dates, open client requests and health changes (v0.30.0), for a person, a project or the whole visible team. Read-only.
 import { and, asc, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '../../database'
-import { clientRequests, projects, tasks, timeEntries, user } from '../../database/schema'
+import { clientRequests, projectHealthChanges, projects, tasks, timeEntries, user } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { visibleProjectIds } from '../access/scope'
 import { fail } from '../errors'
@@ -22,6 +22,7 @@ export async function weeklySummary(actor: Actor, q: { scope: SummaryScope, id?:
   let taskScope: SQL
   let entryScope: SQL
   let requestScope: SQL
+  let projectScope: SQL
   if (q.scope === 'project') {
     if (!q.id) fail(400, 'validation_error', { issues: [{ path: 'id', code: 'required' }] })
     const p = await requireVisibleProject(actor, q.id!)
@@ -30,6 +31,7 @@ export async function weeklySummary(actor: Actor, q: { scope: SummaryScope, id?:
     taskScope = eq(tasks.projectId, p.id)
     entryScope = eq(tasks.projectId, p.id)
     requestScope = eq(clientRequests.projectId, p.id)
+    projectScope = eq(projects.id, p.id)
   }
   else if (q.scope === 'person') {
     const userId = await targetPerson(actor, q.id)
@@ -39,12 +41,14 @@ export async function weeklySummary(actor: Actor, q: { scope: SummaryScope, id?:
     taskScope = eq(tasks.assigneeId, userId)
     entryScope = eq(timeEntries.userId, userId)
     requestScope = sql`${clientRequests.projectId} in (select ${projects.id} from ${projects} where ${projects.ownerId} = ${userId})`
+    projectScope = eq(projects.ownerId, userId)
   }
   else {
     label = ''
     taskScope = sql`true`
     entryScope = sql`true`
     requestScope = sql`true`
+    projectScope = sql`true`
   }
 
   const taskCols = { id: tasks.id, title: tasks.title, status: tasks.status, priority: tasks.priority, dueDate: tasks.dueDate, projectId: tasks.projectId, projectName: projects.name, assigneeName: user.name }
@@ -70,6 +74,14 @@ export async function weeklySummary(actor: Actor, q: { scope: SummaryScope, id?:
     .where(and(sql`${clientRequests.projectId} in (${visibleProjectIds(actor)})`, requestScope, inArray(clientRequests.status, ['new', 'in_progress'])))
     .orderBy(asc(clientRequests.createdAt)).limit(100)
 
+  // Health changes of the week (project-health OR-5): the team reading's level changes (never economics) of the visible
+  // projects in scope — for a person, the projects they own. A project's first reading is its starting point, not a change.
+  const healthRows = await db.select({ projectId: projects.id, projectName: projects.name, from: projectHealthChanges.from, to: projectHealthChanges.to, at: projectHealthChanges.at, signals: projectHealthChanges.signals })
+    .from(projectHealthChanges).innerJoin(projects, eq(projects.id, projectHealthChanges.projectId))
+    .where(and(sql`${projects.id} in (${visibleProjectIds(actor)})`, projectScope, isNotNull(projectHealthChanges.from), gte(projectHealthChanges.at, w.from), lt(projectHealthChanges.at, w.to)))
+    .orderBy(asc(projectHealthChanges.at), asc(projectHealthChanges.id)).limit(100)
+  const healthChanges = healthRows.map(r => ({ ...r, signals: r.signals.map(x => ({ code: x.code, level: x.level })) }))
+
   // Hours against budget for the projects that had time this week (or the one project). Unknown stays null.
   const budgetIds = q.scope === 'project' ? [scopeId!] : hours.map(h => h.projectId)
   const budgets = await Promise.all(budgetIds.slice(0, 50).map(async (id) => {
@@ -83,6 +95,6 @@ export async function weeklySummary(actor: Actor, q: { scope: SummaryScope, id?:
     done, inProgress, blocked,
     dueSoon: dueSoon.map(t => ({ ...t, overdue: t.dueDate! < w.today })),
     hours: { totalSeconds: hours.reduce((a, h) => a + h.seconds, 0), byProject: hours },
-    budgets, requests,
+    budgets, requests, healthChanges,
   }
 }

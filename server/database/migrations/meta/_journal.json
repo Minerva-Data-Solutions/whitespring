@@ -372,6 +372,13 @@
       "when": 1796646221667,
       "tag": "0052_single_key_shortcuts",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796659281945,
+      "tag": "0053_project_health",
+      "breakpoints": true
     }
   ]
 }

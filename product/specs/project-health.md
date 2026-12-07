@@ -214,3 +214,34 @@ Forma del detall (cada fila de la cartera és la mateixa sense `items`):
 - **Deps:** OR-1–OR-6.
 - **Done means:** e2e sencer en verd i docs al dia.
 - **Checklist:** `bun run build && bun run test:e2e`; `bun run test`; `bun run typecheck`.
+
+## Implementació (v0.30.0) — on difereix del pla
+
+Decisions preses en construir-ho, INICIALS (el detall a [docs/product-spec.md](../../docs/product-spec.md#salut-dels-projectes-v0300-construïda-sense-publicar)):
+
+- **Avui:** els projectes en risc no són un bloc a part sinó ítems `project_health` de «Necessita atenció» (la v0.31.0
+  hi va agrupar l'atenció): fora de pla com a alta, en risc com a mitjana, amb el senyal més greu (`signal`). Llegeixen
+  la lectura d'equip desada (com a molt d'una hora); fins a 5 i «Veure'ls tots» a `/projects?tab=portfolio&owner=me`.
+- **Primera lectura:** es desa com a canvi amb `from: null`, sense avís ni esdeveniment (desplegar no avisa els projectes
+  que ja eren en risc); el resum setmanal la deixa fora.
+- **Empitjorar:** el nivell puja, un senyal nou compta, un senyal es fa més greu o guanya un element. Avís i esdeveniment
+  només si el nivell nou és `at_risk` o `off_track`; el responsable només s'avisa si encara veu el projecte.
+- **Avaluar:** llegir el detall o la cartera avalua i desa la lectura d'equip, també amb un token `read`. El scheduler en
+  fa fins a 200 per tic, els més antics primer, com a molt un cop per hora i projecte. Les avaluacions d'un mateix
+  projecte es fan d'una en una i el registre porta `version`.
+- **Senyals:** pressupost en import només en projectes `fixed_price`; per sobre del 100 % sense estimacions continua
+  «no avaluable» (`no_progress`); l'avanç compta totes les tasques no cancel·lades, subtasques incloses; sense cap
+  activitat, la inactivitat compta des de la creació del projecte. Sol·licituds: l'última paraula del client és la
+  creació de la sol·licitud o un comentari seu, i només respon un comentari de l'equip al fil del client. Bossa esgotada
+  quan el que queda és ≤ 0 amb hores disponibles o gastades; sense mes de bossa, `not_hour_bank`.
+- **Llista i cartera:** la insígnia de la llista és la lectura d'equip desada; la cartera es calcula en viu amb els
+  permisos de la persona i inclou els projectes en esborrany, actius i en pausa.
+- **Configuració:** `version` opcional als ajustos (migració 0053): un `PATCH /settings` sense `version` funciona com
+  abans i una d'antiga dona 409 `stale`. `healthThresholds: null` restaura els valors per defecte.
+- **Vocabulari:** a la UI, «Va bé», «En risc», «Fora de pla» (com als tiquets) i «No avaluable»; on el pla deia «En
+  ordre», la UI diu «Va bé».
+- **Avisos:** `project_health` és a «La teva feina» de les preferències i va per push per defecte.
+- **Reconeixements:** es comproven contra la lectura de qui reconeix (amb economia es pot reconèixer `cost_incomplete`);
+  la data límit es compta a la zona de la instal·lació i el senyal torna a comptar el mateix dia `until`; l'auditoria
+  desa el senyal, la data i l'id, mai el motiu. Un token personal els pot fer (també per MCP); agents i assistents OAuth
+  no.

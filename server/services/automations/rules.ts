@@ -64,6 +64,7 @@ export async function validateRule(db: DbOrTx, input: { trigger: RuleInputT['tri
   }
   else if (ev.params === 'days') { if (!has('days')) invalid('trigger.params.days', 'required') }
   else if (ev.params === 'percent') { if (!has('percent')) invalid('trigger.params.percent', 'required') }
+  else if (ev.params === 'level') { if (Object.keys(params).some(k => k !== 'level')) invalid('trigger.params', 'not_allowed') }
   else if (Object.keys(params).length) invalid('trigger.params', 'not_allowed')
   for (const [i, c] of input.conditions.entries()) {
     const f = ev.fields.find(x => x.field === c.field)

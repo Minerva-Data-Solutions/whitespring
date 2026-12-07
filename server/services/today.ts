@@ -1,10 +1,12 @@
 import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
 import { getDb } from '../database'
-import { clientNextSteps, projects, tasks } from '../database/schema'
+import { clientNextSteps, projectHealth, projects, tasks } from '../database/schema'
+import type { StoredSignal } from '../database/schema/health'
 import type { Actor } from './access/actor'
 import { requireAdmin } from './access/actor'
 import { capacityDay } from './capacity/forecast'
-import { visibleProjectIds } from './access/scope'
+import { projectVisible, visibleProjectIds } from './access/scope'
+import { HEALTH_STATUSES } from './health/evaluate'
 import { listBlocks } from './planning'
 import { getSettings } from './settings'
 import { listTasks, OPEN_STATUSES } from './tasks'
@@ -18,6 +20,8 @@ import { addDays, fromZoned, toZoned } from '../../shared/utils/tz'
 /** Each due group lists at most this many; its total comes apart, counted in the database. */
 const GROUP_SHOWN = 20
 const LIST_SHOWN = 50
+/** «Necessita atenció» lists at most this many of my projects at risk; the rest go to the portfolio (project-health). */
+export const AT_RISK_SHOWN = 5
 
 /**
  * Today in the installation time zone: own blocks, own due tasks for the next 7 days (a sample of each horizon:
@@ -39,7 +43,7 @@ export async function getToday(actor: Actor, at?: Date) {
   const blockedWhere = and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
     or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)))
   const internal = actor.role !== 'client'
-  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests] = await Promise.all([
+  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests, atRisk] = await Promise.all([
     listBlocks(actor, { from: new Date(start), to: new Date(end) }),
     listTasks(actor, { ...mine, dueBefore: yesterday }),
     listTasks(actor, { ...mine, dueFrom: today, dueBefore: today }),
@@ -61,21 +65,46 @@ export async function getToday(actor: Actor, at?: Date) {
       : [{ total: 0, overdue: 0 }],
     countProposalsToApprove(actor),
     countNewRequests(actor),
+    projectsAtRisk(actor),
   ])
   const due = [...overdue, ...dueToday, ...upcoming].filter(t => t.dueDate)
   const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
   const timing = summarize(today, [], blocks, [])
-  const day = await loadDay(actor, { timezone, now, blocks, timer, blocked, blockedTotal: blockedTotal[0]?.n ?? 0, proposalsToApprove, newRequests })
+  const day = await loadDay(actor, { timezone, now, blocks, timer, blocked, blockedTotal: blockedTotal[0]?.n ?? 0, proposalsToApprove, newRequests, atRisk })
   return {
     ...day,
     today, timezone, blocks, due, blocked, timer, nextSteps,
     summary: {
       ...timing, overdue: c.overdue, dueToday: c.dueToday, upcoming: c.upcoming, dueTotal: c.overdue + c.dueToday + c.upcoming,
       stepsOverdue: stepCounts[0]?.overdue ?? 0, stepsTotal: stepCounts[0]?.total ?? 0, blockedTotal: blockedTotal[0]?.n ?? 0,
-      proposalsToApprove, newRequests,
+      proposalsToApprove, newRequests, projectsAtRisk: atRisk.total,
       // The dates each horizon covers, so a link can open exactly that set (/tasks?dueFrom=…&dueBefore=…).
       horizon: { yesterday, today, tomorrow, week },
     },
+  }
+}
+
+/**
+ * My projects at risk (project-health OR-5): the ones I own, see and that have a health, whose stored team reading is
+ * `at_risk` or `off_track` — the worst and the oldest first, at most `AT_RISK_SHOWN`, and how many there are. The team
+ * reading never holds economics signals, so nothing here tells amounts or cost to anyone. Each carries the most serious
+ * counting signal, as a code (the client says it in words).
+ */
+export async function projectsAtRisk(actor: Actor, limit = AT_RISK_SHOWN) {
+  if (actor.role === 'client') return { items: [], total: 0 }
+  const db = getDb()
+  const where = and(eq(projects.ownerId, actor.userId), inArray(projects.status, [...HEALTH_STATUSES]),
+    inArray(projectHealth.level, ['at_risk', 'off_track']), projectVisible(actor))
+  const [rows, [count]] = await Promise.all([
+    db.select({ id: projects.id, name: projects.name, level: projectHealth.level, since: projectHealth.since, signals: projectHealth.signals })
+      .from(projectHealth).innerJoin(projects, eq(projects.id, projectHealth.projectId)).where(where)
+      .orderBy(sql`case when ${projectHealth.level} = 'off_track' then 0 else 1 end`, asc(projectHealth.since), asc(projects.name), asc(projects.id)).limit(limit),
+    db.select({ n: sql<number>`count(*)::int` }).from(projectHealth).innerJoin(projects, eq(projects.id, projectHealth.projectId)).where(where),
+  ])
+  const first = (s: StoredSignal[]) => (s.find(x => x.level === 'off_track') ?? s[0])?.code ?? null
+  return {
+    items: rows.map(r => ({ projectId: r.id, name: r.name, level: r.level as 'at_risk' | 'off_track', since: r.since, signal: first(r.signals) })),
+    total: count?.n ?? 0,
   }
 }
 

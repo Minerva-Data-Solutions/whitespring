@@ -20,7 +20,7 @@ const groups = computed(() => [
     section('areas', 'grid'),
     ...(isAdmin.value ? [section('people', 'clients'), section('entities', 'building')] : []),
     ...(me.value?.canViewFinance ? [section('rates', 'money')] : []),
-    ...(isAdmin.value ? [section('agents', 'robot'), section('automations', 'swap'), section('webhooks', 'upload')] : []),
+    ...(isAdmin.value ? [section('health', 'warn'), section('agents', 'robot'), section('automations', 'swap'), section('webhooks', 'upload')] : []),
     section('import', 'upload'), section('integrations', 'plug'),
   ] },
 ])
@@ -371,6 +371,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       </form>
     </section>
 
+    <HealthThresholdsSettings v-else-if="tab === 'health' && isAdmin" />
     <AutomationRules v-else-if="tab === 'automations' && isAdmin" :project-id="null" can-manage />
     <WebhookDestinations v-else-if="tab === 'webhooks' && isAdmin" />
     <div v-else-if="tab === 'notifications'" class="flex flex-col gap-4">

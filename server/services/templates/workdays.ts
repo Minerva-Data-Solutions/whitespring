@@ -10,7 +10,15 @@ import { scheduledMinutes, type ScheduleRow } from '../capacity/forecast'
 /** How far a date may move forward (a long closure still ends somewhere). */
 const MAX_SHIFT = 60
 
-export interface Workdays { known: boolean, next: (date: string) => string }
+export interface Workdays {
+  known: boolean
+  next: (date: string) => string
+  /** Working days after `from` up to `to` inclusive (project-health: how many working days a request or a task waits). */
+  after: (from: string, to: string) => number
+}
+
+/** A count never walks further than this (ten years). */
+const MAX_COUNT = 3660
 
 /** The calendar for dates from `from` up to `to` (plus room to move forward). */
 export async function workdays(db: DbOrTx, from: string, to: string): Promise<Workdays> {
@@ -34,6 +42,11 @@ export function workdaysFrom(company: ScheduleRow[], holidayDates: Set<string>):
       let d = date
       for (let i = 0; i < MAX_SHIFT && !working(d); i++) d = addDays(d, 1)
       return d
+    },
+    after(from, to) {
+      let n = 0
+      for (let d = addDays(from, 1), i = 0; d <= to && i < MAX_COUNT; d = addDays(d, 1), i++) if (working(d)) n++
+      return n
     },
   }
 }

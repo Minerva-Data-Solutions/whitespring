@@ -1,7 +1,9 @@
 // today-cockpit OR-1: the day view decided on the server.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { calendarBusy, calendarConnections } from '../server/database/schema'
+import { eq } from 'drizzle-orm'
+import { calendarBusy, calendarConnections, projects } from '../server/database/schema'
+import { recordTeamReading } from '../server/services/health/check'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { setSchedule } from '../server/services/capacity/availability'
 import { createBlock } from '../server/services/planning'
@@ -140,5 +142,40 @@ describe('GET /today day view (today-cockpit OR-1)', () => {
     expect(team.overloaded).toBe(2)
     await expect(getTodayTeam(ana)).rejects.toMatchObject({ statusCode: 403 })
   })
-})
 
+  it('my projects at risk in «Necessita atenció»: worst first, at most 5 and the count, only mine and visible (project-health OR-5)', async () => {
+    const { admin, ana, p } = await setup()
+    const now = at('2026-11-12T10:20:00Z')
+    const area = (await getDb().select({ areaId: projects.areaId }).from(projects).where(eq(projects.id, p.id)))[0]!.areaId
+    const sig = (code: 'milestone_overdue' | 'inactive' | 'project_due', level: 'at_risk' | 'off_track' = 'at_risk') => ({ code, level, items: [] })
+    const seed = async (name: string, level: 'on_track' | 'at_risk' | 'off_track', signals: ReturnType<typeof sig>[], ownerId = ana.userId, areaId = area, minutesAgo = 0) => {
+      const x = await createProject(admin, { areaId, name, ownerId })
+      await recordTeamReading(x.id, { name, ownerId }, level, signals, new Date(now.getTime() - minutesAgo * 60_000), '2026-11-12')
+      return x
+    }
+    const worst = await seed('Fora', 'off_track', [sig('inactive'), sig('project_due', 'off_track')])
+    for (const [i, n] of ['R1', 'R2', 'R3', 'R4', 'R5'].entries()) await seed(n, 'at_risk', [sig('milestone_overdue')], ana.userId, area, 100 - i)
+    await seed('Bé', 'on_track', [])
+    await seed('Del cap', 'at_risk', [sig('inactive')], admin.userId)
+    const done = await seed('Tancat', 'at_risk', [sig('inactive')])
+    await getDb().update(projects).set({ status: 'completed' }).where(eq(projects.id, done.id))
+    // A project of mine in an area I no longer see does not appear nor count.
+    const other = await createArea(admin, { name: 'Privada', visibility: 'members' })
+    await setAreaMember(admin, other.id, ana.userId, true)
+    await seed('Amagat', 'off_track', [sig('project_due', 'off_track')], ana.userId, other.id)
+    await setAreaMember(admin, other.id, ana.userId, false)
+
+    const d = await getToday(ana, now)
+    const mine = d.attention.filter(a => a.kind === 'project_health')
+    expect(mine.map(a => [a.title, a.severity, a.signal])).toEqual([
+      ['Fora', 'high', 'project_due'], ['R1', 'mid', 'milestone_overdue'], ['R2', 'mid', 'milestone_overdue'],
+      ['R3', 'mid', 'milestone_overdue'], ['R4', 'mid', 'milestone_overdue'],
+    ])
+    expect(mine[0]).toMatchObject({ id: worst.id, projectName: null })
+    expect(d.attention[0]!.kind).toBe('project_health') // high goes before anything else
+    expect(d.summary.projectsAtRisk).toBe(6)
+    expect(d.attentionTotal).toBe(6)
+    // Nobody else sees my projects at risk on their Today.
+    expect((await getToday(admin, now)).attention.filter(a => a.kind === 'project_health').map(a => a.title)).toEqual(['Del cap'])
+  })
+})

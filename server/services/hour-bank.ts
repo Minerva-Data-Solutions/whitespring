@@ -4,7 +4,7 @@
 // billed at the project's hourly price. Changing terms is finance-only, audited, and agents propose it; a closed
 // month is never touched (409 `period_locked`).
 import { and, asc, eq, gt, gte, isNotNull, lt, sql } from 'drizzle-orm'
-import { getDb, type DbOrTx } from '../database'
+import { getDb, inTurn, type DbOrTx } from '../database'
 import { hourBankTerms, monthCloseLines, monthCloses, projectHourlyRates, projects, tasks, timeEntries, user, workAreas } from '../database/schema'
 import { costCents, fromCents, toCents } from '../../shared/utils/money'
 import { addDays, addMonths, fromZoned, isMonth, toZoned } from '../../shared/utils/tz'
@@ -164,7 +164,7 @@ export async function bankLedger(db: DbOrTx, projectId: string, upto: string) {
   if (last < first) return []
   const from = fromZoned(`${first}-01`, 0, timezone)
   const to = fromZoned(`${addMonths(last, 1)}-01`, 0, timezone)
-  const [sessions, prices, frozen] = await Promise.all([
+  const [sessions, prices, frozen] = await inTurn([
     db.select({ id: timeEntries.id, seconds: timeEntries.durationSeconds, startedAt: timeEntries.startedAt }).from(timeEntries)
       .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
       .where(and(eq(tasks.projectId, projectId), eq(timeEntries.billable, true), isNotNull(timeEntries.endedAt), gte(timeEntries.startedAt, from), lt(timeEntries.startedAt, to)))

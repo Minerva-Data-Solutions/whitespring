@@ -4,6 +4,7 @@ import { and, eq, gt, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { addDays, fromZoned, mondayOf, toZoned } from '../../shared/utils/tz'
 import { getDb } from '../database'
 import { goals, plannedBlocks, projects, tasks, timeEntries } from '../database/schema'
+import type { HealthSignal } from '../database/schema/health'
 import type { Actor } from './access/actor'
 import { taskLabels, visibleProjectIds } from './access/scope'
 import { listBusy } from './calendar-sync/busy'
@@ -79,6 +80,7 @@ export function dayConflicts(now: Inst, blocks: DayBlock[], busy: Busy[]) {
   return out.sort((a, b) => ms(a.startsAt) - ms(b.startsAt))
 }
 
+const SEVERITY_RANK = { high: 0, mid: 1, low: 2 } as const
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 }
 
 /** The day's tasks by urgency: overdue → due today → by block time → no block; then priority. */
@@ -108,7 +110,7 @@ export function timelineSpan(date: string, tz: string, items: { startsAt: Inst, 
 // ---- loader ---------------------------------------------------------------------------------------------------
 
 /** The day view for the actor at `now` (installation zone). `base` is what the classic Today already loaded. */
-export async function loadDay(actor: Actor, x: { timezone: string, now: Date, blocks: { id: string, taskId: string | null, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: Date, endsAt: Date, version: number }[], timer: { current: { taskId: string | null, startedAt: Date } | null }, blocked: { id: string, title: string, projectName: string }[], blockedTotal: number, proposalsToApprove: number, newRequests: number }) {
+export async function loadDay(actor: Actor, x: { timezone: string, now: Date, blocks: { id: string, taskId: string | null, taskTitle: string | null, projectId: string | null, projectName: string | null, startsAt: Date, endsAt: Date, version: number }[], timer: { current: { taskId: string | null, startedAt: Date } | null }, blocked: { id: string, title: string, projectName: string }[], blockedTotal: number, proposalsToApprove: number, newRequests: number, atRisk?: { items: { projectId: string, name: string, level: 'at_risk' | 'off_track', since: Date, signal: HealthSignal | null }[], total: number } }) {
   const db = getDb()
   const tz = x.timezone
   const now = x.now
@@ -174,11 +176,15 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
   const span = timelineSpan(today, tz, [...blocks, ...busy, ...sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt ?? now }))])
 
   const since = new Map(blockedSince.map(b => [b.id, b.at]))
+  const atRisk = x.atRisk ?? { items: [], total: 0 }
+  type Sev = 'high' | 'mid' | 'low'
   const attention = [
-    ...proposalRows.map(p => ({ kind: 'proposal' as const, id: p.id, title: p.title, projectName: p.projectName, since: p.createdAt, severity: 'mid' as const })),
-    ...requestRows.map(r => ({ kind: 'request' as const, id: r.id, title: r.title, projectName: r.projectName, since: r.createdAt, severity: 'mid' as const })),
-    ...x.blocked.map(b => ({ kind: 'blocked' as const, id: b.id, title: b.title, projectName: b.projectName, since: since.get(b.id) ?? null, severity: 'low' as const })),
-  ].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'mid' ? -1 : 1) || (a.since ? ms(a.since) : Infinity) - (b.since ? ms(b.since) : Infinity))
+    // My projects off track (high) or at risk (mid), project-health OR-5: the title is the project, `signal` the reason.
+    ...atRisk.items.map(p => ({ kind: 'project_health' as const, id: p.projectId, title: p.name, projectName: null, since: p.since, severity: (p.level === 'off_track' ? 'high' : 'mid') as Sev, signal: p.signal })),
+    ...proposalRows.map(p => ({ kind: 'proposal' as const, id: p.id, title: p.title, projectName: p.projectName, since: p.createdAt, severity: 'mid' as Sev, signal: null })),
+    ...requestRows.map(r => ({ kind: 'request' as const, id: r.id, title: r.title, projectName: r.projectName, since: r.createdAt, severity: 'mid' as Sev, signal: null })),
+    ...x.blocked.map(b => ({ kind: 'blocked' as const, id: b.id, title: b.title, projectName: b.projectName, since: since.get(b.id) ?? null, severity: 'low' as Sev, signal: null })),
+  ].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (a.since ? ms(a.since) : Infinity) - (b.since ? ms(b.since) : Infinity))
 
   return {
     serverNow: now,
@@ -191,7 +197,7 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
       registeredMinutes: Math.round(registered / 60_000),
     },
     attention,
-    attentionTotal: x.proposalsToApprove + x.newRequests + x.blockedTotal,
+    attentionTotal: x.proposalsToApprove + x.newRequests + x.blockedTotal + atRisk.total,
     timeline: {
       from: span.from, to: span.to,
       blocks: x.blocks.map((b, i) => ({

@@ -7,7 +7,7 @@ avisos al responsable i el mateix per API, MCP i l'assistent.
 |---|---|---|---|
 | `project-health` | [mapa](../plans/project-health/map.md) | [brief](../features/project-health.md) | [spec](../specs/project-health.md) |
 
-**Estat:** planificada (decisions tancades el 2026-12-02); sense construir.
+**Estat:** publicada el 2026-12-07 ([changelog](changelog.md)).
 
 ## Constraints
 

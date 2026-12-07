@@ -399,6 +399,20 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
   - Akaunting: Whitespring no hi escriu. El CSV continua existint (per al gestor o una altra eina); des de la v0.26.0
     la factura es fa a Whitespring amb `invoiceMonthClose` (vegeu «Comptabilitat»). La plantilla XLSX d'importació de
     factures d'Akaunting no s'ofereix.
+- **Salut dels projectes (v0.30.0):** grup per defecte `Projects`.
+  - `listProjectsHealth` (`GET /projects/health`: `level` separat per comes, `ownerId` o `me`, `limit` ≤ 200, `cursor`):
+    la cartera, pitjor primer. `getProjectHealth` (`GET /projects/{id}/health`): nivell, avanç i els vuit senyals amb
+    valor, llindar i elements (fins a 20). `listProjectHealthChanges` (`GET /projects/{id}/health/changes`): els canvis
+    de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`).
+  - `acknowledgeHealthSignal` i `withdrawHealthAcknowledgement` (`POST|DELETE /projects/{id}/health/acknowledgements…`)
+    són `personOnly`: només una persona amb el seu token personal (com a eina MCP també); els agents i els assistents
+    OAuth no les tenen.
+  - Llindars: `PATCH /settings` amb `healthThresholds` (null = valors per defecte) i `version` opcional (409 `stale`).
+  - Respostes ampliades (additiu): `Today.summary.projectsAtRisk`, `attention[].kind = 'project_health'` amb `signal`,
+    `WeeklySummary.healthChanges`, `healthLevel` a la llista de projectes, `Settings.healthThresholds` i `version`,
+    `Task.statusChangedAt`.
+  - Errors nous: `signal_not_active`, `already_acknowledged`, `invalid_until`. Reutilitzats: `invalid_cursor`, `stale`,
+    `forbidden`, `not_found`.
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.
@@ -449,6 +463,10 @@ no simulat: és una petició HTTP signada amb [Standard Webhooks](https://www.st
 - **Esdeveniments de clients (v0.10.0):** canvi d'etapa, proper pas a punt de vèncer i endarrerit, canvi d'estat d'un
   projecte plantejat i activitat registrada, només en regles d'instal·lació; porten ids, noms i estats, mai imports,
   assumptes ni el text de l'activitat o de les notes.
+- **Salut d'un projecte (v0.30.0):** `project.health_worsened` quan la lectura d'equip empitjora fins a
+  en risc o fora de pla (`params.level`: `at_risk` per defecte, o `off_track` per a només fora de pla); porta `from`,
+  `to` i els codis dels senyals, mai imports. La primera lectura d'un projecte no el dispara. Plantilla del catàleg:
+  avisar el responsable.
 - **Lliurament:** reintents durant ~3 dies (10 intents), desactivació per `410` o 3 dies fallant, registre de 90 dies
   sense respostes. Connexió amb la mateixa protecció que la resta (https públic, adreça comprovada en connectar, sense
   redireccions, 15 s).

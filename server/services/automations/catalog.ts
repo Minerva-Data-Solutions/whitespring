@@ -5,10 +5,11 @@ import { REQUEST_KINDS, REQUEST_STATUSES } from '../../database/schema/portal'
 import { ACTIVITY_KINDS, PLANNED_STATUSES } from '../../database/schema/pipeline'
 import { CLIENT_STAGES, LOST_REASONS, TASK_PRIORITIES, TASK_STATUSES } from '../../database/schema/work'
 import { GOAL_OUTCOMES, GOAL_PERIODS } from '../../database/schema/goals'
+import { HEALTH_LEVELS } from '../../database/schema/health'
 
 /** What a condition value is: drives validation and the editor's picker. */
 export type ValueKind = 'task_status' | 'task_priority' | 'user' | 'actor_kind' | 'request_kind' | 'request_status' | 'comment_resource' | 'proposal_status'
-  | 'client_stage' | 'lost_reason' | 'planned_status' | 'activity_kind' | 'goal_period' | 'goal_outcome'
+  | 'client_stage' | 'lost_reason' | 'planned_status' | 'activity_kind' | 'goal_period' | 'goal_outcome' | 'health_level'
 
 export interface FieldDef { field: string, kind: ValueKind }
 export interface EventDef {
@@ -22,7 +23,7 @@ export interface EventDef {
   /** Actions that need the event's task (task.update, assignee: event) are allowed. */
   hasTask: boolean
   /** Trigger parameters the rule must give (automatitzacions 07). */
-  params?: 'schedule' | 'days' | 'percent'
+  params?: 'schedule' | 'days' | 'percent' | 'level'
   sample: Record<string, unknown>
 }
 
@@ -40,6 +41,7 @@ export const VALUE_OPTIONS: Record<Exclude<ValueKind, 'user'>, readonly string[]
   activity_kind: ACTIVITY_KINDS,
   goal_period: GOAL_PERIODS,
   goal_outcome: GOAL_OUTCOMES,
+  health_level: HEALTH_LEVELS,
 }
 
 const actorKind: FieldDef = { field: 'actor.kind', kind: 'actor_kind' }
@@ -119,6 +121,13 @@ export const EVENTS: Record<string, EventDef> = {
     group: 'time', hasTask: false, fields: [], params: 'percent',
     placeholders: ['data.percent', 'data.budgetHours', 'data.closedHours', 'project.name', 'client.name'],
     sample: { percent: 80, budgetMinutes: 600, closedMinutes: 492, budgetHours: '10', closedHours: '8,2' },
+  },
+  // ---- project health (v0.30.0, project-health 04): the team reading (never amounts); `params.level` = from which level
+  'project.health_worsened': {
+    group: 'time', hasTask: false, params: 'level',
+    fields: [{ field: 'data.from', kind: 'health_level' }, { field: 'data.to', kind: 'health_level' }],
+    placeholders: ['data.from', 'data.to', 'project.name', 'client.name'],
+    sample: { from: 'on_track', to: 'at_risk', signals: ['milestone_overdue'] },
   },
   // ---- agents (v0.7.0)
   'proposal.resolved': {
@@ -214,6 +223,12 @@ export const TEMPLATES = [
     trigger: { type: 'project.hours_threshold_crossed', params: { percent: 80 } },
     conditions: [],
     actions: [{ kind: 'notify', roles: ['project_owner'], userIds: [], text: '{project.name} ha arribat al {data.percent}% de les hores ({data.closedHours} de {data.budgetHours} h)' }],
+  },
+  {
+    key: 'health_worsened_notify_owner',
+    trigger: { type: 'project.health_worsened', params: { level: 'at_risk' } },
+    conditions: [],
+    actions: [{ kind: 'notify', roles: ['project_owner'], userIds: [], text: 'La salut de {project.name} ha empitjorat' }],
   },
   {
     key: 'client_lost_notify_admin',

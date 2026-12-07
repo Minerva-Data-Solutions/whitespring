@@ -2,6 +2,20 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.30.0 — salut dels projectes (publicada 2026-12-07)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Senyals, nivells, lectura d'equip, canvis, avís i esdeveniment | `tests/project-health.test.ts` (18: cada senyal amb desconegut ≠ va bé, nivells, primera lectura sense avís, canvi i avís un cop per dia, `project.health_worsened`, permisos, una avaluació antiga no trepitja una de nova amb el bloqueig per projecte) | en verd |
+| Cartera, reconeixements i llindars | `tests/project-health-portfolio.test.ts` (15: ordre, filtres i cursor —també amb noms de 200 caràcters amb accents—, visibilitat i àrea personal, economia només amb permís, reconèixer i retirar amb auditoria, `Idempotency-Key`, 12 reconeixements simultanis sense esgotar el pool, venciment i empitjorament, sessions sense cost i base del pressupost recordades pel reconeixement, llindars amb `version`) | en verd |
+| Avui, resum setmanal i assistent | `tests/today-day.test.ts`, `tests/assist*.test.ts`, `tests/assistant-coverage.test.ts`, `tests/contracts.test.ts`, `tests/assistant.test.ts`, `tests/proposals.test.ts` | en verd |
+| Al navegador | `e2e/project-health.spec.ts` (cartera amb filtres a l'adreça, targeta al resum, reconèixer i retirar amb teclat, llindars a Configuració; escriptori i mòbil) i 5 vistes noves a `e2e/a11y.spec.ts` amb axe | en verd |
+| Revisió de codi (nasty judge) | Codex `gpt-6-astra`, només lectura, contra `main`. Ronda 1: reconeixements simultanis podien esgotar el pool (ara la lectura es fa abans de la transacció) i una avaluació amb fets antics podia trepitjar una de més nova (ara un bloqueig consultiu per projecte). Ronda 2: un reconeixement de `cost_incomplete` no veia sessions noves sense cost i un de pressupost per import podia silenciar el de minuts i ensenyar-ne el motiu sense permís (ara el reconeixement recorda les sessions i la base). Ronda 3: la cartera refusava els seus propis cursors amb noms llargs amb accents (límit a 2.048) | corregit |
+| Integració amb la v0.33.0 | La migració de salut passa a ser la 0053 (la 0051 i la 0052 ja eren de la v0.33.0); `tasks.status_changed_at` dins del canvi de tasca compartit amb els canvis en bloc | en verd |
+| Proves de comportament | `bun run test` (2026-12-07) | 1.288 correctes, 2 omeses; l'única fallada, `calendar-pull` › «moving the event…», és el flake conegut que depèn de l'hora |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera (2026-12-07, 43 min): 1.247 correctes, 7 omeses, 4 fallades. Les dues de la versió a Configuració venien d'haver canviat `package.json` després de la build; `hour-bank` › «keyboard only…» és el flake conegut sota càrrega; `planning-create` › «drag or click…» no va trobar l'esborrany del bloc. Tornades a passar sobre la build final amb `project-health` | 52 de 52 en verd |
+
 ## v0.33.0 — tot amb el teclat (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |

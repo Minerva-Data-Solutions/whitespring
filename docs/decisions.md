@@ -172,7 +172,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [La vista i els avisos](../product/plans/capacity/decisions/04-la-vista-i-els-avisos.md) | CONFIRMAT | vista a Planificació; 6 setmanes (4–8); lliure/ple/sobrecarregat; tot l'equip; avís a la persona |
 | Decisions de construcció ([spec, «Fet»](../product/specs/capacity.md#build-tickets)) | INICIAL | absències solapades: la més gran; sense jornada, l'estimació al venciment; rutes de jornada amb `userId`; avisos des del planificador amb la mirada d'un admin |
 
-## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0)
+## Salut dels projectes (mapa [project-health](../product/plans/project-health/map.md), v0.30.0, publicada 2026-12-07)
 
 | Decisió | Estat | Resum |
 |---|---|---|
@@ -181,6 +181,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Com es resumeix l'estat d'un projecte](../product/plans/project-health/decisions/03-com-es-resumeix-l-estat-d-un-projecte.md) | CONFIRMAT | quatre estats amb motius; greus: pressupost > 100 %, venciment passat, bossa esgotada; reconeixement amb motiu i data; només canvis d'estat |
 | [On es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md) | CONFIRMAT | Cartera, llista, Resum i Avui; visibilitat del projecte, imports amb economia; avís al responsable un cop al dia; activador; API, MCP i assistent |
 | Decisions de construcció ([spec](../product/specs/project-health.md#decisions-locked)) | INICIAL | lectura d'equip sense senyals d'economia per desar i avisar; `tasks.status_changed_at`; avaluació horària al scheduler |
+| Diferències en construir-ho ([spec](../product/specs/project-health.md#implementació-v0300--on-difereix-del-pla)) | INICIAL | a Avui, ítems `project_health` de «Necessita atenció» (no un bloc), de la lectura desada; la primera lectura és un canvi des de `null` sense avís; empitjorar inclou un senyal nou o més greu, avís només fins a en risc o fora de pla i si el responsable encara el veu; llegir avalua i desa; scheduler de 200 per tic; pressupost en import només `fixed_price`; insígnia de la llista desada i cartera en viu (esborrany, actiu, en pausa); `version` opcional a Configuració; «fora de pla»; `project_health` push per defecte |
 
 ## Avui (mapa [today-cockpit](../product/plans/today-cockpit/map.md), v0.31.0, publicada 2026-12-07)
 

@@ -109,7 +109,7 @@ describe('automation rules (automatitzacions OR-1)', () => {
     // The catalogue lists what the editor and agents may use.
     const c = catalog()
     // The 14 types of the catalogue (decision 03), in five groups, plus the 5 client events of v0.10.0.
-    expect(c.events.map(e => e.type).sort()).toEqual(['client.activity_logged', 'client.next_step_due', 'client.next_step_overdue', 'client.stage_changed', 'client_comment.created', 'client_document.uploaded', 'client_request.created', 'client_request.status_changed', 'deliverable.version.approved', 'deliverable.version.changes_requested', 'goal.closed', 'goal.target_reached', 'planned_project.status_changed', 'project.hours_threshold_crossed', 'proposal.resolved', 'schedule.fired', 'task.assignee_changed', 'task.created', 'task.due_soon', 'task.overdue', 'task.status_changed'])
+    expect(c.events.map(e => e.type).sort()).toEqual(['client.activity_logged', 'client.next_step_due', 'client.next_step_overdue', 'client.stage_changed', 'client_comment.created', 'client_document.uploaded', 'client_request.created', 'client_request.status_changed', 'deliverable.version.approved', 'deliverable.version.changes_requested', 'goal.closed', 'goal.target_reached', 'planned_project.status_changed', 'project.health_worsened', 'project.hours_threshold_crossed', 'proposal.resolved', 'schedule.fired', 'task.assignee_changed', 'task.created', 'task.due_soon', 'task.overdue', 'task.status_changed'])
     expect(c.events[1]!.placeholders).toContain('{data.title}')
     expect(c.events[1]!.fields.find(f => f.field === 'data.to')!.options).toContain('blocked')
   })
