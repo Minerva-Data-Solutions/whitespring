@@ -2,6 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.33.2 — marca «Biaix» (sense publicar)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Marca i fitxers d'icona d'una sola definició (`shared/utils/brand-mark.ts`) | `tests/brand-mark.test.ts`: contrast de la silueta amb el fons (més de 4,5:1) i de cada plec amb la silueta en clar i fosc; els `--mark-*` de `main.css` i els quatre SVG de `public/icons/` són els que dibuixa la definició. `tests/app-identity.test.ts`: les PNG per defecte tenen la mida del manifest | en verd; suite sencera 127 fitxers, 1300 en verd i 2 omeses (2026-12-07) |
+| La marca a l'app | Captures de la build de producció amb les dades d'e2e, clar i fosc, 1280 px i 375 px: menú lateral, rail reduït, calaix del mòbil, entrada, portal i landing | comprovat a ull |
+| Tipus i build | `bun run typecheck`, `bun run build` | nets |
+| No executat | `bun run test:e2e` (la BD fixa del 54329 era d'una altra sessió). Les captures de `public/landing/` no s'han refet | pendent |
+
 ## v0.33.1 — pàgina de dreceres, «Necessita atenció» com a botó i llista ràpida a Avui (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
