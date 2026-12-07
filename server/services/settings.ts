@@ -1,4 +1,5 @@
 import { smtpConfig } from './mail'
+import { APP_VERSION } from '../../shared/utils/app-version'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { getDb, type DbOrTx } from '../database'
 import { assets, expenses, instanceSettings, invoices, legalEntities, quotes, recurringExpenses, taxExemptions, taxRates } from '../database/schema'
@@ -19,7 +20,7 @@ export async function getSettings(db: DbOrTx = getDb()) {
 
 /** Settings as the API returns them: where the app icon is stored stays inside (its addresses are in the public settings). */
 export function settingsView<T extends { appIconHash: string | null }>({ appIconHash: _stored, ...s }: T) {
-  return s
+  return { ...s, appVersion: APP_VERSION }
 }
 
 /** Branding needed before sign-in (login page). Nothing sensitive. */
