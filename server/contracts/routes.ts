@@ -209,8 +209,18 @@ const Me = z.object({
   canViewFinance: z.boolean(), canPublish: z.boolean(), canEditOthersTime: z.boolean(),
   canManageAccounting: z.boolean().meta({ description: 'Accounting module (invoices, quotes); not implied by canViewFinance' }),
   workdayStart: clockTime.nullable().meta({ description: 'My own workday start; null = the installation\'s (`/settings`)' }),
+  singleKeyShortcuts: z.boolean().meta({ description: 'Letters, `/`, `?` and `g + letter` act as shortcuts in the app (default true); ⌘K, arrows, Enter and Esc always do' }),
 }).meta({ id: 'Me' })
 const TaskId = z.object({ taskId: id })
+/** PATCH /tasks (keyboard-first, v0.33.0): one change for up to 100 tasks, each with its own `version`. */
+const BulkTaskBody = z.object({
+  items: z.array(z.object({ id, version: version.shape.version })).min(1).max(100)
+    .refine(items => new Set(items.map(i => i.id)).size === items.length, { message: 'each task once' })
+    .meta({ description: 'The tasks, each with the `version` you saw (1–100, each once)' }),
+  set: TaskBody.pick({ status: true, priority: true, dueDate: true }).extend({ assigneeId: z.string().min(1).nullish() })
+    .refine(s => Object.values(s).some(v => v !== undefined), { message: 'one change at least' })
+    .meta({ description: 'The change, the same for every task: status, priority, assigneeId (null = nobody) and/or dueDate (null = none)' }),
+})
 const RateCreate = z.object({
   userId: z.string().min(1).nullable().meta({ description: 'Person; null = the general rate' }),
   hourlyAmount: money, currency: z.string().regex(/^[A-Z]{3}$/), validFrom: dateOnly,
@@ -373,7 +383,7 @@ export const routes = {
   exportPipeline: op({ method: 'get', path: '/exports/pipeline.csv', tag: 'Exports', auth: 'any', produces: 'text/csv', summary: 'All clients with stage, time in stage, sales owner, source and website as CSV' }),
   // ---- identity and access
   me: op({ method: 'get', path: '/me', tag: 'Access', auth: 'any', audience: 'all', summary: 'Current actor (person or agent) and its permissions', response: Me }),
-  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s)', body: z.object({ workdayStart: clockTime.nullable() }).partial(), response: Me }),
+  updateMyPreferences: op({ method: 'patch', path: '/me/preferences', tag: 'Access', auth: 'any', personOnly: true, summary: 'Change my own preferences: my workday start (null = the installation\'s) and whether single-key shortcuts are on', body: z.object({ workdayStart: clockTime.nullable(), singleKeyShortcuts: z.boolean() }).partial(), response: Me }),
   myAttention: op({ method: 'get', path: '/me/attention', tag: 'Access', auth: 'any', summary: 'What waits for me, as counts: new client requests I can see, proposals waiting for a decision, conversations with unread messages (each count stops at 200)', response: R.Attention }),
   listOwnTokens: op({ method: 'get', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'My API tokens (never the secret)', response: z.array(ApiToken) }),
   createOwnToken: op({ method: 'post', path: '/me/tokens', tag: 'Access', auth: 'session', summary: 'Create a personal API token (1–365 days)', body: TokenInput, response: NewApiToken, errors: ['expiry_required', 'agent_not_allowed'] }),
@@ -478,7 +488,8 @@ export const routes = {
   unlinkDocumentTask: op({ confirm: 'destructive', method: 'delete', path: '/client-documents/{id}/tasks/{taskId}', tag: 'Client documents', auth: 'any', summary: 'Unlink a task', params: z.object({ id, taskId: id }), response: Ok }),
 
   // ---- search
-  search: op({ method: 'get', path: '/search', tag: 'Search', auth: 'any', summary: 'Find visible clients, projects and tasks by name (up to 8 of each; open tasks first)', query: z.object({ q: z.string().min(2).max(100) }), response: R.SearchResults }),
+  search: op({ method: 'get', path: '/search', tag: 'Search', auth: 'any', summary: 'Find visible clients, projects and tasks by name, ignoring accents and case (up to 8 of each; open tasks first)', query: z.object({ q: z.string().min(2).max(100) }), response: R.SearchResults }),
+  searchSuggestions: op({ method: 'get', path: '/search/suggestions', tag: 'Search', auth: 'any', summary: 'What to offer before typing: `mine` (my open tasks, by due date then priority) and `recent` (visible tasks where I logged time, had a planned block or made a change in the last 14 days, most recent first); up to 8 each', response: R.SearchSuggestions }),
 
   // ---- notifications (own inbox)
   listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications, newest first', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
@@ -769,6 +780,8 @@ export const routes = {
   createTasksFromLines: op({ method: 'post', path: '/projects/{id}/tasks/bulk', tag: 'Tasks', auth: 'any', idempotencyKey: true, summary: 'Paste a list: one pending task per non-empty line', params: P.id, body: z.object({ lines: z.array(z.string().max(1000)).min(1).max(500) }), response: R.CreatedTasks, errors: ['empty_list'] }),
   getTask: op({ method: 'get', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'One task', params: P.id, response: R.TaskDetail}),
   updateTask: op({ confirm: 'destructive', confirmIf: (b: { status?: string }) => b?.status === 'cancelled', method: 'patch', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'Edit a task (optimistic `version`); never changes time entries. `goalId` links it to an open goal: a company goal only takes tasks of a business area visible to the whole team', params: P.id, body: TaskBody.partial().extend(version.shape).extend({ goalId: id.nullish() }), response: R.Task, errors: ['stale', 'invalid_relation', 'invalid_user', 'goal_closed', 'goal_link_forbidden'] }),
+
+  bulkUpdateTasks: op({ confirm: 'destructive', confirmIf: (b: { set?: { status?: string } }) => b?.set?.status === 'cancelled', method: 'patch', path: '/tasks', tag: 'Tasks', auth: 'any', idempotencyKey: true, summary: 'Make one change (status, assignee, due date or priority) to 1–100 tasks, each with the `version` you saw. Each task is changed on its own, exactly as PATCH /tasks/{id}; the answer has one result per task, in order: `ok` with the new `version`, or a `code`: `stale` (changed by someone since: read it again, nothing is retried), `not_found` (missing or not visible to you), `forbidden`, `invalid_user` (the assignee is not an active internal user). One task failing never stops the others. To undo, call it again with the old values', body: BulkTaskBody, response: R.BulkTaskResults }),
 
   // ---- planning
   listBusy: op({ method: 'get', path: '/planned-blocks/busy', tag: 'Planning', auth: 'any', summary: 'Busy time from a person\'s connected calendar in [from, to) (max 42 days): intervals only, never titles; empty when not connected', query: z.object({ from: instant, to: instant, userId: z.string().min(1).optional() }), response: z.array(R.BusyInterval), errors: ['invalid_interval', 'invalid_user'] }),

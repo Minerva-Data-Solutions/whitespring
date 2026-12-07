@@ -36,12 +36,12 @@ import { closeGroup, groupDetail, listMonth, markSent, reopenClose, setFixedAmou
 import { projectHoursSummary } from '../server/services/reports'
 import { getLegal, getPublicSettings, getSettings, listLegalEntities, saveLegalEntity, settingsView, updateSettings } from '../server/services/settings'
 import { removeAppIcon } from '../server/services/app-identity'
-import { createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
+import { bulkUpdateTasks, createTask, createTasksFromLines, getTask, listTasks, updateTask } from '../server/services/tasks'
 import { addWorkedTime, createEntry, dailyTotals, getTimer, listEntries, listProjectEntries, startTimer, stopTimer, switchTimer, updateEntry } from '../server/services/time'
 import { getToday, getTodayTeam } from '../server/services/today'
 import { createUpdate, editUpdate, listUpdates, publishUpdate, withdrawUpdate } from '../server/services/updates'
 import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
-import { search } from '../server/services/search'
+import { search, searchSuggestions } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference, unreadNotifications } from '../server/services/notifications'
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import { session } from '../server/database/schema'
@@ -442,7 +442,9 @@ beforeAll(async () => {
   r('listProjects', await listProjects(admin))
 
   const task = r('createTask', await createTask(admin, project.id, { title: 'Build', estimateMinutes: 60, dueDate: '2026-12-01' })) as { id: string, version: number }
-  r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' }))
+  const updatedTask = r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' })) as { version: number }
+  // keyboard-first OR-1: one applied, one not found (a project id is no task).
+  r('bulkUpdateTasks', await bulkUpdateTasks(admin, { items: [{ id: task.id, version: updatedTask.version }, { id: project.id, version: 1 }], set: { priority: 'high' } }))
   r('createTasksFromLines', await createTasksFromLines(admin, project.id, ['One', 'Two']))
   r('getTask', await getTask(admin, task.id))
   r('listTasks', await listTasks(admin, {}))
@@ -620,6 +622,7 @@ beforeAll(async () => {
   r('listAgents', await listAgents(admin))
   r('listUsers', await listUsers(admin, { kind: 'all' }))
   r('search', await search(admin, 'we'))
+  r('searchSuggestions', await searchSuggestions(admin))
   r('importCsv', await importCsv(admin, { csv: 'type,key,name,area\nproject,h-1,Imported,Studio\n', preview: true }))
   r('copyBlock', await copyBlock(admin, block.id, [1, 7]))
   r('planningLoad', await planningLoad(admin, { from: '2026-11-30', to: '2026-12-07' }))
