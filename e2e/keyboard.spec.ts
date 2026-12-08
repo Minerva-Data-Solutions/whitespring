@@ -6,12 +6,12 @@ import { expect, test, type Page } from '@playwright/test'
 const creds = JSON.parse(readFileSync('e2e/.state/creds.json', 'utf8')) as { admin: { email: string, password: string }, projectId: string }
 
 /** Tab until `match` has focus (keyboard only); fails after `max` presses. */
-async function tabTo(page: Page, match: (el: { tag: string, role: string | null, text: string, block: boolean }) => boolean, max = 120) {
+async function tabTo(page: Page, match: (el: { tag: string, type: string, role: string | null, text: string, block: boolean }) => boolean, max = 120) {
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab')
     const el = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null
-      return { tag: a?.tagName ?? '', role: a?.getAttribute('role') ?? null, text: (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim(), block: !!a?.hasAttribute('data-block') }
+      return { tag: a?.tagName ?? '', type: a?.getAttribute('type') ?? '', role: a?.getAttribute('role') ?? null, text: (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim(), block: !!a?.hasAttribute('data-block') }
     })
     if (match(el)) return
   }
@@ -96,7 +96,9 @@ test('keyboard only: sign in, timer, tabs, planning and a manual entry', async (
     await page.keyboard.press('Tab')
     expect(await inDialog(page), 'focus stays inside the dialog').toBe(true)
   }
-  await tabTo(page, el => el.tag === 'INPUT', 20) // any field: Enter submits the form
+  // The note, a text field: Enter submits from a text field everywhere. From a date or time field it is up to the
+  // browser and platform (HTML leaves implicit submission to the user agent), so it is not what this walk checks.
+  await tabTo(page, el => el.tag === 'INPUT' && (el.type === '' || el.type === 'text'), 20)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Planifica' })).toBeHidden()
   await tabTo(page, el => el.block && el.text.includes('Incidències'))
