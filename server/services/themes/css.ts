@@ -24,12 +24,12 @@ const mixHex = (a: string, b: string, t: number) => {
  * pill edges, clash washes) keeps the defaults of `:root`. Light themes keep all of `:root` (Whitespring's ink).
  */
 function darkRoles(c: ResolvedColors): [string, string][] {
-  let t = 0.2
-  while (t > 0 && contrastRatio(c.text, mixHex(c.primary, c.surface, t)) < 4.5) t -= 0.05
-  const selected = mixHex(c.primary, c.surface, Math.max(t, 0))
+  // The strongest tint up to 20 %, in 5 % steps, that keeps the text at 4.5:1 (none at all if no tint does).
+  const t = [0.2, 0.15, 0.1, 0.05].find(x => contrastRatio(c.text, mixHex(c.primary, c.surface, x)) >= 4.5) ?? 0
+  const selected = mixHex(c.primary, c.surface, t)
   return [
     ['--edge', mixHex(c.line, c.surface, 0.45)], ['--edge-ink', c.line], ['--btn-edge', mixHex(c.line, c.surface, 0.6)],
-    ['--raise', mixHex(c.text, c.surface, 0.05)], ['--sel-bg', selected], ['--sel-fg', c.text], ['--sel-sub-bg', selected], ['--tone-now', mixHex(c.primary, c.surface, Math.max(t, 0) * 0.4)],
+    ['--raise', mixHex(c.text, c.surface, 0.05)], ['--sel-bg', selected], ['--sel-fg', c.text], ['--sel-sub-bg', selected], ['--tone-now', mixHex(c.primary, c.surface, t * 0.4)],
     ['--sel-edge', mixHex(c.primary, c.surface, 0.7)], ['--bar', c.primary], ['--meter', c.primary], ['--meter-over', c.error],
     ['--now-edge', mixHex(c.line, c.surface, 0.45)], ['--sel-mark', c.primary], ['--tab-mark', c.primary],
     ['--surface-raised', mixHex(c.text, c.surface, 0.06)], ['--chrome', c.background], ['--field-line', c.line],

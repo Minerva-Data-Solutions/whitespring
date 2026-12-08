@@ -64,7 +64,7 @@ let lastPick = 0
 function fadeTheme(update: () => void) {
   const quick = performance.now() - lastPick < 400
   lastPick = performance.now()
-  if (quick || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return update()
+  if (quick || !document.startViewTransition || reducedMotion()) return update()
   const root = document.documentElement
   document.startViewTransition(() => new Promise<void>((resolve) => {
     // The theme lands on <html> a render later; the new snapshot waits for it (or 250 ms, when nothing changes there).

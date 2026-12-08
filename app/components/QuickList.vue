@@ -90,7 +90,7 @@ function reveal(id: string) {
   const folded = row.closest('details')
   if (folded && !folded.open) folded.open = true
   const s = scroller.value
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduce = reducedMotion()
   // Scroll only as far as the new row needs (16 px clear of the edge, off the «more below» line), so the rest of the list
   // stays where it was.
   let glides = false

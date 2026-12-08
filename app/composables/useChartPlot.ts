@@ -20,7 +20,7 @@ export function useChartPlot(currency: () => string) {
   onBeforeUnmount(() => observer?.disconnect())
 
   /** Unovis animates for 600 ms unless told 0. */
-  const duration = import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : undefined
+  const duration = reducedMotion() ? 0 : undefined
 
   // Two decimals at most, so a step of 250 reads «1,25 k€» and not a rounded «1,3 k€».
   const compact = computed(() => {

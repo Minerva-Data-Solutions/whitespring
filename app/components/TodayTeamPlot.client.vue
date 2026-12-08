@@ -24,7 +24,7 @@ const planY = [(d: Row) => d.planned]
 const capStyle = () => ({ fill: 'transparent', 'stroke-dasharray': '4 3' })
 const planColor = (d: Row) => (d.over ? 'var(--tone-rose)' : 'var(--tone-sky)')
 const name = (i: number) => props.people[i]?.name ?? ''
-const duration = import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : undefined
+const duration = reducedMotion() ? 0 : undefined
 </script>
 
 <template>

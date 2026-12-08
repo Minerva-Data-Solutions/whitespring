@@ -9,8 +9,9 @@ Solarized clar.
 | Peça | On |
 |---|---|
 | Canvis | [changelog](changelog.md) |
-| Decisions | [docs/decisions.md](../../docs/decisions.md#colors-i-moviment-camí-ràpid-v0361-en-revisió) |
-| Proves i notes del panell | [docs/verification.md](../../docs/verification.md#v0361--colors-i-moviment-en-revisió) |
+| Decisions | [docs/decisions.md](../../docs/decisions.md#colors-i-moviment-camí-ràpid-v0361-fusionada) |
+| Proves i notes del panell | [docs/verification.md](../../docs/verification.md#v0361--colors-i-moviment-fusionada-pendent-de-publicar) |
 | Captures (abans, després i moviment) | [docs/screenshots/colors-v2](../../docs/screenshots/colors-v2/) |
 
-**Estat:** en revisió (PR a `main`), pendent de l'OK del propietari per desplegar.
+**Estat:** fusionada a `main` (PR #22) i etiquetada v0.36.1 amb l'OK del propietari (2026-12-08); el desplegament a
+Dokploy i l'etiqueta a Gitea es fan des del Mac.

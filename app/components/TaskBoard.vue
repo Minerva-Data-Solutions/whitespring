@@ -121,7 +121,7 @@ async function jump(status: string) {
   if (folded(status)) toggle(status)
   await nextTick()
   const head = document.getElementById(`board-col-${status}`)
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const still = reducedMotion()
   head?.closest('section')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: still ? 'auto' : 'smooth' })
   head?.focus({ preventScroll: true })
 }

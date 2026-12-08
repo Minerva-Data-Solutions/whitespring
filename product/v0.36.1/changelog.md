@@ -1,6 +1,6 @@
 # Changelog — v0.36.1
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en revisió** (PR a `main`, sense desplegar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **fusionada** (PR #22, 2026-12-08), pendent de desplegar.
 
 ## [0.36.1] — 2026-12-08
 
@@ -42,3 +42,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en revisió** 
 
 - Contrast (axe) a Nord i Solarized: capçalera «Vençudes» de Tasques sobre el rentat de grup (ja fallava a la v0.36.0),
   text secundari de la targeta de tema actual i data sota el dia seleccionat de Planificació.
+- La mostra de l'editor de temes calcula els rols de color amb els seus propis colors: un tema clar mirat des de Dracula
+  ja no hi agafa les vores de Dracula (els rols es resolien a l'arrel de la pàgina).
