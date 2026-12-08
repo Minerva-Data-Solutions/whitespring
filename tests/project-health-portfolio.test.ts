@@ -10,7 +10,7 @@ import { acknowledgeSignal, withdrawAcknowledgement } from '../server/services/h
 import { getProjectHealth, runHealthCheck } from '../server/services/health/check'
 import { listPortfolio } from '../server/services/health/portfolio'
 import { DEFAULT_HEALTH_THRESHOLDS } from '../server/services/health/thresholds'
-import { createProject, listProjects, saveMilestone } from '../server/services/projects'
+import { createProject, getProject, listProjects, saveMilestone } from '../server/services/projects'
 import { getSettings, settingsView, updateSettings } from '../server/services/settings'
 import { createTask } from '../server/services/tasks'
 import { addDays, toZoned } from '../shared/utils/tz'
@@ -91,6 +91,35 @@ describe('portfolio (OR-2)', () => {
     await expectFail(listPortfolio(admin, { cursor: 'nope' }), 400, 'invalid_cursor')
   })
 
+  it('counts and total cover every page; counts ignore `level` (they are its choices), not the owner', async () => {
+    const { admin, ana, bob, area } = await setup()
+    await onTrack(ana, area.id, 'A bé')
+    await createProject(bob, { areaId: area.id, name: 'B pausa', status: 'on_hold' })
+    await atRisk(ana, area.id, 'C risc')
+    await atRisk(bob, area.id, 'D risc')
+    await offTrack(ana, area.id, 'E fora')
+    const counts = { off_track: 1, at_risk: 2, not_evaluable: 1, on_track: 1 }
+    const p1 = await listPortfolio(admin, { limit: 2 })
+    expect(p1).toMatchObject({ counts, total: 5 })
+    expect(await listPortfolio(admin, { limit: 2, cursor: p1.nextCursor! })).toMatchObject({ counts, total: 5 })
+    expect(await listPortfolio(admin, { level: ['at_risk'], limit: 1 })).toMatchObject({ counts, total: 2 })
+    expect(await listPortfolio(admin, { ownerId: bob.userId })).toMatchObject({ counts: { off_track: 0, at_risk: 1, not_evaluable: 1, on_track: 0 }, total: 2 })
+  })
+
+  it('a row\'s signals come worst first: counting serious, counting, then not evaluable (not active first)', async () => {
+    const { admin, ana, area } = await setup()
+    const p = await offTrack(ana, area.id, 'Fora')
+    const m = await saveMilestone(ana, p.id, { title: 'Disseny', dueDate: addDays(await today(), -1) })
+    await createTask(ana, p.id, { title: 'Logo', milestoneId: m.id })
+    const [row] = (await listPortfolio(admin)).items
+    expect(row!.signals.slice(0, 2).map(s => [s.code, s.state, s.level])).toEqual([['project_due', 'active', 'off_track'], ['milestone_overdue', 'active', 'at_risk']])
+    const states = row!.signals.map(s => s.state)
+    expect(states.lastIndexOf('active')).toBeLessThan(states.indexOf('not_evaluable'))
+    const paused = await createProject(ana, { areaId: area.id, name: 'Pausa', status: 'on_hold' })
+    const pausedRow = (await listPortfolio(admin)).items.find(r => r.projectId === paused.id)!
+    expect(pausedRow.signals[0]).toMatchObject({ code: 'inactive', state: 'not_evaluable', reason: 'not_active' })
+  })
+
   it('a cursor after a 200-character name with accents is accepted by its own route', async () => {
     const { ana, area } = await setup()
     const long = 'à'.repeat(200)
@@ -130,7 +159,7 @@ describe('portfolio (OR-2)', () => {
     expect((await listPortfolio(ana, { level: ['at_risk'] })).items).toEqual([])
   })
 
-  it('the project list carries the team\'s stored level (no economics); none for completed ones or before a reading', async () => {
+  it('the stored project list carries the team\'s stored level (no economics); none for completed ones or before a reading', async () => {
     const { ana, area } = await setup()
     const risk = await atRisk(ana, area.id, 'Risc')
     expect((await listProjects(ana)).find(p => p.id === risk.id)!.healthLevel).toBeNull()
@@ -138,6 +167,77 @@ describe('portfolio (OR-2)', () => {
     expect((await listProjects(ana)).find(p => p.id === risk.id)!.healthLevel).toBe('at_risk')
     await db().update(projects).set({ status: 'completed' }).where(eq(projects.id, risk.id))
     expect((await listProjects(ana)).find(p => p.id === risk.id)!.healthLevel).toBeNull()
+  })
+
+  it('GET /projects reads the reader\'s health now: the same level as the portfolio, economics only with finance', async () => {
+    const { admin, ana, fin, area } = await setup()
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
+    const start = ago(1)
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // no rate: unknown cost
+    const draft = await createProject(ana, { areaId: area.id, name: 'Esborrany', status: 'draft' })
+    const done = await createProject(ana, { areaId: area.id, name: 'Acabat', status: 'completed' })
+    // No reading stored yet: it is evaluated now, not «not evaluated yet».
+    const level = async (actor: Actor, id: string) => (await listProjects(actor, {}, { health: 'reader' })).find(x => x.id === id)!.healthLevel
+    expect(await level(fin, p.id)).toBe('at_risk') // cost_incomplete, with finance
+    expect(await level(fin, p.id)).toBe((await listPortfolio(fin)).items.find(r => r.projectId === p.id)!.level)
+    expect(await level(ana, p.id)).toBe('on_track')
+    expect(await level(ana, p.id)).toBe((await listPortfolio(ana)).items.find(r => r.projectId === p.id)!.level)
+    expect(await level(ana, draft.id)).toBe('not_evaluable')
+    expect(await level(ana, done.id)).toBeNull()
+    // By default (GET /projects without `health`): the team's stored reading, never economics, and nothing evaluated.
+    const stored = async (id: string) => (await listProjects(fin, {})).find(x => x.id === id)!.healthLevel
+    expect(await stored(p.id)).toBe('on_track') // the team reading the reader's reading just stored: no cost signal
+    expect(await getProject(fin, p.id)).not.toHaveProperty('healthLevel') // GET /projects/{id} without `health=true`
+  })
+
+  it('GET /projects/{id} carries the same level as the list and its main reason (a serious signal first), economics only with finance', async () => {
+    const { admin, ana, fin, area } = await setup()
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
+    const start = ago(1)
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // no rate: unknown cost
+    const head = async (actor: Actor, id: string) => {
+      const { healthLevel, healthSignal } = await getProject(actor, id, { health: true })
+      return { healthLevel, healthSignal }
+    }
+    const listed = async (actor: Actor, id: string) => (await listProjects(actor, {}, { health: 'reader' })).find(x => x.id === id)!.healthLevel
+    expect(await head(fin, p.id)).toEqual({ healthLevel: 'at_risk', healthSignal: 'cost_incomplete' })
+    expect((await head(fin, p.id)).healthLevel).toBe(await listed(fin, p.id))
+    expect(await head(ana, p.id)).toEqual({ healthLevel: 'on_track', healthSignal: null }) // no finance: no cost signal
+    expect((await head(ana, p.id)).healthLevel).toBe(await listed(ana, p.id))
+
+    // Off track and at risk at once: the serious one is the main reason, as the portfolio row's first line.
+    const both = await offTrack(ana, area.id, 'Fora')
+    await saveMilestone(ana, both.id, { title: 'Disseny', dueDate: addDays(await today(), -1) })
+    expect(await head(ana, both.id)).toEqual({ healthLevel: 'off_track', healthSignal: 'project_due' })
+    expect((await listPortfolio(ana)).items.find(r => r.projectId === both.id)!.signals[0]!.code).toBe('project_due')
+
+    const draft = await createProject(ana, { areaId: area.id, name: 'Esborrany', status: 'draft' })
+    const done = await createProject(ana, { areaId: area.id, name: 'Acabat', status: 'completed' })
+    expect(await head(ana, draft.id)).toEqual({ healthLevel: 'not_evaluable', healthSignal: null })
+    expect(await head(ana, done.id)).toEqual({ healthLevel: null, healthSignal: null })
+    // Other callers (exports, templates) do not pay for an evaluation: no health fields at all.
+    expect(await getProject(ana, p.id)).not.toHaveProperty('healthLevel')
+  })
+
+  it('sorts by health (worst first, then due date and name), by due date (none last) or by name', async () => {
+    const { ana, area } = await setup()
+    const t = await today()
+    await createProject(ana, { areaId: area.id, name: 'A esborrany', status: 'draft' })
+    await onTrack(ana, area.id, 'B bé')
+    await atRisk(ana, area.id, 'C risc sense data')
+    const r2 = await atRisk(ana, area.id, 'D risc amb data')
+    await db().update(projects).set({ dueDate: addDays(t, 20) }).where(eq(projects.id, r2.id))
+    await offTrack(ana, area.id, 'E fora')
+    await createProject(ana, { areaId: area.id, name: 'F acabat', status: 'completed', dueDate: addDays(t, -30) })
+    const names = async (sort?: 'name' | 'due' | 'health') => (await listProjects(ana, { sort }, { health: 'reader' })).map(p => p.name)
+    expect(await names('health')).toEqual(['E fora', 'D risc amb data', 'C risc sense data', 'A esborrany', 'B bé', 'F acabat'])
+    expect(await names('due')).toEqual(['F acabat', 'E fora', 'D risc amb data', 'A esborrany', 'B bé', 'C risc sense data'])
+    expect(await names('name')).toEqual(['A esborrany', 'B bé', 'C risc sense data', 'D risc amb data', 'E fora', 'F acabat'])
+    expect(await names()).toEqual(await names('name'))
+    expect(routes.listProjects.query!.parse({ sort: 'health' })).toMatchObject({ sort: 'health' })
+    expect(routes.listProjects.query!.safeParse({ sort: 'size' }).success).toBe(false)
   })
 })
 

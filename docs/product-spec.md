@@ -45,6 +45,21 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   canviar de vista o de sortir. La llista de Projectes mostra el responsable i el seguiment (hores sobre pressupost,
   tasques obertes i bloquejades), calculats pel servidor. A Economia, amb cost incomplet, els titulars diuen «Cost
   incomplet» i «Marge no determinat», i «Revisa les sessions» obre les sessions sense valorar a Hores.
+  Revisió d'UI de desembre del 2026: els filtres de les tasques del projecte van a l'adreça (`status` = `open` per
+  defecte, `all` o un estat; `person`; `q`), i «N bloquejades» del resum obre `?tab=tasks&status=blocked` amb el focus a
+  la primera fila. Llista/Tauler, l'entrada ràpida i la cerca comparteixen una fila (al mòbil, l'entrada ràpida darrere
+  «Nova tasca»). A cada fila: prioritat alta/urgent amb paraula, hores registrades / estimació i subtasques fetes (del
+  servidor: `loggedMinutes` i `subtasks` a `GET /tasks`), cada subtasca sota la seva mare (o «↳ mare» si la mare no hi
+  és), i el venciment dit en paraules («Demà», «dv., 4 de des.») que esdevé un camp de data en activar-lo (clic, Intro,
+  F2; Esc cancel·la).
+  Ronda 3: la capçalera del projecte porta, al costat de l'estat, la insígnia de salut de qui mira (la mateixa que la
+  llista de Projectes: `healthLevel` i el motiu principal `healthSignal`, el primer senyal que compta amb el greu primer,
+  a `GET /projects/{id}` amb `health=true`), enllaçada al Resum. La llista té «Selecciona / Acaba» al costat de «Filtres» (una casella per
+  fila, en l'ordre de la llista, mares i filles); les hores per sobre de l'estimació es marquen com al tauler (icona i
+  «per sobre», `overEstimate`); una data vençuda avisa un sol cop (icona i data; «Vençuda» al nom accessible i al títol).
+  Al mòbil, el resum és «64 h de 120 h · 53 %» amb la barra, i una segona línia amb obertes, bloquejades i el detall; cada
+  fila de la llista ocupa tres línies (títol amb iniciar i planificar; prioritat, hores i subtasques; estat, persona i
+  venciment).
 - **Moure un projecte d'àrea (v0.16.0):** a «Configuració», la targeta «Àrea» té «Mou a una altra àrea…».
   - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
     si no es pot moure, per què.
@@ -95,6 +110,13 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   - S'hi editen els camps i la descripció.
   - En lectura hi ha les subtasques, les hores registrades contra l'estimació (sense estimació no hi ha percentatge) i els propers blocs.
   - Esc i el botó enrere la tanquen, i el focus torna on era.
+  - Revisió d'UI de desembre del 2026: sense descripció, una línia «Afegeix una descripció» obre l'editor amb el
+    focus. Si algú ha canviat la descripció mentre s'editava (409 `stale`, o es detecta en rellegir la tasca), el
+    conflicte queda pendent: no es desa res sol (ni en sortir de l'editor, ni en tancar, ni amb J/K o enrere, que
+    pregunten) fins que la persona tria «Mostra la seva versió», «Desa la meva igualment» (sobre la versió llegida) o
+    «Descarta la meva». Un `stale` que només ha mogut altres camps es torna a desar sol. «Temps» distingeix sense
+    estimació d'una estimació de 0, ofereix «Edita l'estimació» i marca «per sobre» (icona i paraula) amb el mateix
+    criteri del servidor que el tauler (`overEstimate` a `GET /tasks/{id}`).
 - **Editor de blocs** a la descripció de les tasques i dels projectes:
   - El menú `/` insereix text, títols 1–3, llistes (amb pics, numerada o de comprovació), una cita, codi, un separador o una taula.
   - Funcionen les dreceres de Markdown i Ctrl/⌘+B, I i K.
@@ -110,7 +132,8 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Spec: [block-editor](../product/specs/block-editor.md).
 
 ### Tauler de tasques per estat (v0.13.0)
-- **On:** a la pestanya «Tauler» del projecte i com a vista «Llista · Tauler» a Tasques (`?view=board`, es recorda). A Tasques es filtra per projecte, persona, «les meves» i cerca; el filtre d'estat només és a la llista.
+- **On:** a la pestanya «Tauler» del projecte i com a vista «Llista · Tauler» a Tasques (`?view=board`, es recorda). A Tasques es filtra per projecte, persona, «les meves», prioritat i cerca; el filtre d'estat només és a la llista.
+  Revisió d'UI de desembre del 2026: filtre de **prioritat** (`priority=high,urgent`, o una sola) a `GET /tasks`, `GET /task-board` i a l'exportació CSV; al mòbil, projecte, persona, estat i prioritat van darrere «Filtres» (amb el recompte d'actius i xips per treure'ls). «Exporta a CSV» des del tauler exporta el conjunt del tauler (`set=board`: obertes i fetes o cancel·lades dels últims 14 dies, sense el filtre d'estat de la llista). La llista global mostra hores / estimació («per sobre» amb icona quan se supera) i subtasques fetes, i quan hi ha més coincidències que les d'una pàgina (500, de `GET /tasks/page`) diu «N de M tasques» (el total el calcula el servidor) i «Carrega'n N més» hi afegeix la pàgina següent als seus grups, conservant la selecció i amb la primera tasca nova com a fila activa. La llista de tasques d'un projecte llegeix totes les pàgines, de manera que la cerca, l'estat i la persona hi troben qualsevol tasca. Al tauler, el botó «Ves a la columna» de la columna a la vista queda marcat (`aria-current`). La cerca del títol (`q` a `GET /tasks`, `GET /tasks/page`, `GET /task-board` i el CSV) troba les paraules en qualsevol ordre, sense distingir accents ni majúscules, com la llista del projecte: «formulari validacio» troba «Formulari de contacte amb validació» a la llista i al tauler. Un canvi d'estat, persona, venciment, prioritat o estimació fet a la fitxa fa rellegir la llista de sota (global o del projecte) sense esperar a tancar-la, i «per sobre» segueix l'estimació nova. «Al tauler» d'Avui obre el tauler (`view=board`) amb les tasques pròpies. Un canvi fet des de la fitxa o ⌘K a una tasca que no és a la llista global (o al tauler) també els fa rellegir: una tasca que torna a complir el filtre hi torna sense tancar la fitxa. Al tauler del mòbil, si la columna a la vista és buida, «N'hi ha a:» ofereix un botó per a cada columna amb tasques.
 - **Columnes:** una per estat. Pendent, Preparada, En curs, Bloquejada i En revisió estan obertes; Feta i Cancel·lada porten les tasques dels últims 14 dies, surten plegades amb el comptador («Feta 12 en 2 setmanes») i es despleguen amb un clic.
 - **Ordre fix:** prioritat, venciment (sense venciment al final) i última actualització. No hi ha ordre manual. Cada columna mostra 200 targetes com a màxim i ho diu si en falten.
 - **Targeta:** títol (obre la fitxa), persona, venciment (vençuda, amb text), prioritat si és alta o urgent, hores registrades contra l'estimació, projecte (a Tasques), subtasques fetes del total i objectiu (si qui mira el veu).
@@ -118,6 +141,45 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Minimapa:** quan el tauler no hi cap, a sota hi ha les columnes en miniatura (nom, comptador, una ratlleta per tasca i les vençudes marcades amb una forma diferent) i un rectangle de la part visible. El rectangle s'arrossega, i clicar una columna hi salta. Amb el teclat, cada columna és un botó «Ves a…» que hi porta el focus. El minimapa no tapa mai el focus.
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
+
+### Temes (v0.34.0, publicada 2026-12-07)
+- **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
+  instal·lació» (diu quin és), els sis predeterminats —Automàtic (segueix clar/fosc del sistema, com abans), Whitespring
+  clar, Whitespring fosc, Dracula, Nord i Solarized clar— i després els temes propis i els compartits. Cada opció diu el
+  nom, «Clar»/«Fosc» (Automàtic: «Clar o fosc, segons el sistema») i quatre colors decoratius. Triar pinta l'app a l'instant i ho desa al
+  compte (`user.theme`), de manera que la tria segueix la persona a tots els dispositius; amb les fletxes es recorre la
+  llista i es desa quan s'atura (un sol «Tema desat.»), amb Enter de seguida. Els desaments van en ordre i mana l'últim.
+- **Per defecte de la instal·lació:** Configuració › General (admin), «Tema per defecte»: un predeterminat o un tema
+  compartit (`auto` d'entrada). El veu qui no n'ha triat cap; la pàgina d'entrada el fa servir si és un predeterminat
+  (si és un tema compartit, segueix el sistema).
+- **Sense parpelleig:** el servidor diu el tema a `/me` (`activeTheme`) i la pàgina ja surt amb `data-theme` a `<html>`
+  i, per a un tema propi, un `<style>` amb les variables generades pel servidor; la finestra de l'app instal·lada i la
+  barra del navegador prenen la superfície del tema (`theme-color`).
+- **Temes propis:** «Nou tema» (des de la base clara o fosca del tema actual) o «Importar JSON» obren l'editor: nom,
+  base, «Compartir amb l'equip» i els 17 colors (fons, targetes, text, línies, primari i el seu text, accent, èxit,
+  avís, error, focus i els sis tons de categoria), cadascun amb el selector del navegador, un camp hex i «Per defecte»
+  (torna al de la base). Al costat, una **vista prèvia** en viu (botons, camp, targeta, insígnies d'estat, avís i un tros
+  de la línia del temps d'Avui) només dins la mostra, i l'**informe de contrast** en text amb cada ràtio, ✓/avís/error.
+  L'informe el calcula el servidor mentre s'edita (cada canvi, amb una espera curta); «Desa» queda desactivat, i diu per
+  què, mentre el text o el text del botó no arriben a 4,5:1, i espera la comprovació pendent abans de desar.
+- **Importar:** s'enganxa el JSON propi (`whitespring-theme/1`) o un tema de DaisyUI 5 (el bloc
+  `@plugin "daisyui/theme"` o JSON, amb colors hex o `oklch`); l'editor diu què s'ha llegit i què s'ha ignorat, i el tema
+  es pot retocar abans de desar.
+- **Gestionar:** la llista «Temes propis» té, per tema, «Edita» i «Arxiva» (amb confirmació) per a qui el gestiona i
+  «Exporta JSON» (descàrrega). Els arxivats propis tenen «Recupera». Els privats només els veu el creador; els
+  compartits, tot l'equip, i els gestiona el creador o un admin. Arxivar un tema torna qui el tenia triat al de la
+  instal·lació (i la instal·lació a Automàtic si era el seu); deixar-lo de compartir fa el mateix amb els altres.
+- **Color de marca:** només mou el primari del Whitespring clar (i d'Automàtic amb el sistema clar); Whitespring fosc en
+  porta un to més clar per contrast i Dracula, Nord i Solarized, el seu. Alguns colors de les paletes oficials s'han
+  canviat perquè arribin al contrast (vegeu la [spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)).
+- **Portal de client:** no canvia; sempre Whitespring automàtic amb el color de marca.
+- **Accessibilitat:** focus visible i estats que no depenen del color amb tots els temes; axe a Avui, Tasques, un
+  projecte i Aparença amb cada predeterminat, i a l'editor.
+- **API i agents:** `/api/v1/themes` (llistar, llegir, exportar, crear, importar, editar, arxivar, recuperar; `preview`
+  per comprovar sense desar), eines MCP del grup `Themes`; la preferència és de cada persona (`PATCH /me/preferences`) i
+  el per defecte, de l'admin (`PATCH /settings`). Vegeu [permissions](permissions.md#temes-v0340) i
+  [integrations](integrations.md#temes-v0340).
+- Spec: [themes](../product/specs/themes.md).
 
 ### Tot amb el teclat (v0.33.0, publicada 2026-12-07)
 - **Tasca actual:** la del full obert; si no n'hi ha, la fila activa de la llista o la targeta activa del tauler. Les
@@ -154,7 +216,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 
 ### Salut dels projectes (v0.30.0, publicada 2026-12-07)
 Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** o és **no avaluable**, i per què. Regles explícites al servidor (`server/services/health/`), cap model; desconegut no és «va bé» i l'avanç mai surt de les hores.
-- **On:** Projectes → **Cartera** (`?tab=portfolio`, filtres d'estat i responsable a l'adreça): els projectes en esborrany, actius i en pausa que la persona veu, primer fora de pla, després en risc, no avaluables i va bé; dins de cada grup, el més antic primer. Cada fila: projecte, client, responsable, insígnia (text + icona), motius en una línia i avanç. A la **llista de Projectes**, una insígnia al costat de l'estat (la darrera lectura d'equip, com a molt d'una hora). Al **Resum del projecte**, la targeta **Salut**: nivell i des de quan, avanç (o per què no se sap), senyals que compten amb valor i llindar enllaçats on es resolen, reconeguts a part (qui, motiu, fins quan) i no avaluables. A **Avui**, els projectes propis en risc o fora de pla dins de «Necessita atenció» (vegeu Avui).
+- **On:** Projectes → **Cartera** (`?tab=portfolio`, filtres d'estat i responsable a l'adreça): els projectes en esborrany, actius i en pausa que la persona veu, primer fora de pla, després en risc, no avaluables i va bé; dins de cada grup, el més antic primer. A dalt, el recompte de cada nivell (de totes les pàgines, amb els altres filtres) com a botons que fixen el filtre d'estat, i el total. Cada fila: projecte, client, responsable, insígnia (text + icona), un motiu per línia (nom curt del senyal i valor breu, enllaçat on es resol; el detall llarg al `title`), el més greu primer segons l'ordre que dona el servidor (al mòbil, el primer i «N motius més» desplegable); una fila no avaluable diu què falta (si el projecte no és actiu, només això), igual a l'escriptori i al mòbil; i l'avanç com a «N % de les hores estimades» (i quantes tasques no tenen estimació). A la **llista de Projectes** (revisió d'UI de desembre del 2026), la insígnia va a la línia del nom i l'estat de flux (Actiu, Esborrany…) és una dada secundària; és **la mateixa lectura que la cartera** (la de la persona, avaluada en llegir-la al servidor; abans era la lectura d'equip desada i podia dir «Va bé» on la cartera deia «En risc» per «Cost incomplet»). La llista s'ordena al servidor (`sort`): per salut (per defecte a la UI: pitjor primer, després venciment i nom), per nom o per venciment, recordat com els altres filtres. «N bloquejades» enllaça a les tasques del projecte filtrades per «Bloquejada» (`?tab=tasks&status=blocked`); al mòbil, la mateixa barra de consum que a l'escriptori. Al **Resum del projecte**, la targeta **Salut**: nivell i des de quan, avanç (o per què no se sap), senyals que compten amb valor i llindar enllaçats on es resolen, reconeguts a part (qui, motiu, fins quan) i no avaluables. A **Avui**, els projectes propis en risc o fora de pla dins de «Necessita atenció» (vegeu Avui).
 - **Avanç:** minuts estimats de les tasques fetes ÷ minuts estimats de les no cancel·lades (subtasques incloses); sense cap estimació, desconegut.
 - **Vuit senyals** (llindars per defecte entre parèntesis):
   - `budget_ahead` — hores consumides per davant de l'avanç (consum ≥ avanç + 15 punts). En minuts contra la revisió vigent del pressupost; sense pressupost en minuts, només per a qui té economia i en projectes `fixed_price`, cost conegut ÷ import acordat. Més del 100 % és **greu**; sense avanç (cap estimació) és no avaluable, també per sobre del 100 %.
@@ -166,7 +228,7 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
   - `hour_bank_exhausted` — la bossa d'hores del mes amb el que queda ≤ 0 i hores disponibles o gastades (**greu**); sense mes de bossa, no avaluable.
   - `cost_incomplete` — sessions tancades sense cost; només per a qui té economia.
 - **Nivell:** esborrany i en pausa → no avaluable; completats i arxivats no en tenen. Un senyal greu que compta → fora de pla; qualsevol altre → en risc; cap avaluable → no avaluable; si no, va bé (amb quants no avaluables).
-- **Dues lectures:** la de la persona (amb els seus permisos: els senyals d'economia només amb economia, absents sense) i la **d'equip** (sense economia), que és la que es desa, té historial, avisa i activa regles. Llegir el detall o la cartera avalua i desa la lectura d'equip (també amb un token de lectura).
+- **Dues lectures:** la de la persona (amb els seus permisos: els senyals d'economia només amb economia, absents sense) i la **d'equip** (sense economia), que és la que es desa, té historial, avisa i activa regles. Llegir el detall, la cartera, la llista de projectes amb `health=mine` (els actius) o un projecte amb `health=true` avalua i desa la lectura d'equip (també amb un token de lectura). Totes les pantalles que la persona veu (llista de Projectes, capçalera del projecte, cartera, Resum) demanen i mostren la seva lectura; Avui, els avisos i `GET /projects` sense `health` (selectors, agents) fan servir la d'equip desada, que no costa cap avaluació. L'exportació completa de dades porta la desada (no avalua).
 - **Reconèixer un senyal:** el responsable o un admin, només persones, amb motiu i data (de demà a avui + 30 dies, 14 per defecte, zona de la instal·lació), contra la seva pròpia lectura. Mentre dura, el senyal no compta; torna sol en arribar la data o si empitjora (nivell més alt o un element nou). «Retira» el torna a fer comptar. Auditat (senyal, data i id; mai el motiu).
 - **Canvis i avisos:** es desen només els canvis de nivell de la lectura d'equip. La primera lectura d'un projecte queda com a canvi des de `null` sense avís ni esdeveniment (desplegar no avisa els projectes que ja estaven en risc). Empitjorar és que el nivell puja, un senyal nou compta, un senyal es fa més greu o té un element nou; si el nivell nou és en risc o fora de pla, avís `project_health` al responsable (si encara veu el projecte; com a molt un per projecte i dia; títol «Projecte: en risc», mai imports; push per defecte, a «La teva feina» de les preferències) i esdeveniment `project.health_worsened` per a les automatitzacions. Millorar no avisa.
 - **Avaluació:** el scheduler avalua cada projecte com a molt un cop per hora, fins a 200 per tic, els més antics primer.
@@ -745,7 +807,7 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 
 ## Interfície
 
-- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc.
+- Català via i18n (cap text dur). Aspecte de brutalisme suau sobre la paleta per defecte («Minerva afinada»: pedra, paper, tinta, pissarra, corall): contorns de tinta d'1,5 px, cantonades arrodonides i ombra dura només al que s'acciona; sis tons de categoria que es distingeixen entre ells; focus de teclat en indi i corall només per a incidències; mode clar i fosc. Des de la v0.34.0, cada persona en pot triar un altre tema (vegeu «Temes»).
 - Dates en llenguatge natural i imports en notació local; estats amb to i text; estats buits i d'error amb el pas següent; confirmacions amb diàleg propi.
 - Navegació lateral amb icones; al mòbil, barra inferior (Avui, Tasques, Planificació, Temps, Més). Paleta ⌘K amb cerca global i accions sobre la tasca, i dreceres de teclat (v0.33.0, vegeu «Tot amb el teclat»).
 - Accessible (A19): teclat a tot arreu, focus visible, alternativa al drag-and-drop, estats no només per color; matriu automàtica amb axe a escriptori i 375 px, clar i fosc.

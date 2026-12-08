@@ -6,9 +6,32 @@ const toasts = useToasts()
 const me = useMe()
 const timer = useTimer()
 const id = String(route.params.id)
-const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`)
-const { data: tasks, refresh: reloadTasks, error: tasksError } = await useFetch('/api/v1/tasks', { query: { projectId: id } })
-const { data: summary, refresh: refreshSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
+const { data: project, refresh, error } = await useFetch(`/api/v1/projects/${id}`, { query: { health: 'true' } })
+// Every task of the project, a page at a time (ui-review B4): the list groups subtasks under their parent and filters
+// in place (search, status, person), so a project of more than one page is read whole.
+const { items: tasks, refresh: reloadTasks, error: tasksError } = await useTaskPages(`project-tasks-${id}`, () => ({ projectId: id }), { all: true })
+const { data: summary, refresh: reloadSummary, error: summaryError } = await useFetch(`/api/v1/projects/${id}/summary`)
+/** The header's health (level and main reason, the server's reading for me), apart from the project's data: the first
+ *  read brings it, and then only these reads change it, the last one started winning — with the counters (solving the
+ *  task behind «En risc»), after the health card acknowledges or withdraws a signal, and after every read of the project
+ *  (an edit, a milestone done…), so a slower full read never puts back an older health. */
+type Health = { level: NonNullable<typeof project.value>['healthLevel'] | null, signal: NonNullable<typeof project.value>['healthSignal'] | null }
+const health = shallowRef<Health>({ level: project.value?.healthLevel ?? null, signal: project.value?.healthSignal ?? null })
+let healthReads = 0
+async function refreshHealth() {
+  const n = ++healthReads
+  try {
+    const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
+    if (n === healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
+  }
+  catch { /* the header keeps the last reading; the page's own errors say the rest */ }
+}
+watch(project, (p, old) => {
+  if (!p) return
+  if (!old && !healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
+  else void refreshHealth()
+})
+const refreshSummary = () => Promise.all([reloadSummary(), refreshHealth()])
 // Every change to the tasks also changes the summary's counters (open, blocked): they are reloaded together.
 const board = ref<{ refresh: () => Promise<unknown> } | null>(null)
 const refreshTasks = () => Promise.all([reloadTasks(), refreshSummary(), board.value?.refresh()])
@@ -102,19 +125,61 @@ watch(navTab, () => nextTick(reveal))
 const { data: finance, refresh: refreshFinance, error: financeError } = await useFetch(`/api/v1/projects/${id}/finance-summary`, { immediate: !!me.value?.canViewFinance })
 const taskOptions = usePersistedRef('project.taskOptions', false)
 // Task filters shared by «Llista» and «Tauler»: search and person apply to both; status is the list's (board = columns).
-const taskQ = ref('')
-const taskPerson = usePersistedRef('project.taskPerson', '')
-const taskStatus = usePersistedRef('project.taskStatus', 'open')
+// They live in the address — `status` (`open`, the default and left out; `all`; or one status), `person` (an id or
+// `none`) and `q` — so a link opens the list already filtered (`?tab=tasks&status=blocked`, also from the projects list).
+// Filters replace the address (no history entry per change); the search is written a moment after typing stops.
+const FILTER_STATUSES: string[] = ['open', 'all', ...TASK_STATUSES]
+const queryText = (k: string) => (typeof route.query[k] === 'string' ? route.query[k] as string : '')
+const taskStatus = computed(() => (FILTER_STATUSES.includes(queryText('status')) ? queryText('status') : 'open'))
+const taskPerson = computed(() => queryText('person'))
+const taskQ = ref(queryText('q'))
+let qWritten = taskQ.value.trim()
+let qTimer: ReturnType<typeof setTimeout> | undefined
+function setTaskQuery(patch: Record<string, string>) {
+  const query: Record<string, unknown> = { ...route.query }
+  for (const [k, v] of Object.entries(patch)) query[k] = v || undefined
+  if ('q' in patch) qWritten = patch.q!
+  return router.replace({ query: query as typeof route.query })
+}
+// «Back» or a link changed the search: the field follows (never while what was typed is still on its way).
+watch(() => route.query.q, (v) => {
+  const s = typeof v === 'string' ? v : ''
+  if (s !== qWritten && s !== taskQ.value.trim()) { clearTimeout(qTimer); taskQ.value = s; qWritten = s }
+})
+onBeforeUnmount(() => clearTimeout(qTimer))
 const taskFilters = computed({
   get: () => ({ q: taskQ.value, person: taskPerson.value, status: taskStatus.value }),
-  set: (v: { q: string, person: string, status: string }) => { taskQ.value = v.q; taskPerson.value = v.person; taskStatus.value = v.status },
+  set: (v: { q: string, person: string, status: string }) => {
+    taskQ.value = v.q
+    clearTimeout(qTimer)
+    if (v.person !== taskPerson.value || v.status !== taskStatus.value) void setTaskQuery({ q: v.q.trim(), person: v.person, status: v.status === 'open' ? '' : v.status })
+    else if (v.q.trim() !== qWritten) qTimer = setTimeout(() => void setTaskQuery({ q: taskQ.value.trim() }), 300)
+  },
 })
 function clearTaskFilters() { taskFilters.value = { q: '', person: '', status: 'open' } }
 const taskPeople = computed<[string, string][]>(() => [...new Map((tasks.value ?? []).filter(x => x.assigneeId && x.assigneeName).map(x => [x.assigneeId!, x.assigneeName!])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'ca')))
 // A person filter that no longer matches anyone (the task moved, the list changed) falls back to everyone.
-watch(taskPeople, (list) => { if (taskPerson.value && taskPerson.value !== 'none' && !list.some(([pid]) => pid === taskPerson.value)) taskPerson.value = '' })
-const taskList = ref<{ shown: unknown[] } | null>(null)
+watch(taskPeople, (list) => { if (taskPerson.value && taskPerson.value !== 'none' && !list.some(([pid]) => pid === taskPerson.value)) void setTaskQuery({ person: '' }) })
+const taskList = ref<{ shown: unknown[], checks: boolean, toggleSelecting: () => void } | null>(null)
 const pasteOpen = ref(false)
+/** Phones: the quick-add row is behind «Nova tasca» (wider screens always show it). */
+const addOpen = ref(false)
+const newTitle = ref<HTMLInputElement>()
+function toggleAdd() {
+  addOpen.value = !addOpen.value
+  if (addOpen.value) void nextTick(() => newTitle.value?.focus())
+}
+// «N bloquejades» in the summary: the list with only the status filter, on «Bloquejada», and the focus on its first row.
+const blockedQuery = () => ({ ...route.query, tab: 'tasks', status: 'blocked', person: undefined, q: undefined, sessions: undefined })
+const blockedHref = computed(() => router.resolve({ query: blockedQuery() }).href)
+async function showBlocked(e: MouseEvent) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // a new tab or window: the link does it
+  e.preventDefault()
+  const there = tab.value === 'tasks' && taskStatus.value === 'blocked' && !taskPerson.value && !taskQ.value.trim()
+  if (!there && await router.push({ query: blockedQuery() })) return // refused: unsaved changes stay
+  await nextTick()
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="grid"] [data-row-id][tabindex="0"]')?.focus())
+}
 const nul = (s: string | number | null | undefined) => (s === '' || s == null ? null : s)
 
 // ---- tasks
@@ -141,7 +206,7 @@ async function createTask() {
 async function patchTask(task: { id: string, version: number }, patch: Record<string, unknown>) {
   let accepted = false
   try {
-    await $fetch(`/api/v1/tasks/${task.id}`, { method: 'PATCH', body: { version: task.version, ...patch } })
+    await $fetch(`/api/v1/tasks/${task.id}` as string, { method: 'PATCH', body: { version: task.version, ...patch } })
     accepted = true
   }
   catch (e) { toasts.error(e) }
@@ -161,8 +226,10 @@ function mergeTasks(changed: readonly TaskRef[], change?: TaskChange) {
   if (r.rows === tasks.value) return
   tasks.value = r.rows
   void refreshSummary()
-  // Status, person and due date are what the filters look at: read the list again so it keeps matching them.
-  if (r.nameUnknown || (change && ['status', 'assigneeId', 'dueDate'].includes(change.field))) void reloadTasks()
+  // Status, person and due date are what the filters look at, and the estimate decides «per sobre»: read the list again
+  // so it keeps matching them. From the sheet the change comes without `change`: what moved in the rows says it.
+  const read = ['status', 'assigneeId', 'dueDate', 'estimateMinutes']
+  if (r.nameUnknown || (change && read.includes(change.field)) || read.some(f => r.changed.has(f))) void reloadTasks()
 }
 
 const paste = ref('')
@@ -284,6 +351,13 @@ onMounted(() => window.addEventListener('beforeunload', onUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onUnload))
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 100)} %`)
+const { signalName } = useHealth()
+const healthLabel = computed(() => {
+  const h = health.value
+  if (!h.level) return ''
+  const level = t(`health.level.${h.level}`)
+  return h.signal ? t('projectView.healthLinkReason', { level, reason: signalName(h.signal) }) : t('projectView.healthLink', { level })
+})
 const amount = computed(() => (project.value?.budget.current as { agreedAmount?: string | null } | null)?.agreedAmount)
 const projectOpen = computed(() => !!project.value && !['completed', 'archived'].includes(project.value.status))
 const financeLinks = computed(() => ({
@@ -296,7 +370,14 @@ const financeLinks = computed(() => ({
   <div v-else-if="project" class="flex flex-col gap-3 sm:gap-5">
     <PageHeader :title="project.name" :back="{ to: '/projects', label: t('projects.title') }">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <ProjectStatusBadge :status="project.status" />
+        <!-- The status, and the reader's health as on the projects list (the server's reading): a link to «Resum», where
+             its card says why. Its name says the main reason too. -->
+        <span class="inline-flex flex-wrap items-center gap-1.5">
+          <ProjectStatusBadge :status="project.status" />
+          <NuxtLink v-if="health.level" :to="{ query: { ...route.query, tab: 'summary' } }" class="inline-flex items-center min-h-9 sm:min-h-6 rounded-sm hover:underline" :aria-label="healthLabel" :title="healthLabel">
+            <HealthBadge :level="health.level" />
+          </NuxtLink>
+        </span>
         <!-- Phones keep status, client and due date; the area is in «Configuració». -->
         <span class="max-sm:hidden">{{ project.area.kind === 'personal' ? t('settings.personal') : project.area.name }}</span>
         <NuxtLink v-if="project.client" :to="`/clients/${project.client.id}`" class="link link-hover font-medium">{{ project.client.name }}</NuxtLink>
@@ -305,30 +386,39 @@ const financeLinks = computed(() => ({
       <template #actions><TalkToAgent type="project" :id="project.id" :label="project.name" responsive /></template>
     </PageHeader>
 
-    <!-- At a glance, two short lines: hours against budget, then open work. The detail is one click away («Hores»). -->
+    <!-- At a glance, two short lines: «64 h de 120 h · 53 %» with its bar, then open work. The detail is one click away
+         («Resum»), at the end of the second line (on phones an arrow, so the line stays one line). -->
     <section v-if="summaryError" class="border-y border-[var(--line)] py-2" :aria-label="t('projects.glance')"><LoadError compact @retry="refreshSummary()" /></section>
-    <section v-else-if="summary" class="border-y border-[var(--line)] py-2 sm:py-2.5" :aria-label="t('projects.glance')">
-      <dl class="flex flex-wrap items-center gap-x-8 gap-y-1 text-sm">
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 flex-1 basis-72 min-w-0">
-          <dt class="muted font-semibold">{{ t('summary.closed') }}</dt>
+    <section v-else-if="summary" class="border-y border-[var(--line)] py-1 sm:py-2.5" :aria-label="t('projects.glance')">
+      <dl class="flex flex-wrap items-center gap-x-8 sm:gap-y-1 text-sm">
+        <div class="flex items-center gap-x-2.5 flex-1 basis-full sm:basis-72 min-w-0">
+          <dt class="muted font-semibold max-sm:sr-only">{{ t('summary.closed') }}</dt>
           <dd class="flex flex-wrap items-center gap-x-2.5 gap-y-1 flex-1 min-w-0">
-            <span class="num font-extrabold text-base sm:text-lg tracking-tight whitespace-nowrap">{{ formatDuration(summary.closedSeconds) }}</span>
-            <span class="muted whitespace-nowrap">{{ summary.budgetMinutes == null ? t('summary.noBudget') : t('projects.ofBudget', { budget: formatDuration(summary.budgetMinutes * 60), pct: pct(summary.consumption) }) }}</span>
-            <span v-if="summary.consumption != null" class="flex-1 min-w-16 max-w-xs h-2.5 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.min(100, Math.round(summary.consumption * 100))" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="pct(summary.consumption)" :aria-label="t('summary.consumption')">
+            <span class="whitespace-nowrap"><span class="num font-extrabold sm:text-lg tracking-tight">{{ formatMinutes(Math.floor(summary.closedSeconds / 60)) }}</span> <span class="muted">{{ summary.budgetMinutes == null ? t('summary.noBudget') : t('projectView.ofBudgetShort', { budget: formatMinutes(summary.budgetMinutes), pct: pct(summary.consumption) }) }}</span></span>
+            <span v-if="summary.consumption != null" class="flex-1 min-w-12 max-w-xs h-2.5 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.min(100, Math.round(summary.consumption * 100))" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="pct(summary.consumption)" :aria-label="t('summary.consumption')">
               <span class="block h-full" :class="summary.consumption > 1 ? 'bg-[var(--late)]' : 'bg-base-content'" :style="{ width: `${Math.min(100, Math.round(summary.consumption * 100))}%` }" />
             </span>
             <span v-if="summary.consumption != null && summary.consumption > 1" class="badge badge-sm badge-error gap-1"><AppIcon name="warn" :size="12" />{{ t('projects.overBudget') }}</span>
           </dd>
         </div>
-        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <div class="flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 max-sm:w-full">
           <dt class="sr-only">{{ t('projects.openTasks') }}</dt>
           <dd class="font-semibold num">{{ t('projectView.openTasksN', { n: summary.tasks.open }, summary.tasks.open) }}</dd>
-          <dd v-if="summary.tasks.blocked" class="badge badge-sm badge-error">{{ t('projects.blockedCount', { n: summary.tasks.blocked }, summary.tasks.blocked) }}</dd>
+          <dd v-if="summary.tasks.blocked">
+            <a :href="blockedHref" class="inline-flex items-center min-h-9 sm:min-h-6 group" :title="t('projectView.showBlockedHelp')" @click="showBlocked">
+              <span class="badge badge-sm badge-error gap-1 group-hover:underline">{{ t('projects.blockedCount', { n: summary.tasks.blocked }, summary.tasks.blocked) }}<span class="sr-only">: {{ t('projectView.showBlocked', summary.tasks.blocked) }}</span><AppIcon name="right" :size="12" /></span>
+            </a>
+          </dd>
           <template v-if="summary.estimatedRemainingMinutes != null">
             <dt class="sr-only">{{ t('summary.remaining') }}</dt>
-            <dd class="muted num">· {{ t('projectView.remainingShort', { h: formatDuration(summary.estimatedRemainingMinutes * 60) }) }}</dd>
+            <dd class="muted num max-sm:min-h-9 inline-flex items-center">· {{ t('projectView.remainingShort', { h: formatMinutes(summary.estimatedRemainingMinutes) }) }}</dd>
           </template>
-          <dd v-if="tab !== 'summary'"><NuxtLink :to="{ query: { ...route.query, tab: 'summary' } }" class="link link-hover font-medium inline-flex items-center min-h-6">{{ t('projectView.hoursDetail') }}</NuxtLink></dd>
+          <!-- Phones: an arrow at the line's end (named, and titled, «Detall de les hores»). -->
+          <dd v-if="tab !== 'summary'" class="max-sm:ml-auto max-sm:-mr-2">
+            <NuxtLink :to="{ query: { ...route.query, tab: 'summary' } }" class="link link-hover font-medium inline-flex items-center justify-center min-h-6 max-sm:size-9" :title="t('projectView.hoursDetail')">
+              <span class="max-sm:sr-only">{{ t('projectView.hoursDetail') }}</span><AppIcon name="right" :size="16" class="sm:hidden" />
+            </NuxtLink>
+          </dd>
         </div>
       </dl>
     </section>
@@ -356,7 +446,54 @@ const financeLinks = computed(() => ({
     </div>
 
     <div :id="`ppanel-${group.key}`" role="tabpanel" :aria-labelledby="`ptab-${group.key}`" class="flex flex-col gap-3 sm:gap-4 min-w-0">
-      <div v-if="group.leaves.length > 1" role="tablist" class="flex flex-wrap gap-1 max-sm:hidden" :aria-label="groupLabel(group.key)" @keydown="tabKeydown($event, group.leaves, navTab, k => go(k))">
+      <!-- Tasks: one toolbar row before the work — the view (Llista / Tauler, a small segment; on phones the section
+           select already says it), quick-add (on phones behind «Nova tasca») and the search with its filters. -->
+      <template v-if="group.key === 'work'">
+        <div class="flex flex-col gap-2">
+          <ProjectTaskFilters v-model="taskFilters" :view="tab === 'board' ? 'board' : 'tasks'" :people="taskPeople" :shown="taskList?.shown.length" :total="tasks?.length">
+            <div role="tablist" class="join shrink-0 max-sm:hidden" :aria-label="groupLabel(group.key)" @keydown="tabKeydown($event, group.leaves, navTab, k => go(k))">
+              <button
+                v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="join-item btn btn-sm" :class="navTab === k ? 'bg-base-content! text-base-100! border-base-content!' : ''"
+                :aria-selected="navTab === k" :aria-controls="`psubpanel-${k}`" :tabindex="(group.leaves.includes(navTab) ? navTab === k : tab === k) ? 0 : -1" @click="go(k)"
+              >{{ leafLabel(k) }}</button>
+            </div>
+            <form id="new-task-form" class="flex items-center gap-2 flex-[2_1_20rem] min-w-0 max-sm:order-3 max-sm:basis-full" :class="{ 'max-sm:hidden': !addOpen }" @submit.prevent="createTask">
+              <label class="input input-sm flex-1 min-w-0"><AppIcon name="plus" :size="16" /><span class="sr-only">{{ t('tasks.new') }}</span><input ref="newTitle" v-model="newTask.title" required maxlength="300" :placeholder="t('tasks.newPlaceholder')"></label>
+              <button class="btn btn-primary btn-sm shrink-0" :disabled="creating">{{ t('common.add') }}</button>
+              <button type="button" class="btn btn-sm btn-ghost btn-square shrink-0" :aria-expanded="taskOptions" aria-controls="new-task-options" :title="`${t('tasks.moreOptions')}: ${t('tasks.moreOptionsHelp')}`" @click="taskOptions = !taskOptions"><AppIcon name="dots" :size="16" /><span class="sr-only">{{ t('tasks.moreOptions') }}: {{ t('tasks.moreOptionsHelp') }}</span></button>
+              <button type="button" class="btn btn-sm btn-ghost btn-square shrink-0" :aria-expanded="pasteOpen" aria-controls="paste-tasks" :title="t('projects.paste')" @click="pasteOpen = !pasteOpen"><AppIcon name="list" :size="16" /><span class="sr-only">{{ t('projects.paste') }}</span></button>
+            </form>
+            <!-- A visible way into the list's selection (as on Tasques), besides X and ⌘/Maj+click: a box on each row. -->
+            <!-- Phones: quick-add opens from a «+» on the search's line (the form drops below the toolbar). -->
+            <template #lead>
+              <button type="button" class="btn btn-sm btn-primary btn-square shrink-0 sm:hidden" :aria-expanded="addOpen" aria-controls="new-task-form" :title="t('tasks.new')" @click="toggleAdd"><AppIcon :name="addOpen ? 'close' : 'plus'" :size="16" /><span class="sr-only">{{ t('tasks.new') }}</span></button>
+            </template>
+            <template v-if="tab === 'tasks' && tasks?.length" #tools>
+              <button type="button" class="btn btn-sm gap-1.5 shrink-0" @click="taskList?.toggleSelecting()">
+                <AppIcon :name="taskList?.checks ? 'close' : 'check'" :size="16" /><span>{{ taskList?.checks ? t('tasks.selectDone') : t('tasks.select') }}</span>
+              </button>
+            </template>
+          </ProjectTaskFilters>
+          <div v-show="taskOptions" id="new-task-options" class="grid gap-3 sm:grid-cols-3" :class="{ 'max-sm:hidden': !addOpen }">
+            <label class="form-control"><span class="label">{{ t('tasks.assignee') }}</span>
+              <select v-model="newTask.assigneeId" form="new-task-form" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('tasks.milestone') }}</span>
+              <select v-model="newTask.milestoneId" form="new-task-form" class="select select-sm w-full"><option value="">—</option><option v-for="m in project.milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
+            </label>
+            <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input v-model="newTask.dueDate" form="new-task-form" type="date" class="input input-sm w-full"></label>
+          </div>
+          <div v-show="pasteOpen" id="paste-tasks" class="card bg-base-100" :class="{ 'max-sm:hidden': !addOpen }"><div class="card-body gap-3">
+            <label class="form-control"><span class="label">{{ t('projects.pasteHelp') }}</span><textarea v-model="paste" rows="5" class="textarea textarea-sm w-full font-mono" /></label>
+            <div v-if="pasteLines.length" class="text-sm">
+              <p>{{ t('projects.pastePreview', { n: pasteLines.length }) }}</p>
+              <ul class="list-disc ml-5 max-h-40 overflow-auto"><li v-for="(l, i) in pasteLines" :key="i">{{ l }}</li></ul>
+              <button type="button" class="btn btn-sm btn-primary mt-3" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
+            </div>
+          </div></div>
+        </div>
+      </template>
+      <div v-else-if="group.leaves.length > 1" role="tablist" class="flex flex-wrap gap-1 max-sm:hidden" :aria-label="groupLabel(group.key)" @keydown="tabKeydown($event, group.leaves, navTab, k => go(k))">
         <button
           v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="btn btn-sm" :class="navTab === k ? 'bg-base-content! text-base-100! border-base-content!' : 'btn-ghost'"
           :aria-selected="navTab === k" :aria-controls="`psubpanel-${k}`" :tabindex="(group.leaves.includes(navTab) ? navTab === k : tab === k) ? 0 : -1" @click="go(k)"
@@ -364,37 +501,8 @@ const financeLinks = computed(() => ({
       </div>
 
       <div :id="`psubpanel-${tab}`" :role="group.leaves.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="group.leaves.length > 1 ? `psub-${tab}` : undefined" class="flex flex-col gap-3 sm:gap-4 min-w-0">
-        <!-- Tasks: list or board, with the quick-add row on top (no box of its own: it is a toolbar, not a section). -->
+        <!-- Tasks: list or board (their toolbar is above, shared by both views). -->
         <template v-if="tab === 'tasks' || tab === 'board'">
-          <div class="flex flex-col gap-3">
-            <form class="flex flex-col gap-3" @submit.prevent="createTask">
-              <div class="flex flex-wrap items-center gap-2">
-                <label class="input input-sm flex-1 basis-32 min-w-0"><AppIcon name="plus" :size="16" /><span class="sr-only">{{ t('tasks.new') }}</span><input v-model="newTask.title" required maxlength="300" :placeholder="t('tasks.newPlaceholder')"></label>
-                <button class="btn btn-primary btn-sm" :disabled="creating">{{ t('common.add') }}</button>
-                <button type="button" class="btn btn-sm btn-ghost gap-1.5 max-sm:btn-square" :aria-expanded="taskOptions" aria-controls="new-task-options" :title="t('tasks.moreOptionsHelp')" @click="taskOptions = !taskOptions"><AppIcon name="dots" :size="16" /><span class="max-sm:sr-only">{{ t('tasks.moreOptions') }}</span><span class="sr-only">: {{ t('tasks.moreOptionsHelp') }}</span></button>
-                <button type="button" class="btn btn-sm btn-ghost gap-1.5 max-sm:btn-square" :aria-expanded="pasteOpen" aria-controls="paste-tasks" @click="pasteOpen = !pasteOpen"><AppIcon name="list" :size="16" /><span class="max-sm:sr-only">{{ t('projects.paste') }}</span></button>
-              </div>
-              <div v-show="taskOptions" id="new-task-options" class="grid gap-3 sm:grid-cols-3">
-                <label class="form-control"><span class="label">{{ t('tasks.assignee') }}</span>
-                  <select v-model="newTask.assigneeId" class="select select-sm w-full"><option value="">—</option><option v-for="u in users" :key="u.id" :value="u.id">{{ who(u) }}</option></select>
-                </label>
-                <label class="form-control"><span class="label">{{ t('tasks.milestone') }}</span>
-                  <select v-model="newTask.milestoneId" class="select select-sm w-full"><option value="">—</option><option v-for="m in project.milestones" :key="m.id" :value="m.id">{{ m.title }}</option></select>
-                </label>
-                <label class="form-control"><span class="label">{{ t('common.dueDate') }}</span><input v-model="newTask.dueDate" type="date" class="input input-sm w-full"></label>
-              </div>
-            </form>
-            <div v-show="pasteOpen" id="paste-tasks" class="card bg-base-100"><div class="card-body gap-3">
-              <label class="form-control"><span class="label">{{ t('projects.pasteHelp') }}</span><textarea v-model="paste" rows="5" class="textarea textarea-sm w-full font-mono" /></label>
-              <div v-if="pasteLines.length" class="text-sm">
-                <p>{{ t('projects.pastePreview', { n: pasteLines.length }) }}</p>
-                <ul class="list-disc ml-5 max-h-40 overflow-auto"><li v-for="(l, i) in pasteLines" :key="i">{{ l }}</li></ul>
-                <button type="button" class="btn btn-sm btn-primary mt-3" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
-              </div>
-            </div></div>
-          </div>
-
-          <ProjectTaskFilters v-model="taskFilters" :view="tab" :people="taskPeople" :shown="taskList?.shown.length" :total="tasks?.length" />
           <div v-if="tasksError" class="card bg-base-100"><LoadError @retry="refreshTasks()" /></div>
           <ProjectTaskList v-else-if="tab === 'tasks'" ref="taskList" :tasks="tasks ?? []" :users="users ?? []" :who="who" :patch="patchTask" :set-status="setStatus" :merge="mergeTasks" :reload="refreshTasks" :filters="taskFilters" @clear="clearTaskFilters" />
           <!-- Board (task-board 02): the shared component, this project only. -->
@@ -410,7 +518,7 @@ const financeLinks = computed(() => ({
         <ProjectPortalCard v-else-if="tab === 'portal'" :project-id="id" :version="project.version" :portal="project.portal" :eligible="!!project.client && project.area.kind === 'business'" @changed="reloadAll" />
 
         <template v-else-if="tab === 'summary'">
-          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" />
+          <ProjectHealthCard :key="`health-${project.version}`" class="mb-4 sm:mb-5" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth" />
           <div v-if="summaryError" class="card bg-base-100"><LoadError @retry="refreshSummary()" /></div>
           <ProjectHours
             v-else-if="summary" :project="project" :summary="summary" :agreed-amount="amount" :can-finance="!!me?.canViewFinance"

@@ -20,7 +20,7 @@ const go = (page: Page, path: string) => page.evaluate(p => (document.querySelec
 test('a list that fails to load says so and recovers on retry', async ({ page }) => {
   await page.goto('/today')
   await ready(page)
-  const restore = await failing(page, '**/api/v1/tasks?**')
+  const restore = await failing(page, '**/api/v1/tasks/page?**') // the list reads a page at a time (ui-review B4)
   await go(page, '/tasks')
   await expect(page.getByRole('alert').getByText('No s\'han pogut carregar les dades')).toBeVisible()
   await expect(page.getByText('Cap tasca amb aquests filtres')).toHaveCount(0) // not «there is nothing»
@@ -155,7 +155,7 @@ test('an empty «to review» filter is not an empty week', async ({ page }) => {
 test('a project that fails to load is a failed load, not «not found»', async ({ page }) => {
   await page.goto('/today')
   await ready(page)
-  const restore = await failing(page, `**/api/v1/projects/${state.projectId}`)
+  const restore = await failing(page, `**/api/v1/projects/${state.projectId}?**`) // with its health (`health=true`)
   await go(page, `/projects/${state.projectId}`)
   await expect(page.getByRole('alert').getByText('No s\'han pogut carregar les dades')).toBeVisible()
   await expect(page.getByText('No s\'ha trobat o no hi tens accés.')).toHaveCount(0)

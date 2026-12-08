@@ -48,6 +48,7 @@ export const ICONS = {
   pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
   wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.9 1.4-2l-.3-.8c-.4-1.1.4-2.2 1.6-2.2h1.8a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
 } as const
 
 export type IconName = keyof typeof ICONS

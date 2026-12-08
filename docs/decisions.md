@@ -451,6 +451,7 @@ Canvi respecte del macro prompt (CONFIRMAT, 2026-11-10): la sincronització bidi
 | [Menú i Configuració](../product/plans/ui-ux/decisions/03-menu-i-configuracio.md) | CONFIRMAT (propietari, 2026-11-16: «revisat») | el menú mostra el que espera resposta (comptadors de `GET /api/v1/me/attention`), ensenya les dreceres, es pot reduir a un rail i al mòbil es fa servir amb teclat; Configuració s'ordena en «El meu compte» i «Empresa», cada secció amb adreça pròpia (`/settings?tab=…`) |
 | Comptadors del menú | INICIAL | `GET /api/v1/me/attention`: sol·licituds noves, propostes per decidir i converses sense llegir, amb els permisos de les llistes i un màxim de 200 per comptador; si no es poden refrescar, el menú no en mostra cap |
 | Canvis immediats | INICIAL | `useAsked`: un canvi cada cop per control, es veu el valor demanat i «S'està desant…», i després el del servidor amb «Desat»; desactivar una persona demana confirmació |
+| Marca «Biaix» | CONFIRMAT (disseny del propietari, 2026-12-07); colors del mode fosc INICIAL | la W plegada en biaix substitueix la W de traç: silueta i dos plecs («retorn» i «revers») en una graella de 128, geometria intacta. Una sola definició (`shared/utils/brand-mark.ts`) per a `BrandMark` (sense fons, colors per tema a `--mark-*`) i per als fitxers de `public/icons/` i `public/favicon.ico` (`bun scripts/default-icons.ts`). Clar: paper `#FBF8F2`, silueta pissarra `#4D5575`, retorn tinta `#342F2B`, revers indi clar `#8F98BD`. Fosc: superfície `#24211E`, silueta `#8F98BD`, retorn `#4D5575` (la tinta s'enfonsaria al fons), revers `#EDE6D9` |
 
 ## Adreça pròpia i landing del producte (v0.28.1)
 
@@ -511,6 +512,46 @@ INICIALS de la spec i de la construcció ([spec](../product/specs/keyboard-first
 - Al tauler no hi ha selecció; ←→ salten les columnes plegades i buides; J/K del full recorren el tauler en ordre de
   lectura.
 
+
+## Revisió d'UI i UX de Tasques i Projectes (v0.36.0, fast path)
+
+Petició del propietari (2026-12-07): dos jutges externs (GPT-6.2 Astra i Grok 4.7) valoren amb captures la llista i el
+tauler de Tasques, les tasques d'un projecte, la fitxa de tasca i Projectes (llista i cartera), proposen el que falta
+per arribar al 9/10 en UI i en UX i s'itera fins que hi arriben ([revisions](../product/plans/ui-review-tasks-projects/assets/),
+[brief](../product/features/ui-review-tasks-projects.md)).
+
+| Decisió | Estat | Resum |
+|---|---|---|
+| Versió v0.36.0 | CONFIRMAT (2026-12-07) | la v0.35.0 queda per a l'Inici de comptabilitat (planificada) |
+| Les dades derivades de la fila les calcula el servidor | INICIAL | `loggedMinutes`, `subtasks` i `overEstimate` a `GET /tasks`, `GET /tasks/{id}` i el tauler; `overEstimate` només amb estimació (`null` no compta, `0` sí) |
+| Una sola lectura de salut a la pantalla | INICIAL | la llista de Projectes (`GET /projects?health=mine`), la capçalera del projecte (`GET /projects/{id}?health=true`: `healthLevel`, `healthSignal`) i la cartera fan servir la lectura de qui mira, només a petició perquè avalua; sense el paràmetre, `GET /projects` torna la lectura d'equip desada, com abans (contracte v1) |
+| Paginació de la llista global | INICIAL | ruta nova `GET /tasks/page` (`{ items, total, nextCursor }`, cursor opac); `GET /tasks` no canvia (contracte estable); la pestanya del projecte llegeix totes les pàgines i filtra al client |
+| Cerca del títol per paraules | INICIAL | `q` troba les paraules en qualsevol ordre, sense accents ni majúscules (`containsWords`), igual a la llista, el tauler, el CSV i la llista del projecte; abans era una frase contínua: només n'amplia els resultats |
+| CSV des del tauler | INICIAL | `set=board` exporta el conjunt del tauler (obertes i tancades dels últims 14 dies), no el de la llista |
+| Els filtres del tauler segueixen els de la llista | INICIAL | prioritat, persona, «implicat», venciment i cerca arriben al servidor també al tauler; els enllaços d'Avui obren el conjunt exacte (una prioritat recordada no el retalla) |
+| Esborrany de descripció protegit | INICIAL | amb un conflicte (`stale`) no es desa res sol fins que la persona tria la seva versió, la de l'altre o descartar |
+
+## Temes (camí ràpid, v0.34.0, publicada 2026-12-07)
+
+Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). Sense mapa: les decisions són a la
+[spec](../product/specs/themes.md#decisions-locked); brief a [features/themes](../product/features/themes.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Versió (1) | INICIAL | v0.34.0, una funció (la v0.32.0 és l'app de Mac); l'inici de comptabilitat passa a la v0.35.0 |
+| Qui tria (2) | INICIAL | cada persona a El meu compte, desat al servidor (`user.theme`); l'admin, el per defecte (`instance_settings.default_theme`, `auto`) |
+| Predeterminats (3) | INICIAL | `auto`, `whitespring-light`, `whitespring-dark`, `dracula`, `nord`, `solarized-light`; ids estables; un color oficial que no arriba al contrast es canvia i es documenta |
+| Temes propis (4) | INICIAL | qualsevol persona interna o agent; privats per defecte, `shared` per a tot l'equip; els gestiona el creador (i un admin si són compartits) |
+| Colors definibles (5) | INICIAL | llista tancada de 17 colors i una base clara o fosca; el que falta, de la base; res de tipus de lletra ni radis |
+| JSON (6) | INICIAL | format propi `whitespring-theme/1` (el mateix que s'exporta) i importació de DaisyUI 5 (CSS o JSON); el que no es reconeix es diu |
+| Editor (7) | INICIAL | selectors amb hex, vista prèvia en viu i informe de contrast calculat pel servidor |
+| Contrast (8) | INICIAL | refusa text sobre fons i targetes i text de botó per sota de 4,5:1; línies i focus < 3:1 i text sobre els tons < 4,5:1, avís |
+| Seguretat (9) | INICIAL | només `#rgb`/`#rrggbb`, normalitzats; el CSS el genera el servidor, mai text de l'usuari a un `<style>`; nom d'1–60 caràcters |
+| Color de marca (10) | INICIAL | només als temes Whitespring |
+| Portal (11) | INICIAL | no canvia: Whitespring automàtic amb el color de marca |
+| Sense parpelleig (12) | INICIAL | la pàgina surt del servidor amb `data-theme` (i el `<style>` d'un tema propi) |
+| API i agents (13) | INICIAL | `/api/v1/themes` i eines MCP; la preferència és `personOnly`; arxivar és `confirm: 'destructive'`; cap `approval` |
+| Diferències en construir-ho ([spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)) | INICIAL | `preview` en lloc de `dryRun` (reservat per l'MCP); predeterminats de només lectura (403); colors canviats de Solarized i Nord pel contrast i tons propis a les tres paletes; el CSS d'un tema propi viatja a `/me` (`activeTheme.css`) i el pinta `app.vue`, sense plugin de servidor; el nom mai arriba al CSS; arxivar o deixar de compartir torna les tries al per defecte i la instal·lació a `auto`; la importació de DaisyUI mapa deu claus i converteix `oklch`; el color de marca només al Whitespring clar; desar a l'editor espera la comprovació pendent |
 
 ## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, construïda)
 

@@ -30,10 +30,20 @@ const VIEWS: View[] = [
   { name: 'projects', role: 'admin', path: '/projects' },
   // Every view of the project page by its address (`?tab=`): on a phone the sections are a select, not tabs.
   ...['tasks', 'board', 'milestones', 'updates', 'deliverables', 'requests', 'clientDocs', 'portal', 'summary', 'finance', 'budget', 'settings'].map(tab => ({ name: `project-${tab}`, role: 'admin' as Role, path: `${P}?tab=${tab}` })),
+  // ui-review ronda 1: the list filtered from the address (a chip), and a due date being edited in its row.
+  { name: 'project-tasks-filtered', role: 'admin', path: `${P}?tab=tasks&status=all&q=a` },
+  // ui-review C ronda 3: the project list's selection mode (a box per row).
+  { name: 'project-tasks-select', role: 'admin', path: `${P}?tab=tasks`, act: async (page) => { await page.getByRole('button', { name: 'Selecciona', exact: true }).click(); await page.getByRole('checkbox', { name: /^Selecciona «/ }).first().check() } },
+  { name: 'project-tasks-due-edit', role: 'admin', path: `${P}?tab=tasks`, act: async (page) => { await page.getByRole('button', { name: /^Venciment: / }).first().focus(); await page.keyboard.press('F2'); await page.locator('[role="grid"] input[type="date"]').waitFor() } },
   // The in-app confirmation dialog (useConfirm), opened from a milestone's «Elimina la fita» (inside its edit form).
   { name: 'milestone-edit', role: 'admin', path: `${P}?tab=milestones`, open: '~Edita: Primera versió' },
   { name: 'confirm-dialog', role: 'admin', path: `${P}?tab=milestones`, open: '~Edita: Primera versió', then: 'Elimina la fita' },
   { name: 'tasks', role: 'admin', path: '/tasks' },
+  // ui-review B: the list's selection mode (a box per row) and the «Nova tasca» dialog.
+  { name: 'tasks-select', role: 'admin', path: '/tasks?view=list', act: async (page) => { await page.getByRole('checkbox', { name: 'Assignades a mi' }).uncheck(); await page.getByRole('button', { name: 'Selecciona', exact: true }).click(); await page.getByRole('checkbox', { name: /^Selecciona «/ }).first().check() } },
+  // ui-review B ronda 3: the filters with a priority chosen (on a phone, behind «Filtres», opened).
+  { name: 'tasks-filters', role: 'admin', path: '/tasks?view=list', act: async (page) => { const toggle = page.getByRole('button', { name: /^Filtres/ }); if (await toggle.isVisible()) await toggle.click(); await page.getByRole('combobox', { name: 'Prioritat', exact: true }).selectOption('high,urgent') } },
+  { name: 'tasks-new', role: 'admin', path: '/tasks', act: async (page) => { await page.getByRole('button', { name: 'Nova tasca', exact: true }).click(); await page.getByRole('dialog', { name: 'Nova tasca' }).waitFor() } },
   { name: 'requests', role: 'admin', path: '/requests' },
   { name: 'request-detail', role: 'admin', path: `/requests/${state.requestId}` },
   { name: 'planning', role: 'admin', path: '/planning' },
@@ -61,6 +71,16 @@ const VIEWS: View[] = [
   { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
   { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
+  // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
+  // editing (the theme read, its ignored keys and the sample).
+  { name: 'theme-editor', role: 'admin', path: '/settings?tab=appearance', open: 'Nou tema', act: async (page) => {
+    await page.locator('dialog[data-theme-editor] [data-contrast-report]').waitFor()
+  } },
+  { name: 'theme-import', role: 'admin', path: '/settings?tab=appearance', open: 'Importar JSON', act: async (page) => {
+    await page.getByLabel('Enganxa el tema').fill('@plugin "daisyui/theme" { name: "a11y"; --color-base-200: #f4f1ea; --color-primary: #35506b; --radius-box: 1rem; }')
+    await page.getByRole('button', { name: 'Llegeix', exact: true }).click()
+    await page.locator('dialog[data-theme-editor] [data-ignored-keys]').waitFor()
+  } },
   { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
   { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },
@@ -104,7 +124,7 @@ const VIEWS: View[] = [
   { name: 'time', role: 'admin', path: '/time' },
   { name: 'finance', role: 'admin', path: '/finance' },
   // Settings sections are pages of their own (`?tab=`), reached from the section list (or the menu on a phone).
-  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
+  ...['general', 'areas', 'people', 'entities', 'rates', 'notifications', 'time', 'appearance', 'keyboard', 'import', 'api', 'agents', 'integrations'].map(tab => ({ name: `settings-${tab}`, role: 'admin' as Role, path: `/settings?tab=${tab}` })),
   { name: 'today-member', role: 'member', path: '/today' },
   { name: 'palette', role: 'member', path: '/today', open: 'keyboard:ControlOrMeta+k' },
   { name: 'shortcuts-help', role: 'member', path: '/today', open: 'keyboard:Shift+?' },
@@ -600,12 +620,15 @@ async function workedOpen(page: Page) {
 async function boardReady(page: Page) {
   await page.locator('.board').waitFor()
 }
+/** The sheet is there with its description: the editor, or «Afegeix una descripció» when there is none. */
 async function sheetReady(page: Page) {
-  await page.locator('dialog.task-sheet .be-doc').waitFor()
+  await page.locator('dialog.task-sheet .be-doc, dialog.task-sheet .sheet-add-desc').first().waitFor()
 }
 /** The cursor at the end of the description, in a new empty paragraph (where «/» opens the menu). */
 async function editorAtEnd(page: Page) {
   await sheetReady(page)
+  const add = page.locator('dialog.task-sheet .sheet-add-desc')
+  if (await add.count()) await add.click()
   const doc = page.locator('dialog.task-sheet .be-doc')
   await doc.click()
   await page.keyboard.press('ControlOrMeta+End')
@@ -664,5 +687,30 @@ for (const v of VIEWS) {
       // 375 px: no horizontal page scroll (wide tables scroll inside their own container).
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
     })
+  })
+}
+
+// v0.34.0 themes: Today, Tasks, a project and Settings › Aparença under each preset other than «Automàtic» (that one is
+// every view above), with the admin's preference set through the API and given back after each view. A chosen theme
+// does not follow the system, so the light projects only.
+const THEMED = [['today', '/today'], ['tasks', '/tasks'], ['project', `${P}?tab=tasks`], ['settings', '/settings?tab=appearance']] as const
+for (const theme of ['whitespring-light', 'whitespring-dark', 'dracula', 'nord', 'solarized-light']) {
+  test.describe(() => {
+    test.use({ storageState: 'e2e/.state/admin.json' })
+    test.afterEach(async ({ page }) => {
+      expect((await page.request.patch('/api/v1/me/preferences', { data: { theme: null } })).ok()).toBe(true)
+    })
+    for (const [name, path] of THEMED) {
+      test(`theme ${theme} ${name}`, async ({ page }) => {
+        test.skip(test.info().project.name.endsWith('-dark'), 'a chosen theme does not follow the system')
+        expect((await page.request.patch('/api/v1/me/preferences', { data: { theme } })).ok()).toBe(true)
+        await page.goto(path)
+        await page.waitForLoadState('networkidle')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        await page.waitForTimeout(300)
+        expect(await audit(page)).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+      })
+    }
   })
 }

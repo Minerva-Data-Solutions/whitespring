@@ -244,6 +244,23 @@ without it.
 - **Caddy:** `encode zstd gzip` inside the site block of the `Caddyfile`.
 - **nginx:** `gzip on;` with `gzip_types application/json text/css application/javascript;` (HTML is on by default).
 
+## Upgrading to v0.34.0 (themes)
+
+Nothing manual: `migrate` applies migration 0054 before `app` starts. It is additive: it adds the `themes` table, a
+nullable `user.theme` (everyone starts with the installation's theme) and `instance_settings.default_theme` (`'auto'`,
+which follows the system between Whitespring light and dark, as before). No existing data is otherwise changed. No new
+environment variable, dependency, public route or image change.
+
+- **Nothing changes on screen** until someone picks a theme: everyone keeps «Automàtic» with the installation's brand
+  colour. The brand colour now drives only Whitespring light (and «Automàtic» on a light system); Dracula, Nord and
+  Solarized keep their own primary.
+- **The client portal is unchanged:** always Whitespring automatic with the brand colour.
+- **The login page** shows the installation's default theme when it is a preset; when it is a shared theme of the team,
+  `GET /settings/public` says `defaultTheme: null` and the page follows the system.
+- **MCP:** a new `Themes` group (not in the default set; ask for it with `?toolsets=Themes`) with seven tools: list,
+  read, create, import, edit, archive and restore themes.
+- **Licences:** the Dracula, Nord and Solarized palettes are MIT; `NOTICE` credits them.
+
 ## Upgrading to v0.30.0 (project health)
 
 Nothing manual: `migrate` applies migration 0053 before `app` starts. It is additive: it adds three

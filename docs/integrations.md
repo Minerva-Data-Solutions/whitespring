@@ -305,6 +305,57 @@ cobraments, de les despeses pagades i dels moviments que s'hi anoten a mà. Els 
   factura o un pressupost amb un compte que no és banc), `currency_in_use` (canviar la moneda d'un compte amb
   moviments), `agent_not_allowed`, `accounting_forbidden`.
 
+## Temes (v0.34.0)
+
+Cap servei extern: els predeterminats són al codi, els temes propis a la BD i el CSS el genera el servidor. Les paletes
+de Dracula, Nord i Solarized són MIT i s'atribueixen a `NOTICE`. Spec: [themes](../product/specs/themes.md).
+
+- **Rutes** (grup MCP `Themes`, no per defecte; es demana amb `?toolsets=Themes`): `listThemes` (`GET /themes`: els
+  predeterminats primer i després els meus i els compartits, per nom, amb tots els colors resolts; `archived=true`, només
+  els meus arxivats), `getTheme` (`GET /themes/{id}`, un id predeterminat o un uuid), `createTheme` (`POST /themes`,
+  `Idempotency-Key`), `importTheme` (`POST /themes/import`, `Idempotency-Key`), `updateTheme` (`PATCH /themes/{id}`,
+  `version`), `archiveTheme` i `restoreTheme` (`POST /themes/{id}/archive|restore`). Totes `auth: 'any'` per a l'equip
+  intern (un token `read` només llegeix) i cap porta `approval`; `archiveTheme` és `confirm: 'destructive'`.
+- **Un tema** (`Theme`): `id`, `name`, `base` (`light` \| `dark`), `colors` (els 17, resolts amb la base), `ownColors`
+  (només els que fixa el tema; buit per als predeterminats), `preset`, `ownerId`, `ownerName`, `shared`, `archivedAt`,
+  `version` (null per als predeterminats), `mine`, `canManage` i `updatedAt`. Després d'escriure, `warnings` (els avisos de
+  contrast) i, després d'importar, `ignored`.
+- **Colors:** només les claus `background`, `surface`, `text`, `line`, `primary`, `primaryText`, `accent`, `success`,
+  `warning`, `error`, `focus`, `toneSky`, `toneSage`, `toneSand`, `toneRose`, `toneLilac`, `toneTeal`, cadascuna `#rgb` o
+  `#rrggbb` (es desen en `#rrggbb` minúscula). Editar amb `colors` substitueix els colors propis del tema (el que no hi
+  és torna a sortir de la base).
+- **Contrast** (WCAG 2): `text` sobre `background` i `surface` i `primaryText` sobre `primary` han d'arribar a 4,5:1, o
+  `400 theme_contrast` amb `data.checks` (cada comprovació: `pair`, `ratio` arrodonida cap avall a dues xifres,
+  `minimum`, `ok`, `required`) i `data.failed` (una línia per als clients que només llegeixen escalars, com l'MCP).
+  `line` i `focus` sobre `background` (< 3:1) i `text` sobre cada to (< 4,5:1) només avisen (`warnings`).
+- **`preview: true`** a `createTheme`, `importTheme` i `updateTheme`: no desa res i torna `ThemePreview` (el tema tal
+  com quedaria, `variables` —les propietats CSS i `color-scheme` que posaria— i `contrast` amb totes les comprovacions;
+  a la importació, també `source` i `ignored`). Un error de contrast no fa fallar la previsualització: el diu l'informe.
+  És el que fa servir l'editor. El camp es diu `preview` i no `dryRun` perquè el `dryRun` de l'MCP és el de l'eina.
+- **Exportar:** `GET /themes/{id}?format=export` torna el format propi amb `Content-Disposition` d'adjunt
+  (`whitespring-theme-<id>.json`): `{ "format": "whitespring-theme/1", "name", "base", "colors" }`, amb els colors
+  propis (tots, per a un predeterminat). Importar-lo dona el mateix tema.
+- **Importar** (`{ text, name?, shared?, preview? }`, com a molt 20 kB): el format propi (un altre `format` és
+  `invalid_theme` al camí `format`; les claus de més surten a `ignored`) o un tema de DaisyUI 5, com el bloc
+  `@plugin "daisyui/theme" { … }` (o només les declaracions) o com a JSON (pla, o `{ "<nom>": { … } }`). De DaisyUI es
+  llegeixen `--color-base-200` (fons), `--color-base-100` (targetes), `--color-base-content` (text), `--color-base-300`
+  (línies), `--color-primary`, `--color-primary-content`, `--color-accent`, `--color-success`, `--color-warning`,
+  `--color-error`, `color-scheme` (la base) i `name`; els colors poden ser hex o `oklch(…)` (convertit exactament a sRGB,
+  retallat a la gamma, sense alfa). La resta (secondary, neutral, info, radis, mides…) surt a `ignored` amb `unknown_key`,
+  i un valor que no es pot llegir, amb `unreadable_value`; el focus i els tons es prenen de la base. Sense
+  `color-scheme`, un fons fosc (luminància < 0,2) fa la base fosca. `name` del cos substitueix el del text; sense cap,
+  «Tema importat».
+- **Preferència i per defecte:** `PATCH /me/preferences` amb `theme` (id predeterminat o uuid visible; `null` = el de la
+  instal·lació; `personOnly`) i `PATCH /settings` amb `defaultTheme` (admin amb sessió; un predeterminat o un tema
+  compartit). `GET /me` porta `theme` i `activeTheme` (`id`, `base`, `surface` per a la finestra i `css`: el CSS
+  `:root[data-theme="custom"]{…}` d'un tema propi, generat pel servidor, mai amb el nom). `GET /settings` porta
+  `defaultTheme`; `GET /settings/public`, el per defecte només si és un predeterminat.
+- **Errors nous:** `invalid_theme` (400, amb `data.path` i `data.issues`: color que no és hex, clau desconeguda
+  `unknown_key`, nom buit o de més de 60 caràcters, text d'importació il·legible `unreadable` o massa gran `too_big`),
+  `theme_contrast` (400), `theme_not_found` (404 a les rutes de temes, també per al tema privat d'una altra persona; 400
+  com a preferència o per defecte) i `theme_not_shared` (400, per defecte amb un tema privat). Reutilitzats: `stale`,
+  `forbidden` (predeterminats, temes que no es gestionen, usuaris de client), `agent_not_allowed`.
+
 ## Agents i assistents (v0.7.0)
 
 Els models externs es connecten per MCP o per l'API i actuen amb uns permisos concrets (fins a la v0.20.0 era l'única
@@ -406,7 +457,9 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
   - `listProjectsHealth` (`GET /projects/health`: `level` separat per comes, `ownerId` o `me`, `limit` ≤ 200, `cursor`):
     la cartera, pitjor primer. `getProjectHealth` (`GET /projects/{id}/health`): nivell, avanç i els vuit senyals amb
     valor, llindar i elements (fins a 20). `listProjectHealthChanges` (`GET /projects/{id}/health/changes`): els canvis
-    de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`).
+    de nivell de la lectura d'equip. Llegir-les avalua el projecte (també amb un token `read`). `getProject`
+    (`GET /projects/{id}`), amb `health=true`, porta també `healthLevel` (el mateix que `GET /projects`) i `healthSignal`, el motiu
+    principal (el primer senyal que compta, el greu primer; `null` si cap no compta), amb els permisos de qui llegeix.
   - `acknowledgeHealthSignal` i `withdrawHealthAcknowledgement` (`POST|DELETE /projects/{id}/health/acknowledgements…`)
     són `personOnly`: només una persona amb el seu token personal (com a eina MCP també); els agents i els assistents
     OAuth no les tenen.
@@ -416,6 +469,13 @@ manera: Whitespring no cridava cap model). Decisions: [agents-actius](../product
     `Task.statusChangedAt`.
   - Errors nous: `signal_not_active`, `already_acknowledged`, `invalid_until`. Reutilitzats: `invalid_cursor`, `stale`,
     `forbidden`, `not_found`.
+- **Tasques per pàgines (revisió d'UI, desembre del 2026):** `listTasksPage` (`GET /tasks/page`, grup `Tasks`) torna
+  `{ items, total, nextCursor }`: les mateixes files, filtres i ordre que `GET /tasks` (venciment amb els buits al final,
+  títol, id), `limit` ≤ 500 (100 per defecte), `cursor` = el `nextCursor` anterior (cursor opac; 400 `invalid_cursor` si
+  no és nostre) i `total`, les tasques visibles que compleixen els filtres a totes les pàgines. `GET /tasks` no canvia
+  (un array amb les 500 primeres).
+- **Temes (v0.34.0):** un agent crea, importa, edita, comparteix i arxiva temes directament (grup `Themes`, vegeu
+  «Temes» més amunt), però no pot triar el tema d'una persona (`personOnly`).
 - **Venciments per interval (v0.15.0):** `listTasks` (`GET /tasks`) accepta `dueFrom` a més de `dueBefore`, tots
   dos inclosos (`YYYY-MM-DD`). Sense `dueFrom` respon com abans. Un agent pot demanar, per exemple, el que venç una
   setmana amb `dueFrom`, `dueBefore`, `assigneeId` i `status`.

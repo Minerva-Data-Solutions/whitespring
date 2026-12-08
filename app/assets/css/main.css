@@ -13,7 +13,7 @@
  * Decisions: product/plans/ui-ux/decisions/01-estil-visual.md (structure) and 02-paleta-de-colors.md («Minerva afinada»).
  */
 @plugin "daisyui/theme" {
-  name: "whitespring";
+  name: "whitespring-light";
   default: true;
   prefersdark: false;
   color-scheme: light;
@@ -82,6 +82,113 @@
   --noise: 0;
 }
 
+/* The other presets (themes, v0.34.0): official Dracula, Nord and Solarized colours (MIT, see NOTICE) mapped to the app's
+   roles; any colour changed for contrast is said in shared/utils/theme-presets.ts, which holds the same values. */
+@plugin "daisyui/theme" {
+  name: "dracula";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-base-100: #282a36;
+  --color-base-200: #21222c;
+  --color-base-300: #6272a4;
+  --color-base-content: #f8f8f2;
+  --color-primary: #bd93f9;
+  --color-primary-content: #282a36;
+  --color-secondary: #44475a;
+  --color-secondary-content: #f8f8f2;
+  --color-accent: #ff79c6;
+  --color-accent-content: #282a36;
+  --color-neutral: #f8f8f2;
+  --color-neutral-content: #282a36;
+  --color-info: #8be9fd;
+  --color-info-content: #282a36;
+  --color-success: #50fa7b;
+  --color-success-content: #282a36;
+  --color-warning: #f1fa8c;
+  --color-warning-content: #282a36;
+  --color-error: #ff5555;
+  --color-error-content: #21222c;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.28125rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "nord";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-base-100: #3b4252;
+  --color-base-200: #2e3440;
+  --color-base-300: #81a1c1;
+  --color-base-content: #eceff4;
+  --color-primary: #88c0d0;
+  --color-primary-content: #2e3440;
+  --color-secondary: #4c566a;
+  --color-secondary-content: #eceff4;
+  --color-accent: #d08770;
+  --color-accent-content: #2e3440;
+  --color-neutral: #eceff4;
+  --color-neutral-content: #2e3440;
+  --color-info: #81a1c1;
+  --color-info-content: #2e3440;
+  --color-success: #a3be8c;
+  --color-success-content: #2e3440;
+  --color-warning: #ebcb8b;
+  --color-warning-content: #2e3440;
+  --color-error: #d6a8af;
+  --color-error-content: #2e3440;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.28125rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "solarized-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #fdf6e3;
+  --color-base-200: #eee8d5;
+  --color-base-300: #657b83;
+  --color-base-content: #073642;
+  --color-primary: #586e75;
+  --color-primary-content: #fdf6e3;
+  --color-secondary: #586e75;
+  --color-secondary-content: #fdf6e3;
+  --color-accent: #cb4b16;
+  --color-accent-content: #002b36;
+  --color-neutral: #073642;
+  --color-neutral-content: #fdf6e3;
+  --color-info: #2aa198;
+  --color-info-content: #002b36;
+  --color-success: #859900;
+  --color-success-content: #002b36;
+  --color-warning: #b58900;
+  --color-warning-content: #002b36;
+  --color-error: #b03130;
+  --color-error-content: #fdf6e3;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.28125rem;
+  --border: 1.5px;
+  --depth: 0;
+  --noise: 0;
+}
+
 @theme {
   --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
   /* Secondary lines under a title (project under a task, e-mail under a name): 13 px. */
@@ -89,8 +196,9 @@
   --text-meta--line-height: 1.4;
 }
 
-/* Installation brand colour (Settings → primary colour) drives actions in light mode. Dark mode keeps a lighter tint for contrast. */
-:root:not([data-theme="whitespring-dark"]) {
+/* Installation brand colour (Settings → primary colour) drives actions in Whitespring light only: chosen, or «Automàtic»
+   with a light system. Whitespring dark keeps a lighter tint for contrast; the other presets keep their own primary. */
+:root:not([data-theme]), :root[data-theme="whitespring-light"] {
   --color-primary: var(--brand, #4d5575);
   --color-primary-content: var(--brand-content, #f8f5ef);
 }
@@ -129,14 +237,31 @@ h1 {
   --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
   /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
   --tone-now: var(--tone-sky); --tone-running: var(--tone-sage);
+  /* The Whitespring mark (BrandMark): keep in step with MARK_COLORS in shared/utils/brand-mark.ts. */
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
 }
 :root[data-theme="whitespring-dark"] {
   --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f;
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
   --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
+}
+/* The other presets' tokens: the same values as shared/utils/theme-presets.ts. */
+:root[data-theme="dracula"] {
+  --shadow-ink: rgba(248, 248, 242, .32); --focus: #8be9fd; --late: #ff5555;
+  --tone-sky: #2e4a5c; --tone-sage: #2f4a36; --tone-sand: #4d4a2e; --tone-rose: #5a2f3a; --tone-lilac: #46385e; --tone-teal: #2a4a4a;
+}
+:root[data-theme="nord"] {
+  --shadow-ink: rgba(236, 239, 244, .32); --focus: #ebcb8b; --late: #d6a8af;
+  --tone-sky: #3b4c66; --tone-sage: #3e4d3c; --tone-sand: #54503a; --tone-rose: #553a41; --tone-lilac: #4b3f55; --tone-teal: #2f4f52;
+}
+:root[data-theme="solarized-light"] {
+  --shadow-ink: #073642; --focus: #6c71c4; --late: #b03130;
+  --tone-sky: #d5e3ea; --tone-sage: #e1e5c4; --tone-sand: #efe0b8; --tone-rose: #f2d5c8; --tone-lilac: #e3dcee; --tone-teal: #cfe8e2;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f;
+    --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
     --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }

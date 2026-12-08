@@ -4,6 +4,8 @@ import {
   budgetRevisions, clientAccounts, directCosts, externalRefs, legalEntities, milestones, projectHealth, projectHourlyRates, projectMembers, projects, tasks, timeEntries, user, workAreas,
 } from '../database/schema'
 import type { CONTRACT_TYPES, PROJECT_STATUSES } from '../database/schema/work'
+import type { HealthLevel, HealthSignal } from '../database/schema/health'
+import { levelOf, PORTFOLIO_ORDER } from './health/evaluate'
 import { queuePublishForProject } from './calendar-sync/publish'
 import { requireInternalUser, type Actor } from './access/actor'
 import { projectVisible, visibleAreaIds } from './access/scope'
@@ -44,9 +46,16 @@ export async function requireVisibleProject(actor: Actor, id: string, db: DbOrTx
   return p ?? notFound()
 }
 
-export interface ProjectFilter { status?: Status[], areaId?: string, clientId?: string, q?: string }
+/** `name` (by default), `due` (due date, none last; then name) or `health` (worst first, as the portfolio; then due date and name). */
+export const PROJECT_SORTS = ['name', 'due', 'health'] as const
+export interface ProjectFilter { status?: Status[], areaId?: string, clientId?: string, q?: string, sort?: typeof PROJECT_SORTS[number] }
 
-export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
+/**
+ * The visible projects with what they need at a glance. `health`: `stored` gives the team's last reading (no economics,
+ * at most an hour old; cheap, for exports and the assistant); `reader` gives the reader's reading evaluated now, the
+ * same one as the portfolio (GET /projects uses it: a person never sees two diagnoses of one project).
+ */
+export async function listProjects(actor: Actor, f: ProjectFilter = {}, opts: { health?: 'stored' | 'reader' } = {}) {
   const db = getDb()
   const rows = await db.select({
     id: projects.id, name: projects.name, status: projects.status, dueDate: projects.dueDate, currency: projects.currency,
@@ -64,10 +73,10 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
       f.clientId ? eq(projects.clientId, f.clientId) : undefined,
       f.q ? ilike(projects.name, `%${f.q}%`) : undefined,
     ))
-    .orderBy(asc(projects.name))
+    .orderBy(...(f.sort === 'due' || f.sort === 'health' ? [sql`${projects.dueDate} asc nulls last`] : []), asc(projects.name), asc(projects.id))
   const ids = rows.map(r => r.id)
-  const [b, track] = await Promise.all([budgets(db, ids), tracking(db, ids)])
-  return rows.map(({ storedHealth, ...r }) => {
+  const [b, track, live] = await Promise.all([budgets(db, ids), tracking(db, ids), opts.health === 'reader' ? readerHealth(actor, rows) : null])
+  const list = rows.map(({ storedHealth, ...r }) => {
     const current = b.get(r.id)?.current
     const t = track.get(r.id) ?? { closedSeconds: 0, openTasks: 0, blockedTasks: 0 }
     const budgetMinutes = current?.budgetMinutes ?? null
@@ -75,11 +84,30 @@ export async function listProjects(actor: Actor, f: ProjectFilter = {}) {
       ...r, budget: budgetView(actor, current),
       // Same numbers as GET /projects/{id}/summary, for the whole list at once: unknown budget → no consumption, never 0.
       tracking: { ...t, consumption: budgetMinutes && budgetMinutes > 0 ? t.closedSeconds / (budgetMinutes * 60) : null },
-      // The team reading (never economics): completed and archived projects have no health, whatever was stored before.
-      healthLevel: r.status === 'completed' || r.status === 'archived' ? null : storedHealth ?? null,
+      // Completed and archived projects have no health, whatever was stored before.
+      healthLevel: r.status === 'completed' || r.status === 'archived' ? null : live ? live.get(r.id)?.level ?? null : storedHealth ?? null,
     }
   })
+  // Rows come by due date and name: a stable sort by level keeps that order within each level.
+  if (f.sort === 'health') list.sort((a, b) => healthRank(a.healthLevel) - healthRank(b.healthLevel))
+  return list
 }
+
+/**
+ * The reader's level of each project, evaluated now (as GET /projects/health), and its main reason: the first signal
+ * that counts, a serious one (off track) before the others — the first reason of its portfolio row.
+ */
+async function readerHealth(actor: Actor, rows: { id: string, name: string, ownerId: string, status: Status }[]) {
+  const { mainSignal, readerReadings } = await import('./health/portfolio')
+  // Only active projects are judged by their signals: a draft or a paused one is not evaluable whatever they say.
+  const active = rows.filter(r => r.status === 'active')
+  const views = await readerReadings(actor, active)
+  const map = new Map<string, { level: HealthLevel | null, signal: HealthSignal | null }>(views.map(v => [v.projectId, { level: v.level, signal: mainSignal(v.signals)?.code ?? null }]))
+  for (const r of rows) if (r.status !== 'active') map.set(r.id, { level: levelOf(r.status, []), signal: null })
+  return map
+}
+/** The portfolio's order, and projects without a health (completed, archived) last. */
+const healthRank = (l: HealthLevel | null) => (l ? PORTFOLIO_ORDER[l] : 4)
 
 /** Closed hours and open/blocked tasks per project, in two grouped queries (the list never asks one project at a time). */
 async function tracking(db: DbOrTx, projectIds: string[]) {
@@ -101,10 +129,15 @@ async function tracking(db: DbOrTx, projectIds: string[]) {
   return map
 }
 
-export async function getProject(actor: Actor, id: string) {
+/**
+ * A project the actor sees. `health` (GET /projects/{id}): also the reader's health level and main reason, evaluated now
+ * exactly as on the projects list and the portfolio (cost signals only with finance), so opening a project never shows
+ * another diagnosis than the list did.
+ */
+export async function getProject(actor: Actor, id: string, opts: { health?: boolean } = {}) {
   const db = getDb()
   const p = await requireVisibleProject(actor, id)
-  const [[area], [client], [entity], ms, members, refs, revs] = await Promise.all([
+  const [[area], [client], [entity], ms, members, refs, revs, health] = await Promise.all([
     db.select({ id: workAreas.id, name: workAreas.name, kind: workAreas.kind }).from(workAreas).where(eq(workAreas.id, p.areaId)),
     p.clientId ? db.select({ id: clientAccounts.id, name: clientAccounts.name }).from(clientAccounts).where(eq(clientAccounts.id, p.clientId)) : Promise.resolve([]),
     p.legalEntityId ? db.select({ id: legalEntities.id, name: legalEntities.name }).from(legalEntities).where(eq(legalEntities.id, p.legalEntityId)) : Promise.resolve([]),
@@ -112,6 +145,7 @@ export async function getProject(actor: Actor, id: string) {
     db.select({ userId: user.id, name: user.name }).from(projectMembers).innerJoin(user, eq(user.id, projectMembers.userId)).where(eq(projectMembers.projectId, id)),
     db.select().from(externalRefs).where(and(eq(externalRefs.resourceType, 'project'), eq(externalRefs.resourceId, id))),
     budgets(db, [id]),
+    opts.health ? readerHealth(actor, [p]).then(m => m.get(id) ?? { level: null, signal: null }) : null,
   ])
   const b = revs.get(id)
   const [publisher] = p.publishedBy ? await db.select({ name: user.name }).from(user).where(eq(user.id, p.publishedBy)) : []
@@ -122,6 +156,8 @@ export async function getProject(actor: Actor, id: string) {
       published: p.publishedAt ? { objective: p.publishedObjective, status: p.publishedStatus, at: p.publishedAt, byName: publisher?.name ?? null } : null,
     }, client: client ?? null, legalEntity: entity ?? null, milestones: ms, members, externalRefs: refs,
     budget: { initial: budgetView(actor, b?.initial), current: budgetView(actor, b?.current) },
+    // Completed and archived projects have no health (as on the list).
+    ...(health ? { healthLevel: health.level, healthSignal: health.level ? health.signal : null } : {}),
   }
 }
 

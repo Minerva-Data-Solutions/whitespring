@@ -1,4 +1,11 @@
 {
+  "v0.36.0": {
+    "status": "planned",
+    "theme": "Tasques i Projectes revisats (UI i UX al 9/10)",
+    "features": [
+      "ui-review-tasks-projects"
+    ]
+  },
   "v0.35.0": {
     "status": "planned",
     "theme": "Inici de comptabilitat: per cobrar, per pagar i flux de caixa d'un cop d'ull",
@@ -7,11 +14,18 @@
     ]
   },
   "v0.34.0": {
-    "status": "planned",
+    "status": "released",
+    "date": "2026-12-07",
     "theme": "Temes: predeterminats (Dracula inclòs) i propis",
     "features": [
       "themes"
     ]
+  },
+  "v0.33.2": {
+    "status": "released",
+    "date": "2026-12-07",
+    "theme": "Marca nova de Whitespring («Biaix»): menú, entrada, portal, landing i icones de l'app",
+    "features": []
   },
   "v0.33.1": {
     "status": "released",

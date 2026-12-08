@@ -35,8 +35,7 @@ const results = ref<Results>({ clients: [], projects: [], tasks: [] })
 const active = ref(0)
 const pickedProject = ref<{ id: string, name: string } | null>(null)
 
-const toRef = (r: TaskRow): TaskRef => ({ id: r.id, version: r.version, title: r.title, status: r.status, assigneeId: r.assigneeId, priority: r.priority, dueDate: r.dueDate, estimateMinutes: r.estimateMinutes })
-const readTask = (id: string) => $fetch<TaskRow>(`/api/v1/tasks/${id}` as string).then(toRef)
+const readTask = (id: string) => $fetch<TaskRow>(`/api/v1/tasks/${id}` as string).then(toTaskRef)
 
 // The task the actions on top act on: what the page set as current, else the open sheet's task read on opening.
 const sheetTask = ref<TaskRef | null>(null)

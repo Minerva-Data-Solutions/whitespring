@@ -37,6 +37,10 @@ export interface TaskRef {
   dueDate?: string | null
   estimateMinutes?: number | null
 }
+/** A task row (a list's, a card, the sheet's) as the letters see it: only the fields they change and undo puts back. */
+export const toTaskRef = (x: TaskRef): TaskRef => ({
+  id: x.id, version: x.version, title: x.title, status: x.status, assigneeId: x.assigneeId, priority: x.priority, dueDate: x.dueDate, estimateMinutes: x.estimateMinutes,
+})
 export type TaskAction = 'status' | 'assignee' | 'assignMe' | 'due' | 'priority' | 'estimate' | 'timer' | 'plan' | 'open'
 type Field = 'status' | 'assigneeId' | 'dueDate' | 'priority' | 'estimateMinutes'
 /** What changed: the field, the value sent and what it reads as («En revisió»); an undo hands over `label: ''`. */

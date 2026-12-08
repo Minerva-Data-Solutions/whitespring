@@ -135,6 +135,27 @@ describe('exports and calendar (A16, B28–B31)', () => {
     await updateUser(admin, ana.userId, { canViewFinance: true })
   })
 
+  it('the tasks CSV takes the list\'s filters, so it holds what the screen shows (ui-review B)', async () => {
+    const { admin, ana, p } = await setup()
+    const own = await createProject(ana, { areaId: (await listAreas(ana)).find(a => a.kind === 'personal')!.id, name: 'Meu' })
+    await createTask(ana, own.id, { title: 'Privada' })
+    await createTask(admin, p.id, { title: 'Bloquejada', status: 'blocked', dueDate: '2026-12-01' })
+    await createTask(admin, p.id, { title: 'Feta', status: 'done', assigneeId: ana.userId })
+    await createTask(admin, p.id, { title: 'Sense ningú' })
+    const titles = async (f: Parameters<typeof tasksCsv>[1]) => (await tasksCsv(admin, f)).trim().split('\r\n').slice(1).map(l => l.split(',')[2]).sort()
+    expect(await titles({})).toEqual(['Bloquejada', 'Design', 'Feta', 'Sense ningú'])
+    expect(await titles({ assigneeId: ana.userId })).toEqual(['Design', 'Feta'])
+    expect(await titles({ assigneeId: ana.userId, status: ['pending', 'ready', 'in_progress', 'blocked', 'in_review'] })).toEqual(['Design'])
+    expect(await titles({ q: 'ning' })).toEqual(['Sense ningú'])
+    expect(await titles({ dueFrom: '2026-12-01', dueBefore: '2026-12-10' })).toEqual(['Bloquejada'])
+    expect(await titles({ dueFrom: '2026-12-15' })).toEqual(['Design'])
+    expect(await titles({ projectId: p.id, status: ['blocked'] })).toEqual(['Bloquejada'])
+    // `involved`: mine or on a project I own — Ana's own task in her personal area is still hers only.
+    const anaTitles = (await tasksCsv(ana, { involved: 'me' })).trim().split('\r\n').slice(1).map(l => l.split(',')[2]).sort()
+    expect(anaTitles).toEqual(['Design', 'Feta', 'Privada'])
+    expect(await titles({ involved: 'me' })).toEqual(['Bloquejada', 'Design', 'Feta', 'Sense ningú']) // admin owns the project
+  })
+
   it('CSV neutralises formulas', async () => {
     const { admin, p } = await setup()
     await createTask(admin, p.id, { title: '=HYPERLINK("http://evil")' })
