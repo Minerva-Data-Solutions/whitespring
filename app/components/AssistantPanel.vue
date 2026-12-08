@@ -95,7 +95,7 @@ const last = computed(() => recent.value.find(r => !r.archived) ?? null)
             <!-- On a phone the list is a disclosure: focus landing on it never opens it. -->
             <details ref="menu" class="dropdown dropdown-end sm:hidden">
               <summary class="btn btn-ghost btn-sm" :aria-label="t('assistant.conversations')" :title="t('assistant.conversations')"><AppIcon name="list" :size="16" /></summary>
-              <ul class="dropdown-content menu bg-base-100 rounded-box border border-base-300 z-10 w-72 p-1 shadow">
+              <ul class="dropdown-content menu bg-base-100 rounded-box border border-(--edge) z-10 w-72 p-1 shadow">
                 <li v-if="!recent.length" class="muted text-sm px-3 py-2">{{ t('assistant.noThreads') }}</li>
                 <li v-for="r in recent" :key="r.id"><button type="button" class="truncate" :aria-current="r.id === threadId ? 'true' : undefined" @click="pick(r.id)">{{ r.title }}</button></li>
                 <li><NuxtLink to="/assistant" @click="close()">{{ t('assistant.history') }}</NuxtLink></li>

@@ -121,7 +121,7 @@ async function jump(status: string) {
   if (folded(status)) toggle(status)
   await nextTick()
   const head = document.getElementById(`board-col-${status}`)
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const still = reducedMotion()
   head?.closest('section')?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: still ? 'auto' : 'smooth' })
   head?.focus({ preventScroll: true })
 }
@@ -221,10 +221,10 @@ defineExpose({ refresh })
         <li v-for="col in data.columns" :key="col.status">
           <!-- The column in sight is filled in ink, as the view in use (Llista/Tauler), and says so (`aria-current`). -->
           <button
-            type="button" class="btn btn-sm gap-1.5" :class="inSight === col.status ? 'bg-base-content! text-base-100! border-base-content!' : 'btn-ghost'"
+            type="button" class="btn btn-sm gap-1.5" :class="inSight === col.status ? 'pick-on' : 'btn-ghost'"
             :aria-current="inSight === col.status ? 'true' : undefined" :aria-label="t('board.goTo', { status: t(`tasks.status.${col.status}`), n: col.count }, col.count)" @click="jump(col.status)"
           >
-            <span class="inline-block w-2.5 h-2.5 rounded-full border border-base-300 status-pill" :class="`status-${col.status}`" aria-hidden="true" />{{ t(`tasks.status.${col.status}`) }} <span class="num" :class="{ muted: inSight !== col.status }">{{ col.count }}</span>
+            <span class="inline-block w-2.5 h-2.5 rounded-full border border-(--edge) status-pill" :class="`status-${col.status}`" aria-hidden="true" />{{ t(`tasks.status.${col.status}`) }} <span class="num" :class="{ muted: inSight !== col.status }">{{ col.count }}</span>
           </button>
         </li>
       </ul>
@@ -238,7 +238,7 @@ defineExpose({ refresh })
       >
         <section
           v-for="col in shown" :key="col.status" :aria-labelledby="`board-col-${col.status}`" :data-column="col.status"
-          class="rounded-box border border-base-300 bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
+          class="rounded-box border border-(--edge) bg-base-100 flex flex-col gap-3" :class="[folded(col.status) ? 'w-14 p-1.5' : narrow ? 'w-full p-3' : 'w-72 p-3', { 'outline outline-2 outline-dashed outline-[var(--focus)]': over === col.status }]"
           @dragover.prevent="dragging && (over = col.status)" @dragleave="over === col.status && (over = null)" @drop.prevent="drop(col.status)"
         >
           <template v-if="folded(col.status)">
@@ -285,7 +285,7 @@ defineExpose({ refresh })
                   </template>
                 </TaskCard>
                 <ul
-                  v-if="openMenu === card.id" :id="`board-menu-${card.id}`" data-board-menu class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow mt-1"
+                  v-if="openMenu === card.id" :id="`board-menu-${card.id}`" data-board-menu class="menu menu-sm bg-base-100 border border-(--edge) rounded-box shadow mt-1"
                   :aria-label="t('board.moveTo', { title: card.title })" @keydown="menuKey($event, card)"
                 >
                   <li class="menu-title text-base-content!" aria-hidden="true">{{ t('board.moveMenu') }}</li>

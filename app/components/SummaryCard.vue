@@ -17,7 +17,7 @@ async function dismiss(s: Due) {
 </script>
 
 <template>
-  <section v-for="s in data" :key="`${s.period}-${s.startsOn}`" class="card bg-base-100 border border-base-300" :aria-labelledby="`h-sum-${s.period}`">
+  <section v-for="s in data" :key="`${s.period}-${s.startsOn}`" class="card bg-base-100 border border-(--edge)" :aria-labelledby="`h-sum-${s.period}`">
     <div class="card-body gap-2 py-4">
       <div class="flex flex-wrap items-center gap-2">
         <h2 :id="`h-sum-${s.period}`" class="font-semibold mr-auto">{{ label(s) }}</h2>

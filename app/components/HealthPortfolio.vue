@@ -71,7 +71,7 @@ const progressText = (p: Row['progress']) => (p ? [t('health.portfolio.progressO
       </div>
       <!-- Every page's counts (from the server): each one sets the level filter; pressed again, it clears it. -->
       <div v-if="counts.length" class="flex flex-wrap items-center gap-2" role="group" :aria-label="t('health.portfolio.countsLabel')">
-        <button v-for="c in counts" :key="c.level" type="button" class="btn btn-sm gap-2 px-2 max-md:min-h-9" :class="{ 'bg-base-content! text-base-100!': level === c.level }" :aria-pressed="level === c.level" @click="pick(c.level)">
+        <button v-for="c in counts" :key="c.level" type="button" class="btn btn-sm gap-2 px-2 max-md:min-h-9" :class="{ 'pick-on': level === c.level }" :aria-pressed="level === c.level" @click="pick(c.level)">
           <HealthBadge :level="c.level" /><span class="num font-semibold">{{ c.n }}</span>
         </button>
       </div>
@@ -122,7 +122,7 @@ const progressText = (p: Row['progress']) => (p ? [t('health.portfolio.progressO
           </tr>
         </tbody>
       </table>
-      <div v-if="next" class="p-3 border-t border-base-300">
+      <div v-if="next" class="p-3 border-t border-(--edge)">
         <button type="button" class="btn btn-sm" :disabled="loading" @click="load(true)">{{ t('health.portfolio.loadMore') }}</button>
       </div>
     </div>

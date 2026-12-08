@@ -90,13 +90,38 @@ function reveal(id: string) {
   const folded = row.closest('details')
   if (folded && !folded.open) folded.open = true
   const s = scroller.value
-  if (!s || s.scrollHeight <= s.clientHeight) return
-  const r = row.getBoundingClientRect()
-  const box = s.getBoundingClientRect()
-  if (r.bottom > box.bottom - 8) s.scrollTop += r.bottom - box.bottom + 24
-  else if (r.top < box.top + 8) s.scrollTop -= box.top - r.top + 24
-  row.classList.add('quick-new')
-  setTimeout(() => row.classList.remove('quick-new'), 1600)
+  const reduce = reducedMotion()
+  // Scroll only as far as the new row needs (16 px clear of the edge, off the «more below» line), so the rest of the list
+  // stays where it was.
+  let glides = false
+  if (s && s.scrollHeight > s.clientHeight) {
+    const r = row.getBoundingClientRect()
+    const box = s.getBoundingClientRect()
+    const delta = r.bottom > box.bottom - 16 ? r.bottom - box.bottom + 16 : r.top < box.top + 16 ? r.top - box.top - 16 : 0
+    if (delta && reduce) s.scrollBy({ top: delta })
+    else if (delta) {
+      // It glides there so the eye can follow; a long way jumps most of it and glides the last 48 px, so no run of rows
+      // rushes past.
+      const near = Math.abs(delta) > s.clientHeight * 0.5 ? delta - Math.sign(delta) * 48 : 0
+      if (near) s.scrollBy({ top: near })
+      s.scrollBy({ top: delta - near, behavior: 'smooth' })
+      glides = true
+    }
+  }
+  // A row the list glides to only takes the tint, once the list is still: rising as well would move the words the eye is
+  // following. Off once the tint has faded; with reduced motion (no animation) a still outline marks it for 2 s instead.
+  const mark = glides ? 'quick-new-tint' : 'quick-new'
+  const show = () => {
+    row.classList.add(mark)
+    const off = () => row.classList.remove(mark)
+    if (reduce) setTimeout(off, 2000)
+    else row.addEventListener('animationend', e => { if (e.target === row && e.animationName === 'quick-new-tint') off() })
+  }
+  if (!glides || !s) return show()
+  let shown = false
+  const once = () => { if (!shown) { shown = true; show() } }
+  s.addEventListener('scrollend', once, { once: true })
+  setTimeout(once, 400) // where there is no scrollend
 }
 function resetExtra() { Object.assign(extra, { title: '', day: data.value?.today ?? '', note: '', clientId: '', projectId: '', goalId: '', repeat: null }) }
 async function toggleMore() {

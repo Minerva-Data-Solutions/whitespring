@@ -50,7 +50,7 @@ const reasonOf = (a: ExpenseTaxLine | undefined) => (a?.deductibleReason === 'do
         <p id="tax-lines-help" class="text-meta muted mt-1">{{ t('accounting.expenses.lines.help') }}</p>
       </div>
       <ol class="flex flex-col gap-2.5">
-        <li v-for="(l, i) in lines" :key="l.key" class="@container rounded-box border border-base-300 p-3" :class="{ 'border-error': lineError?.position === i }">
+        <li v-for="(l, i) in lines" :key="l.key" class="@container rounded-box border border-(--edge) p-3" :class="{ 'border-error': lineError?.position === i }">
           <fieldset class="grid grid-cols-2 @lg:grid-cols-[minmax(6.5rem,1fr)_minmax(9rem,1.3fr)_minmax(10rem,1.6fr)] gap-x-2 gap-y-2.5 items-end" :aria-describedby="lineError?.position === i ? `tax-line-error-${l.key}` : 'tax-lines-help'">
             <legend class="sr-only">{{ t('accounting.expenses.lines.label', { n: i + 1 }) }}</legend>
             <label class="form-control min-w-0"><span class="label">{{ t('accounting.expenses.lines.base') }}</span>

@@ -72,7 +72,7 @@ const publish = () => run(() => $fetch<unknown>(`${base.value}/publish` as strin
             <span id="portal-publish-help" class="text-sm" :class="dirty ? 'font-semibold' : 'muted'">{{ dirty ? t('projectView.saveBeforePublish') : !unpublished ? t('projectView.nothingToPublish') : t('portalCard.pending') }}</span>
           </div>
         </form>
-        <section v-if="portal.published && formDiffers" class="rounded-field border border-base-300 bg-base-200 p-3 sm:p-4 flex flex-col gap-2 text-sm" aria-labelledby="portal-live">
+        <section v-if="portal.published && formDiffers" class="rounded-field border border-(--edge) bg-base-200 p-3 sm:p-4 flex flex-col gap-2 text-sm" aria-labelledby="portal-live">
           <h3 id="portal-live" class="font-semibold">{{ t('projectView.portalLive') }}</h3>
           <dl class="flex flex-col gap-2">
             <div><dt class="muted">{{ t('portalCard.objective') }}</dt><dd class="whitespace-pre-line break-words">{{ portal.published.objective || '—' }}</dd></div>

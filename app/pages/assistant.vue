@@ -67,7 +67,7 @@ async function remove(r: AssistantThreadItem) {
               </button>
               <div class="dropdown dropdown-end">
                 <button type="button" class="btn btn-ghost btn-xs btn-square" :aria-label="t('assistant.threadActions', { name: r.title })"><AppIcon name="more" :size="14" /></button>
-                <ul class="dropdown-content menu bg-base-100 rounded-box border border-base-300 z-10 w-48 p-1 shadow">
+                <ul class="dropdown-content menu bg-base-100 rounded-box border border-(--edge) z-10 w-48 p-1 shadow">
                   <li><button type="button" @click="rename(r)">{{ t('assistant.rename') }}</button></li>
                   <li><button type="button" @click="archive(r)">{{ r.archived ? t('assistant.unarchive') : t('assistant.archive') }}</button></li>
                   <li><button type="button" class="text-error" @click="remove(r)">{{ t('assistant.delete') }}</button></li>

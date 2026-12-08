@@ -150,14 +150,14 @@ async function create() {
 
         <fieldset class="flex flex-col gap-2">
           <legend class="label">{{ t('accounting.rectify.scope') }}</legend>
-          <label class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)]" :class="{ 'opacity-70 cursor-not-allowed': !fullPossible }">
+          <label class="flex items-start gap-2.5 rounded-box border border-(--edge) p-3 cursor-pointer has-[:checked]:border-[var(--brand)]" :class="{ 'opacity-70 cursor-not-allowed': !fullPossible }">
             <input v-model="form.scope" type="radio" value="full" class="radio radio-sm mt-0.5" :disabled="!fullPossible" aria-describedby="rectify-full-help">
             <span class="flex flex-col gap-0.5">
               <span class="text-sm font-semibold">{{ t('accounting.rectify.full') }}</span>
               <span id="rectify-full-help" class="text-meta muted">{{ fullPossible ? t('accounting.rectify.fullHelp', { amount: money(invoice.remainingTotal ?? invoice.total, invoice.currency) }) : t('accounting.rectify.fullUnavailable') }}</span>
             </span>
           </label>
-          <label class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)]">
+          <label class="flex items-start gap-2.5 rounded-box border border-(--edge) p-3 cursor-pointer has-[:checked]:border-[var(--brand)]">
             <input v-model="form.scope" type="radio" value="partial" class="radio radio-sm mt-0.5" aria-describedby="rectify-partial-help">
             <span class="flex flex-col gap-0.5">
               <span class="text-sm font-semibold">{{ t('accounting.rectify.partial') }}</span>
@@ -171,7 +171,7 @@ async function create() {
             <legend class="label">{{ t('accounting.rectify.linesLegend') }}</legend>
             <p v-if="!lines.length" class="text-sm muted">{{ t('accounting.rectify.noLines') }}</p>
             <ul v-else class="flex flex-col gap-2">
-              <li v-for="l in lines" :key="l.id!" class="rounded-box border border-base-300 p-3 flex flex-col gap-2.5" :class="{ 'border-[var(--brand)]': picked[l.id!]?.on }">
+              <li v-for="l in lines" :key="l.id!" class="rounded-box border border-(--edge) p-3 flex flex-col gap-2.5" :class="{ 'border-[var(--brand)]': picked[l.id!]?.on }">
                 <label class="flex items-start gap-2.5 cursor-pointer">
                   <input v-model="picked[l.id!]!.on" data-rectify-line type="checkbox" class="checkbox checkbox-sm mt-0.5" :aria-describedby="`rectify-line-${l.id}`" @change="toggle(l.id!)">
                   <span class="flex-1 min-w-0 flex flex-col gap-0.5">

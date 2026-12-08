@@ -28,7 +28,7 @@ const dayName = (i: number) => {
   const s = new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d.date}T00:00:00Z`))
   return d.date === props.today ? `${s} ·` : s
 }
-const duration = import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : undefined
+const duration = reducedMotion() ? 0 : undefined
 </script>
 
 <template>

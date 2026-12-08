@@ -120,7 +120,7 @@ defineExpose({ open, decide, postponed, agents: computed(() => active.value.leng
           <select v-model="form.agentId" required class="select select-sm w-full"><option value="" disabled>—</option><option v-for="a in active" :key="a.id" :value="a.id">{{ a.name }}</option></select>
         </label>
         <label class="form-control"><span class="label">{{ t('descriptionAgent.instruction') }}</span><textarea v-model="form.instruction" required maxlength="4000" rows="4" class="textarea textarea-sm w-full" :placeholder="t('descriptionAgent.instructionPlaceholder')" /></label>
-        <div v-if="form.quote" class="text-sm"><span class="label">{{ t('descriptionAgent.quote') }}</span><blockquote class="border-l-2 border-base-300 pl-3 muted line-clamp-4">{{ form.quote }}</blockquote></div>
+        <div v-if="form.quote" class="text-sm"><span class="label">{{ t('descriptionAgent.quote') }}</span><blockquote class="border-l-2 border-(--edge) pl-3 muted line-clamp-4">{{ form.quote }}</blockquote></div>
         <p class="text-meta muted">{{ t('descriptionAgent.how') }}</p>
         <div class="modal-action">
           <button type="button" class="btn btn-sm" @click="dialog?.close()">{{ t('common.cancel') }}</button>

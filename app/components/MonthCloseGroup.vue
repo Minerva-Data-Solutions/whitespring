@@ -269,7 +269,7 @@ async function unsend() {
           </ul>
         </section>
 
-        <p class="flex flex-wrap items-baseline gap-2 border-t border-base-300 pt-3">
+        <p class="flex flex-wrap items-baseline gap-2 border-t border-(--edge) pt-3">
           <span class="font-semibold">{{ t('monthClose.total') }}</span>
           <span class="num text-2xl font-extrabold">{{ money(g.total, g.currency) }}</span>
           <span v-if="!g.complete" class="badge badge-sm badge-warning">{{ t('monthClose.incomplete') }}</span>

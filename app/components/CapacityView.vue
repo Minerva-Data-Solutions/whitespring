@@ -52,7 +52,7 @@ const itemName = (i: Item) => (i.taskTitle ? `${i.taskTitle} · ${i.projectName}
               </th>
               <td v-for="w in p.weeks" :key="w.weekStart" class="align-top p-1">
                 <!-- The name is the visible text with who and which week before it (a screen reader hears the same words). -->
-                <button type="button" class="w-full text-left rounded-field border border-base-300 px-2 py-1.5 hover:bg-base-200" :class="tone(w.state)" @click="open(p, w)">
+                <button type="button" class="w-full text-left rounded-field border border-(--edge) px-2 py-1.5 hover:bg-base-200" :class="tone(w.state)" @click="open(p, w)">
                   <span class="sr-only">{{ p.name }}, {{ weekLabel(w.weekStart) }}: </span>
                   <span class="block text-xs font-bold">{{ state(w) }}</span>
                   <span class="block num text-xs">{{ h(w.committedSeconds) }} / {{ w.availableSeconds == null ? '—' : h(w.availableSeconds) }}</span>

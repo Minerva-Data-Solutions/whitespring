@@ -123,7 +123,7 @@ async function savePrice() {
             <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="edit(p)">{{ t('rates.correct') }}</button>
           </li>
         </ul>
-        <form class="flex flex-col gap-2 border-t border-base-300 pt-3" v-submit="savePrice">
+        <form class="flex flex-col gap-2 border-t border-(--edge) pt-3" v-submit="savePrice">
           <p class="text-meta muted">{{ form.editing ? t('rates.correctHelp') : t('hourly.newHelp') }}</p>
           <div class="flex flex-wrap gap-2 items-end">
             <label class="form-control"><span class="label">{{ t('hourly.price', { currency }) }}</span><input :id="priceInput" v-model="form.hourlyAmount" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28" @input="impact = null"></label>

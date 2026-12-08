@@ -64,7 +64,7 @@ async function copy(text: string) {
     <p v-else-if="!agents.length" class="text-sm muted">{{ t('api.noAgents') }}</p>
     <p class="sr-only" role="status">{{ anyBusy ? t('common.saving') : saved ? t('common.saved') : '' }}</p>
     <ul v-if="!error && agents.length" class="flex flex-col gap-2">
-      <li v-for="a in agents" :key="a.id" class="border border-base-300 rounded-box p-3" :class="{ 'opacity-70': a.banned }">
+      <li v-for="a in agents" :key="a.id" class="border border-(--edge) rounded-box p-3" :class="{ 'opacity-70': a.banned }">
         <div class="flex flex-wrap items-center gap-3">
           <span class="font-medium mr-auto">{{ a.name }} <span class="badge badge-sm badge-outline">{{ t('api.agent') }}</span> <span v-if="a.banned" class="badge badge-sm">{{ t('settings.deactivated') }}</span>
             <AskedState class="ml-1" :busy="busyUnder(a.id)" :saved="!!saved?.startsWith(a.id)" />

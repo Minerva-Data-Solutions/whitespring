@@ -18,7 +18,7 @@ const context = computed(() => [props.showProject ? props.card.projectName : nul
 </script>
 
 <template>
-  <article :id="`board-card-${card.id}`" tabindex="-1" class="rounded-field border border-[var(--field-line)] bg-base-100 p-3 text-sm flex flex-col gap-2" :aria-labelledby="`board-title-${card.id}`">
+  <article :id="`board-card-${card.id}`" tabindex="-1" class="rounded-field border border-(--btn-edge) bg-base-100 p-3 text-sm flex flex-col gap-2" :aria-labelledby="`board-title-${card.id}`">
     <div class="flex flex-col gap-0.5">
       <div class="flex items-start gap-2">
         <NuxtLink :id="`board-title-${card.id}`" :to="sheetLink(card.id)" class="font-semibold link link-hover flex-1 min-w-0 inline-flex items-center min-h-6 break-words" :class="{ 'line-through muted font-normal': closed }">{{ card.title }}</NuxtLink>

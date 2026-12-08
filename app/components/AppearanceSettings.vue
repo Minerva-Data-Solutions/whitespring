@@ -55,6 +55,25 @@ let seq = 0
 let chain: Promise<unknown> = Promise.resolve()
 let timer: ReturnType<typeof setTimeout> | undefined
 let pending: { theme: string | null, before: Me } | null = null
+/**
+ * The old theme crosses over to the new one in 200 ms (a view transition: two snapshots, nothing restyled frame by frame;
+ * main.css › `::view-transition-*`). None with reduced motion, without view transitions, or while the arrows move
+ * through the list (a pick within 400 ms of the last one is drawn at once).
+ */
+let lastPick = 0
+function fadeTheme(update: () => void) {
+  const quick = performance.now() - lastPick < 400
+  lastPick = performance.now()
+  if (quick || !document.startViewTransition || reducedMotion()) return update()
+  const root = document.documentElement
+  document.startViewTransition(() => new Promise<void>((resolve) => {
+    // The theme lands on <html> a render later; the new snapshot waits for it (or 250 ms, when nothing changes there).
+    const watch = new MutationObserver(() => { watch.disconnect(); resolve() })
+    watch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    setTimeout(() => { watch.disconnect(); resolve() }, 250)
+    update()
+  }))
+}
 function pick(value: string, now = false) {
   if (!me.value) return
   if (value !== chosen.value) {
@@ -62,7 +81,8 @@ function pick(value: string, now = false) {
     const preset = theme ? presetTheme(theme) : presetTheme(settings.value?.defaultTheme ?? 'auto')
     pending = { theme, before: pending?.before ?? me.value }
     seq++
-    me.value = { ...me.value, theme, ...(preset ? { activeTheme: preset } : {}) }
+    const next = { ...me.value, theme, ...(preset ? { activeTheme: preset } : {}) }
+    fadeTheme(() => { me.value = next })
     if (!preset) now = true
   }
   clearTimeout(timer)
@@ -122,7 +142,7 @@ const exportUrl = (x: Theme) => `/api/v1/themes/${x.id}?format=export`
         <h2 id="appearance-title" class="section-title">{{ t('settings.appearance.theme') }}</h2>
         <p id="appearance-help" class="text-sm">{{ t('settings.appearance.help') }}</p>
         <div role="radiogroup" aria-labelledby="appearance-title" aria-describedby="appearance-help" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <label v-for="o in options" :key="o.value || 'installation'" class="theme-option" :data-theme-option="o.value || 'installation'">
+          <label v-for="o in options" :key="o.value || 'installation'" class="theme-option" :class="{ 'is-current': chosen === o.value }" :data-theme-option="o.value || 'installation'">
             <input type="radio" name="theme" class="sr-only" :value="o.value" :checked="chosen === o.value" @change="pick(o.value)" @keydown.enter.prevent="pick(o.value, true)">
             <span class="flex gap-1" aria-hidden="true">
               <span v-for="(c, i) in o.colors" :key="i" class="theme-chip" :style="{ background: c }" />
@@ -181,8 +201,11 @@ const exportUrl = (x: Theme) => `/api/v1/themes/${x.id}?format=export`
 <style scoped>
 .theme-option { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1.5px solid var(--line); border-radius: var(--radius-box); cursor: pointer; }
 .theme-option:hover { background: var(--hover); }
-/* The current one: the ink outline and a «Actual» badge (never colour alone). */
-.theme-option:has(input:checked) { border-color: var(--color-base-content); box-shadow: inset 0 0 0 1px var(--color-base-content); }
+/* The current one: the selected outline and a «Actual» badge (never colour alone). From the saved choice, not the radio,
+   so the theme's crossfade carries the selection over with everything else. */
+.theme-option.is-current { border-color: var(--sel-edge); background: var(--sel-sub-bg); box-shadow: inset 0 0 0 1px var(--sel-edge); }
+/* On the tint the secondary line takes the text colour at 90 %: the usual 76 % falls under 4.5:1 there (Nord). */
+.theme-option.is-current .muted { color: color-mix(in oklab, var(--sel-fg) 90%, transparent); }
 .theme-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .theme-chip { width: 1.75rem; height: 1.25rem; border-radius: 0.375rem; border: 1.5px solid var(--color-base-300); }
 </style>

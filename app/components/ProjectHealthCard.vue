@@ -91,8 +91,8 @@ defineExpose({ refresh })
         <!-- Progress: estimate done over the estimate of tasks not cancelled; unknown says why. -->
         <div v-if="data.progress" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span class="font-semibold num">{{ t('health.card.progress', { pct: progressPct(data.progress) }) }}</span>
-          <span class="flex-1 min-w-16 max-w-xs h-2.5 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.round((data.progress.doneMinutes / data.progress.totalMinutes) * 100)" aria-valuemin="0" aria-valuemax="100" :aria-label="t('health.portfolio.progress')">
-            <span class="block h-full bg-base-content" :style="{ width: progressPct(data.progress).replace(' ', '') }" />
+          <span class="flex-1 min-w-16 max-w-xs h-2.5 rounded-full border border-(--edge) bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.round((data.progress.doneMinutes / data.progress.totalMinutes) * 100)" aria-valuemin="0" aria-valuemax="100" :aria-label="t('health.portfolio.progress')">
+            <span class="block h-full bg-(--bar)" :style="{ width: progressPct(data.progress).replace(' ', '') }" />
           </span>
           <span class="muted num">{{ t('health.card.progressDetail', { done: formatMinutes(data.progress.doneMinutes), total: formatMinutes(data.progress.totalMinutes) }) }}</span>
           <span v-if="data.progress.unestimatedTasks" class="muted">· {{ t('health.card.unestimated', { n: data.progress.unestimatedTasks }, data.progress.unestimatedTasks) }}</span>
@@ -103,7 +103,7 @@ defineExpose({ refresh })
           <h3 class="section-title mb-2">{{ t('health.card.signals') }}</h3>
           <p v-if="!counting.length" class="text-sm muted flex items-center gap-1.5"><AppIcon name="check" :size="16" />{{ t('health.card.noSignals') }}</p>
           <ul v-else class="flex flex-col gap-3">
-            <li v-for="s in counting" :key="s.code" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-l-4 pl-3" :class="s.level === 'off_track' ? 'border-[var(--late)]' : 'border-base-300'" :data-signal="s.code">
+            <li v-for="s in counting" :key="s.code" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-l-4 pl-3" :class="s.level === 'off_track' ? 'border-[var(--late)]' : 'border-(--edge)'" :data-signal="s.code">
               <div class="flex-1 min-w-56">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-semibold">{{ signalName(s.code) }}</span>
@@ -123,7 +123,7 @@ defineExpose({ refresh })
         <div v-if="acknowledged.length">
           <h3 class="section-title mb-2">{{ t('health.card.acknowledged') }}</h3>
           <ul class="flex flex-col gap-3">
-            <li v-for="s in acknowledged" :key="s.code" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-l-4 border-dashed border-base-300 pl-3" :data-signal="s.code">
+            <li v-for="s in acknowledged" :key="s.code" class="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-l-4 border-dashed border-(--edge) pl-3" :data-signal="s.code">
               <div class="flex-1 min-w-56">
                 <div class="font-semibold">{{ signalName(s.code) }} <span class="badge badge-sm badge-ghost">{{ t('health.card.acknowledged') }}</span></div>
                 <p class="text-sm">{{ detail(s) }}</p>

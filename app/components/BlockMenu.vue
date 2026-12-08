@@ -22,13 +22,13 @@ const turn = (item: { id: string, label: string }) => emit('turn', item as { id:
 </script>
 
 <template>
-  <div :id="id" ref="menu" role="menu" :aria-label="t('editor.blockMenu')" class="absolute right-0 z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 shadow-lg p-1 text-sm flex flex-col" @keydown="onKey">
+  <div :id="id" ref="menu" role="menu" :aria-label="t('editor.blockMenu')" class="absolute right-0 z-20 mt-1 w-56 rounded-box border border-(--edge) bg-base-100 shadow-lg p-1 text-sm flex flex-col" @keydown="onKey">
     <button type="button" role="menuitem" class="be-mi" :disabled="!canUp" @click="emit('up')">{{ t('editor.up') }} <kbd class="muted text-xs ml-auto">Alt⇧↑</kbd></button>
     <button type="button" role="menuitem" class="be-mi" :disabled="!canDown" @click="emit('down')">{{ t('editor.down') }} <kbd class="muted text-xs ml-auto">Alt⇧↓</kbd></button>
-    <div role="separator" class="my-1 border-t border-base-300" />
+    <div role="separator" class="my-1 border-t border-(--edge)" />
     <span class="px-2 pt-1 text-xs muted" aria-hidden="true">{{ t('editor.turnInto') }}</span>
     <button v-for="item in items" :key="item.id" type="button" role="menuitem" class="be-mi" :aria-label="t('editor.turnIntoItem', { what: item.label })" @click="turn(item)">{{ item.label }}</button>
-    <div role="separator" class="my-1 border-t border-base-300" />
+    <div role="separator" class="my-1 border-t border-(--edge)" />
     <button v-if="askAgent" type="button" role="menuitem" class="be-mi" @click="emit('ask')">{{ t('editor.askAgentBlock') }}</button>
     <button type="button" role="menuitem" class="be-mi" @click="emit('duplicate')">{{ t('editor.duplicate') }}</button>
     <button type="button" role="menuitem" class="be-mi text-error" @click="emit('remove')">{{ t('editor.remove') }}</button>

@@ -157,7 +157,7 @@ defineExpose({ show })
       <span class="sr-only">{{ total ? `${t('today.att.count', { n: total }, total)}: ${summary}` : t('today.att.none') }}</span>
     </button>
     <section
-      v-if="open" id="today-att-panel" ref="panel" tabindex="-1" class="popover att-panel absolute z-30 mt-1.5 bg-base-100 outline-none"
+      v-if="open" id="today-att-panel" ref="panel" tabindex="-1" class="popover att-panel absolute z-30 mt-1.5 outline-none"
       :style="place" aria-labelledby="h-att" :aria-describedby="items.length ? 'att-summary' : undefined"
     >
       <header class="att-head">

@@ -151,7 +151,7 @@ async function signOut() {
     <input id="nav-drawer" v-model="drawer" type="checkbox" class="drawer-toggle" tabindex="-1" aria-hidden="true">
     <div class="drawer-content flex flex-col min-h-screen bg-base-200" :inert="drawer || undefined">
       <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
-      <header class="navbar bg-base-100 border-b border-base-300 gap-2 sticky top-0 z-20 min-h-16 px-4 sm:px-8 lg:px-10">
+      <header class="navbar bg-(--chrome) border-b border-(--edge) gap-2 sticky top-0 z-20 min-h-16 px-4 sm:px-8 lg:px-10">
         <TimerBar class="flex-1 min-w-0" />
         <button type="button" class="btn btn-sm gap-2 hidden sm:inline-flex font-medium" :title="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /><span class="hidden md:inline">{{ t('palette.short') }}</span><span class="sr-only md:hidden">{{ t('palette.short') }}</span><kbd class="kbd kbd-xs">{{ keyLabel('mod+k') }}</kbd></button>
         <button type="button" class="btn btn-sm btn-square sm:hidden" :aria-label="t('palette.title')" :aria-keyshortcuts="keyAria('mod+k')" @click="palette.show('search')"><AppIcon name="search" :size="16" /></button>
@@ -168,7 +168,7 @@ async function signOut() {
       <label for="nav-drawer" class="drawer-overlay" aria-hidden="true" />
       <!-- On a phone the drawer ends above the tab bar, so its last row (the account) is never hidden behind it; a menu
            taller than the screen scrolls inside its list (v0.26.0 added «Comptabilitat», v0.29.0 made it a group of four). -->
-      <aside id="nav-side" ref="side" class="group/side bg-base-100 border-r border-base-300 h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
+      <aside id="nav-side" ref="side" class="group/side bg-(--chrome) border-r border-(--edge) h-full flex flex-col w-72 max-w-[85vw] lg:w-64 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))] lg:data-[collapsed]:w-[4.5rem] transition-[width] duration-150 motion-reduce:transition-none" :data-collapsed="collapsed || undefined">
         <div class="px-5 h-16 flex items-center gap-2.5 font-extrabold text-lg tracking-tight shrink-0 lg:group-data-[collapsed]/side:px-0 lg:group-data-[collapsed]/side:justify-center">
           <img v-if="settings?.logoUrl" :src="settings.logoUrl" alt="" class="h-7 w-auto">
           <BrandMark v-else class="size-7 shrink-0" />
@@ -184,7 +184,7 @@ async function signOut() {
                   <span class="relative shrink-0">
                     <AppIcon :name="item.icon" />
                     <!-- Rail: a dot on the icon stands for the count (the link's name still says how many). -->
-                    <span v-if="item.waiting" class="hidden lg:group-data-[collapsed]/side:block absolute -top-1 -right-1.5 size-2.5 rounded-full bg-accent border border-base-300" aria-hidden="true" />
+                    <span v-if="item.waiting" class="hidden lg:group-data-[collapsed]/side:block absolute -top-1 -right-1.5 size-2.5 rounded-full bg-accent border border-(--edge)" aria-hidden="true" />
                   </span>
                   <span class="flex-1 truncate lg:group-data-[collapsed]/side:sr-only">{{ item.label }}</span>
                   <span v-if="item.waiting" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content lg:group-data-[collapsed]/side:sr-only"><span aria-hidden="true">{{ shown(item.waiting) }}</span><span class="sr-only">{{ t('nav.waiting', { n: item.waiting }) }}</span></span>
@@ -199,9 +199,9 @@ async function signOut() {
             <AppIcon name="panel" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
           </button>
           <!-- The account: the name leads to the person's own settings; signing out sits next to it. -->
-          <div class="flex items-center gap-1 rounded-box border border-base-300 bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
+          <div class="flex items-center gap-1 rounded-box border border-(--edge) bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
             <NuxtLink :to="{ path: '/settings', query: { tab: 'notifications' } }" class="flex items-center gap-3 min-w-0 flex-1 rounded-field p-1 hover:bg-[var(--hover)]" :title="rail ? undefined : t('nav.account')" @mouseenter="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @mouseleave="hideTip" @focus="showTip($event, `${me?.name ?? ''} · ${t('nav.account')}`)" @blur="hideTip">
-              <span class="grid place-items-center size-9 shrink-0 rounded-full border border-base-300 bg-[var(--tone-sand)] font-bold" aria-hidden="true">{{ initial }}</span>
+              <span class="grid place-items-center size-9 shrink-0 rounded-full border border-(--edge) bg-[var(--tone-sand)] font-bold" aria-hidden="true">{{ initial }}</span>
               <span class="min-w-0 flex-1 leading-tight lg:group-data-[collapsed]/side:sr-only">
                 <span class="block truncate font-semibold text-sm">{{ me?.name }}</span>
                 <span class="block truncate muted text-xs">{{ me?.email }}</span>
@@ -219,14 +219,14 @@ async function signOut() {
       </aside>
     </div>
     <!-- Mobile tab bar: daily destinations; «Més» opens the full menu (and closes it), and says when something waits there. -->
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-base-100 border-t border-base-300 grid grid-cols-5 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" :aria-label="t('app.tabs')">
-      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item) && !drawer ? 'bg-base-content text-base-100' : ''" :aria-current="isCurrent(item) ? 'page' : undefined">
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-(--chrome) border-t border-(--edge) grid grid-cols-5 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" :aria-label="t('app.tabs')">
+      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="pick-bar-top flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item) && !drawer ? 'pick-on' : ''" :aria-current="isCurrent(item) ? 'page' : undefined">
         <AppIcon :name="item.icon" :size="22" />{{ item.label }}
       </NuxtLink>
-      <button ref="more" type="button" class="flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'bg-base-content text-base-100' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
+      <button ref="more" type="button" class="pick-bar-top flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'pick-on' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
         <span class="relative">
           <AppIcon :name="drawer ? 'close' : 'more'" :size="22" />
-          <span v-if="waitingElsewhere && !drawer" class="absolute -top-1 -right-2 size-2.5 rounded-full bg-accent border border-base-300" aria-hidden="true" />
+          <span v-if="waitingElsewhere && !drawer" class="absolute -top-1 -right-2 size-2.5 rounded-full bg-accent border border-(--edge)" aria-hidden="true" />
         </span>
         {{ drawer ? t('nav.close') : t('app.more') }}<span v-if="waitingElsewhere && !drawer" class="sr-only"> · {{ t('nav.waiting', { n: waitingElsewhere }) }}</span>
       </button>

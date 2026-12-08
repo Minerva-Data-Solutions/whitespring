@@ -573,6 +573,26 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Text gran | INICIAL | consultes de contenidor en rem; el gràfic mostra 12, 6 o 3 mesos segons l'amplada útil, amb el rang visible |
 | Sense moviment de caixa | INICIAL | «Flux de caixa» sempre a dalt; un període sense cap moviment ho diu en una línia, sense dibuixar zeros |
 
+## Colors i moviment (camí ràpid, v0.36.1, fusionada)
+
+Encàrrec del propietari (2026-12-08): millorar Dracula i el flux de color de tota l'app amb un panell de tres expertes en
+UI i color (GPT-6.2 Astra, Grok 4.7 i Claude Opus 5.5) fins a 9/10 en harmonia, tranquil·litat i facilitat visual, i
+afegir moviment subtil amb el mateix llindar. 8 rondes (6 per a Dracula, 2 per a la coherència de la resta de temes).
+Sense desplegar fins a l'OK del propietari. Captures a [docs/screenshots/colors-v2](screenshots/colors-v2/); canvis al
+[changelog](../product/v0.36.1/changelog.md); resultats a [verification](verification.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Rols de color | INICIAL | tokens a `main.css` (`--edge`, `--edge-ink`, `--btn-edge`, `--raise`, `--sel-*`, `--bar`, `--surface-raised`, `--chrome`, `--now`, `--veil`, `--tab-mark`, `--att-*`, `--pill-*`); els temes foscos els deriven del primari i la base, els clars mantenen l'aspecte d'abans |
+| Seleccionat | INICIAL | als foscos, tint del primari + text normal + marca de 3 px (classe `pick-on`, subratllat de pestanyes), mai un bloc blanc invertit; als clars continua invertit en tinta; Solarized: tint blau al 34 % i marca `#1d77b0` |
+| «Ara» | INICIAL | `--now` propi del tema (taronja o groc als foscos, pissarra als clars), mai el color de «tard»; a Planificació, l'hora al marge i la línia sota els blocs |
+| Tons de Dracula | INICIAL | barreges dels colors oficials sobre el fons (detall a `shared/utils/theme-presets.ts`); «tard» `#fe7674`; línia `#7886b0` (el Comment `#6272a4` no arriba a 3:1 com a línia); focus `#72b9cb` |
+| Nord | INICIAL | focus nord4 `#d8dee9` (abans nord13, el mateix groc que l'«ara») |
+| Temes propis foscos | INICIAL | el servidor deriva els mateixos rols en hex i baixa el tint del seleccionat fins que el text arriba a 4,5:1; el que necessita transparència o percentatges (vel, vora de píndoles, rentat de conflictes) es queda amb el valor de `:root` |
+| Moviment | INICIAL | només `transform`, `opacity` i colors; dues corbes (`--ease-out` per a menús i files, `--ease-drawer` per al que cobreix la pàgina) i tres durades (140, 180 i 220 ms); res en accions de teclat freqüents (moure's pels temes amb les fletxes no fa fos); amb `prefers-reduced-motion: reduce` no es mou res |
+| Canvi de tema | INICIAL | *view transition* de 200 ms (dues instantànies); una transició de color sobre `*` bloquejava ~360 ms |
+| Color de marca de la instal·lació | PENDENT (propietari) | a les captures de Whitespring clar el primari és el corall de prova del seed e2e, proper al corall d'incidència; és un paràmetre de l'administrador i no s'ha tocat |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

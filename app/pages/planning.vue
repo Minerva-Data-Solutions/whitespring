@@ -434,8 +434,8 @@ async function remove() {
       <template #actions>
         <WeekToolbar v-if="!capacityMode" v-model:week="weekStart" v-model:who="who" :users="users" :person-label="t('planning.whose')" />
         <div class="join" role="group" :aria-label="t('planning.view')">
-          <button v-for="v in (['week', 'day'] as const)" :key="v" type="button" class="btn btn-sm join-item max-md:hidden" :class="!capacityMode && calView === v ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="!capacityMode && calView === v" @click="setView(v)">{{ t(`planning.views.${v}`) }}</button>
-          <button type="button" class="btn btn-sm join-item" :class="capacityMode ? 'bg-base-content! text-base-100! font-bold' : ''" :aria-pressed="capacityMode" @click="toggleCapacity">{{ t('planning.views.capacity') }}</button>
+          <button v-for="v in (['week', 'day'] as const)" :key="v" type="button" class="btn btn-sm join-item max-md:hidden" :class="!capacityMode && calView === v ? 'pick-on font-bold' : ''" :aria-pressed="!capacityMode && calView === v" @click="setView(v)">{{ t(`planning.views.${v}`) }}</button>
+          <button type="button" class="btn btn-sm join-item" :class="capacityMode ? 'pick-on font-bold' : ''" :aria-pressed="capacityMode" @click="toggleCapacity">{{ t('planning.views.capacity') }}</button>
         </div>
         <button v-if="!capacityMode" class="btn btn-primary btn-sm gap-2 max-sm:btn-square" :aria-label="t('planning.newBlock')" @click="openNew()"><AppIcon name="plus" :size="16" /><span class="max-sm:hidden">{{ t('planning.newBlock') }}</span></button>
       </template>
@@ -466,14 +466,14 @@ async function remove() {
 
     <!-- The calendar is drawn from three requests. If the load or the connected calendar's busy time is missing, say it:
          an empty column must not pass for a free day. -->
-    <div v-if="!capacityMode && !error && (busyError || loadError)" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3 flex flex-col gap-2">
+    <div v-if="!capacityMode && !error && (busyError || loadError)" class="rounded-box border border-(--edge) bg-[var(--tone-sand)] px-4 py-3 flex flex-col gap-2">
       <LoadError v-if="busyError" compact :text="t('planning.busyFailed')" @retry="refreshBusy()" />
       <LoadError v-if="loadError" compact :text="t('planning.loadFailed')" @retry="refreshLoad()" />
     </div>
     <div v-if="error && !capacityMode" class="card bg-base-100"><LoadError @retry="refreshBlocks()" /></div>
     <div v-else-if="!capacityMode" class="card bg-base-100 overflow-hidden plan" :style="{ '--plan-focus': focusDay, ...(calView === 'day' ? { '--plan-cols': 1, '--plan-first': focusDay } : {}) }">
       <!-- Day view on a wide screen: one day, stepped one at a time (a phone has its own day picker below). -->
-      <div v-if="calView === 'day'" class="max-md:hidden flex items-center gap-2 px-4 py-2.5 border-b border-base-300">
+      <div v-if="calView === 'day'" class="max-md:hidden flex items-center gap-2 px-4 py-2.5 border-b border-(--edge)">
         <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('planning.prevDay')" :title="t('planning.prevDay')" @click="stepDay(-1)"><AppIcon name="left" :size="16" /></button>
         <button type="button" class="btn btn-sm" @click="goToday">{{ t('planning.today') }}</button>
         <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-label="t('planning.nextDay')" :title="t('planning.nextDay')" @click="stepDay(1)"><AppIcon name="right" :size="16" /></button>
@@ -481,10 +481,10 @@ async function remove() {
         <span class="ml-auto muted text-sm num">{{ t('planning.planned') }}: {{ hours(loadOf(days[focusDay]!)) }}</span>
       </div>
       <!-- Phone: pick a day; the grid below shows only that one, at full width. -->
-      <div class="md:hidden border-b border-base-300">
+      <div class="md:hidden border-b border-(--edge)">
         <div class="grid grid-cols-7" role="group" :aria-label="t('planning.pickDay')">
           <!-- The accessible name starts with the visible text (weekday and day) and then says the full date and the load. -->
-          <button v-for="(d, i) in days" :key="d" type="button" class="py-2 flex flex-col items-center gap-0.5 text-xs" :class="i === focusDay ? 'bg-base-content text-base-100 font-bold' : ''" :aria-pressed="i === focusDay" :aria-current="i === todayIndex ? 'date' : undefined" @click="focusDay = i">
+          <button v-for="(d, i) in days" :key="d" type="button" class="pick-bar-bottom py-2 flex flex-col items-center gap-0.5 text-xs" :class="i === focusDay ? 'pick-on font-bold' : ''" :aria-pressed="i === focusDay" :aria-current="i === todayIndex ? 'date' : undefined" @click="focusDay = i">
             <span>{{ weekdayShort(d) }}</span>
             <span class="num text-sm font-bold" :class="{ 'underline underline-offset-4 decoration-2': i === todayIndex }">{{ Number(d.slice(8)) }}</span>
             <span class="size-1.5 rounded-full" :class="loadOf(d) ? 'bg-current' : ''" aria-hidden="true" />
@@ -495,15 +495,15 @@ async function remove() {
       </div>
       <div class="md:overflow-x-auto">
         <div :class="{ 'md:min-w-[720px]': calView === 'week' }">
-          <div v-if="calView === 'week'" class="max-md:hidden grid grid-cols-[3rem_repeat(7,1fr)] border-b border-base-300 text-meta font-medium">
+          <div v-if="calView === 'week'" class="max-md:hidden grid grid-cols-[3rem_repeat(7,1fr)] border-b border-(--edge) text-meta font-medium">
             <div />
-            <div v-for="d in days" :key="d" class="px-2 py-2.5 text-center" :class="{ 'font-bold bg-base-content text-base-100': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
+            <div v-for="d in days" :key="d" class="pick-bar-bottom px-2 py-2.5 text-center" :class="{ 'font-bold pick-on': d === todayInTz(tz) }" :aria-current="d === todayInTz(tz) ? 'date' : undefined">
               <div>{{ dayLabel(d) }}</div>
               <div class="font-normal opacity-70 tabular-nums"><span class="sr-only">{{ t('planning.planned') }}: </span>{{ hours(loadOf(d)) }}</div>
             </div>
           </div>
           <!-- Open tasks due each day (planning-calendar 03): a due date is not a block and does not add to the load. -->
-          <div v-if="dueTasks?.length" class="grid grid-cols-[3rem_1fr] border-b border-base-300" :class="{ 'md:grid-cols-[3rem_repeat(7,1fr)]': calView === 'week' }">
+          <div v-if="dueTasks?.length" class="grid grid-cols-[3rem_1fr] border-b border-(--edge)" :class="{ 'md:grid-cols-[3rem_repeat(7,1fr)]': calView === 'week' }">
             <div class="text-xs muted self-center pl-1.5">{{ t('planning.due') }}</div>
             <ul v-for="(d, i) in days" :key="d" class="min-w-0 flex flex-col gap-1 p-1.5 border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" :aria-label="`${t('planning.due')} · ${formatLongDay(d, locale)}`">
               <li v-for="x in (dueOpen[d] ? dueOf(d) : dueOf(d).slice(0, 3))" :key="x.id" class="min-w-0">
@@ -518,14 +518,19 @@ async function remove() {
             <div class="grid grid-cols-[3rem_1fr] relative" :style="{ height: `${1440 * PX}px` }">
               <div class="relative text-xs muted num">
                 <div v-for="h in 23" :key="h" class="absolute right-1.5 -translate-y-1/2" :style="{ top: `${h * 60 * PX}px` }">{{ hhmm(h * 60) }}</div>
+                <!-- Now: the time in the hours' margin, so it never covers a block's title (the line is on today's column). -->
+                <div
+                  v-if="days.includes(todayInTz(tz))" class="plan-now-label absolute right-1 -translate-y-1/2" aria-hidden="true"
+                  :class="{ 'max-md:hidden': days.indexOf(todayInTz(tz)) !== focusDay, 'md:hidden': !shown(days.indexOf(todayInTz(tz))) }" :style="{ top: `${nowMinutes * PX}px` }"
+                >{{ hhmm(nowMinutes) }}</div>
               </div>
               <div ref="grid" class="grid grid-cols-1 relative" :class="{ 'md:grid-cols-7': calView === 'week' }" @pointermove="onMove">
                 <div v-for="(d, i) in days" :key="d" :data-date="d" class="plan-day relative border-l border-base-200" :class="{ 'max-md:hidden': i !== focusDay, 'md:hidden': !shown(i) }" @pointerdown="onDayDown($event, i)" @pointerup="onDayUp(i)" @pointercancel="cancelDraw">
                   <!-- Before the workday start: dimmed, still usable. -->
                   <div class="plan-off absolute inset-x-0 top-0 pointer-events-none" :style="{ height: `${parseHhmm(workdayStart) * PX}px` }" aria-hidden="true" />
                   <!-- Now, on today's column: a line with the time (said in text too). -->
-                  <div v-if="d === todayInTz(tz)" class="plan-now absolute inset-x-0 pointer-events-none z-10" :style="{ top: `${nowMinutes * PX}px` }">
-                    <span class="plan-now-label num">{{ hhmm(nowMinutes) }}</span><span class="sr-only">{{ t('planning.now', { time: hhmm(nowMinutes) }) }}</span>
+                  <div v-if="d === todayInTz(tz)" class="plan-now absolute inset-x-0 pointer-events-none" :style="{ top: `${nowMinutes * PX}px` }">
+                    <span class="sr-only">{{ t('planning.now', { time: hhmm(nowMinutes) }) }}</span>
                   </div>
                 </div>
                 <!-- The slot cursor: first in Tab order inside the grid, seen only while it has the keyboard focus. -->
@@ -591,13 +596,13 @@ async function remove() {
         <h2 class="section-title">{{ form.id ? t('planning.editBlock') : t('planning.newBlock') }}</h2>
         <label class="form-control"><span class="label">{{ t('common.task') }}</span><TaskSelect v-model="form.taskId" :required="!form.id" /></label>
         <NuxtLink v-if="form.id && form.originalTaskId && placed.find(b => b.id === form.id)?.taskTitle" :to="sheetLink(form.originalTaskId)" class="link link-hover text-sm w-fit inline-flex items-center min-h-6" @click="dialog?.close()">{{ t('taskSheet.open') }}</NuxtLink>
-        <div class="grid grid-cols-3 gap-3">
-          <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
+          <label class="form-control col-span-2 sm:col-span-1"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
           <label class="form-control"><span class="label">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
         </div>
         <label class="form-control"><span class="label">{{ t('planning.note') }}</span><input v-model="form.note" maxlength="1000" class="input input-sm w-full"></label>
-        <div v-if="form.id" class="flex items-end gap-2 border-t border-base-300 pt-2">
+        <div v-if="form.id" class="flex items-end gap-2 border-t border-(--edge) pt-2">
           <label class="form-control flex-1"><span class="label">{{ t('planning.copyTo') }}</span>
             <select v-model="copyPreset" class="select select-sm w-full">
               <option value="1">{{ t('planning.copyTomorrow') }}</option>

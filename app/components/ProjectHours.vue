@@ -217,7 +217,7 @@ onMounted(() => { if (props.sessionsFilter) openSessions() })
         <div class="flex flex-wrap items-center gap-3">
           <p class="text-sm muted flex-1 basis-60">{{ t('projectView.sessionsHelp') }}</p>
           <div v-if="canFinance" class="join" role="group" :aria-label="t('projectView.sessionsWhich')">
-            <button v-for="w in filters" :key="w" type="button" class="btn btn-sm join-item" :class="{ 'bg-base-content! text-base-100!': which === w }" :aria-pressed="which === w" @click="which = w">{{ t(`projectView.sessionsFilter.${w}`) }}</button>
+            <button v-for="w in filters" :key="w" type="button" class="btn btn-sm join-item" :class="{ 'pick-on': which === w }" :aria-pressed="which === w" @click="which = w">{{ t(`projectView.sessionsFilter.${w}`) }}</button>
           </div>
         </div>
         <p v-if="loading" class="text-sm muted" role="status">{{ t('projectView.loading') }}</p>

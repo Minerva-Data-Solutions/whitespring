@@ -162,7 +162,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
         <ol v-if="closedTotal > 0" class="grid grid-cols-7 gap-2 flex-1 min-w-0">
           <li v-for="d in weekDays" :key="d.date" class="flex flex-col items-center gap-1.5 min-w-0">
             <div class="h-10 sm:h-16 w-full max-w-12 flex items-end rounded-md bg-base-200 overflow-hidden" aria-hidden="true">
-              <div v-if="d.seconds" class="w-full rounded-md bg-[var(--tone-running)] border border-base-300" :style="{ height: `${Math.max(d.pct, 8)}%` }" />
+              <div v-if="d.seconds" class="w-full rounded-md bg-[var(--tone-running)] border border-(--edge)" :style="{ height: `${Math.max(d.pct, 8)}%` }" />
             </div>
             <div class="text-xs text-center leading-tight" :class="{ 'font-bold': d.today }"><span class="block first-letter:uppercase">{{ d.label }}</span><span class="num muted block">{{ d.seconds ? hours(d.seconds) : '—' }}</span></div>
           </li>

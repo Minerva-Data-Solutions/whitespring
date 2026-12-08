@@ -222,7 +222,7 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
           <h3 class="font-semibold mt-2">{{ t('accounting.templateTitle') }}</h3>
           <div class="grid sm:grid-cols-2 gap-3">
             <label class="form-control"><span class="label">{{ t('accounting.accentColor') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span>
-              <span class="flex items-center gap-2"><input v-model="form.accentColor" pattern="#[0-9a-fA-F]{6}" placeholder="#4d5575" class="input input-sm w-full font-mono"><span v-if="/^#[0-9a-fA-F]{6}$/.test(form.accentColor)" class="inline-block size-6 rounded-field border border-base-300 shrink-0" :style="{ background: form.accentColor }" aria-hidden="true" /></span>
+              <span class="flex items-center gap-2"><input v-model="form.accentColor" pattern="#[0-9a-fA-F]{6}" placeholder="#4d5575" class="input input-sm w-full font-mono"><span v-if="/^#[0-9a-fA-F]{6}$/.test(form.accentColor)" class="inline-block size-6 rounded-field border border-(--edge) shrink-0" :style="{ background: form.accentColor }" aria-hidden="true" /></span>
             </label>
             <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.defaultNotes') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><textarea v-model="form.defaultNotes" rows="2" class="textarea textarea-sm w-full" /></label>
             <label class="form-control sm:col-span-2"><span class="label">{{ t('accounting.footerText') }} <span class="font-normal muted">({{ t('common.optional') }})</span></span><textarea v-model="form.footerText" rows="2" class="textarea textarea-sm w-full" /></label>
@@ -234,7 +234,7 @@ const ibanGroups = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim()
       <section id="cfg-logo" class="card bg-base-100 scroll-mt-20" aria-labelledby="h-logo">
         <div class="card-body gap-3">
           <div><h2 id="h-logo" class="section-title">{{ t('accounting.logoTitle') }}</h2><p class="text-sm muted mt-1">{{ t('accounting.logoHelp') }}</p></div>
-          <img v-if="entity.logoFileId" :src="`/api/v1/legal-entities/${entity.id}/logo?v=${entity.logoFileId}`" :alt="t('accounting.logoAlt', { name: entity.name })" class="max-h-20 max-w-60 object-contain self-start rounded-field border border-base-300 bg-white p-2">
+          <img v-if="entity.logoFileId" :src="`/api/v1/legal-entities/${entity.id}/logo?v=${entity.logoFileId}`" :alt="t('accounting.logoAlt', { name: entity.name })" class="max-h-20 max-w-60 object-contain self-start rounded-field border border-(--edge) bg-white p-2">
           <p v-else class="text-sm muted">{{ t('accounting.noLogo') }}</p>
           <form v-if="canEdit" class="flex flex-wrap items-end gap-3" v-submit="uploadLogo">
             <label class="form-control"><span class="label">{{ entity.logoFileId ? t('accounting.replaceLogo') : t('accounting.uploadLogo') }}</span>

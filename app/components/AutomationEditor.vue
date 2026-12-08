@@ -162,7 +162,7 @@ async function save() {
 </script>
 
 <template>
-  <form class="card bg-base-100 border border-base-300" :aria-labelledby="`${uid}-h`" @submit.prevent="save">
+  <form class="card bg-base-100 border border-(--edge)" :aria-labelledby="`${uid}-h`" @submit.prevent="save">
     <div class="card-body p-4 gap-4">
       <h2 :id="`${uid}-h`" class="font-semibold">{{ rule ? t('automations.edit') : t('automations.new') }}</h2>
 
@@ -235,7 +235,7 @@ async function save() {
       <fieldset v-if="event?.fields.length" class="flex flex-col gap-2">
         <legend class="font-medium mb-1">{{ t('automations.if') }}</legend>
         <p v-if="!form.conditions.length" class="text-sm opacity-70">{{ t('automations.noConditions') }}</p>
-        <div v-for="(c, i) in form.conditions" :key="i" class="border border-base-300 rounded-sm p-3 flex flex-col gap-2">
+        <div v-for="(c, i) in form.conditions" :key="i" class="border border-(--edge) rounded-sm p-3 flex flex-col gap-2">
           <div class="flex flex-wrap gap-2 items-end">
             <label class="form-control">
               <span class="label text-xs">{{ t('automations.field') }}</span>
@@ -269,7 +269,7 @@ async function save() {
       <fieldset class="flex flex-col gap-2">
         <legend class="font-medium mb-1">{{ t('automations.then') }}</legend>
         <p class="text-xs opacity-70">{{ t('automations.placeholders', { list: (event?.placeholders ?? []).join(' ') }) }}</p>
-        <div v-for="(a, i) in form.actions" :key="i" class="border border-base-300 rounded-sm p-3 flex flex-col gap-2">
+        <div v-for="(a, i) in form.actions" :key="i" class="border border-(--edge) rounded-sm p-3 flex flex-col gap-2">
           <div class="flex flex-wrap gap-2 items-end">
             <span class="badge badge-ghost num">{{ i + 1 }}</span>
             <label class="form-control">

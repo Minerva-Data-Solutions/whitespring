@@ -119,7 +119,7 @@ async function remove(d: PushDevice) {
       <LoadError v-if="configError" compact @retry="reloadConfig()" />
       <p v-else-if="!state" class="text-sm muted">{{ t('push.checking') }}</p>
       <template v-else>
-        <div class="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-field border border-base-300 px-3 py-3" :class="state === 'on' ? 'bg-[var(--tone-sage)]' : ''" :data-push-state="state">
+        <div class="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-field border border-(--edge) px-3 py-3" :class="state === 'on' ? 'bg-[var(--tone-sage)]' : ''" :data-push-state="state">
           <AppIcon :name="ICONS[state]" :size="18" class="mt-0.5 shrink-0" />
           <div class="flex-1 min-w-52">
             <p class="font-semibold">{{ t(`push.state.${state}.title`) }}</p>
@@ -139,7 +139,7 @@ async function remove(d: PushDevice) {
           </div>
           <LoadError v-if="devicesError" compact @retry="refresh()" />
           <p v-else-if="!devices.length" class="text-sm muted">{{ t('push.noDevices') }}</p>
-          <ul v-else class="flex flex-col divide-y divide-base-300 border-y border-base-300">
+          <ul v-else class="flex flex-col divide-y divide-(--edge) border-y border-(--edge)">
             <li v-for="d in devices" :key="d.id" class="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2.5">
               <div class="flex-1 min-w-48">
                 <p class="font-medium flex flex-wrap items-center gap-2">{{ name(d) }}<span v-if="here(d)" class="badge badge-sm badge-outline">{{ t('push.thisDevice') }}</span></p>

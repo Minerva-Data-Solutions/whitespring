@@ -20,7 +20,7 @@ async function revoke(g: Grant) {
       <LoadError v-if="error" compact @retry="refresh()" />
       <p v-else-if="!grants.length" class="text-sm muted">{{ t('oauth.noGrants') }}</p>
       <ul v-else class="flex flex-col gap-2">
-        <li v-for="g in grants" :key="g.id" class="border border-base-300 rounded-box p-3 flex flex-wrap items-center gap-3" :class="{ 'opacity-70': g.revokedAt }">
+        <li v-for="g in grants" :key="g.id" class="border border-(--edge) rounded-box p-3 flex flex-wrap items-center gap-3" :class="{ 'opacity-70': g.revokedAt }">
           <span class="mr-auto">
             <span class="font-medium">{{ g.clientName }}</span>
             <span class="badge badge-sm badge-outline ml-1">{{ g.scope === 'write' ? t('api.scopeWrite') : t('api.scopeRead') }}</span>

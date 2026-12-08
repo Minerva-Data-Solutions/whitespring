@@ -21,7 +21,7 @@ async function disconnect(r: Row) {
       <LoadError v-if="error" compact @retry="refresh()" />
       <p v-else-if="!rows.length" class="text-sm muted">{{ t('calendar.noConnections') }}</p>
       <ul v-else class="flex flex-col gap-2">
-        <li v-for="r in rows" :key="r.userId" class="flex flex-wrap items-center gap-3 text-sm border border-base-300 rounded-box p-2">
+        <li v-for="r in rows" :key="r.userId" class="flex flex-wrap items-center gap-3 text-sm border border-(--edge) rounded-box p-2">
           <span class="font-medium mr-auto">{{ r.name }}</span>
           <span>{{ r.provider === 'google' ? 'Google' : 'CalDAV' }}</span>
           <span>{{ t(`calendar.status.${r.status}`) }}</span>

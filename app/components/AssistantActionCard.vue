@@ -19,7 +19,7 @@ const shown = computed(() => Object.entries(props.action.args).filter(([k]) => k
 </script>
 
 <template>
-  <div class="rounded-box border border-base-300 bg-base-100 p-3 flex flex-col gap-2 text-sm" role="group" :aria-labelledby="`act-${action.id}`">
+  <div class="rounded-box border border-(--edge) bg-base-100 p-3 flex flex-col gap-2 text-sm" role="group" :aria-labelledby="`act-${action.id}`">
     <p :id="`act-${action.id}`" class="font-semibold">{{ t(`assistant.card.${action.kind}`, { name: toolName }) }}</p>
     <dl v-if="shown.length" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
       <template v-for="x in shown" :key="x.k">

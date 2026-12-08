@@ -43,7 +43,7 @@ const open = computed(() => props.goal.state !== 'closed')
       <label v-else-if="open && goal.measure === 'binary'" class="btn btn-sm btn-ghost gap-2 cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" :checked="!!goal.doneAt" :disabled="busy" :aria-label="t('goals.markDone', { title: goal.title })" @change="act(goal.doneAt ? 'undo' : 'done')"> {{ t('goals.doneLabel') }}</label>
     </div>
   </li>
-  <article v-else class="card bg-base-100 border border-base-300" :class="compact ? 'p-3 gap-1' : 'p-4 gap-2'" :aria-labelledby="`goal-${goal.id}`">
+  <article v-else class="card bg-base-100 border border-(--edge)" :class="compact ? 'p-3 gap-1' : 'p-4 gap-2'" :aria-labelledby="`goal-${goal.id}`">
     <div class="flex flex-wrap items-start gap-x-2 gap-y-1">
       <NuxtLink :id="`goal-${goal.id}`" :to="`/goals/${goal.id}`" class="font-semibold link link-hover break-words mr-auto">{{ goal.title }}</NuxtLink>
       <span v-if="goal.state === 'to_close'" class="badge badge-sm badge-warning whitespace-nowrap">{{ t('goals.toClose') }}</span>

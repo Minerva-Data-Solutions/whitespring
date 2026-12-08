@@ -16,7 +16,7 @@ async function signOut() {
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-base-100 focus:z-50">{{ t('app.skip') }}</a>
     <!-- Always in view: no connection, or a new version (installable-app OR-3). -->
     <div class="sticky top-0 z-20"><ConnectionBanner /><NewVersionBanner /></div>
-    <header class="navbar bg-base-100 border-b border-base-300 gap-3 px-4 sm:px-8 min-h-16">
+    <header class="navbar bg-base-100 border-b border-(--edge) gap-3 px-4 sm:px-8 min-h-16">
       <!-- The brand name gives way first on a phone (it truncates); the actions keep their size. -->
       <NuxtLink to="/portal" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight mr-auto min-w-0">
         <img v-if="pub?.logoUrl" :src="pub.logoUrl" alt="" class="h-7 w-auto shrink-0">

@@ -102,7 +102,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
         <h2 id="h-planned" class="card-title mr-auto">{{ t('planned.title') }}</h2>
         <button type="button" class="btn btn-sm gap-2" :aria-expanded="showNew" aria-controls="new-planned" @click="showNew = !showNew"><AppIcon name="plus" :size="16" />{{ t('planned.new') }}</button>
       </div>
-      <p v-if="offerMove" class="flex flex-wrap items-center gap-3 text-sm rounded-field border border-base-300 bg-[var(--tone-sand)] px-3 py-2" role="status">
+      <p v-if="offerMove" class="flex flex-wrap items-center gap-3 text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2" role="status">
         <span>{{ t('planned.offerMove') }}</span>
         <button type="button" class="btn btn-xs btn-primary" @click="moveClient">{{ t('planned.moveClient') }}</button>
         <button type="button" class="btn btn-xs btn-ghost" @click="offerMove = false">{{ t('planned.notNow') }}</button>

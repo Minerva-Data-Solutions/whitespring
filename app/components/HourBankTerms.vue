@@ -66,7 +66,7 @@ async function saveEnd() {
           <span class="muted flex-1 min-w-40">{{ x.reason }} · {{ x.createdBy.name }}</span>
         </li>
       </ul>
-      <form class="flex flex-wrap gap-2 items-end border-t border-base-300 pt-3" @submit.prevent="save">
+      <form class="flex flex-wrap gap-2 items-end border-t border-(--edge) pt-3" @submit.prevent="save">
         <label class="form-control"><span class="label">{{ t('hourBank.from') }}</span><input v-model="form.validFrom" required type="month" class="input input-sm"></label>
         <label class="form-control"><span class="label">{{ t('hourBank.hoursPerMonth') }}</span><input v-model="form.hours" required inputmode="decimal" pattern="^\d{1,3}([.,]\d{1,2})?$" class="input input-sm w-24"></label>
         <label class="form-control"><span class="label">{{ t('hourBank.feePerMonth', { currency }) }}</span><input v-model="form.fee" required inputmode="decimal" :pattern="AMOUNT_PATTERN" class="input input-sm w-28"></label>

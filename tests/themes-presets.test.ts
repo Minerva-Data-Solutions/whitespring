@@ -7,6 +7,8 @@ import { contrastRatio } from '../shared/utils/contrast'
 import { THEME_PRESET_IDS, THEME_PRESETS, type ThemePreset } from '../shared/utils/theme-presets'
 import { THEME_COLOR_KEYS } from '../server/database/schema/themes'
 import { PRESETS } from '../server/services/themes/presets'
+import { themeVariables } from '../server/services/themes/css'
+import { resolveColors } from '../server/services/themes/colors'
 
 const css = readFileSync(join(__dirname, '../app/assets/css/main.css'), 'utf8')
 
@@ -19,7 +21,7 @@ function daisy(name: string) {
 }
 /** The app's tokens for a theme: the `:root` defaults, then the theme's own `:root[data-theme="…"]` block. */
 function tokens(id: string) {
-  const root = /\n:root \{([^}]*)\}/.exec(css)![1]!
+  const root = /\n:root, \[data-theme-sample\] \{([^}]*)\}/.exec(css)![1]!
   const own = new RegExp(`\\n:root\\[data-theme="${id}"\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
   return { ...vars(root), ...vars(own) }
 }
@@ -84,6 +86,15 @@ describe('preset themes', () => {
       '--tone-sky': p.colors.toneSky, '--tone-sage': p.colors.toneSage, '--tone-sand': p.colors.toneSand,
       '--tone-rose': p.colors.toneRose, '--tone-lilac': p.colors.toneLilac, '--tone-teal': p.colors.toneTeal,
     })
+  })
+
+  it('colour roles: the automatic dark copy matches the dark group, and custom dark themes only set roles :root declares', () => {
+    const group = /\n:root:is\(\[data-theme="whitespring-dark"\], \[data-theme="dracula"\], \[data-theme="nord"\]\) \{([^}]*)\}/.exec(css)![1]!
+    const auto = [...css.matchAll(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme\]\) \{([^}]*)\}/g)].map(m => vars(m[1]!))
+    expect(auto).toContainEqual(vars(group))
+    const declared = Object.keys(tokens('whitespring-light'))
+    const custom = Object.keys(themeVariables('dark', resolveColors('dark', {}))).filter(k => k.startsWith('--') && !k.startsWith('--color-'))
+    expect(custom.filter(k => !declared.includes(k))).toEqual([])
   })
 
   it('the brand colour only drives the Whitespring light primary (and «Automàtic» on a light system)', () => {

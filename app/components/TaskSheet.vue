@@ -608,7 +608,7 @@ const moreSummary = computed(() => {
 
 <template>
   <dialog
-    ref="dialog" class="task-sheet bg-base-100 text-base-content p-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none sm:w-[36rem] sm:border-l sm:border-base-300 shadow-xl backdrop:bg-black/40"
+    ref="dialog" class="task-sheet bg-(--surface-raised) text-base-content p-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none sm:w-[36rem] sm:border-l sm:border-(--edge) shadow-xl"
     aria-labelledby="task-sheet-heading" data-shortcut-scope="sheet" @cancel="onCancel"
   >
     <div class="flex flex-col h-full">
@@ -719,7 +719,7 @@ const moreSummary = computed(() => {
                 />
               </div>
             </ClientOnly>
-            <div v-if="conflict" class="rounded-field border-[1.5px] border-base-300 bg-[var(--tone-rose)] px-3 py-2 flex flex-col gap-2 text-sm">
+            <div v-if="conflict" class="rounded-field border-[1.5px] border-(--edge) bg-[var(--tone-rose)] px-3 py-2 flex flex-col gap-2 text-sm">
               <p role="alert" class="flex items-start gap-2"><AppIcon name="warn" :size="16" class="mt-0.5 shrink-0" /><span><span class="font-semibold">{{ t('taskSheet.conflictTitle') }}</span> {{ t('taskSheet.conflictText') }}</span></p>
               <details class="sheet-more" :open="showTheirs" @toggle="showTheirs = ($event.target as HTMLDetailsElement).open">
                 <summary class="cursor-pointer inline-flex items-center min-h-9 font-semibold rounded-field">{{ t('taskSheet.conflictShowTheirs') }}</summary>
@@ -734,7 +734,7 @@ const moreSummary = computed(() => {
                 <button type="button" class="btn btn-sm btn-ghost max-sm:h-9" @click="discardDraft">{{ t('taskSheet.conflictDiscardMine') }}</button>
               </div>
             </div>
-            <div v-if="problemText" role="alert" class="rounded-field border-[1.5px] border-base-300 bg-[var(--tone-rose)] px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <div v-if="problemText" role="alert" class="rounded-field border-[1.5px] border-(--edge) bg-[var(--tone-rose)] px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
               <span class="flex items-start gap-2 flex-1 min-w-48"><AppIcon name="warn" :size="16" /><span>{{ problemText }}</span></span>
               <span class="flex gap-2">
                 <button v-if="!tooLong" type="button" class="btn btn-sm" @click="retry">{{ t('common.retry') }}</button>

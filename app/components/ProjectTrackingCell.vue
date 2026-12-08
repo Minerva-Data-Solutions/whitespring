@@ -15,8 +15,8 @@ const tr = computed(() => props.project.tracking)
   <div class="flex flex-col gap-1">
     <div class="flex items-center gap-2">
       <span class="num whitespace-nowrap">{{ project.budget?.budgetMinutes != null ? t('projectView.hoursOf', { closed: hours(tr.closedSeconds), budget: formatMinutes(project.budget.budgetMinutes) }) : t('projectView.hoursNoBudget', { closed: hours(tr.closedSeconds) }) }}</span>
-      <span v-if="tr.consumption != null" class="flex-1 min-w-12 max-w-24 h-2 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="img" :aria-label="`${t('summary.consumption')}: ${pctOf(tr.consumption)}`">
-        <span class="block h-full" :class="tr.consumption > 1 ? 'bg-[var(--late)]' : 'bg-base-content'" :style="{ width: `${Math.min(100, Math.round(tr.consumption * 100))}%` }" />
+      <span v-if="tr.consumption != null" class="flex-1 min-w-12 max-w-24 h-2 rounded-full border border-(--edge) bg-base-200 overflow-hidden" role="img" :aria-label="`${t('summary.consumption')}: ${pctOf(tr.consumption)}`">
+        <span class="block h-full" :class="tr.consumption > 1 ? 'bg-[var(--late)]' : 'bg-(--bar)'" :style="{ width: `${Math.min(100, Math.round(tr.consumption * 100))}%` }" />
       </span>
       <span v-if="tr.consumption != null && tr.consumption > 1" class="inline-flex items-center gap-1 text-[var(--late)] font-bold text-meta whitespace-nowrap"><AppIcon name="warn" :size="14" />{{ pctOf(tr.consumption) }}<span class="sr-only">: {{ t('projects.overBudget') }}</span></span>
     </div>

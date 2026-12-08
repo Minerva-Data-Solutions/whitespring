@@ -192,7 +192,7 @@ async function created(task: { id: string, title: string }) {
       </div>
       <!-- The view in use is filled in ink (as a project's sub-tabs), in light and dark alike; the pressed state says it too. -->
       <div class="join" role="group" :aria-label="t('board.view')">
-        <button v-for="v in (['list', 'board'] as const)" :key="v" type="button" class="btn btn-sm join-item gap-1.5" :class="view === v ? 'bg-base-content! text-base-100! border-base-content!' : ''" :aria-pressed="view === v" @click="setView(v)">
+        <button v-for="v in (['list', 'board'] as const)" :key="v" type="button" class="btn btn-sm join-item gap-1.5" :class="view === v ? 'pick-on' : ''" :aria-pressed="view === v" @click="setView(v)">
           <AppIcon :name="v === 'list' ? 'list' : 'grid'" :size="14" />{{ t(`board.${v}`) }}
         </button>
       </div>
@@ -311,7 +311,8 @@ async function created(task: { id: string, title: string }) {
    width the rows become columns (a container query, as a project's list). */
 .tl-head { display: none; }
 .tl-group { display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; font-size: 0.8125rem; font-weight: 700; background: var(--hover); border-top: 1px solid var(--line); }
-.tl-group.is-late { color: var(--late); }
+/* The heading sits on the hover wash, a step lighter than the card: the late colour leans 20 % to the text to keep 4.5:1. */
+.tl-group.is-late { color: color-mix(in oklab, var(--late) 80%, var(--color-base-content)); }
 [role="rowgroup"]:first-child .tl-group { border-top: 0; }
 .tl-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title start" "project actions" "meta meta";

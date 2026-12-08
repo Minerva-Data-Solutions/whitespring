@@ -173,7 +173,7 @@ const periodText = (r: Pick<Recurring, 'periodUnit' | 'every'>) => t(`accounting
           <legend class="font-semibold text-sm mb-1">{{ t('accounting.recurring.lines') }}</legend>
           <p id="recurring-lines-help" class="text-meta muted">{{ t('accounting.recurring.linesHelp') }}</p>
           <ol class="flex flex-col gap-2">
-            <li v-for="(l, i) in lines" :key="l.key" class="rounded-box border border-base-300 p-3">
+            <li v-for="(l, i) in lines" :key="l.key" class="rounded-box border border-(--edge) p-3">
               <fieldset class="grid grid-cols-2 sm:grid-cols-[minmax(6.5rem,1fr)_minmax(9rem,1.3fr)_minmax(10rem,1.6fr)_auto] gap-2 items-end" aria-describedby="recurring-lines-help">
                 <legend class="sr-only">{{ t('accounting.expenses.lines.label', { n: i + 1 }) }}</legend>
                 <label class="form-control min-w-0"><span class="label">{{ t('accounting.recurring.base') }}</span>

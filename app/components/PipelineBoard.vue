@@ -83,7 +83,7 @@ const NEEDS_STEP = ['prospect', 'talking', 'proposal_sent', 'active']
           <ul class="flex flex-col gap-2">
             <li v-for="c in col.clients" :key="c.id" class="relative">
               <article
-                :id="`card-${c.id}`" tabindex="-1" draggable="true" class="card bg-base-100 border border-base-300 p-3 gap-1 text-sm"
+                :id="`card-${c.id}`" tabindex="-1" draggable="true" class="card bg-base-100 border border-(--edge) p-3 gap-1 text-sm"
                 :aria-labelledby="`name-${c.id}`" @dragstart="dragging = c" @dragend="dragging = null; over = null"
               >
                 <NuxtLink :id="`name-${c.id}`" :to="`/clients/${c.id}`" class="font-semibold link link-hover break-words">{{ c.name }}</NuxtLink>
@@ -100,7 +100,7 @@ const NEEDS_STEP = ['prospect', 'talking', 'proposal_sent', 'active']
                     :aria-controls="`menu-${c.id}`" :aria-label="`${t('pipeline.move')} ${c.name}`" @click="openMenu = openMenu === c.id ? null : c.id"
                   >{{ t('pipeline.move') }}</button>
                 </div>
-                <ul v-if="openMenu === c.id" :id="`menu-${c.id}`" class="menu menu-sm bg-base-100 border border-base-300 rounded-box shadow" :aria-label="t('pipeline.moveTo', { name: c.name })" @keydown="menuKey($event, c)">
+                <ul v-if="openMenu === c.id" :id="`menu-${c.id}`" class="menu menu-sm bg-base-100 border border-(--edge) rounded-box shadow" :aria-label="t('pipeline.moveTo', { name: c.name })" @keydown="menuKey($event, c)">
                   <li v-for="s in STAGES.filter(x => x !== c.stage)" :key="s"><button type="button" @click="pick(c, s)">{{ t(`pipeline.stage.${s}`) }}</button></li>
                 </ul>
               </article>

@@ -166,11 +166,11 @@ const agingLabel = (b: Outstanding['aging'][number]) => (b.toDays === null ? t('
 /* Very large text: the days may wrap, the amounts never. */
 @container (max-width: 13rem) { .aging-when { white-space: normal; width: auto; } }
 /* One bar, the whole pending amount: not due yet (sand) and overdue (hatched coral), ink outline. */
-.owed-bar { display: flex; height: 0.875rem; width: 100%; overflow: hidden; border: 1.5px solid var(--color-base-content); border-radius: 999px; }
+.owed-bar { display: flex; height: 0.875rem; width: 100%; overflow: hidden; border: 1.5px solid var(--edge-ink); border-radius: 999px; }
 .owed-bar > span { height: 100%; }
-.owed-open { background: var(--tone-sand); }
+.owed-open { background: var(--tone-sky); } /* what is not due yet is fine: never the warning tone */
 /* A part too thin to see: a notch standing out of the bar at its end. */
-.owed-notch { position: absolute; top: -0.25rem; width: 0.3125rem; height: 1.375rem; border: 1.5px solid var(--color-base-content); border-radius: 2px; }
+.owed-notch { position: absolute; top: -0.25rem; width: 0.3125rem; height: 1.375rem; border: 1.5px solid var(--edge-ink); border-radius: 2px; }
 .see-all { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); border-radius: var(--radius-field); padding: 0.125rem 0.375rem; margin: -0.125rem -0.375rem; }
 .see-all:hover { background: var(--hover); text-decoration-color: currentColor; }
 /* «Vençut ▾»: the disclosure of the breakdown, a quiet button that reads as the label it is. */

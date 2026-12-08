@@ -209,3 +209,12 @@ Decisions preses en construir-ho, INICIALS (el detall a [docs/product-spec.md](.
   el dona el servidor.
 - **Auditoria:** `theme.create`, `theme.update`, `theme.share`, `theme.unshare`, `theme.archive`, `theme.restore`; el
   per defecte, dins de `settings.update`. Canviar la pròpia preferència no s'audita.
+
+## Colors v2 (v0.36.1)
+
+- Rols derivats per a tots els temes a `app/assets/css/main.css` (vores, selecció, elevació, barra, «ara», vel). Els
+  foscos els calculen amb `color-mix` a partir del primari i la base; un tema propi fosc els rep en hex des de
+  `server/services/themes/css.ts` (`darkRoles`), amb la selecció rebaixada fins que el text hi arriba a 4,5:1.
+- Dracula: tons, «tard», línia i focus nous a `shared/utils/theme-presets.ts`; `main.css` els repeteix i
+  `tests/themes-presets.test.ts` comprova que coincideixen.
+- Decisions a [docs/decisions.md](../../docs/decisions.md#colors-i-moviment-camí-ràpid-v0361-fusionada).
