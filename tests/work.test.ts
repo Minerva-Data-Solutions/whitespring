@@ -10,6 +10,7 @@ import { setInitialBudget } from '../server/services/budgets'
 import { createTask, createTasksFromLines, getTask, listTaskPage, listTasks, updateTask } from '../server/services/tasks'
 import { updateUser } from '../server/services/users'
 import { joinPages } from '../shared/utils/task-list'
+import { MAX_TASK_LINES, taskTitlesFromLines } from '../shared/utils/task-lines'
 import { expectFail, makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -124,6 +125,18 @@ describe('tasks (B15, B32, B33)', () => {
     expect(first.map(t => t.title)).toEqual(['Wireframes', 'Copy', 'Deploy'])
     expect(again).toEqual(first)
     expect(await listTasks(ana, { projectId: p.id })).toHaveLength(3)
+  })
+
+  it('paste-a-list takes up to 500 lines at once, as the contract says; the contract refuses 501 (v0.36.2: it cut at 200)', async () => {
+    const { ana, area } = await setup()
+    const p = await createProject(ana, { areaId: area.id, name: 'Long list' })
+    const lines = Array.from({ length: MAX_TASK_LINES }, (_, i) => `Task ${i + 1}`)
+    expect(routes.createTasksFromLines.body!.safeParse({ lines }).success).toBe(true)
+    expect(routes.createTasksFromLines.body!.safeParse({ lines: [...lines, 'One more'] }).success).toBe(false)
+    const created = await createTasksFromLines(ana, p.id, lines)
+    expect(created).toHaveLength(500)
+    expect(created.at(-1)!.title).toBe('Task 500')
+    expect(taskTitlesFromLines([...lines, 'One more'])).toHaveLength(501) // the preview counts them all, so the form can say so
   })
 
   it('each listed task says its logged minutes (closed sessions only) and its subtasks done of all', async () => {

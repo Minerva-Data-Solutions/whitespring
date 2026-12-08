@@ -27,13 +27,13 @@ export const isThemePresetId = (v: string): v is ThemePresetId => (THEME_PRESET_
 
 export const WHITESPRING_LIGHT_COLORS: ThemePresetColors = {
   background: '#f2ece0', surface: '#fbf8f2', text: '#342f2b', line: '#342f2b', primary: '#4d5575', primaryText: '#f8f5ef',
-  accent: '#e56343', success: '#4f7a5a', warning: '#c98a2b', error: '#b8483a', focus: '#4d5575',
-  toneSky: '#c9d4e6', toneSage: '#c6d9ba', toneSand: '#ecd8af', toneRose: '#edc6b8', toneLilac: '#e1c4e5', toneTeal: '#a7d7d3',
+  accent: '#e56343', success: '#4f7a5a', warning: '#c98a2b', error: '#b83c55', focus: '#4d5575',
+  toneSky: '#c9d4e6', toneSage: '#c6d9ba', toneSand: '#ecd8af', toneRose: '#f9c0c4', toneLilac: '#e1c4e5', toneTeal: '#a7d7d3',
 }
 export const WHITESPRING_DARK_COLORS: ThemePresetColors = {
   background: '#1b1917', surface: '#24211e', text: '#ede6d9', line: '#8f887d', primary: '#8f98bd', primaryText: '#1b1917',
-  accent: '#e56343', success: '#87b08f', warning: '#e0a94f', error: '#e07a6b', focus: '#a9b1d3',
-  toneSky: '#324a63', toneSage: '#3c4e31', toneSand: '#5d4d2d', toneRose: '#603e33', toneLilac: '#553e58', toneTeal: '#205050',
+  accent: '#e56343', success: '#87b08f', warning: '#e0a94f', error: '#e37a89', focus: '#a9b1d3',
+  toneSky: '#324a63', toneSage: '#3c4e31', toneSand: '#5d4d2d', toneRose: '#673c40', toneLilac: '#553e58', toneTeal: '#205050',
 }
 
 export interface ThemePreset {
@@ -43,9 +43,9 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
-  { id: 'auto', name: 'Automàtic', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#a23a1f' },
-  { id: 'whitespring-light', name: 'Whitespring clar', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#a23a1f' },
-  { id: 'whitespring-dark', name: 'Whitespring fosc', base: 'dark', colors: WHITESPRING_DARK_COLORS, late: '#f0906f' },
+  { id: 'auto', name: 'Automàtic', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#aa2e4a' },
+  { id: 'whitespring-light', name: 'Whitespring clar', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#aa2e4a' },
+  { id: 'whitespring-dark', name: 'Whitespring fosc', base: 'dark', colors: WHITESPRING_DARK_COLORS, late: '#f08695' },
   // Dracula: page = the darker background of Dracula's own UI kit (#21222c), cards = Background, outlines =
   // Comment lifted (below). Incidents as text: Red mixed 80/20 with Foreground (#fe7674, 5.5:1 on the cards), calmer than pure Red for
   // dates and amounts that stay on screen for hours; Red itself stays the error colour. Tones (colors v2): each official

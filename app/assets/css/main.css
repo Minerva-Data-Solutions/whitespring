@@ -35,7 +35,7 @@
   --color-success-content: #f8f5ef;
   --color-warning: #c98a2b;
   --color-warning-content: #2b241c;
-  --color-error: #b8483a;
+  --color-error: #b83c55;
   --color-error-content: #fbf8f2;
   --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
@@ -70,7 +70,7 @@
   --color-success-content: #1b1917;
   --color-warning: #e0a94f;
   --color-warning-content: #1b1917;
-  --color-error: #e07a6b;
+  --color-error: #e37a89;
   --color-error-content: #1b1917;
   --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
@@ -233,10 +233,11 @@ h1 {
   --hover: color-mix(in oklab, var(--color-base-content) 6%, transparent);
   --focus: #4d5575; /* keyboard focus: slate indigo, 6:1 on stone and paper. Not the coral: moving with Tab is not an incident */
   --chart-result: #4d5575; /* a flow chart's result line: slate, never the brand's primary (it may be coral) */
-  --late: #a23a1f; /* incidents (overdue, over budget, overlap): coral as text, 4.5:1 on paper and stone */
+  --late: #aa2e4a; /* incidents (overdue, over budget, overlap): crimson as text (5.6:1 on stone), a hue apart from the coral
+     an installation may pick as its brand (v0.36.2); the rose tone that fills them is pink, not peach, for the same reason */
   --hatch: color-mix(in oklab, var(--color-base-content) 16%, transparent);
   /* Six category tones, told apart on purpose: the closest pair is 0.050 apart in OKLab (product/design/paletes/build.mjs). */
-  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
   /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
   --tone-now: color-mix(in oklab, var(--tone-sky) 60%, var(--color-base-100)); --tone-running: var(--tone-sage); /* «Ara»: a wash of sky, lighter than a sky block */
   /* The Whitespring mark (BrandMark): keep in step with MARK_COLORS in shared/utils/brand-mark.ts. */
@@ -263,7 +264,9 @@ h1 {
   --now-edge: var(--edge-ink); /* the «Ara» card's outline */
   --meter: var(--tone-sky); --meter-over: var(--tone-rose); /* a meter's fill, and past its budget */
   --clash-wash: 9%; --clash-stripe: 16%; /* overlapping sessions on a timeline: how much of «late» washes them */
-  --veil: oklch(0% 0 0 / .4); /* behind a dialog or the task sheet */
+  /* Behind a dialog, the task sheet or the phone's menu: an ink at some opacity (two values, so the page under it can
+     also be worked out as one solid colour: the scrollbar's gutter below). */
+  --veil-ink: #000; --veil-alpha: 40%; --veil: color-mix(in srgb, var(--veil-ink) var(--veil-alpha), transparent);
   --sel-sub-bg: var(--color-base-100); /* a second-level menu's current item */
   /* Motion (colors v2): two curves and three lengths for the whole app: a quick ease-out for small things (menus, rows),
      a gentler deceleration for what covers the page (dialogs, the sheet, veils, the theme crossfade). Nothing moves with
@@ -288,7 +291,7 @@ h1 {
   --now-edge: var(--edge); --meter: var(--bar); --meter-over: var(--late); --tab-mark: var(--sel-mark);
   --att-high: var(--color-base-100); --att-mid: var(--color-base-100); --att-high-mark: var(--late); --att-mid-mark: color-mix(in oklab, var(--color-warning) 62%, var(--color-base-100)); --att-low: var(--color-base-100); --clash-wash: 5%; --clash-stripe: 11%;
   --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
-  --veil: rgb(0 0 0 / .55);
+  --veil-alpha: 55%;
   --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
   --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
   --shadow-ink: rgba(0, 0, 0, .5);
@@ -310,16 +313,16 @@ h1 {
     --now-edge: var(--edge); --meter: var(--bar); --meter-over: var(--late); --tab-mark: var(--sel-mark);
     --att-high: var(--color-base-100); --att-mid: var(--color-base-100); --att-high-mark: var(--late); --att-mid-mark: color-mix(in oklab, var(--color-warning) 62%, var(--color-base-100)); --att-low: var(--color-base-100); --clash-wash: 5%; --clash-stripe: 11%;
     --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
-    --veil: rgb(0 0 0 / .55);
+    --veil-alpha: 55%;
     --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
     --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
     --shadow-ink: rgba(0, 0, 0, .5);
   }
 }
 :root[data-theme="whitespring-dark"] {
-  --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f; --now: #e0a94f; --btn-edge: var(--color-base-300);
+  --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
   --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
-  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 /* The other presets' tokens: the same values as shared/utils/theme-presets.ts. */
 :root[data-theme="dracula"] {
@@ -338,14 +341,14 @@ h1 {
   /* Selected: a tint of Solarized blue with a blue bar, not a block of base02 (three of those competed with the cards). */
   --sel-bg: color-mix(in oklab, #268bd2 34%, var(--color-base-100)); --sel-fg: var(--color-base-content); --sel-edge: #1d77b0; --sel-mark: #1d77b0; /* blue 80 % over base03: 3:1 on the tint */
   --tab-mark: var(--sel-mark); --tone-now: color-mix(in oklab, #268bd2 8%, var(--color-base-100)); /* «Ara» below «selected», as on dark themes */
-  --veil: color-mix(in oklab, #002b36 40%, transparent); /* base03, not black: no khaki over the cream */
+  --veil-ink: #002b36; /* base03, not black: no khaki over the cream */
   --tone-sky: #d5e3ea; --tone-sage: #e1e5c4; --tone-sand: #efe0b8; --tone-rose: #f2d5c8; --tone-lilac: #e3dcee; --tone-teal: #cfe8e2;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f; --now: #e0a94f; --btn-edge: var(--color-base-300);
+    --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f08695; --now: #e0a94f; --btn-edge: var(--color-base-300);
     --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
-    --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
+    --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
   }
 }
 
@@ -900,6 +903,14 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 /* The veil darkens in step with the box, so the focused field is still once the box has landed. */
 :is(.modal.modal-open, .modal[open], .modal:target) { background-color: var(--veil); }
 .task-sheet::backdrop { background-color: var(--veil); }
+/* A dialog or the phone's menu locks the page and keeps the scrollbar's gutter (DaisyUI's `--page-scroll-lock`), which
+   takes the root's background colour: DaisyUI's, a lighter strip down the right edge beside the veil. It takes the page
+   under the same veil instead, darkening with it; and the menu's overlay is that veil too (v0.36.2). */
+:root {
+  --page-scroll-bg: var(--page-scroll-lock) color-mix(in srgb, var(--color-base-200), var(--veil-ink) var(--veil-alpha));
+  transition: var(--page-scroll-lock) background-color var(--dur-panel) var(--ease-drawer);
+}
+.drawer-toggle:checked ~ .drawer-side > .drawer-overlay { background-color: var(--veil); }
 .modal { transition: overlay var(--dur-panel) allow-discrete, visibility var(--dur-panel) allow-discrete, background-color var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out); }
 /* Open: visible on the first frame (as DaisyUI does), so the focus moved into it on opening lands. */
 :is(.modal.modal-open, .modal[open], .modal:target) { transition: visibility 0s allow-discrete, background-color var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out); }
@@ -928,7 +939,7 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease-drawer); }
 @media (prefers-reduced-motion: reduce) {
   .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, [data-board-menu],
-  .today-now, .status-pill, .pick-on, .nav-item, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
+  :root, .today-now, .status-pill, .pick-on, .nav-item, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
   .modal-box { scale: none; translate: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

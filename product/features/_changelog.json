@@ -1,4 +1,11 @@
 {
+  "v0.36.2": {
+    "status": "planned",
+    "theme": "Seguiment de colors v2: incidències en carmí, mòbil, llistes de 500 i guarda de documents",
+    "features": [
+      "colors-v2-follow-ups"
+    ]
+  },
   "v0.36.1": {
     "status": "planned",
     "theme": "Colors i moviment: Dracula i el flux de color de tota l'app al 9/10, moviment subtil",

@@ -36,6 +36,10 @@ We will always follow a MAJOR.MINOR.SMALL_CHANGE convention, and we will only pr
 ## Considerations
 If we didn't go through `/release-refactor-review` skill before commiting, inform the user and stop the process.
 
+Before every commit and push, run `bun run check:docs`; for a pull request, also `bun scripts/docs-guard.ts <base> <head>`.
+If it fails, a document lost most of its text: restore it, or, when the cut is on purpose, run it again with
+`DOCS_GUARD_ALLOW=<paths>` and say why in the commit. Never ship over a failing docs guard.
+
 ## Remotes
 We usualy have two remotes:
 - `origin`: github remote

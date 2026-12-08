@@ -591,7 +591,20 @@ Sense desplegar fins a l'OK del propietari. Captures a [docs/screenshots/colors-
 | Temes propis foscos | INICIAL | el servidor deriva els mateixos rols en hex i baixa el tint del seleccionat fins que el text arriba a 4,5:1; el que necessita transparència o percentatges (vel, vora de píndoles, rentat de conflictes) es queda amb el valor de `:root` |
 | Moviment | INICIAL | només `transform`, `opacity` i colors; dues corbes (`--ease-out` per a menús i files, `--ease-drawer` per al que cobreix la pàgina) i tres durades (140, 180 i 220 ms); res en accions de teclat freqüents (moure's pels temes amb les fletxes no fa fos); amb `prefers-reduced-motion: reduce` no es mou res |
 | Canvi de tema | INICIAL | *view transition* de 200 ms (dues instantànies); una transició de color sobre `*` bloquejava ~360 ms |
-| Color de marca de la instal·lació | PENDENT (propietari) | a les captures de Whitespring clar el primari és el corall de prova del seed e2e, proper al corall d'incidència; és un paràmetre de l'administrador i no s'ha tocat |
+| Color de marca de la instal·lació | resolt a la v0.36.2 (a sota) | a les captures de Whitespring clar el primari és el corall de prova del seed e2e, proper al corall d'incidència; és un paràmetre de l'administrador i no s'ha tocat |
+
+## Seguiment de colors v2 (camí ràpid, v0.36.2, en revisió)
+
+Encàrrec del propietari (2026-12-08), després de publicar la v0.36.1. Brief i spec:
+[colors-v2-follow-ups](../product/specs/colors-v2-follow-ups.md); resultats a [verification](verification.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Color de marca de la instal·lació | INICIAL | resol el PENDENT de la v0.36.1: la marca no es toca (és de la instal·lació); són les incidències de Whitespring clar, fosc i Automàtic les que passen del corall (to ~35°) a un carmí i un rosa (~12–14°), amb una prova que les manté a ≥ 20° del corall de marca i de l'accent |
+| Selector de persona al mòbil | INICIAL | fila pròpia per sota de 640 px a Planificació i Temps |
+| Vora de desplaçament amb un diàleg | INICIAL | pren el color de la pàgina sota el vel (`--veil-ink` + `--veil-alpha`); el menú del mòbil fa servir el mateix vel |
+| «Enganxa una llista» | INICIAL | 500 línies (`MAX_TASK_LINES`), com el contracte; cap retall silenciós; el formulari avisa i no envia per sobre |
+| Guarda de documents | INICIAL | `scripts/docs-guard.ts`: falla si un document desapareix o perd ≥ 40 % i ≥ 30 línies respecte a `main`; dins `bun run test` i a les skills de revisió i publicació (no hi ha CI) |
 
 ## ADR
 
