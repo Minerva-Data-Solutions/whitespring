@@ -7,4 +7,4 @@ Whitespring.
 |---|---|---|
 | `accounting-home-glance` | [brief](../features/accounting-home-glance.md) | [spec](../specs/accounting-home-glance.md) |
 
-**Estat:** construïda (OR-1 a OR-3), pendent de publicar.
+**Estat:** publicada (2026-12-08), amb la v0.36.0.

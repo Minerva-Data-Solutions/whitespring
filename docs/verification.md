@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.35.0 — Inici de comptabilitat d'un cop d'ull (construïda, pendent de publicar)
+## v0.35.0 — Inici de comptabilitat d'un cop d'ull (publicada 2026-12-08)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -14,8 +14,10 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Text gran i xifres llargues | Captures a 1440, 1280 al 200 %, 1100, 375 (clar i fosc), 320 amb set xifres (també al 125 %) i 375 amb set xifres al 200 %; mesura del total: a 1,75rem sortia 52 px de la targeta, ara `min(1.75rem, 14cqi)` només sota 15rem (acaba a 301 de 322 px) | sense desplaçament lateral; la barra superior i la de navegació de l'app es tapen al 200 % (fora d'abast) |
 | Jutge d'UI/UX | Codex `gpt-6-astra`, captures i codi, 12 rondes: 8/7,5 → 8,5/8,2 → 8,7/8,6 → 8,8/8,8 → 9,0/8,7 → 8,9/8,8 → 8,9/8,8 → 8,8/8,7 (des d'aquí, també amb text gran) → 8,9/8,8 → 9,0/8,9 → 9,0/9,0 → **9,1/9,0** («I would ship the reviewed scope») | aprovat |
 | Tipus | `bun run typecheck` | net |
+| Després de fusionar `main` (v0.33.2, v0.34.0, v0.36.0) | `bun run test`, `bun run typecheck`, `bun run build` i els e2e de comptabilitat | 130 fitxers, 1.353 en verd i 2 omeses; tipus net; e2e 39 de 39 |
+| Desplegament | Dokploy des de `main` 94ebd88 (PR #20, 2026-12-08, ordre a les 10:09 UTC, `done` a les 10:10 UTC), amb la v0.36.0; etiqueta v0.35.0 a GitHub i Gitea, release a GitHub. Comprovat des de fora: `/health`, `/ready` i `/login` 200; `/accounting/dashboard` 401 sense sessió; l'OpenAPI porta `cashTotals`. L'Inici amb sessió no s'ha mirat a producció | publicada |
 
-## v0.36.0 — tasques, taulers i projectes revisats (2026-12-07, fusionada; desplegament pendent)
+## v0.36.0 — tasques, taulers i projectes revisats (publicada 2026-12-08)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -27,7 +29,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Proves de comportament | `bun run test` (2026-12-07) | Sobre el codi final: 130 fitxers, 1.353 correctes, 2 omeses. En una passada anterior l'única fallada va ser `calendar-pull` › «moving the event…», el flake conegut (també falla a `origin/main`, 4 de 6 cops) |
 | Tipus | `bun run typecheck` | net |
 | E2E | Suite sencera (2026-12-07, 56 min) sobre la build de la ronda 1 del jutge: 1.344 correctes, 50 omeses, 8 fallades. Totes explicades i corregides o descartades: `resilience` (2) esperava les adreces d'abans (`/tasks/page`, `?health=true`); la prova de més d'una pàgina creava 500 tasques d'un cop, però enganxar una llista en crea com a màxim 200 (ara en tres tandes); el nom de l'enllaç d'una subtasca tenia un espai abans de la coma (ara un sol `aria-label`); a la fitxa, en un conflicte, el clic a «Mostra la seva versió» queia fora perquè l'ajuda de sobre desapareixia en perdre el focus l'editor (ara l'ajuda va a sota); `keyboard` (2): Retorn no envia el diàleg «Planifica» obert des de la paleta; falla igual sobre una build d'`origin/main` (2026-12-08, 00:10), no és d'aquesta branca (que no toca la planificació) i queda per corregir a part. Sobre la build de la ronda 9: `keyboard-task-board`, `keyboard-palette`, `project-health`, `project-drafts`, `project-move` i les vistes de tasques, projectes, Avui i teclat d'`a11y` amb axe (escriptori i mòbil, clar i fosc), 272 en verd i només les fallades d'abans. Sobre la build final, amb aquestes correccions: `resilience`, `keyboard-task-sheet`, `keyboard-task-list`, `keyboard-project-today` i les vistes de tasques i projectes d'`a11y`, 97 en verd. `keyboard` torna a fallar igual sobre la build final i sobre `origin/main` | en verd, excepte `keyboard` (ja fallava a `main`) |
-| Desplegament | No fet des d'aquest entorn: no hi ha el remot de Gitea (`minerva`) ni credencials de Dokploy. Queda per al propietari: etiqueta v0.36.0 a GitHub i Gitea, release i desplegament a Dokploy des de `main` | pendent |
+| Desplegament | Amb la v0.35.0: Dokploy des de `main` 94ebd88 (PR #20, 2026-12-08, `done` a les 10:10 UTC), etiqueta v0.36.0 (2eb981f) a GitHub i Gitea, release a GitHub. Comprovat des de fora: `/health`, `/ready` i `/login` 200; `/tasks/page` 401 sense sessió; l'OpenAPI té `/tasks/page`. Les pantalles amb sessió no s'han mirat a producció | publicada |
 
 ## v0.34.0 — temes (publicada 2026-12-07)
 

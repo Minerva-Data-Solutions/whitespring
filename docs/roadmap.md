@@ -28,6 +28,8 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.36.0 | 2026-12-08 | Tasques i Projectes revisats fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules |
+| v0.35.0 | 2026-12-08 | Inici de comptabilitat d'un cop d'ull: per cobrar i per pagar amb vençut per dies de retard, i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix |
 | v0.34.0 | 2026-12-07 | Temes: sis predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i per defecte de la instal·lació, temes propis amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP |
 | v0.33.2 | 2026-12-07 | Marca nova de Whitespring, «Biaix»: la W plegada al menú, l'entrada, el portal i la landing, i com a icona per defecte de l'app instal·lable i `/favicon.ico` |
 | v0.33.1 | 2026-12-07 | La pàgina de dreceres a l'app (`/shortcuts`, del mateix registre que `?`); a Avui, «Necessita atenció» com a botó amb comptador i la llista ràpida al costat d'«Ara», desplaçable |
@@ -56,11 +58,11 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
-Feta, sense publicar: **v0.36.0**, Tasques i Projectes revisats per dos jutges externs fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules ([brief](../product/features/ui-review-tasks-projects.md) · [changelog](../product/v0.36.0/changelog.md)).
+Publicada el 2026-12-08: **v0.36.0**, Tasques i Projectes revisats per dos jutges externs fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules ([brief](../product/features/ui-review-tasks-projects.md) · [changelog](../product/v0.36.0/changelog.md)).
 
 Publicada el 2026-12-07: **v0.34.0**, temes ([changelog](../product/v0.34.0/changelog.md) · [brief](../product/features/themes.md) · [spec](../product/specs/themes.md)): sis predeterminats (Automàtic, Whitespring clar i fosc, Dracula, Nord i Solarized clar), tema per persona desat al servidor i per defecte de la instal·lació, temes propis privats o compartits amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP (grup `Themes`). Migració additiva 0054.
 
-Construïda, pendent de publicar: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([changelog](../product/v0.35.0/changelog.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix.
+Publicada el 2026-12-08: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([changelog](../product/v0.35.0/changelog.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix.
 
 Publicada el 2026-12-07: la v0.33.2 ([changelog](../product/v0.33.2/changelog.md)), la marca nova de Whitespring, «Biaix», al menú, l'entrada, el portal i la landing, i com a icona per defecte de l'app instal·lable i `/favicon.ico`.
 

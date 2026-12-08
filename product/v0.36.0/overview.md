@@ -7,4 +7,4 @@ externs fins al 9/10 en UI i en UX: es decideix què fer sense obrir cada fitxa,
 |---|---|---|---|
 | `ui-review-tasks-projects` | — (camí ràpid; [revisions](../plans/ui-review-tasks-projects/assets/)) | [brief](../features/ui-review-tasks-projects.md) | — |
 
-**Estat:** feta, sense publicar (2026-12-07).
+**Estat:** publicada (2026-12-08), amb la v0.35.0.

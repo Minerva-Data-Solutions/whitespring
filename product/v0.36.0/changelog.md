@@ -1,8 +1,8 @@
 # Changelog — v0.36.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **sense publicar**.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (2026-12-08).
 
-## [Unreleased]
+## [0.36.0] — 2026-12-08
 
 ### Added
 

@@ -553,7 +553,7 @@ Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). S
 | API i agents (13) | INICIAL | `/api/v1/themes` i eines MCP; la preferència és `personOnly`; arxivar és `confirm: 'destructive'`; cap `approval` |
 | Diferències en construir-ho ([spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)) | INICIAL | `preview` en lloc de `dryRun` (reservat per l'MCP); predeterminats de només lectura (403); colors canviats de Solarized i Nord pel contrast i tons propis a les tres paletes; el CSS d'un tema propi viatja a `/me` (`activeTheme.css`) i el pinta `app.vue`, sense plugin de servidor; el nom mai arriba al CSS; arxivar o deixar de compartir torna les tries al per defecte i la instal·lació a `auto`; la importació de DaisyUI mapa deu claus i converteix `oklch`; el color de marca només al Whitespring clar; desar a l'editor espera la comprovació pendent |
 
-## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, construïda)
+## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, publicada 2026-12-08)
 
 CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una captura de l'inici d'Akaunting. Detall a la
 [spec](../product/specs/accounting-home-glance.md).
