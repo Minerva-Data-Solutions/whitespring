@@ -82,7 +82,7 @@ async function unlink(taskId: string) {
             <p class="text-meta muted">{{ t(`requests.threadHelp.${audience}`) }}</p>
             <ul class="rows">
               <li v-for="c in shown" :key="c.id" class="flex gap-3 items-start">
-                <span class="grid place-items-center size-8 shrink-0 rounded-full border border-base-300 font-bold text-sm" :class="c.fromClient ? 'bg-[var(--tone-sky)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ c.authorName.trim().charAt(0).toUpperCase() }}</span>
+                <span class="grid place-items-center size-8 shrink-0 rounded-full border border-(--edge) font-bold text-sm" :class="c.fromClient ? 'bg-[var(--tone-sky)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ c.authorName.trim().charAt(0).toUpperCase() }}</span>
                 <div class="min-w-0 flex-1">
                   <p class="text-sm flex flex-wrap items-center gap-x-2"><span class="font-semibold">{{ c.authorName }}</span><span v-if="c.fromClient" class="badge badge-sm">{{ t('comments.client') }}</span><span class="text-meta muted">{{ when(c.createdAt) }}</span></p>
                   <p class="whitespace-pre-line mt-0.5">{{ c.body }}</p>

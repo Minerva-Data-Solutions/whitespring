@@ -37,7 +37,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
   <div class="landing min-h-screen bg-base-200 text-base-content">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-field focus:bg-base-100 focus:p-2">{{ t('app.skip') }}</a>
 
-    <header class="border-b-[1.5px] border-base-300 bg-base-100">
+    <header class="border-b-[1.5px] border-(--edge) bg-base-100">
       <div class="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <NuxtLink to="/" class="flex items-center gap-2.5 text-lg font-bold">
           <BrandMark class="size-8" />Whitespring
@@ -54,7 +54,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
         </div>
       </div>
       <!-- Phone: the same three sections in a row of their own, no menu to open. -->
-      <nav class="flex border-t-[1.5px] border-base-300 md:hidden" :aria-label="t('landing.nav.label')">
+      <nav class="flex border-t-[1.5px] border-(--edge) md:hidden" :aria-label="t('landing.nav.label')">
         <a v-for="[href, key] in anchors" :key="href" :href="href" class="flex min-h-11 flex-1 items-center justify-center text-sm font-medium">{{ t(`landing.nav.${key}`) }}</a>
       </nav>
     </header>
@@ -97,7 +97,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
       </section>
 
       <section class="mx-auto mt-10 max-w-6xl px-4 sm:px-6" :aria-label="t('landing.factsLabel')">
-        <ul class="facts grid border-y-[1.5px] border-base-300 lg:grid-cols-4">
+        <ul class="facts grid border-y-[1.5px] border-(--edge) lg:grid-cols-4">
           <li v-for="f in facts" :key="f" class="py-4 lg:px-5 lg:first:pl-0">
             <span class="block font-semibold">{{ t(`landing.facts.${f}.title`) }}</span>
             <span class="muted mt-0.5 block text-sm">{{ t(`landing.facts.${f}.text`) }}</span>
@@ -112,7 +112,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
           <h3 class="group-title">{{ t(`landing.groups.${g.key}`) }}</h3>
           <div class="mt-4 grid items-start gap-6" :class="{ 'lg:grid-cols-2': g.shot }">
             <ul class="features grid gap-3 sm:grid-cols-2" :class="{ 'lg:order-2': g.side === 'left' }">
-              <li v-for="f in g.items" :key="f" class="feature rounded-box border-[1.5px] border-base-300 bg-base-100 p-5">
+              <li v-for="f in g.items" :key="f" class="feature rounded-box border-[1.5px] border-(--edge) bg-base-100 p-5">
                 <h4 class="font-bold leading-snug">{{ t(`landing.features.${f}.title`) }}</h4>
                 <p class="muted mt-2 text-sm leading-relaxed">{{ t(`landing.features.${f}.text`) }}</p>
                 <a v-if="f === 'install' && desktop" :href="desktop" class="link mt-2 inline-block text-sm font-medium" rel="noopener">{{ t('landing.features.install.download') }}</a>
@@ -138,7 +138,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
 
       <!-- Agents: the API and MCP are the doors the app itself uses; what is sensitive is proposed and a person approves. -->
       <section id="agents" class="section mx-auto max-w-6xl scroll-mt-4 px-4 sm:px-6" aria-labelledby="agents-title">
-        <div class="grid items-start gap-8 rounded-box border-[1.5px] border-base-300 bg-base-100 p-5 sm:p-10 lg:grid-cols-2 lg:gap-10">
+        <div class="grid items-start gap-8 rounded-box border-[1.5px] border-(--edge) bg-base-100 p-5 sm:p-10 lg:grid-cols-2 lg:gap-10">
           <div class="min-w-0">
             <h2 id="agents-title" class="text-[1.75rem] font-bold leading-tight sm:text-3xl">{{ t('landing.agentsTitle') }}</h2>
             <p class="mt-3">{{ t('landing.agentsSub') }}</p>
@@ -149,7 +149,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
               </li>
             </ul>
           </div>
-          <div class="min-w-0 rounded-box border-[1.5px] border-base-300 bg-base-200 p-4 text-sm sm:p-5">
+          <div class="min-w-0 rounded-box border-[1.5px] border-(--edge) bg-base-200 p-4 text-sm sm:p-5">
             <p class="font-semibold">{{ t('landing.agents.codeTitle') }}</p>
             <ul class="mt-3 space-y-2">
               <li v-for="[m, p] in calls" :key="p" class="flex min-w-0 flex-col sm:flex-row sm:gap-3">
@@ -168,8 +168,8 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
         <h2 id="install-title" class="max-w-2xl text-[1.75rem] font-bold leading-tight sm:text-3xl">{{ t('landing.installTitle') }}</h2>
         <p class="mt-3 max-w-2xl">{{ t('landing.installSub') }}</p>
         <ol class="mt-8 grid gap-3 lg:grid-cols-3">
-          <li v-for="n in [1, 2, 3]" :key="n" class="flex min-w-0 flex-col rounded-box border-[1.5px] border-base-300 bg-base-100 p-5">
-            <span class="grid size-8 place-items-center rounded-full border-[1.5px] border-base-300 text-sm font-bold" aria-hidden="true">{{ n }}</span>
+          <li v-for="n in [1, 2, 3]" :key="n" class="flex min-w-0 flex-col rounded-box border-[1.5px] border-(--edge) bg-base-100 p-5">
+            <span class="grid size-8 place-items-center rounded-full border-[1.5px] border-(--edge) text-sm font-bold" aria-hidden="true">{{ n }}</span>
             <h3 class="mt-4 font-bold">{{ t(`landing.install.s${n}t`) }}</h3>
             <p class="muted mt-2 text-sm leading-relaxed">{{ t(`landing.install.s${n}d`) }}</p>
             <code v-if="n < 3" class="mt-4 block overflow-x-auto rounded-field bg-base-200 px-3 py-2 font-mono text-[0.8125rem]">{{ t(`landing.install.s${n}c`) }}</code>
@@ -184,7 +184,7 @@ const anchors = [['#funcions', 'features'], ['#agents', 'agents'], ['#instal-lac
       </section>
     </main>
 
-    <footer class="section border-t-[1.5px] border-base-300 bg-base-100">
+    <footer class="section border-t-[1.5px] border-(--edge) bg-base-100">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm sm:px-6">
         <span>{{ t('landing.footer') }}</span>
         <span class="flex flex-wrap gap-5">

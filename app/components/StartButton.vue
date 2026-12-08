@@ -8,7 +8,7 @@ const running = computed(() => timer.state.value?.current?.taskId === props.task
 
 <template>
   <button
-    type="button" class="btn btn-sm btn-circle shrink-0" :class="running ? 'bg-base-content! text-base-100! border-base-content!' : ''"
+    type="button" class="btn btn-sm btn-circle shrink-0" :class="running ? 'pick-on' : ''"
     :aria-label="`${running ? t('timer.pause') : t('timer.start')}: ${label ?? ''}`" :title="running ? t('timer.pause') : t('timer.start')"
     @click="running ? timer.stop() : timer.start(taskId)"
   >

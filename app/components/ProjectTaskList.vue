@@ -94,7 +94,7 @@ defineExpose({ shown, checks, toggleSelecting })
       </div>
       <template v-else>
         <!-- Column names for the wide layout only: every control in a row carries its own name for screen readers. -->
-        <div class="@max-5xl:hidden grid gap-x-3 px-4 py-2.5 border-b border-base-300 text-[0.8125rem] font-semibold muted" :class="checks ? 'grid-cols-[2.25rem_2.25rem_minmax(12rem,1fr)_9.5rem_11rem_14rem_2.25rem]' : 'grid-cols-[2.25rem_minmax(12rem,1fr)_9.5rem_11rem_14rem_2.25rem]'" aria-hidden="true">
+        <div class="@max-5xl:hidden grid gap-x-3 px-4 py-2.5 border-b border-(--edge) text-[0.8125rem] font-semibold muted" :class="checks ? 'grid-cols-[2.25rem_2.25rem_minmax(12rem,1fr)_9.5rem_11rem_14rem_2.25rem]' : 'grid-cols-[2.25rem_minmax(12rem,1fr)_9.5rem_11rem_14rem_2.25rem]'" aria-hidden="true">
           <span v-if="checks" /><span /><span>{{ t('common.task') }}</span><span>{{ t('common.status') }}</span><span>{{ t('tasks.assignee') }}</span><span>{{ t('common.dueDate') }}</span><span />
         </div>
         <!-- An APG grid with row focus (useActiveRow): the list is one Tab stop, each task a row, its parts its cells. -->

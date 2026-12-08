@@ -278,7 +278,7 @@ const empty = computed(() => {
       <input
         ref="input" v-model="q" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
         :aria-activedescendant="items[active] ? `palette-${items[active]!.id}` : undefined"
-        class="input input-ghost w-full border-0 border-b border-base-300 rounded-none focus:outline-none text-base"
+        class="input input-ghost w-full border-0 border-b border-(--edge) rounded-none focus:outline-none text-base"
         :placeholder="placeholder" :aria-label="placeholder" @keydown="onKey"
       >
       <div id="palette-list" role="listbox" :aria-label="t('palette.title')" class="max-h-[50vh] overflow-y-auto p-2">
@@ -310,7 +310,7 @@ const empty = computed(() => {
         <div v-else-if="!items.length && !(mode === 'newTask' && pickedProject)" role="presentation" class="px-2 py-3 text-sm muted">{{ empty }}</div>
         <div v-if="mode === 'newTask' && pickedProject" role="presentation" class="px-2 py-3 text-sm muted">{{ t('palette.enterToCreate') }}</div>
       </div>
-      <p class="px-3 py-2 text-meta muted border-t border-base-300">{{ sub ? t('palette.footerActions') : t('palette.footer') }}</p>
+      <p class="px-3 py-2 text-meta muted border-t border-(--edge)">{{ sub ? t('palette.footerActions') : t('palette.footer') }}</p>
     </div>
     <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>
   </dialog>

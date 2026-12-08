@@ -34,7 +34,7 @@ defineExpose({ open })
       <p v-if="!options.length" class="text-sm mt-2">{{ t('today.switch.none') }}</p>
       <fieldset v-else class="grid gap-1 my-3">
         <legend class="sr-only">{{ t('today.switch.legend') }}</legend>
-        <label v-for="x in options" :key="x.id" class="flex items-center gap-2.5 min-h-11 px-2 rounded-lg border border-base-300 cursor-pointer">
+        <label v-for="x in options" :key="x.id" class="flex items-center gap-2.5 min-h-11 px-2 rounded-lg border border-(--edge) cursor-pointer">
           <input v-model="picked" type="radio" name="today-switch" class="radio radio-sm" :value="x.id">
           <span class="min-w-0"><span class="font-semibold break-words">{{ x.title }}</span> <span class="text-xs muted">· {{ x.projectName }}</span></span>
         </label>

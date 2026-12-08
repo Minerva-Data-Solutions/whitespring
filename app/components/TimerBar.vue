@@ -31,8 +31,8 @@ onReconnect(timer.refresh)
 <template>
   <div class="flex items-center min-w-0">
     <!-- Running: a sage chip with the server's clock, what is running and Pause. -->
-    <div v-if="cur" class="flex items-center gap-3 min-w-0 max-w-full border border-base-300 rounded-field bg-[var(--tone-running)] pl-3 pr-1.5 py-1 shadow-[2px_2px_0_var(--shadow-ink)]">
-      <span class="size-2.5 rounded-full bg-accent border border-base-300 shrink-0" aria-hidden="true" />
+    <div v-if="cur" class="flex items-center gap-3 min-w-0 max-w-full border border-(--edge) rounded-field bg-[var(--tone-running)] pl-3 pr-1.5 py-1 shadow-[2px_2px_0_var(--shadow-ink)]">
+      <span class="size-2.5 rounded-full bg-accent border border-(--edge) shrink-0" aria-hidden="true" />
       <span class="sr-only">{{ t('timer.running') }}</span>
       <div class="min-w-0 leading-tight">
         <div class="num font-extrabold text-lg" aria-live="off">{{ formatClock(timer.elapsed.value) }}</div>

@@ -200,7 +200,7 @@ async function archive(archived: boolean) {
           </template>
         </template>
       </PageHeader>
-      <p v-if="tpl.archived" class="text-sm rounded-field border border-base-300 bg-[var(--tone-sand)] px-3 py-2" role="status">{{ t('projectTemplates.archivedNote') }}</p>
+      <p v-if="tpl.archived" class="text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2" role="status">{{ t('projectTemplates.archivedNote') }}</p>
       <p v-else-if="!tpl.canManage" class="text-sm muted">{{ t('projectTemplates.readOnly') }}</p>
       <p v-else-if="!tpl.shared" class="text-sm muted">{{ t('projectTemplates.privateNote') }}</p>
 

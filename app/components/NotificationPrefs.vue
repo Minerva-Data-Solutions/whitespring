@@ -42,7 +42,7 @@ const groups = computed(() => {
         <h2 class="section-title">{{ t(push ? 'notify.prefsPush' : 'notify.prefs') }}</h2>
         <p class="text-sm muted mt-1">{{ t(push ? 'notify.prefsPushHelp' : 'notify.prefsHelp') }}</p>
       </div>
-      <p v-if="emailConfigured === false" class="flex items-start gap-2 text-sm rounded-field border border-base-300 bg-[var(--tone-sand)] px-3 py-2">
+      <p v-if="emailConfigured === false" class="flex items-start gap-2 text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2">
         <AppIcon name="warn" :size="16" class="mt-0.5" /><span>{{ t('notify.noEmail') }}</span>
       </p>
       <LoadError v-if="error" compact @retry="refresh()" />

@@ -92,7 +92,7 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
         </ul>
         <table class="max-sm:hidden w-full text-sm" aria-labelledby="h-doc-lines">
           <thead>
-            <tr class="text-left text-meta muted border-b border-base-300">
+            <tr class="text-left text-meta muted border-b border-(--edge)">
               <th scope="col" class="font-semibold py-2 pr-3">{{ t('accounting.document.description') }}</th>
               <th scope="col" class="font-semibold py-2 px-3 text-right whitespace-nowrap">{{ t('accounting.document.quantity') }}</th>
               <th scope="col" class="font-semibold py-2 px-3 text-right whitespace-nowrap">{{ t('accounting.document.unitPrice') }}</th>
@@ -131,7 +131,7 @@ const parties = computed(() => (props.doc.issuer || props.doc.customer
             <dt class="muted">{{ t('accounting.document.notes') }}</dt><dd class="whitespace-pre-line">{{ doc.notes }}</dd>
           </template>
         </dl>
-        <TotalsBox flat :totals="doc" :currency="doc.currency" class="xl:border-l xl:border-base-300 xl:pl-6" />
+        <TotalsBox flat :totals="doc" :currency="doc.currency" class="xl:border-l xl:border-(--edge) xl:pl-6" />
       </div>
     </div>
   </section>

@@ -25,7 +25,7 @@ const actionText = (a: Record<string, any>) => a.text ?? a.title ?? [a.status, a
 </script>
 
 <template>
-  <div class="border border-base-300 rounded-sm p-3 text-sm flex flex-col gap-1">
+  <div class="border border-(--edge) rounded-sm p-3 text-sm flex flex-col gap-1">
     <p v-if="rule.name" class="font-medium">{{ rule.name }}</p>
     <p><strong>{{ t('automations.when') }}:</strong> {{ when }}</p>
     <p v-if="rule.conditions?.length"><strong>{{ t('automations.if') }}:</strong>

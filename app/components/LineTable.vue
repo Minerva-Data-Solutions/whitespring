@@ -92,7 +92,7 @@ const unlisted = (l: EditLine) => !!l.tax && !rateOptions(l).some(r => l.tax ===
       <LoadError v-if="taxesFailed" compact :text="t('accounting.document.taxesFailed')" @retry="emit('retry')" />
       <p v-if="!lines.length" class="text-sm muted">{{ t('accounting.document.noLines') }}</p>
       <ol v-else class="flex flex-col gap-2.5">
-        <li v-for="(l, i) in lines" :key="l.key" class="@container rounded-box border border-base-300 p-3">
+        <li v-for="(l, i) in lines" :key="l.key" class="@container rounded-box border border-(--edge) p-3">
           <fieldset class="grid grid-cols-2 @md:grid-cols-[minmax(4.5rem,0.8fr)_minmax(6.5rem,1fr)_minmax(6.5rem,1fr)_minmax(4.5rem,0.7fr)] @xl:grid-cols-[minmax(4.5rem,0.8fr)_minmax(6.5rem,1fr)_minmax(6.5rem,1fr)_minmax(4.5rem,0.7fr)_minmax(11rem,2fr)] gap-x-2 gap-y-2.5 items-end">
             <legend class="sr-only">{{ t('accounting.document.lineLabel', { n: i + 1 }) }}</legend>
             <label class="form-control col-span-full"><span class="label">{{ t('accounting.document.description') }}</span>

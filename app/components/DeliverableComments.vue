@@ -23,7 +23,7 @@ async function send() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 border-t border-base-300 pt-3">
+  <div class="flex flex-col gap-2 border-t border-(--edge) pt-3">
     <div role="tablist" class="tabs tabs-border tabs-sm" @keydown="tabKeydown($event, ['internal', 'client'] as const, audience, a => (audience = a))">
       <button v-for="a in (['internal', 'client'] as const)" :key="a" role="tab" class="tab" :class="{ 'tab-active': audience === a }" :aria-selected="audience === a" :tabindex="audience === a ? 0 : -1" @click="audience = a">
         {{ t(`comments.${a}`) }} ({{ all.filter(c => c.audience === a).length }})

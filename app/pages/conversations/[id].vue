@@ -103,7 +103,7 @@ async function invite() {
         <h2 id="h-messages" class="sr-only">{{ t('conversations.messages') }}</h2>
         <ol class="flex flex-col gap-5" aria-live="polite">
           <li v-for="m in messages" :key="m.id" class="flex gap-3 items-start">
-            <span class="grid place-items-center size-9 shrink-0 rounded-full border border-base-300 font-bold text-sm mt-0.5" :class="m.authorKind === 'agent' ? 'bg-[var(--tone-lilac)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ m.authorName.trim().charAt(0).toUpperCase() }}</span>
+            <span class="grid place-items-center size-9 shrink-0 rounded-full border border-(--edge) font-bold text-sm mt-0.5" :class="m.authorKind === 'agent' ? 'bg-[var(--tone-lilac)]' : 'bg-[var(--tone-sand)]'" aria-hidden="true">{{ m.authorName.trim().charAt(0).toUpperCase() }}</span>
             <div class="min-w-0 flex-1 flex flex-col gap-1.5">
               <p class="text-sm flex flex-wrap items-center gap-x-2">
                 <span class="font-semibold">{{ m.authorName }}</span>
@@ -114,7 +114,7 @@ async function invite() {
                 <div class="card-body gap-3 !py-4">
                   <!-- Server-rendered Markdown: raw HTML escaped, no images, safe links only (services/markdown.ts). -->
                   <div class="break-words [&_a]:link [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono" v-html="m.bodyHtml" />
-                  <details v-if="m.proposal" class="border border-base-300 rounded-field bg-base-100 px-3 py-2">
+                  <details v-if="m.proposal" class="border border-(--edge) rounded-field bg-base-100 px-3 py-2">
                     <summary class="cursor-pointer text-sm font-semibold">
                       {{ t('conversations.proposal') }}<template v-if="m.proposal.visible">: {{ m.proposal.title }} · {{ t(`proposals.status.${m.proposal.status}`) }}</template>
                     </summary>
@@ -130,7 +130,7 @@ async function invite() {
           <li v-if="!messages.length && !messagesError" class="text-sm muted">{{ t('conversations.noMessages') }}</li>
         </ol>
         <!-- Could not load (nothing to show) or could not refresh (showing what we had): never «no messages». -->
-        <div v-if="messagesError || threadError" class="rounded-box border border-base-300 bg-[var(--tone-sand)] px-4 py-3"><LoadError compact :text="messages.length || !messagesError ? t('conversations.refreshFailed') : undefined" @retry="refreshMessages(); refreshThread()" /></div>
+        <div v-if="messagesError || threadError" class="rounded-box border border-(--edge) bg-[var(--tone-sand)] px-4 py-3"><LoadError compact :text="messages.length || !messagesError ? t('conversations.refreshFailed') : undefined" @retry="refreshMessages(); refreshThread()" /></div>
       </section>
 
       <form v-if="th.canWrite" class="card bg-base-100" @submit.prevent="send">

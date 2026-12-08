@@ -30,7 +30,7 @@ async function create() {
         <h2 id="h-req" class="card-title mr-auto">{{ t('portalRequests.title') }}</h2>
         <button v-if="!closed" type="button" class="btn btn-sm btn-primary" :aria-expanded="fresh.open" @click="fresh.open = !fresh.open">{{ t('portalRequests.new') }}</button>
       </div>
-      <form v-if="fresh.open" class="flex flex-col gap-2 border border-base-300 rounded-box p-3" v-submit="create">
+      <form v-if="fresh.open" class="flex flex-col gap-2 border border-(--edge) rounded-box p-3" v-submit="create">
         <fieldset class="flex flex-wrap gap-3">
           <legend class="text-sm mb-1">{{ t('portalRequests.kindQuestion') }}</legend>
           <label v-for="k in (['question', 'change', 'issue'] as const)" :key="k" class="label cursor-pointer gap-2 text-sm">

@@ -39,7 +39,7 @@ const ratesFixable = computed(() => Object.keys(props.f.labour.unknown.reasons).
         </div>
       </div>
       <!-- The three results. While the cost is incomplete, the headline says so: the known part is detail, never the answer. -->
-      <dl class="grid gap-px rounded-field border border-base-300 bg-base-300 overflow-hidden sm:grid-cols-3">
+      <dl class="grid gap-px rounded-field border border-(--edge) bg-(--edge) overflow-hidden sm:grid-cols-3">
         <div class="bg-base-200 p-4 flex flex-col gap-1 min-w-0">
           <dt class="text-sm muted">{{ f.billing ? t('hourly.accrued') : t('finance.agreed') }}<span v-if="f.billing?.unpriced.sessions"> ({{ t('finance.known') }})</span></dt>
           <dd class="num font-extrabold text-2xl tracking-tight break-words">{{ money(income) }}</dd>

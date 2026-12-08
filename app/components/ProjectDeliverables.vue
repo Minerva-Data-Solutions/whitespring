@@ -111,7 +111,7 @@ async function loadHistory(d: Deliverable, e: Event) {
           <button type="button" class="btn btn-ghost btn-sm" @click="archive(d)">{{ d.archivedAt ? t('settings.unarchive') : t('settings.archive') }}</button>
         </div>
         <p v-if="d.description" class="text-sm muted whitespace-pre-line">{{ d.description }}</p>
-        <form v-if="uploadFor === d.id" class="flex flex-col gap-3 rounded-field border border-base-300 p-3 sm:p-4" :aria-label="t('projectView.uploadTitle', { title: d.title })" v-submit="ev => upload(d, ev)" @keydown.esc.prevent="escUpload(d)">
+        <form v-if="uploadFor === d.id" class="flex flex-col gap-3 rounded-field border border-(--edge) p-3 sm:p-4" :aria-label="t('projectView.uploadTitle', { title: d.title })" v-submit="ev => upload(d, ev)" @keydown.esc.prevent="escUpload(d)">
           <p class="font-semibold text-sm">{{ t('projectView.uploadTitle', { title: d.title }) }}</p>
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="form-control min-w-0"><span class="label">{{ t('deliverables.file') }}</span><input :id="`upload-file-${d.id}`" name="file" type="file" class="file-input file-input-sm w-full" @change="fileChosen = !!($event.target as HTMLInputElement).files?.length" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.zip,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv"></label>

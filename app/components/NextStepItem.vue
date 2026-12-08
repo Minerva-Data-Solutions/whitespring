@@ -69,7 +69,7 @@ async function cancel() {
       <button ref="completeButton" data-primary type="button" class="btn btn-sm gap-1.5 shrink-0 max-sm:ml-auto" :aria-expanded="mode === 'done'" :aria-label="`${t('nextStep.complete')}: ${label}`" @click="open('done')"><AppIcon name="check" :size="14" />{{ t('nextStep.complete') }}</button>
       <div class="relative shrink-0" @keydown.esc.stop="menu = false; menuButton?.focus()" @focusout="onLeave">
         <button ref="menuButton" type="button" class="btn btn-ghost btn-sm btn-square" aria-haspopup="true" :aria-expanded="menu" :aria-label="t('common.actionsFor', { name: label })" :title="t('common.actions')" @click="menu = !menu"><AppIcon name="dots" :size="18" /></button>
-        <ul v-if="menu" class="absolute right-0 z-10 mt-1 w-56 menu bg-base-100 border border-base-300 rounded-box shadow p-1" :aria-label="t('common.actionsFor', { name: label })">
+        <ul v-if="menu" class="absolute right-0 z-10 mt-1 w-56 menu bg-base-100 border border-(--edge) rounded-box shadow p-1" :aria-label="t('common.actionsFor', { name: label })">
           <li><button type="button" @click="menu = false; open('edit')">{{ t('common.edit') }}</button></li>
           <li v-if="projects"><button type="button" @click="menu = false; open('convert')">{{ t('nextStep.convert') }}</button></li>
           <li><button type="button" @click="menu = false; cancel()">{{ t('nextStep.cancel') }}</button></li>

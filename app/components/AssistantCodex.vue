@@ -46,7 +46,7 @@ const errorText = (code: string) => (te(`errors.${code}`) ? t(`errors.${code}`) 
         <p class="text-sm" role="status">{{ t('assistantCodex.isConnected', { date: day(c.connectedAt!), kind: t(`assistantCodex.kind.${c.kind}`) }) }}</p>
         <div><button type="button" class="btn btn-sm" @click="disconnect">{{ t('assistantCodex.disconnect') }}</button></div>
       </template>
-      <div v-else-if="c.pending" class="rounded-box border border-base-300 p-3 flex flex-col gap-2" role="status">
+      <div v-else-if="c.pending" class="rounded-box border border-(--edge) p-3 flex flex-col gap-2" role="status">
         <p class="text-sm">{{ t('assistantCodex.step') }}</p>
         <a :href="c.pending.verificationUri" target="_blank" rel="noopener noreferrer" class="link break-all">{{ c.pending.verificationUri }}</a>
         <p class="text-sm">{{ t('assistantCodex.code') }} <kbd class="kbd">{{ c.pending.userCode }}</kbd></p>

@@ -91,7 +91,7 @@
   color-scheme: dark;
   --color-base-100: #282a36;
   --color-base-200: #21222c;
-  --color-base-300: #6272a4;
+  --color-base-300: #7886b0;
   --color-base-content: #f8f8f2;
   --color-primary: #bd93f9;
   --color-primary-content: #282a36;
@@ -236,31 +236,108 @@ h1 {
   /* Six category tones, told apart on purpose: the closest pair is 0.050 apart in OKLab (product/design/paletes/build.mjs). */
   --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #edc6b8; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
   /* Two roles a palette may point at any tone: the «now» card and whatever is running (timer, logged hours). */
-  --tone-now: var(--tone-sky); --tone-running: var(--tone-sage);
+  --tone-now: color-mix(in oklab, var(--tone-sky) 60%, var(--color-base-100)); --tone-running: var(--tone-sage); /* «Ara»: a wash of sky, lighter than a sky block */
   /* The Whitespring mark (BrandMark): keep in step with MARK_COLORS in shared/utils/brand-mark.ts. */
   --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  /* Colour roles (colors v2, docs/screenshots/colors-v2): what each kind of thing is drawn with, so a theme changes the
+     values and never the order. Light themes keep Whitespring's ink: strong outlines, the selected item in solid ink.
+     Dark themes (below) step everything down: in the dark a light outline or a light block is the loudest thing on the
+     screen, so surfaces get a quiet edge, the selected item a tint of the primary and the shadow goes dark. */
+  --edge: var(--color-base-300); /* the outline of a surface: cards, board columns, dialogs, menus, badges */
+  --edge-ink: var(--color-base-content); /* drawn marks: blocks, meters, pills, check boxes, chips, chart bars */
+  --btn-edge: var(--color-base-300); /* a plain button's outline */
+  --raise: var(--color-base-100); /* a plain button's fill */
+  --sel-bg: var(--color-base-content); --sel-fg: var(--color-base-100); --sel-edge: var(--color-base-content); /* selected: menu, segmented buttons, today */
+  --bar: var(--color-base-content); /* the fill of a progress bar */
+  --surface-raised: var(--color-base-100); /* what floats: dialogs, menus, popovers, the task sheet */
+  --chrome: var(--color-base-100); /* the frame: sidebar, top bar, phone tab bar */
+  --now: #4d5575; /* the line for «now» on a timeline: never the incident colour (slate here, 6:1 on paper and stone) */
+  --sel-mark: transparent; /* the bar beside the current menu item */
+  --pill-tone: 0%; --pill-base: var(--edge); /* badges and status pills: how much of their own tone their edge takes */
+  --tab-mark: currentColor; /* the underline of the open tab */
+  --att-high: color-mix(in oklab, var(--tone-rose) 45%, var(--color-base-100)); --att-high-mark: transparent;
+  --att-mid: color-mix(in oklab, var(--tone-sand) 45%, var(--color-base-100)); --att-mid-mark: transparent;
+  --veil: oklch(0% 0 0 / .4); /* behind a dialog or the task sheet */
+  --sel-sub-bg: var(--color-base-100); /* a second-level menu's current item */
+  /* Motion (colors v2): two curves and three lengths for the whole app: a quick ease-out for small things (menus, rows),
+     a gentler deceleration for what covers the page (dialogs, the sheet, veils, the theme crossfade). Nothing moves with
+     reduced motion (below). */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-quick: 140ms; --dur-pop: 180ms; --dur-panel: 220ms;
+}
+/* Dark themes: the same roles, quieter. Custom dark themes get the same lines from server/services/themes/css.ts. */
+:root:is([data-theme="whitespring-dark"], [data-theme="dracula"], [data-theme="nord"]) {
+  --edge: color-mix(in oklab, var(--color-base-300) 45%, var(--color-base-100));
+  --edge-ink: var(--color-base-300);
+  --btn-edge: color-mix(in oklab, var(--color-base-300) 60%, var(--color-base-100));
+  --raise: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  --sel-bg: color-mix(in oklab, var(--color-primary) 20%, var(--color-base-100)); --sel-fg: var(--color-base-content);
+  --sel-edge: color-mix(in oklab, var(--color-primary) 70%, var(--color-base-100));
+  --bar: var(--color-primary);
+  --surface-raised: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
+  --chrome: var(--color-base-200);
+  --field-line: var(--color-base-300); /* one outline for every control, the theme's line (3:1) */
+  --sel-mark: var(--color-primary); --sel-sub-bg: var(--sel-bg);
+  --tone-now: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100)); /* «Ara»: a faint wash of the primary, well below «selected» (20 %) */
+  --now-edge: var(--edge); --meter: var(--bar); --meter-over: var(--late); --tab-mark: var(--sel-mark);
+  --att-high: var(--color-base-100); --att-mid: var(--color-base-100); --att-high-mark: var(--late); --att-mid-mark: color-mix(in oklab, var(--color-warning) 62%, var(--color-base-100)); --att-low: var(--color-base-100); --clash-wash: 5%; --clash-stripe: 11%;
+  --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
+  --veil: rgb(0 0 0 / .55);
+  --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
+  --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
+  --shadow-ink: rgba(0, 0, 0, .5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --edge: color-mix(in oklab, var(--color-base-300) 45%, var(--color-base-100));
+    --edge-ink: var(--color-base-300);
+    --btn-edge: color-mix(in oklab, var(--color-base-300) 60%, var(--color-base-100));
+    --raise: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    --sel-bg: color-mix(in oklab, var(--color-primary) 20%, var(--color-base-100)); --sel-fg: var(--color-base-content);
+    --sel-edge: color-mix(in oklab, var(--color-primary) 70%, var(--color-base-100));
+    --bar: var(--color-primary);
+    --surface-raised: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
+    --chrome: var(--color-base-200);
+    --field-line: var(--color-base-300); /* one outline for every control, the theme's line (3:1) */
+    --sel-mark: var(--color-primary); --sel-sub-bg: var(--sel-bg);
+    --pill-tone: 50%; --pill-base: var(--color-base-300);
+  --tone-now: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100)); /* «Ara»: a faint wash of the primary, well below «selected» (20 %) */
+  --now-edge: var(--edge); --meter: var(--bar); --meter-over: var(--late); --tab-mark: var(--sel-mark);
+  --att-high: var(--color-base-100); --att-mid: var(--color-base-100); --att-high-mark: var(--late); --att-mid-mark: color-mix(in oklab, var(--color-warning) 62%, var(--color-base-100)); --att-low: var(--color-base-100); --clash-wash: 5%; --clash-stripe: 11%;
+  --hatch: color-mix(in oklab, var(--color-base-content) 9%, transparent); /* busy time: the dashed edge already says it */
+  --veil: rgb(0 0 0 / .55);
+    --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
+    --now: #e0a94f;
+  }
 }
 :root[data-theme="whitespring-dark"] {
-  --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f;
+  --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f; --now: #e0a94f; --btn-edge: var(--color-base-300);
   --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
   --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
 }
 /* The other presets' tokens: the same values as shared/utils/theme-presets.ts. */
 :root[data-theme="dracula"] {
-  --shadow-ink: rgba(248, 248, 242, .32); --focus: #8be9fd; --late: #ff5555;
-  --tone-sky: #2e4a5c; --tone-sage: #2f4a36; --tone-sand: #4d4a2e; --tone-rose: #5a2f3a; --tone-lilac: #46385e; --tone-teal: #2a4a4a;
+  --focus: #72b9cb; --late: #fe7674; --now: #ffb86c; --chart-result: #e9dcfd;
+  --tone-sky: #4c5f75; --tone-sage: #305444; --tone-sand: #6d5747; --tone-rose: #713941; --tone-lilac: #584c74; --tone-teal: #406965;
+  /* Dracula's own UI draws edges in Current Line (#44475a) and keeps the line (Comment, lifted) for fields and controls;
+     what floats is one step up (#343746, text 11:1). «Ara» is a wash of the primary, not a category tone. */
+  --edge: #44475a; --surface-raised: #343746;
 }
 :root[data-theme="nord"] {
-  --shadow-ink: rgba(236, 239, 244, .32); --focus: #ebcb8b; --late: #d6a8af;
+  --focus: #d8dee9; --late: #d6a8af; --now: #ebcb8b; --chart-result: #e5e9f0; --btn-edge: #89a8c7;
   --tone-sky: #3b4c66; --tone-sage: #3e4d3c; --tone-sand: #54503a; --tone-rose: #553a41; --tone-lilac: #4b3f55; --tone-teal: #2f4f52;
 }
 :root[data-theme="solarized-light"] {
-  --shadow-ink: #073642; --focus: #6c71c4; --late: #b03130;
+  --shadow-ink: #073642; --focus: #6c71c4; --late: #b03130; --chart-result: #073642; --now: #586e75;
+  /* Selected: a tint of Solarized blue with a blue bar, not a block of base02 (three of those competed with the cards). */
+  --sel-bg: color-mix(in oklab, #268bd2 34%, var(--color-base-100)); --sel-fg: var(--color-base-content); --sel-edge: #1d77b0; --sel-mark: #1d77b0; /* blue 80 % over base03: 3:1 on the tint */
+  --tab-mark: var(--sel-mark); --tone-now: color-mix(in oklab, #268bd2 8%, var(--color-base-100)); /* «Ara» below «selected», as on dark themes */
+  --veil: color-mix(in oklab, #002b36 40%, transparent); /* base03, not black: no khaki over the cream */
   --tone-sky: #d5e3ea; --tone-sage: #e1e5c4; --tone-sand: #efe0b8; --tone-rose: #f2d5c8; --tone-lilac: #e3dcee; --tone-teal: #cfe8e2;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --shadow-ink: rgba(237, 230, 217, .32); --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f;
+    --shadow-ink: rgba(0, 0, 0, .5); --focus: #a9b1d3; --chart-result: #a9b1d3; --late: #f0906f; --now: #e0a94f; --btn-edge: var(--color-base-300);
     --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
     --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #603e33; --tone-lilac: #553e58; --tone-teal: #205050;
   }
@@ -302,10 +379,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   /* A row of navigation (sidebar, settings sections): icon, name, and whatever goes at the end. Current = solid ink. */
   .nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer; }
   .nav-item:hover { background: var(--hover); }
-  .nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover { background: var(--color-base-content); color: var(--color-base-100); font-weight: 600; }
+  .nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600; }
   .nav-item[aria-current="page"] .kbd { color: var(--color-base-content); }
+  /* Anything selected in a set (segmented buttons, the day being looked at): the same look as the current menu item. */
+  .pick-on, .pick-on:hover { background: var(--sel-bg) !important; color: var(--sel-fg) !important; border-color: var(--sel-edge) !important; }
+/* Secondary text inside a selected item (a date under a day): the selected text colour at 85 %, so it keeps 4.5:1 on any tint. */
+.pick-on :is(.opacity-70, .muted) { opacity: 1 !important; color: color-mix(in oklab, var(--sel-fg) 85%, transparent); }
+  /* Where a tint is all there is (the phone's tab bar, the day picker), the selected one also carries a bar. */
+  .pick-bar-top.pick-on { box-shadow: inset 0 3px 0 var(--sel-mark); }
+  .pick-bar-bottom.pick-on { box-shadow: inset 0 -3px 0 var(--sel-mark); }
   /* A second level of navigation inside a page (Settings): outlined, so it never competes with the main menu's fill. */
-  .nav-sub[aria-current="page"], .nav-sub[aria-current="page"]:hover { background: var(--color-base-100); color: var(--color-base-content); box-shadow: inset 0 0 0 1.5px var(--color-base-content); }
+  .nav-sub[aria-current="page"], .nav-sub[aria-current="page"]:hover { background: var(--sel-sub-bg); color: var(--color-base-content); box-shadow: inset 0 0 0 1.5px var(--sel-edge); }
   /* Numbered steps of a manual task (send by hand, share a link): a flat box per step with its number in a ring. */
   .task-step { display: flex; flex-direction: column; gap: 0.625rem; padding: 0.75rem; border: 1.5px solid var(--line); border-radius: var(--radius-box); }
   .task-step-title { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; }
@@ -339,16 +423,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .card-title { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
 
 /* Surfaces: paper with an ink outline, flat. The offset shadow marks what you act on (see .raised, primary buttons, dialogs). */
-.card { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: none; }
+.card { border: 1.5px solid var(--edge); border-radius: var(--radius-box); box-shadow: none; }
 /* A supporting card (the accounting home's detail and recent activity): a hairline instead of the strong edge, so the
    main answer and what needs action keep it. */
 .card.card-quiet { border-width: 1px; border-color: var(--line); }
 .card-body { --card-p: 1.125rem; --card-fs: 0.9375rem; }
 @media (min-width: 640px) { .card-body { --card-p: 1.5rem; } }
 .raised { box-shadow: 4px 4px 0 var(--shadow-ink); }
-.modal-box { border: 1.5px solid var(--color-base-300); box-shadow: 6px 6px 0 var(--shadow-ink); border-radius: var(--radius-box); }
+.modal-box { background-color: var(--surface-raised); border: 1.5px solid var(--edge); box-shadow: 6px 6px 0 var(--shadow-ink); border-radius: var(--radius-box); }
 .modal-box > h2:first-child { font-size: 1.25rem; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
-.alert { border: 1.5px solid var(--color-base-300); box-shadow: none; border-radius: var(--radius-field); }
+.alert { border: 1.5px solid var(--edge); box-shadow: none; border-radius: var(--radius-field); }
 .alert-success { background: var(--tone-sage); color: var(--color-base-content); }
 .alert-warning { background: var(--tone-sand); color: var(--color-base-content); }
 .alert-error { background: var(--tone-rose); color: var(--color-base-content); }
@@ -359,14 +443,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 @keyframes toast-in { from { scale: .9; } to { scale: 1; } }
 .toast > * { animation-name: toast-in; }
 @media (prefers-reduced-motion: reduce) { .toast > * { animation: none; } }
-.dropdown-content, .popover { border: 1.5px solid var(--color-base-300); border-radius: var(--radius-box); box-shadow: 4px 4px 0 var(--shadow-ink); }
+.dropdown-content, .popover { background-color: var(--surface-raised); border: 1.5px solid var(--edge); border-radius: var(--radius-box); box-shadow: 4px 4px 0 var(--shadow-ink); }
 
 
 /* Buttons: ink outline. Primary and destructive carry the shadow; the rest lift on hover and sink on press. */
-.btn { font-weight: 600; border: 1.5px solid var(--color-base-300); box-shadow: none; transition: transform .08s, box-shadow .08s, background-color .08s; }
+.btn { font-weight: 600; border: 1.5px solid var(--btn-edge); box-shadow: none; transition: transform .08s, box-shadow .08s, background-color .08s; }
 .btn-sm { --fontsize: 0.875rem; }
 .btn-xs { --fontsize: 0.8125rem; }
-.btn:not(.btn-primary, .btn-error, .btn-warning, .btn-success, .btn-ghost, .btn-link) { background: var(--color-base-100); color: var(--color-base-content); }
+.btn:not(.btn-primary, .btn-error, .btn-warning, .btn-success, .btn-ghost, .btn-link) { background: var(--raise); color: var(--color-base-content); }
 .btn-primary, .btn-error, .btn-warning, .btn-success { box-shadow: 2px 2px 0 var(--shadow-ink); }
 .btn:hover:not(:disabled, .btn-ghost, .btn-link) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
 .btn:active:not(:disabled, .btn-ghost, .btn-link) { transform: translate(1px, 1px); box-shadow: none; }
@@ -404,12 +488,13 @@ form[aria-busy="true"] :is(select, input[type="checkbox"], input[type="radio"], 
 .form-control > .label { font-weight: 600; font-size: 0.8125rem; color: var(--color-base-content); white-space: normal; }
 
 /* Badges are pills with an ink outline; colour never carries the meaning alone (text does). */
-.badge { border: 1.5px solid var(--color-base-300); border-radius: 999px; font-weight: 600; }
+.badge, .status-pill { --pill-edge: color-mix(in oklab, var(--tone-fill, var(--edge)) var(--pill-tone), var(--pill-base)); }
+.badge { border: 1.5px solid var(--pill-edge); border-radius: 999px; font-weight: 600; }
 .badge-ghost { background: var(--color-base-100); }
-.badge-warning { background: var(--tone-sand); color: var(--color-base-content); }
-.badge-success { background: var(--tone-sage); color: var(--color-base-content); }
-.badge-info { background: var(--tone-sky); color: var(--color-base-content); }
-.badge-error { background: var(--tone-rose); color: var(--color-base-content); }
+.badge-warning { --tone-fill: var(--tone-sand); background: var(--tone-sand); color: var(--color-base-content); }
+.badge-success { --tone-fill: var(--tone-sage); background: var(--tone-sage); color: var(--color-base-content); }
+.badge-info { --tone-fill: var(--tone-sky); background: var(--tone-sky); color: var(--color-base-content); }
+.badge-error { --tone-fill: var(--tone-rose); background: var(--tone-rose); color: var(--color-base-content); }
 
 /* Tables: 14 px, roomy rows, one ink rule under the header and hairlines between rows. */
 .table { font-size: 0.875rem; }
@@ -428,6 +513,7 @@ form[aria-busy="true"] :is(select, input[type="checkbox"], input[type="radio"], 
 .tabs-border[data-more] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
 .tabs-border > .tab { font-weight: 500; }
 .tabs-border > .tab.tab-active, .tabs-border > .tab[aria-selected="true"] { font-weight: 700; }
+.tabs-border > .tab:is(.tab-active, [aria-selected="true"])::before { background-color: var(--tab-mark); border-color: var(--tab-mark); }
 
 /* Navigation rows (sidebar, settings sections) live in the components layer above: see .nav-item. */
 
@@ -446,9 +532,10 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
     repeating-linear-gradient(to bottom, transparent 0 29px, color-mix(in oklab, var(--line) 45%, transparent) 29px 30px);
 }
 .plan-off { background: color-mix(in oklab, var(--color-base-content) 5%, transparent); }
-.plan-now { height: 0; border-top: 2px solid var(--late); }
-.plan-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--late); }
-.plan-now-label { position: absolute; left: 8px; top: -10px; font-size: 0.75rem; font-weight: 800; line-height: 1.3; color: var(--late); background: var(--color-base-100); padding: 0 3px; border-radius: 3px; }
+.plan-now { height: 0; border-top: 2px solid var(--now); }
+.plan-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--now); }
+/* The time of «now» sits in the hours' margin over the hour it falls near; the line runs under the blocks. */
+.plan-now-label { font-size: 0.75rem; font-weight: 800; line-height: 1.3; color: var(--now); background: var(--color-base-100); padding: 0 3px; border-radius: 3px; z-index: 1; }
 .plan-block:hover { box-shadow: 2px 2px 0 var(--shadow-ink); }
 /* Worked sessions: a hatched strip (shape, not only colour). Due dates: small cards with a flag; an overdue one says so. */
 .plan-done { width: 9px; border-radius: 3px; border: 1.5px solid var(--color-base-300); background: repeating-linear-gradient(45deg, var(--color-base-content) 0 2px, transparent 2px 5px); opacity: .8; }
@@ -459,7 +546,7 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .plan-overlap { position: absolute; top: 3px; right: 4px; font-size: 0.75rem; font-weight: 800; line-height: 1.2; background: var(--color-base-100); border: 1.5px solid var(--color-base-300); border-radius: 5px; padding: 0 4px; }
 
 /* Project tones: planning blocks are filled per project so a week reads at a glance; ink outline and text. */
-.tone { background: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--color-base-300) !important; color: var(--color-base-content); }
+.tone { background: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--edge-ink) !important; color: var(--color-base-content); }
 .tone-0 { --tone-fill: var(--tone-sky); }
 .tone-1 { --tone-fill: var(--tone-rose); }
 .tone-2 { --tone-fill: var(--tone-sage); }
@@ -485,7 +572,9 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .health-at_risk { --tone-fill: var(--tone-sand); }
 .health-off_track { --tone-fill: var(--tone-rose); }
 .health-not_evaluable { --tone-fill: var(--color-base-200); }
-.status-pill { background-color: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--color-base-300); border-radius: 999px; font-weight: 600; color: var(--color-base-content); }
+.status-pill { background-color: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--pill-edge); border-radius: 999px; font-weight: 600; color: var(--color-base-content); }
+/* A pill that is a control (a status to change) keeps the fields' outline: 3:1 like any control. */
+select.status-pill { border-color: var(--field-line, var(--color-base-300)); }
 
 /* A19: DaisyUI dims inactive tabs to 50 %, below 4.5:1 on both themes. */
 .tabs > .tab:not(.tab-active, [aria-selected="true"], :hover) { color: var(--muted); }
@@ -523,9 +612,9 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
 .md-body li.task-list-item, .md-body li[data-item-type="task"] { list-style: none }
 .md-body ul.contains-task-list, .md-body ul:has(> li[data-item-type="task"]) { padding-left: 1.6em }
 /* planning-calendar 04: the draft while dragging (dashed: a block that does not exist yet) and «Nou bloc» beside it. */
-.plan-draft { border: 2px dashed var(--color-base-content); border-radius: 8px; background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)); font-size: 0.75rem; font-weight: 700; padding: 2px 6px; overflow: hidden; }
-.plan-quick { position: absolute; z-index: 30; width: min(320px, calc(100% - 16px)); background: var(--color-base-100); border: 1.5px solid var(--color-base-content); border-radius: 14px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 14px; }
-.plan-quick-alert { display: flex; gap: 6px; font-size: 0.75rem; background: var(--tone-sand); border: 1.5px solid var(--color-base-content); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+.plan-draft { border: 2px dashed var(--edge-ink); border-radius: 8px; background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100)); font-size: 0.75rem; font-weight: 700; padding: 2px 6px; overflow: hidden; }
+.plan-quick { position: absolute; z-index: 30; width: min(320px, calc(100% - 16px)); background: var(--surface-raised); border: 1.5px solid var(--edge); border-radius: 14px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 14px; }
+.plan-quick-alert { display: flex; gap: 6px; font-size: 0.75rem; background: var(--tone-sand); border: 1.5px solid var(--edge-ink); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
 .plan-quick-list { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .plan-quick-list li { display: flex; flex-direction: column; min-height: 24px; padding: 6px 10px; border-top: 1px solid var(--line); cursor: pointer; font-size: 0.875rem; }
 .plan-quick-list li:first-child { border-top: 0; }
@@ -565,9 +654,15 @@ html { scroll-padding-top: 5rem; }
   .quick-row-decide > .min-w-0 { flex-basis: calc(100% - 2.5rem); }
   .quick-row-decide > .quick-decide-btn { margin-left: 2rem; }
 }
-.quick-new { animation: quick-new 1.6s ease-out; border-radius: 10px; }
-@keyframes quick-new { from { background: var(--tone-sand); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .quick-new { animation: none; outline: 2px dashed var(--focus); outline-offset: 2px; } }
+.quick-new { animation: quick-new-rise var(--dur-quick) var(--ease-out), quick-new-tint 900ms ease-out; border-radius: 0 10px 10px 0; }
+.quick-new-tint { animation: quick-new-tint 900ms ease-out; border-radius: 0 10px 10px 0; }
+/* A row just added: it rises 6 px into place (only the mark when the list glides to it) while a faint tint and a focus-coloured
+   edge fade (not the warning tone: nothing is wrong; fainter than «selected», 20 %). */
+@keyframes quick-new-rise { from { translate: 0 6px; opacity: .4; } }
+@keyframes quick-new-tint { from, 30% { background: color-mix(in oklab, var(--color-primary) 10%, transparent); box-shadow: inset 3px 0 0 var(--focus); } to { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .quick-new, .quick-new-tint { animation: none; outline: 2px dashed var(--focus); outline-offset: 2px; } }
+/* Hints in empty fields: the secondary-text colour (4.5:1, tested per theme), not DaisyUI's half-transparent text. */
+::placeholder, .input input::placeholder, .textarea::placeholder { color: var(--muted); opacity: 1; }
 .quick-below { flex: none; display: flex; align-items: center; gap: 0.25rem; padding-top: 0.5rem; margin-top: -0.25rem; font-weight: 600; border-top: 1.5px dashed var(--color-base-300); }
 /* Beside «Ara» on a phone too: the items scroll from 28 rem, then the page carries on (no scroll trap). */
 .today-quick .quick-scroll {
@@ -594,7 +689,7 @@ html { scroll-padding-top: 5rem; }
 }
 /* «Necessita atenció» (Today's header): a count badge on the button and a panel under it; on a phone the button has a
    row of its own, above the two buttons that add things. */
-.att-badge { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.375rem; border-radius: 999px; border: 1.5px solid var(--color-base-content); font-size: 0.75rem; font-weight: 700; line-height: 1; background: var(--color-base-200); color: var(--color-base-content); }
+.att-badge { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.375rem; border-radius: 999px; border: 1.5px solid var(--edge-ink); font-size: 0.75rem; font-weight: 700; line-height: 1; background: var(--color-base-200); color: var(--color-base-content); }
 .att-badge.sev-mid { background: var(--tone-sand); }
 .att-badge.sev-high { background: var(--tone-rose); }
 @media (max-width: 639px) {
@@ -624,27 +719,29 @@ html { scroll-padding-top: 5rem; }
 @media (max-width: 639.98px) { .today-clock { font-size: 1.25rem; } }
 .today-jump { display: flex; gap: 0.375rem; overflow-x: auto; }
 @media (min-width: 640px) { .today-jump { display: none; } }
-.today-jump a { font-size: 0.8125rem; font-weight: 600; border: 1.5px solid var(--color-base-content); border-radius: 999px; padding: 0 0.875rem; min-height: 44px; display: inline-flex; align-items: center; background: var(--color-base-100); white-space: nowrap; }
-.today-now { background: var(--tone-now); border-color: var(--color-base-content); }
+.today-jump a { font-size: 0.8125rem; font-weight: 600; border: 1.5px solid var(--edge-ink); border-radius: 999px; padding: 0 0.875rem; min-height: 44px; display: inline-flex; align-items: center; background: var(--color-base-100); white-space: nowrap; }
+.today-now { background: var(--tone-now); border-color: var(--now-edge, var(--edge-ink)); }
 .today-now.running { background: var(--tone-running); }
-.pill { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; padding: 1px 0.5rem; border-radius: 999px; border: 1.5px solid var(--color-base-content); white-space: nowrap; }
-.meter-track { position: relative; height: 14px; border: 1.5px solid var(--color-base-content); border-radius: 5px; background: var(--color-base-100); overflow: hidden; }
+.pill { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; padding: 1px 0.5rem; border-radius: 999px; border: 1.5px solid var(--edge-ink); white-space: nowrap; }
+.meter-track { position: relative; height: 14px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: var(--color-base-100); overflow: hidden; }
 .meter-track.unknown { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 5px, var(--hatch) 5px 10px); }
-.meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--tone-sky); border-right: 1.5px solid var(--color-base-content); }
-.meter-fill.over { background: var(--tone-rose); }
-.att-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; padding: 0.4375rem 0.625rem; border-radius: 10px; background: var(--color-base-200); }
-.att-row.sev-high { background: var(--tone-rose); }
-.att-row.sev-mid { background: var(--tone-sand); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--meter, var(--tone-sky)); border-right: 1.5px solid var(--edge-ink); }
+.meter-fill.over { background: var(--meter-over, var(--tone-rose)); }
+.att-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; padding: 0.4375rem 0.625rem; border-radius: 10px; background: var(--att-low, var(--color-base-200)); }
+/* A list of them is a block of colour: on paper the rows take their tone at 45 %; on dark themes they stay neutral with a
+   3 px mark (incident, warning). The icon and the words carry the severity. */
+.att-row.sev-high { background: var(--att-high); box-shadow: inset 3px 0 0 var(--att-high-mark); }
+.att-row.sev-mid { background: var(--att-mid); box-shadow: inset 3px 0 0 var(--att-mid-mark); }
 .today-items { display: grid; container-type: inline-size; }
 .today-items > [role="row"] { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0.25rem 0.5rem; align-items: center; min-height: 44px; padding-block: 0.375rem; border-bottom: 1px solid var(--line); }
 .today-items > [role="row"] > :nth-child(3) { grid-column: 2; justify-content: flex-start; }
 @container (min-width: 34rem) { .today-items > [role="row"] { grid-template-columns: 40px minmax(0, 1fr) auto; } .today-items > [role="row"] > :nth-child(3) { grid-column: 3; justify-content: flex-end; } }
 .today-items > [role="row"]:last-child { border-bottom: 0; }
 .today-check { width: 40px; height: 44px; display: grid; place-items: center; cursor: pointer; }
-.today-check > span { width: 20px; height: 20px; border: 1.5px solid var(--color-base-content); border-radius: 5px; background: var(--color-base-100); }
+.today-check > span { width: 20px; height: 20px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: var(--color-base-100); }
 .today-check:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: 8px; }
 .today-pop > summary::-webkit-details-marker { display: none; }
-.today-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--color-base-100); border: 1.5px solid var(--color-base-content); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.625rem; display: grid; gap: 0.375rem; min-width: min(320px, calc(100vw - 4rem)); font-size: 0.8125rem; }
+.today-popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--surface-raised); border: 1.5px solid var(--edge); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.625rem; display: grid; gap: 0.375rem; min-width: min(320px, calc(100vw - 4rem)); font-size: 0.8125rem; }
 .today-fold > summary::-webkit-details-marker { display: none; }
 .today-chart-ph { border-bottom: 1.5px solid var(--line); opacity: .6; }
 
@@ -660,7 +757,7 @@ html { scroll-padding-top: 5rem; }
 .tl-lane.cal { border-bottom: 1px solid var(--line); }
 .tl-labrow { position: relative; }
 .tl-labrow > span { position: absolute; top: 2px; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
-.tl-b { position: absolute; height: 26px; border: 1.5px solid var(--color-base-content); border-radius: 7px; padding: 0 0.4375rem; font-size: 0.75rem; font-weight: 600; overflow: visible; white-space: nowrap; display: flex; align-items: center; gap: 0.25rem; z-index: 2; color: var(--color-base-content); text-align: left; }
+.tl-b { position: absolute; height: 26px; border: 1.5px solid var(--edge-ink); border-radius: 7px; padding: 0 0.4375rem; font-size: 0.75rem; font-weight: 600; overflow: visible; white-space: nowrap; display: flex; align-items: center; gap: 0.25rem; z-index: 2; color: var(--color-base-content); text-align: left; }
 .tl-b > .truncate { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tl-b.short { padding: 0; justify-content: center; }
 .tl-b.movable { cursor: grab; touch-action: none; }
@@ -675,30 +772,30 @@ html { scroll-padding-top: 5rem; }
 .tl-b.st-running { border-width: 2.5px; }
 .tl-b.clash { box-shadow: inset 0 -3px 0 var(--late); }
 .tl-b:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 7; }
-.tl-b.session { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); height: 24px; }
+.tl-b.session { background: var(--tone-teal); color: var(--color-base-content); height: 24px; } /* done: the «done» tone, never the action colour */
 .tl-b.session.open { background: var(--tone-running); color: var(--color-base-content); border-style: dashed; border-color: var(--color-base-content); }
 .tl-b.busy { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 6px, var(--hatch) 6px 12px); font-weight: 500; height: 24px; }
-.tl-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; cursor: ew-resize; border-left: 1.5px solid var(--color-base-content); background: repeating-linear-gradient(90deg, transparent 0 2px, var(--hatch) 2px 3px); touch-action: none; }
+.tl-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; cursor: ew-resize; border-left: 1.5px solid var(--edge-ink); background: repeating-linear-gradient(90deg, transparent 0 2px, var(--hatch) 2px 3px); touch-action: none; }
 .tl-tag { position: absolute; top: -3px; left: 0; z-index: 8; transform: translateY(-100%); background: var(--color-base-content); color: var(--color-base-100); font-size: 0.6875rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; }
-.tl-now { position: absolute; top: 14px; bottom: 0; border-left: 2px solid var(--late); z-index: 4; pointer-events: none; }
+.tl-now { position: absolute; top: 14px; bottom: 0; border-left: 2px solid var(--now); z-index: 4; pointer-events: none; }
 .tl-nowtag { position: absolute; top: -4px; z-index: 4; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 700; background: var(--color-base-content); color: var(--color-base-100); padding: 0 5px; border-radius: 4px; pointer-events: none; }
-.tl-clash { position: absolute; top: 18px; bottom: 0; background: color-mix(in srgb, var(--late) 14%, transparent); border-inline: 2px solid var(--late); z-index: 1; pointer-events: none; }
-.tl-clash.bb { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--late) 16%, transparent) 0 4px, transparent 4px 8px); }
+.tl-clash { position: absolute; top: 18px; bottom: 0; background: color-mix(in srgb, var(--late) var(--clash-wash, 9%), transparent); border-inline: 1.5px dashed var(--late); z-index: 1; pointer-events: none; }
+.tl-clash.bb { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--late) var(--clash-stripe, 16%), transparent) 0 4px, transparent 4px 8px); }
 .tl-tray { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.625rem; }
-.tl-chip { font-size: 0.75rem; font-weight: 600; border: 1.5px dashed var(--color-base-content); border-radius: 999px; padding: 0 0.75rem; min-height: 32px; background: var(--color-base-100); cursor: grab; touch-action: none; }
-.tl-drop { margin-left: auto; border: 1.5px dashed var(--color-base-content); border-radius: 10px; padding: 0.375rem 0.75rem; font-size: 0.8125rem; font-weight: 600; }
+.tl-chip { font-size: 0.75rem; font-weight: 600; border: 1.5px dashed var(--edge-ink); border-radius: 999px; padding: 0 0.75rem; min-height: 32px; background: var(--color-base-100); cursor: grab; touch-action: none; }
+.tl-drop { margin-left: auto; border: 1.5px dashed var(--edge-ink); border-radius: 10px; padding: 0.375rem 0.75rem; font-size: 0.8125rem; font-weight: 600; }
 .tl-drop.over { background: var(--tone-sand); }
 .tl-ghost { position: fixed; pointer-events: none; z-index: 60; transform: translate(-50%, -50%); }
 .tl-legend { display: flex; gap: 0.625rem; font-size: 0.75rem; flex-wrap: wrap; margin-top: 0.625rem; align-items: center; }
 .tl-legend > span { display: inline-flex; gap: 0.3125rem; align-items: center; }
-.tl-legend .sw { width: 12px; height: 12px; border: 1.5px solid var(--color-base-content); border-radius: 3px; display: inline-block; }
-.tl-legend .sw-done { background: var(--color-primary); }
+.tl-legend .sw { width: 12px; height: 12px; border: 1.5px solid var(--edge-ink); border-radius: 3px; display: inline-block; }
+.tl-legend .sw-done { background: var(--tone-teal); }
 .tl-legend .sw-busy { background: repeating-linear-gradient(135deg, var(--color-base-100) 0 3px, var(--hatch) 3px 6px); }
 .tl-agenda { display: grid; gap: 2px; margin-top: 0.625rem; }
 .tl-agenda > li { display: grid; grid-template-columns: 100px 130px minmax(0, 1fr) auto; gap: 0.625rem; align-items: center; padding: 0.3125rem 0.625rem; border-radius: 8px; min-height: 34px; }
 .tl-agenda > li.cur { background: var(--tone-running); }
 .tl-agenda > li.clash { background: var(--tone-rose); }
-.tl-agenda > li.nowrow { background: var(--color-base-content); color: var(--color-base-100); font-weight: 700; }
+.tl-agenda > li.nowrow { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 0 0 0 1.5px var(--sel-edge); font-weight: 700; }
 .tl-agenda > li.ispast { color: var(--muted); }
 /* The chart view keeps the list for screen readers only; the list view and a phone show it. */
 #today-day:not(.is-list) .tl-agenda { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -730,20 +827,20 @@ html { scroll-padding-top: 5rem; }
   --vis-axis-grid-color: var(--line);
   --vis-axis-grid-opacity: 1;
   --vis-axis-tick-color: var(--line);
-  --vis-axis-domain-color: var(--color-base-content);
-  --vis-grouped-bar-stroke-color: var(--color-base-content);
+  --vis-axis-domain-color: var(--edge-ink);
+  --vis-grouped-bar-stroke-color: var(--edge-ink);
   --vis-grouped-bar-stroke-width: 1.5px;
-  --vis-grouped-bar-hover-stroke-color: var(--color-base-content);
+  --vis-grouped-bar-hover-stroke-color: var(--edge-ink);
   --vis-grouped-bar-hover-stroke-width: 2.5px;
-  --vis-stacked-bar-stroke-color: var(--color-base-content);
+  --vis-stacked-bar-stroke-color: var(--edge-ink);
   --vis-stacked-bar-stroke-width: 1.5px;
-  --vis-stacked-bar-hover-stroke-color: var(--color-base-content);
+  --vis-stacked-bar-hover-stroke-color: var(--edge-ink);
   --vis-stacked-bar-hover-stroke-width: 2.5px;
   --vis-scatter-stroke-opacity: 1;
   --vis-scatter-fill-opacity: 1;
   --vis-tooltip-background-color: var(--color-base-100);
   --vis-tooltip-text-color: var(--color-base-content);
-  --vis-tooltip-border-color: var(--color-base-300);
+  --vis-tooltip-border-color: var(--edge);
   --vis-tooltip-border-radius: var(--radius-field);
   --vis-tooltip-box-shadow: 3px 3px 0 var(--shadow-ink);
   --vis-tooltip-padding: 0.375rem 0.625rem;
@@ -760,7 +857,7 @@ html { scroll-padding-top: 5rem; }
 /* Where the drawing goes until it arrives (and in the server's HTML): the same height, a few quiet rules. */
 .chart-placeholder { border-bottom: 1.5px solid var(--line); background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); opacity: .6; }
 /* Legend keys: a bar is its tone with the ink outline; a line is a short ink stroke with its dot. */
-.chart-key-bar { flex: none; width: 0.875rem; height: 0.875rem; border: 1.5px solid var(--color-base-content); border-radius: 3px; }
+.chart-key-bar { flex: none; width: 0.875rem; height: 0.875rem; border: 1.5px solid var(--edge-ink); border-radius: 3px; }
 .chart-key-bar.chart-key-dashed { border-width: 2px; border-style: dashed; }
 .chart-key-line { flex: none; position: relative; width: 1.125rem; height: 2px; border-radius: 1px; }
 .chart-key-line::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; translate: -50% -50%; border: 2px solid var(--key-dot, var(--color-base-content)); border-radius: 999px; background: var(--color-base-100); }
@@ -788,3 +885,44 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 .sk-group > .sk-head > span { font-size: var(--text-meta); font-weight: 400; }
 .sk-group td { vertical-align: top; }
 @media (prefers-reduced-motion: reduce) { button.sk-key:hover, button.sk-key[aria-pressed="true"] { transform: none; } }
+
+/* ---- Motion (colors v2). Calm and short, only transform, opacity and colour; never on what the keyboard repeats (the
+   palette, shortcuts, moving between rows). Every rule here is undone by `prefers-reduced-motion: reduce` at the end. */
+/* Dialogs: a short rise into place instead of DaisyUI's 300 ms zoom, on the same curve and time as the veil. */
+.modal-box { scale: .985; translate: 0 10px; transition: translate var(--dur-panel) var(--ease-drawer), scale var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out); }
+:is(.modal.modal-open, .modal[open], .modal:target) > .modal-box { scale: none; translate: none; } /* at rest: no containing block for fixed menus inside */
+/* The veil darkens in step with the box, so the focused field is still once the box has landed. */
+:is(.modal.modal-open, .modal[open], .modal:target) { background-color: var(--veil); }
+.task-sheet::backdrop { background-color: var(--veil); }
+.modal { transition: overlay var(--dur-panel) allow-discrete, visibility var(--dur-panel) allow-discrete, background-color var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out); }
+/* Open: visible on the first frame (as DaisyUI does), so the focus moved into it on opening lands. */
+:is(.modal.modal-open, .modal[open], .modal:target) { transition: visibility 0s allow-discrete, background-color var(--dur-panel) var(--ease-drawer), opacity var(--dur-quick) var(--ease-out); }
+/* The task sheet comes in from the edge it lives on (from below on a phone), and its veil fades in. */
+.task-sheet[open] { translate: none; transition: translate var(--dur-panel) var(--ease-drawer); }
+.task-sheet[open]::backdrop { transition: background-color var(--dur-panel) var(--ease-drawer); }
+@starting-style {
+  .task-sheet[open] { translate: 0 1rem; }
+  .task-sheet[open]::backdrop { background-color: transparent; }
+}
+@media (min-width: 640px) { @starting-style { .task-sheet[open] { translate: 1.5rem 0; } } }
+/* Menus and popovers grow from the edge they hang from. */
+.today-popover, .plan-quick, .att-panel, [data-board-menu] { transform-origin: top left; transition: scale var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out), opacity 40ms linear; } /* opaque before the text below shows through */
+.today-popover, .att-panel, [data-board-menu] { transform-origin: top right; } /* these hang from the right edge of their button */
+@starting-style { .today-popover, .plan-quick, .att-panel, [data-board-menu] { scale: .97; translate: 0 -4px; opacity: 0; } }
+/* The attention list sits over a dense list: it only grows into place, opaque from the first frame. */
+@starting-style { .att-panel { opacity: 1; } }
+/* DaisyUI's own dropdowns already fade and grow from .95; they take the same time and curve. */
+.dropdown-content { transition-duration: var(--dur-quick); transition-timing-function: var(--ease-out); animation-duration: var(--dur-quick); }
+/* A state that changes in place («Ara» starts running, a status pill, a selected option): the colour eases over. */
+.today-now, .status-pill, .pick-on, .nav-item, .badge, .tl-b { transition: background-color var(--dur-pop) ease, border-color var(--dur-pop) ease, color var(--dur-pop) ease; }
+.btn { transition: transform .08s, box-shadow .08s, background-color var(--dur-quick) ease, border-color var(--dur-quick) ease; }
+/* A progress bar fills to its new value instead of jumping. */
+.meter-fill, .owed-bar > * { transition: width var(--dur-panel) var(--ease-out), background-color var(--dur-pop) ease; }
+/* Switching theme: the old page crosses over to the new one in 200 ms (AppearanceSettings › fadeTheme). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease-drawer); }
+@media (prefers-reduced-motion: reduce) {
+  .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, [data-board-menu],
+  .today-now, .status-pill, .pick-on, .nav-item, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
+  .modal-box { scale: none; translate: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

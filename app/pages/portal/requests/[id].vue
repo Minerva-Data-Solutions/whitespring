@@ -40,7 +40,7 @@ async function send() {
           <h2 id="h-conv" class="sr-only">{{ t('requests.conversation') }}</h2>
           <!-- Rendered and sanitised on the server (services/markdown.ts). -->
           <div class="[&_a]:link" v-html="r.bodyHtml" />
-          <ul class="flex flex-col gap-3 border-t border-base-300 pt-3">
+          <ul class="flex flex-col gap-3 border-t border-(--edge) pt-3">
             <li v-for="c in r.comments" :key="c.id" class="text-sm">
               <span class="font-medium">{{ c.authorName }}</span>
               <span v-if="c.fromTeam" class="badge badge-xs badge-primary ml-1">{{ t('comments.team') }}</span>
@@ -49,7 +49,7 @@ async function send() {
             </li>
             <li v-if="!r.comments.length" class="text-sm muted">{{ t('portalRequests.noReplies') }}</li>
           </ul>
-          <div v-if="r.attachments.length" class="border-t border-base-300 pt-3">
+          <div v-if="r.attachments.length" class="border-t border-(--edge) pt-3">
             <h3 class="text-sm font-medium">{{ t('portalDocs.attachments') }}</h3>
             <ul class="text-sm">
               <li v-for="a in r.attachments" :key="a.id"><a :href="`/api/v1/portal/client-documents/${a.id}/file`" class="link">{{ a.name }}</a> <span class="muted">· {{ a.uploadedByName }} · {{ t(`portalDocs.review.${a.reviewStatus}`) }}</span></li>

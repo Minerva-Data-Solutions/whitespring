@@ -17,7 +17,7 @@ const label = computed(() => {
 <template>
   <div class="flex items-center gap-2" :class="compact ? 'text-meta' : 'text-sm'">
     <div v-if="pct !== null" class="h-2 flex-1 min-w-12 rounded-full bg-[var(--line)] overflow-hidden" aria-hidden="true">
-      <div class="h-full bg-base-content" :style="{ width: `${pct}%` }" />
+      <div class="h-full bg-(--bar)" :style="{ width: `${pct}%` }" />
     </div>
     <span class="num font-semibold whitespace-nowrap" :class="{ muted: !progress }">{{ label }}</span>
   </div>

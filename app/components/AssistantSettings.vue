@@ -69,7 +69,7 @@ async function save() {
         <input v-model="form.enabled" type="checkbox" class="toggle" :disabled="!hasWay && !s.enabled">
         <span>{{ t('assistantAdmin.enabled') }}</span>
       </label>
-      <div v-if="turningOn" class="rounded-box border border-base-300 p-3 flex flex-col gap-2 text-sm" role="group" :aria-label="t('assistantAdmin.noticeTitle')">
+      <div v-if="turningOn" class="rounded-box border border-(--edge) p-3 flex flex-col gap-2 text-sm" role="group" :aria-label="t('assistantAdmin.noticeTitle')">
         <p class="font-semibold">{{ t('assistantAdmin.noticeTitle') }}</p>
         <p>{{ t('assistantAdmin.notice', { provider: s.environment.api?.provider ?? 'ChatGPT' }) }}</p>
         <label class="label cursor-pointer justify-start gap-2"><input v-model="form.accept" type="checkbox" class="checkbox checkbox-sm"><span>{{ t('assistantAdmin.accept') }}</span></label>

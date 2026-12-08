@@ -54,7 +54,7 @@ const { data, refresh, error } = await useFetch<{ projects: ProjectFinance[], to
               <dd class="num text-xl font-bold mt-1.5">{{ money(x.operatingCost, x.currency) }}</dd>
             </div>
           </dl>
-          <p v-if="!x.complete || x.unknownAmounts" class="flex items-start gap-2 text-sm rounded-field border border-base-300 bg-[var(--tone-sand)] px-3 py-2">
+          <p v-if="!x.complete || x.unknownAmounts" class="flex items-start gap-2 text-sm rounded-field border border-(--edge) bg-[var(--tone-sand)] px-3 py-2">
             <AppIcon name="warn" :size="16" class="mt-0.5" />
             <span><template v-if="!x.complete">{{ t('finance.someIncomplete') }} {{ t('finance.marginIncomplete') }}{{ ' ' }}</template><template v-if="x.unknownAmounts">{{ t('finance.unknownAmounts', { n: x.unknownAmounts }, x.unknownAmounts) }}</template></span>
           </p>

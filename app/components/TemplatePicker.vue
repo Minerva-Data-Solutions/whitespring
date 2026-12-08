@@ -91,7 +91,7 @@ const warnings = computed(() => (preview.value?.warnings ?? []).filter(w => !(pr
       </div>
       <div aria-live="polite" class="text-sm">
         <p v-if="loading" class="muted">{{ t('projectTemplates.picker.checking') }}</p>
-        <section v-else-if="preview?.preview" class="rounded-box border border-base-300 p-3 flex flex-col gap-3" :aria-labelledby="`${idPrefix}-preview-title`">
+        <section v-else-if="preview?.preview" class="rounded-box border border-(--edge) p-3 flex flex-col gap-3" :aria-labelledby="`${idPrefix}-preview-title`">
           <h3 :id="`${idPrefix}-preview-title`" class="font-semibold">{{ t('projectTemplates.picker.previewTitle') }}</h3>
           <ul v-if="warnings.length" class="list-disc pl-5 flex flex-col gap-1" role="list">
             <li v-for="(w, i) in warnings" :key="i">{{ warning(w) }}</li>

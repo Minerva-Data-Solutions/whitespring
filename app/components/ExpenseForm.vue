@@ -321,7 +321,7 @@ const m = (v: string | null | undefined) => (v == null ? t('accounting.document.
         <div v-for="x in conflict.fields" :key="x.field" role="radiogroup" :aria-labelledby="`expense-conflict-${x.field}`" class="flex flex-col gap-2">
           <p :id="`expense-conflict-${x.field}`" class="task-step-title">{{ fieldLabel(x.field) }}</p>
           <div class="grid sm:grid-cols-2 gap-2">
-            <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)]">
+            <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-(--edge) p-3 cursor-pointer has-[:checked]:border-[var(--brand)]">
               <input v-model="x.choice" type="radio" :name="`expense-conflict-${x.field}`" :value="side" class="radio radio-sm mt-0.5">
               <span class="text-sm font-semibold">{{ t(side === 'mine' ? 'accounting.conflict.keepMine' : 'accounting.conflict.takeTheirs') }}</span>
             </label>

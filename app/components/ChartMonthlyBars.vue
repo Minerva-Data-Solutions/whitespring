@@ -295,7 +295,7 @@ const legend = computed<ChartLegendItem[]>(() => [
 .flow-dir { font-weight: 800; margin-left: -0.125rem; }
 .flow-op { font-weight: 800; font-size: 1rem; line-height: 1; width: 0.75rem; text-align: center; }
 .flow-total:first-child .flow-name { padding-left: 1.125rem; }
-.flow-result { padding-top: 0.375rem; border-top: 1.5px solid var(--color-base-content); }
+.flow-result { padding-top: 0.375rem; border-top: 1.5px solid var(--edge-ink); }
 .flow-result .flow-amount { font-weight: 800; }
 .chart-key-line { background: var(--chart-result); }
 .chart-key-line::after { border-color: var(--chart-result); }

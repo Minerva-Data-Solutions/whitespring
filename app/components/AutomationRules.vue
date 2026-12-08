@@ -175,7 +175,7 @@ function actionDetail(a: Rule['actions'][number]) {
           </div>
         </details>
 
-        <section v-if="tests[r.id]" class="rounded-field border border-base-300 p-3 text-sm flex flex-col gap-1" aria-live="polite">
+        <section v-if="tests[r.id]" class="rounded-field border border-(--edge) p-3 text-sm flex flex-col gap-1" aria-live="polite">
           <p class="text-meta muted">{{ t(`automations.testSource.${tests[r.id]!.source}`) }}</p>
           <ul>
             <li v-for="c in tests[r.id]!.conditions" :key="c.field">{{ c.passed ? '✓' : '✗' }} {{ t(`automations.fields.${k(c.field)}`) }} ({{ t('automations.actual', { value: val(c.actual) }) }})</li>

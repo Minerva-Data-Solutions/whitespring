@@ -66,7 +66,7 @@ const unlink = (d: Doc, taskId: string) => act(() => $fetch<unknown>(`/api/v1/cl
               <button type="button" class="btn btn-ghost btn-sm btn-circle" :aria-expanded="help === d.id" :aria-controls="`scan-${d.id}`" :aria-label="t('projectView.scanWhat', { state: t(`clientDocs.scan.${d.scanStatus}`) })" @click="help = help === d.id ? null : d.id"><AppIcon name="help" :size="16" /></button>
             </span>
           </p>
-          <p v-if="help === d.id" :id="`scan-${d.id}`" class="rounded-field border border-base-300 bg-base-200 px-3 py-2">{{ t(`clientDocs.scanHelp.${d.scanStatus}`) }}</p>
+          <p v-if="help === d.id" :id="`scan-${d.id}`" class="rounded-field border border-(--edge) bg-base-200 px-3 py-2">{{ t(`clientDocs.scanHelp.${d.scanStatus}`) }}</p>
           <div v-if="d.tasks.length" class="flex flex-wrap items-center gap-2">
             <span class="muted">{{ t('projectView.linked') }}:</span>
             <span v-for="x in d.tasks" :key="x.id" class="badge badge-sm gap-1 h-auto py-0.5">{{ x.title }}<button type="button" class="btn btn-ghost btn-sm btn-circle -my-1 -mr-2" :aria-label="`${t('requests.unlink')}: ${x.title}`" @click="unlink(d, x.id)"><AppIcon name="close" :size="12" /></button></span>

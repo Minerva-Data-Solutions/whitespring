@@ -395,8 +395,8 @@ const financeLinks = computed(() => ({
           <dt class="muted font-semibold max-sm:sr-only">{{ t('summary.closed') }}</dt>
           <dd class="flex flex-wrap items-center gap-x-2.5 gap-y-1 flex-1 min-w-0">
             <span class="whitespace-nowrap"><span class="num font-extrabold sm:text-lg tracking-tight">{{ formatMinutes(Math.floor(summary.closedSeconds / 60)) }}</span> <span class="muted">{{ summary.budgetMinutes == null ? t('summary.noBudget') : t('projectView.ofBudgetShort', { budget: formatMinutes(summary.budgetMinutes), pct: pct(summary.consumption) }) }}</span></span>
-            <span v-if="summary.consumption != null" class="flex-1 min-w-12 max-w-xs h-2.5 rounded-full border border-base-300 bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.min(100, Math.round(summary.consumption * 100))" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="pct(summary.consumption)" :aria-label="t('summary.consumption')">
-              <span class="block h-full" :class="summary.consumption > 1 ? 'bg-[var(--late)]' : 'bg-base-content'" :style="{ width: `${Math.min(100, Math.round(summary.consumption * 100))}%` }" />
+            <span v-if="summary.consumption != null" class="flex-1 min-w-12 max-w-xs h-2.5 rounded-full border border-(--edge) bg-base-200 overflow-hidden" role="progressbar" :aria-valuenow="Math.min(100, Math.round(summary.consumption * 100))" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="pct(summary.consumption)" :aria-label="t('summary.consumption')">
+              <span class="block h-full" :class="summary.consumption > 1 ? 'bg-[var(--late)]' : 'bg-(--bar)'" :style="{ width: `${Math.min(100, Math.round(summary.consumption * 100))}%` }" />
             </span>
             <span v-if="summary.consumption != null && summary.consumption > 1" class="badge badge-sm badge-error gap-1"><AppIcon name="warn" :size="12" />{{ t('projects.overBudget') }}</span>
           </dd>
@@ -453,7 +453,7 @@ const financeLinks = computed(() => ({
           <ProjectTaskFilters v-model="taskFilters" :view="tab === 'board' ? 'board' : 'tasks'" :people="taskPeople" :shown="taskList?.shown.length" :total="tasks?.length">
             <div role="tablist" class="join shrink-0 max-sm:hidden" :aria-label="groupLabel(group.key)" @keydown="tabKeydown($event, group.leaves, navTab, k => go(k))">
               <button
-                v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="join-item btn btn-sm" :class="navTab === k ? 'bg-base-content! text-base-100! border-base-content!' : ''"
+                v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="join-item btn btn-sm" :class="navTab === k ? 'pick-on' : ''"
                 :aria-selected="navTab === k" :aria-controls="`psubpanel-${k}`" :tabindex="(group.leaves.includes(navTab) ? navTab === k : tab === k) ? 0 : -1" @click="go(k)"
               >{{ leafLabel(k) }}</button>
             </div>
@@ -495,7 +495,7 @@ const financeLinks = computed(() => ({
       </template>
       <div v-else-if="group.leaves.length > 1" role="tablist" class="flex flex-wrap gap-1 max-sm:hidden" :aria-label="groupLabel(group.key)" @keydown="tabKeydown($event, group.leaves, navTab, k => go(k))">
         <button
-          v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="btn btn-sm" :class="navTab === k ? 'bg-base-content! text-base-100! border-base-content!' : 'btn-ghost'"
+          v-for="k in group.leaves" :id="`psub-${k}`" :key="k" type="button" role="tab" class="btn btn-sm" :class="navTab === k ? 'pick-on' : 'btn-ghost'"
           :aria-selected="navTab === k" :aria-controls="`psubpanel-${k}`" :tabindex="(group.leaves.includes(navTab) ? navTab === k : tab === k) ? 0 : -1" @click="go(k)"
         >{{ leafLabel(k) }}</button>
       </div>

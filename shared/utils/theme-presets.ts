@@ -46,20 +46,26 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   { id: 'auto', name: 'Automàtic', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#a23a1f' },
   { id: 'whitespring-light', name: 'Whitespring clar', base: 'light', colors: WHITESPRING_LIGHT_COLORS, late: '#a23a1f' },
   { id: 'whitespring-dark', name: 'Whitespring fosc', base: 'dark', colors: WHITESPRING_DARK_COLORS, late: '#f0906f' },
-  // Dracula: page = the darker background of Dracula's own UI kit (#21222c), cards = Background, outlines = Comment
-  // (3.4:1). Red as text is 4.5:1 on the cards: kept.
-  { id: 'dracula', name: 'Dracula', base: 'dark', late: '#ff5555', colors: {
-    background: '#21222c', surface: '#282a36', text: '#f8f8f2', line: '#6272a4', primary: '#bd93f9', primaryText: '#282a36',
-    accent: '#ff79c6', success: '#50fa7b', warning: '#f1fa8c', error: '#ff5555', focus: '#8be9fd',
-    toneSky: '#2e4a5c', toneSage: '#2f4a36', toneSand: '#4d4a2e', toneRose: '#5a2f3a', toneLilac: '#46385e', toneTeal: '#2a4a4a',
+  // Dracula: page = the darker background of Dracula's own UI kit (#21222c), cards = Background, outlines =
+  // Comment lifted (below). Incidents as text: Red mixed 80/20 with Foreground (#fe7674, 5.5:1 on the cards), calmer than pure Red for
+  // dates and amounts that stay on screen for hours; Red itself stays the error colour. Tones (colors v2): each official
+  // accent mixed with Background (sky = Cyan 70 % + Purple 30 % at 32 %, sage = Green 20 %, sand = Orange 32 %, rose = Red
+  // 34 %, lilac = Purple 32 %, teal = Cyan 60 % + Green 40 % at 32 %): three hues apart for sky, sage and teal, text
+  // 5.8–8.3:1, at least 0.049 apart in OKLab. Outlines: Comment lifted with 15 %
+  // Foreground (#7886b0: 3.9:1 on the cards, Comment itself is 3.0:1). Focus: Cyan 75 % over Current Line (#72b9cb,
+  // 5.3:1 on dialogs): clear, but no longer the loudest thing next to the primary button.
+  { id: 'dracula', name: 'Dracula', base: 'dark', late: '#fe7674', colors: {
+    background: '#21222c', surface: '#282a36', text: '#f8f8f2', line: '#7886b0', primary: '#bd93f9', primaryText: '#282a36',
+    accent: '#ff79c6', success: '#50fa7b', warning: '#f1fa8c', error: '#ff5555', focus: '#72b9cb',
+    toneSky: '#4c5f75', toneSage: '#305444', toneSand: '#6d5747', toneRose: '#713941', toneLilac: '#584c74', toneTeal: '#406965',
   } },
   // Nord: page = nord0, cards = nord1, text = nord6, primary = nord8. Outlines: nord3 (#4c566a) is 1.7:1 on nord0, so
-  // nord9 (#81a1c1, 4.6:1), the closest official tone that reaches 3:1. Focus: nord13, apart from the primary. Error and
-  // incidents: nord11 (#bf616a) is 3.1:1 on nord0 and 2.5:1 on nord1, and no official red or orange reaches 4.5:1 on
-  // nord1, so nord11 mixed half and half with nord6 (#d6a8af, 4.8:1 on nord1).
+  // nord9 (#81a1c1, 4.6:1), the closest official tone that reaches 3:1. Focus: nord4 (#d8dee9), apart from the primary
+  // and from «now» (nord13). Error and incidents: nord11 (#bf616a) is 3.1:1 on nord0 and 2.5:1 on nord1, and no
+  // official red or orange reaches 4.5:1 on nord1, so nord11 mixed half and half with nord6 (#d6a8af, 4.8:1 on nord1).
   { id: 'nord', name: 'Nord', base: 'dark', late: '#d6a8af', colors: {
     background: '#2e3440', surface: '#3b4252', text: '#eceff4', line: '#81a1c1', primary: '#88c0d0', primaryText: '#2e3440',
-    accent: '#d08770', success: '#a3be8c', warning: '#ebcb8b', error: '#d6a8af', focus: '#ebcb8b',
+    accent: '#d08770', success: '#a3be8c', warning: '#ebcb8b', error: '#d6a8af', focus: '#d8dee9',
     toneSky: '#3b4c66', toneSage: '#3e4d3c', toneSand: '#54503a', toneRose: '#553a41', toneLilac: '#4b3f55', toneTeal: '#2f4f52',
   } },
   // Solarized light: page = base2, cards = base3. Text: base00 (#657b83) is 3.6:1 on base2 and base01 (#586e75) 4.4:1,

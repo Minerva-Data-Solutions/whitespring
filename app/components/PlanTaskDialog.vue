@@ -58,8 +58,8 @@ async function submit() {
           <option v-for="u in users.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
         </select>
       </label>
-      <div class="grid grid-cols-3 gap-3">
-        <label class="form-control"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
+        <label class="form-control col-span-2 sm:col-span-1"><span class="label">{{ t('common.date') }}</span><input v-model="form.date" type="date" required class="input input-sm w-full"></label>
         <label class="form-control"><span class="label">{{ t('planning.start') }}</span><input v-model="form.time" type="time" step="900" required class="input input-sm w-full"></label>
         <label class="form-control"><span class="label">{{ t('planning.duration') }}</span><input v-model.number="form.duration" type="number" min="15" max="1440" step="15" required class="input input-sm w-full"></label>
       </div>

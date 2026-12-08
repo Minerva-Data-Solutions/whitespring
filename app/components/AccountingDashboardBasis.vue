@@ -30,7 +30,7 @@ const { basis, prefs } = props.query
 .seg-item { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.875rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; user-select: none; }
 .seg-item + .seg-item { border-left: 1.5px solid var(--color-base-300); }
 .seg-item:hover { background: var(--hover); }
-.seg-item:has(input:checked) { background: var(--color-base-content); color: var(--color-base-100); }
+.seg-item:has(input:checked) { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 0 0 0 1.5px var(--sel-edge); }
 .seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (pointer: coarse) { .seg-item { min-height: 2.75rem; } }
 </style>

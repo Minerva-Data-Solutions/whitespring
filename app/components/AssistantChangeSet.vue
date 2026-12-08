@@ -97,7 +97,7 @@ async function apply() {
 </script>
 
 <template>
-  <section class="rounded-box border border-base-300 bg-base-100 p-3 flex flex-col gap-3 text-sm" :aria-labelledby="`cs-${set.id}`">
+  <section class="rounded-box border border-(--edge) bg-base-100 p-3 flex flex-col gap-3 text-sm" :aria-labelledby="`cs-${set.id}`">
     <p :id="`cs-${set.id}`" class="font-semibold">{{ t('assistant.changes') }}</p>
     <div class="sr-only" role="status" aria-live="polite">{{ announce }}</div>
     <p v-if="!set.items.length" class="muted">{{ t('assistant.noChanges') }}</p>
@@ -118,7 +118,7 @@ async function apply() {
             </label>
             <details class="text-xs">
               <summary class="cursor-pointer muted inline-flex items-center min-h-6">{{ t('assistant.because') }}</summary>
-              <blockquote class="border-l-2 border-base-300 pl-2 italic break-words">{{ i.quote }}</blockquote>
+              <blockquote class="border-l-2 border-(--edge) pl-2 italic break-words">{{ i.quote }}</blockquote>
             </details>
             <!-- The record: chosen among the candidates, or among all I can see when none fits; it can also be changed. -->
             <details v-if="open && i.status === 'pending' && i.target" class="text-xs" :open="!i.target.id || undefined" @toggle="loadOptions(i)">

@@ -171,7 +171,7 @@ function onKey(e: KeyboardEvent) {
         ref="input" v-model="text" type="text" role="combobox" aria-expanded="true" :aria-controls="listId" aria-autocomplete="list"
         :aria-activedescendant="options[active] ? optionId(active) : undefined" :aria-labelledby="headingId"
         autocomplete="off" spellcheck="false" maxlength="100"
-        class="input input-ghost w-full border-0 border-b border-base-300 rounded-none focus:outline-none text-base"
+        class="input input-ghost w-full border-0 border-b border-(--edge) rounded-none focus:outline-none text-base"
         :placeholder="placeholder" @keydown="onKey"
       >
       <ul :id="listId" role="listbox" :aria-labelledby="headingId" class="max-h-[50vh] overflow-y-auto p-2">
@@ -189,7 +189,7 @@ function onKey(e: KeyboardEvent) {
       </ul>
       <div v-if="mode === 'assignee' && peopleState === 'failed' && !people" class="px-3 pb-2"><LoadError compact :text="t('taskKeys.picker.peopleFailed')" @retry="loadPeople()" /></div>
       <p v-else-if="message" class="px-3 pb-3 text-sm muted">{{ message }}</p>
-      <p class="px-3 py-2 text-meta muted border-t border-base-300">{{ t('taskKeys.picker.footer') }}</p>
+      <p class="px-3 py-2 text-meta muted border-t border-(--edge)">{{ t('taskKeys.picker.footer') }}</p>
       <p class="sr-only" role="status">{{ announce }}</p>
     </div>
     <form method="dialog" class="modal-backdrop"><button tabindex="-1">{{ t('common.close') }}</button></form>

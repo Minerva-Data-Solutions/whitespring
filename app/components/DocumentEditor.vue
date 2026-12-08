@@ -387,7 +387,7 @@ const totalText = computed(() => (totals.value?.total == null ? t('accounting.do
           <div role="radiogroup" :aria-labelledby="`conflict-${x.field}`" class="flex flex-col gap-2.5">
             <p :id="`conflict-${x.field}`" class="task-step-title">{{ fieldLabel(x.field) }}</p>
             <div class="grid sm:grid-cols-2 gap-2">
-              <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-base-300 p-3 cursor-pointer has-[:checked]:border-[var(--brand)] min-w-0">
+              <label v-for="side in (['mine', 'theirs'] as const)" :key="side" class="flex items-start gap-2.5 rounded-box border border-(--edge) p-3 cursor-pointer has-[:checked]:border-[var(--brand)] min-w-0">
                 <input v-model="x.choice" type="radio" :name="`conflict-${x.field}`" :value="side" class="radio radio-sm mt-0.5">
                 <span class="flex flex-col gap-0.5 min-w-0">
                   <span class="text-sm font-semibold">{{ choiceLabel(x.field, side) }}</span>

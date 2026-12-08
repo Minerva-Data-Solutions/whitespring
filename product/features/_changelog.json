@@ -1,4 +1,9 @@
 {
+  "v0.36.1": {
+    "status": "planned",
+    "theme": "Colors i moviment: Dracula i el flux de color de tota l'app al 9/10, moviment subtil",
+    "features": []
+  },
   "v0.36.0": {
     "status": "planned",
     "theme": "Tasques i Projectes revisats (UI i UX al 9/10)",

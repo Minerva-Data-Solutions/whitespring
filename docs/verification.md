@@ -2,6 +2,21 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.36.1 — colors i moviment (en revisió)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Color de Dracula i flux de color de tota l'app | Panell de tres expertes en UI i color, independents i només lectura, amb captures de Playwright (1440×900 i 390×844, 13 pantalles, abans i després) i el diff: **GPT-6.2 Astra** (Codex `gpt-6.2-astra`, esforç alt; `gpt-6.1-astra`, el que es va demanar, no l'ofereix ni Codex ni Cursor), **Grok 4.7** (Cursor `grok-4.7`, esforç alt) i **Claude Opus 5.5** (subagent). Harmonia / tranquil·litat / facilitat visual de Dracula, ronda 1 → ronda 6: GPT 7 / 6 / 6 → **9,4 / 9,3 / 9,2**; Grok 4 / 4 / 5 → **9,4 / 9,2 / 9,2**; Claude 5 / 5 / 6 → **9,1 / 9,1 / 9,0** | ≥ 9 a tot |
+| Moviment | Les mateixes expertes, amb tires de 8 fotogrames (reproducció alentida 10× per CDP) i vídeos a velocitat real de diàleg, fitxa, popover, llista ràpida i canvi de tema. Ronda 2 (la primera amb moviment) → ronda 6: GPT 8,7 / 8,7 / 8,5 → **9,3 / 9,2 / 9,2**; Grok 6 / 7 / 6 → **9,3 / 9,3 / 9,2**; Claude 8 / 8,5 / 8 → **9,2 / 9,1 / 9,0** | ≥ 9 a tot |
+| Coherència de la resta de temes | Rondes 7 i 8 sobre Whitespring clar, Whitespring fosc, Nord i Solarized clar. Ronda 8: GPT 9,3 / 9,2 / 9,1 (clar), 9,3 / 9,3 / 9,1 (fosc), 9,4 / 9,3 / 9,1 (Nord), 9,4 / 9,3 / 9,1 (Solarized); Grok i Claude 9 / 9 / 9 als quatre | ≥ 9 a tot |
+| Després del panell | Correccions sense canvi visual de rol: contrast d'axe a Nord i Solarized (capçalera «Vençudes» de Tasques, que ja fallava a la v0.36.0; text secundari de la targeta de tema actual; data sota el dia seleccionat de Planificació), la llista ràpida sense `mask-image` (tallava el menú «Accions» de les files) i diàleg i fitxa amb `translate: none` en repòs. Captures finals a `docs/screenshots/colors-v2/after/` | refet |
+| Contrast dels temes | `tests/themes-presets.test.ts` i `tests/themes-custom.test.ts` (text ≥ 4,5:1, línia, focus, tons, els valors de `main.css` iguals als de `theme-presets.ts`, CSS dels temes propis només amb hex i amb els rols foscos nous) | 31 de 31 en verd |
+| Proves de comportament | `bun run test` (2026-12-08) | 130 fitxers: 1.352 correctes, 2 omeses, 1 fallada per atzar: `project-health-portfolio` comprova que la resposta no conté «900» i un UUID nou n'acabava en `…c900`; el fitxer, repetit, 20 de 20 (en una passada anterior, 1.353 en verd) |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera sobre la build final (2026-12-08, 55 min): 1.351 correctes, 47 omeses, 4 fallades. `keyboard` (2): Retorn no envia «Planifica», el problema conegut de `main`. `navigation` (2): la versió (la build era d'abans de pujar `package.json` a 0.36.1); repetit amb la build nova, `navigation` i `navigation-mobile` en verd (37 correctes amb `keyboard`, que torna a fallar igual). Abans, en una passada intermèdia, el canvi de color dels diàlegs (`visibility` amb transició en obrir-los) feia que el focus no hi entrés al primer fotograma: 13 fallades de teclat i temes, corregides (diàleg visible al primer fotograma) i repassades (68 en verd) | en verd, excepte `keyboard` (ja fallava a `main`) |
+| Axe als cinc temes | `e2e/a11y.spec.ts` (totes les vistes, clar i fosc, escriptori i mòbil, i Avui, Tasques, un projecte i Aparença amb cada tema) dins la suite sencera; i un script d'axe (WCAG 2.1 AA) sobre Avui, Tasques, Planificació, Vendes, Projectes i Aparença amb cada tema | 0 violacions |
+| Moviment reduït | Totes les transicions, la *view transition* del tema i les animacions de la llista ràpida es desactiven amb `prefers-reduced-motion: reduce` (bloc final de `main.css`; la fila nova es marca amb un contorn quiet). Les captures es fan amb moviment reduït | revisat al codi i a les captures |
+
 ## v0.35.0 — Inici de comptabilitat d'un cop d'ull (publicada 2026-12-08)
 
 | Canvi | Prova | Resultat |

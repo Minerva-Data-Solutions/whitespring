@@ -60,7 +60,7 @@ const tone = (s: string) => ({ enabled: 'badge-success', disabled: 'badge-warnin
 
 <template>
   <div class="flex flex-col gap-3">
-    <div class="card bg-base-100 border border-base-300">
+    <div class="card bg-base-100 border border-(--edge)">
       <div class="card-body p-4 gap-2">
         <h2 class="font-semibold">{{ t('webhooks.title') }}</h2>
         <p class="text-sm">{{ t('webhooks.help') }}</p>
@@ -83,7 +83,7 @@ const tone = (s: string) => ({ enabled: 'badge-success', disabled: 'badge-warnin
       </div>
     </div>
 
-    <article v-for="d in list" :key="d.id" class="card bg-base-100 border border-base-300" :aria-labelledby="`wh-${d.id}`">
+    <article v-for="d in list" :key="d.id" class="card bg-base-100 border border-(--edge)" :aria-labelledby="`wh-${d.id}`">
       <div class="card-body p-4 gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <h3 :id="`wh-${d.id}`" class="font-semibold flex-1 min-w-0">{{ d.name }}</h3>
@@ -118,7 +118,7 @@ const tone = (s: string) => ({ enabled: 'badge-success', disabled: 'badge-warnin
       </div>
     </article>
 
-    <form class="card bg-base-100 border border-base-300" @submit.prevent="create">
+    <form class="card bg-base-100 border border-(--edge)" @submit.prevent="create">
       <div class="card-body p-4 gap-2">
         <h2 class="font-semibold">{{ t('webhooks.new') }}</h2>
         <div class="grid gap-2 md:grid-cols-2">
