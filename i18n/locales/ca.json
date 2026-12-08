@@ -3492,7 +3492,7 @@
     "currencyDefaultHelp": "La moneda per defecte és la de la instal·lació ({currency}).",
     "title": "Comptabilitat",
     "pages": {
-      "home": { "title": "Inici", "subtitle": "Com van els ingressos, les despeses, el que queda per cobrar i per pagar, i els comptes." },
+      "home": { "title": "Inici", "subtitle": "El que queda per cobrar i per pagar, i com es mou la caixa." },
       "sales": { "title": "Vendes", "subtitle": "Factures, pressupostos i el catàleg de cada societat." },
       "expenses": { "title": "Despeses", "subtitle": "Despeses, proveïdors, despeses recurrents i actius de cada societat." },
       "settings": { "title": "Configuració", "subtitle": "Societats, impostos, sèries, comptes i categories de la comptabilitat." }
@@ -3610,8 +3610,8 @@
       "newExpense": "Nova despesa",
       "sections": {
         "period": "Resultat del període",
-        "today": "Situació d'avui · {date}",
-        "todayHelp": "El que queda per cobrar i per pagar i el saldo dels comptes, sigui quin sigui el període.",
+        "today": "Avui · {date}",
+        "todayHelp": "Sigui quin sigui el període.",
         "detail": "Detall del període",
         "detailNone": "No hi ha ingressos, despeses ni cobraments en aquest període.",
         "detailNoneCurrency": "No hi ha ingressos ni cobraments en {currency} en aquest període. Les despeses es registren en {companyCurrency}."
@@ -3668,29 +3668,27 @@
         "agingDays": "Dies de retard",
         "agingRange": "{from}–{to} dies",
         "agingOver": "Més de {from} dies",
-        "agingRest": "Res amb més de {days} dies de retard.",
-        "amount": "Import pendent"
+        "amount": "Import pendent",
+        "documents": "Documents",
+        "agingOf": "{what}: desglossament per dies de retard",
+        "overdue": "Vençut",
+        "pendingToday": "pendent avui",
+        "seeAll": "Mostra-ho tot"
       },
       "receivables": {
         "title": "Per cobrar",
-        "help": "Import pendent de cobrament de les factures emeses.",
         "none": "No hi ha res pendent de cobrar.",
         "count": "{n} factura | {n} factures",
-        "countHeader": "Factures",
-        "seeAll": "Mostra les factures pendents",
-        "overdueTitle": "Factures vençudes",
+        "allWhat": "factures pendents",
         "seeOverdue": "Mostra les factures vençudes",
         "overdueNone": "Cap factura vençuda."
       },
       "payables": {
         "title": "Per pagar",
-        "help": "Import pendent de pagament de les despeses registrades.",
         "none": "No hi ha res pendent de pagar.",
         "count": "{n} despesa | {n} despeses",
-        "countHeader": "Despeses",
-        "seeAll": "Mostra les despeses pendents",
+        "allWhat": "despeses pendents",
         "incomplete": "{n} despesa sense pagar d'import desconegut no hi suma. | {n} despeses sense pagar d'import desconegut no hi sumen.",
-        "overdueTitle": "Despeses vençudes",
         "seeOverdue": "Mostra les despeses vençudes",
         "overdueNone": "Cap despesa vençuda."
       },
@@ -3702,10 +3700,7 @@
         "inShort": "entrades",
         "outShort": "sortides",
         "netShort": "variació",
-        "netTitle": "Variació de caixa mensual",
-        "netHelp": "Entrades menys sortides",
-        "viewAll": "Entrades i sortides",
-        "viewNet": "Variació neta"
+        "how": "Entrades cap amunt i sortides cap avall, amb els imports en positiu; la línia és la variació: entrades menys sortides."
       },
       "incomeExpenses": {
         "title": "Ingressos i despeses",
@@ -3715,7 +3710,7 @@
         "incomeShort": "ingressos",
         "expensesShort": "despeses",
         "resultShort": "resultat",
-        "resultTitle": "Resultat mensual"
+        "how": "Per cada mes, una parella de barres des del zero: els ingressos amb el seu signe i les despeses cap avall, amb la vora discontínua; la línia és el resultat: ingressos menys despeses."
       },
       "byCategory": {
         "title": {
@@ -5322,14 +5317,22 @@
     "month": "Mes",
     "amount": "Import",
     "total": "Total",
-    "pickMonth": "Mes que es mostra",
+    "pickMonthOf": "Mes que es mostra: {title}",
+    "howShort": "{out} dibuixades cap avall; imports en positiu.",
+    "howReversed": "{in} amb el seu signe; {outShort} positives cap avall, amb vora discontínua. Línia: {line} = {inShort} − {outShort}.",
+    "wholePeriod": "Tot el període — {text}",
+    "howPaired": "{out} cap avall, amb vora discontínua.",
+    "howReversedNote": "Algun mes té més rectificatives que factures: {inShort} en negatiu.",
+    "minus": "menys",
+    "equals": "igual a",
+    "monthOf": "Mes: {title}",
     "prevMonth": "Mes anterior",
     "nextMonth": "Mes següent",
-    "view": "Què es dibuixa",
+    "totals": "Totals del període",
     "window": "Gràfic: {range}",
     "windowGroup": "Mesos del gràfic",
-    "windowPrev": "12 mesos anteriors",
-    "windowNext": "12 mesos següents",
+    "windowPrev": "{n} mesos anteriors",
+    "windowNext": "{n} mesos següents",
     "tableCaption": "{title} per mes, en {currency}",
     "readout": "{month}: {values}",
     "monthly": {
@@ -5341,7 +5344,7 @@
       "unknown": "{n} mes sense dada | {n} mesos sense dada"
     },
     "takeaway": {
-      "range": "{label}: el millor mes, {high}; el pitjor, {low}.",
+      "range": "{label}: màxim {high} · mínim {low} (mesos amb moviment).",
       "month": "{month} ({amount})",
       "months": "{n} mesos amb {amount}",
       "flat": "{label}: {n} mesos amb {amount}.",

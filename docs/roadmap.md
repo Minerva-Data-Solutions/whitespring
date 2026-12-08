@@ -56,7 +56,7 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 
 Planificada: **v0.34.0**, temes: predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i temes propis amb editor, contrast comprovat i JSON ([brief](../product/features/themes.md) · [spec](../product/specs/themes.md)).
 
-Planificada: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
+Construïda, pendent de publicar: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([changelog](../product/v0.35.0/changelog.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix.
 
 Publicada el 2026-12-07: la v0.33.1 ([changelog](../product/v0.33.1/changelog.md)), la pàgina de dreceres a l'app i, a Avui, «Necessita atenció» com a botó i la llista ràpida al costat d'«Ara».
 

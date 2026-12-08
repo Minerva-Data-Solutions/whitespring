@@ -24,7 +24,7 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
 </script>
 
 <template>
-  <section class="card card-quiet bg-base-100" :aria-labelledby="`${uid}-h`">
+  <section class="card card-quiet bg-base-100 latest-wrap" :aria-labelledby="`${uid}-h`">
     <div class="card-body gap-3 [&_p]:grow-0">
       <div>
         <h2 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.latest.title') }}</h2>
@@ -87,12 +87,14 @@ const expensesLink = computed(() => `/accounting/expenses?${new URLSearchParams(
 </template>
 
 <style scoped>
-/* A row: the document, its date and state, the amount. On a phone the date and state go under the name; from `sm`
-   everything is one line, so the full-width card reads like a short table. */
+/* A row: the document, its date and state, the amount. On a narrow card the date and state go under the name; from
+   44rem of card (in text units: larger text keeps the two lines longer) everything is one line, so the full-width card
+   reads like a short table. */
+.latest-wrap { container-type: inline-size; }
 .latest-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.125rem; align-items: start; padding-block: 0.625rem !important; }
 .latest-meta { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .latest-amount { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
-@media (min-width: 640px) {
+@container (min-width: 44rem) {
   .latest-row { grid-template-columns: minmax(0, 1fr) 16rem 10rem; align-items: center; }
   .latest-meta { grid-column: 2; grid-row: 1; }
   .latest-amount { grid-column: 3; }

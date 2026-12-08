@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// What the accounting home shows (treasury OR-5b, UI review rounds 1 and 2): company (only with more than one), period,
-// currency (only when there is more than one) and «Criteri de càlcul: Facturat | Cobrat i pagat» (two native radio buttons
-// in a fieldset: arrow keys, the chosen one in ink, so it never depends on colour), with one line under them that says
-// what the chosen basis counts (the technical name, «meritació» or «caixa», is said there) and, when the currency is not
-// the company's, what the currency filters. An interval of months has two selects (Safari on a Mac has no
+// What the accounting home shows (treasury OR-5b, UI review rounds 1 and 2): company (only with more than one), period
+// and currency (only when there is more than one), and, when the currency is not the company's, what it filters. The
+// basis («Facturat | Cobrat i pagat») is beside «Resultat del període», the first block it changes
+// (AccountingDashboardBasis; accounting-home-glance, UI review round 1). An interval of months has two selects (Safari on a Mac has no
 // `input type=month`); outside 1–36 months it says so and the page does not ask. On a phone the controls fold into one
-// line («Aquest any · EUR · Facturat») and «Canvia» (a disclosure button) opens them; from `md` they are always open.
+// line («Aquest any · EUR») and «Canvia» (a disclosure button) opens them; from `md` they are always open.
 // The row keeps its shape while a view comes and after one failed (the currencies are the last answer's); `minimal`
 // (a company with nothing yet) leaves only the company, the one thing that changes what it shows. The state is
 // `useDashboardQuery`'s.
@@ -15,7 +14,7 @@ import type { DashboardQueryState } from '~/composables/useDashboardQuery'
 const props = defineProps<{ query: DashboardQueryState, minimal?: boolean }>()
 const { t, locale } = useI18n()
 const uid = useId()
-const { prefs, period, basis, rangeOk, months, entity, entityOptions, currencyValue, last } = props.query
+const { prefs, period, rangeOk, months, entity, entityOptions, currencyValue, last } = props.query
 const open = ref(false)
 const monthName = (m: string) => formatMonth(m, locale.value, true)
 const short = (m: string) => new Intl.DateTimeFormat(locale.value, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`))
@@ -32,7 +31,6 @@ const summary = computed(() => (props.minimal ? [entityName.value] : [
   entityOptions.value.length > 1 ? entityName.value : '',
   prefs.value.period === 'custom' ? `${short(prefs.value.from)} – ${short(prefs.value.to)}` : t(`accounting.dashboard.periods.${prefs.value.period}`),
   currencyValue.value,
-  t(`accounting.dashboard.bases.${prefs.value.basis}`),
 ]).filter(Boolean).join(' · '))
 </script>
 
@@ -75,32 +73,12 @@ const summary = computed(() => (props.minimal ? [entityName.value] : [
               <option v-for="c in currencies" :key="c" :value="c">{{ c }}</option>
             </select>
           </label>
-          <fieldset class="form-control" :aria-describedby="`${uid}-basis`">
-            <legend class="label mb-1.5">{{ t('accounting.dashboard.basis') }}</legend>
-            <div class="seg">
-              <label v-for="b in (['accrual', 'cash'] as const)" :key="b" class="seg-item">
-                <input v-model="basis" type="radio" :name="`${uid}-basis`" :value="b" class="sr-only">{{ t(`accounting.dashboard.bases.${b}`) }}
-              </label>
-            </div>
-          </fieldset>
         </template>
       </div>
       <template v-if="!minimal">
         <p v-if="!rangeOk" :id="`${uid}-range`" class="text-sm text-[var(--late)] flex items-start gap-1.5" role="alert"><AppIcon name="warn" :size="16" class="mt-0.5 shrink-0" />{{ t('accounting.dashboard.rangeInvalid') }}</p>
-        <p :id="`${uid}-basis`" class="text-sm muted">{{ t(`accounting.dashboard.basisHelp.${prefs.basis}`) }}</p>
         <p v-if="foreign" class="text-sm flex items-start gap-1.5"><AppIcon name="help" :size="16" class="mt-0.5 shrink-0" />{{ t('accounting.dashboard.currencyScope', { currency: companyCurrency }) }}</p>
       </template>
     </div>
   </section>
 </template>
-
-<style scoped>
-/* «Facturat | Cobrat i pagat»: two radio buttons drawn as one segmented control; the chosen one is ink on paper, so it
-   reads without colour, and the focus ring of the radio goes round the control. */
-.seg { display: inline-flex; border: 1.5px solid var(--color-base-300); border-radius: var(--radius-field); overflow: hidden; background: var(--color-base-100); }
-.seg-item { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.875rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
-.seg-item + .seg-item { border-left: 1.5px solid var(--color-base-300); }
-.seg-item:hover { background: var(--hover); }
-.seg-item:has(input:checked) { background: var(--color-base-content); color: var(--color-base-100); }
-.seg:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-</style>

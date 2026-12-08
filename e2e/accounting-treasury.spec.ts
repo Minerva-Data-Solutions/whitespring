@@ -57,7 +57,7 @@ interface Outstanding { currency: string, total: string, overdue: string, overdu
 interface Month { month: string, cashIn: string, cashOut: string, net: string }
 interface Dashboard {
   legalEntity: { id: string, name: string, currency: string }, from: string, to: string, currency: string, expensesApply: boolean, hasActivity: boolean, figures: Figures & { recordedExpenses: string | null, depreciation: string | null },
-  months: Month[], receivables: Outstanding, expensesByCategory: { category: { id: string, name: string }, amount: string }[]
+  months: Month[], cashTotals: { in: string, out: string, net: string }, receivables: Outstanding, expensesByCategory: { category: { id: string, name: string }, amount: string }[]
 }
 const dashboard = async (page: Page, q: Record<string, string> = {}) => {
   const res = await page.request.get(`/api/v1/accounting/dashboard?${new URLSearchParams(q)}`)
@@ -152,7 +152,7 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
 
   // On a phone the controls fold into one line: «Canvia» (a disclosure button) opens them.
   if (mobile(page)) {
-    await expect(page.getByText(/Aquest any · EUR · Facturat$/)).toBeVisible()
+    await expect(page.getByText(/Aquest any · EUR$/)).toBeVisible()
     await tabTo(page, async () => (await focusText(page)).startsWith('Canvia'))
     await focusShown(page)
     await page.keyboard.press('Enter')
@@ -179,14 +179,18 @@ test('keyboard only: the home\'s period, currency and basis; every figure is the
   await expect(page.getByText('La moneda filtra les factures i els cobraments. Les despeses es registren en EUR; els comptes mostren la seva moneda.')).toBeVisible()
   if (!usd.hasActivity) {
     await expect(page.getByText('No hi ha ingressos ni cobraments en USD en aquest període. Les despeses es registren en EUR.')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Flux de caixa', exact: true })).toHaveCount(0)
+    // The cash flow stays at the top (the top always has the same shape) and says it in one line: no drawing of zeros.
+    const usdFlow = page.getByRole('region', { name: 'Flux de caixa', exact: true })
+    await expect(usdFlow).toContainText(/No hi ha (dades|moviment) (per a|en) aquest període\./)
+    await expect(usdFlow.getByRole('img')).toHaveCount(0)
   }
   await page.waitForTimeout(1100) // the select's type-ahead starts again after a pause
   await page.keyboard.type('EUR')
   await expect(page.getByRole('combobox', { name: 'Moneda' })).toHaveValue('EUR')
 
-  // «Facturat | Cobrat i pagat»: two radio buttons, the arrow keys choose; what the basis means is said under them.
-  await tabTo(page, async () => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type === 'radio'), { max: 6 })
+  // «Facturat | Cobrat i pagat»: two radio buttons beside «Resultat del període» (v0.35.0: past today's cards and the cash
+  // flow, which do not depend on it), the arrow keys choose; what the basis means is said under them.
+  await tabTo(page, async () => page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type === 'radio'), { max: 30 })
   await expect(page.getByRole('radio', { name: 'Facturat' })).toBeFocused()
   await focusShown(page)
   await page.keyboard.press('ArrowRight')
@@ -206,10 +210,10 @@ test('keyboard only: «Mostra la taula mensual» opens a chart\'s table; a figur
   // A month of the cash flow, from the keyboard: «Mes anterior» moves the chosen month and a sentence of its own (a live
   // region) says that month's values, the API's, named by the month (never read as the period's totals).
   const flow = page.getByRole('region', { name: 'Flux de caixa', exact: true })
-  const monthSelect = flow.getByRole('combobox', { name: 'Mes', exact: true })
+  const monthSelect = flow.getByRole('combobox', { name: 'Mes: Flux de caixa', exact: true })
   const chosen = Number(await monthSelect.inputValue())
   expect(chosen).toBeGreaterThan(0)
-  await tabTo(page, async () => (await inside(flow)) && (await focusAria(page)) === 'Mes anterior')
+  await tabTo(page, async () => (await inside(flow)) && (await focusAria(page)) === 'Mes anterior — Flux de caixa')
   await focusShown(page)
   await page.keyboard.press('Enter')
   await expect(monthSelect).toHaveValue(String(chosen - 1))
@@ -217,14 +221,22 @@ test('keyboard only: «Mostra la taula mensual» opens a chart\'s table; a figur
   const prev = d.months[chosen - 1]!
   const prevName = await monthSelect.locator('option:checked').textContent()
   await expect(readout).toContainText(`${prevName}: entrades ${await fmt(page, prev.cashIn, d.currency)} · sortides ${await fmt(page, prev.cashOut, d.currency)}`)
-  // The legend is names and marks only.
-  if (!mobile(page)) await expect(flow.getByRole('list', { name: 'Llegenda' })).toHaveText(/^\s*Entrades\s*Sortides\s*$/)
+  // The period's totals, the server's: «Entrades − Sortides = Variació de caixa» (beside the drawing on a wide screen,
+  // under it on a phone, where a legend of names and marks goes above it).
+  const totals = flow.getByRole('list', { name: 'Totals del període' })
+  await expect(totals.getByRole('listitem')).toHaveCount(3)
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  await expect(totals.getByRole('listitem').nth(0)).toHaveText(new RegExp(`^\\s*Entrades\\s*↑\\s*${esc(await fmt(page, d.cashTotals.in, d.currency))}\\s*$`))
+  await expect(totals.getByRole('listitem').nth(1)).toHaveText(new RegExp(`^\\s*−\\s*menys\\s*Sortides\\s*↓\\s*${esc(await fmt(page, d.cashTotals.out, d.currency))}\\s*$`))
+  await expect(totals.getByRole('listitem').nth(2)).toContainText('igual a Variació de caixa')
+  if (mobile(page)) await expect(flow.getByRole('list', { name: 'Llegenda' })).toHaveText(/^\s*Entrades\s*↑\s*Sortides\s*↓\s*Variació de caixa\s*$/)
+  else await expect(flow.getByRole('list', { name: 'Llegenda' })).toBeHidden()
 
   // The cash flow's table has one row per month of the period.
-  await tabTo(page, async () => (await inside(flow)) && (await focusText(page)) === 'Mostra la taula mensual')
+  await tabTo(page, async () => (await inside(flow)) && (await focusText(page)).startsWith('Mostra la taula mensual'))
   await focusShown(page)
   await page.keyboard.press('Enter')
-  await expect(flow.getByRole('button', { name: 'Amaga la taula mensual' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(flow.getByRole('button', { name: 'Amaga la taula mensual: Flux de caixa' })).toHaveAttribute('aria-expanded', 'true')
   const flowData = flow.getByRole('region', { name: 'Dades: Flux de caixa' })
   await expect(flowData.getByRole('table')).toBeVisible()
   await expect(flowData.locator('tbody tr')).toHaveCount(d.months.length)

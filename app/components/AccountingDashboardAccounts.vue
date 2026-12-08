@@ -11,7 +11,7 @@
 import type { Dashboard } from '~/utils/dashboard'
 import type { IconName } from '~/utils/icons'
 
-const props = defineProps<{ accounts: Dashboard['accounts'], unassigned: Dashboard['unassigned'], currency: string, bare?: boolean }>()
+const props = defineProps<{ accounts: Dashboard['accounts'], unassigned: Dashboard['unassigned'], currency: string, bare?: boolean, headingLevel?: 2 | 3 }>()
 const { t } = useI18n()
 const { money } = useFormat()
 const uid = useId()
@@ -42,10 +42,10 @@ const unassignedText = computed(() => {
     <div class="card-body gap-3 [&_p]:grow-0">
       <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div class="mr-auto">
-          <h3 :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.accounts.title') }}<span v-if="mixed" class="muted font-semibold"> · {{ t('accounting.dashboard.accounts.allCurrencies') }}</span></h3>
+          <component :is="`h${headingLevel ?? 3}`" :id="`${uid}-h`" class="section-title">{{ t('accounting.dashboard.accounts.title') }}<span v-if="mixed" class="muted font-semibold"> · {{ t('accounting.dashboard.accounts.allCurrencies') }}</span></component>
           <p v-if="accounts.length" class="text-sm muted mt-0.5 max-md:hidden">{{ t('accounting.dashboard.accounts.help') }}</p>
         </div>
-        <NuxtLink v-if="accounts.length" to="/accounting/settings#cfg-banks" class="btn btn-sm gap-2"><AppIcon name="settings" :size="16" />{{ t('accounting.dashboard.accounts.configure') }}</NuxtLink>
+        <NuxtLink v-if="accounts.length" to="/accounting/settings#cfg-banks" class="btn btn-sm gap-2 max-w-full h-auto min-h-8 whitespace-normal"><AppIcon name="settings" :size="16" />{{ t('accounting.dashboard.accounts.configure') }}</NuxtLink>
       </div>
       <ul v-if="accounts.length" :id="`${uid}-list`" class="acct-list">
         <li v-for="a in shown" :key="a.id">
@@ -79,7 +79,7 @@ const unassignedText = computed(() => {
 
 <style scoped>
 /* Rows with a hairline between them (one column; two side by side on a wide screen). */
-.acct-list { display: grid; column-gap: 2.5rem; }
+.acct-list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 2.5rem; }
 @media (min-width: 1024px) { .acct-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .acct-list > li { border-top: 1px solid var(--line); }
 .acct { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.375rem; margin-inline: -0.375rem; border-radius: var(--radius-field); }

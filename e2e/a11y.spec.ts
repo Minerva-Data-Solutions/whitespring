@@ -470,13 +470,14 @@ const VIEWS: View[] = [
   } },
   { name: 'accounting-home-data', role: 'admin', path: '/accounting', act: async (page) => {
     await homeDrawn(page)
-    const show = page.getByRole('button', { name: 'Mostra la taula mensual', exact: true })
+    const show = page.getByRole('button', { name: /^Mostra la taula mensual/ })
     while (await show.count()) await show.first().click()
     // Every account, not only the first three (UI review round 4).
     const accounts = page.getByRole('region', { name: /^Comptes/ }).getByRole('button', { name: /^Mostra'n \d+ més$/ })
     if (await accounts.count()) await accounts.click()
-    // The breakdowns by days overdue are folded (UI review round 3): open them.
-    for (const b of await page.getByRole('button', { name: 'Desglossament per dies de retard', exact: true, expanded: false }).all()) if (await b.isVisible()) await b.click()
+    // The breakdowns by days overdue are folded under «Vençut ▾» (v0.35.0): open them.
+    const folded = page.getByRole('button', { name: /^Vençut — /, expanded: false })
+    while (await folded.count()) await folded.first().click()
     await page.getByRole('region', { name: 'Dades: Flux de caixa' }).getByRole('table').waitFor()
   } },
   { name: 'accounting-home-empty', role: 'admin', path: '/accounting', spa: true, before: async (page) => {

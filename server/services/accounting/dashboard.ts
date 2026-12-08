@@ -127,6 +127,8 @@ export async function accountingDashboard(actor: Actor, q: z.output<typeof Dashb
         // The records' part of `expenses` (what the categories add up to), so the home can say what is apart.
         recordedExpenses: expensesApply ? money(categories.reduce((s, c) => s + toCents(c.amount), 0n)) : null,
       },
+      // The cash flow's totals, always cash whatever the basis (accounting-home-glance): «Entrades − Sortides = Resultat».
+      cashTotals: { in: money(sum.cashIn), out: money(sum.cashOut), net: money(sum.cashIn - sum.cashOut) },
       hasActivity: moved,
       firstSteps: await nothingYet(db, entity.id),
       incompleteExpenses: expensesApply ? flows.incomplete[basis] : 0,

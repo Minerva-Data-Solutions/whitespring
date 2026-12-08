@@ -43,14 +43,15 @@ const gaps = computed(() => [
 ].filter(g => g !== null))
 const explain = ref(false)
 const cue = computed(() => (cash.value ? t('accounting.dashboard.figures.toCashFlow') : ''))
-const incomeKey = chartFill('teal', true)
-const expensesKey = chartFill('sand')
+// The same marks as the charts (accounting-home-glance, UI review round 1): income sage, expenses coral.
+const incomeKey = chartFill('sage')
+const expensesKey = chartFill('rose')
 </script>
 
 <template>
-  <div class="card bg-base-100">
+  <div class="card bg-base-100 figs-wrap">
     <!-- another currency: the income leads, the result is not available -->
-    <div v-if="noExpenses" class="card-body p-0 grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] [&_p]:grow-0">
+    <div v-if="noExpenses" class="card-body p-0 figs figs-two [&_p]:grow-0">
       <section class="fig fig-lead" :aria-labelledby="`${uid}-i`">
         <div class="fig-head">
           <span class="chart-key-bar" :style="{ background: incomeKey }" aria-hidden="true" />
@@ -75,7 +76,7 @@ const expensesKey = chartFill('sand')
       </section>
     </div>
 
-    <div v-else class="card-body p-0 grid grid-cols-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] [&_p]:grow-0">
+    <div v-else class="card-body p-0 figs figs-three [&_p]:grow-0">
       <!-- the result leads -->
       <section class="fig fig-lead" :aria-labelledby="`${uid}-r`">
         <div class="fig-head">
@@ -148,13 +149,26 @@ const expensesKey = chartFill('sand')
 .overdue-line :deep(.link) { color: inherit; }
 /* A gap in the result: a mark and the words, never the colour alone. */
 .gap-line { display: flex; align-items: flex-start; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; }
-@media (max-width: 767.98px) {
-  .fig:not(.fig-lead) { padding: 0.875rem 0.875rem 0.875rem 1.125rem; }
-  .fig:not(.fig-lead) + .fig:not(.fig-lead) { border-left: 1px solid var(--line); padding-left: 0.875rem; }
+/* The columns follow the card's width in text units (rem), so larger text gets fewer columns, never a side scroll:
+   one under 20rem; income and expenses side by side under the result up to 48rem; then the three in a row (the two
+   cells of «no expenses» from 36rem). */
+.figs-wrap { container-type: inline-size; }
+.figs { display: grid; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 20rem) {
+  .figs-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figs-three .fig:not(.fig-lead) { padding: 0.875rem 0.875rem 0.875rem 1.125rem; }
+  .figs-three .fig:not(.fig-lead) + .fig:not(.fig-lead) { border-top: 0; border-left: 1px solid var(--line); padding-left: 0.875rem; }
 }
-@media (min-width: 768px) {
-  .fig { padding: 1.25rem 1.375rem; }
-  .fig-lead { grid-column: auto; }
-  .fig + .fig { border-top: 0; border-left: 1px solid var(--line); }
+@container (min-width: 36rem) {
+  .figs-two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); }
+  .figs-two .fig { padding: 1.25rem 1.375rem; }
+  .figs-two .fig-lead { grid-column: auto; }
+  .figs-two .fig + .fig { border-top: 0; border-left: 1px solid var(--line); }
+}
+@container (min-width: 48rem) {
+  .figs-three { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .figs-three .fig, .figs-three .fig:not(.fig-lead), .figs-three .fig:not(.fig-lead) + .fig:not(.fig-lead) { padding: 1.25rem 1.375rem; }
+  .figs-three .fig-lead { grid-column: auto; }
+  .figs-three .fig + .fig { border-top: 0; border-left: 1px solid var(--line); }
 }
 </style>

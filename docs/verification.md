@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.35.0 — Inici de comptabilitat d'un cop d'ull (construïda, pendent de publicar)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| `cashTotals` i dades de l'Inici | `tests/accounting-dashboard.test.ts`, `tests/charts.test.ts`, `tests/contracts.test.ts`, `tests/dashboard-period.test.ts` (la forma nova encaixa amb `responses.ts`) | 37 de 37 en verd |
+| Suite completa | `bun run test` | 1298 en verd, 2 omeses (2026-12-07) |
+| Per cobrar / per pagar, flux de caixa, ingressos i despeses | `e2e/accounting-treasury.spec.ts` i `e2e/accounting.spec.ts` (escriptori i 375 px, només teclat: període, moneda i criteri, cada xifra igual que l'API, «Vençut ▾», mes triat, totals «Entrades − Sortides = Variació de caixa» amb «menys» i «igual a» separats, taula mensual, una moneda sense moviment ho diu en una línia sense dibuix) | 39 de 39 en verd (build de producció) |
+| Accessibilitat | `e2e/a11y.spec.ts` (Inici amb dades, els dos «Vençut» i la taula oberts, clar i fosc, escriptori i 375 px) i la resta de projectes del lot | 1023 en verd; les 4 fallades eren de `accounting-treasury` (nom del flux de caixa en USD i un espai de lector de pantalla), corregides i repassades a dalt |
+| Teclat i axe, renderitzat | Script de Playwright sobre el build (Chromium): ordre del tabulador, «Vençut ▾» amb Retorn i Espai sense perdre el focus, «Mes anterior» amb el focus i la regió `polite` abans i després, selector ↔ cara sincronitzats amb anell de focus, taula amb fletxes al mòbil; a 375 px amb el text al 200 %: una sola regió `polite`, la finestra de 3 mesos anuncia el rang només quan es mou, l'escala no canvia en paginar, descripció de la imatge amb el rang i «Tot el període —»; axe WCAG 2.2 AA sobre `<main>` amb tot obert | 0 violacions a 1440, 375 i 375 al 200 %. **No comprovat:** VoiceOver real |
+| Text gran i xifres llargues | Captures a 1440, 1280 al 200 %, 1100, 375 (clar i fosc), 320 amb set xifres (també al 125 %) i 375 amb set xifres al 200 %; mesura del total: a 1,75rem sortia 52 px de la targeta, ara `min(1.75rem, 14cqi)` només sota 15rem (acaba a 301 de 322 px) | sense desplaçament lateral; la barra superior i la de navegació de l'app es tapen al 200 % (fora d'abast) |
+| Jutge d'UI/UX | Codex `gpt-6-astra`, captures i codi, 12 rondes: 8/7,5 → 8,5/8,2 → 8,7/8,6 → 8,8/8,8 → 9,0/8,7 → 8,9/8,8 → 8,9/8,8 → 8,8/8,7 (des d'aquí, també amb text gran) → 8,9/8,8 → 9,0/8,9 → 9,0/9,0 → **9,1/9,0** («I would ship the reviewed scope») | aprovat |
+| Tipus | `bun run typecheck` | net |
+
 ## v0.33.1 — pàgina de dreceres, «Necessita atenció» com a botó i llista ràpida a Avui (publicada 2026-12-07)
 
 | Canvi | Prova | Resultat |
