@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.36.1 | 2026-12-08 | Colors i moviment: el flux de color de tota l'app ordenat a partir de Dracula i un moviment subtil, revisats fins al 9/10 en harmonia, tranquil·litat i facilitat visual |
 | v0.36.0 | 2026-12-08 | Tasques i Projectes revisats fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules |
 | v0.35.0 | 2026-12-08 | Inici de comptabilitat d'un cop d'ull: per cobrar i per pagar amb vençut per dies de retard, i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix |
 | v0.34.0 | 2026-12-07 | Temes: sis predeterminats (Dracula, Nord, Solarized i els de Whitespring), tema per persona i per defecte de la instal·lació, temes propis amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP |
@@ -58,7 +59,7 @@ Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
 
-Fusionada, pendent de publicar: **v0.36.1**, colors i moviment: el flux de color de tota l'app ordenat a partir de Dracula i un moviment subtil, revisats per tres expertes fins al 9/10 en harmonia, tranquil·litat i facilitat visual ([changelog](../product/v0.36.1/changelog.md)).
+Publicada el 2026-12-08: **v0.36.1**, colors i moviment: el flux de color de tota l'app ordenat a partir de Dracula i un moviment subtil, revisats per tres expertes fins al 9/10 en harmonia, tranquil·litat i facilitat visual ([changelog](../product/v0.36.1/changelog.md)).
 
 Publicada el 2026-12-08: **v0.36.0**, Tasques i Projectes revisats per dos jutges externs fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules ([brief](../product/features/ui-review-tasks-projects.md) · [changelog](../product/v0.36.0/changelog.md)).
 

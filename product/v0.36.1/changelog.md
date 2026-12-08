@@ -1,6 +1,6 @@
 # Changelog — v0.36.1
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **fusionada** (PR #22, 2026-12-08), pendent de desplegar.
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (PR #22, desplegada el 2026-12-08).
 
 ## [0.36.1] — 2026-12-08
 

@@ -573,7 +573,7 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Text gran | INICIAL | consultes de contenidor en rem; el gràfic mostra 12, 6 o 3 mesos segons l'amplada útil, amb el rang visible |
 | Sense moviment de caixa | INICIAL | «Flux de caixa» sempre a dalt; un període sense cap moviment ho diu en una línia, sense dibuixar zeros |
 
-## Colors i moviment (camí ràpid, v0.36.1, fusionada)
+## Colors i moviment (camí ràpid, v0.36.1, publicada)
 
 Encàrrec del propietari (2026-12-08): millorar Dracula i el flux de color de tota l'app amb un panell de tres expertes en
 UI i color (GPT-6.2 Astra, Grok 4.7 i Claude Opus 5.5) fins a 9/10 en harmonia, tranquil·litat i facilitat visual, i

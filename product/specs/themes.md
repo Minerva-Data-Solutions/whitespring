@@ -217,4 +217,4 @@ Decisions preses en construir-ho, INICIALS (el detall a [docs/product-spec.md](.
   `server/services/themes/css.ts` (`darkRoles`), amb la selecció rebaixada fins que el text hi arriba a 4,5:1.
 - Dracula: tons, «tard», línia i focus nous a `shared/utils/theme-presets.ts`; `main.css` els repeteix i
   `tests/themes-presets.test.ts` comprova que coincideixen.
-- Decisions a [docs/decisions.md](../../docs/decisions.md#colors-i-moviment-camí-ràpid-v0361-fusionada).
+- Decisions a [docs/decisions.md](../../docs/decisions.md#colors-i-moviment-camí-ràpid-v0361-publicada).
