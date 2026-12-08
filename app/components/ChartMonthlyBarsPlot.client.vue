@@ -1,105 +1,111 @@
 <script setup lang="ts">
-// The drawing of `ChartMonthlyBars` (accounting-treasury OR-5a, UI review rounds 2 to 4), with Unovis. Client-only
+// The drawing of `ChartMonthlyBars` (accounting-home-glance OR-2, after Akaunting's cash flow), with Unovis. Client-only
 // (`.client.vue`) and used as `LazyChartMonthlyBarsPlot`: the library is a chunk of its own, never imported by the server
 // (Nitro would copy its map and graph dependencies into `.output/server`). Only direct subpath imports, never the
-// `@unovis/*` barrels. Two aligned drawings, the same months in the same places (fixed margins and x domain):
-//   on top, the bars (income and expenses, cash in and out), all positive, on their own scale;
-//   under it, with its own small title and key («Resultat mensual»), the `line` series (result, net) as signed bars
-//   around a thick ink zero line, with regular round ticks (at most four, 0 among them) and the month labels.
-// On a narrow chart (< 480 px) with `compactLineOnly`, only the lower drawing, at the full height, its title and
-// `lineHelp` on top (the cash flow's monthly net); with `compactBarsOnly`, only the upper one (round 5: the switch of
-// the narrow cash flow draws what it names); with both, the lower one takes 40 px more. The chosen month
-// (`selected`) has a darker band in both, its bars a thicker outline and its axis label in bold ink; a click on a month
-// chooses it (`select`). Every month has a label when they fit («gen.»; `chartMonthAxis`), otherwise every other month
-// of the calendar («gen., març, maig…»), quarter or half year; never a letter that could be two months. Many months keep thin bars (narrower gaps), never a sideways scroll. Bars are a tone of the palette with an ink outline (main.css › `.chart-plot`); an unknown month has
-// no bar. Amounts become numbers here only to be drawn. The amounts' axes have round ticks that always include 0.
+// `@unovis/*` barrels. One axis for everything: what comes in as a bar going up (sage), what goes out as a bar going
+// down (coral), both with an ink outline (when some month goes against its side, e.g. income below 0, both from zero side
+// by side, what goes out dashed), and the result (in − out) as a slate line (straight segments) with a dot per month, around a thick
+// ink zero line. The scale runs from the lowest value to the highest, with round ticks that always include 0 (no space
+// kept for a side with nothing). A month with nothing on one side has no bar on that side (never a 0 drawn as a value);
+// an unknown value has no bar and no dot (a gap in the line). The chosen month (`selected`) has a darker band, thicker
+// outlines and a filled dot, and its axis label in bold ink; a click on a month chooses it (`select`). Every month has
+// a label when they fit («gen.»; `chartMonthAxis`), otherwise every other month of the calendar, quarter or half year.
+// Amounts become numbers here only to be drawn.
 import VisXYContainer from '@unovis/vue/containers/xy-container'
-import VisGroupedBar, { VisGroupedBarSelectors } from '@unovis/vue/components/grouped-bar'
+import VisStackedBar from '@unovis/vue/components/stacked-bar'
+import VisGroupedBar from '@unovis/vue/components/grouped-bar'
+import VisLine from '@unovis/vue/components/line'
+import VisScatter from '@unovis/vue/components/scatter'
 import VisAxis from '@unovis/vue/components/axis'
 import VisPlotline from '@unovis/vue/components/plotline'
 import VisPlotband from '@unovis/vue/components/plotband'
-import VisTooltip from '@unovis/vue/components/tooltip'
-import { CHART_GAP, CHART_SUBTITLE, chartFill, chartMonthAxis, chartMonthTicks, chartNumber, chartYTicks, monthlyChartBox, type ChartSeries, type ChartTone } from '~/utils/charts'
+import { chartFill, chartMonthAxis, chartMonthTicks, chartNumber, chartYTicks, type ChartSeries, type ChartTone } from '~/utils/charts'
 
 const props = defineProps<{
   /** The months (`YYYY-MM`). */ months: string[]
   /** Axis label per month («gen.»). */ labels: string[]
-  /** Full name per month, for the tooltip («Gener del 2026»). */ names: string[]
-  bars: (ChartSeries & { tone: ChartTone })[]
-  line?: (ChartSeries & { tone: ChartTone }) | null
-  lineTitle?: string
-  lineHelp?: string
+  /** Up (what comes in) and down (what goes out), as positive amounts. */
+  inflow: ChartSeries & { tone: ChartTone }
+  outflow: ChartSeries & { tone: ChartTone }
+  line?: ChartSeries | null
   currency: string
-  /** Height of the upper drawing; the lower one is `lineHeight`. */
   height: number
-  lineHeight: number
-  compactLineOnly?: boolean
-  compactBarsOnly?: boolean
   /** Index of the chosen month. */
   selected: number
+  /** Some month goes against its side (income below 0: more credit notes than invoices): side by side from zero. */
+  reversed?: boolean
+  /** Every value of the whole period (in, −out, line): the scale, so paging a shorter window keeps it (round 10). */
+  scaleValues?: (number | null)[]
 }>()
-const emit = defineEmits<{ ready: [], select: [index: number] }>()
-const { money } = useFormat()
-const { root, width, duration, axisAmount, tooltip } = useChartPlot(() => props.currency)
+const emit = defineEmits<{ ready: [], select: [index: number], space: [rem: number] }>()
+const { root, width, boxHeight, duration, axisAmount } = useChartPlot(() => props.currency)
 
-/** Breakpoint of the narrow chart, the same as the container query of ChartCard's legend (`30rem`). */
 const NARROW = 480
-const LEFT = 56
-/** On a narrow chart the line's title and what it is go on two lines. */
-const TITLE_TWO = 44
-/** On a narrow chart with both drawings, what the lower one takes from the upper one. */
-const SHIFT = 40
 
-interface Row { i: number, bars: (number | null)[], line: number | null }
-const rows = computed<Row[]>(() => props.labels.map((_, i) => ({
-  i, bars: props.bars.map(s => chartNumber(s.values[i])), line: props.line ? chartNumber(props.line.values[i]) : null,
-})))
-const hasLine = computed(() => rows.value.some(r => r.line !== null))
-const narrow = computed(() => width.value > 0 && width.value < NARROW)
-const showBars = computed(() => !(props.compactLineOnly && narrow.value && hasLine.value))
-const box = computed(() => monthlyChartBox(props.height, props.lineHeight, !!props.line))
-const drawLine = computed(() => hasLine.value && !(props.compactBarsOnly && narrow.value))
-const titleHeight = computed(() => (!drawLine.value ? 0 : showBars.value ? CHART_SUBTITLE : TITLE_TWO))
-const shift = computed(() => (narrow.value && showBars.value && drawLine.value ? SHIFT : 0))
-const topHeight = computed(() => (!showBars.value ? 0 : drawLine.value ? props.height - shift.value : box.value))
-const bottomHeight = computed(() => (!drawLine.value ? 0 : showBars.value ? props.lineHeight + shift.value : box.value - TITLE_TWO))
+interface Row { i: number, up: number | null, down: number | null, line: number | null }
+/** A side with 0 has no bar: `null`. */
+const bar = (v: string | null | undefined) => { const n = chartNumber(v); return n === null || n === 0 ? null : n }
+const rows = computed<Row[]>(() => props.labels.map((_, i) => {
+  const out = bar(props.outflow.values[i])
+  return { i, up: bar(props.inflow.values[i]), down: out === null ? null : -out, line: props.line ? chartNumber(props.line.values[i]) : null }
+}))
 
 const x = (d: Row) => d.i
 const xDomain = computed<[number, number]>(() => [-0.5, Math.max(0, props.labels.length - 1) + 0.5])
-const ys = computed(() => props.bars.map((_, k) => (d: Row) => d.bars[k] ?? undefined))
-const colors = computed(() => props.bars.map(s => chartFill(s.tone, s.strong)))
-const barColor = (_: Row, k: number) => colors.value[k] ?? colors.value[0]!
-// An unknown month draws nothing (the library would draw its 2 px minimum bar); the chosen month's bars have a thicker
-// outline, so the month is told by its bars too, not only by the band behind them.
-const chosen = { 'stroke-width': '3px' }
+const ys = [(d: Row) => d.up ?? undefined, (d: Row) => d.down ?? undefined]
+const colors = computed(() => [chartFill(props.inflow.tone, props.inflow.strong), chartFill(props.outflow.tone, props.outflow.strong)])
+const barColor = (_: Row, k: number) => colors.value[k]!
+// The chosen month's bars have a thicker outline: the month is told by its bars too, not only by the band behind them.
 // (A new function for each chosen month: the library redraws when its config changes.)
-const barStyle = computed(() => { const sel = props.selected; return (d: Row, k: number) => (d.bars[k] == null ? { opacity: 0 } : d.i === sel ? chosen : undefined) })
-const lineY = [(d: Row) => d.line ?? undefined]
-const lineColor = computed(() => chartFill(props.line?.tone ?? 'sky', props.line?.strong))
-const lineStyle = computed(() => { const sel = props.selected; return (d: Row) => (d.line == null ? { opacity: 0 } : d.i === sel ? chosen : undefined) })
+// Side by side (`reversed`), what goes out has a dashed outline too: the side no longer tells the series apart.
+const barStyle = computed(() => {
+  const sel = props.selected
+  const dash = props.reversed
+  return (d: Row, k: number) => {
+    if ((k === 0 ? d.up : d.down) == null) return { opacity: 0 }
+    return { ...(dash && k === 1 ? { 'stroke-dasharray': '4 2' } : {}), ...(d.i === sel ? { 'stroke-width': '3px' } : {}) }
+  }
+})
+// Slate, whatever the brand's primary: the ink with a touch of sky (dark on paper, light on the dark theme).
+const slate = 'var(--chart-result)'
+const lineY = (d: Row) => d.line ?? undefined
+const dotSize = computed(() => { const sel = props.selected; return (d: Row) => (d.line === null ? 0 : d.i === sel ? 11 : 7) })
+const dotFill = computed(() => { const sel = props.selected; return (d: Row) => (d.i === sel ? slate : 'var(--color-base-100)') })
 const ink = 'var(--color-base-content)'
-const band = 'color-mix(in oklab, var(--color-base-content) 16%, transparent)'
-// Many months: narrower gaps, so a bar keeps some width instead of the gap taking it.
+const band = 'color-mix(in oklab, var(--color-base-content) 8%, transparent)'
 const many = computed(() => props.labels.length > 18)
 
-const axis = computed(() => chartMonthAxis(props.labels.length, width.value - LEFT))
+const axis = computed(() => chartMonthAxis(props.labels.length, (width.value - left.value) / scale.value))
 const ticks = computed(() => chartMonthTicks(props.months, axis.value, props.selected))
-const yTicks = computed(() => chartYTicks(rows.value.flatMap(r => r.bars), narrow.value ? 4 : 5))
+const yTicks = computed(() => chartYTicks(props.scaleValues ?? rows.value.flatMap(r => [r.up, r.down, r.line]), width.value < NARROW ? 4 : 5))
 const yDomain = computed<[number, number]>(() => [yTicks.value[0]!, yTicks.value.at(-1)!])
-// The line's chart: a regular round step with 0 among the ticks, at most four, so its labels never crowd.
-const lineTicks = computed(() => chartYTicks(rows.value.map(r => r.line), 3, 4))
-const lineDomain = computed<[number, number]>(() => [lineTicks.value[0]!, lineTicks.value.at(-1)!])
+// The amounts' gutter fits the longest tick label as drawn, its sign included (UI review round 1: «−15 k €» lost its
+// minus at 375 px), measured with the axis' font. The axis text is 0.75rem: it grows with the reader's text size
+// (round 7), and so do the gutter, the room under the month labels and the space each one needs (`scale`).
+let ruler: CanvasRenderingContext2D | null = null
+// The frame is `height` px at the default text size, in rem: its measured height says how much the text has grown.
+const scale = computed(() => (boxHeight.value && props.height ? boxHeight.value / props.height : 1))
+const plotHeight = computed(() => boxHeight.value || props.height)
+const left = computed(() => {
+  ruler ??= document.createElement('canvas').getContext('2d')
+  if (ruler) ruler.font = `${12 * scale.value}px ${getComputedStyle(root.value ?? document.body).fontFamily}`
+  const widest = Math.max(...yTicks.value.map(v => (ruler ? ruler.measureText(axisAmount(v)).width : axisAmount(v).length * 7 * scale.value)))
+  return Math.ceil(widest) + 14
+})
 const tickLabel = (v: number | Date) => props.labels[Number(v)] ?? ''
-const noLabel = () => ''
 
-const tip = (d: Row) => tooltip(props.names[d.i] ?? '', [
-  ...props.bars.map(s => `${s.label}: ${money(s.values[d.i], props.currency)}`),
-  ...(props.line ? [`${props.line.label}: ${money(props.line.values[d.i], props.currency)}`] : []),
-])
-const triggers = { [VisGroupedBarSelectors.bar]: tip }
-const events = { [VisGroupedBarSelectors.bar]: { click: (d: Row) => emit('select', d.i) } }
+// No hover tooltip (UI review round 2, WCAG 1.4.13): a click (or the month list, by keyboard) chooses a month, and its
+// values stay in the readout above the drawing.
+// A click anywhere in a month's column chooses it (UI review round 3: a small or empty month is as easy to hit as a
+// tall one): one strip per month over the plot, for the pointer only (hidden from assistive technology and out of the
+// tab order: the month list is the keyboard's way), with a pointer cursor and a light hover.
+const columns = computed(() => {
+  const n = props.labels.length
+  const w = (width.value - margin.value.left - margin.value.right) / Math.max(1, n)
+  return Array.from({ length: n }, (_, i) => ({ i, left: margin.value.left + i * w, width: w }))
+})
 // Room under the month labels for their descenders («gen.», «juny», «març»).
-const margin = (labels: boolean) => ({ top: 8, right: 4, bottom: labels ? 30 : 4, left: LEFT })
+const margin = computed(() => ({ top: 10, right: 6, bottom: Math.round(30 * scale.value), left: left.value }))
 
 // The chosen month's label on the x axis, in bold ink: its tick (a month's index) gets a class. The x axis' ticks are
 // moved along x (`translate(x,0)`); the amounts' ones along y. Again whenever the library redraws.
@@ -119,46 +125,46 @@ watch(root, (el) => {
 watch(() => props.selected, () => markChosen(), { flush: 'post' })
 onBeforeUnmount(() => observer?.disconnect())
 
+// The plotting width, after the amounts' gutter, in text units: the frame picks how many months fit (12, 6 or 3).
+const space = computed(() => (width.value ? (width.value - left.value - margin.value.right) / (16 * scale.value) : 0))
+watch(space, v => { if (v) emit('space', Math.round(v * 10) / 10) }, { immediate: true })
 // The placeholder goes once the drawing has its width (and so is on the page).
 watch(width, w => { if (w) emit('ready') }, { once: true })
 </script>
 
 <template>
-  <div ref="root" class="chart-plot absolute inset-0 flex flex-col">
-    <template v-if="width">
-      <VisXYContainer v-if="topHeight" :data="rows" :height="topHeight" :duration="duration" :auto-margin="false" :margin="margin(!bottomHeight)" :x-domain="xDomain" :y-domain="yDomain">
-        <VisPlotband axis="x" :from="selected - 0.5" :to="selected + 0.5" :color="band" :duration="duration" />
-        <VisGroupedBar
-          :x="x" :y="ys" :color="barColor" :bar-style="barStyle" :group-padding="many ? 0.12 : 0.3" :bar-padding="many ? 0.04 : 0.12"
-          :rounded-corners="many ? 1 : 3" :group-max-width="72" :duration="duration" :events="events"
+  <div ref="root" class="chart-plot absolute inset-0">
+    <VisXYContainer v-if="width" :data="rows" :height="plotHeight" :duration="duration" :auto-margin="false" :margin="margin" :x-domain="xDomain" :y-domain="yDomain">
+      <VisPlotband axis="x" :from="selected - 0.5" :to="selected + 0.5" :color="band" :duration="duration" />
+      <VisGroupedBar
+        v-if="reversed" :x="x" :y="ys" :color="barColor" :bar-style="barStyle" :group-padding="many ? 0.12 : 0.28" :bar-padding="0.08"
+        :rounded-corners="many ? 1 : 3" :group-max-width="64" :duration="duration"
+      />
+      <VisStackedBar
+        v-else :x="x" :y="ys" :color="barColor" :bar-style="barStyle" :bar-padding="many ? 0.15 : 0.32" :bar-max-width="44"
+        :rounded-corners="many ? 1 : 3" :duration="duration"
+      />
+      <VisAxis type="x" :tick-values="ticks" :tick-format="tickLabel" :grid-line="false" :tick-line="false" :domain-line="false" :duration="duration" />
+      <VisAxis type="y" :tick-values="yTicks" :tick-format="axisAmount" :tick-text-width="left" :tick-line="false" :domain-line="false" :duration="duration" />
+      <VisPlotline axis="y" :value="0" :color="ink" :line-width="2" :duration="duration" />
+      <template v-if="line">
+        <VisLine :x="x" :y="lineY" :color="slate" :line-width="2.5" curve-type="linear" :duration="duration" />
+        <VisScatter
+          :x="x" :y="lineY" :size="dotSize" :color="dotFill" :stroke-color="slate" :stroke-width="2"
+          :duration="duration"
         />
-        <VisAxis type="x" :tick-values="ticks" :tick-format="bottomHeight ? noLabel : tickLabel" :grid-line="false" :tick-line="false" :duration="duration" />
-        <VisAxis type="y" :tick-values="yTicks" :tick-format="axisAmount" :tick-line="false" :domain-line="false" :duration="duration" />
-        <VisPlotline axis="y" :value="0" :color="ink" :line-width="1.5" :duration="duration" />
-        <VisTooltip :triggers="triggers" />
-      </VisXYContainer>
-      <template v-if="bottomHeight">
-        <!-- the line's own title and key (drawn: the chart's image is named by the frame, the table says the same); on a
-             narrow chart with both drawings, only the title fits its line -->
-        <div
-          class="flex items-end gap-x-1.5 text-meta overflow-hidden" :class="showBars ? 'flex-wrap' : 'flex-col items-start! justify-end'"
-          :style="{ height: `${titleHeight}px`, marginTop: showBars ? `${CHART_GAP}px` : '0', paddingLeft: showBars ? `${LEFT}px` : '0' }" aria-hidden="true"
-        >
-          <span class="inline-flex items-center gap-1.5 font-semibold"><span class="chart-key-bar" :style="{ background: lineColor }" />{{ lineTitle ?? line?.label }}</span>
-          <span v-if="lineHelp && !(showBars && narrow)" class="muted">{{ showBars ? `· ${lineHelp}` : lineHelp }}</span>
-        </div>
-        <VisXYContainer :data="rows" :height="bottomHeight" :duration="duration" :auto-margin="false" :margin="margin(true)" :x-domain="xDomain" :y-domain="lineDomain">
-          <VisPlotband axis="x" :from="selected - 0.5" :to="selected + 0.5" :color="band" :duration="duration" />
-          <VisGroupedBar
-            :x="x" :y="lineY" :color="lineColor" :bar-style="lineStyle" :group-padding="many ? 0.2 : 0.45"
-            :rounded-corners="many ? 1 : 2" :group-max-width="40" :duration="duration" :events="events"
-          />
-          <VisAxis type="x" :tick-values="ticks" :tick-format="tickLabel" :grid-line="false" :tick-line="false" :domain-line="false" :duration="duration" />
-          <VisAxis type="y" :tick-values="lineTicks" :tick-format="axisAmount" :tick-line="false" :domain-line="false" :duration="duration" />
-          <VisPlotline axis="y" :value="0" :color="ink" :line-width="2" :duration="duration" />
-          <VisTooltip :triggers="triggers" />
-        </VisXYContainer>
       </template>
-    </template>
+    </VisXYContainer>
+    <div v-if="width" class="absolute inset-x-0" :style="{ top: `${margin.top}px`, height: `${plotHeight - margin.top - margin.bottom}px` }" aria-hidden="true">
+      <div
+        v-for="c in columns" :key="c.i" class="month-hit" :class="{ 'is-chosen': c.i === selected }"
+        :style="{ left: `${c.left}px`, width: `${c.width}px` }" @click="emit('select', c.i)"
+      />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.month-hit { position: absolute; top: 0; bottom: 0; cursor: pointer; border-radius: 4px; }
+.month-hit:not(.is-chosen):hover { background: color-mix(in oklab, var(--color-base-content) 6%, transparent); }
+</style>

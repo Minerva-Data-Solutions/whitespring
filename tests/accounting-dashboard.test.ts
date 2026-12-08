@@ -247,6 +247,9 @@ describe('the year, to the cent (behaviour 2)', () => {
     // The cash-flow columns are the same whatever the basis.
     const accrual = await read(w.accountant, w, YEAR)
     expect(accrual.months.map(m => [m.cashIn, m.cashOut, m.net])).toEqual(r.months.map(m => [m.cashIn, m.cashOut, m.net]))
+    // The cash flow's totals (accounting-home-glance): the cash figures, whatever the basis.
+    expect(r.cashTotals).toEqual({ in: r.figures.income, out: r.figures.expenses, net: r.figures.result })
+    expect(accrual.cashTotals).toEqual(r.cashTotals)
   })
 })
 

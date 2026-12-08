@@ -14,6 +14,8 @@ export interface Dashboard {
     income: string, expenses: string, result: string, depreciation: string | null, investments: string | null
     adjustmentsIn: string | null, adjustmentsOut: string | null, recordedExpenses: string | null
   }
+  /** The cash flow's totals, always cash (accounting-home-glance). */
+  cashTotals: { in: string, out: string, net: string }
   /** The period has records (even if they add up to 0); `firstSteps`: the company never recorded anything. Both the
    *  server's (code review round 5). */
   hasActivity: boolean, firstSteps: boolean

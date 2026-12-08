@@ -16,20 +16,16 @@ export interface ChartSeries { label: string, values: (string | null)[], tone?: 
 /** A row of a breakdown: `to` opens its list, and `linkLabel` says what it opens («Mostra les despeses de Lloguer»). */
 export interface ChartItem { label: string, amount: string, to?: string, linkLabel?: string }
 
-/** A key of a chart's legend: the series' name and its mark (a tone of the palette, or the ink of a line); `wideOnly`,
- *  only on a wide chart (a narrow one leaves that series out of the drawing). */
-export interface ChartLegendItem { label: string, tone: ChartTone | 'ink', strong?: boolean, mark?: 'bar' | 'line', wideOnly?: boolean }
-
-/** The monthly chart's drawing: the bars (`height`), then, for a `line` series, a gap, its small title and its own
- *  signed bars (`lineHeight`). The frame keeps this height before the drawing comes (UI review round 3). */
-export const CHART_GAP = 12
-export const CHART_SUBTITLE = 24
-export const monthlyChartBox = (height: number, lineHeight: number, line: boolean) => (line ? height + CHART_GAP + CHART_SUBTITLE + lineHeight : height)
+/** A key of a chart's legend: the series' name and its mark (a tone of the palette, the ink, or the result's slate);
+ *  `wideOnly` / `narrowOnly`, only on a wide or a narrow chart (30rem / 48rem of the frame); `dir`, an arrow that says
+ *  the bars go up or down (a flow chart). */
+export interface ChartLegendItem { label: string, tone: ChartTone | 'ink' | 'result', strong?: boolean, mark?: 'bar' | 'line', wideOnly?: boolean, narrowOnly?: boolean, dir?: 'up' | 'down', dashed?: boolean }
 
 /** The CSS fill of a tone: the palette's, or (`strong`) the tone mixed with the ink, so two series side by side differ
  *  in lightness and not only in hue, in light and in dark (the ink is dark on paper and light on the dark theme). */
-export const chartFill = (tone: ChartTone | 'ink', strong = false) => (tone === 'ink'
+export const chartFill = (tone: ChartTone | 'ink' | 'result', strong = false) => (tone === 'ink'
   ? 'var(--color-base-content)'
+  : tone === 'result' ? 'var(--chart-result)'
   : strong ? `color-mix(in oklab, var(--tone-${tone}) 58%, var(--color-base-content))` : `var(--tone-${tone})`)
 
 /** The tone of the `i`-th series: the one asked for, or the palette's in order. */

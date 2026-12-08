@@ -118,6 +118,11 @@ export const AccountingDashboard = z.object({
     adjustmentsOut: n(money).meta({ description: 'cash: negative account adjustments as a positive amount (part of `expenses`); null in accrual' }),
     recordedExpenses: n(money).meta({ description: 'The expense records\' part of `expenses`, the sum of `expensesByCategory` (accrual: `expenses` − `depreciation`; cash: `expenses` − `adjustmentsOut`); null when expenses do not apply' }),
   }),
+  cashTotals: z.object({
+    in: money.meta({ description: 'Payments received + positive account adjustments in the period (the sum of `months[].cashIn`)' }),
+    out: money.meta({ description: 'Expenses paid + negative account adjustments in the period (the sum of `months[].cashOut`)' }),
+    net: money.meta({ description: 'in − out' }),
+  }).meta({ description: 'Always cash, whatever `basis`: the cash-flow chart\'s totals' }),
   hasActivity: z.boolean().meta({ description: 'Whether the period has any record of the currency by either basis (invoices, credit notes, expenses, payments, adjustments, incomplete ones) or depreciation, counted as records: an invoice and a credit note that cancel out are activity; false: a quiet period, every figure 0' }),
   firstSteps: z.boolean().meta({ description: 'The company has never recorded anything: no invoice (drafts too), expense, payment or treasury movement in any currency, and no account with an opening balance (whatever the period or currency asked)' }),
   incompleteExpenses: z.number().int().meta({ description: 'Expenses of the period without an amount in the company\'s currency yet (no exchange rate): not in any figure' }),

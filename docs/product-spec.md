@@ -551,30 +551,52 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   `/accounting?tab=…` redirigeixen (també des del servidor) a la pàgina que té la pestanya, amb el client; `tab=config`
   porta a Configuració. La paleta d'ordres té les quatre entrades, i la targeta del client, les tornades de les fitxes i
   els avisos de despeses recurrents apunten a les adreces noves.
-- **Inici:** capçalera amb la societat, el període (Aquest any per defecte · Aquest mes · Aquest trimestre · Trimestre
-  passat · Últims 12 mesos · Any passat · Interval; com a molt 36 mesos), la moneda i el commutador **Facturat | Cobrat
-  i pagat** (meritació i caixa; es recorda, i l'adreça diu sempre la societat, el període i el criteri: un enllaç obre
-  la mateixa vista, i el que no diu és el valor per defecte; el criteri és el «Criteri de càlcul»). A sota: Ingressos,
-  Despeses i Resultat («Ingressos menys despeses del període, amb amortització. No és el saldo dels comptes.»; a caixa,
-  «Variació de caixa», entrades menys sortides; amb signe; si deixa fora amortització o despeses sense canvi, «Resultat
-  provisional» i, sota l'import, «… el resultat pot disminuir.» amb l'enllaç per revisar-ho; si n'hi ha, una línia amb el
-  vençut d'avui: «Vençut: … per cobrar · … per pagar», cada part un enllaç; al mòbil, ingressos i despeses en una fila i
-  el que compten darrere «Com es calcula?»); «Situació d'avui»: Per cobrar i Per pagar (obert i vençut, el vençut dit amb text i, plegat, per
-  antiguitat: 1–30, 31–60, 61–90 i més de 90 dies) i «Comptes» (el saldo d'avui de cada compte actiu, a la seva moneda,
-  en files que obren els seus moviments: primer el compte per defecte, després els que estan en negatiu i els de saldo
-  més gran; tres, els negatius i «Mostra'n N més»); «Flux de caixa» (entrades i sortides per mes i, a sota, la variació
-  de caixa mensual, sempre de caixa; al mòbil, «Entrades i sortides | Variació neta», cadascun només el seu gràfic); «Ingressos i despeses» (per mes i, a sota, el resultat mensual, del criteri triat); a cada gràfic,
-  un mes triat amb «‹ ›» o el desplegable i una frase amb els seus valors («Desembre del 2026: ingressos … · despeses …
-  · resultat …»), i amb més de 12 mesos el dibuix en mostra 12 («‹ Gràfic: gener – desembre del 2026 ›»); la frase de
-  cada gràfic només compara els mesos amb moviment i diu els empats («3 mesos amb 0,00 €»); si no hi cap cada mes, l'eix
-  en posa un de cada dos («gen., març, maig…»), mai una inicial, i el mes triat sempre hi té etiqueta; «Despeses per categoria» (sense amortització, amb la
-  conciliació amb el total) i «Ingressos per client» (els cinc primers i «altres»; a caixa, «Pagaments per categoria» i
-  «Cobraments per client»), cada fila un enllaç a la seva llista, que llavors té per títol el que mostra («Factures
-  vençudes», «Despeses de Lloguer») amb la societat, les dates i quantes sota; i «Activitat recent» (les cinc últimes factures —amb el total i, si
-  en queda, el pendent—, despeses i cobraments, sigui quin sigui el període). Una societat que no ha registrat mai res
-  (cap factura, despesa, cobrament ni moviment de tresoreria, cap compte amb saldo inicial: `firstSteps`, del servidor)
-  comença amb tres primers passos; un període sense cap registre (`hasActivity`, per registres i no per imports) té el
-  detall en una línia. Si l'Inici no es pot carregar, ho diu («No hem pogut carregar l'Inici.») amb «Torna-ho a provar». Amb una moneda que no és la de la societat no
+- **Inici** (ordre de la v0.35.0, a partir de l'inici d'Akaunting): capçalera amb la societat, el període (Aquest any
+  per defecte · Aquest mes · Aquest trimestre · Trimestre passat · Últims 12 mesos · Any passat · Interval; com a molt 36
+  mesos) i la moneda (l'adreça diu sempre la societat, el període i el criteri: un enllaç obre la mateixa vista, i el que
+  no diu és el valor per defecte). A sota, en aquest ordre:
+  1. **«Avui · 7 de desembre — Sigui quin sigui el període»:** **Per cobrar** i **Per pagar**, dues targetes costat a
+     costat (una sota l'altra si no tenen uns 22rem cadascuna: amb text gran, sempre). Cada una: el total pendent
+     d'avui amb quants documents, una barra única amb la part no vençuda (sorra) i la vençuda (coral ratllat; una part de
+     menys de l'1 % es marca amb una osca), i a sota «No vençut» i «Vençut ▾» amb imports i documents. «Vençut ▾»
+     desplega el desglossament per dies de retard (1–30, 31–60, 61–90 i més de 90, amb import i documents); l'import
+     vençut obre la llista vençuda i «Mostra-ho tot», la pendent. Sense res pendent, una línia que ho diu.
+  2. **Flux de caixa** del període, sempre de caixa: entrades en barres cap amunt (sàlvia), sortides cap avall (coral) i
+     la «Variació de caixa» (entrades − sortides) com a línia al mateix eix; a la dreta (a sota en una pantalla
+     estreta), «Totals del període»: Entrades − Sortides = Variació, del servidor (`cashTotals`).
+  3. **Resultat del període**, amb el commutador **Facturat | Cobrat i pagat** al costat (meritació i caixa; es recorda;
+     és el «Criteri de càlcul»): Resultat, Ingressos i Despeses («Ingressos menys despeses del període, amb
+     amortització. No és el saldo dels comptes.»; a caixa, «Variació de caixa», entrades menys sortides; amb signe; si
+     deixa fora amortització o despeses sense canvi, «Resultat provisional» i, sota l'import, «… el resultat pot
+     disminuir.» amb l'enllaç per revisar-ho; si n'hi ha, una línia amb el vençut d'avui: «Vençut: … per cobrar · … per
+     pagar», cada part un enllaç; en una targeta estreta, ingressos i despeses en una fila i el que compten darrere «Com
+     es calcula?»).
+  4. **Comptes:** el saldo d'avui de cada compte actiu, a la seva moneda, en files que obren els seus moviments: primer
+     el compte per defecte, després els que estan en negatiu i els de saldo més gran; tres, els negatius i «Mostra'n N
+     més».
+  5. **Detall del període:** a Facturat, **Ingressos i despeses** per mes en parelles des del zero (els ingressos amb el
+     seu signe: poden ser negatius si un mes té més rectificatives que factures, i llavors una nota ho diu; les
+     despeses cap avall amb vora discontínua) i el resultat com a línia; a Cobrat i pagat ja ho diu el flux de caixa.
+     Després, «Despeses per categoria» (sense amortització, amb la conciliació amb el total) i «Ingressos per client»
+     (els cinc primers i «altres»; a caixa, «Pagaments per categoria» i «Cobraments per client»), cada fila un enllaç a
+     la seva llista, que llavors té per títol el que mostra («Factures vençudes», «Despeses de Lloguer») amb la
+     societat, les dates i quantes sota.
+  6. **Activitat recent:** les cinc últimes factures —amb el total i, si en queda, el pendent—, despeses i cobraments,
+     sigui quin sigui el període.
+
+  A cada gràfic de mesos hi ha un mes triat (l'últim amb moviment): «‹ ›», el desplegable (el nom sencer sempre es veu)
+  o un clic a la columna del mes; els seus valors surten en una frase (pantalla ampla) o en tres valors amb nom (estreta)
+  i, per a un lector de pantalla, en una sola regió `polite` («Flux de caixa — Desembre del 2026: entrades … · sortides
+  … · variació …», precedida del rang quan el dibuix canvia de finestra). Sota el dibuix, com es llegeix («Sortides dibuixades cap avall; imports en positiu.») i una frase amb
+  el màxim i el mínim dels mesos amb moviment (amb els empats: «3 mesos amb 0,00 €»). L'escala va del valor més baix al
+  més alt amb el 0 sempre marcat. El dibuix mostra 12 mesos (6 o 3 si l'espai útil, en unitats de text, és estret: text
+  gran al mòbil), amb el rang visible («Gràfic: juliol – desembre del 2026») i «‹ ›»; l'escala, la frase, els totals i
+  la taula són de tot el període. Si no hi cap cada mes, l'eix en posa un de cada dos («gen., març, maig…»), mai una
+  inicial, i el mes triat sempre hi té etiqueta.
+
+  Una societat que no ha registrat mai res (cap factura, despesa, cobrament ni moviment de tresoreria, cap compte amb
+  saldo inicial: `firstSteps`, del servidor) comença amb tres primers passos; un període sense cap registre
+  (`hasActivity`, per registres i no per imports) té el detall en una línia. Si l'Inici no es pot carregar, ho diu («No hem pogut carregar l'Inici.») amb «Torna-ho a provar». Amb una moneda que no és la de la societat no
   hi ha resultat: mana «Ingressos en USD» i el resultat diu que no està disponible (les despeses es registren a la
   moneda de la societat); sense res al període, el detall és una sola línia que ho diu. Cada
   xifra porta a la llista filtrada (per cobrar vençut → Vendes › Factures amb `paymentStatus=overdue`; per pagar vençut
@@ -601,10 +623,12 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
     També es diu quants cobraments i despeses pagades del període no tenen compte.
   - Per cobrar i per pagar són una foto d'avui (no depenen del període) i coincideixen amb els filtres de vençudes de les
     llistes. Per pagar és a la moneda de la societat.
-- **Gràfics:** Unovis (Apache-2.0), només al navegador i només a l'Inici. Cada gràfic té títol, un resum en una frase
-  lligat al dibuix, llegenda amb text i «Mostra la taula mensual» amb una taula de les mateixes xifres; un mes sense dada no té
-  barra i a la taula diu «—», mai 0. Colors del tema en clar i fosc, sense animació si la persona en demana menys i
-  sense desplaçament lateral a 375 px.
+- **Gràfics:** Unovis (Apache-2.0), només al navegador i només a l'Inici. Cada gràfic té títol, una descripció lligada al
+  dibuix (com es llegeix, el rang si en mostra una part i la frase), llegenda amb text i marques (mai només color: la
+  vora discontínua, el ratllat, la línia amb punts) i «Mostra la taula mensual» amb una taula de les mateixes xifres i
+  els totals; un mes sense dada no té barra i a la taula diu «—», mai 0. Colors del tema en clar i fosc (la línia, en
+  pissarra pròpia, no el color de la marca), sense animació si la persona en demana menys, sense tooltips (tot és
+  accessible amb el teclat i el tacte) i sense desplaçament lateral a 320 px ni amb el text al 200 %.
 - **Comptes de tresoreria** (Configuració › Comptes; crear-los i editar-los és d'un admin, en persona, amb la marca):
   cada compte d'una societat és un **banc**, una **caixa** o una **targeta**, amb moneda, saldo inicial amb signe i la
   data d'aquest saldo (per defecte avui). L'IBAN només és obligatori (i es comprova) per a un banc; caixa i targeta

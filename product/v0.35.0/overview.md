@@ -7,4 +7,4 @@ Whitespring.
 |---|---|---|
 | `accounting-home-glance` | [brief](../features/accounting-home-glance.md) | [spec](../specs/accounting-home-glance.md) |
 
-**Estat:** planificada. Primer tiquet: OR-1, per cobrar i per pagar a dalt.
+**Estat:** construïda (OR-1 a OR-3), pendent de publicar.

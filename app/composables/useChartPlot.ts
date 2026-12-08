@@ -5,13 +5,16 @@ export function useChartPlot(currency: () => string) {
   const { locale } = useI18n()
   const root = ref<HTMLElement | null>(null)
   const width = ref(0)
+  /** The drawing's box height: its frame is in rem, so it grows with the reader's text size. */
+  const boxHeight = ref(0)
   let observer: ResizeObserver | undefined
   // Watched, not read on mount: a client-only component mounts once before its own markup is on the page (hydration).
   watch(root, (el) => {
     observer?.disconnect()
     if (!el) return
     width.value = el.clientWidth
-    observer = new ResizeObserver(([entry]) => { width.value = Math.round(entry?.contentRect.width ?? 0) })
+    boxHeight.value = el.clientHeight
+    observer = new ResizeObserver(([entry]) => { width.value = Math.round(entry?.contentRect.width ?? 0); boxHeight.value = Math.round(entry?.contentRect.height ?? 0) })
     observer.observe(el)
   }, { flush: 'post' })
   onBeforeUnmount(() => observer?.disconnect())
@@ -43,5 +46,5 @@ export function useChartPlot(currency: () => string) {
     return box
   }
 
-  return { root, width, duration, axisAmount, tooltip }
+  return { root, width, boxHeight, duration, axisAmount, tooltip }
 }

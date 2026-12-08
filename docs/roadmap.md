@@ -60,7 +60,7 @@ Feta, sense publicar: **v0.36.0**, Tasques i Projectes revisats per dos jutges e
 
 Publicada el 2026-12-07: **v0.34.0**, temes ([changelog](../product/v0.34.0/changelog.md) · [brief](../product/features/themes.md) · [spec](../product/specs/themes.md)): sis predeterminats (Automàtic, Whitespring clar i fosc, Dracula, Nord i Solarized clar), tema per persona desat al servidor i per defecte de la instal·lació, temes propis privats o compartits amb editor, vista prèvia, contrast comprovat al servidor i JSON (propi i DaisyUI 5); tot per API i MCP (grup `Themes`). Migració additiva 0054.
 
-Planificada: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([spec](../product/specs/accounting-home-glance.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i el resultat al mateix eix.
+Construïda, pendent de publicar: **v0.35.0**, l'Inici de comptabilitat d'un cop d'ull ([changelog](../product/v0.35.0/changelog.md)): per cobrar i per pagar a dalt i un flux de caixa amb entrades amunt, sortides avall i la variació de caixa al mateix eix.
 
 Publicada el 2026-12-07: la v0.33.2 ([changelog](../product/v0.33.2/changelog.md)), la marca nova de Whitespring, «Biaix», al menú, l'entrada, el portal i la landing, i com a icona per defecte de l'app instal·lable i `/favicon.ico`.
 

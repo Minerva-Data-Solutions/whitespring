@@ -553,7 +553,7 @@ Totes INICIALS, acceptades pel propietari el 2026-12-07 («tot per defecte»). S
 | API i agents (13) | INICIAL | `/api/v1/themes` i eines MCP; la preferència és `personOnly`; arxivar és `confirm: 'destructive'`; cap `approval` |
 | Diferències en construir-ho ([spec](../product/specs/themes.md#implementació-v0340--on-difereix-del-pla)) | INICIAL | `preview` en lloc de `dryRun` (reservat per l'MCP); predeterminats de només lectura (403); colors canviats de Solarized i Nord pel contrast i tons propis a les tres paletes; el CSS d'un tema propi viatja a `/me` (`activeTheme.css`) i el pinta `app.vue`, sense plugin de servidor; el nom mai arriba al CSS; arxivar o deixar de compartir torna les tries al per defecte i la instal·lació a `auto`; la importació de DaisyUI mapa deu claus i converteix `oklch`; el color de marca només al Whitespring clar; desar a l'editor espera la comprovació pendent |
 
-## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, planificada)
+## Inici de comptabilitat d'un cop d'ull (camí curt, v0.35.0, construïda)
 
 CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una captura de l'inici d'Akaunting. Detall a la
 [spec](../product/specs/accounting-home-glance.md).
@@ -565,6 +565,13 @@ CONFIRMADES pel propietari el 2026-12-07 («Tot per defecte»), a partir d'una c
 | Flux de caixa | CONFIRMAT | entrades amunt, sortides avall, resultat al mateix eix; «Entrades − Sortides = Resultat» a la dreta; substitueix el gràfic de la v0.29.0 |
 | Ingressos i despeses | CONFIRMAT | el mateix estil al detall del període |
 | Versió i prototip | CONFIRMAT | v0.35.0 (era la v0.34.0, que han pres els temes), després de la v0.33.1; sense prototip |
+| Línia del flux de caixa | INICIAL | «Variació de caixa» (no «Resultat», que és un altre número a la mateixa pantalla), en pissarra pròpia del tema (no el primari de la marca) |
+| Totals del període | INICIAL | `cashTotals` additiu a l'API: el navegador no suma |
+| Escala | INICIAL | del valor més baix al més alt amb el 0 marcat, la de tot el període (no simètrica) |
+| Criteri de càlcul | INICIAL | al costat de «Resultat del període»; «Avui · data — Sigui quin sigui el període» sobre les targetes |
+| Ingressos i despeses | INICIAL | sempre en parelles des del zero, despeses discontínues: un mes amb més rectificatives que factures no canvia com es llegeix |
+| Text gran | INICIAL | consultes de contenidor en rem; el gràfic mostra 12, 6 o 3 mesos segons l'amplada útil, amb el rang visible |
+| Sense moviment de caixa | INICIAL | «Flux de caixa» sempre a dalt; un període sense cap moviment ho diu en una línia, sense dibuixar zeros |
 
 ## ADR
 
