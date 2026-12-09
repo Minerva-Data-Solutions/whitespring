@@ -594,7 +594,7 @@ Sense desplegar fins a l'OK del propietari. Captures a [docs/screenshots/colors-
 | Canvi de tema | INICIAL | *view transition* de 200 ms (dues instantànies); una transició de color sobre `*` bloquejava ~360 ms |
 | Color de marca de la instal·lació | resolt a la v0.36.2 (a sota) | a les captures de Whitespring clar el primari és el corall de prova del seed e2e, proper al corall d'incidència; és un paràmetre de l'administrador i no s'ha tocat |
 
-## Seguiment de colors v2 (camí ràpid, v0.36.2, en revisió)
+## Seguiment de colors v2 (camí ràpid, v0.36.2, publicada)
 
 Encàrrec del propietari (2026-12-08), després de publicar la v0.36.1. Brief i spec:
 [colors-v2-follow-ups](../product/specs/colors-v2-follow-ups.md); resultats a [verification](verification.md).

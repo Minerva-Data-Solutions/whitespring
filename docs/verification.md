@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.36.2 — seguiment de colors v2 (en revisió)
+## v0.36.2 — seguiment de colors v2 (publicada 2026-12-09)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -14,6 +14,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Proves de comportament | `bun run test` | 131 fitxers, 1.359 correctes, 2 omeses |
 | Tipus | `bun run typecheck` | net |
 | E2E | Suite sencera (2026-12-08, 56 min, build amb els canvis i encara a 0.36.1): 1.354 correctes, 47 omeses, 1 fallada: `a11y › accounting-home-empty` a `mobile-light`, l'aplicació encara no hidratada quan la prova hi navega (`__vue_app__` sense definir; sense relació amb aquests canvis). Sobre la build final a 0.36.2: `navigation`, `navigation-mobile`, `themes`, `themes-mobile` i `keyboard-task-list` (51 correctes, 4 omeses) i les vistes d'`a11y` d'Avui, Tasques, Planificació i `accounting-home-empty` amb axe, clar i fosc, escriptori i mòbil (87 correctes) | en verd |
+| Desplegament (2026-12-09) | `main` a f5a87dc (PR #23; etiqueta `v0.36.2` a `origin` i `minerva`), desplegat a Dokploy (deployment `done`, 07:58 UTC); `GET /health` i `GET /ready` a https://whitespring.minerva-ds.com | 200 i 200. El `package.json` del commit desplegat diu 0.36.2; la versió al peu de Configuració no s'ha mirat amb sessió |
 
 ## v0.36.1 — colors i moviment (publicada 2026-12-08)
 

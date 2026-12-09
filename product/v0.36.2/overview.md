@@ -12,4 +12,5 @@ tasques i una guarda perquè cap canvi buidi un document.
 | Proves | [docs/verification.md](../../docs/verification.md) |
 | Captures (abans i després) | [docs/screenshots/v0.36.2](../../docs/screenshots/v0.36.2/) |
 
-**Estat:** en revisió (PR a `main`), pendent de l'OK del propietari.
+**Estat:** publicada el 2026-12-09: fusionada a `main` (PR #23, f5a87dc) amb l'OK del propietari, etiquetada v0.36.2 a
+GitHub i a Gitea i desplegada a Dokploy.
