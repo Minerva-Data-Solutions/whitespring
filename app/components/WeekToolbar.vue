@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Person picker (own data by default) + previous / this week / next. Shared by Planning and Time.
+// Person picker (own data by default) + previous / this week / next. Shared by Planning and Time. On a phone the picker
+// takes a row of its own: squeezed beside the week buttons it cut the name under its arrow (v0.36.2).
 const week = defineModel<string>('week', { required: true })
 const who = defineModel<string>('who', { required: true })
 defineProps<{ users: { id: string, name: string }[] | null | undefined, personLabel: string }>()
@@ -14,7 +15,7 @@ onBeforeUnmount(() => { if (nav.value === go) nav.value = null })
 </script>
 
 <template>
-  <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto max-sm:flex-1 max-sm:min-w-0" :aria-label="personLabel">
+  <select v-if="(users?.length ?? 0) > 1" v-model="who" class="select select-sm w-auto max-sm:basis-full" :aria-label="personLabel">
     <option value="">{{ me?.name }}</option>
     <option v-for="u in users?.filter(x => x.id !== me?.id)" :key="u.id" :value="u.id">{{ u.name }}</option>
   </select>

@@ -408,6 +408,7 @@
     "pasteHelp": "Una tasca per línia. Es treuen guions i números inicials.",
     "pastePreview": "Es crearan {n} tasques:",
     "pasteCreate": "Crea les tasques",
+    "pasteTooMany": "D'un cop se'n poden crear {max} com a màxim i n'hi ha {n}: treu-ne o enganxa-les en dues vegades.",
     "initialBudget": "Pressupost inicial",
     "editBudget": "Corregeix el pressupost inicial",
     "status": {

@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.36.2 — seguiment de colors v2 (en revisió)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Incidències en carmí, no en corall | `tests/themes-presets.test.ts`: contrast de cada tema (text, «tard», error i tons ≥ 4,5:1) i una prova nova que manté «tard», error i el rosa de Whitespring clar, fosc i Automàtic a ≥ 20° de to OKLCH del corall de marca `#e16c50` i de l'accent `#e56343` (abans, «tard» era a 0,7°). Tons de categoria a ≥ 0,05 en OKLab (rosa–lilà: 0,054 clar, 0,051 fosc). Captures abans i després a `docs/screenshots/v0.36.2/` amb la marca corall del seed | en verd |
+| Selector de persona al mòbil | Captures de Planificació a 390 px en els cinc temes: abans «Admin» tallat sota la fletxa (~55 px), després en una fila sencera amb «Admin E2E» | arreglat |
+| Franja en obrir un diàleg al mòbil | Píxels de la vora de desplaçament (x 376–389) contra la pàgina sota el vel (x 370), amb «Nova tasca» oberta: abans Dracula (24, 25, 32) contra (14, 15, 19); després igual a ±1 en Dracula, Nord, Solarized, Whitespring clar i fosc. També amb el menú del mòbil obert (Dracula) | arreglat |
+| «Enganxa una llista» fins a 500 | `tests/work.test.ts`: 500 línies creen 500 tasques, el contracte refusa 501 i la vista prèvia les compta totes; `e2e/keyboard-task-list.spec.ts` crea les 500 d'un sol cop (abans, en tres tandes de 200) | en verd |
+| Guarda de documents | `tests/docs-guard.test.ts` (regla, fitxers vigilats i aquesta còpia contra `main`); `bun scripts/docs-guard.ts 3f58e37 1486815` detecta `docs/verification.md: 956 → 21 lines`; repassada sobre 185 commits de `main`, només salta a la fusió de la PR #22 | en verd |
+| Proves de comportament | `bun run test` | 131 fitxers, 1.359 correctes, 2 omeses |
+| Tipus | `bun run typecheck` | net |
+| E2E | Suite sencera (2026-12-08, 56 min, build amb els canvis i encara a 0.36.1): 1.354 correctes, 47 omeses, 1 fallada: `a11y › accounting-home-empty` a `mobile-light`, l'aplicació encara no hidratada quan la prova hi navega (`__vue_app__` sense definir; sense relació amb aquests canvis). Sobre la build final a 0.36.2: `navigation`, `navigation-mobile`, `themes`, `themes-mobile` i `keyboard-task-list` (51 correctes, 4 omeses) i les vistes d'`a11y` d'Avui, Tasques, Planificació i `accounting-home-empty` amb axe, clar i fosc, escriptori i mòbil (87 correctes) | en verd |
+
 ## v0.36.1 — colors i moviment (publicada 2026-12-08)
 
 | Canvi | Prova | Resultat |

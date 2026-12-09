@@ -1,6 +1,7 @@
 // The /api/v1 contract: one entry per route. Handlers validate with these schemas (defineApi) and the OpenAPI document
 // is built from the same entries (acces-api ticket 05). A test fails if a file in server/api/v1 has no entry here.
 import { z } from 'zod'
+import { MAX_TASK_LINES } from '../../shared/utils/task-lines'
 import * as R from './responses'
 import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
 import { CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, TASK_PRIORITIES } from '../database/schema/work'
@@ -823,7 +824,7 @@ export const routes = {
     cursor: z.string().max(4096).optional().meta({ description: '`nextCursor` of the previous page (it carries the last task\'s title)' }),
   }), response: R.TaskListPage, errors: ['invalid_cursor'] }),
   createTask: op({ method: 'post', path: '/projects/{id}/tasks', tag: 'Tasks', auth: 'any', summary: 'Create a task (assignee may be a person or an agent)', params: P.id, body: TaskBody, response: R.Task, errors: ['invalid_relation', 'invalid_user'] }),
-  createTasksFromLines: op({ method: 'post', path: '/projects/{id}/tasks/bulk', tag: 'Tasks', auth: 'any', idempotencyKey: true, summary: 'Paste a list: one pending task per non-empty line', params: P.id, body: z.object({ lines: z.array(z.string().max(1000)).min(1).max(500) }), response: R.CreatedTasks, errors: ['empty_list'] }),
+  createTasksFromLines: op({ method: 'post', path: '/projects/{id}/tasks/bulk', tag: 'Tasks', auth: 'any', idempotencyKey: true, summary: `Paste a list: one pending task per non-empty line, at most ${MAX_TASK_LINES} lines`, params: P.id, body: z.object({ lines: z.array(z.string().max(1000)).min(1).max(MAX_TASK_LINES) }), response: R.CreatedTasks, errors: ['empty_list'] }),
   getTask: op({ method: 'get', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'One task', params: P.id, response: R.TaskDetail}),
   updateTask: op({ confirm: 'destructive', confirmIf: (b: { status?: string }) => b?.status === 'cancelled', method: 'patch', path: '/tasks/{id}', tag: 'Tasks', auth: 'any', summary: 'Edit a task (optimistic `version`); never changes time entries. `goalId` links it to an open goal: a company goal only takes tasks of a business area visible to the whole team', params: P.id, body: TaskBody.partial().extend(version.shape).extend({ goalId: id.nullish() }), response: R.Task, errors: ['stale', 'invalid_relation', 'invalid_user', 'goal_closed', 'goal_link_forbidden'] }),
 

@@ -28,6 +28,18 @@ function tokens(id: string) {
 /** Text at `alpha` over a background, as the browser composes `color-mix(… X a%, transparent)` on it. */
 const over = (fg: string, bg: string, alpha: number) => `#${[1, 3, 5].map(i => Math.round(Number.parseInt(fg.slice(i, i + 2), 16) * alpha + Number.parseInt(bg.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`
 
+/** OKLCH hue of a hex colour, in degrees (Björn Ottosson's OKLab). */
+function hue(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+  const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt) as [number, number, number]
+  return (Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s) * 180 / Math.PI + 360) % 360
+}
+/** How far apart two colours' hues are, 0–180°. */
+const hueGap = (a: string, b: string) => { const d = Math.abs(hue(a) - hue(b)) % 360; return d > 180 ? 360 - d : d }
+
 /** Every contrast rule below its minimum, as `rule a/b ratio`. */
 function failures(p: ThemePreset) {
   const c = p.colors
@@ -86,6 +98,18 @@ describe('preset themes', () => {
       '--tone-sky': p.colors.toneSky, '--tone-sage': p.colors.toneSage, '--tone-sand': p.colors.toneSand,
       '--tone-rose': p.colors.toneRose, '--tone-lilac': p.colors.toneLilac, '--tone-teal': p.colors.toneTeal,
     })
+  })
+
+  it('the incident colours of Whitespring sit a hue apart from a coral brand (v0.36.2)', () => {
+    // The installation's brand drives the primary of Whitespring light and «Automàtic» (an e2e and real choice: #e16c50),
+    // and Whitespring's own accent is coral too: an overdue date or an over-budget fill must never read as the brand.
+    for (const coral of ['#e16c50', '#e56343']) {
+      for (const p of THEME_PRESETS.filter(x => x.id.startsWith('whitespring') || x.id === 'auto')) {
+        for (const [what, c] of [['late', p.late], ['error', p.colors.error], ['toneRose', p.colors.toneRose]] as const) {
+          expect(hueGap(c, coral), `${p.id} ${what} ${c} vs ${coral}`).toBeGreaterThanOrEqual(20)
+        }
+      }
+    }
   })
 
   it('colour roles: the automatic dark copy matches the dark group, and custom dark themes only set roles :root declares', () => {

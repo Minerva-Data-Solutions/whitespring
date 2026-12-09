@@ -237,7 +237,7 @@ const pasteKey = ref(newKey())
 const pasteLines = computed(() => taskTitlesFromLines(paste.value))
 async function createFromPaste() {
   try {
-    await $fetch(`/api/v1/projects/${id}/tasks/bulk` as string, { method: 'POST', body: { lines: paste.value.split('\n') }, headers: { 'Idempotency-Key': pasteKey.value } })
+    await $fetch(`/api/v1/projects/${id}/tasks/bulk` as string, { method: 'POST', body: { lines: paste.value.split('\n').filter(l => l.trim()) }, headers: { 'Idempotency-Key': pasteKey.value } })
     paste.value = ''
     pasteKey.value = newKey()
     await refreshTasks()
@@ -488,7 +488,8 @@ const financeLinks = computed(() => ({
             <div v-if="pasteLines.length" class="text-sm">
               <p>{{ t('projects.pastePreview', { n: pasteLines.length }) }}</p>
               <ul class="list-disc ml-5 max-h-40 overflow-auto"><li v-for="(l, i) in pasteLines" :key="i">{{ l }}</li></ul>
-              <button type="button" class="btn btn-sm btn-primary mt-3" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
+              <p v-if="pasteLines.length > MAX_TASK_LINES" id="paste-too-many" class="mt-3 font-semibold">{{ t('projects.pasteTooMany', { max: MAX_TASK_LINES, n: pasteLines.length }) }}</p>
+              <button type="button" class="btn btn-sm btn-primary mt-3" :disabled="pasteLines.length > MAX_TASK_LINES" :aria-describedby="pasteLines.length > MAX_TASK_LINES ? 'paste-too-many' : undefined" @click="createFromPaste">{{ t('projects.pasteCreate') }}</button>
             </div>
           </div></div>
         </div>

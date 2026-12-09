@@ -222,6 +222,10 @@ If the cleanup reveals a mismatch between code and mapped `product/` docs, flag 
 ### 9. Verify
 
 - Run relevant **lint** and **tests** for the touched area.
+- Run `bun run check:docs` after the last edit and before every commit (also part of `bun run test`): it fails when a
+  document under `docs/`, `product/`, the skills or `AGENTS.md`/`README.md` was removed or lost most of its lines. A
+  script that rewrites a file can drop everything after the part it edited (1486815 left `docs/verification.md` with 21
+  of 956 lines). Edit docs with the Edit tool or an in-place insertion, never by writing back a slice of the file.
 - Do not change public API or UX unless the user asked for it.
 - Re-check that the cleanup still fits the mapped `product/` version and feature intent.
 
@@ -260,3 +264,4 @@ If the cleanup reveals a mismatch between code and mapped `product/` docs, flag 
 - [ ] No new duplicate validation, transport contracts, or leaky seams introduced.
 - [ ] Cleanup improved **depth**, **locality**, ownership, or **interfaces** — not just line count.
 - [ ] Tests and lint still pass for touched packages.
+- [ ] `bun run check:docs` passes after the last edit (no document emptied or cut by accident).

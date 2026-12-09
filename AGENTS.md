@@ -105,6 +105,7 @@ Comandes (detall a [README.md](README.md)):
 | Proves de comportament | `bun run test` |
 | Accessibilitat i teclat (build de producció) | `bun run build && bun run test:e2e` |
 | Tipus | `bun run typecheck` |
+| Cap document buidat o retallat de cop (abans de cada commit) | `bun run check:docs` |
 | Desenvolupament (llegeix `.env`) | `bun run dev` |
 | Nova migració des de l'esquema | `bun run db:generate` |
 | Aplicar migracions | `bun run db:migrate` |
