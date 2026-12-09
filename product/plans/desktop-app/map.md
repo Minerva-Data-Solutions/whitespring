@@ -41,6 +41,7 @@ Totes CONFIRMADES pel propietari el 2026-12-04 («tot el per defecte em sembla b
 - [Dades al moment](./decisions/04-dades-al-moment.md) — `GET /timer` cada 30 s, en despertar i després de cada acció
 - [Distribució i actualitzacions](./decisions/05-distribucio-i-actualitzacions.md) — DMG signat i notaritzat (99 USD l'any), Sparkle 2, prova sense signar mentrestant
 - [On viu el codi](./decisions/06-on-viu-el-codi.md) — repositori públic propi `whitespring-mac`, compilació al Mac del propietari
+- [Finestra amb l'app web](./decisions/07-finestra-amb-l-app-web.md) — CONFIRMAT 2026-12-08: finestra amb la web de la instal·lació, icona al Dock i barra de menús amb un sol inici de sessió (0.2.0); substitueix el «sense finestra web» de la 01
 
 ## Not yet specified
 
@@ -52,4 +53,4 @@ Totes CONFIRMADES pel propietari el 2026-12-04 («tot el per defecte em sembla b
 - Windows i Linux: l'equip només fa servir Mac.
 - Mac App Store: el propietari no la vol a la botiga.
 - Electron i Tauri: pesen més per al que es demana (recerques 02 i installable-app 04).
-- Finestra amb tota la web dins l'app, i avisos propis a la v1 ([01](./decisions/01-que-fa-l-app.md)).
+- Avisos propis de l'app ([01](./decisions/01-que-fa-l-app.md)); la finestra web sí que hi és des de la 0.2.0 ([07](./decisions/07-finestra-amb-l-app-web.md)).

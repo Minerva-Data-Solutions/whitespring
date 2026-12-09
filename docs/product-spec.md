@@ -737,22 +737,29 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 - Spec: [installable-app](../product/specs/installable-app.md).
 
 ### App de Mac (v0.32.0)
-- **Una app nativa petita a la barra de menús** (repositori públic `whitespring-mac`, Swift i SwiftUI, sense
-  dependències), per al Mac amb macOS 15 o posterior. No té finestra web ni icona al Dock: tota la resta és a la web.
+- **Una app nativa per al Mac** (repositori públic `whitespring-mac`, Swift i SwiftUI, sense dependències), amb
+  macOS 15 o posterior. Des de la 0.2.0 (2026-12-08) té una **finestra amb l'app web** de la instal·lació, icona al
+  Dock i ⌘Tab (Enrere, Endavant, Torna a carregar, Avui i zoom al menú Visualització), i a més el menú de la barra
+  de menús. Les pàgines de la instal·lació s'obren a la finestra; qualsevol altra adreça, al navegador. Les finestres
+  que obre la pàgina (la vista prèvia del PDF) s'obren a l'app i les baixades van a Baixades. La finestra no rep push.
 - **Què ensenya:** la tasca en marxa i el temps en `h:mm` (es refresca amb cada lectura, cada 30 s); sense temporitzador,
   només la icona. Al menú: «Atura», «Canvia de tasca» (la suggerida i les alternatives d'«Ara toca», màxim 8), o
-  «Comença la suggerida» si no n'hi ha cap en marxa; «Apunta a la llista…», «Obre Whitespring» (`/today` amb l'app per
-  defecte), «Actualitza», «Configuració…» i «Surt».
+  «Comença la suggerida» si no n'hi ha cap en marxa; «Apunta a la llista…», «Obre Whitespring» (la finestra),
+  «Actualitza», «Configuració…» i «Surt».
 - **Apunta a la llista:** una drecera global (⌃⌥Espai per defecte; ⌃⌥N, ⌃⌥W o ⌃⇧Espai a Configuració de l'app) obre
   un camp flotant sobre qualsevol app; Retorn ho afegeix a la llista ràpida d'avui i Esc el tanca.
 - **Dades al moment:** llegeix `GET /timer` cada 30 s, en despertar el Mac i després de cada acció, i compta amb el
   rellotge del servidor. «Ara toca» es rellegeix com a màxim cada 2 minuts. Cada acció porta la seva `Idempotency-Key`.
 - **Sense connexió:** l'element de la barra canvia d'icona, el menú diu «Sense connexió» i les accions queden
   desactivades; no es posa res a la cua. Un error de l'API es diu al menú amb el text del codi.
-- **Entrar:** a Configuració de l'app s'escriu l'adreça de la instal·lació i «Entra» obre l'inici de sessió OAuth al
-  navegador (cal `MCP_OAUTH=on`). Sense OAuth, l'app demana un token personal de lectura i escriptura. Els tokens es
-  desen al Clauer del Mac (només en aquest Mac); «Tanca la sessió» els revoca. Si la sessió caduca o es revoca, l'app
-  torna a demanar d'entrar.
+- **Entrar (un sol cop):** la primera vegada la finestra demana l'adreça de la instal·lació (comprova que respon
+  `GET /api/v1/settings/public`) i hi mostra la pàgina d'inici de sessió de la web. Quan la persona hi ha entrat, la
+  barra de menús demana el seu accés amb la pàgina de consentiment OAuth, a la mateixa finestra (cal `MCP_OAUTH=on`);
+  la resposta torna per l'esquema privat de l'app, sense passar pel navegador. Si no ho aprova, ho pot tornar a fer amb
+  «Connecta la barra de menús…». Sense OAuth, Configuració de l'app demana un token personal de lectura i escriptura.
+  Els tokens es desen al Clauer del Mac (només en aquest Mac) i les galetes de la web, a l'app. «Tanca la sessió»
+  revoca el token, tanca la sessió web, esborra les galetes de l'app i torna a demanar l'adreça. Si l'accés de la
+  barra caduca o es revoca, el menú ofereix de tornar-lo a connectar.
 - **Baixar-la:** Configuració → Accés per API i la landing enllacen a la baixada si la instal·lació la configura
   (`NUXT_PUBLIC_DESKTOP_APP_URL`). Es distribueix com a DMG fora de l'App Store.
 - Spec: [desktop-app](../product/specs/desktop-app.md).

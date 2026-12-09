@@ -478,6 +478,7 @@ Totes CONFIRMADES pel propietari el 2026-12-04. Avancen la decisió de [installa
 | [Dades al moment](../product/plans/desktop-app/decisions/04-dades-al-moment.md) | CONFIRMAT | `GET /timer` cada 30 s, en despertar i després de cada acció |
 | [Distribució i actualitzacions](../product/plans/desktop-app/decisions/05-distribucio-i-actualitzacions.md) | CONFIRMAT | DMG signat i notaritzat (99 USD l'any), Sparkle 2 |
 | [On viu el codi](../product/plans/desktop-app/decisions/06-on-viu-el-codi.md) | CONFIRMAT | repositori públic `whitespring-mac`; compilació al Mac del propietari |
+| [Finestra amb l'app web](../product/plans/desktop-app/decisions/07-finestra-amb-l-app-web.md) | CONFIRMAT | (2026-12-08) finestra amb la web de la instal·lació, icona al Dock i barra de menús; un sol inici de sessió (consentiment OAuth a la mateixa finestra); substitueix el «sense finestra web» de la 01 |
 | Drecera sense KeyboardShortcuts | INICIAL | una drecera global pròpia (Carbon `RegisterEventHotKey`) amb quatre opcions a triar; sense cap dependència, i sense permís d'Accessibilitat |
 | Clauer clàssic | INICIAL | el Clauer de dades protegides demana un perfil de provisió (Developer ID); fins llavors, l'ítem del Clauer d'inici de sessió, només en aquest Mac i sense sincronitzar |
 | Sparkle i notarització després del compte d'Apple | INICIAL | la primera versió és un DMG signat ad hoc per provar-la; `scripts/build-app.sh` ja signa i notaritza amb Developer ID quan hi sigui; Sparkle entra amb la primera versió signada |
