@@ -4872,8 +4872,10 @@
     "read": "Ja llegits",
     "unreadCount": "{n} sense llegir",
     "order": "Ordre dels avisos",
-    "orderRecent": "Recents",
-    "orderUnreadFirst": "No llegits primer",
+    "orders": {
+      "recent": "Recents",
+      "unread_first": "No llegits primer"
+    },
     "version_approved": "El client ha aprovat «{title}»",
     "version_changes_requested": "El client demana canvis a «{title}»",
     "client_request": "Sol·licitud nova del client: «{title}»",

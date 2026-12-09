@@ -51,17 +51,13 @@ function close(focusBell = false) {
 const onPointer = (ev: PointerEvent) => { if (!root.value?.contains(ev.target as Node)) close() }
 const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !document.querySelector('dialog[open]')) close(true) }
 const onFocusOut = (ev: FocusEvent) => { const to = ev.relatedTarget as Node | null; if (to && !root.value?.contains(to)) close() }
-watch(open, (on) => {
-  if (!import.meta.client) return
-  if (on) {
-    document.addEventListener('pointerdown', onPointer, true)
-    window.addEventListener('keydown', onKey)
-  }
-  else {
-    document.removeEventListener('pointerdown', onPointer, true)
-    window.removeEventListener('keydown', onKey)
-  }
-})
+// Listening only while it is open.
+function listen(on: boolean) {
+  const act = on ? 'addEventListener' : 'removeEventListener'
+  document[act]('pointerdown', onPointer as EventListener, true)
+  window[act]('keydown', onKey as EventListener)
+}
+watch(open, on => import.meta.client && listen(on))
 watch(() => route.fullPath, () => close())
 // The phone menu's «Avisos»: open, and take focus into the panel (the menu that had it has just closed).
 watch(summon, async () => {
@@ -73,15 +69,13 @@ watch(summon, async () => {
 
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => refresh(), 60_000) })
-onBeforeUnmount(() => {
-  clearInterval(timer)
-  open.value = false
-  document.removeEventListener('pointerdown', onPointer, true)
-  window.removeEventListener('keydown', onKey)
-})
 // The installed app's icon carries the same number (installable-app OR-3); signing out takes it away.
 watch(unread, n => setAppBadge(n), { immediate: import.meta.client })
-onBeforeUnmount(() => setAppBadge(0))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  listen(false)
+  setAppBadge(0)
+})
 
 async function go(n: Notice) {
   open.value = false
@@ -118,7 +112,7 @@ const uid = useId()
         <!-- The chosen order carries a check, not only a tint (in a dark theme the tint alone is faint). -->
         <div class="px-2 pb-1">
           <div class="join" role="group" :aria-label="t('notify.order')">
-            <button v-for="o in NOTICE_ORDERS" :key="o" type="button" class="btn btn-xs join-item gap-1" :class="{ 'pick-on': order === o }" :aria-pressed="order === o" @click="order = o"><AppIcon v-if="order === o" name="check" :size="12" />{{ t(o === 'recent' ? 'notify.orderRecent' : 'notify.orderUnreadFirst') }}</button>
+            <button v-for="o in NOTICE_ORDERS" :key="o" type="button" class="btn btn-xs join-item gap-1" :class="{ 'pick-on': order === o }" :aria-pressed="order === o" @click="order = o"><AppIcon v-if="order === o" name="check" :size="12" />{{ t(`notify.orders.${o}`) }}</button>
           </div>
         </div>
         <p v-if="!list.length" class="text-sm muted px-2 py-3">{{ t('notify.empty') }}</p>
