@@ -264,6 +264,10 @@ const VIEWS: View[] = [
     await dlg.getByText('Una fila no hi cap: revisa-la.').waitFor()
   } },
   { name: 'portal-bell', role: 'client', path: '/portal', open: '~Obre els avisos' },
+  // v0.36.3: the team's bell open (a sheet on a phone), and with «No llegits primer» and its «Ja llegits» list.
+  { name: 'team-bell', role: 'admin', path: '/today', open: '~Obre els avisos' },
+  { name: 'team-bell-unread-first', role: 'admin', path: '/today', open: '~Obre els avisos', act: async (page) => { await page.getByRole('button', { name: 'No llegits primer' }).click(); await page.locator('[data-notice-group="unread"]').waitFor() } },
+  { name: 'portal-bell-unread-first', role: 'client', path: '/portal', open: '~Obre els avisos', act: async (page) => { await page.getByRole('button', { name: 'No llegits primer' }).click(); await expect(page.getByRole('button', { name: 'No llegits primer' })).toHaveAttribute('aria-pressed', 'true') } },
   // v0.23.0 project templates: the tab, a template's page (editable and read-only), the save dialog, and the picker with
   // its preview in the new-project form and the win form.
   { name: 'templates', role: 'admin', path: '/projects?tab=templates' },

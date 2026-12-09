@@ -379,7 +379,7 @@ export async function portalWithdrawDocument(actor: Actor, id: string) {
 
 // ---- portal notices (portal-client 05) ----------------------------------------------------------------------------
 
-export async function portalNotifications(actor: Actor, f: { unread?: boolean, limit?: number }) {
+export async function portalNotifications(actor: Actor, f: Parameters<typeof listNotifications>[1]) {
   await grantOf(actor)
   return listNotifications(actor, f)
 }

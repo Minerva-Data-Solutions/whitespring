@@ -19,6 +19,7 @@ import { setProjectPortal } from '../server/services/publishing'
 import { createTask, updateTask } from '../server/services/tasks'
 import { startTimer } from '../server/services/time'
 import { loadActor } from '../server/services/access/actor'
+import { routes } from '../server/contracts/routes'
 import { makeUser, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -135,5 +136,29 @@ describe('OR-2 notifications', () => {
     expect(await unreadNotifications(admin)).toEqual({ unread: 0 })
     await markRead(ana, { all: true })
     expect(await unreadNotifications(ana)).toEqual({ unread: 0 })
+  })
+
+  it('v0.36.3 order: recent by default; unread_first puts the unread ones first, each group newest first, then limits', async () => {
+    const { admin, ana } = await team()
+    const base = Date.now()
+    // Oldest to newest: u0 unread, r1 read, u2 unread, r3 read, r4 read.
+    const rows = [['u0', null], ['r1', base], ['u2', null], ['r3', base], ['r4', base]] as const
+    await getDb().insert(notifications).values(rows.map(([title, read], i) => ({
+      userId: ana.userId, kind: 'task_assigned' as const, title, resourceType: 'task', resourceId: title, path: '/tasks',
+      createdAt: new Date(base - (rows.length - i) * 60_000), readAt: read === null ? null : new Date(read),
+    })))
+    const titles = async (f: Parameters<typeof listNotifications>[1]) => (await listNotifications(ana, f)).map(n => n.title)
+    expect(await titles({})).toEqual(['r4', 'r3', 'u2', 'r1', 'u0']) // unchanged default
+    expect(await titles({ order: 'recent' })).toEqual(['r4', 'r3', 'u2', 'r1', 'u0'])
+    expect(await titles({ order: 'unread_first' })).toEqual(['u2', 'u0', 'r4', 'r3', 'r1'])
+    expect(await titles({ order: 'unread_first', limit: 3 })).toEqual(['u2', 'u0', 'r4']) // the limit cuts after ordering
+    expect(await titles({ order: 'unread_first', unread: true })).toEqual(['u2', 'u0'])
+    expect(await listNotifications(admin, { order: 'unread_first' })).toEqual([]) // still each person's own
+    // The contract: optional, two values, the same for the team and the portal; anything else is a 400.
+    for (const q of [routes.listNotifications.query!, routes.portalNotifications.query!]) {
+      expect(q.parse({}).order).toBeUndefined()
+      expect(q.parse({ order: 'unread_first', limit: '30' })).toMatchObject({ order: 'unread_first', limit: 30 })
+      expect(q.safeParse({ order: 'unread' }).success).toBe(false)
+    }
   })
 })

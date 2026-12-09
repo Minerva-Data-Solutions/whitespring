@@ -126,6 +126,15 @@ const tipFor = (item: Item) => (item.waiting ? `${item.label} · ${t('nav.waitin
 const waitingElsewhere = computed(() => (counts.value ? counts.value.requests + counts.value.proposals + counts.value.conversations : 0))
 const initial = computed(() => (me.value?.name ?? '').trim().charAt(0).toUpperCase())
 
+// Phone menu: «Avisos», with the bell's own unread count. The header (and the bell) is inert under the open menu, so
+// the entry closes the menu first and then asks the bell to open (v0.36.3).
+const notices = useNotificationBell()
+async function showNotices() {
+  drawer.value = false
+  await nextTick()
+  notices.show()
+}
+
 // Opening the app found that this device is no longer in the person's list (removed from another browser, or its
 // session ended): it stopped receiving, said once; the settings card offers to turn push on again.
 const push = usePush()
@@ -195,6 +204,10 @@ async function signOut() {
           </div>
         </nav>
         <div class="mt-auto p-3 pt-6 flex flex-col gap-2">
+          <button type="button" class="nav-item lg:hidden" aria-haspopup="true" @click="showNotices">
+            <AppIcon name="bell" /><span class="flex-1 text-left truncate">{{ t('notify.title') }}</span>
+            <span v-if="notices.unread.value" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content"><span aria-hidden="true">{{ shown(notices.unread.value) }}</span><span class="sr-only">{{ t('notify.unreadCount', { n: notices.unread.value }) }}</span></span>
+          </button>
           <button type="button" class="nav-item max-lg:hidden lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-pressed="collapsed" @mouseenter="showTip($event, t('nav.expand'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.expand'))" @blur="hideTip" @click="collapsed = !collapsed">
             <AppIcon name="panel" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
           </button>

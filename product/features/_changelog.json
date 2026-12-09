@@ -1,4 +1,11 @@
 {
+  "v0.36.3": {
+    "status": "planned",
+    "theme": "Avisos al mòbil (la campana s'obre sense focus), selector «Recents / No llegits primer» i «Avisos» al menú «Més»",
+    "features": [
+      "notifications-mobile-order"
+    ]
+  },
   "v0.36.2": {
     "status": "planned",
     "theme": "Seguiment de colors v2: incidències en carmí, mòbil, llistes de 500 i guarda de documents",

@@ -7,6 +7,7 @@ import {
   CLIENT_NOTIFICATION_KINDS, clientRequests, comments, deliverableVersions, deliverables, NOTIFICATION_KINDS, PUSH_DEFAULT_KINDS, TEAM_NOTIFICATION_KINDS, notificationPreferences, notifications, projects, tasks, timeEntries, user,
 } from '../database/schema'
 import { addDays, toZoned } from '../../shared/utils/tz'
+import type { NoticeOrder } from '../../shared/utils/notice-order'
 import { type Actor, activePeople, loadActor } from './access/actor'
 import { fail } from './errors'
 import { portalRecipients } from './client-mail'
@@ -219,13 +220,15 @@ export async function runLongSessionCheck() {
 
 // ---- inbox ------------------------------------------------------------------------------------------------------
 
-export async function listNotifications(actor: Pick<Actor, 'userId'>, f: { unread?: boolean, limit?: number }) {
+export async function listNotifications(actor: Pick<Actor, 'userId'>, f: { unread?: boolean, limit?: number, order?: NoticeOrder }) {
   return getDb().select({
     id: notifications.id, kind: notifications.kind, title: notifications.title, resourceType: notifications.resourceType,
     resourceId: notifications.resourceId, path: notifications.path, dedupeKey: notifications.dedupeKey, readAt: notifications.readAt, createdAt: notifications.createdAt,
   }).from(notifications)
     .where(and(eq(notifications.userId, actor.userId), f.unread ? isNull(notifications.readAt) : undefined))
-    .orderBy(desc(notifications.createdAt)).limit(Math.min(f.limit ?? 50, 200))
+    // unread_first (v0.36.3): the unread ones lead, then newest first inside each group; the limit cuts after ordering.
+    .orderBy(...(f.order === 'unread_first' ? [sql`(${notifications.readAt} is null) desc`] : []), desc(notifications.createdAt), desc(notifications.id))
+    .limit(Math.min(f.limit ?? 50, 200))
 }
 
 /**

@@ -4869,6 +4869,13 @@
       "calendar_rejected_move": "Canvis del calendari que no s'han pogut aplicar"
     },
     "unread": "sense llegir",
+    "read": "Ja llegits",
+    "unreadCount": "{n} sense llegir",
+    "order": "Ordre dels avisos",
+    "orders": {
+      "recent": "Recents",
+      "unread_first": "No llegits primer"
+    },
     "version_approved": "El client ha aprovat «{title}»",
     "version_changes_requested": "El client demana canvis a «{title}»",
     "client_request": "Sol·licitud nova del client: «{title}»",
