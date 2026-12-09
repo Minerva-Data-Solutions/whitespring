@@ -607,7 +607,7 @@ Encàrrec del propietari (2026-12-08), després de publicar la v0.36.1. Brief i 
 | «Enganxa una llista» | INICIAL | 500 línies (`MAX_TASK_LINES`), com el contracte; cap retall silenciós; el formulari avisa i no envia per sobre |
 | Guarda de documents | INICIAL | `scripts/docs-guard.ts`: falla si un document desapareix o perd ≥ 40 % i ≥ 30 línies respecte a `main`; dins `bun run test` i a les skills de revisió i publicació (no hi ha CI) |
 
-## Avisos al mòbil i no llegits primer (camí ràpid, v0.36.3, en revisió)
+## Avisos al mòbil i no llegits primer (camí ràpid, v0.36.3, publicada)
 
 Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fusionar. Brief i spec:
 [notifications-mobile-order](../product/specs/notifications-mobile-order.md); resultats a [verification](verification.md).

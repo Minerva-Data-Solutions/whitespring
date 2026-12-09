@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.36.3 | 2026-12-09 | Avisos al mòbil: la campana s'obre a l'iPhone i a Safari (no depèn del focus), «Recents / No llegits primer» i «Avisos» al menú «Més» |
 | v0.36.2 | 2026-12-09 | Seguiment de colors v2: incidències en carmí, selector de persona i vel sense franja al mòbil, «Enganxa una llista» fins a 500 tasques i una guarda que para un canvi que buidi un document |
 | v0.36.1 | 2026-12-08 | Colors i moviment: el flux de color de tota l'app ordenat a partir de Dracula i un moviment subtil, revisats fins al 9/10 en harmonia, tranquil·litat i facilitat visual |
 | v0.36.0 | 2026-12-08 | Tasques i Projectes revisats fins al 9/10 en UI i en UX: llista i tauler de tasques, tasques del projecte, fitxa de tasca i Projectes; `GET /tasks/page` i cerca per paraules |
@@ -59,6 +60,8 @@ Changelogs a `product/v<versió>/changelog.md`.
 Publicada el 2026-12-07: la v0.30.0 ([changelog](../product/v0.30.0/changelog.md)), la salut dels projectes: cartera amb motius, reconeixements, avisos i llindars. Publicada el 2026-12-07: la v0.33.0 ([changelog](../product/v0.33.0/changelog.md)), tot amb el teclat: lletres i ⌘K que actuen sobre la tasca, llistes amb fila activa i canvis en bloc (també per API), desfer i `?`. Publicades el 2026-12-07: la v0.31.1 ([changelog](../product/v0.31.1/changelog.md)), amb la versió a Configuració, i la v0.31.0 ([changelog](../product/v0.31.0/changelog.md)), el nou Avui. Publicada el 2026-12-04: la v0.28.1 ([changelog](../product/v0.28.1/changelog.md)), amb la instal·lació de Minerva a `whitespring.minerva-ds.com` i whitespring.app com a web del producte. Publicada el 2026-12-03: la v0.28.0 ([changelog](../product/v0.28.0/changelog.md)). Publicades el 2026-12-02: la v0.27.1 ([changelog](../product/v0.27.1/changelog.md)), la v0.27.0 ([changelog](../product/v0.27.0/changelog.md)), la v0.26.0 ([changelog](../product/v0.26.0/changelog.md)), la v0.25.1 ([changelog](../product/v0.25.1/changelog.md)), la v0.24.0 ([changelog](../product/v0.24.0/changelog.md)) i la v0.25.0
 ([changelog](../product/v0.25.0/changelog.md)); de la v0.25.0 falten les proves en dispositius reals
 ([verification](verification.md)).
+
+Publicada el 2026-12-09: **v0.36.3**, avisos al mòbil: la campana s'obre a l'iPhone, a Safari i a l'app de Mac perquè ja no depèn del focus del botó, amb un selector «Recents / No llegits primer» i «Avisos» al menú «Més» del mòbil ([changelog](../product/v0.36.3/changelog.md)).
 
 Publicada el 2026-12-09: **v0.36.2**, seguiment de colors v2: incidències en carmí (no el corall de la marca), selector de persona i vel sense franja al mòbil, «Enganxa una llista» fins a 500 tasques i una guarda que para un canvi que buidi un document ([changelog](../product/v0.36.2/changelog.md)).
 

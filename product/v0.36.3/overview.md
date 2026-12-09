@@ -11,4 +11,5 @@ botó. La campana guanya un selector «Recents / No llegits primer» i el menú 
 | Captures (abans i després) | [docs/screenshots/v0.36.3](../../docs/screenshots/v0.36.3/README.md) |
 | Proves | [docs/verification.md](../../docs/verification.md) |
 
-**Estat:** en revisió (PR a `main`), pendent de l'OK del propietari. Sense desplegar.
+**Estat:** publicada el 2026-12-09: fusionada a `main` (PR #24, b636186), etiquetada v0.36.3 a GitHub i a Gitea i
+desplegada a Dokploy amb l'OK del propietari.

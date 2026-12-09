@@ -1,6 +1,6 @@
 # Changelog — v0.36.3
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **en revisió** (PR a `main`, sense desplegar).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (PR #24, desplegada el 2026-12-09).
 
 ## [0.36.3] — 2026-12-09
 

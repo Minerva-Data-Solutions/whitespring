@@ -2,7 +2,7 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.36.3 — avisos al mòbil i no llegits primer (en revisió)
+## v0.36.3 — avisos al mòbil i no llegits primer (publicada 2026-12-09)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -15,6 +15,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Tipus | `bun run typecheck` | net |
 | E2E | Build a 0.36.3: `notifications`, `notifications-mobile`, `connection`, `connection-mobile`, `navigation`, `navigation-mobile`, `keyboard`, `keyboard-mobile`, `keyboard-client` i `keyboard-client-mobile` (64 correctes, 5 omeses); sobre la build final, `notifications*`, axe de la campana i `connection*` (28 correctes, 1 omesa) | en verd |
 | Revisió (`release-refactor-review`) | La campana: les etiquetes del selector surten d'una clau per ordre (`notify.orders.<order>`) i els oients es posen i es treuen en una sola funció; sense canvi de comportament. Sobre la build final: `notifications*`, axe de la campana (clar i fosc, escriptori i mòbil), `connection*` i `navigation*` (74 correctes, 6 omeses) | en verd |
+| Desplegament (2026-12-09) | `main` a b636186 (PR #24; etiqueta `v0.36.3` a `origin` i `minerva`), desplegat a Dokploy per ordre del propietari (ordre a les 13:56 UTC, `done` a les 14:33 UTC). La build va saturar el servidor (Vaporeon): de les ~14:05 a les ~14:33 UTC ni Whitespring ni Minervaly (mateix servidor) responien (TLS sense resposta, SSH `Exceeded MaxStartups`); es va recuperar sol, sense reiniciar. Després: `GET /health` i `GET /ready` 200, `app.minervaly.com` 200, build nova (`_nuxt/builds/latest.json`), el bundle porta el panell nou de la campana (`data-notice-panel`) i l'OpenAPI, `order=unread_first` | 200 i 200. La campana no s'ha provat amb sessió a l'iPhone ni a l'app de Mac (pendent del propietari) |
 
 ## v0.36.2 — seguiment de colors v2 (publicada 2026-12-09)
 
