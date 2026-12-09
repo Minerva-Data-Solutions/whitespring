@@ -2,6 +2,19 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.36.3 — avisos al mòbil i no llegits primer (en revisió)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| La campana s'obre sense focus (iPhone, Safari) | Reproduït sobre la build de la v0.36.2 a 390 px: un toc sense focus deixa `aria-expanded="true"` i el panell `display: none` (`docs/screenshots/v0.36.3/before/mobile-bell-tap.png`). `e2e/notifications.spec.ts` (escriptori 1280 px i mòbil 390 px): el toc sense focus obre el panell, dins la pantalla, sota la capçalera i per sobre de la barra de pestanyes | arreglat |
+| Tancar fora i tornar a obrir | Abans, a l'escriptori, després de clicar fora calien dos clics (`before/desktop-bell-reopen.png`). La mateixa e2e: un toc fora el tanca i un sol toc el reobre; Esc el tanca i torna el focus a la campana; sortir-ne amb Tab el tanca | arreglat |
+| Ordre «No llegits primer» | `tests/notifications.test.ts`: per defecte i `recent` igual que abans, `unread_first` amb cada grup del més recent al més antic, el límit després d'ordenar, `unread` combinat i cada persona els seus; el contracte refusa un `order` desconegut. `tests/client-notices.test.ts`: el mateix al portal, i sense accés 401. E2E: la campana demana `order=unread_first`, separa «Ja llegits» i recorda la tria després de recarregar | en verd |
+| «Avisos» al menú «Més» | `e2e/notifications.spec.ts` (mòbil): l'entrada porta el nombre de no llegits, tanca el menú i obre el panell amb el focus a dins | en verd |
+| Accessibilitat | `e2e/a11y.spec.ts` amb axe: `team-bell`, `team-bell-unread-first`, `portal-bell` i `portal-bell-unread-first`, clar i fosc, escriptori i mòbil (16 vistes, 0 violacions) | en verd |
+| Proves de comportament | `bun run test` | 131 fitxers, 1.360 correctes, 2 omeses, 1 fallada intermitent sense relació (`calendar-pull`: una feina de calendari pendent per un instant; en tornar-la a passar, 7 de 7 correctes) |
+| Tipus | `bun run typecheck` | net |
+| E2E | Build a 0.36.3: `notifications`, `notifications-mobile`, `connection`, `connection-mobile`, `navigation`, `navigation-mobile`, `keyboard`, `keyboard-mobile`, `keyboard-client` i `keyboard-client-mobile` (64 correctes, 5 omeses); sobre la build final, `notifications*`, axe de la campana i `connection*` (28 correctes, 1 omesa) | en verd |
+
 ## v0.36.2 — seguiment de colors v2 (publicada 2026-12-09)
 
 | Canvi | Prova | Resultat |

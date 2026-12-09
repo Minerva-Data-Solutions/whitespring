@@ -2,6 +2,7 @@
 // is built from the same entries (acces-api ticket 05). A test fails if a file in server/api/v1 has no entry here.
 import { z } from 'zod'
 import { MAX_TASK_LINES } from '../../shared/utils/task-lines'
+import { NOTICE_ORDERS } from '../../shared/utils/notice-order'
 import * as R from './responses'
 import { CLIENT_NOTIFICATION_KINDS, TEAM_NOTIFICATION_KINDS } from '../database/schema/core'
 import { CLIENT_STAGES, CLIENT_STATUSES, CONTRACT_TYPES, TASK_PRIORITIES } from '../database/schema/work'
@@ -198,6 +199,12 @@ const P = {
   userToken: z.object({ id: z.string().min(1), tokenId: id }),
 }
 export const Ok = z.object({ ok: z.literal(true) }).meta({ id: 'Ok' })
+// The inbox, for the team and for the portal (v0.36.3: `order`, optional; without it, newest first as before).
+const NoticeQuery = z.object({
+  unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  order: z.enum(NOTICE_ORDERS).optional().meta({ description: 'recent (default): newest first · unread_first: the unread ones first, then the read ones, each group newest first' }),
+})
 const activeFilter = flag.meta({ description: 'true: only active; false: only archived; omitted: both' })
 
 const Scope = z.enum(['read', 'write'])
@@ -496,7 +503,7 @@ export const routes = {
   portalReplyRequest: op({ method: 'post', path: '/portal/requests/{id}/replies', tag: 'Portal', auth: 'any', audience: 'portal', idempotencyKey: true, summary: 'Reply to an open request (Markdown)', params: P.id, body: z.object({ body: text(5000) }), response: z.object({ id, createdAt: z.iso.datetime() }), errors: ['project_closed', 'request_closed'] }),
 
   // ---- client notices (portal-client 05)
-  portalNotifications: op({ method: 'get', path: '/portal/notifications', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'My portal notices, newest first (titles only)', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
+  portalNotifications: op({ method: 'get', path: '/portal/notifications', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'My portal notices (titles only): newest first, or with order=unread_first the unread ones first (each group newest first; limit applies after ordering)', query: NoticeQuery, response: z.array(R.Notification) }),
   portalUnreadNotifications: op({ method: 'get', path: '/portal/notifications/unread-count', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'How many of my portal notices I have not read (all of them, not a page of the list)', response: R.UnreadCount }),
   portalMarkNotificationsRead: op({ method: 'post', path: '/portal/notifications/read', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Mark some (ids) or all of my portal notices as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),
   portalNotificationPreferences: op({ method: 'get', path: '/portal/notification-preferences', tag: 'Portal', auth: 'any', audience: 'portal', summary: 'Which portal notices I also get by email', response: R.NotificationPreferences }),
@@ -518,7 +525,7 @@ export const routes = {
   searchSuggestions: op({ method: 'get', path: '/search/suggestions', tag: 'Search', auth: 'any', summary: 'What to offer before typing: `mine` (my open tasks, by due date then priority) and `recent` (visible tasks where I logged time, had a planned block or made a change in the last 14 days, most recent first); up to 8 each', response: R.SearchSuggestions }),
 
   // ---- notifications (own inbox)
-  listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications, newest first', query: z.object({ unread: z.enum(['true', 'false']).optional().transform(v => v === 'true'), limit: z.coerce.number().int().min(1).max(200).optional() }), response: z.array(R.Notification) }),
+  listNotifications: op({ method: 'get', path: '/me/notifications', tag: 'Notifications', auth: 'any', summary: 'My notifications: newest first, or with order=unread_first the unread ones first (each group newest first; limit applies after ordering)', query: NoticeQuery, response: z.array(R.Notification) }),
   unreadNotifications: op({ method: 'get', path: '/me/notifications/unread-count', tag: 'Notifications', auth: 'any', summary: 'How many of my notifications I have not read (all of them, not a page of the list): the number on the bell and on the installed app\'s icon', response: R.UnreadCount }),
   markNotificationsRead: op({ method: 'post', path: '/me/notifications/read', tag: 'Notifications', auth: 'any', summary: 'Mark some (ids) or all of my notifications as read', body: z.object({ ids: z.array(id).max(200).optional(), all: z.boolean().optional() }), response: z.object({ updated: z.number().int() }) }),
   getNotificationPreferences: op({ method: 'get', path: '/me/notification-preferences', tag: 'Notifications', auth: 'any', summary: 'Which notifications I also receive by email and by push', response: R.NotificationPreferences }),

@@ -607,6 +607,22 @@ Encàrrec del propietari (2026-12-08), després de publicar la v0.36.1. Brief i 
 | «Enganxa una llista» | INICIAL | 500 línies (`MAX_TASK_LINES`), com el contracte; cap retall silenciós; el formulari avisa i no envia per sobre |
 | Guarda de documents | INICIAL | `scripts/docs-guard.ts`: falla si un document desapareix o perd ≥ 40 % i ≥ 30 línies respecte a `main`; dins `bun run test` i a les skills de revisió i publicació (no hi ha CI) |
 
+## Avisos al mòbil i no llegits primer (camí ràpid, v0.36.3, en revisió)
+
+Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fusionar. Brief i spec:
+[notifications-mobile-order](../product/specs/notifications-mobile-order.md); resultats a [verification](verification.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Causa | — | el desplegable de DaisyUI només mostra el contingut amb `:focus-within`; Safari (iOS i macOS) no dona el focus a un botó tocat o clicat, i el panell quedava `display: none` amb `aria-expanded="true"` |
+| Panell propi | INICIAL | la campana deixa el desplegable de DaisyUI: el panell es mostra perquè està obert, i es tanca tocant fora, amb Esc (focus a la campana) o si el focus en surt amb el teclat |
+| Full ample al mòbil | INICIAL | per sota de 640 px, `fixed` a 16 px dels costats, sota la capçalera i per sobre de la barra de pestanyes |
+| Selector d'ordre | CONFIRMAT (propietari, 2026-12-09) | «Recents / No llegits primer» a la campana de l'equip i del portal; amb «No llegits primer», separador «Ja llegits» |
+| On es recorda la tria | INICIAL | per persona en aquell navegador (`usePersistedRef`, clau amb l'id de l'usuari), com els altres filtres i vistes de l'app; sense preferència al servidor ni migració |
+| Ordre a l'API | CONFIRMAT (propietari, 2026-12-09) | `order=recent|unread_first` opcional; per defecte `recent` (el d'abans); la campana demana el del selector |
+| «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
+| Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

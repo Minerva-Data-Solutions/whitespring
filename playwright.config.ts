@@ -145,6 +145,10 @@ export default defineConfig({
     // Project health (v0.30.0): the portfolio tab, the «Salut» card with its acknowledgement form, and the thresholds.
     { name: 'project-health', testMatch: /project-health\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.90' } } },
     { name: 'project-health-mobile', testMatch: /project-health\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.91' } } },
+    // The bell (v0.36.3): opens without focus (a tap on an iPhone), closes outside and with Esc, the order selector and the
+    // phone menu's «Avisos». 390 px: the phone the problem was reported on.
+    { name: 'notifications', testMatch: /notifications\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 }, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.96' } } },
+    { name: 'notifications-mobile', testMatch: /notifications\.spec\.ts/, dependencies: ['setup'], use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, storageState: 'e2e/.state/admin.json', extraHTTPHeaders: { 'x-forwarded-for': '10.0.0.97' } } },
   ],
   webServer: [
     {

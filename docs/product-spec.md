@@ -674,6 +674,14 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
 ### Avisos i correu
 - Avisos dins l'app (campana) i, si hi ha SMTP, per correu, amb preferències per tipus. Correu per bústia de sortida a PostgreSQL: un error de correu mai fa fallar l'acció.
 - Per a l'equip, també com a notificació push si la instal·lació té claus VAPID (vegeu «App instal·lable»).
+- **La campana (v0.36.3):** el panell s'obre amb un toc encara que el botó no prengui el focus (Safari a l'iPhone,
+  l'iPad i el Mac), es tanca tocant fora o amb Esc (el focus torna a la campana) i, al mòbil, és un full de l'amplada
+  de la pantalla, sota la capçalera i per sobre de la barra de pestanyes. Un selector «Recents / No llegits primer»
+  tria l'ordre: amb «No llegits primer», els no llegits van a dalt i els llegits a sota de «Ja llegits», cada grup del
+  més recent al més antic. La tria es recorda per persona en aquell navegador. Al mòbil, el menú «Més» té una entrada
+  «Avisos» amb el nombre de no llegits que tanca el menú i obre el panell. L'API accepta el mateix ordre
+  (`order=recent|unread_first` a `GET /me/notifications` i `GET /portal/notifications`; per defecte, `recent`).
+  Spec: [notifications-mobile-order](../product/specs/notifications-mobile-order.md).
 - Spec: [us-diari](../product/specs/us-diari.md).
 
 ### App instal·lable (v0.25.0)

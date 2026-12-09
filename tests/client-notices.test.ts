@@ -105,4 +105,18 @@ describe('client notices (portal-client 05)', () => {
     await expectFail(portalNotifications(carla, {}), 401)
     await expectFail(portalUnreadNotifications(carla), 401)
   })
+
+  it('v0.36.3: the portal inbox takes order=unread_first too, and still only for someone with access', async () => {
+    const { admin, acme, web, carla } = await setup()
+    for (const title of ['Setmana 1', 'Setmana 2']) {
+      const up = await createUpdate(admin, web.id, { title, body: '…' })
+      await publishUpdate(admin, up.id, up.version)
+    }
+    const [newest] = await portalNotifications(carla, {})
+    await portalMarkRead(carla, { ids: [newest!.id] })
+    expect((await portalNotifications(carla, {})).map(n => n.title)).toEqual(['Setmana 2', 'Setmana 1'])
+    expect((await portalNotifications(carla, { order: 'unread_first' })).map(n => n.title)).toEqual(['Setmana 1', 'Setmana 2'])
+    await revokeClientAccess(admin, acme.id, carla.userId)
+    await expectFail(portalNotifications(carla, { order: 'unread_first' }), 401)
+  })
 })
