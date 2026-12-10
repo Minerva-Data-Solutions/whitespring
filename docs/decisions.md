@@ -623,7 +623,7 @@ Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fu
 | «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
 | Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
 
-## Factures amb qualsevol data (hotfix, v0.36.4)
+## Factures amb qualsevol data (hotfix, v0.36.4, publicada)
 
 Encàrrec del propietari (2026-12-10): un agent no podia emetre una factura amb data del 12 perquè la sèrie ja tenia una
 factura del 17. Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md) (Emetre); resultats a

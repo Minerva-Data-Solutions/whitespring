@@ -2,13 +2,15 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.36.4 — factures amb qualsevol data (en revisió)
+## v0.36.4 — factures amb qualsevol data (publicada 2026-12-10)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
 | Emetre amb una data anterior a l'última de la sèrie | `tests/invoice-issue.test.ts`: factures del 17, del 12 i del 15 de desembre reben `F-2026-0400`, `0401` i `0402`, amb la seva data; el comptador queda a 403 | en verd |
 | Reinici anual | `tests/quotes.test.ts` (mateix `takeNumber` que les factures): un any anterior a l'últim numerat continua refusat (`409 date_before_last`) i el comptador no es mou | en verd |
 | Contractes | `tests/contracts.test.ts` | en verd |
+| Suite completa | `bun run test`: 1358 correctes, 2 omeses, 3 fallades fora de comptabilitat (`time` i `today-day` passen soles; `calendar-pull` també falla a `main` sense el canvi) | sense regressions |
+| Desplegament (2026-12-10) | `main` a f6b10a2 (PR #25; etiqueta `v0.36.4` a `origin` i `minerva`), desplegat a Dokploy per ordre del propietari (ordre a les 14:59 UTC, `done` a les 15:00 UTC). Whitespring i `app.minervaly.com` 200 durant tot el desplegament; després `GET /health` i `GET /ready` 200 i l'OpenAPI ja porta el resum nou d'`issueInvoice` | fet |
 
 ## v0.36.3 — avisos al mòbil i no llegits primer (publicada 2026-12-09)
 
