@@ -2452,7 +2452,7 @@
     "fiscal_data_missing": "Falten dades fiscals de la societat o del client per emetre.",
     "no_lines": "No es pot emetre un document sense línies.",
     "tax_required": "Cada línia necessita un impost o un motiu de «sense impost» per emetre.",
-    "date_before_last": "La data no pot ser anterior a l'últim document numerat d'aquesta sèrie.",
+    "date_before_last": "Aquesta sèrie torna a començar cada any: no es pot numerar un document d'un any anterior a l'últim que s'hi ha numerat.",
     "series_missing": "Aquesta societat no té sèrie de numeració per a aquest document.",
     "number_taken": "Aquest número ja existeix: revisa el patró de la sèrie.",
     "not_creditable": "Només es pot rectificar una factura emesa que no estigui anul·lada.",

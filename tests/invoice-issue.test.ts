@@ -142,13 +142,13 @@ describe('issuing', () => {
     await expectFail(issueInvoice(w.accountant, inv.id, { version: inv.version + 1 }), 409, 'stale')
   })
 
-  it('the issue date cannot be before the series\' last issued invoice', async () => {
+  it('any issue date is accepted, also one before the series\' last issued invoice: numbers stay consecutive in issue order', async () => {
     const w = await world()
-    await issue(w.accountant, await draft(w, { issueDate: '2026-11-20' }))
-    const earlier = await draft(w, { issueDate: '2026-11-10' })
-    const err = await issue(w.accountant, earlier).catch((e: { data: { code: string, lastIssueDate: string } }) => e.data)
-    expect(err).toMatchObject({ code: 'date_before_last', lastIssueDate: '2026-11-20' })
-    expect((await issue(w.accountant, await draft(w, { issueDate: '2026-11-20' }))).number).toBe('F-2026-0401')
+    expect((await issue(w.accountant, await draft(w, { issueDate: '2026-12-17' }))).number).toBe('F-2026-0400')
+    const earlier = await issue(w.accountant, await draft(w, { issueDate: '2026-12-12' }))
+    expect(earlier).toMatchObject({ number: 'F-2026-0401', issueDate: '2026-12-12' })
+    expect((await issue(w.accountant, await draft(w, { issueDate: '2026-12-15' }))).number).toBe('F-2026-0402')
+    expect(await seriesOf('invoice')).toMatchObject({ nextNumber: 403, issuedCount: 3 })
   })
 
   it('a yearly series starts again at 1 in a new year', async () => {
