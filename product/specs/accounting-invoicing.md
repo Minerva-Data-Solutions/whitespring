@@ -50,8 +50,8 @@ Decisions de spec, INICIALS:
   `next_number` es pot canviar lliurement mentre la sèrie no ha emès res; després, només cap amunt, per un admin, amb
   motiu i auditat. `UNIQUE (legal_entity_id, kind, number)` als documents.
 - **Emetre** (`POST /invoices/{id}/issue`): comprova dades fiscals (`409 fiscal_data_missing` amb `data.missing`),
-  línies i impostos complets, sèrie; assigna número i `issue_date` (avui al fus de la instal·lació si no en té; no pot
-  ser anterior a l'última factura emesa de la sèrie: `409 date_before_last`); desa `issuer_snapshot` i
+  línies i impostos complets, sèrie; assigna número i `issue_date` (avui al fus de la instal·lació si no en té; qualsevol
+  data, també anterior a l'última emesa de la sèrie: el número segueix l'ordre d'emissió, v0.36.4); desa `issuer_snapshot` i
   `client_snapshot` (jsonb amb nom, domicili, identificador, país) i els totals; genera el PDF i el desa a `files` amb
   el hash. Idempotent amb `Idempotency-Key`.
 - **Immutabilitat.** Una factura emesa només accepta: cobraments, enviaments, enllaços, notes internes i rectificar.
@@ -970,3 +970,10 @@ en lloc de Safari d'iPhone, i l'«agent» dels conflictes simulat amb peticions 
   fites (la ruta reté la primera resposta i respon la segona de seguida): «Recalculant…» mentre és pendent i el resum
   correspon a l'última entrada. Proves de servei del resum de les llistes (concepte, tall, origen per pressupost i
   fita, tancament i rectificativa).
+
+### Hotfix v0.36.4 (2026-12-10)
+
+- **Factures amb qualsevol data** (CONFIRMAT pel propietari, 2026-12-10): emetre ja no refusa una data anterior a
+  l'última factura emesa de la sèrie. La numeració continua consecutiva i sense forats en l'ordre d'emissió. Només una
+  sèrie amb reinici anual refusa un any anterior a l'últim numerat (`409 date_before_last`), que en reutilitzaria els
+  números.

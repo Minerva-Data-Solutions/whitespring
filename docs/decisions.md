@@ -623,6 +623,18 @@ Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fu
 | «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
 | Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
 
+## Factures amb qualsevol data (hotfix, v0.36.4)
+
+Encàrrec del propietari (2026-12-10): un agent no podia emetre una factura amb data del 12 perquè la sèrie ja tenia una
+factura del 17. Spec: [accounting-invoicing](../product/specs/accounting-invoicing.md) (Emetre); resultats a
+[verification](verification.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Data d'emissió lliure | CONFIRMAT (propietari, 2026-12-10) | una factura o rectificativa es pot emetre amb qualsevol data, també anterior a l'última emesa de la sèrie; el número és el següent, consecutiu i sense forats, en l'ordre d'emissió |
+| Sèrie amb reinici anual | INICIAL | continua refusant un any anterior a l'últim numerat (`409 date_before_last`): tornar enrere reiniciaria el comptador i en reutilitzaria els números |
+| Pressupostos | — | ja no tenien la regla de la data; només la del reinici anual, que es manté |
+
 ## ADR
 
 ### ADR-1 — Persistència: Drizzle ORM (INICIAL)

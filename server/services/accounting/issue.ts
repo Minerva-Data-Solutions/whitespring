@@ -3,7 +3,7 @@
 // consecutive numbers, and anything failing rolls the whole thing back, so no number is ever lost. An issued document
 // never changes; it is corrected with a credit note (its own series, signed amounts). Agents propose issuing
 // (`approval: 'accounting'`); creating a credit-note draft is direct.
-import { and, eq, isNotNull, max, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx, type Tx } from '../../database'
 import { clientAccounts, invoices, legalEntities, type PartySnapshot } from '../../database/schema'
@@ -78,7 +78,8 @@ interface Plan {
 
 /**
  * Everything issuing checks and decides, in order: draft, version, fiscal data, lines and taxes, the credit-note limits,
- * the date against the series' last issued document, and the number. With `lock` (the real issue) the original invoice
+ * the date and the number. Any date is accepted: numbers stay consecutive in the order documents are issued, not in
+ * the order of their dates (owner decision, v0.36.4). With `lock` (the real issue) the original invoice
  * and the series row are held `FOR UPDATE` until the transaction ends; a preview reads them without locking.
  */
 async function planIssue(tx: DbOrTx, inv: Invoice, version: number, lock: boolean): Promise<Plan> {
@@ -107,9 +108,6 @@ async function planIssue(tx: DbOrTx, inv: Invoice, version: number, lock: boolea
 
   const series = await seriesOf(tx, inv.legalEntityId, inv.kind, lock)
   const issueDate = inv.issueDate ?? await today(tx)
-  const [last] = await tx.select({ day: max(invoices.issueDate) }).from(invoices)
-    .where(and(eq(invoices.legalEntityId, inv.legalEntityId), eq(invoices.kind, inv.kind), isNotNull(invoices.number)))
-  if (last?.day && issueDate < last.day) fail(409, 'date_before_last', { lastIssueDate: last.day })
 
   // The due date follows the issue date when the draft had none and its due date was not set by hand.
   let dueDate = inv.dueDate
