@@ -92,6 +92,37 @@ describe('OR-4 an offer with a service', () => {
     expect((await getToday(admin, new Date('2026-12-28T09:00:00Z'))).attention.filter(a => a.kind === 'prepare_project')).toEqual([])
   })
 
+  it('preparing later finds each payment by its label and moment, not its position, if the service changed since winning', async () => {
+    const { admin, laia, area, tpl, offer } = await setup()
+    const won = await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-01-04' })
+    const pays = await getDb().select().from(projectPayments).where(eq(projectPayments.projectId, won.projectId!)).orderBy(asc(projectPayments.position))
+    // The service now lists its payments the other way round, and renames the one the closing task would wait for.
+    const body = exampleTemplate()
+    body.payments = [...body.payments!].reverse()
+    body.tasks = [...body.tasks!, { key: 'extra', title: 'Extra', milestoneKey: 'close', paymentKey: 'end' }]
+    await updateTemplate(admin, tpl.id, { ...body, version: tpl.version })
+    const pv = await prepareProject(admin, won.projectId!, { roles: { Formació: laia.userId }, preview: true })
+    expect(pv.warnings.filter(w => w.code === 'payment_wait_omitted')).toEqual([])
+    await prepareProject(admin, won.projectId!, { roles: { Formació: laia.userId } })
+    const ts = await getDb().select().from(tasks).where(eq(tasks.projectId, won.projectId!))
+    expect(ts.find(t => t.title === 'Elaboració del temari')!.paymentId).toBe(pays[0]!.id) // «Inici», not the first one listed now
+    expect(ts.find(t => t.title === 'Extra')!.paymentId).toBe(pays[1]!.id)
+  })
+
+  it('preparing later leaves out a wait for a payment the project does not have, and says so', async () => {
+    const { admin, laia, area, tpl, offer } = await setup()
+    const won = await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-01-04' })
+    const body = exampleTemplate()
+    body.payments = body.payments!.map(x => (x.key === 'start' ? { ...x, label: 'Bestreta' } : x))
+    await updateTemplate(admin, tpl.id, { ...body, version: tpl.version })
+    const pv = await prepareProject(admin, won.projectId!, { roles: { Formació: laia.userId }, preview: true })
+    expect(pv.warnings).toContainEqual({ code: 'payment_wait_omitted', count: 1 })
+    const done = await prepareProject(admin, won.projectId!, { roles: { Formació: laia.userId } })
+    expect(done.warnings).toContainEqual({ code: 'payment_wait_omitted', count: 1 })
+    const ts = await getDb().select().from(tasks).where(eq(tasks.projectId, won.projectId!))
+    expect(ts.find(t => t.title === 'Elaboració del temari')!.paymentId).toBeNull()
+  })
+
   it('prepared at once (`template` with edits) the project is born active with its tasks', async () => {
     const { admin, laia, area, tpl, offer } = await setup()
     const won = await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-01-04', template: { id: tpl.id, startDate: '2027-01-04', roles: { Formació: laia.userId } } })
@@ -114,6 +145,7 @@ describe('OR-4 a quote from the service, accepted when winning', () => {
   it('the quote takes the service\'s lines and payment plan; accepting while winning links the payments to it', async () => {
     const { admin, area, offer, q } = await world()
     expect(q.lines.map(l => [l.description, l.quantity, l.unitPrice])).toEqual([['Curs de 20 h', '20.000', '60.00']])
+    expect(q.plannedProject).toEqual({ id: offer.id, name: 'Formació Acme', withService: true }) // the accept dialog asks for the start date
     expect((await getDb().select().from(quoteMilestones).where(eq(quoteMilestones.quoteId, q.id)).orderBy(asc(quoteMilestones.position))).map(m => [m.label, m.percent]))
       .toEqual([['Inici', '50.000'], ['En acabar la impartició', '50.000']])
     const sent = await sendQuote(admin, q.id, routes.sendQuote.body.parse({ version: (await getQuote(admin, q.id)).version, sentManually: true }))

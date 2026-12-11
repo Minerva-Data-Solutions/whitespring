@@ -23,6 +23,7 @@ import { PlanEdits } from './win-template'
 import { workdays } from './workdays'
 import { scheduleTasks, type SchedWarning } from './schedule'
 import { notify, recipient } from '../notifications'
+import { projectVisible } from '../access/scope'
 import { toneAt, type PaymentMoment, type PhaseTone, type UnscheduledReason } from '../../../shared/utils/offer'
 
 const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
@@ -50,11 +51,12 @@ export async function templateHasAmounts(id: string | undefined) {
   return !!t && (t.a != null || t.h != null || t.f != null)
 }
 
-type Warning =
+export type Warning =
   | { code: 'no_schedule' } | { code: 'no_start_date' } | { code: 'moved_to_workday', count: number }
   | { code: 'amounts_not_copied', reason: 'finance_permission' | 'currency' } | { code: 'hour_bank_without_fee' }
   | { code: 'role_unassigned', role: string } | { code: 'automations_need_person' }
   | { code: 'automation_omitted', automation: string } | { code: 'automation_action_omitted', automation: string }
+  | { code: 'payment_wait_omitted', count: number }
 
 type TemplateRow = typeof projectTemplates.$inferSelect
 type ChainWarning = { code: SchedWarning, key: string }
@@ -351,13 +353,18 @@ export async function insertPayments(tx: DbOrTx, actor: Actor, projectId: string
   return ids
 }
 
-/** «A punt per facturar»: a notice to every active internal person with the accounting flag (never an amount). */
+/**
+ * «A punt per facturar»: a notice to every active internal person with the accounting flag who sees the project (never
+ * an amount; a private or personal area's project names nothing to anyone outside it).
+ */
 export async function notifyPaymentReady(tx: DbOrTx, projectId: string, projectName: string, paymentId: string, label: string) {
   const people = await tx.select({ userId: internalMemberships.userId }).from(internalMemberships).innerJoin(user, eq(user.id, internalMemberships.userId))
     .where(and(eq(internalMemberships.canManageAccounting, true), eq(user.kind, 'person')))
   for (const p of people) {
     const to = await recipient(p.userId, tx)
     if (!to?.canManageAccounting) continue // deactivated, or the flag is gone
+    const [seen] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectVisible(to)))
+    if (!seen) continue
     await notify(tx, { userId: p.userId, kind: 'payment_ready', title: `${projectName} · ${label}`, resourceType: 'project', resourceId: projectId, path: `/projects/${projectId}?tab=summary#payments`, dedupeKey: `payment-ready:${paymentId}` })
   }
 }

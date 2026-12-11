@@ -7,6 +7,7 @@ import { invoicePayments, invoices, projectPayments, projects, quoteMilestones, 
 import type { Actor } from './access/actor'
 import { audit } from './audit'
 import { notifyPaymentReady } from './templates/instantiate'
+import { lockProjectChain } from './project-lock'
 import { fromCents, toCents } from '../../shared/utils/money'
 import { milestoneNets } from './accounting/quotes'
 
@@ -36,6 +37,8 @@ export async function linkAcceptedQuote(tx: DbOrTx, projectId: string, plannedPr
  * becomes ready once (never back by itself) and tells accounting.
  */
 export async function readyAfterTaskClosed(tx: DbOrTx, actor: Actor, task: { projectId: string, milestoneId: string | null }) {
+  // Two tasks closed at once must not each count the other as open (callers lock before writing the task; re-entrant).
+  await lockProjectChain(tx, task.projectId)
   const pending = await tx.select().from(projectPayments).where(and(eq(projectPayments.projectId, task.projectId), eq(projectPayments.status, 'pending'), inArray(projectPayments.moment, ['phase_end', 'project_end'])))
   if (!pending.length) return
   const open = async (milestoneId: string | null) => {

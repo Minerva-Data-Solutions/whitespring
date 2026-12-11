@@ -163,7 +163,7 @@ const isExpired = (q: Pick<Quote, 'status' | 'validUntil'>, day: string) => q.st
 export async function quoteView(db: DbOrTx, q: Quote) {
   const [p] = await db.select({
     entityName: legalEntities.name, clientName: clientAccounts.name, clientLegalName: clientAccounts.legalName, clientTaxId: clientAccounts.taxId,
-    clientCountry: clientAccounts.country, plannedName: plannedProjects.name, projectName: projects.name, projectAreaKind: workAreas.kind,
+    clientCountry: clientAccounts.country, plannedName: plannedProjects.name, plannedTemplateId: plannedProjects.templateId, projectName: projects.name, projectAreaKind: workAreas.kind,
   }).from(quotes)
     .innerJoin(legalEntities, eq(legalEntities.id, quotes.legalEntityId)).innerJoin(clientAccounts, eq(clientAccounts.id, quotes.clientId))
     .leftJoin(plannedProjects, eq(plannedProjects.id, quotes.plannedProjectId)).leftJoin(projects, eq(projects.id, quotes.projectId))
@@ -177,7 +177,7 @@ export async function quoteView(db: DbOrTx, q: Quote) {
     id: q.id, status: q.status, expired: isExpired(q, await today(db)), number: q.number, revision: q.revision, previousRevisions: revisions?.n ?? 0,
     legalEntity: { id: q.legalEntityId, name: p!.entityName },
     client: { id: q.clientId, name: p!.clientName, legalName: p!.clientLegalName, taxId: p!.clientTaxId, country: p!.clientCountry },
-    plannedProject: q.plannedProjectId ? { id: q.plannedProjectId, name: p!.plannedName! } : null,
+    plannedProject: q.plannedProjectId ? { id: q.plannedProjectId, name: p!.plannedName!, withService: !!p!.plannedTemplateId } : null,
     // A project moved to a personal area later keeps the link but is never named (personal areas are invisible).
     project: q.projectId && p!.projectAreaKind === 'business' ? { id: q.projectId, name: p!.projectName! } : null,
     currency: q.currency, issueDate: q.issueDate, validUntil: q.validUntil, discount: discountOf(q.discountKind, q.discountValue),

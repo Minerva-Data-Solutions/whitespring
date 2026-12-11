@@ -624,7 +624,7 @@ export const Quote = z.object({
   revision: z.number().int().meta({ description: '1, 2…: editing a sent quote starts the next revision' }),
   previousRevisions: z.number().int().meta({ description: 'Earlier revisions kept (GET /quotes/{id}/revisions)' }),
   legalEntity: Named, client: z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()) }),
-  plannedProject: n(Named), project: n(Named),
+  plannedProject: n(Named.extend({ withService: z.boolean().meta({ description: 'The offer sells a service: accepting with `winPlanned` needs `startDate`' }) })), project: n(Named),
   currency: z.string(), issueDate: n(date), validUntil: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
   secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals,
   pdfSha256: n(z.string()).meta({ description: 'SHA-256 of the PDF stored when this revision was sent' }), ...sentFields,
@@ -1574,8 +1574,8 @@ export const SavedProjectTemplate = ProjectTemplate.extend({
     .meta({ description: 'Rule actions (or whole rules) left out: aimed at someone without a role, or at a conversation of the project' }),
 }).meta({ id: 'SavedProjectTemplate' })
 export const TemplateWarning = z.object({
-  code: z.enum(['no_schedule', 'no_start_date', 'moved_to_workday', 'amounts_not_copied', 'hour_bank_without_fee', 'role_unassigned', 'automations_need_person', 'automation_omitted', 'automation_action_omitted']),
-  count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day' }),
+  code: z.enum(['no_schedule', 'no_start_date', 'moved_to_workday', 'amounts_not_copied', 'hour_bank_without_fee', 'role_unassigned', 'automations_need_person', 'automation_omitted', 'automation_action_omitted', 'payment_wait_omitted']),
+  count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day; payment_wait_omitted: tasks created without the payment wait (the project has no such payment)' }),
   reason: z.enum(['finance_permission', 'currency']).optional(), role: z.string().optional(), automation: z.string().optional(),
 }).meta({ id: 'TemplateWarning' })
 export const PlanPhase = z.object({ key: z.string(), title: z.string(), dueDate: n(date).meta({ description: 'Its own day, else its latest dated task' }), tone: PhaseTone, offsetDays: n(z.number().int()).meta({ description: 'Its own day from the start, if it has one' }) }).meta({ id: 'PlanPhase' })

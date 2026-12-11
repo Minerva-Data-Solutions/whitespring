@@ -67,14 +67,26 @@ async function apply() {
   if (!preview.value) return
   busy.value = true
   try {
-    const r = await $fetch<{ changes: Change[] }>(`/api/v1/projects/${props.projectId}/reschedule` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { taskId: preview.value.taskId, dueDate: preview.value.dueDate } })
+    // The server refuses (409 stale) if the chain changed since this preview: what is applied is what was shown.
+    const expectedChanges = preview.value.changes.map(c => ({ taskId: c.taskId, from: c.from, to: c.to }))
+    const r = await $fetch<{ changes: Change[] }>(`/api/v1/projects/${props.projectId}/reschedule` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { taskId: preview.value.taskId, dueDate: preview.value.dueDate, expectedChanges } })
     toasts.success(t('projectChain.applied', { n: r.changes.length }, r.changes.length))
     preview.value = null
     moving.value = null
     await refresh()
     emit('changed')
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    const fresh = (e as { data?: { data?: { changes?: Change[] } } }).data?.data?.changes
+    if (errorCode(e) === 'stale' && fresh && preview.value) {
+      // Someone changed the chain meanwhile: show the new before → after to confirm again.
+      preview.value = { ...preview.value, changes: fresh }
+      status.value = t('projectChain.staleRedo', { n: fresh.length }, fresh.length)
+      toasts.warning(t('projectChain.staleRedo', { n: fresh.length }, fresh.length))
+      void refresh()
+    }
+    else toasts.error(e)
+  }
   finally { busy.value = false }
 }
 </script>

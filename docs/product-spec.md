@@ -101,12 +101,14 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   (fases, marges, per programar, cobraments) per retocar-la abans de crear-lo: es crea tot d'un cop i, amb data, actiu.
   «Guanya i prepara més tard» crea el projecte en esborrany amb les fases i els cobraments; «Prepara el projecte» queda
   pendent al projecte i, 14 dies abans de l'inici, a «Necessita atenció» del responsable. Si hi ha un pressupost enviat
-  i tens la marca, «Marca el pressupost … com a acceptat» és una casella desmarcada.
+  i tens la marca, «Marca el pressupost … com a acceptat» és una casella desmarcada. Acceptar un pressupost des de
+  Comptabilitat marcant «guanya l'oferta» també demana la data d'arrencada si l'oferta té servei.
 - **Al projecte:** bloc «Origen» (oferta, client, servei i, amb la marca, pressupostos) al Resum; vista «Cadena» (Fites
   → Cadena) amb «Ara toca», per programar, avisos de les dates fetes a mà, «Canvia la data» i «Reprograma les N
-  següents» sempre amb vista prèvia abans → després; «Cobraments». Les tasques poden tenir predecessora, marge,
+  següents» sempre amb vista prèvia abans → després (si algú canvia la cadena entremig, no s'aplica i es mostra el
+  canvi nou); «Cobraments». Les tasques poden tenir predecessora, marge,
   paral·lel i espera d'un cobrament (avisa, mai bloqueja; treure l'espera queda a l'auditoria).
-- **Cobraments:** «en guanyar» neix a punt per facturar; quan una fase queda sense tasques obertes (amb almenys una feta)
+- **Cobraments:** «en guanyar» neix a punt per facturar; quan una fase queda sense tasques ni subtasques obertes (amb almenys una feta)
   els seus «en acabar la fase» passen a punt, i el mateix amb «en acabar el projecte». Passar a punt avisa qui té la
   marca de comptabilitat (`payment_ready`, sense push per defecte). L'equip veu etiqueta, %, moment i si s'ha rebut;
   comptabilitat, l'estat, l'import de la fita del pressupost i la factura.

@@ -45,8 +45,8 @@ const plan = shallowRef<PlanPreview | null>(null)
 // template's amounts never apply here; the start date has its own message.
 const SKIP = new Set(['amounts_not_copied', 'hour_bank_without_fee', 'no_start_date'])
 const planWarnings = shallowRef<PlanWarning[]>([])
-const warningText = (w: PlanWarning) => w.code === 'moved_to_workday'
-  ? t('projectTemplates.warning.moved_to_workday', { count: w.count ?? 0 }, w.count ?? 0)
+const warningText = (w: PlanWarning) => w.code === 'moved_to_workday' || w.code === 'payment_wait_omitted'
+  ? t(`projectTemplates.warning.${w.code}`, { count: w.count ?? 0 }, w.count ?? 0)
   : t(`projectTemplates.warning.${w.code}`, { role: w.role ?? '', automation: w.automation ?? '' })
 const pending = ref(false)
 const loadError = ref(false)

@@ -16,7 +16,11 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Tota la suite (amb la UI) | `bun run test` | 1385 correctes, 2 omeses, 1 fallada: `calendar-pull.test.ts` (una feina `publish_block` de més), que també falla sola i ja fallava a `main` a la v0.36.4; aquesta branca no toca el calendari |
 | Tipus | `bun run typecheck` | net |
 | Recorregut a la UI (B10) | `e2e/offer-to-project.spec.ts` amb el build de producció (escriptori 1280 px i mòbil 390 px): oferta amb servei → «Guanyada» amb data → «Prepara el projecte» (axe sense violacions greus, res més ample que la pantalla, una data moguda i desfeta anunciada a la regió viva) → «Crea el projecte» → pestanya Cadena amb «Ara toca», «Cobraments» i «Per programar»; i «Guanya i prepara més tard» → avís al projecte → preparar-lo des d'allà | en verd (4/4 + 3 d'inici de sessió). Va trobar un error real: «Prepara el projecte» no feia res perquè el formulari era dins d'un `v-for` (corregit) |
-| e2e completa | `bun run build && bun run test:e2e` | PENDENT: la fa el coordinador al final de la versió |
+| Fusió amb `main` (v0.36.6) | migracions de la versió renumerades a 0056–0057 després de `0055_fast_search`; `drizzle-kit generate` no troba canvis | en verd |
+| `calendar-pull.test.ts` | el treballador de calendari agafa les feines en ordre de venciment (`update … returning` no en garantia cap): `initial_publish` ja no torna a encuar un `publish_block` acabat; 6 execucions seguides de les proves de calendari | en verd (26/26 × 6) |
+| Jutge, ronda 1 (Codex): avís de cobrament només a qui veu el projecte; cicles i cobraments amb dues escriptures alhora; subtasca dins la cadena; tancar l'última subtasca; preparar més tard amb el servei canviat; reprogramar amb `expectedChanges` (`409 stale`); acceptar el pressupost demana la data | 9 proves noves a `tests/offer-chain.test.ts` i `tests/offer-win.test.ts`, que fallen sense les correccions | en verd (18/18) |
+| Tota la suite (després de la ronda 1) | `bun run test` | 136 fitxers, 1399 correctes, 2 omeses, 0 fallades |
+| e2e completa | `bun run build && bun run test:e2e` | PENDENT |
 
 ## v0.36.6 — cerca ràpida (⌘K)
 

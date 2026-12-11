@@ -34,7 +34,9 @@ Del propietari, CONFIRMAT (2026-12-11):
 
 Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el propietari va donar per a la nit):
 - **Una predecessora per tasca** (`after`), final → inici. Les branques són dues tasques després de la mateixa. Subtasques
-  sense `after` (l'encadenament és de tasques de primer nivell).
+  sense `after` (l'encadenament és de tasques de primer nivell): una tasca que en segueix una altra o que en tenen
+  altres darrere no pot passar a subtasca (`400 invalid_relation`). Les escriptures de la cadena i del pla de cobrament
+  d'un projecte van d'una en una (bloqueig per projecte): dues dependències alhora no tanquen un cicle.
 - **Càlcul de dates** (una sola funció pura per a la plantilla, «Prepara el projecte» i reprogramar,
   `server/services/templates/schedule.ts`): tasca sense predecessora → `inici + dueOffsetDays` passat al laborable
   següent (com a la v0.23.0); amb predecessora → venciment de la predecessora + `lagMinDays` dies **laborables**
@@ -48,7 +50,8 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
   (totes les descendents per `after`, en ordre). Una tasca tancada no es mou però les seves següents es calculen des del
   seu venciment. Fix: exactament el mínim. Rang: es manté la distància anterior (en laborables) si hi cap; si no,
   s'ajusta al límit més proper. Obert: no es mou. Sense `preview` aplica tot en una transacció (`Idempotency-Key`,
-  auditat `task.reschedule`). «N» = quantes tasques canviaria la crida sense `dueDate`; `GET /projects/{id}/chain` la
+  auditat `task.reschedule`); amb `expectedChanges` (els `changes` de la vista prèvia) refusa amb `409 stale` i els
+  canvis nous si el càlcul ja no dona el mateix (algú ha tocat la cadena entremig): la UI els torna a ensenyar. «N» = quantes tasques canviaria la crida sense `dueDate`; `GET /projects/{id}/chain` la
   dona per a cada tasca.
 - **En paral·lel** és una marca de la tasca. Dos blocs pendents que se solapen a Avui no fan conflicte si **totes dues**
   tasques la porten. Les sessions de temps no canvien.
@@ -58,8 +61,8 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
 - **Cobraments del projecte** (`project_payments`, nous): còpia del pla en crear el projecte, amb la fase, la data
   prevista (`date`: inici + dies), estat `pending` | `ready` i enllaç opcional a una fita del pla de facturació del
   pressupost (`quote_milestone_id`, per posició quan el pressupost acceptat té el mateix nombre de fites). `on_win` neix
-  `ready`. Quan una tasca es tanca (feta o cancel·lada) i deixa la seva fase sense tasques obertes (amb almenys una
-  feta), els cobraments `phase_end` d'aquella fase passen a `ready`; quan no queda cap tasca oberta al projecte, els
+  `ready`. Quan una tasca o subtasca es tanca (feta o cancel·lada) i deixa la seva fase sense tasques obertes (amb almenys una
+  feta; les subtasques compten), els cobraments `phase_end` d'aquella fase passen a `ready`; quan no queda cap tasca oberta al projecte, els
   `project_end`. `date` queda pendent amb la data prevista (comptabilitat la factura quan toca). Mai torna enrere sol.
   Passar a `ready` avisa (`payment_ready`) qui té la marca de comptabilitat; no s'envia per push per defecte.
 - **Projecció:** l'equip veu de cada cobrament etiqueta, %, moment, fase i `received` (cobrat del tot); amb la marca de
@@ -78,7 +81,9 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
   (marca de comptabilitat; desmarcat a la UI). Acceptar un pressupost amb `winPlanned` d'una oferta amb servei demana
   `startDate` i fa el camí 2.
 - **«Prepara el projecte» més tard** (`POST /projects/{id}/prepare`): només amb `needs_preparation`; crea les tasques,
-  posa dates a les fases, desa la data d'inici i passa a actiu; tot o res; `preview`. La pendent surt a Avui del
+  posa dates a les fases, desa la data d'inici i passa a actiu; tot o res; `preview`. Cada cobrament del servei troba
+  el del projecte (creat en guanyar) per etiqueta i moment, mai només per posició; una tasca que espera un cobrament que
+  el projecte no té es crea sense l'espera i l'avís `payment_wait_omitted` ho diu (també a la vista prèvia). La pendent surt a Avui del
   responsable (atenció `prepare_project`) des de 14 dies abans de l'inici.
 - **Origen** (`GET /projects/{id}/origin`): oferta (nom, estat), client, servei (nom si el veig) i, només amb la marca de
   comptabilitat, els pressupostos lligats a l'oferta o al projecte.
@@ -133,7 +138,7 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
 | `POST /quotes` | + `fromTemplate`. |
 | `GET /projects/{id}/origin` | Origen del projecte. |
 | `GET /projects/{id}/chain` | Fases, tasques amb dependència, «per programar», avisos, N per reprogramar i cobraments (projecció). |
-| `POST /projects/{id}/reschedule` | `{ taskId, dueDate?, preview? }` → canvis abans → després. `Idempotency-Key`. |
+| `POST /projects/{id}/reschedule` | `{ taskId, dueDate?, preview?, expectedChanges? }` → canvis abans → després. `Idempotency-Key`; `409 stale` si `expectedChanges` ja no coincideix. |
 | `POST /projects/{id}/prepare` | `{ startDate, roles, milestones?, tasks?, preview? }`; `409 already_prepared`. |
 | `POST/PATCH /projects/{id}/tasks`, `/tasks/{id}` | + `afterTaskId`, `lagMinDays`, `lagMaxDays`, `parallel`, `paymentId`. Errors `dependency_cycle`, `invalid_relation`. |
 

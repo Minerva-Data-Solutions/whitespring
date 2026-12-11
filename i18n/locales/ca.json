@@ -163,6 +163,7 @@
     "apply": "Aplica el canvi | Aplica els {n} canvis",
     "applied": "S'ha mogut {n} tasca. | S'han mogut {n} tasques.",
     "previewReady": "{n} canvi per revisar. | {n} canvis per revisar.",
+    "staleRedo": "Algú ha canviat la cadena mentrestant: revisa el canvi nou abans d'aplicar-lo. | Algú ha canviat la cadena mentrestant: revisa els {n} canvis nous abans d'aplicar-los.",
     "payments": "Cobraments",
     "noPayments": "Aquest projecte no té pla de cobrament.",
     "onDate": "el {date}",
@@ -2576,7 +2577,8 @@
       "role_unassigned": "Ningú fa de «{role}»: les seves tasques quedaran sense responsable.",
       "automations_need_person": "Les automatitzacions no es creen: només les pot crear una persona.",
       "automation_omitted": "L'automatització «{automation}» no es crea: depèn d'un rol que ningú fa.",
-      "automation_action_omitted": "A l'automatització «{automation}» se li treu un avís a un rol que ningú fa."
+      "automation_action_omitted": "A l'automatització «{automation}» se li treu un avís a un rol que ningú fa.",
+      "payment_wait_omitted": "Una tasca esperava un cobrament que el projecte no té: es crea sense esperar-lo. | {count} tasques esperaven un cobrament que el projecte no té: es creen sense esperar-lo."
     },
     "save": {
       "card": "Plantilla",

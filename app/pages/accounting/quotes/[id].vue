@@ -122,10 +122,10 @@ const winHelp = computed(() => {
   return t('accounting.quotes.winHelp', { net: money(quote.value!.netTotal, quote.value!.currency) })
 })
 const decideDialog = ref<HTMLDialogElement>()
-const decide = reactive({ open: false, kind: 'accept' as 'accept' | 'reject', win: false, areaId: '', reason: '', busy: false, error: '' })
+const decide = reactive({ open: false, kind: 'accept' as 'accept' | 'reject', win: false, areaId: '', startDate: '', reason: '', busy: false, error: '' })
 watch(usableAreas, (list) => { if (!decide.areaId && list[0]) decide.areaId = list[0].id })
 function openDecide(kind: 'accept' | 'reject') {
-  Object.assign(decide, { open: true, kind, win: false, areaId: usableAreas.value[0]?.id ?? '', reason: '', busy: false, error: '' })
+  Object.assign(decide, { open: true, kind, win: false, areaId: usableAreas.value[0]?.id ?? '', startDate: '', reason: '', busy: false, error: '' })
   if (areasError.value) void refreshAreas()
   void nextTick(() => decideDialog.value?.showModal())
 }
@@ -136,7 +136,7 @@ async function submitDecide() {
   decide.error = ''
   try {
     const body = decide.kind === 'accept'
-      ? { version: q.version, ...(decide.win ? { winPlanned: true, areaId: decide.areaId } : {}) }
+      ? { version: q.version, ...(decide.win ? { winPlanned: true, areaId: decide.areaId, ...(decide.startDate ? { startDate: decide.startDate } : {}) } : {}) }
       : { version: q.version, ...(decide.reason.trim() ? { reason: decide.reason.trim() } : {}) }
     replaced(await $fetch<QuoteDocument>(`/api/v1/quotes/${q.id}/${decide.kind}` as string, { method: 'POST', headers: decide.kind === 'accept' ? { 'Idempotency-Key': newKey() } : undefined, body }))
     decideDialog.value?.close()
@@ -246,6 +246,11 @@ async function submitDecide() {
               <LoadError v-if="areasError && finance" compact :text="t('accounting.quotes.areasFailed')" class="-mt-1" @retry="refreshAreas()" />
               <label v-if="decide.win && canWin" class="form-control"><span class="label">{{ t('planned.area') }}</span>
                 <select v-model="decide.areaId" required class="select select-sm w-full"><option v-for="a in usableAreas" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+              </label>
+              <!-- v0.37.0: an offer that sells a service is won with its day 0 (the project is born dated). -->
+              <label v-if="decide.win && canWin && quote.plannedProject.withService" class="form-control"><span class="label">{{ t('offer.startDate') }}</span>
+                <input v-model="decide.startDate" type="date" required class="input input-sm w-full" aria-describedby="decide-start-help">
+                <span id="decide-start-help" class="text-meta muted">{{ t('offer.startDateHelp') }}</span>
               </label>
             </template>
           </template>

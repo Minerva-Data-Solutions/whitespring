@@ -4,7 +4,7 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { auditEvents, notifications, projectPayments, tasks } from '../server/database/schema'
+import { auditEvents, internalMemberships, notifications, projectPayments, tasks } from '../server/database/schema'
 import { createArea, setAreaMember } from '../server/services/areas'
 import { addHoliday, setSchedule } from '../server/services/capacity/availability'
 import { getChain, reschedule } from '../server/services/chain'
@@ -113,6 +113,76 @@ describe('OR-5 the chain of a project', () => {
     await updateTask(admin, teach.id, reopened.version, { status: 'done' })
     expect(await ready()).toHaveLength(2)
     expect((await getChain(admin, project.id)).payments[1]!.status).toBe('ready')
+  })
+})
+
+describe('v0.37.0 judge: chain and payment edge cases', () => {
+  it('a payment ready notice never reaches someone with the accounting flag who cannot see the project', async () => {
+    const admin = await makeUser('admin', 'Admin')
+    const pere = await makeUser('member', 'Pere')
+    await getDb().update(internalMemberships).set({ canManageAccounting: true }).where(eq(internalMemberships.userId, pere.userId))
+    const closed = await createArea(admin, { name: 'Confidencial', kind: 'business', visibility: 'members' } as never)
+    const tpl = await createExampleTemplate(admin)
+    const out = await instantiateTemplate(admin, tpl.id, { name: 'Projecte secret', areaId: closed.id, startDate: '2027-01-04', roles: {} })
+    const sent = await getDb().select().from(notifications).where(eq(notifications.kind, 'payment_ready'))
+    expect(sent.map(n => n.userId)).toEqual([admin.userId])
+    expect(sent[0]!.resourceId).toBe(out.project!.id)
+  })
+
+  it('a task in a chain cannot become a subtask (its predecessor or its followers would be lost); a free one can', async () => {
+    const { admin, project, index, syllabus, close } = await setup()
+    await expectFail(updateTask(admin, syllabus.id, syllabus.version, { parentId: close.id }), 400, 'invalid_relation') // it follows the index
+    await expectFail(updateTask(admin, index.id, index.version, { parentId: close.id }), 400, 'invalid_relation') // the syllabus follows it
+    // Clearing its predecessor in the same change is fine.
+    const s = await updateTask(admin, syllabus.id, syllabus.version, { afterTaskId: null, lagMinDays: null, lagMaxDays: null, paymentId: null })
+    const cert = await fresh((await getDb().select().from(tasks).where(and(eq(tasks.projectId, project.id), eq(tasks.afterTaskId, syllabus.id))))[0]!.id)
+    await updateTask(admin, cert.id, cert.version, { afterTaskId: null, lagMinDays: null })
+    expect(await updateTask(admin, s.id, s.version, { parentId: close.id })).toMatchObject({ parentId: close.id })
+    const free = await createTask(admin, project.id, { title: 'Lliure' })
+    expect(await updateTask(admin, free.id, free.version, { parentId: close.id })).toMatchObject({ parentId: close.id })
+  })
+
+  it('closing the last open subtask of a phase makes its payment ready too', async () => {
+    const { admin, project, teach } = await setup()
+    const sub = await createTask(admin, project.id, { title: 'Sessió 1', parentId: teach.id, milestoneId: teach.milestoneId })
+    await updateTask(admin, teach.id, teach.version, { status: 'done' })
+    expect((await getChain(admin, project.id)).payments[1]!.status).toBe('pending') // its subtask is still open
+    await updateTask(admin, sub.id, sub.version, { status: 'done' })
+    expect((await getChain(admin, project.id)).payments[1]!.status).toBe('ready')
+  })
+
+  it('two people closing the last two tasks of a phase at once still make its payment ready', async () => {
+    const { admin, laia, project, teach } = await setup()
+    const extra = await createTask(admin, project.id, { title: 'Sessió extra', milestoneId: teach.milestoneId })
+    await Promise.all([
+      updateTask(admin, teach.id, teach.version, { status: 'done' }),
+      updateTask(laia, extra.id, extra.version, { status: 'done' }),
+    ])
+    expect((await getChain(admin, project.id)).payments[1]!.status).toBe('ready')
+  })
+
+  it('two dependencies set at once never close a cycle', async () => {
+    const { admin, project } = await setup()
+    const a = await createTask(admin, project.id, { title: 'A' })
+    const b = await createTask(admin, project.id, { title: 'B' })
+    const results = await Promise.allSettled([
+      updateTask(admin, a.id, a.version, { afterTaskId: b.id, lagMinDays: 0 }),
+      updateTask(admin, b.id, b.version, { afterTaskId: a.id, lagMinDays: 0 }),
+    ])
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+    expect((results.find(r => r.status === 'rejected') as PromiseRejectedResult).reason).toMatchObject({ statusCode: 400, data: { code: 'dependency_cycle' } })
+    await getChain(admin, project.id) // still readable
+  })
+
+  it('applying a reschedule with the previewed changes refuses (409 stale) when the chain changed in between', async () => {
+    const { admin, project, index, syllabus } = await setup()
+    const pv = await reschedule(admin, project.id, { taskId: index.id, dueDate: '2027-01-11', preview: true })
+    await updateTask(admin, syllabus.id, syllabus.version, { dueDate: '2027-01-20' })
+    await expectFail(reschedule(admin, project.id, { taskId: index.id, dueDate: '2027-01-11', expectedChanges: pv.changes }), 409, 'stale')
+    expect((await fresh(index.id)).dueDate).toBe('2027-01-07')
+    const again = await reschedule(admin, project.id, { taskId: index.id, dueDate: '2027-01-11', preview: true })
+    const done = await reschedule(admin, project.id, { taskId: index.id, dueDate: '2027-01-11', expectedChanges: again.changes })
+    expect(done.changes).toEqual(again.changes)
   })
 })
 

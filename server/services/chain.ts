@@ -15,7 +15,7 @@ import { audit } from './audit'
 import { fail } from './errors'
 import { onceByKey } from './idempotency'
 import { getProject, requireVisibleProject } from './projects'
-import { insertPlanTasks, names, plan, previewTask } from './templates/instantiate'
+import { insertPlanTasks, names, plan, previewTask, type PlanPayment, type PlanTask, type Warning } from './templates/instantiate'
 import { canSeeTemplate } from './templates/templates'
 import { PlanEdits } from './templates/win-template'
 
@@ -28,6 +28,25 @@ export const PrepareBody = z.object({
   ...PlanEdits.shape,
 })
 export type PrepareInput = z.input<typeof PrepareBody>
+
+/**
+ * The project's payments (created when the offer was won) for the plan's payments: the same label and moment, in order
+ * — never by position alone, since the service may have changed since. A task waiting for a payment the project does
+ * not have is created without the wait, and the warning says how many.
+ */
+function matchPayments(planned: PlanPayment[], pays: { id: string, label: string, moment: string }[], planTasks: PlanTask[]) {
+  const used = new Set<string>()
+  const ids = new Map<string, string>()
+  for (const x of planned) {
+    const hit = pays.find(p => !used.has(p.id) && p.label === x.label && p.moment === x.moment)
+    if (hit) { used.add(hit.id); ids.set(x.key, hit.id) }
+  }
+  const omitted = planTasks.filter(t => t.paymentKey && !ids.has(t.paymentKey)).length
+  const warnings: Warning[] = omitted ? [{ code: 'payment_wait_omitted', count: omitted }] : []
+  return { ids, warnings }
+}
+const projectPays = (db: DbOrTx, projectId: string) => db.select({ id: projectPayments.id, label: projectPayments.label, moment: projectPayments.moment })
+  .from(projectPayments).where(eq(projectPayments.projectId, projectId)).orderBy(asc(projectPayments.position))
 
 /**
  * POST /projects/{id}/prepare: the tasks of the service (or the edited ones), dated from the start; the phases take the
@@ -46,10 +65,11 @@ export async function prepareProject(actor: Actor, projectId: string, raw: Prepa
   if (input.preview) {
     const pl = await plan(db, actor, p.templateId!, planInput, { trusted: true })
     const people = await names(db, [...new Set(pl.tasks.map(x => x.assigneeId).filter((u): u is string => !!u))])
+    const { warnings } = matchPayments(pl.payments, await projectPays(db, projectId), pl.tasks)
     return {
       project: null,
       preview: { milestones: pl.milestones, tasks: pl.tasks.map(x => previewTask(x, people)), payments: pl.payments },
-      warnings: pl.warnings,
+      warnings: [...pl.warnings, ...warnings],
     }
   }
   const out = await onceByKey(actor.userId, key, `projects.prepare:${projectId}`, async (tx) => {
@@ -71,16 +91,16 @@ export async function prepareProject(actor: Actor, projectId: string, raw: Prepa
         mIds.set(m.key, ins!.id)
       }
     }
-    // The payments were created when the offer was won, in the plan's order.
-    const pays = await tx.select({ id: projectPayments.id }).from(projectPayments).where(eq(projectPayments.projectId, projectId)).orderBy(asc(projectPayments.position))
-    const payIds = new Map(pl.payments.map((x, i) => [x.key, pays[i]?.id]).filter((e): e is [string, string] => !!e[1]))
-    for (const [i, x] of pl.payments.entries()) {
-      if (x.moment === 'date' && pays[i]) await tx.update(projectPayments).set({ dueDate: x.dueDate, updatedAt: new Date() }).where(eq(projectPayments.id, pays[i]!.id))
+    // The payments were created when the offer was won: each plan payment finds its own by label and moment.
+    const { ids: payIds, warnings } = matchPayments(pl.payments, await projectPays(tx, projectId), pl.tasks)
+    for (const x of pl.payments) {
+      const id = payIds.get(x.key)
+      if (x.moment === 'date' && id) await tx.update(projectPayments).set({ dueDate: x.dueDate, updatedAt: new Date() }).where(eq(projectPayments.id, id))
     }
     await insertPlanTasks(tx, actor, projectId, pl.tasks, mIds, payIds)
     await tx.update(projects).set({ needsPreparation: false, startDate, status: startDate ? 'active' : row!.status, version: row!.version + 1, updatedAt: new Date() }).where(eq(projects.id, projectId))
     await audit(tx, actor, 'project.prepare', 'project', projectId, { templateId: row!.templateId, tasks: pl.tasks.length, startDate })
-    return { warnings: pl.warnings }
+    return { warnings: [...pl.warnings, ...warnings] }
   })
   return { project: await getProject(actor, projectId), preview: null, warnings: out.warnings }
 }
@@ -188,6 +208,8 @@ export const RescheduleBody = z.object({
   taskId: z.uuid().meta({ description: 'The task that moves (or whose followers are recomputed)' }),
   dueDate: date.nullish().meta({ description: 'Its new due date; omitted = keep it and bring what follows it back into line' }),
   preview: z.boolean().default(false).meta({ description: 'Only list the changes (before → after); nothing is written' }),
+  expectedChanges: z.array(z.object({ taskId: z.uuid(), from: date.nullable(), to: date.nullable() })).max(1000).optional()
+    .meta({ description: 'The `changes` of the preview being confirmed: if the same calculation now gives anything else (someone changed the chain meanwhile), nothing is written and the answer is 409 stale with the new `changes`' }),
 })
 export type RescheduleInput = z.input<typeof RescheduleBody>
 
@@ -214,6 +236,10 @@ export async function reschedule(actor: Actor, projectId: string, raw: Reschedul
   if (input.preview) return { applied: false, changes: await compute(db, false) }
   return onceByKey(actor.userId, key, `projects.reschedule:${projectId}`, async (tx) => {
     const changes = await compute(tx, true)
+    if (input.expectedChanges) {
+      const sig = (list: { taskId: string, from: string | null, to: string | null }[]) => list.map(c => `${c.taskId}|${c.from}|${c.to}`).sort().join(',')
+      if (sig(changes) !== sig(input.expectedChanges)) fail(409, 'stale', { changes })
+    }
     for (const c of changes) {
       await tx.update(tasks).set({ dueDate: c.to, version: sql`${tasks.version} + 1`, updatedAt: new Date() }).where(eq(tasks.id, c.taskId))
     }
