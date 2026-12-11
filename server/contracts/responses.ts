@@ -1039,6 +1039,40 @@ export const HourlyPriceSet = z.object({
   unchanged: z.boolean().meta({ description: 'true = same as the price in force: nothing written' }),
   hourlyAmount: n(money), validFrom: n(date),
 }).meta({ id: 'HourlyPriceSet' })
+const HealthLevelSlim = z.enum(['ok', 'at_risk', 'off_track'])
+export const ProjectTracking = z.object({
+  projectId: id, version: z.number().int(), contractType: z.enum(['hourly', 'fixed_price', 'hour_bank']), currency: z.string(),
+  today: date, startDate: n(date), dueDate: n(date),
+  counter: z.object({
+    usedMinutes: z.number().int().meta({ description: 'Closed sessions + the ones running now' }),
+    runningMinutes: z.number().int().meta({ description: 'Of which, sessions running now' }),
+    budgetMinutes: n(z.number().int()).meta({ description: 'Hours budget in force (minutes); null = none' }),
+    warnMinutes: n(z.number().int()).meta({ description: 'The Avís mark: 80 % of the budget' }),
+    percent: n(z.string()).meta({ description: 'Used over budget, floored to one decimal («78.3»); null without a budget' }),
+    level: n(HealthLevelSlim).meta({ description: 'ok under 80 %, at_risk (Avís) from 80 %, off_track (En risc) from 100 %' }),
+  }),
+  weeks: z.array(z.object({ weekStart: date, minutes: z.number().int(), cumulativeMinutes: z.number().int() }))
+    .meta({ description: 'Weekly accumulation (ISO weeks, Monday) up to this week, the latest 26 at most' }),
+  people: z.array(z.object({ userId: uid, name: z.string(), minutes: z.number().int(), running: z.boolean() })),
+  budget: n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date })),
+  hasSessions: z.boolean().meta({ description: 'Any session at all: a budget change then needs a reason and makes a new revision' }),
+  history: z.array(z.object({
+    revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, createdAt: dt, createdByName: z.string(), current: z.boolean(),
+    agreedAmount: n(money).optional(), hourlyAmount: n(money).optional(), reason: n(z.string()).optional(),
+  })).meta({ description: 'Budget revisions, oldest first. Without finance: no amounts or reasons, and consecutive revisions with the same hours are one (the newest)' }),
+  money: n(z.object({
+    hourlyAmount: n(money).meta({ description: 'The project price today' }),
+    inheritedFrom: n(z.enum(['company', 'client'])),
+    agreedAmount: n(money),
+    accrued: n(money).meta({ description: 'Per hores: the closed billable hours at the project price (null for other contracts)' }),
+    unpricedMinutes: z.number().int(),
+    available: n(z.object({ hourlyAmount: money, source: z.enum(['company', 'client']) })).meta({ description: 'The price it would inherit today, when it differs («Aplica 50 €/h»)' }),
+  })).meta({ description: 'Only with finance' }),
+}).meta({ id: 'ProjectTracking', description: 'The project\'s «Seguiment»: hours against the budget, weeks, people, budget and history' })
+export const BudgetChanged = z.object({
+  unchanged: z.boolean().meta({ description: 'true = the same as the budget in force: nothing written' }),
+  revision: n(z.number().int()), version: z.number().int(),
+}).meta({ id: 'BudgetChanged' })
 export const DirectCost = z.object({
   id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional(),
   expenseId: n(id).meta({ description: 'The expense it comes from (accounting): it changes with the expense, never from the project (409 managed_by_expense)' }),

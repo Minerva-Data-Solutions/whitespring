@@ -46,8 +46,10 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
 - **Nivells a la UI:** `at_risk` es diu «Avís», `off_track` «En risc», `on_track` «Va bé» (els codis de l'API no canvien).
 - **«Ho sé…»:** data fins a quan + **nota opcional**; la nota només la retorna l'API a qui té `canViewFinance`; la resta
   rep qui, fins quan i `hasNote`.
-- **Seguiment** (`GET /projects/{id}/tracking`): una sola resposta amb comptador, setmanes, persones, pressupost,
-  historial i bossa; els imports només amb economia. El gràfic és SVG propi (sense Unovis) amb alternativa textual.
+- **Seguiment** (`GET /projects/{id}/tracking`): una sola resposta amb comptador, setmanes (les 26 darreres com a
+  molt), persones, pressupost i historial; els imports només amb economia. La bossa d'hores continua amb el seu endpoint
+  (`GET /projects/{id}/hour-bank`), que la pestanya també llegeix (INICIAL, OR-3). Per hores, l'import del pressupost és
+  sempre hores × preu del projecte avui (encara que una revisió antiga no el porti desat). El gràfic és SVG propi (sense Unovis) amb alternativa textual.
 - **Pestanyes:** Feina · Fites · Client · **Seguiment** · (Automatitzacions) · Configuració. «Hores», «Economia» i
   «Pressupost i contracte» desapareixen; les adreces velles (`?tab=summary|finance|budget|hours|economics|contract`)
   porten a Seguiment. El marge i el cost intern del projecte, l'arrodoniment, els preus per període i els costos directes
@@ -111,7 +113,7 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
 | `POST /api/v1/projects/{id}/health/acks` | — | `reason` passa a opcional (nota); la resposta de salut amaga la nota sense economia (`hasNote`). |
 
 Errors nous: `invalid_amount` (400, import ambigu o negatiu), `reason_required` (400, ja existeix), `not_hourly` (409, ja
-existeix), `invalid_reviewer` (400).
+existeix). Un revisor que no és intern reutilitza `invalid_user` (400).
 
 ## Schema
 
@@ -181,7 +183,7 @@ existeix), `invalid_reviewer` (400).
 - **Goal:** camp opcional `reviewerId`.
 - **Scope:** esquema, servei, contracte, full de la tasca.
 - **Deps:** cap.
-- **Done means:** crear i editar amb revisor; revisor que no és intern → `400 invalid_reviewer`.
+- **Done means:** crear i editar amb revisor; revisor que no és intern → `400 invalid_user`.
 - **Checklist:** `tests/tasks*.test.ts`.
 
 ### OR-6 — Projectes › Línia de temps
