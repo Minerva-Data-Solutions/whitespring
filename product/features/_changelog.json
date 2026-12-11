@@ -1,4 +1,11 @@
 {
+  "v0.37.0": {
+    "status": "planned",
+    "theme": "De l'oferta al projecte: plantilles de servei amb fases, marges i cobraments, «Prepara el projecte» i dependències reals",
+    "features": [
+      "offer-to-project"
+    ]
+  },
   "v0.36.3": {
     "status": "planned",
     "theme": "Avisos al mòbil (la campana s'obre sense focus), selector «Recents / No llegits primer» i «Avisos» al menú «Més»",
