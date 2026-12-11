@@ -1,0 +1,27 @@
+Scores: UI 8.8 · UX 8.7 · Claredat 8.6 · Llegibilitat 8.9 · Global 8.7
+
+He obert la maqueta a 1440 i a 390, clar. He desat una nota «NOTA-SECRETA-XYZ» i una altra amb «1.080 €» sense permís d'economia: el text no és al DOM; la fila diu qui, fins quan i «amb una nota (la veu qui porta l'economia)». He pujat només el preu (60 h × 55 → 60 h × 62) i he obert l'historial sense permís. He obert «Canvia el pressupost» i «Canvia les condicions» sense tocar cap camp. He buidat «Una altra data» i he desat.
+
+El rebuig d'ampliar el filtre de la nota és correcte: el propietari ho ha tancat i l'execució ho compleix. El de «2.400» com a import també. El que vaig marcar a la ronda 4 està fet, amb el forat del punt 3: cada causa porta el seu nivell i un espai, el número de l'agost i el setembre toca la tinta, el tram del 80 % al límit va ratllat, els 42 min són de Laia, i una versió substituïda de la bossa que no canvia les hores no surt sense permís. El de GPT també: el primer mes de la bossa es corregeix, triar gener carrega el gener, i una versió idèntica no es desa.
+
+## Mantenir
+
+- Una sola pestanya Seguiment, la xifra gran, la barra amb les dues marques que acaba a les hores fetes, i el gràfic amb dues ratlles i color només al tros de línia que les passa. «+ 42 min en marxa» al costat de la xifra. 31 h + 42 min + 28 h 18 min = 60 h, i el 53 % és el de 31 h 42 min.
+- Les tres caselles hores × preu = import, el preu tancat en dues caselles, la bossa en tres fets. «Mantén 48 €/h» és la tria en obrir, i «Un altre» no es tria amb Tab. Cada mes de la bossa guarda el seu preu.
+- «Ho sé» és d'una causa. El text de la nota només el veu qui porta l'economia; sense permís no hi ha el text, ni en un atribut. El formulari ho diu abans de desar. La píndola de la bossa segueix sent «Va bé». Al mòbil, cap pestanya de la barra porta `aria-current`.
+
+## Defectes (per impacte)
+
+1. **Al mòbil, quan la línia ja ha passat el pressupost, l'etiqueta se'n va a l'eix i repeteix el 20 h.** Al cas e, a 390 px, «20 h · pressupost» és a x=81–181, y=728–744: 2 px per sobre de la ratlla del pressupost (y=746) i 14 px a la dreta de l'eix «20 h» (x=42–67, y=738–754). Les dues caixes comparteixen 6 px d'alçada: es llegeix «20 h  20 h · pressupost». A sota d'aquesta etiqueta la línia encara va per y=801–846; el creuament, on la línia es torna ocre i després vermella, és a la dreta i no porta el nom. «16 h · avís» sí que es queda a la dreta. A l'escriptori l'etiqueta és a la dreta i no es toca amb l'eix. **Fix:** l'etiqueta del pressupost seu a la ratlla, a la meitat dreta, just a l'esquerra del punt on la línia la creua (allà la línia encara és a sota i el text hi cap). L'eix no repeteix «20 h» al costat. «16 h · avís» es queda a la dreta de la seva ratlla.
+
+2. **El formulari s'obre ja refusat, i el botó de desar segueix actiu.** «Canvia el pressupost» al cas e obre l'import a 960 € amb «Cap canvi al pressupost» a sota i el botó «Desa la revisió 1» habilitat. «Canvia les condicions» obre amb «No canvia res: són les condicions d'ara.» i «Desa les condicions» habilitat. Qui ve a apujar les hores llegeix que el formulari ja ha fallat, escriu el motiu i el clic el torna a aturar. El bloqueig d'una versió idèntica és correcte; el que falla és dir-ho abans de cap canvi. **Fix:** en obrir, la línia és neutra («Igual que ara» al pressupost; «Desembre segueix a 20 h · 900 € · hores de més a 50 €/h» a la bossa). El botó primari està desactivat mentre els camps coincideixen amb el vigent. La frase de refús («Cap canvi al pressupost: canvia les hores, el preu o l'import, o cancel·la.» / «No canvia res: canvia alguna condició o cancel·la.») només surt si es desa igual.
+
+3. **Al novembre, i al desembre del mòbil, el número seu al contorn buit.** A 1440 el «16 h» del novembre queda a 16 px de la tinta, amb la base del text sobre el contorn (la columna és 16 h de 20 h). A 390, el «19 h 30» del desembre —el mes que es mira— queda a 14 px de la tinta, també sobre el contorn, i el «16 h» a 13 px. L'agost («9 h») i el setembre («26 h») sí que toquen la tinta, a 1 px. El salt a `y(contorn) - 4` s'encén quan el buit és més alt que el número, i el número passa a llegir l'alçada del contorn. **Fix:** la base segueix a `y(gastat) - 5`. El halo que ja porta el text (el color de la columna) tapa el filet del contorn allà on es creuen. No es puja el número si el buit és més alt que el glif.
+
+4. **Sense permís, un canvi que només és de preu són dues línies «60 h».** He desat 60 h a 62 €/h. Amb permís es distingeixen (3.600 € i 3.300 €). Sense permís: «Revisió 2 · 11 de des. · Laia Puig · vigent / 60 h» i «Revisió 1 · 25 de nov. · Laia Puig / 60 h». La regla nova de la bossa (amagar la versió substituïda si les hores no canvien) no s'aplica a l'historial del pressupost per hores. **Fix:** sense permís, les versions seguides amb les mateixes hores són una sola línia, la de la data més nova («Revisió 2 · 11 de des. · Laia Puig · vigent / 60 h»). Ni preu, ni import, ni motiu. Qui porta l'economia les veu totes, com ara.
+
+5. **«Una altra data» buida no diu res, i la frase segueix amb una data que ja no hi és.** Al cas e, triar «Una altra data», buidar el camp i desar deixa el formulari obert, el focus al camp, i cap alerta. La línia de sota continua: «El 25 de des. torna a sortir si encara passeu de les 20 h.» **Fix:** amb la data buida o fora de demà–30 dies, la línia i un `role="alert"` diuen «Tria una data, de demà a d'aquí a 30 dies.» No es conserva el 25 de desembre.
+
+## Preguntes per al propietari
+
+Cap.

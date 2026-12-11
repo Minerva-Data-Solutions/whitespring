@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototip · De l'oferta al projecte (offer-to-project 08)</title>
+<!--
+  Prototip clicable del tiquet 08 (offer-to-project). Autocontingut: CSS i JS en línia, icones copiades
+  d'app/utils/icons.ts, DM Sans de server/pdf/fonts (camí relatiu). Segueix les decisions 01–07 i el menú «Fitxa de
+  pàgina» (09). No és codi de producte: és per reaccionar-hi abans de l'spec.
+-->
+<style>
+@font-face { font-family: "DM Sans"; src: url("../../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype"); font-weight: 100 1000; font-style: normal; }
+
+/* ---------- Prototype chrome (not the app) */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; -webkit-font-smoothing: antialiased; background: #d9d2c4; color: #342f2b; }
+.proto { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 1rem; background: #e9e3d6; border-bottom: 1.5px dashed #6b6259; font-size: 0.8125rem; }
+.proto-title { font-weight: 800; letter-spacing: -0.01em; margin-right: 0.25rem; }
+.proto-title small { font-weight: 600; color: #5c554e; margin-left: 0.375rem; }
+.proto-steps { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.proto-steps button { font: inherit; font-weight: 600; padding: 0.3125rem 0.625rem; border: 1.5px solid transparent; border-radius: 0.5rem; background: transparent; color: inherit; cursor: pointer; }
+.proto-steps button:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.proto-steps button[aria-current="step"] { background: #342f2b; color: #fbf8f2; }
+.proto-steps .n { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.3125rem; border-radius: 999px; border: 1.5px solid currentColor; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.proto-flag { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; }
+.proto-flag input { width: 1rem; height: 1rem; accent-color: #4d5575; }
+.proto :focus-visible { outline: 3px solid #4d5575; outline-offset: 2px; }
+
+/* ---------- App tokens (main.css, «brutalisme suau» + «Minerva afinada») */
+.app, .toasts {
+  --b1: #fbf8f2; --b2: #f2ece0; --b3: #342f2b; --bc: #342f2b;
+  --primary: #4d5575; --pc: #f8f5ef; --accent: #e56343; --warning: #c98a2b;
+  --edge: var(--b3); --edge-ink: var(--bc); --btn-edge: var(--b3); --raise: var(--b1);
+  --sel-bg: var(--bc); --sel-fg: var(--b1); --sel-edge: var(--bc);
+  --chrome: var(--b1); --surface: var(--b1);
+  --line: color-mix(in oklab, var(--bc) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--bc) 62%, transparent);
+  --muted: color-mix(in oklab, var(--bc) 76%, transparent);
+  --hover: color-mix(in oklab, var(--bc) 6%, transparent);
+  --hatch: color-mix(in oklab, var(--bc) 16%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --shadow-ink: #342f2b; --nav-card-fill: var(--b2); --nav-card-ink: var(--shadow-ink);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --pill-tone: 0%; --pill-base: var(--edge);
+  --r-sel: 0.375rem; --r-field: 0.5rem; --r-box: 0.875rem;
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  color-scheme: light;
+  display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: calc(100vh - 3.25rem);
+  background: var(--b2); color: var(--bc); font-size: 0.9375rem; line-height: 1.5;
+}
+.app.dark, .toasts.dark {
+  --b1: #24211e; --b2: #1b1917; --b3: #8f887d; --bc: #ede6d9;
+  --primary: #8f98bd; --pc: #1b1917; --warning: #e0a94f;
+  --edge: color-mix(in oklab, var(--b3) 45%, var(--b1)); --edge-ink: var(--b3); --btn-edge: var(--b3);
+  --raise: color-mix(in oklab, var(--bc) 6%, transparent);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--b1)); --sel-fg: var(--bc); --sel-edge: color-mix(in oklab, var(--primary) 70%, var(--b1));
+  --chrome: var(--b2); --surface: color-mix(in oklab, var(--bc) 6%, var(--b1));
+  --field-line: var(--b3);
+  --hatch: color-mix(in oklab, var(--bc) 9%, transparent);
+  --focus: #a9b1d3; --late: #f08695; --now: #e0a94f;
+  --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--b3) 55%, var(--b2));
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --pill-tone: 50%; --pill-base: var(--b3);
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
+  color-scheme: dark;
+}
+.app :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ic { flex-shrink: 0; display: inline-block; vertical-align: middle; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.meta { font-size: 0.8125rem; line-height: 1.4; }
+a { color: inherit; }
+.link { text-decoration: underline 1.5px; text-underline-offset: 3px; font-weight: 600; }
+.link-hover { text-decoration: none; font-weight: 600; } .link-hover:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+h1, h2, h3, h4, p { margin: 0; }
+
+/* ---------- Shell */
+.side { background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; position: sticky; top: 3.25rem; height: calc(100vh - 3.25rem); }
+.brand { height: 4rem; display: flex; align-items: center; gap: 0.625rem; padding: 0 1.25rem; font-weight: 800; font-size: 1.125rem; letter-spacing: -0.02em; }
+.brand svg { width: 1.75rem; height: 1.75rem; }
+.side nav { display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem 0.75rem; overflow-y: auto; }
+.nav-group-label { padding: 0 0.75rem 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: calc(0.5rem - 1.5px) calc(0.75rem - 1.5px); border: 1.5px solid transparent; border-radius: var(--r-field); font-size: 0.875rem; font-weight: 500; text-decoration: none; cursor: pointer; }
+.nav-item > .ic { color: var(--muted); }
+.nav-item:hover > .ic, .nav-item[aria-current="page"] > .ic { color: var(--bc); }
+.nav-item:not([aria-current="page"]):hover .nav-label { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-label { flex: 1; }
+.nav-badge { border-radius: var(--r-sel); min-width: 1.25rem; text-align: center; font-size: 0.75rem; font-weight: 600; padding: 0 0.3125rem; border: 1.5px solid var(--edge); background: var(--tone-rose); }
+.account { margin-top: auto; padding: 0.75rem; }
+.account-box { display: flex; align-items: center; gap: 0.75rem; border: 1.5px solid var(--edge); border-radius: var(--r-box); background: var(--b2); padding: 0.5rem; }
+.avatar { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--tone-sand); font-weight: 700; flex-shrink: 0; }
+.avatar.sm { width: 1.75rem; height: 1.75rem; font-size: 0.75rem; }
+.top { position: sticky; top: 3.25rem; z-index: 20; height: 4rem; display: flex; align-items: center; gap: 0.5rem; padding: 0 2.5rem; background: var(--chrome); border-bottom: 1.5px solid var(--edge); }
+.timer { flex: 1; display: flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; }
+.main-wrap { display: flex; flex-direction: column; min-width: 0; }
+main { padding: 2rem 2.5rem 4rem; max-width: 80rem; width: 100%; margin: 0 auto; }
+.page { display: flex; flex-direction: column; gap: 1.25rem; }
+.back { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--muted); text-decoration: none; }
+.back:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.page-title { font-size: 1.875rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.page-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; font-size: 0.875rem; margin-top: 0.5rem; }
+.section-title, .card-title { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+/* ---------- Components */
+.card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--r-box); }
+.card-body { padding: 1.125rem; display: flex; flex-direction: column; gap: 0.875rem; }
+.card-quiet { border-width: 1px; border-color: var(--line); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.875rem; font: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1; border: 1.5px solid var(--btn-edge); border-radius: var(--r-field); background: var(--raise); color: var(--bc); cursor: pointer; text-decoration: none; white-space: nowrap; transition: transform .08s, box-shadow .08s, background-color .14s; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.btn-primary { background: var(--primary); color: var(--pc); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); transform: none; box-shadow: none; }
+.btn-xs { min-height: 1.75rem; padding: 0 0.5rem; font-size: 0.8125rem; gap: 0.3125rem; }
+.btn-square { width: 2.25rem; padding: 0; }
+.btn-xs.btn-square { width: 1.75rem; }
+.btn[disabled] { border-color: var(--line); background: var(--b2); color: var(--muted); box-shadow: none; transform: none; cursor: not-allowed; }
+.kbd { display: inline-flex; align-items: center; height: 1.25rem; padding: 0 0.3125rem; font: inherit; font-size: 0.75rem; border: 1.5px solid var(--field-line); border-radius: var(--r-sel); color: var(--muted); }
+.input, .select, .textarea { font: inherit; font-size: 0.875rem; color: var(--bc); background: var(--b1); border: 1.5px solid var(--field-line); border-radius: var(--r-field); min-height: 2.25rem; padding: 0 0.625rem; }
+.textarea { padding: 0.5rem 0.625rem; line-height: 1.5; resize: vertical; width: 100%; }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--b3); }
+.input:focus, .select:focus, .textarea:focus { outline: 3px solid var(--focus); outline-offset: 2px; border-color: var(--b3); }
+.input-xs, .select-xs { min-height: 1.875rem; font-size: 0.8125rem; padding: 0 0.5rem; }
+.input.w-num { width: 4.25rem; text-align: right; }
+.form-control { display: flex; flex-direction: column; gap: 0.375rem; }
+.label { font-size: 0.875rem; font-weight: 600; }
+.help { font-size: 0.8125rem; color: var(--muted); }
+.badge, .pill, .status { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; padding: 1px 0.5rem; border-radius: 999px; white-space: nowrap; line-height: 1.5; --pill-edge: color-mix(in oklab, var(--tone-fill, var(--edge)) var(--pill-tone), var(--pill-base)); border: 1.5px solid var(--pill-edge); background: var(--tone-fill, var(--b1)); color: var(--bc); }
+.t-sky { --tone-fill: var(--tone-sky); } .t-sage { --tone-fill: var(--tone-sage); } .t-sand { --tone-fill: var(--tone-sand); } .t-rose { --tone-fill: var(--tone-rose); } .t-teal { --tone-fill: var(--tone-teal); } .t-lilac { --tone-fill: var(--tone-lilac); } .t-stone { --tone-fill: var(--b2); }
+.pill-open { background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); border-style: dashed; }
+.alert { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 0.875rem; border: 1.5px solid var(--edge); border-radius: var(--r-field); font-size: 0.875rem; }
+.alert-warning { background: var(--tone-sand); } .alert-info { background: var(--tone-sky); } .alert-success { background: var(--tone-sage); }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
+.tab { padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; }
+.tab[aria-selected="true"] { color: var(--bc); font-weight: 700; border-bottom-color: currentColor; }
+.join { display: inline-flex; }
+.join > * { border-radius: 0; } .join > :first-child { border-radius: var(--r-field) 0 0 var(--r-field); } .join > :last-child { border-radius: 0 var(--r-field) var(--r-field) 0; } .join > * + * { margin-left: -1.5px; }
+.pick-on, .pick-on:hover { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--sel-edge); }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows > li { padding-block: 0.75rem; border-top: 1px solid var(--line); }
+.rows > li:first-child { border-top: 0; }
+.dl { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem 0.75rem; font-size: 0.875rem; margin: 0; }
+.dl dt { color: var(--muted); font-weight: 600; } .dl dd { margin: 0; min-width: 0; }
+.lockline { display: inline-flex; align-items: center; gap: 0.3125rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 1rem; }
+.row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.table th { text-align: left; font-size: 0.8125rem; font-weight: 600; padding: 0.5rem 0.75rem; border-bottom: 1.5px solid var(--b3); }
+.table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+.table .r { text-align: right; }
+.check { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--b3); border-radius: var(--r-sel); background: var(--b1); flex-shrink: 0; cursor: pointer; padding: 0; color: inherit; }
+.check.on { background: var(--bc); color: var(--b1); border-color: var(--bc); }
+.toasts { min-height: 0; background: transparent; position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 200; display: flex; flex-direction: column; gap: 0.5rem; max-width: 26rem; }
+.toast { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.75rem 0.875rem; background: var(--surface); color: var(--bc); border: 1.5px solid var(--edge); border-radius: var(--r-field); box-shadow: 4px 4px 0 var(--shadow-ink); font-size: 0.875rem; }
+dialog.modal { padding: 0; border: 1.5px solid var(--edge); border-radius: var(--r-box); background: var(--surface); color: var(--bc); box-shadow: 6px 6px 0 var(--shadow-ink); max-width: min(56rem, calc(100vw - 2rem)); width: 100%; }
+dialog.modal.narrow { max-width: 30rem; }
+dialog.modal::backdrop { background: rgba(0, 0, 0, .4); }
+.modal-inner { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.modal-inner > h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; padding-top: 0.25rem; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; font-size: 0.8125rem; }
+.chain .node { padding: 0.125rem 0.5rem; border: 1.5px solid var(--edge-ink); border-radius: var(--r-sel); background: var(--b1); font-weight: 600; }
+.chain .gap { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-weight: 600; }
+.chain .gap.open { color: var(--bc); }
+.chain .gap.open span { padding: 0 0.375rem; border: 1.5px dashed var(--edge-ink); border-radius: 999px; background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); }
+.proto-note { border: 1.5px dashed var(--muted); border-radius: var(--r-box); padding: 0.75rem 0.875rem; font-size: 0.8125rem; display: flex; flex-direction: column; gap: 0.5rem; background: color-mix(in oklab, var(--b1) 60%, transparent); }
+.proto-note b { font-weight: 800; }
+
+/* Template editor */
+.trow { display: grid; grid-template-columns: 1.75rem minmax(12rem, 1fr) 8.5rem auto; gap: 0.5rem 0.625rem; align-items: center; }
+.trow-dep { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; font-size: 0.8125rem; }
+.tnum { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.phase-head { display: flex; align-items: baseline; gap: 0.625rem; padding: 0.75rem 0 0.25rem; border-bottom: 1.5px solid var(--b3); }
+.phase-head h3 { font-size: 0.9375rem; font-weight: 700; }
+
+/* Prepare */
+.prow { padding: 0.75rem 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.5rem; }
+.prow:first-child { border-top: 0; }
+.prow-main { display: grid; grid-template-columns: 1.75rem minmax(10rem, 1fr) 8rem 10.5rem 2.25rem; gap: 0.625rem; align-items: center; }
+.prow-dep { margin-left: 2.375rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; font-size: 0.8125rem; }
+.prow-date { display: flex; flex-direction: column; gap: 0.125rem; }
+.prow-date .input { width: 100%; }
+.when { font-size: 0.8125rem; font-weight: 600; }
+.flash { animation: flash 1.6s var(--ease, ease-out); border-radius: var(--r-field); }
+@keyframes flash { 0% { background: var(--tone-sky); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } .btn { transition: none; } }
+.tl { position: relative; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); row-gap: 0.25rem; font-size: 0.75rem; }
+.tl-head { position: relative; height: 2.5rem; }
+.tl-week { position: absolute; top: 0; height: 1.25rem; border-left: 1px solid var(--line); padding-left: 0.25rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.tl-lab { font-weight: 700; font-size: 0.8125rem; display: flex; align-items: center; min-height: 2.25rem; }
+.tl-lane { position: relative; height: 2.25rem; border-top: 1px solid var(--line); }
+.tl-off { position: absolute; top: 0; bottom: 0; background: var(--hover); }
+.tl-grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.tl-bar { position: absolute; top: 0.9375rem; height: 0.375rem; background: var(--bc); border-radius: 999px; opacity: .35; }
+.tl-open { position: absolute; top: 0.5rem; height: 1.25rem; border: 1.5px dashed var(--edge-ink); border-radius: var(--r-sel); background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); display: flex; align-items: center; padding: 0 0.375rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.tl-dot { position: absolute; top: 0.4375rem; width: 1.375rem; height: 1.375rem; margin-left: -0.6875rem; display: grid; place-items: center; border: 1.5px solid var(--edge-ink); border-radius: 999px; background: var(--b1); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tl-dot.manual { border-radius: var(--r-sel); background: var(--tone-sky); }
+.tl-dot.changed { background: var(--tone-sand); }
+.tl-start { position: absolute; top: 1.25rem; border-left: 2px solid var(--now); pointer-events: none; z-index: 2; }
+.tl-start span { position: absolute; top: -0.125rem; left: 0.25rem; padding: 0 0.25rem; background: var(--surface); font-weight: 700; color: var(--now); white-space: nowrap; }
+.warn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; }
+.warn-list li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.warn-list .ic { margin-top: 0.1875rem; }
+
+/* Project */
+.task { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: start; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.task:first-child { border-top: 0; }
+.task-title { font-weight: 600; font-size: 0.9375rem; }
+.task.done .task-title { text-decoration: line-through; color: var(--muted); }
+.task-sub { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; font-size: 0.8125rem; }
+.task-end { display: flex; align-items: center; gap: 0.5rem; }
+.banner { border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); background: var(--surface); box-shadow: 4px 4px 0 var(--shadow-ink); }
+.diff-from { color: var(--muted); text-decoration: line-through; }
+.phase-meter { display: inline-flex; gap: 2px; }
+.phase-meter i { width: 0.625rem; height: 0.625rem; border: 1.5px solid var(--edge-ink); border-radius: 2px; background: var(--b1); }
+.phase-meter i.on { background: var(--bc); }
+
+/* Accounting + bell */
+.bell-pop { position: absolute; right: 2.5rem; top: 3.75rem; width: 24rem; z-index: 30; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--r-box); box-shadow: 6px 6px 0 var(--shadow-ink); }
+.bell-pop header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); font-weight: 700; }
+.notice { display: flex; gap: 0.75rem; padding: 0.875rem 1rem; font-size: 0.875rem; border-top: 1px solid var(--line); }
+.notice:first-of-type { border-top: 0; }
+.notice.unread { background: color-mix(in oklab, var(--tone-sky) 35%, transparent); }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--accent); border: 1px solid var(--edge); margin-top: 0.4375rem; flex-shrink: 0; }
+.ms { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 1rem; align-items: center; padding: 0.875rem 0; border-top: 1px solid var(--line); }
+.ms:first-child { border-top: 0; }
+.ms.ready { margin: 0 -1.125rem; padding: 0.875rem 1.125rem; background: color-mix(in oklab, var(--tone-sand) 45%, var(--surface)); border-top: 1.5px solid var(--edge-ink); border-bottom: 1.5px solid var(--edge-ink); }
+</style>
+</head>
+<body>
+<div class="proto" role="region" aria-label="Controls del prototip">
+  <span class="proto-title">Prototip<small>De l'oferta al projecte · tiquet 08</small></span>
+  <ol class="proto-steps" id="steps"></ol>
+  <label class="proto-flag"><input type="checkbox" id="flag" checked> Amb la marca de comptabilitat</label>
+</div>
+<div id="app" class="app"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+'use strict'
+// ---------- Icons (app/utils/icons.ts)
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  dots: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  spark: '<path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  play: '<path d="M8 5v14l11-7L8 5Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  left: '<path d="m14 6-6 6 6 6"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  plan: '<path d="M20 11V7a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H12M3.5 10H20M8 3v4M16 3v4M18 15v6M15 18h6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+}
+const ic = (n, s = 18) => `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic">${ICONS[n]}</svg>`
+const MARK = { silhouette: '16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89', retorn: '36,89 56,39 64,59 52,89', revers: '56,39 74,44 84,69 76,89' }
+const brandMark = () => `<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false">${Object.entries(MARK).map(([k, p]) => `<polygon points="${p}" fill="var(--mark-${k})"/>`).join('')}</svg>`
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+// ---------- Dates (civil dates as YYYY-MM-DD; work days = Mon–Fri minus company holidays)
+const HOLIDAYS = { '2026-12-25': 'Nadal', '2026-12-26': 'Sant Esteve', '2027-01-01': "Cap d'Any", '2027-01-06': 'Reis', '2027-03-26': 'Divendres Sant', '2027-03-29': 'Dilluns de Pasqua' }
+const D = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)) }
+const iso = dt => dt.toISOString().slice(0, 10)
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const dow = s => D(s).getUTCDay()
+const isWork = s => dow(s) !== 0 && dow(s) !== 6 && !HOLIDAYS[s]
+const nextWork = s => { let x = s; for (let i = 0; i < 60 && !isWork(x); i++) x = addDays(x, 1); return x }
+const addWork = (s, n) => { if (n <= 0) return nextWork(s); let x = s, k = 0; while (k < n) { x = addDays(x, 1); if (isWork(x)) k++ } return x }
+const workBetween = (a, b) => { if (b <= a) return 0; let x = a, k = 0; while (x < b) { x = addDays(x, 1); if (isWork(x)) k++ } return k }
+const daysBetween = (a, b) => Math.round((D(b) - D(a)) / 86400000)
+const WD = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const WDL = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte']
+const MS = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const fmt = s => s ? `${WD[dow(s)]} ${D(s).getUTCDate()} ${MS[D(s).getUTCMonth()]}` : '—'
+const fmtShort = s => `${D(s).getUTCDate()} ${MS[D(s).getUTCMonth()]}`
+const notWorkReason = s => HOLIDAYS[s] ? `festiu (${HOLIDAYS[s]})` : WDL[dow(s)]
+
+// ---------- Example data
+const PEOPLE = [{ id: 'laia', name: 'Laia Soler' }, { id: 'marta', name: 'Marta Puig' }, { id: 'jordi', name: 'Jordi Vidal' }, { id: 'nuria', name: 'Núria Camps' }]
+const who = id => PEOPLE.find(p => p.id === id)?.name ?? 'Sense persona'
+const initials = id => id ? who(id).split(' ').map(w => w[0]).join('') : '—'
+const PHASES = [{ id: 'prep', name: 'Preparació' }, { id: 'imp', name: 'Impartició' }, { id: 'tanc', name: 'Tancament' }]
+const phaseName = id => PHASES.find(p => p.id === id)?.name ?? ''
+const ROLES = ['Formador', 'Gestor']
+const TEMPLATE_TASKS = [
+  { id: 't1', title: "Validació de l'índex", phase: 'prep', role: 'Gestor', after: null, offset: 2, lag: null, waits: null },
+  { id: 't2', title: 'Elaboració del temari', phase: 'prep', role: 'Formador', after: 't1', lag: { type: 'range', min: 5, max: 8 }, waits: 'c1' },
+  { id: 't3', title: 'Impartició de la formació', phase: 'imp', role: 'Formador', after: 't2', lag: { type: 'open', min: null, max: null }, waits: null },
+  { id: 't4', title: 'Elaboració de certificats', phase: 'tanc', role: 'Gestor', after: 't3', lag: { type: 'fix', min: 2, max: 2 }, waits: null },
+  { id: 't5', title: 'Tancament del projecte', phase: 'tanc', role: 'Gestor', after: 't4', lag: { type: 'fix', min: 1, max: 1 }, waits: null },
+]
+const PAYMENTS = [{ id: 'c1', label: 'Cobrament 1', pct: 50, when: 'win' }, { id: 'c2', label: 'Cobrament 2', pct: 50, when: 'phase:imp' }]
+const whenLabel = w => w === 'win' ? 'en guanyar' : w === 'end' ? 'en acabar el projecte' : w === 'date' ? 'en una data' : `en acabar la fase ${phaseName(w.split(':')[1])}`
+const LINES = [
+  { c: 'Preparació i temari', q: '1', u: 'servei', p: '1.200,00', a: '1.200,00' },
+  { c: 'Impartició de la formació (16 h)', q: '16', u: 'h', p: '150,00', a: '2.400,00' },
+  { c: 'Certificats i tancament', q: '1', u: 'servei', p: '400,00', a: '400,00' },
+]
+const OFFER = { name: 'Formació Power BI per a Acme', client: 'Acme', expected: '2027-01-06', hours: 32 }
+const clone = o => JSON.parse(JSON.stringify(o))
+const lagText = lag => !lag ? '' : lag.type === 'open' ? 'marge obert' : lag.type === 'range' ? `${lag.min}–${lag.max} dies` : `${lag.min} ${lag.min === 1 ? 'dia' : 'dies'}`
+
+// ---------- State
+const S = {
+  step: '1', flag: true,
+  tpl: { tasks: clone(TEMPLATE_TASKS), pay: clone(PAYMENTS).concat([]) },
+  s2: 'form', tplPick: 'formacio', quote: false,
+  prep: null, proj: null, focusId: null, live: '',
+}
+function initPrep() {
+  return { start: OFFER.expected, tasks: clone(TEMPLATE_TASKS).map(t => ({ ...t, manual: null })), roles: { Formador: 'marta', Gestor: 'laia' }, flash: {}, notes: [], seq: 6 }
+}
+S.prep = initPrep()
+
+// ---------- Prepare: computation
+function compute(st) {
+  const startEff = st.start ? nextWork(st.start) : null
+  const out = {}, warns = []
+  if (st.start && startEff !== st.start) warns.push({ k: 'start', t: `El ${fmtShort(st.start)} és ${notWorkReason(st.start)}: el projecte comença el ${fmt(startEff)}.` })
+  if (!st.start) warns.push({ k: 'nostart', t: 'Sense data d\'inici, les tasques no tenen data i el projecte neix en esborrany.' })
+  for (const t of st.tasks) {
+    const r = { date: null, reason: null, maxDate: null }
+    const pred = t.after ? out[t.after] : null
+    if (t.manual) {
+      r.date = t.manual
+      if (!isWork(t.manual)) warns.push({ k: 'nw', id: t.id, t: `«${t.title}» cau en ${notWorkReason(t.manual)} (${fmtShort(t.manual)}), un dia no laborable.` })
+      if (pred?.date && t.manual < pred.date) warns.push({ k: 'before', id: t.id, t: `«${t.title}» queda abans que «${title(st, t.after)}».` })
+      else if (pred?.date && t.lag?.type === 'range' && t.manual > addWork(pred.date, t.lag.max)) warns.push({ k: 'max', id: t.id, t: `«${t.title}» queda ${workBetween(pred.date, t.manual)} dies laborables després de «${title(st, t.after)}»: el marge màxim és ${t.lag.max}.` })
+    } else if (!t.after) {
+      if (startEff) r.date = addWork(startEff, t.offset || 0); else r.reason = 'nostart'
+    } else if (!pred || !pred.date) {
+      r.reason = pred?.reason === 'nostart' ? 'nostart' : 'pred'
+    } else if (t.lag.type === 'open') {
+      r.reason = 'open'
+    } else {
+      r.date = addWork(pred.date, t.lag.min)
+      if (t.lag.type === 'range') r.maxDate = addWork(pred.date, t.lag.max)
+    }
+    out[t.id] = r
+  }
+  const open = st.tasks.filter(t => out[t.id].reason === 'open')
+  for (const t of open) {
+    const waiting = st.tasks.filter(x => out[x.id].reason === 'pred')
+    warns.push({ k: 'open', id: t.id, t: `«${t.title}» té el marge obert: quedarà «per programar» fins que algú li posi data.${waiting.length ? ` ${waiting.map(x => `«${x.title}»`).join(' i ')} tampoc en tindr${waiting.length > 1 ? 'an' : 'à'} fins aleshores.` : ''}` })
+  }
+  for (const r of ROLES) if (!st.roles[r] && st.tasks.some(t => t.role === r)) warns.push({ k: 'role', t: `Ningú fa de ${r}: les seves tasques quedaran sense responsable.` })
+  return { out, warns, startEff }
+}
+const title = (st, id) => st.tasks.find(t => t.id === id)?.title ?? ''
+function sortByPhase(st) { st.tasks.sort((a, b) => PHASES.findIndex(p => p.id === a.phase) - PHASES.findIndex(p => p.id === b.phase) || st.tasks.indexOf(a) - st.tasks.indexOf(b)) }
+
+// Mutate the prepare state and say which tasks moved because of it.
+function prepChange(mutator, editedId) {
+  const before = compute(S.prep).out
+  mutator(S.prep)
+  sortByPhase(S.prep)
+  // A task can only follow one above it: after a move between phases, fix whatever now points down the list.
+  S.prep.tasks.forEach((t, i) => { if (t.after && !S.prep.tasks.slice(0, i).some(x => x.id === t.after)) { t.after = i ? S.prep.tasks[i - 1].id : null; if (!t.after) t.offset = 0; else if (!t.lag) t.lag = { type: 'fix', min: 1, max: 1 } } })
+  const after = compute(S.prep).out
+  const flash = {}
+  for (const t of S.prep.tasks) {
+    if (t.id === editedId || !before[t.id]) continue
+    if (before[t.id].date !== after[t.id].date) flash[t.id] = before[t.id].date ?? 'none'
+  }
+  S.prep.flash = flash
+  const n = Object.keys(flash).length
+  S.live = (n ? `S'han recalculat ${n} ${n === 1 ? 'tasca' : 'tasques'}: ${S.prep.tasks.filter(t => flash[t.id]).map(t => `${t.title}, ${after[t.id].date ? fmt(after[t.id].date) : 'sense data'}`).join('; ')}.` : '').replace(/\.\.$/, '.')
+  queueRender()
+}
+
+// ---------- Rendering helpers
+const NAV = flag => [
+  { g: 'Dia a dia', items: [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']] },
+  { g: 'Projectes i clients', items: [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal', 2], ['conversations', 'Converses', 'chat']] },
+  ...(flag ? [{ g: 'Comptabilitat', items: [['acc', 'Inici', 'pie'], ['sales', 'Vendes', 'invoice'], ['exp', 'Despeses', 'wallet'], ['accset', 'Configuració', 'sliders']] }] : []),
+  { g: 'Empresa', items: [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']] },
+]
+function shell(current, content, opts = {}) {
+  return `
+  <aside class="side" aria-label="Menú">
+    <div class="brand">${brandMark()}<span>Minerva Whitespring</span></div>
+    <nav aria-label="Menú principal">
+      ${NAV(S.flag).map((grp, gi) => `<div role="group" aria-labelledby="ng${gi}"><p class="nav-group-label" id="ng${gi}">${grp.g}</p><ul>${grp.items.map(([k, l, i, w]) => `<li><a href="#" class="nav-item" data-nav="${k}" ${k === current ? 'aria-current="page"' : ''}>${ic(i)}<span class="nav-label">${l}</span>${w ? `<span class="nav-badge num" aria-label="${w} per atendre">${w}</span>` : ''}</a></li>`).join('')}</ul></div>`).join('')}
+    </nav>
+    <div class="account"><div class="account-box"><span class="avatar" aria-hidden="true">L</span><span style="flex:1;min-width:0;line-height:1.25"><span style="display:block;font-weight:600;font-size:.875rem">Laia Soler</span><span class="muted" style="font-size:.75rem">Administració</span></span><button type="button" class="btn btn-ghost btn-square" aria-label="Tanca la sessió">${ic('logout', 16)}</button></div></div>
+  </aside>
+  <div class="main-wrap">
+    <header class="top">
+      <div class="timer"><button type="button" class="btn btn-square" aria-label="Comença el temporitzador">${ic('play', 16)}</button><span class="muted">Cap temporitzador en marxa</span></div>
+      <button type="button" class="btn">${ic('search', 16)}Cerca<span class="kbd">⌘K</span></button>
+      <button type="button" class="btn">${ic('spark', 16)}Assistent<span class="kbd">⌘J</span></button>
+      <button type="button" class="btn btn-square" aria-label="Avisos${opts.bell ? ', 1 sense llegir' : ''}" aria-expanded="${!!opts.bellOpen}" data-act="bell" style="position:relative">${ic('bell', 16)}${opts.bell ? '<span class="dot" style="position:absolute;top:.25rem;right:.25rem;margin:0" aria-hidden="true"></span>' : ''}</button>
+      ${opts.bellOpen ? opts.bellOpen : ''}
+    </header>
+    <main id="main">${content}</main>
+  </div>`
+}
+const backLink = (label, act) => `<a href="#" class="back" ${act ? `data-act="${act}"` : ''}>${ic('back', 16)}${label}</a>`
+const flagLock = () => `<span class="lockline">${ic('lock', 12)}Només amb la marca de comptabilitat</span>`
+
+// ---------- Step 1: template editor
+function step1() {
+  const T = S.tpl
+  const opts = (sel, cur, list) => list.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')
+  const taskRow = (t, i) => {
+    const before = T.tasks.slice(0, i)
+    const lag = t.lag || { type: 'fix', min: 1, max: 1 }
+    return `<li class="prow" style="gap:.5rem">
+      <div class="trow">
+        <span class="tnum" aria-hidden="true">${i + 1}</span>
+        <label class="sr-only" for="tt-${t.id}">Nom de la tasca ${i + 1}</label><input id="tt-${t.id}" class="input" value="${esc(t.title)}" data-tpl="title" data-id="${t.id}">
+        <label class="sr-only" for="tr-${t.id}">Rol de «${esc(t.title)}»</label><select id="tr-${t.id}" class="select">${opts('', t.role, [['', 'Sense rol'], ...ROLES.map(r => [r, r])])}</select>
+        <span class="row" style="gap:0"><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Puja «${esc(t.title)}»" ${i === 0 ? 'disabled' : ''}>${ic('left', 14).replace('class="ic"', 'class="ic" style="transform:rotate(90deg)"')}</button><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Baixa «${esc(t.title)}»" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('left', 14).replace('class="ic"', 'class="ic" style="transform:rotate(-90deg)"')}</button><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Treu «${esc(t.title)}»">${ic('trash', 14)}</button></span>
+      </div>
+      <div class="trow-dep">
+        <label for="ta-${t.id}" class="muted" style="font-weight:600">Després de</label>
+        <select id="ta-${t.id}" class="select select-xs" data-tpl="after" data-id="${t.id}">${opts('', t.after ?? '', [['', 'l\'inici del projecte'], ...before.map(b => [b.id, b.title])])}</select>
+        ${t.after ? `
+          <label for="tl-${t.id}" class="muted" style="font-weight:600">Marge</label>
+          <select id="tl-${t.id}" class="select select-xs" data-tpl="lagtype" data-id="${t.id}">${opts('', lag.type, [['fix', 'Fix'], ['range', 'Rang'], ['open', 'Obert']])}</select>
+          ${lag.type === 'fix' ? `<input id="tm-${t.id}" type="number" min="0" max="365" class="input input-xs w-num" value="${lag.min}" data-tpl="min" data-id="${t.id}" aria-label="Marge en dies laborables"> <span class="muted">dies laborables</span>` : ''}
+          ${lag.type === 'range' ? `<input id="tm-${t.id}" type="number" min="0" max="365" class="input input-xs w-num" value="${lag.min}" data-tpl="min" data-id="${t.id}" aria-label="Marge mínim en dies laborables"> <span class="muted">a</span> <input id="tx-${t.id}" type="number" min="0" max="365" class="input input-xs w-num" value="${lag.max}" data-tpl="max" data-id="${t.id}" aria-label="Marge màxim en dies laborables"> <span class="muted">dies laborables</span>` : ''}
+          ${lag.type === 'open' ? `<span class="pill pill-open">sense data fins que algú la decideixi</span>` : ''}
+        ` : `<input id="to-${t.id}" type="number" min="0" max="365" class="input input-xs w-num" value="${t.offset ?? 0}" data-tpl="offset" data-id="${t.id}" aria-label="Dies laborables des de l'inici"> <span class="muted">dies laborables des de l'inici</span>`}
+        <span style="flex-basis:100%;height:0"></span><label for="tw-${t.id}" class="muted" style="font-weight:600">Espera</label>
+        <select id="tw-${t.id}" class="select select-xs" data-tpl="waits" data-id="${t.id}">${opts('', t.waits ?? '', [['', 'cap cobrament'], ...T.pay.map(p => [p.id, `${p.label} (${p.pct} %)`])])}</select>
+      </div>
+    </li>`
+  }
+  const sum = T.pay.reduce((a, p) => a + (Number(p.pct) || 0), 0)
+  const chain = T.tasks.map((t, i) => `${i ? `<span class="gap ${t.lag?.type === 'open' ? 'open' : ''}">${ic('right', 14)}<span>${t.lag?.type === 'open' ? 'obert' : lagText(t.lag)}</span>${ic('right', 14)}</span>` : ''}<span class="node">${esc(t.title)}${t.waits ? ` <span class="muted" style="font-weight:500">· espera ${t.waits === 'c1' ? '1r' : '2n'} cobrament</span>` : ''}</span>`).join('')
+  return `<div class="page">
+    <div>${backLink('Plantilles')}
+      <div class="page-head"><div><h1 class="page-title">Formació</h1>
+        <div class="page-head-meta"><span class="badge">Compartida</span><span class="muted">De Laia Soler</span><span class="muted">3 fases · 5 tasques · 2 rols · 2 cobraments</span><span class="muted">Feta servir en 4 ofertes</span></div></div>
+        <div class="row"><button type="button" class="btn btn-primary">${ic('plus', 16)}Crea un projecte amb aquesta plantilla</button><button type="button" class="btn btn-ghost">Arxiva</button></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="stack">
+        <section class="card" aria-labelledby="c-gen"><div class="card-body">
+          <h2 id="c-gen" class="card-title">General</h2>
+          <label class="form-control" style="max-width:36rem"><span class="label">Nom</span><input class="input" value="Formació"></label>
+          <label class="form-control"><span class="label">Descripció <span class="muted" style="font-weight:400">(Markdown)</span></span><textarea class="textarea" rows="3">Formació a mida per a l'equip d'un client: validem l'índex amb el client, preparem el temari, impartim les sessions i lliurem els certificats.</textarea></label>
+        </div></section>
+
+        <section class="card" aria-labelledby="c-fases"><div class="card-body">
+          <h2 id="c-fases" class="card-title">Fases</h2>
+          <p class="help">Abans «Fites». Cada tasca és d'una fase; quan s'acaba l'última tasca d'una fase, la fase s'acaba.</p>
+          <ol class="rows">${PHASES.map((p, i) => `<li class="row"><span class="tnum" aria-hidden="true">${i + 1}</span><label class="sr-only" for="ph-${p.id}">Nom de la fase ${i + 1}</label><input id="ph-${p.id}" class="input" style="flex:1;max-width:24rem" value="${p.name}"><span class="muted meta">${(n => `${n} ${n === 1 ? 'tasca' : 'tasques'}`)(T.tasks.filter(t => t.phase === p.id).length)}</span><span class="spacer"></span><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Puja ${p.name}" ${i ? '' : 'disabled'}>${ic('left', 14).replace('class="ic"', 'class="ic" style="transform:rotate(90deg)"')}</button><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Baixa ${p.name}" ${i < 2 ? '' : 'disabled'}>${ic('left', 14).replace('class="ic"', 'class="ic" style="transform:rotate(-90deg)"')}</button></li>`).join('')}</ol>
+          <div><button type="button" class="btn">${ic('plus', 16)}Afegeix una fase</button></div>
+        </div></section>
+
+        <section class="card" aria-labelledby="c-tasks"><div class="card-body">
+          <h2 id="c-tasks" class="card-title">Tasques i marges</h2>
+          <p class="help">El marge es compta en dies laborables des del venciment de la tasca anterior. <b>Fix</b>: sempre el mateix. <b>Rang</b>: es planifica al mínim i avisa si passa del màxim. <b>Obert</b>: la tasca no té data fins que algú la decideix («per programar»).</p>
+          ${PHASES.map(p => { const ts = T.tasks.map((t, i) => [t, i]).filter(([t]) => t.phase === p.id); return `<div><div class="phase-head"><h3>${p.name}</h3><span class="muted meta">${ts.length} ${ts.length === 1 ? 'tasca' : 'tasques'}</span></div><ol class="rows" style="list-style:none;padding:0;margin:0">${ts.map(([t, i]) => taskRow(t, i)).join('')}</ol><button type="button" class="btn btn-ghost btn-xs" style="margin-top:.25rem">${ic('plus', 14)}Afegeix una tasca a ${p.name}</button></div>` }).join('')}
+        </div></section>
+
+        <section class="card" aria-labelledby="c-pay"><div class="card-body">
+          <h2 id="c-pay" class="card-title">Pla de cobrament</h2>
+          <p class="help">Percentatges que sumen 100 %, cadascun amb el seu moment. Els percentatges els veu tot l'equip intern; els imports, només qui té permís.</p>
+          <table class="table"><thead><tr><th scope="col">Cobrament</th><th scope="col" class="r" style="width:7rem">%</th><th scope="col">Quan toca facturar-lo</th><th scope="col"><span class="sr-only">Accions</span></th></tr></thead><tbody>
+            ${T.pay.map((p, i) => `<tr><td><label class="sr-only" for="pl-${i}">Nom del cobrament ${i + 1}</label><input id="pl-${i}" class="input input-xs" value="${esc(p.label)}"></td><td class="r"><label class="sr-only" for="pp-${i}">Percentatge de ${esc(p.label)}</label><input id="pp-${i}" type="number" min="0" max="100" class="input input-xs w-num" value="${p.pct}" data-tpl="pct" data-i="${i}"></td><td><label class="sr-only" for="pw-${i}">Moment de ${esc(p.label)}</label><select id="pw-${i}" class="select select-xs" data-tpl="when" data-i="${i}">${opts('', p.when, [['win', 'En guanyar l\'oferta'], ...PHASES.map(f => [`phase:${f.id}`, `En acabar la fase ${f.name}`]), ['end', 'En acabar el projecte'], ['date', 'En una data']])}</select></td><td class="r"><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Treu ${esc(p.label)}">${ic('trash', 14)}</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="row"><button type="button" class="btn btn-xs">${ic('plus', 14)}Afegeix un cobrament</button><span class="spacer"></span>
+            <span class="row" style="font-size:.875rem;font-weight:600" role="status">${sum === 100 ? `${ic('check', 16)}Suma 100 % · quadra` : `${ic('warn', 16)}Suma ${sum} % · ${sum < 100 ? `falta ${100 - sum} %` : `sobra ${sum - 100} %`}`}</span></div>
+        </div></section>
+
+        ${S.flag ? `<section class="card" aria-labelledby="c-lines"><div class="card-body">
+          <h2 id="c-lines" class="card-title">Línies de pressupost <span class="badge t-stone" style="font-weight:600">${ic('lock', 12)}Només comptabilitat</span></h2>
+          <p class="help">Opcionals. Les veu i les edita només qui té la marca de comptabilitat. «Crea el pressupost» des d'una oferta amb aquesta plantilla surt omplert amb aquestes línies i el pla de cobrament.</p>
+          <table class="table"><thead><tr><th scope="col">Concepte</th><th scope="col" class="r">Quantitat</th><th scope="col">Unitat</th><th scope="col" class="r">Preu</th><th scope="col" class="r">Import</th></tr></thead><tbody>
+            ${LINES.map(l => `<tr><td>${l.c}</td><td class="r num">${l.q}</td><td>${l.u}</td><td class="r num">${l.p} €</td><td class="r num">${l.a} €</td></tr>`).join('')}
+            <tr><td colspan="4" class="r" style="font-weight:700">Base (sense impostos)</td><td class="r num" style="font-weight:700">4.000,00 €</td></tr>
+          </tbody></table>
+          <div><button type="button" class="btn btn-xs">${ic('plus', 14)}Afegeix una línia</button></div>
+        </div></section>` : ''}
+        <div class="row"><button type="button" class="btn btn-primary">Desa la plantilla</button><span class="muted meta">Canviar la plantilla no toca els projectes que ja s'hi han creat.</span></div>
+      </div>
+
+      <div class="stack" style="position:sticky;top:8.5rem">
+        <section class="card" aria-labelledby="c-chain"><div class="card-body">
+          <h2 id="c-chain" class="card-title">Com s'encadena</h2>
+          <div class="chain" style="flex-direction:column;align-items:flex-start">${chain.replaceAll('</span><span class="gap', '</span><span class="gap')}</div>
+          <p class="help">Les tasques no tenen durada: la data de cada una és el seu venciment.</p>
+        </div></section>
+        <section class="card card-quiet" aria-labelledby="c-roles"><div class="card-body">
+          <h2 id="c-roles" class="card-title">Rols</h2>
+          <ul class="rows">${ROLES.map(r => `<li class="row"><input class="input" style="flex:1" value="${r}" aria-label="Nom del rol"><span class="muted meta">${T.tasks.filter(t => t.role === r).length} tasques</span></li>`).join('')}</ul>
+          <p class="help">En guanyar l'oferta es tria qui fa cada rol.</p>
+        </div></section>
+        <div class="proto-note"><b>Prototip</b><span>Canvia el tipus de marge, els dies o els percentatges: la cadena i la suma es recalculen. Desmarca «Amb la marca de comptabilitat» (a dalt) per veure-la sense línies de pressupost.</span><button type="button" class="btn btn-xs" data-go="2" style="align-self:flex-start">Següent: nova oferta ${ic('right', 14)}</button></div>
+      </div>
+    </div>
+  </div>`
+}
+
+// ---------- Step 2: new offer for a client
+function step2() {
+  const offers = [
+    { n: 'Quadre de comandament de vendes', s: ['Guanyada', 't-teal'], tpl: 'Desenvolupament a mida', d: 'Projecte en curs' },
+    { n: 'Manteniment Power BI 2027', s: ['Enviada', 't-sky'], tpl: 'Manteniment mensual', d: 'Enviada el 2 de des.' },
+  ]
+  const newRow = S.s2 !== 'form' ? `<li class="row" style="align-items:flex-start;gap:1rem">
+      <div style="flex:1;min-width:16rem"><div class="row"><span style="font-weight:700">${OFFER.name}</span><span class="status t-stone">Idea</span><span class="badge">Formació</span></div>
+        <p class="muted meta" style="margin-top:.25rem">Data prevista ${fmt(OFFER.expected)} · ${OFFER.hours} h estimades${S.flag ? ' · 4.000,00 € estimats' : ''} · 3 fases, 5 tasques · cobrament 50 % en guanyar, 50 % en acabar Impartició</p>
+        ${S.quote && S.flag ? `<p class="meta" style="margin-top:.25rem">${ic('invoice', 14)} <a href="#" class="link-hover">Pressupost P-2026-014</a> <span class="status t-stone">Esborrany</span></p>` : ''}
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-xs">Marca-la com a enviada</button>
+        ${S.flag && !S.quote ? `<button type="button" class="btn btn-xs" id="mk-quote" data-act="quote">${ic('invoice', 14)}Crea el pressupost</button>` : ''}
+        <button type="button" class="btn btn-xs btn-primary" id="win" data-go="3">Guanyada: prepara el projecte</button>
+        <button type="button" class="btn btn-xs btn-ghost">Perduda</button>
+      </div></li>` : ''
+  const picker = [
+    ['', 'Sense plantilla', 'Només nom, hores i import, com fins ara.'],
+    ['formacio', 'Formació', '3 fases · 5 tasques · cobrament 50/50'],
+    ['dev', 'Desenvolupament a mida', '4 fases · 12 tasques · cobrament 30/40/30'],
+    ['mant', 'Manteniment mensual', '1 fase · 4 tasques recurrents · quota mensual'],
+  ]
+  const brings = S.tplPick === 'formacio' ? `
+    <div class="card card-quiet" style="background:var(--b2)"><div class="card-body" style="gap:.625rem">
+      <h3 class="section-title" style="font-size:.9375rem">Què porta «Formació»</h3>
+      <dl class="dl">
+        <dt>Fases</dt><dd>Preparació · Impartició · Tancament</dd>
+        <dt>Tasques</dt><dd><div class="chain">${TEMPLATE_TASKS.map((t, i) => `${i ? `<span class="gap ${t.lag.type === 'open' ? 'open' : ''}">${ic('right', 12)}<span>${t.lag.type === 'open' ? 'obert' : lagText(t.lag)}</span>${ic('right', 12)}</span>` : ''}<span class="node">${t.title}</span>`).join('')}</div></dd>
+        <dt>Rols</dt><dd>Formador, Gestor <span class="muted">(es trien en guanyar)</span></dd>
+        <dt>Cobrament</dt><dd>50 % en guanyar · 50 % en acabar la fase Impartició</dd>
+        ${S.flag ? `<dt>Pressupost</dt><dd>3 línies · 4.000,00 € de base<br>${flagLock()}</dd>` : ''}
+        <dt>Hores</dt><dd>32 h estimades</dd>
+      </dl>
+      <p class="help">Es pot canviar de plantilla fins que guanyis l'oferta.</p>
+    </div></div>` : S.tplPick ? `<p class="help">Vista prèvia d'una altra plantilla (al prototip només hi ha el detall de «Formació»).</p>` : `<p class="help">Sense plantilla, en guanyar es crea un projecte buit en esborrany, com fins ara.</p>`
+  const modal = S.s2 === 'form' ? `<dialog class="modal" id="dlg-offer" aria-labelledby="dlg-offer-t"><form class="modal-inner" method="dialog" data-act="save-offer">
+      <h2 id="dlg-offer-t">Nova oferta per a Acme</h2>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:1.25rem;align-items:start">
+        <div class="stack">
+          <label class="form-control"><span class="label">Nom</span><input class="input" id="of-name" value="${OFFER.name}" required></label>
+          <fieldset class="form-control" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:.375rem">Plantilla de servei <span class="muted" style="font-weight:400">(opcional)</span></legend>
+            <div class="stack" style="gap:.375rem">${picker.map(([v, l, h]) => `<label class="row card ${S.tplPick === v ? 'pick-on' : ''}" style="padding:.5rem .75rem;gap:.625rem;cursor:pointer;flex-wrap:nowrap"><input type="radio" name="tpl" value="${v}" id="tp-${v || 'none'}" ${S.tplPick === v ? 'checked' : ''} data-act="pick" style="accent-color:var(--primary)"><span><span style="font-weight:600;display:block">${l}</span><span class="meta" style="opacity:.85">${h}</span></span></label>`).join('')}</div>
+          </fieldset>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+            <label class="form-control"><span class="label">Data prevista</span><input class="input" type="date" value="${OFFER.expected}"></label>
+            <label class="form-control"><span class="label">Hores estimades</span><input class="input" type="number" value="${S.tplPick === 'formacio' ? 32 : ''}"><span class="help">${S.tplPick === 'formacio' ? 'De la plantilla' : ''}</span></label>
+          </div>
+          ${S.flag ? `<label class="form-control"><span class="label">Import estimat</span><input class="input" inputmode="decimal" value="${S.tplPick === 'formacio' ? '4.000,00' : ''}"><span class="help">${S.tplPick === 'formacio' ? 'Surt de les línies de pressupost de la plantilla.' : ''}</span></label>` : ''}
+        </div>
+        <div class="stack">${brings}</div>
+      </div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="close-offer">Cancel·la</button><button class="btn btn-primary" id="save-offer">Desa l'oferta</button></div>
+    </form></dialog>` : ''
+  const quoteModal = S.s2 === 'quote' ? `<dialog class="modal" id="dlg-quote" aria-labelledby="dlg-quote-t"><div class="modal-inner">
+      <h2 id="dlg-quote-t">Pressupost nou per a Acme</h2>
+      <p class="alert alert-info">${ic('help', 16)}<span>Surt omplert amb les línies i el pla de cobrament de la plantilla «Formació». Es crea en esborrany i lligat a l'oferta «${OFFER.name}»; pots canviar-ho tot abans d'enviar-lo.</span></p>
+      <table class="table"><thead><tr><th scope="col">Concepte</th><th scope="col" class="r">Quantitat</th><th scope="col" class="r">Preu</th><th scope="col" class="r">Import</th></tr></thead><tbody>
+        ${LINES.map(l => `<tr><td>${l.c}</td><td class="r num">${l.q} ${l.u}</td><td class="r num">${l.p} €</td><td class="r num">${l.a} €</td></tr>`).join('')}
+        <tr><td colspan="3" class="r">Base</td><td class="r num">4.000,00 €</td></tr><tr><td colspan="3" class="r">IVA 21 %</td><td class="r num">840,00 €</td></tr><tr><td colspan="3" class="r" style="font-weight:700">Total</td><td class="r num" style="font-weight:700">4.840,00 €</td></tr>
+      </tbody></table>
+      <div><h3 class="section-title" style="font-size:.9375rem;margin-bottom:.375rem">Facturació</h3>
+        <ul class="rows">${PAYMENTS.map(p => `<li class="row"><span style="font-weight:600;flex:1">${p.label}</span><span class="num">${p.pct} %</span><span class="muted" style="width:15rem">${whenLabel(p.when)}</span><span class="num" style="width:6rem;text-align:right">2.000,00 €</span></li>`).join('')}</ul></div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="close-quote">Cancel·la</button><button type="button" class="btn btn-primary" id="create-quote" data-act="create-quote">Crea l'esborrany</button></div>
+    </div></dialog>` : ''
+  return `<div class="page">
+    <div>${backLink('Clients')}
+      <div class="page-head"><div><h1 class="page-title">Acme</h1><div class="page-head-meta"><span class="status t-sky">Client actiu</span><span class="muted">Responsable comercial: Laia Soler</span><span class="muted">2 projectes oberts</span></div></div>
+      <div class="row"><button type="button" class="btn btn-primary" id="new-offer" data-act="new-offer">${ic('plus', 16)}Nova oferta</button></div></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Seccions del client"><a href="#" class="tab" role="tab" aria-selected="false">Resum</a><a href="#" class="tab" role="tab" aria-selected="true">Ofertes</a><a href="#" class="tab" role="tab" aria-selected="false">Projectes</a><a href="#" class="tab" role="tab" aria-selected="false">Reunions</a><a href="#" class="tab" role="tab" aria-selected="false">Documents</a></div>
+    <div class="grid2"><section class="card" aria-labelledby="offers-t"><div class="card-body">
+      <div class="row"><h2 id="offers-t" class="card-title">Ofertes</h2><span class="spacer"></span><label class="row meta"><span class="muted" style="font-weight:600">Plantilla</span><select class="select select-xs"><option>Totes</option><option>Formació</option><option>Desenvolupament a mida</option></select></label></div>
+      <ul class="rows">${newRow}${offers.map(o => `<li class="row" style="gap:1rem"><div style="flex:1"><div class="row"><span style="font-weight:700">${o.n}</span><span class="status ${o.s[1]}">${o.s[0]}</span><span class="badge">${o.tpl}</span></div><p class="muted meta" style="margin-top:.25rem">${o.d}</p></div></li>`).join('')}</ul>
+    </div></section>
+    <div class="stack"><div class="proto-note"><b>Prototip · nom</b><span>«Projecte plantejat» passa a dir-se <b>«Oferta»</b> a tota la UI (l'API continua sent <code>/planned-projects</code>). «Propostes» continua sent la safata dels agents. El tipus d'oferta és la plantilla: hi ha filtre per plantilla.</span>${S.s2 === 'form' ? '' : `<span>Ara: ${S.flag ? '«Crea el pressupost» (surt omplert) o ' : ''}«Guanyada: prepara el projecte».</span>`}</div></div></div>
+    ${modal}${quoteModal}
+  </div>`
+}
+
+// ---------- Step 3: «Prepara el projecte»
+function step3() {
+  const st = S.prep
+  const res = compute(st)
+  const n = st.tasks.length
+  const roleOpts = r => `<option value="" ${!r ? 'selected' : ''}>Sense rol</option>` + ROLES.map(x => `<option ${x === r ? 'selected' : ''}>${x}</option>`).join('')
+  const row = (t, i) => {
+    const r = res.out[t.id]
+    const before = st.tasks.slice(0, i)
+    const lag = t.lag || { type: 'fix', min: 1, max: 1 }
+    const fl = st.flash[t.id]
+    const reasonTxt = r.reason === 'open' ? '<span class="pill pill-open">Per programar</span>' : r.reason === 'pred' ? `<span class="muted meta">espera la data de «${esc(title(st, t.after))}»</span>` : r.reason === 'nostart' ? '<span class="muted meta">sense data d\'inici</span>' : ''
+    return `<li class="prow" id="row-${t.id}">
+      <div class="prow-main ${fl ? 'flash' : ''}">
+        <span class="tnum" aria-hidden="true">${i + 1}</span>
+        <span><label class="sr-only" for="p-${t.id}-title">Nom de la tasca ${i + 1}</label><input id="p-${t.id}-title" class="input" style="width:100%" value="${esc(t.title)}" data-p="title" data-id="${t.id}"></span>
+        <span><label class="sr-only" for="p-${t.id}-role">Rol de «${esc(t.title)}»</label><select id="p-${t.id}-role" class="select" style="width:100%" data-p="role" data-id="${t.id}">${roleOpts(t.role)}</select></span>
+        <span class="prow-date"><label class="sr-only" for="p-${t.id}-date">Data de «${esc(t.title)}»</label><input id="p-${t.id}-date" type="date" class="input" value="${r.date ?? ''}" data-p="date" data-id="${t.id}" ${r.reason === 'pred' || r.reason === 'nostart' ? 'disabled' : ''}>
+          <span class="when">${r.date ? `${fmt(r.date)}${!isWork(r.date) ? ` ${ic('warn', 12)}` : ''}` : reasonTxt}</span></span>
+        <button type="button" id="p-${t.id}-del" class="btn btn-ghost btn-square" aria-label="Treu «${esc(t.title)}»" data-act="p-del" data-id="${t.id}">${ic('trash', 16)}</button>
+      </div>
+      <div class="prow-dep">
+        <label for="p-${t.id}-after" class="muted" style="font-weight:600">Després de</label>
+        <select id="p-${t.id}-after" class="select select-xs" data-p="after" data-id="${t.id}"><option value="">l'inici</option>${before.map(b => `<option value="${b.id}" ${b.id === t.after ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select>
+        ${t.after ? `
+          <label for="p-${t.id}-lag" class="muted" style="font-weight:600">marge</label>
+          <select id="p-${t.id}-lag" class="select select-xs" data-p="lagtype" data-id="${t.id}"><option value="fix" ${lag.type === 'fix' ? 'selected' : ''}>Fix</option><option value="range" ${lag.type === 'range' ? 'selected' : ''}>Rang</option><option value="open" ${lag.type === 'open' ? 'selected' : ''}>Obert</option></select>
+          ${lag.type !== 'open' ? `<input id="p-${t.id}-min" type="number" min="0" max="365" class="input input-xs w-num" value="${lag.min}" data-p="min" data-id="${t.id}" aria-label="${lag.type === 'range' ? 'Marge mínim' : 'Marge'} de «${esc(t.title)}», en dies laborables">` : ''}
+          ${lag.type === 'range' ? `<span class="muted">a</span><input id="p-${t.id}-max" type="number" min="0" max="365" class="input input-xs w-num" value="${lag.max}" data-p="max" data-id="${t.id}" aria-label="Marge màxim de «${esc(t.title)}», en dies laborables">` : ''}
+          ${lag.type !== 'open' ? '<span class="muted">dies laborables</span>' : '<span class="muted">sense data fins que algú la decideixi</span>'}
+          ${lag.type === 'range' && r.maxDate && !t.manual ? `<span class="muted">· com a tard ${fmt(r.maxDate)}</span>` : ''}
+        ` : `<input id="p-${t.id}-off" type="number" min="0" max="365" class="input input-xs w-num" value="${t.offset ?? 0}" data-p="offset" data-id="${t.id}" aria-label="Dies laborables des de l'inici"><span class="muted">dies laborables</span>`}
+        ${t.waits ? `<span class="pill t-sand">${ic('wallet', 12)}Espera el ${t.waits === 'c1' ? '1r' : '2n'} cobrament</span>` : ''}
+        ${t.manual ? `<span class="pill t-sky">${ic('edit', 12)}Data fixada a mà</span><button type="button" class="btn btn-ghost btn-xs" id="p-${t.id}-unpin" data-act="p-unpin" data-id="${t.id}">Torna a la calculada</button>` : ''}
+        ${fl ? `<span class="pill t-sand">${ic('refresh', 12)}Recalculada · abans ${fl === 'none' ? 'sense data' : fmt(fl)}</span>` : ''}
+      </div>
+    </li>`
+  }
+  const phaseBlock = p => {
+    const ts = st.tasks.map((t, i) => [t, i]).filter(([t]) => t.phase === p.id)
+    const ds = ts.map(([t]) => res.out[t.id].date).filter(Boolean).sort()
+    return `<section aria-labelledby="ph-${p.id}"><div class="phase-head"><h3 id="ph-${p.id}">${p.name}</h3><span class="muted meta">${ts.length} ${ts.length === 1 ? 'tasca' : 'tasques'}${ds.length ? ` · ${fmt(ds[0])}${ds.length > 1 ? ` → ${fmt(ds[ds.length - 1])}` : ''}` : ''}${ts.some(([t]) => !res.out[t.id].date) ? ' · per programar' : ''}</span>${p.id === 'imp' ? '<span class="spacer"></span><span class="pill t-stone">En acabar-la: 2n cobrament a punt per facturar</span>' : ''}</div>
+      <ol style="list-style:none;margin:0;padding:0">${ts.map(([t, i]) => row(t, i)).join('')}</ol>
+      <button type="button" class="btn btn-ghost btn-xs" id="add-${p.id}" data-act="p-add" data-phase="${p.id}" style="margin-top:.25rem">${ic('plus', 14)}Afegeix una tasca a ${p.name}</button></section>`
+  }
+  const status = st.start ? ['Actiu', 't-sage', 'Té data d\'inici: neix actiu.'] : ['Esborrany', 't-stone', 'Sense data d\'inici: neix en esborrany.']
+  return `<div class="page">
+    <div>${backLink(`Oferta «${OFFER.name}»`)}
+      <div class="page-head"><div><h1 class="page-title">Prepara el projecte</h1><div class="page-head-meta"><span class="status t-teal">Oferta guanyada</span><a href="#" class="link-hover">Acme</a><span class="muted">Plantilla Formació</span></div></div></div>
+    </div>
+    <div class="grid2">
+      <div class="stack">
+        <section class="card" aria-labelledby="pp-when"><div class="card-body">
+          <div class="row" style="align-items:flex-end;gap:1rem">
+            <label class="form-control"><span class="label">Data d'inici</span><input id="p-start" type="date" class="input" value="${st.start ?? ''}" data-p="start"></label>
+            <p class="help" style="flex:1;min-width:14rem;padding-bottom:.5rem">Surt de la data prevista de l'oferta. Les dates de les tasques es calculen des d'aquí en dies laborables (jornada de l'empresa i festius). Canvia una data o un marge i les següents es recalculen.</p>
+          </div>
+          <h2 id="pp-when" class="sr-only">Línia de temps</h2>
+          <div id="timeline">${timeline(st, res)}</div>
+        </div></section>
+        <section class="card" aria-labelledby="pp-tasks"><div class="card-body" style="gap:.25rem">
+          <div class="row"><h2 id="pp-tasks" class="card-title">Fases i tasques</h2><span class="muted meta">${n} tasques · ${st.tasks.filter(t => !res.out[t.id].date).length} sense data</span></div>
+          <div class="sr-only" aria-live="polite" id="p-live">${esc(S.live)}</div>
+          ${PHASES.map(phaseBlock).join('')}
+        </div></section>
+      </div>
+      <div class="stack" style="position:sticky;top:8.5rem">
+        <section class="card" aria-labelledby="pp-people"><div class="card-body">
+          <h2 id="pp-people" class="card-title">Qui fa cada rol</h2>
+          ${ROLES.map(r => `<label class="form-control"><span class="label">${r} <span class="muted" style="font-weight:400">· ${st.tasks.filter(t => t.role === r).length} tasques</span></span><select class="select" id="p-role-${r}" data-p="person" data-role="${r}"><option value="">Sense persona</option>${PEOPLE.map(p => `<option value="${p.id}" ${st.roles[r] === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label>`).join('')}
+        </div></section>
+        <section class="card" aria-labelledby="pp-pay"><div class="card-body">
+          <h2 id="pp-pay" class="card-title">Cobraments</h2>
+          <ul class="rows">${PAYMENTS.map(p => `<li><div class="row"><span style="font-weight:600;flex:1">${p.pct} % ${whenLabel(p.when)}</span>${S.flag ? `<span class="num">2.000,00 €</span>` : ''}</div><p class="muted meta">${p.when === 'win' ? 'Queda «a punt per facturar» en crear el projecte.' : 'Quan s\'acabi la fase, queda «a punt per facturar» i avisa comptabilitat.'}</p></li>`).join('')}</ul>
+          ${S.flag ? `<p class="meta">${ic('invoice', 14)} Pressupost P-2026-014 · <span class="muted">en guanyar, t'oferim marcar-lo acceptat</span></p>` : '<p class="help">Els imports només els veu qui té permís.</p>'}
+        </div></section>
+        <section class="card" aria-labelledby="pp-warn"><div class="card-body">
+          <h2 id="pp-warn" class="card-title">Avisos <span class="badge ${res.warns.length ? 't-sand' : 't-sage'} num">${res.warns.length}</span></h2>
+          <ul class="warn-list" aria-live="polite">${res.warns.length ? res.warns.map(w => `<li>${ic(w.k === 'open' ? 'plan' : 'warn', 16)}<span>${esc(w.t)}</span></li>`).join('') : `<li>${ic('check', 16)}<span>Cap avís.</span></li>`}</ul>
+        </div></section>
+        <section class="card" style="border-color:var(--edge-ink)"><div class="card-body">
+          <div class="row"><span class="label">El projecte neix</span><span class="status ${status[1]}">${status[0]}</span></div>
+          <p class="help">${status[2]} Es crea tot alhora (projecte, fases, tasques, dependències i rols); si alguna cosa falla, no es crea res.</p>
+          <div class="row"><button type="button" class="btn btn-primary" id="p-create" data-act="p-create" style="flex:1">Crea el projecte</button><button type="button" class="btn btn-ghost">Cancel·la</button></div>
+        </div></section>
+        ${S.step === '3' ? `<div class="proto-note"><b>Prototip</b><span>Prova: canvia la data d'inici; posa una data a «Impartició» (té el marge obert); canvia el marge del temari a «Fix 3»; treu «Elaboració de certificats»; afegeix una tasca. Tot amb teclat.</span></div>` : ''}
+      </div>
+    </div>
+  </div>`
+}
+function timeline(st, res) {
+  const dated = st.tasks.filter(t => res.out[t.id].date)
+  const s = res.startEff || dated[0] && res.out[dated[0].id].date
+  if (!s) return '<p class="help">Sense data d\'inici no hi ha línia de temps.</p>'
+  let from = s; while (dow(from) !== 1) from = addDays(from, -1)
+  const last = dated.reduce((a, t) => res.out[t.id].date > a ? res.out[t.id].date : a, s)
+  const hasOpen = st.tasks.some(t => !res.out[t.id].date)
+  let to = addDays(last, hasOpen ? 12 : 4)
+  if (daysBetween(from, to) < 27) to = addDays(from, 27)
+  while (dow(to) !== 0) to = addDays(to, 1)
+  const total = daysBetween(from, to) + 1
+  const x = d => ((daysBetween(from, d) + 0.5) / total * 100).toFixed(3) + '%'
+  const xl = d => (daysBetween(from, d) / total * 100).toFixed(3) + '%'
+  const wd = (1 / total * 100).toFixed(3) + '%'
+  let weeks = '', off = '', grid = ''
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (dow(d) === 1) { weeks += `<span class="tl-week" style="left:${xl(d)}">${fmtShort(d)}</span>`; grid += `<span class="tl-grid" style="left:${xl(d)}"></span>` }
+    if (!isWork(d)) off += `<span class="tl-off" style="left:${xl(d)};width:${wd}"></span>`
+  }
+  const idx = id => st.tasks.findIndex(t => t.id === id) + 1
+  const lanes = PHASES.map(p => {
+    const ts = st.tasks.filter(t => t.phase === p.id)
+    const ds = ts.map(t => res.out[t.id].date).filter(Boolean).sort()
+    const bar = ds.length > 1 ? `<span class="tl-bar" style="left:${x(ds[0])};width:calc(${x(ds[ds.length - 1])} - ${x(ds[0])})"></span>` : ''
+    const dots = ts.filter(t => res.out[t.id].date).map(t => `<span class="tl-dot ${t.manual ? 'manual' : ''} ${st.flash[t.id] ? 'changed' : ''}" style="left:${x(res.out[t.id].date)}" title="${esc(t.title)} · ${fmt(res.out[t.id].date)}">${idx(t.id)}</span>`).join('')
+    const undated = ts.filter(t => !res.out[t.id].date)
+    let openSeg = ''
+    if (undated.length) {
+      const anchor = (() => { const prev = undated[0].after && res.out[undated[0].after]?.date; return prev || last })()
+      openSeg = `<span class="tl-open" style="left:calc(${x(anchor)} + 0.875rem);right:0">${undated.map(t => idx(t.id)).join(', ')} · per programar</span>`
+    }
+    return `<span class="tl-lab">${p.name}</span><span class="tl-lane">${off}${grid}${bar}${dots}${openSeg}</span>`
+  }).join('')
+  const summary = st.tasks.map((t, i) => `${i + 1}. ${t.title}: ${res.out[t.id].date ? fmt(res.out[t.id].date) : 'sense data'}`).join('; ')
+  return `<div class="tl" role="img" aria-label="Línia de temps. ${esc(summary)}">
+    <span></span><span class="tl-head">${weeks}<span class="tl-start" style="left:${x(res.startEff || s)};height:calc(${PHASES.length} * 2.5rem + 1.25rem)"><span>Inici</span></span></span>
+    ${lanes}
+  </div>
+  <p class="help" style="margin-top:.25rem">Cercles: dates calculades · quadrats: fixades a mà · franges grises: dies no laborables · ratllat: per programar.</p>`
+}
+
+// ---------- Step 4: the created project
+const TODAY4 = '2027-01-19'
+function makeProject() {
+  const st = S.prep
+  const res = compute(st)
+  return {
+    tasks: st.tasks.map((t, i) => ({ id: t.id, title: t.title, phase: t.phase, role: t.role, assignee: t.role ? st.roles[t.role] : null, after: t.after, lag: t.lag, due: res.out[t.id].date, status: i === 0 ? 'done' : 'open', waits: t.waits, lifted: null })),
+    start: res.startEff, c1: 'pending', c2: 'later', banner: null, editing: null, c2ReadyOn: null,
+  }
+}
+function planShift(P, movedId, oldDates) {
+  const nd = { [movedId]: P.tasks.find(t => t.id === movedId).due }, changes = []
+  for (const t of P.tasks) {
+    if (!t.after || !(t.after in nd) || t.status === 'done' || t.id === movedId) continue
+    if (t.lag?.type === 'open') continue // an open margin stops the chain: it stays «per programar»
+    let gap = t.lag.min
+    if (t.due && oldDates[t.after] && t.lag.type === 'range') gap = Math.min(t.lag.max, Math.max(t.lag.min, workBetween(oldDates[t.after], t.due)))
+    nd[t.id] = addWork(nd[t.after], gap)
+    if (nd[t.id] !== t.due) changes.push({ id: t.id, from: t.due, to: nd[t.id] })
+  }
+  return changes
+}
+function step4() {
+  if (!S.proj) S.proj = makeProject()
+  const P = S.proj
+  const byId = id => P.tasks.find(t => t.id === id)
+  const done = P.tasks.filter(t => t.status === 'done').length
+  const unscheduled = P.tasks.filter(t => !t.due && t.status !== 'done').length
+  const banner = P.banner ? (() => {
+    const b = P.banner, m = byId(b.id)
+    const nTxt = `${b.changes.length} ${b.changes.length === 1 ? 'següent' : 'següents'}`
+    return `<section class="banner" aria-labelledby="bn-t" id="banner"><div class="card-body">
+      <h3 id="bn-t" class="section-title">${b.kind === 'fill' ? `«${esc(m.title)}» ja té data: ${fmt(m.due)}` : `Has mogut «${esc(m.title)}» del ${fmt(b.from)} al ${fmt(m.due)}`}</h3>
+      <p class="meta">${b.kind === 'fill' ? `Les ${nTxt} encara no en tenen. Les programem a partir d'aquesta, amb els seus marges?` : `Les tasques que en depenen no s'han mogut. Vols reprogramar-les amb els seus marges?`} Les tasques tancades no es mouen.</p>
+      <table class="table"><thead><tr><th scope="col">Tasca</th><th scope="col">Marge</th><th scope="col">Ara</th><th scope="col">Després</th></tr></thead><tbody>
+        ${b.changes.map(c => `<tr><td style="font-weight:600">${esc(byId(c.id).title)}</td><td class="muted">${lagText(byId(c.id).lag)} després de «${esc(byId(byId(c.id).after).title)}»</td><td>${c.from ? `<span class="diff-from">${fmt(c.from)}</span>` : '<span class="muted">sense data</span>'}</td><td style="font-weight:700">${fmt(c.to)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="row"><button type="button" class="btn btn-primary" id="bn-apply" data-act="bn-apply">${b.kind === 'fill' ? 'Programa' : 'Reprograma'} les ${nTxt}</button><button type="button" class="btn btn-ghost" id="bn-skip" data-act="bn-skip">${b.kind === 'fill' ? 'Ara no' : 'Només aquesta'}</button></div>
+    </div></section>`
+  })() : ''
+  const taskRow = t => {
+    const pred = t.after ? byId(t.after) : null
+    const waitPill = t.waits && t.status !== 'done' ? (t.lifted ? `<span class="pill t-stone">${ic('check', 12)}Espera treta · ${who(t.lifted)}, avui</span>` : P.c1 === 'received' ? `<span class="pill t-sage">${ic('check', 12)}Cobrament rebut</span>` : `<span class="pill t-sand">${ic('wallet', 12)}Cobrament pendent</span><span class="muted">espera el 1r cobrament (en guanyar) · es pot començar igualment</span><button type="button" class="btn btn-xs" id="lift-${t.id}" data-act="lift" data-id="${t.id}">Treu l'espera</button>`) : ''
+    const editing = P.editing === t.id
+    const dateCell = t.status === 'done' ? `<span class="muted meta">Fet · ${fmt(t.due)}</span>`
+      : editing ? `<span class="row"><label class="sr-only" for="d-${t.id}">Data de «${esc(t.title)}»</label><input type="date" id="d-${t.id}" class="input input-xs" value="${t.due ?? ''}"><button type="button" class="btn btn-xs btn-primary" id="dsave-${t.id}" data-act="d-save" data-id="${t.id}">Desa</button><button type="button" class="btn btn-xs btn-ghost" data-act="d-cancel">Cancel·la</button></span>`
+      : t.due ? `<button type="button" class="btn btn-ghost btn-xs" id="dedit-${t.id}" data-act="d-edit" data-id="${t.id}" aria-label="Canvia la data de «${esc(t.title)}»: ${fmt(t.due)}">${ic('week', 14)}<span class="num">${fmt(t.due)}</span></button>`
+      : (pred && !pred.due) ? `<span class="muted meta">sense data</span>` : `<span class="pill pill-open">Per programar</span><button type="button" class="btn btn-xs" id="dedit-${t.id}" data-act="d-edit" data-id="${t.id}">${ic('week', 14)}Posa-hi data</button>`
+    return `<li class="task ${t.status === 'done' ? 'done' : ''}" id="task-${t.id}">
+      <button type="button" class="check ${t.status === 'done' ? 'on' : ''}" aria-label="${t.status === 'done' ? 'Torna a obrir' : 'Marca com a feta'}: ${esc(t.title)}" aria-pressed="${t.status === 'done'}" id="chk-${t.id}" data-act="toggle" data-id="${t.id}">${t.status === 'done' ? ic('check', 14) : ''}</button>
+      <span class="task-title">${esc(t.title)}</span>
+      <span class="task-end">${dateCell}<span class="avatar sm" title="${esc(who(t.assignee))}" aria-label="Responsable: ${esc(who(t.assignee))}">${initials(t.assignee)}</span></span>
+      <span class="task-sub">${pred ? `<span class="muted">${ic('right', 12)} després de «${esc(pred.title)}» · ${lagText(t.lag)}${pred.due || pred.status === 'done' ? '' : ' · espera la seva data'}</span>` : '<span class="muted">a l\'inici del projecte</span>'}${t.role ? `<span class="muted">· ${t.role}</span>` : ''}${waitPill}</span>
+    </li>`
+  }
+  const phaseSec = p => {
+    const ts = P.tasks.filter(t => t.phase === p.id)
+    const dn = ts.filter(t => t.status === 'done').length
+    return `<section aria-labelledby="pj-${p.id}"><div class="phase-head"><h3 id="pj-${p.id}">${p.name}</h3><span class="phase-meter" aria-hidden="true">${ts.map(t => `<i class="${t.status === 'done' ? 'on' : ''}"></i>`).join('')}</span><span class="muted meta">${dn} de ${ts.length} fetes${dn === ts.length && ts.length ? ' · fase acabada' : ''}</span>${p.id === 'imp' ? `<span class="spacer"></span><span class="muted meta">${ic('wallet', 12)} En acabar-la: 2n cobrament</span>` : ''}</div><ol style="list-style:none;margin:0;padding:0">${ts.map(taskRow).join('')}</ol></section>`
+  }
+  const payState = c => c === 'received' ? '<span class="pill t-sage">Cobrament rebut</span>' : c === 'pending' ? '<span class="pill t-sand">Cobrament pendent</span>' : c === 'ready' ? '<span class="pill t-sand">Cobrament pendent</span>' : '<span class="muted meta">quan s\'acabi Impartició</span>'
+  return `<div class="page">
+    <div>${backLink('Projectes')}
+      <div class="page-head"><div><h1 class="page-title">${OFFER.name}</h1>
+        <div class="page-head-meta"><span class="status t-sage">Actiu</span><a href="#" class="link-hover">Acme</a><span class="muted">Equip d'empresa</span><span class="muted">Inici ${fmt(P.start)}</span></div></div>
+        <div class="row"><button type="button" class="btn">${ic('chat', 16)}Parla amb un agent</button></div></div>
+    </div>
+    <div style="border-block:1px solid var(--line);padding:.625rem 0" class="row"><span style="font-weight:800;font-size:1.125rem" class="num">0 h</span><span class="muted">de 32 h</span><span class="muted">·</span><span class="num" style="font-weight:600">${done} de ${P.tasks.length} tasques fetes</span>${unscheduled ? `<span class="pill pill-open">${unscheduled} per programar</span>` : ''}</div>
+    <div class="tabs" role="tablist" aria-label="Seccions del projecte">${['Tasques', 'Fases', 'Client', 'Seguiment', 'Automatitzacions', 'Configuració'].map((l, i) => `<a href="#" class="tab" role="tab" aria-selected="${i === 0}">${l}</a>`).join('')}</div>
+    <div class="grid2">
+      <div class="stack">
+        ${banner}
+        <section class="card" aria-label="Tasques per fase"><div class="card-body" style="gap:.25rem">${PHASES.map(phaseSec).join('')}</div></section>
+      </div>
+      <div class="stack" style="position:sticky;top:8.5rem">
+        <section class="card" aria-labelledby="orig-t"><div class="card-body">
+          <h2 id="orig-t" class="card-title">Origen</h2>
+          <dl class="dl">
+            <dt>Oferta</dt><dd><a href="#" class="link-hover" data-go="2">${OFFER.name}</a><br><span class="muted meta">guanyada el dv. 11 des. 2026</span></dd>
+            <dt>Client</dt><dd><a href="#" class="link-hover">Acme</a></dd>
+            <dt>Plantilla</dt><dd><a href="#" class="link-hover" data-go="1">Formació</a></dd>
+            ${S.flag ? `<dt>Pressupost</dt><dd><a href="#" class="link-hover" data-go="5">P-2026-014</a> <span class="status t-teal">Acceptat</span><br>${flagLock()}</dd>` : ''}
+          </dl>
+        </div></section>
+        <section class="card" aria-labelledby="cob-t"><div class="card-body">
+          <h2 id="cob-t" class="card-title">Cobraments</h2>
+          <ul class="rows"><li class="row"><span style="flex:1"><b class="num">50 %</b> en guanyar</span>${payState(P.c1)}</li><li class="row"><span style="flex:1"><b class="num">50 %</b> en acabar Impartició</span>${payState(P.c2)}</li></ul>
+          <p class="help">L'equip veu si un cobrament és pendent o rebut, sense imports ni factures.</p>
+        </div></section>
+        <div class="proto-note"><b>Prototip · simula</b>
+          <span>Avui és ${fmt(TODAY4)}. Posa data a «Impartició» (per programar) i després canvia-la: surt la vista prèvia de «Reprograma les N següents».</span>
+          <button type="button" class="btn btn-xs" id="sim-postpone" data-act="sim-postpone" style="align-self:flex-start">S'ajorna la impartició una setmana</button>
+          <button type="button" class="btn btn-xs" id="sim-close" data-act="sim-close" style="align-self:flex-start">Tanca la fase Impartició</button>
+        </div>
+      </div>
+    </div>
+    <dialog class="modal narrow" id="dlg-lift" aria-labelledby="dlg-lift-t"><div class="modal-inner">
+      <h2 id="dlg-lift-t">Començar sense esperar el cobrament?</h2>
+      <p>«Elaboració del temari» deixarà d'esperar el 1r cobrament. Queda a l'activitat del projecte qui ho ha fet i quan.</p>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="lift-cancel">Cancel·la</button><button type="button" class="btn btn-primary" id="lift-ok" data-act="lift-ok">Treu l'espera</button></div>
+    </div></dialog>
+  </div>`
+}
+
+// ---------- Step 5: accounting
+function step5() {
+  const ready = S.proj?.c2ReadyOn || '2027-02-10'
+  if (!S.flag) return `<div class="page"><h1 class="page-title">Comptabilitat</h1>
+    <div class="alert alert-info">${ic('lock', 16)}<span>Sense la marca de comptabilitat aquesta pantalla no existeix i el menú no té el grup «Comptabilitat». L'equip només veu, al projecte, «50 % en acabar Impartició · Cobrament pendent», sense imports ni factures. Torna a marcar «Amb la marca de comptabilitat» a dalt.</span></div></div>`
+  const bell = S.bellOpen ? `<div class="bell-pop" role="dialog" aria-label="Avisos"><header>Avisos<button type="button" class="btn btn-ghost btn-xs" data-act="bell">Tanca</button></header>
+      <div class="notice unread"><span class="dot" aria-hidden="true"></span><div><p style="font-weight:600">A punt per facturar: Cobrament 2 · ${OFFER.name}</p><p class="muted meta">La fase Impartició s'ha acabat (${fmt(ready)}). 50 % del pressupost P-2026-014, 2.000,00 € de base.</p><a href="#" class="link meta">Obre el pressupost</a></div></div>
+      <div class="notice"><span style="width:.5rem"></span><div><p>A punt per facturar: Cobrament 1 · ${OFFER.name}</p><p class="muted meta">Oferta guanyada: el projecte s'ha creat. ${fmt('2026-12-11')}</p></div></div>
+    </div>` : ''
+  return shellInner(`<div class="page">
+    <div>${backLink('Vendes')}
+      <div class="page-head"><div><h1 class="page-title">Pressupost P-2026-014</h1><div class="page-head-meta"><span class="status t-teal">Acceptat</span><a href="#" class="link-hover">Acme</a><span class="muted">Oferta <a href="#" class="link-hover" data-go="2">${OFFER.name}</a></span><span class="muted">Projecte <a href="#" class="link-hover" data-go="4">${OFFER.name}</a></span></div></div>
+      <div class="row"><button type="button" class="btn">${ic('invoice', 16)}PDF</button></div></div>
+    </div>
+    <div class="alert alert-warning" role="status">${ic('bell', 16)}<span><b>1 fita a punt per facturar.</b> La fase Impartició del projecte s'ha acabat el ${fmt(ready)}. Res es factura sol: fes la factura quan vulguis.</span></div>
+    <div class="grid2">
+      <div class="stack">
+        <section class="card" aria-labelledby="fac-t"><div class="card-body">
+          <div class="row"><h2 id="fac-t" class="card-title">Facturació</h2><span class="spacer"></span><button type="button" class="btn btn-xs btn-ghost">${ic('edit', 14)}Edita el pla</button></div>
+          <p class="help">Pla de fites de la plantilla «Formació». Cada fita queda «a punt per facturar» quan arriba el seu moment.</p>
+          <div>
+            <div class="ms"><div><p style="font-weight:700">Cobrament 1 · 50 %</p><p class="muted meta">en guanyar · a punt des del ${fmt('2026-12-11')}</p></div><span class="status t-teal">Facturat · F-2027-003</span><span class="num" style="font-weight:600">2.000,00 €</span>
+              <p class="meta muted" style="grid-column:1/-1">Cobrada el ${fmt('2027-01-12')}. L'equip ja hi veu «Cobrament rebut».</p></div>
+            <div class="ms ready" id="ms2"><div><p style="font-weight:700">Cobrament 2 · 50 %</p><p class="meta">en acabar la fase Impartició · <b>a punt per facturar</b> des del ${fmt(ready)}</p></div><span class="status t-sand">${ic('bell', 12)}A punt per facturar</span><span class="num" style="font-weight:700">2.000,00 €</span>
+              <div class="row" style="grid-column:1/-1">${S.invoiced ? `<span class="pill t-sky">${ic('check', 12)}Esborrany de factura creat</span><a href="#" class="link meta">Obre l'esborrany</a><span class="muted meta">Emetre'l és una acció a part.</span>` : `<button type="button" class="btn btn-primary" id="mk-inv" data-act="invoice">${ic('invoice', 16)}Fes la factura de la fita «Cobrament 2»</button><span class="muted meta">Crea un esborrany; emetre'l continua sent una acció a part.</span>`}</div></div>
+          </div>
+          <div class="row" style="border-top:1.5px solid var(--b3);padding-top:.625rem"><span style="flex:1;font-weight:600">Facturat 2.000,00 € de 4.000,00 €</span><span class="muted">Pendent de facturar 2.000,00 €</span></div>
+        </div></section>
+        <section class="card card-quiet" aria-labelledby="lin-t"><div class="card-body">
+          <h2 id="lin-t" class="card-title">Línies</h2>
+          <table class="table"><tbody>${LINES.map(l => `<tr><td>${l.c}</td><td class="r num">${l.q} ${l.u}</td><td class="r num">${l.a} €</td></tr>`).join('')}<tr><td colspan="2" class="r" style="font-weight:700">Base</td><td class="r num" style="font-weight:700">4.000,00 €</td></tr></tbody></table>
+        </div></section>
+      </div>
+      <div class="stack">
+        <section class="card" aria-labelledby="home-t"><div class="card-body">
+          <h2 id="home-t" class="card-title">A l'Inici de comptabilitat</h2>
+          <div class="row" style="border:1.5px solid var(--edge);border-radius:var(--r-field);padding:.625rem .75rem"><span style="flex:1"><b>A punt per facturar</b><br><span class="muted meta">1 fita · 2.000,00 €</span></span>${ic('right', 16)}</div>
+          <p class="help">Una targeta a l'Inici i l'avís (campana i push) per a qui té la marca. Ningú més rep l'avís.</p>
+        </div></section>
+        <div class="proto-note"><b>Prototip</b><span>La campana és oberta: és l'avís que rep qui té la marca de comptabilitat quan es tanca l'última tasca de la fase lligada al cobrament.</span></div>
+      </div>
+    </div>
+  </div>`, bell)
+}
+function shellInner(content, bell) { return { content, bell } }
+
+// ---------- Render
+const STEPS = [['1', 'Plantilla'], ['2', 'Nova oferta'], ['3', 'Prepara el projecte'], ['3d', 'Prepara · fosc'], ['4', 'Projecte creat'], ['5', 'Comptabilitat']]
+const app = document.getElementById('app')
+let renderQueued = false
+function queueRender() { if (renderQueued) return; renderQueued = true; setTimeout(() => { renderQueued = false; render() }, 0) }
+function render() {
+  const active = document.activeElement
+  const keepId = S.focusId || (active && app.contains(active) ? active.id : null)
+  let sel = null
+  try { if (active && typeof active.selectionStart === 'number') sel = [active.selectionStart, active.selectionEnd] } catch { /* date and number inputs */ }
+  document.getElementById('steps').innerHTML = STEPS.map(([k, l]) => `<li><button type="button" id="nav-step-${k}" data-go="${k}" ${S.step === k ? 'aria-current="step"' : ''}><span class="n">${k === '3d' ? '3' : k}</span>${l}</button></li>`).join('')
+  app.classList.toggle('dark', S.step === '3d')
+  let html
+  if (S.step === '1') html = shell('projects', step1())
+  else if (S.step === '2') html = shell('clients', step2())
+  else if (S.step === '3' || S.step === '3d') html = shell('clients', step3())
+  else if (S.step === '4') html = shell('projects', step4())
+  else { const r = step5(); html = typeof r === 'string' ? shell('sales', r) : shell('sales', r.content, { bell: true, bellOpen: r.bell }) }
+  app.innerHTML = html.replace(/\.\.(?=[\s<"]|$)/g, '.')
+  document.getElementById('toasts').classList.toggle('dark', S.step === '3d')
+  const offer = document.getElementById('dlg-offer'); if (offer && !offer.open) offer.showModal()
+  const quote = document.getElementById('dlg-quote'); if (quote && !quote.open) quote.showModal()
+  if (keepId) {
+    const el = document.getElementById(keepId)
+    if (el) { el.focus({ preventScroll: true }); if (sel && !S.focusId) try { el.setSelectionRange(...sel) } catch { /* not a text field */ } }
+  }
+  S.focusId = null
+}
+function toast(msg, icon = 'check', action) {
+  const box = document.getElementById('toasts')
+  const el = document.createElement('div')
+  el.className = 'toast'
+  msg = msg.replace(/\.\.(?=\s|$)/g, '.')
+  el.innerHTML = `${ic(icon, 16)}<div style="flex:1">${msg}${action ? `<div style="margin-top:.375rem">${action}</div>` : ''}</div><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Tanca l'avís">${ic('close', 14)}</button>`
+  el.querySelector('button[aria-label]').addEventListener('click', () => el.remove())
+  el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { go(b.dataset.go); el.remove() }))
+  box.appendChild(el)
+  setTimeout(() => el.remove(), 9000)
+}
+function go(step) {
+  S.step = step
+  if (step === '5') S.bellOpen = true
+  if (step === '2' && S.s2 === 'quote') S.s2 = 'saved'
+  window.scrollTo(0, 0)
+  render()
+  document.getElementById(`nav-step-${step}`)?.focus({ preventScroll: true })
+}
+
+// ---------- Events
+document.getElementById('flag').addEventListener('change', e => { S.flag = e.target.checked; render() })
+document.getElementById('steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go) })
+app.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]')
+  if (g) { e.preventDefault(); go(g.dataset.go); return }
+  if (e.target.closest('a[href="#"]') && !e.target.closest('[data-act]')) { e.preventDefault(); return }
+  const a = e.target.closest('[data-act]'); if (!a) return
+  const act = a.dataset.act, id = a.dataset.id
+  if (act === 'pick') { S.tplPick = a.value; S.focusId = a.id; render(); return }
+  if (act === 'close-offer') { S.s2 = 'saved'; render(); return }
+  if (act === 'new-offer') { S.s2 = 'form'; render(); return }
+  if (act === 'quote') { S.s2 = 'quote'; render(); return }
+  if (act === 'close-quote') { S.s2 = 'saved'; S.focusId = 'mk-quote'; render(); return }
+  if (act === 'create-quote') { S.s2 = 'saved'; S.quote = true; S.focusId = 'win'; render(); toast('Pressupost P-2026-014 creat en esborrany i lligat a l\'oferta.'); return }
+  if (act === 'bell') { S.bellOpen = !S.bellOpen; render(); return }
+  if (act === 'invoice') { S.invoiced = true; render(); toast('Esborrany de factura creat per a «Cobrament 2». Res s\'envia sol: revisa\'l i emet-lo.', 'invoice'); return }
+  // Prepare
+  if (act === 'p-del') {
+    const st = S.prep, t = st.tasks.find(x => x.id === id), idx = st.tasks.indexOf(t)
+    const relinked = st.tasks.filter(x => x.after === id)
+    prepChange(s => {
+      relinked.forEach(x => { x.after = t.after; if (!t.after) { x.offset = t.offset || 0 } })
+      s.tasks.splice(idx, 1)
+    })
+    const next = st.tasks[Math.min(idx, st.tasks.length - 1)]
+    S.focusId = next ? `p-${next.id}-title` : 'p-start'
+    toast(`«${esc(t.title)}» treta.${relinked.length ? ` ${relinked.map(x => `«${esc(x.title)}»`).join(', ')} ara va després de ${t.after ? `«${esc(title(st, t.after))}»` : 'l\'inici'}, amb el seu marge.` : ''}`, 'trash')
+    return
+  }
+  if (act === 'p-add') {
+    const st = S.prep, phase = a.dataset.phase
+    const inPhase = st.tasks.filter(t => t.phase === phase)
+    const anchor = inPhase[inPhase.length - 1] || [...st.tasks].reverse().find(t => PHASES.findIndex(p => p.id === t.phase) < PHASES.findIndex(p => p.id === phase))
+    const nid = `n${st.seq++}`
+    prepChange(s => {
+      const at = anchor ? s.tasks.indexOf(anchor) + 1 : 0
+      s.tasks.splice(at, 0, { id: nid, title: 'Tasca nova', phase, role: '', after: anchor?.id ?? null, offset: 0, lag: { type: 'fix', min: 1, max: 1 }, waits: null, manual: null })
+    }, nid)
+    S.focusId = `p-${nid}-title`
+    return
+  }
+  if (act === 'p-unpin') { prepChange(s => { s.tasks.find(t => t.id === id).manual = null }, id); S.focusId = `p-${id}-date`; return }
+  if (act === 'p-create') { S.proj = makeProject(); toast(`Projecte «${OFFER.name}» creat. El 1r cobrament queda a punt per facturar.`); go('4'); return }
+  // Project
+  const P = S.proj
+  if (act === 'toggle') { const t = P.tasks.find(x => x.id === id); t.status = t.status === 'done' ? 'open' : 'done'; S.focusId = a.id; afterPhaseCheck(); render(); return }
+  if (act === 'lift') { document.getElementById('dlg-lift').showModal(); S.liftId = id; return }
+  if (act === 'lift-cancel') { document.getElementById('dlg-lift').close(); document.getElementById(`lift-${S.liftId}`)?.focus(); return }
+  if (act === 'lift-ok') { P.tasks.find(x => x.id === S.liftId).lifted = 'laia'; document.getElementById('dlg-lift').close(); S.focusId = `chk-${S.liftId}`; render(); toast('Espera treta. Queda a l\'activitat del projecte.'); return }
+  if (act === 'd-edit') { P.editing = id; S.focusId = `d-${id}`; render(); return }
+  if (act === 'd-cancel') { const was = P.editing; P.editing = null; S.focusId = `dedit-${was}`; render(); return }
+  if (act === 'd-save') { const v = document.getElementById(`d-${id}`).value; if (v) moveTask(id, v); return }
+  if (act === 'bn-apply') { const b = P.banner; b.changes.forEach(c => { P.tasks.find(t => t.id === c.id).due = c.to }); P.banner = null; S.focusId = `dedit-${b.id}`; render(); toast(`${b.changes.length} ${b.changes.length === 1 ? 'tasca reprogramada' : 'tasques reprogramades'}.`, 'refresh'); return }
+  if (act === 'bn-skip') { const b = P.banner; P.banner = null; S.focusId = `dedit-${b.id}`; render(); return }
+  if (act === 'sim-postpone') {
+    const t = P.tasks.find(x => x.lag?.type === 'open' && x.status !== 'done') || P.tasks.find(x => x.phase === 'imp')
+    if (!t) return
+    if (!t.due) { const pr = P.tasks.find(x => x.id === t.after); t.due = addWork(pr?.due || TODAY4, 10); planShift(P, t.id, {}).forEach(c => { P.tasks.find(x => x.id === c.id).due = c.to }) }
+    moveTask(t.id, addWork(t.due, 5)); return
+  }
+  if (act === 'sim-close') { P.tasks.forEach(t => { if (t.phase !== 'tanc') { t.status = 'done'; if (!t.due) t.due = TODAY4 } }); afterPhaseCheck(true); render(); return }
+})
+function moveTask(id, v) {
+  const P = S.proj, t = P.tasks.find(x => x.id === id)
+  const oldDates = Object.fromEntries(P.tasks.map(x => [x.id, x.due]))
+  const from = t.due
+  t.due = v; P.editing = null
+  const changes = planShift(P, id, oldDates)
+  P.banner = changes.length ? { id, from, kind: from ? 'move' : 'fill', changes } : null
+  S.focusId = changes.length ? 'bn-apply' : `dedit-${id}`
+  render()
+}
+function afterPhaseCheck(fromSim) {
+  const P = S.proj
+  const imp = P.tasks.filter(t => t.phase === 'imp')
+  if (imp.length && imp.every(t => t.status === 'done') && P.c2 !== 'ready') {
+    P.c2 = 'ready'; P.c2ReadyOn = imp.map(t => t.due).filter(Boolean).sort().pop() || TODAY4
+    toast('Fase Impartició acabada. El 2n cobrament queda a punt per facturar i s\'ha avisat qui porta la comptabilitat.', 'bell', S.flag ? '<button type="button" class="btn btn-xs" data-go="5">Mira-ho a Comptabilitat</button>' : '')
+  } else if (imp.some(t => t.status !== 'done') && P.c2 === 'ready') { P.c2 = 'later' }
+  void fromSim
+}
+// Inputs: template editor (live) and prepare screen (recompute).
+app.addEventListener('input', e => {
+  const el = e.target
+  if (el.dataset.p === 'title') { const t = S.prep.tasks.find(x => x.id === el.dataset.id); if (t) t.title = el.value }
+  if (el.dataset.tpl === 'title') { const t = S.tpl.tasks.find(x => x.id === el.dataset.id); if (t) t.title = el.value }
+})
+app.addEventListener('change', e => {
+  const el = e.target
+  if (el.dataset.tpl) {
+    const T = S.tpl, t = T.tasks.find(x => x.id === el.dataset.id), k = el.dataset.tpl, v = el.value
+    if (k === 'lagtype') { t.lag = { type: v, min: v === 'open' ? null : (t.lag?.min ?? 1), max: v === 'range' ? Math.max(t.lag?.max ?? 0, (t.lag?.min ?? 1) + 2) : (t.lag?.min ?? 1) } }
+    if (k === 'min') { t.lag.min = Math.max(0, +v || 0); if (t.lag.type === 'fix') t.lag.max = t.lag.min; if (t.lag.max < t.lag.min) t.lag.max = t.lag.min }
+    if (k === 'max') { t.lag.max = Math.max(t.lag.min, +v || 0) }
+    if (k === 'offset') t.offset = Math.max(0, +v || 0)
+    if (k === 'after') { t.after = v || null; if (t.after && !t.lag) t.lag = { type: 'fix', min: 1, max: 1 } }
+    if (k === 'waits') t.waits = v || null
+    if (k === 'pct') T.pay[+el.dataset.i].pct = +v || 0
+    if (k === 'when') T.pay[+el.dataset.i].when = v
+    queueRender(); return
+  }
+  const k = el.dataset.p; if (!k) return
+  const id = el.dataset.id
+  if (k === 'title') { prepChange(() => {}, id); return }
+  if (k === 'start') { prepChange(s => { s.start = el.value || null }); return }
+  if (k === 'person') { S.prep.roles[el.dataset.role] = el.value || null; queueRender(); return }
+  prepChange(s => {
+    const t = s.tasks.find(x => x.id === id)
+    if (k === 'role') t.role = el.value
+    if (k === 'date') t.manual = el.value || null
+    if (k === 'offset') t.offset = Math.max(0, +el.value || 0)
+    if (k === 'after') { t.after = el.value || null; if (t.after && !t.lag) t.lag = { type: 'fix', min: 1, max: 1 }; if (!t.after) t.offset = t.offset ?? 0 }
+    if (k === 'lagtype') { const v = el.value; t.lag = { type: v, min: v === 'open' ? null : (t.lag?.min ?? 1), max: v === 'range' ? Math.max(t.lag?.max ?? 0, (t.lag?.min ?? 1) + 2) : (t.lag?.min ?? 1) }; if (v === 'open') t.manual = null }
+    if (k === 'min') { t.lag.min = Math.max(0, +el.value || 0); if (t.lag.type === 'fix' || t.lag.max < t.lag.min) t.lag.max = t.lag.min }
+    if (k === 'max') { t.lag.max = Math.max(t.lag.min, +el.value || 0) }
+  }, k === 'date' ? id : null)
+})
+app.addEventListener('submit', e => {
+  const f = e.target.closest('[data-act="save-offer"]'); if (!f) return
+  e.preventDefault(); S.s2 = 'saved'; S.focusId = S.flag ? 'mk-quote' : 'win'; render()
+  toast('Oferta desada amb la plantilla «Formació».')
+})
+app.addEventListener('cancel', e => { if (e.target.id === 'dlg-offer' || e.target.id === 'dlg-quote') { e.preventDefault(); S.s2 = 'saved'; render() } }, true)
+
+render()
+</script>
+</body>
+</html>

@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototip r2 · De l'oferta al projecte</title>
+<style>
+@font-face { font-family: "DM Sans"; src: url("../../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype"); font-weight: 100 1000; font-style: normal; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; -webkit-font-smoothing: antialiased; background: #d9d2c4; color: #342f2b; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.proto { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 1rem; background: #e9e3d6; border-bottom: 1.5px dashed #6b6259; font-size: 0.8125rem; }
+.proto-title { font-weight: 800; letter-spacing: -0.01em; }
+.proto-title small { font-weight: 600; color: #5c554e; margin-left: 0.375rem; }
+.proto-steps { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.proto-steps button { font: inherit; font-weight: 600; padding: 0.3125rem 0.625rem; border: 1.5px solid transparent; border-radius: 0.5rem; background: transparent; color: inherit; cursor: pointer; }
+.proto-steps button:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.proto-steps button[aria-current="step"] { background: #342f2b; color: #fbf8f2; }
+.proto-steps .n { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.3125rem; border-radius: 999px; border: 1.5px solid currentColor; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.proto-flag { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; }
+.proto-flag input { width: 1rem; height: 1rem; accent-color: #4d5575; }
+.proto :focus-visible, .delta :focus-visible { outline: 3px solid #4d5575; outline-offset: 2px; }
+.delta { margin: 0; padding: 0.75rem 1rem 0.875rem; background: #e9e3d6; border-bottom: 1.5px solid #6b6259; }
+.delta h2 { margin: 0 0 0.375rem; font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.01em; }
+.delta ol { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; line-height: 1.45; max-width: 70rem; }
+.app, .toasts {
+  --b1: #fbf8f2; --b2: #f2ece0; --b3: #342f2b; --bc: #342f2b;
+  --primary: #4d5575; --pc: #f8f5ef; --accent: #e56343; --warning: #c98a2b;
+  --edge: var(--b3); --edge-ink: var(--bc); --btn-edge: var(--b3); --raise: var(--b1);
+  --sel-bg: var(--bc); --sel-fg: var(--b1); --sel-edge: var(--bc);
+  --chrome: var(--b1); --surface: var(--b1);
+  --line: color-mix(in oklab, var(--bc) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--bc) 62%, transparent);
+  --muted: color-mix(in oklab, var(--bc) 76%, transparent);
+  --hover: color-mix(in oklab, var(--bc) 6%, transparent);
+  --hatch: color-mix(in oklab, var(--bc) 16%, transparent);
+  --focus: #4d5575; --now: #4d5575;
+  --shadow-ink: #342f2b; --nav-card-fill: var(--b2); --nav-card-ink: var(--shadow-ink);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --pill-tone: 0%; --pill-base: var(--edge);
+  --r-sel: 0.375rem; --r-field: 0.5rem; --r-box: 0.875rem;
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  --day: 1.75rem;
+  color-scheme: light;
+  display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: calc(100vh - 3.25rem);
+  background: var(--b2); color: var(--bc); font-size: 0.875rem; line-height: 1.5;
+}
+.app.dark, .toasts.dark {
+  --b1: #24211e; --b2: #1b1917; --b3: #8f887d; --bc: #ede6d9;
+  --primary: #8f98bd; --pc: #1b1917; --warning: #e0a94f;
+  --edge: color-mix(in oklab, var(--b3) 45%, var(--b1)); --edge-ink: var(--b3); --btn-edge: var(--b3);
+  --raise: color-mix(in oklab, var(--bc) 6%, transparent);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--b1)); --sel-fg: var(--bc); --sel-edge: color-mix(in oklab, var(--primary) 70%, var(--b1));
+  --chrome: var(--b2); --surface: color-mix(in oklab, var(--bc) 6%, var(--b1));
+  --field-line: var(--b3); --hatch: color-mix(in oklab, var(--bc) 9%, transparent);
+  --focus: #a9b1d3; --now: #e0a94f;
+  --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--b3) 55%, var(--b2));
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --pill-tone: 50%; --pill-base: var(--b3);
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
+  color-scheme: dark;
+}
+.app :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ic { flex-shrink: 0; display: inline-block; vertical-align: middle; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.meta { font-size: 0.8125rem; line-height: 1.4; }
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+.link-hover { text-decoration: none; font-weight: 600; }
+.link-hover:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.side { background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; position: sticky; top: var(--proto-h, 3.25rem); height: calc(100vh - var(--proto-h, 3.25rem)); }
+.brand { height: 4rem; display: flex; align-items: center; gap: 0.625rem; padding: 0 1.25rem; font-weight: 800; font-size: 1.0625rem; letter-spacing: -0.02em; }
+.brand svg { width: 1.75rem; height: 1.75rem; }
+.side nav { display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem 0.75rem; overflow-y: auto; }
+.nav-group-label { padding: 0 0.75rem 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: calc(0.5rem - 1.5px) calc(0.75rem - 1.5px); border: 1.5px solid transparent; border-radius: var(--r-field); font-size: 0.875rem; font-weight: 500; text-decoration: none; cursor: pointer; }
+.nav-item > .ic { color: var(--muted); }
+.nav-item:hover > .ic, .nav-item[aria-current="page"] > .ic { color: var(--bc); }
+.nav-item:not([aria-current="page"]):hover .nav-label { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-label { flex: 1; }
+.nav-badge { border-radius: var(--r-sel); min-width: 1.25rem; text-align: center; font-size: 0.75rem; font-weight: 600; padding: 0 0.3125rem; border: 1.5px solid var(--edge); background: var(--tone-rose); }
+.account { margin-top: auto; padding: 0.75rem; }
+.account-box { display: flex; align-items: center; gap: 0.75rem; border: 1.5px solid var(--edge); border-radius: var(--r-box); background: var(--b2); padding: 0.5rem; }
+.avatar { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--tone-sand); font-weight: 700; flex-shrink: 0; }
+.avatar.sm { width: 1.75rem; height: 1.75rem; font-size: 0.75rem; }
+.top { position: sticky; top: var(--proto-h, 3.25rem); z-index: 20; height: 4rem; display: flex; align-items: center; gap: 0.5rem; padding: 0 2.5rem; background: var(--chrome); border-bottom: 1.5px solid var(--edge); }
+.timer { flex: 1; display: flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; min-width: 0; }
+.main-wrap { display: flex; flex-direction: column; min-width: 0; }
+main { padding: 1.5rem 2.5rem 4rem; max-width: 86rem; width: 100%; margin: 0 auto; }
+.page { display: flex; flex-direction: column; gap: 1rem; }
+.page-title { font-size: 1.75rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.page-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.875rem; margin-top: 0.375rem; }
+.card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--r-box); }
+.card-body { padding: 1rem 1.125rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.card-title { font-size: 1rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.875rem; font-size: 0.875rem; font-weight: 600; line-height: 1; border: 1.5px solid var(--btn-edge); border-radius: var(--r-field); background: var(--raise); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.btn-primary { background: var(--primary); color: var(--pc); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-primary:hover { color: var(--pc); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); transform: none; box-shadow: none; }
+.btn-xs { min-height: 1.75rem; padding: 0 0.5rem; font-size: 0.8125rem; gap: 0.3125rem; }
+.btn-square { width: 2.25rem; padding: 0; }
+.btn[disabled] { border-color: var(--line); background: var(--b2); color: var(--muted); box-shadow: none; transform: none; cursor: not-allowed; }
+.kbd { display: inline-flex; align-items: center; height: 1.25rem; padding: 0 0.3125rem; font-size: 0.75rem; border: 1.5px solid var(--field-line); border-radius: var(--r-sel); color: var(--muted); }
+.input, .select { background: var(--b1); border: 1.5px solid var(--field-line); border-radius: var(--r-field); min-height: 2.25rem; padding: 0 0.625rem; font-size: 0.875rem; }
+.input:focus, .select:focus { outline: 3px solid var(--focus); outline-offset: 2px; border-color: var(--b3); }
+.input-xs, .select-xs { min-height: 1.875rem; font-size: 0.8125rem; }
+.label { font-size: 0.875rem; font-weight: 600; }
+.form-control { display: flex; flex-direction: column; gap: 0.25rem; }
+.badge, .pill, .status { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; padding: 1px 0.5rem; border-radius: 999px; white-space: nowrap; line-height: 1.5; --pill-edge: color-mix(in oklab, var(--tone-fill, var(--edge)) var(--pill-tone), var(--pill-base)); border: 1.5px solid var(--pill-edge); background: var(--tone-fill, var(--b1)); }
+.t-sky { --tone-fill: var(--tone-sky); } .t-sage { --tone-fill: var(--tone-sage); } .t-sand { --tone-fill: var(--tone-sand); } .t-rose { --tone-fill: var(--tone-rose); } .t-teal { --tone-fill: var(--tone-teal); } .t-stone { --tone-fill: var(--b2); }
+.pill-open { background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); border-style: dashed; }
+.pill-bad { background: var(--b1); color: var(--bc); border-color: var(--accent); }
+.row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.spacer { flex: 1; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--bc); font-weight: 700; border-bottom-color: currentColor; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
+.lockline { display: inline-flex; align-items: center; gap: 0.3125rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.check { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--b3); border-radius: var(--r-sel); background: var(--b1); flex-shrink: 0; cursor: pointer; padding: 0; }
+.check.on { background: var(--bc); color: var(--b1); border-color: var(--bc); }
+.toasts { min-height: 0; background: transparent; position: fixed; right: 1rem; bottom: 1rem; z-index: 200; display: flex; flex-direction: column; gap: 0.5rem; max-width: min(26rem, calc(100vw - 2rem)); }
+.toast { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.75rem 0.875rem; background: var(--surface); color: var(--bc); border: 1.5px solid var(--edge); border-radius: var(--r-field); box-shadow: 4px 4px 0 var(--shadow-ink); font-size: 0.875rem; }
+.banner { border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); background: var(--surface); box-shadow: 4px 4px 0 var(--shadow-ink); }
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.table th { text-align: left; font-size: 0.75rem; font-weight: 600; padding: 0.375rem 0.5rem; border-bottom: 1.5px solid var(--b3); }
+.table td { padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table .r { text-align: right; }
+.diff-from { color: var(--muted); text-decoration: line-through; }
+.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background: var(--tone-sky); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .flash { animation: none; background: var(--tone-sky); }
+  .btn:hover { transform: none; }
+}
+
+/* Payment bar */
+.paybar { display: flex; gap: 0.375rem; align-items: stretch; min-height: 3.25rem; }
+.payseg { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.125rem; text-align: left; padding: 0.5rem 0.75rem; border: 1.5px solid var(--edge-ink); border-radius: var(--r-field); background: var(--tone-sand); font: inherit; font-size: 0.8125rem; font-weight: 600; line-height: 1.25; cursor: default; min-width: 0; }
+button.payseg { cursor: pointer; }
+button.payseg[aria-pressed="true"] { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.payseg b { font-size: 1rem; font-weight: 800; }
+.payseg.bad { background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); border-style: dashed; }
+
+/* Schematic chain */
+.track { display: flex; align-items: stretch; gap: 0.5rem; overflow-x: auto; padding: 0.25rem 0.125rem 0.75rem; }
+.sch-start, .sch-phase { border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); background: var(--b1); }
+.sch-start { display: flex; flex-direction: column; justify-content: center; gap: 0.375rem; padding: 0.625rem 0.75rem; min-width: 7.5rem; }
+.sch-start .peg { width: 2px; height: 1.25rem; background: var(--now); }
+.mini-pay { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 700; border: 1.5px solid var(--edge-ink); border-radius: 999px; padding: 0.125rem 0.5rem; background: var(--tone-sand); }
+.sch-phase { padding: 0.5rem; background: var(--phase, var(--b2)); display: flex; flex-direction: column; gap: 0.375rem; }
+.ph-prep { --phase: var(--tone-sky); }
+.ph-imp { --phase: var(--tone-sand); }
+.ph-tanc { --phase: var(--tone-sage); }
+.sch-ph-h { display: flex; align-items: center; gap: 0.375rem; font-weight: 800; font-size: 0.8125rem; padding: 0 0.25rem; }
+.sch-row { display: flex; align-items: center; gap: 0.5rem; }
+.sch-node { width: 9.75rem; min-height: 4.75rem; text-align: left; padding: 0.5rem 0.625rem; border: 1.5px solid var(--edge-ink); border-radius: var(--r-field); background: var(--b1); display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; cursor: default; }
+button.sch-node { cursor: pointer; }
+.sch-node[aria-pressed="true"], .gapbtn[aria-pressed="true"] { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.sch-node .k { font-size: 0.75rem; font-weight: 800; }
+.sch-node .nm { font-weight: 700; font-size: 0.875rem; line-height: 1.25; }
+.gapbtn { --w: 4.5rem; width: var(--w); min-width: var(--w); min-height: 4.75rem; border: 1.5px solid var(--edge-ink); border-radius: var(--r-field); background: var(--b1); position: relative; display: flex; align-items: center; justify-content: center; padding: 0.375rem; cursor: default; overflow: hidden; }
+button.gapbtn { cursor: pointer; }
+.gapbtn.fix { background: var(--b1); }
+.gapbtn.range { background: var(--tone-sand); }
+.gapbtn.open { background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); border-style: dashed; }
+.gapbtn .fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in oklab, var(--bc) 22%, var(--tone-sand)); border-right: 2px solid var(--bc); }
+.gapbtn .lab { position: relative; font-size: 0.75rem; font-weight: 800; text-align: center; line-height: 1.2; }
+
+/* Calendar */
+.g-scroll { overflow-x: auto; border: 1.5px solid var(--edge); border-radius: var(--r-box); background: var(--surface); }
+.g-row { display: grid; grid-template-columns: 11.5rem max-content; min-height: 2.5rem; }
+.g-row + .g-row { border-top: 1px solid var(--line); }
+.g-name { position: sticky; left: 0; z-index: 3; background: var(--surface); border-right: 1.5px solid var(--edge); padding: 0.375rem 0.5rem; display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.g-row.head { position: sticky; top: 0; z-index: 4; background: var(--surface); }
+.g-row.head .g-name { z-index: 5; font-size: 0.75rem; font-weight: 700; color: var(--muted); align-items: flex-end; padding-bottom: 0.5rem; }
+.g-row.ph .g-name { background: var(--phase, var(--b2)); font-weight: 800; min-height: 2.5rem; }
+.g-row.task .g-name { box-shadow: inset 4px 0 0 var(--phase, var(--edge)); }
+.nm { display: flex; gap: 0.5rem; align-items: flex-start; width: 100%; text-align: left; background: transparent; border: 0; padding: 0.25rem; border-radius: var(--r-sel); cursor: pointer; min-width: 0; }
+.nm .k { font-weight: 800; font-size: 0.75rem; width: 1rem; flex: none; padding-top: 0.125rem; }
+.nm .t { display: block; font-weight: 700; font-size: 0.875rem; line-height: 1.25; }
+.nm .s { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.3; }
+.nm[aria-pressed="true"] .t { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.g-canvas { position: relative; width: calc(var(--n) * var(--day) + 9rem); min-height: 0; }
+.g-row.head .g-canvas { height: 4.75rem; }
+.g-row.ph .g-canvas { height: 2.75rem; }
+.g-row.task .g-canvas { height: 7.5rem; }
+.g-bg { display: flex; height: 100%; }
+.g-bg > i { width: var(--day); flex: none; border-left: 1px solid var(--line); height: 100%; }
+.g-bg > i.off { background: var(--hover); }
+.dh { width: var(--day); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; font-size: 0.75rem; font-weight: 600; line-height: 1.15; padding-bottom: 0.25rem; border-left: 1px solid var(--line); height: 2.6rem; align-self: end; }
+.dh.off { background: var(--hover); color: var(--muted); }
+.dh .hol { color: var(--warning); }
+.g-bar { position: absolute; top: 0.4rem; height: 1.5rem; border: 1.5px solid var(--edge-ink); border-radius: 999px; background: var(--b1); display: flex; align-items: center; justify-content: center; padding: 0 0.375rem; z-index: 1; overflow: hidden; cursor: pointer; }
+.g-bar.fix { background: var(--b1); }
+.g-bar.range { background: var(--tone-sand); }
+.g-bar.open { background: repeating-linear-gradient(135deg, var(--b1) 0 4px, var(--hatch) 4px 8px); border-style: dashed; border-radius: var(--r-field); height: 1.7rem; }
+.g-bar.before { border-color: var(--accent); background: var(--b1); }
+.g-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in oklab, var(--bc) 28%, var(--tone-sand)); border-right: 2px solid var(--bc); }
+.g-bar .lab { position: relative; font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
+.g-bar[aria-pressed="true"] { box-shadow: 2px 2px 0 var(--shadow-ink); z-index: 2; }
+.g-chip { position: absolute; top: 2.15rem; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; min-width: 6.5rem; }
+.g-date { background: var(--b1); border: 1.5px solid var(--edge-ink); border-radius: var(--r-field); padding: 0.25rem 0.5rem; font-weight: 700; font-size: 0.8125rem; text-align: left; cursor: pointer; line-height: 1.25; }
+.g-date small { display: block; font-size: 0.75rem; font-weight: 600; }
+.g-date[aria-pressed="true"] { box-shadow: 2px 2px 0 var(--shadow-ink); }
+.g-date.bad { border-color: var(--accent); }
+.nudges { display: flex; gap: 0.25rem; }
+.nudges .btn { min-height: 1.75rem; }
+.g-now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--now); z-index: 1; pointer-events: none; }
+.g-now-lab, .g-flag { position: absolute; top: 0.2rem; z-index: 2; font-size: 0.75rem; font-weight: 800; white-space: nowrap; background: var(--surface); border: 1.5px solid var(--now); color: var(--now); border-radius: 999px; padding: 0 0.375rem; line-height: 1.4; }
+.g-flag { border-color: var(--edge-ink); color: var(--bc); background: var(--tone-sand); }
+.caption { font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
+
+/* Panel */
+.panel { border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); background: var(--surface); box-shadow: 3px 3px 0 var(--shadow-ink); padding: 0.875rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.panel h3 { font-size: 1rem; font-weight: 800; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choice { flex: 1; min-width: 8.5rem; text-align: left; border: 1.5px solid var(--edge); border-radius: var(--r-field); background: var(--b1); padding: 0.5rem 0.625rem; cursor: pointer; }
+.choice b { display: block; font-size: 0.875rem; }
+.choice span { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.choice[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--sel-edge); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.choice[aria-pressed="true"] span { color: inherit; }
+.stepper { display: inline-flex; align-items: center; }
+.stepper .btn { min-width: 2.25rem; }
+.stepper .input { width: 4rem; text-align: center; border-radius: 0; margin: 0 -1.5px; }
+.fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
+.who { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.actionbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 0.75rem 1rem; border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); background: var(--surface); }
+.tplcard { display: flex; flex-direction: column; gap: 0.125rem; align-items: flex-start; padding: 0.625rem 0.75rem; border: 1.5px solid var(--edge); border-radius: var(--r-field); background: var(--b1); cursor: pointer; min-width: 10rem; flex: 1; }
+.tplcard:has(:checked), .tplcard.on { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--sel-edge); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.tplcard input { accent-color: var(--primary); }
+.tplcard .meta { color: inherit; opacity: 0.85; }
+.task { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: start; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.task:first-child { border-top: 0; }
+.task-title { font-weight: 700; }
+.task.done .task-title { text-decoration: line-through; color: var(--muted); }
+.task-sub { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0.375rem 0.75rem; font-size: 0.8125rem; }
+.task-end { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; justify-content: flex-end; }
+.sim { border: 1.5px dashed var(--muted); border-radius: var(--r-box); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.sim b { font-weight: 800; }
+.bell-pop { position: absolute; right: 1rem; top: 3.6rem; width: min(24rem, calc(100vw - 2rem)); z-index: 30; background: var(--surface); border: 1.5px solid var(--edge); border-radius: var(--r-box); box-shadow: 6px 6px 0 var(--shadow-ink); }
+.bell-pop header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); font-weight: 700; }
+.notice { display: flex; gap: 0.75rem; padding: 0.875rem 1rem; font-size: 0.875rem; border-top: 1px solid var(--line); }
+.notice.unread { background: color-mix(in oklab, var(--tone-sky) 35%, transparent); }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--accent); border: 1px solid var(--edge); margin-top: 0.4rem; flex-shrink: 0; }
+.paycards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.paycard { border: 1.5px solid var(--edge); border-radius: var(--r-box); padding: 0.875rem 1rem; background: var(--surface); display: flex; flex-direction: column; gap: 0.375rem; }
+.paycard.ready { border-color: var(--edge-ink); background: color-mix(in oklab, var(--tone-sand) 55%, var(--surface)); box-shadow: 4px 4px 0 var(--shadow-ink); }
+.quote-box { border: 1.5px solid var(--edge-ink); border-radius: var(--r-box); padding: 1rem; background: var(--surface); display: flex; flex-direction: column; gap: 0.75rem; }
+details.more { border: 1.5px solid var(--edge); border-radius: var(--r-field); padding: 0.5rem 0.75rem; background: var(--surface); }
+details.more summary { cursor: pointer; font-weight: 700; }
+details.more[open] summary { margin-bottom: 0.5rem; }
+
+@media (max-width: 720px) {
+  .app { grid-template-columns: 1fr; }
+  .side { position: relative; top: 0; height: auto; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1.5px solid var(--edge); }
+  .side nav, .account { display: none; }
+  .brand { height: 3rem; }
+  .top { position: relative; top: 0; height: 3.25rem; padding: 0 0.75rem; }
+  main { padding: 1rem 0.75rem 6rem; }
+  .page-title { font-size: 1.375rem; }
+  .grid2, .paycards { grid-template-columns: 1fr; }
+  .g-row { grid-template-columns: 8.25rem max-content; }
+  .hide-sm { display: none !important; }
+  .who, .actionbar, .fields { flex-direction: column; align-items: stretch; }
+  .actionbar { position: sticky; bottom: 0.5rem; z-index: 15; box-shadow: 0 -2px 0 var(--shadow-ink); }
+  .actionbar .btn-primary { width: 100%; min-height: 2.75rem; }
+  .task { grid-template-columns: 1.5rem minmax(0, 1fr); }
+  .task-end { grid-column: 2; justify-content: flex-start; }
+  .sch-node { width: 8.5rem; }
+}
+</style>
+</head>
+<body>
+<div class="proto" id="proto" role="region" aria-label="Controls del prototip">
+  <span class="proto-title">Prototip r2<small>Grok · De l'oferta al projecte</small></span>
+  <ol class="proto-steps" id="steps"></ol>
+  <label class="proto-flag"><input type="checkbox" id="flag" checked> Amb la marca de comptabilitat</label>
+</div>
+<section class="delta" aria-labelledby="delta-h">
+  <h2 id="delta-h">Què he canviat i per què</h2>
+  <ol>
+    <li>La cadena es veu. El buit entre tasques té l'ample dels dies; el rang és una banda (el tall és el mínim); el marge obert és ratllat. Els 50 % seuen a l'inici i a la fase Impartició.</li>
+    <li>El camí curt queda en tres clics: triar «Formació», «Guanyada» i «Crea el projecte». La data d'inici ja ve de l'oferta. Editar és clicar una tasca o un buit.</li>
+    <li>A «Prepara el projecte» el calendari és l'editor. «−1 dia» i «+1 dia» mouen una tasca i les següents es recalculen. Al projecte ja creat, el mateix gest només proposa «Programa les N següents» o «Reprograma les N següents».</li>
+    <li>Treure una tasca es desfà. Les que la seguien passen a anar després de la predecessora, amb un avís.</li>
+    <li>Al projecte, el calendari va a dalt i la llista «després de … · marge» a sota. A 390 px el calendari es desplaça i la llista queda a l'amplada del telèfon.</li>
+    <li>Un dia no laborable posat a mà es conserva i s'avisa a la tasca. Esperar un cobrament es veu i no atura la feina.</li>
+    <li>Cada pantalla té una sola acció principal. El text llarg de la ronda 1 surt: el tipus de marge es tria amb tres targetes i la suma del pla es veu a la barra.</li>
+  </ol>
+</section>
+<div id="app" class="app"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script>
+'use strict'
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  play: '<path d="M8 5v14l11-7L8 5Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  plan: '<path d="M20 11V7a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H12M3.5 10H20M8 3v4M16 3v4M18 15v6M15 18h6"/>',
+}
+const ic = (n, s = 18) => `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic">${ICONS[n]}</svg>`
+const MARK = { silhouette: '16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89', retorn: '36,89 56,39 64,59 52,89', revers: '56,39 74,44 84,69 76,89' }
+const brandMark = () => `<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false">${Object.entries(MARK).map(([k, p]) => `<polygon points="${p}" fill="var(--mark-${k})"/>`).join('')}</svg>`
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+const HOLIDAYS = { '2026-12-25': 'Nadal', '2026-12-26': 'Sant Esteve', '2027-01-01': "Cap d'Any", '2027-01-06': 'Reis', '2027-03-26': 'Divendres Sant', '2027-03-29': 'Dilluns de Pasqua' }
+const D = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)) }
+const iso = dt => dt.toISOString().slice(0, 10)
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const dow = s => D(s).getUTCDay()
+const isWork = s => dow(s) !== 0 && dow(s) !== 6 && !HOLIDAYS[s]
+const nextWork = s => { let x = s; for (let i = 0; i < 60 && !isWork(x); i++) x = addDays(x, 1); return x }
+const addWork = (s, n) => { if (n <= 0) return nextWork(s); let x = s, k = 0; while (k < n) { x = addDays(x, 1); if (isWork(x)) k++ } return x }
+const subWork = (s, n) => { let x = s, k = 0; while (k < n) { x = addDays(x, -1); if (isWork(x)) k++ } return x }
+const workBetween = (a, b) => { if (!a || !b || b <= a) return 0; let x = a, k = 0; while (x < b) { x = addDays(x, 1); if (isWork(x)) k++ } return k }
+const daysBetween = (a, b) => Math.round((D(b) - D(a)) / 86400000)
+const WD = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const WD2 = ['dg', 'dl', 'dt', 'dc', 'dj', 'dv', 'ds']
+const WDL = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte']
+const MS = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const MES = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre']
+const fmt = s => s ? `${WD[dow(s)]} ${D(s).getUTCDate()} ${MS[D(s).getUTCMonth()]}` : '—'
+const fmtShort = s => `${D(s).getUTCDate()} ${MS[D(s).getUTCMonth()]}`
+const fmtLong = s => `${WDL[dow(s)]} ${D(s).getUTCDate()} de ${MES[D(s).getUTCMonth()]} de ${D(s).getUTCFullYear()}`
+const notWorkReason = s => HOLIDAYS[s] ? `festiu (${HOLIDAYS[s]})` : WDL[dow(s)]
+const BASE = 400000
+const money = cents => { const neg = cents < 0; const v = Math.abs(Math.round(cents)); const euros = Math.floor(v / 100); const c = String(v % 100).padStart(2, '0'); return `${neg ? '−' : ''}${String(euros).replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${c} €` }
+const pctCents = pct => Math.round(BASE * (Number(pct) || 0) / 100)
+
+const PEOPLE = [{ id: 'laia', name: 'Laia Soler' }, { id: 'marta', name: 'Marta Puig' }, { id: 'jordi', name: 'Jordi Vidal' }, { id: 'nuria', name: 'Núria Camps' }]
+const who = id => PEOPLE.find(p => p.id === id)?.name ?? 'Sense persona'
+const initials = name => name.split(' ').map(w => w[0]).join('')
+const PHASES = [{ id: 'prep', name: 'Preparació' }, { id: 'imp', name: 'Impartició' }, { id: 'tanc', name: 'Tancament' }]
+const phaseName = id => PHASES.find(p => p.id === id)?.name ?? ''
+const ROLES = ['Formador', 'Gestor']
+const TEMPLATE_TASKS = [
+  { id: 't1', title: "Validació de l'índex", phase: 'prep', role: 'Gestor', after: null, offset: 2, lag: null, waits: null },
+  { id: 't2', title: 'Elaboració del temari', phase: 'prep', role: 'Formador', after: 't1', lag: { type: 'range', min: 5, max: 8 }, waits: 'c1' },
+  { id: 't3', title: 'Impartició de la formació', phase: 'imp', role: 'Formador', after: 't2', lag: { type: 'open', min: null, max: null }, waits: null },
+  { id: 't4', title: 'Elaboració de certificats', phase: 'tanc', role: 'Gestor', after: 't3', lag: { type: 'fix', min: 2, max: 2 }, waits: null },
+  { id: 't5', title: 'Tancament del projecte', phase: 'tanc', role: 'Gestor', after: 't4', lag: { type: 'fix', min: 1, max: 1 }, waits: null },
+]
+const LINES = [
+  { c: 'Preparació i temari', q: '1', u: 'servei', a: 120000 },
+  { c: 'Impartició de la formació (16 h)', q: '16', u: 'h', a: 240000 },
+  { c: 'Certificats i tancament', q: '1', u: 'servei', a: 40000 },
+]
+const OFFER = { name: 'Formació Power BI per a Acme', client: 'Acme', expected: '2027-01-06', hours: 32 }
+const TODAY4 = '2027-01-19'
+const clone = o => JSON.parse(JSON.stringify(o))
+const lagText = lag => !lag || lag.type === 'open' ? 'marge obert' : lag.type === 'range' ? `${lag.min}–${lag.max} dies` : `${lag.min} ${lag.min === 1 ? 'dia' : 'dies'}`
+const whenLabel = w => w === 'win' ? 'en guanyar' : w === 'end' ? 'en acabar el projecte' : w === 'date' ? 'en una data' : `en acabar ${phaseName(String(w).split(':')[1])}`
+const dayWord = n => `${n} ${n === 1 ? 'dia' : 'dies'}`
+
+const S = {
+  step: '1', flag: true, live: '', focusId: null, sel: null, undo: null,
+  tpl: { tasks: clone(TEMPLATE_TASKS), pay: [{ id: 'c1', label: 'Cobrament 1', pct: 50, when: 'win' }, { id: 'c2', label: 'Cobrament 2', pct: 50, when: 'phase:imp' }] },
+  s2: 'form', tplPick: 'formacio', quote: false, more: false, filter: 'all',
+  prep: null, prepDirty: false, proj: null, bellOpen: false, invoiced: false, seq: 6,
+}
+function freshPrep() {
+  return { start: OFFER.expected, tasks: clone(S.tpl.tasks).map(t => ({ ...t, manual: null })), roles: { Formador: 'marta', Gestor: 'laia' }, flash: {} }
+}
+S.prep = freshPrep()
+
+function compute(st) {
+  const startEff = st.start ? nextWork(st.start) : null
+  const out = {}, warns = []
+  if (st.start && startEff !== st.start) warns.push({ k: 'start', t: `El ${fmtShort(st.start)} és ${notWorkReason(st.start)}. El projecte comença el ${fmt(startEff)}.` })
+  if (!st.start) warns.push({ k: 'nostart', t: 'Sense data d\'inici, les tasques no tenen data i el projecte neix en esborrany.' })
+  for (const t of st.tasks) {
+    const r = { date: null, reason: null, maxDate: null, warn: null, bad: false }
+    const pred = t.after ? out[t.after] : null
+    const lag = t.lag || { type: 'fix', min: 1, max: 1 }
+    if (t.manual) {
+      r.date = t.manual
+      const bits = []
+      if (!isWork(t.manual)) { bits.push(`${notWorkReason(t.manual)}, es conserva`); warns.push({ k: 'nw', id: t.id, t: `«${t.title}» cau en ${notWorkReason(t.manual)} (${fmtShort(t.manual)}). Es conserva.` }) }
+      if (pred?.date && t.manual < pred.date) { bits.push('Abans de la tasca anterior'); r.bad = true; warns.push({ k: 'before', id: t.id, t: `«${t.title}» queda abans que «${titleOf(st.tasks, t.after)}».` }) }
+      else if (pred?.date && t.lag?.type === 'range' && t.manual > addWork(pred.date, t.lag.max)) { bits.push(`Passa del màxim (${t.lag.max} dies)`); warns.push({ k: 'max', id: t.id, t: `«${t.title}» queda ${workBetween(pred.date, t.manual)} dies laborables després de «${titleOf(st.tasks, t.after)}». El màxim és ${t.lag.max}.` }) }
+      if (bits.length) r.warn = bits.join(' · ')
+    } else if (!t.after) {
+      if (startEff) r.date = addWork(startEff, t.offset || 0); else r.reason = 'nostart'
+    } else if (!pred || !pred.date) r.reason = pred?.reason === 'nostart' ? 'nostart' : 'pred'
+    else if (lag.type === 'open') r.reason = 'open'
+    else { r.date = addWork(pred.date, lag.min); if (lag.type === 'range') r.maxDate = addWork(pred.date, lag.max) }
+    out[t.id] = r
+  }
+  for (const r of ROLES) if (!st.roles[r] && st.tasks.some(t => t.role === r)) warns.push({ k: 'role', role: r, t: `Ningú fa de ${r}.` })
+  return { out, warns, startEff }
+}
+const titleOf = (tasks, id) => tasks.find(t => t.id === id)?.title ?? ''
+function sortByPhase(st) {
+  const idx = new Map(st.tasks.map((t, i) => [t.id, i]))
+  st.tasks.sort((a, b) => PHASES.findIndex(p => p.id === a.phase) - PHASES.findIndex(p => p.id === b.phase) || (idx.get(a.id) - idx.get(b.id)))
+}
+function prepChange(mutator, editedId) {
+  const before = compute(S.prep).out
+  mutator(S.prep)
+  sortByPhase(S.prep)
+  S.prep.tasks.forEach((t, i) => {
+    if (t.after && !S.prep.tasks.slice(0, i).some(x => x.id === t.after)) {
+      t.after = i ? S.prep.tasks[i - 1].id : null
+      if (!t.after) { t.offset = t.offset || 0; t.lag = null } else if (!t.lag) t.lag = { type: 'fix', min: 1, max: 1 }
+    }
+  })
+  const after = compute(S.prep).out
+  const flash = {}
+  for (const t of S.prep.tasks) {
+    if (t.id === editedId || !before[t.id]) continue
+    if (before[t.id].date !== after[t.id].date) flash[t.id] = before[t.id].date ?? 'none'
+  }
+  S.prep.flash = flash
+  const n = Object.keys(flash).length
+  const edited = editedId && S.prep.tasks.find(t => t.id === editedId)
+  const parts = []
+  if (edited) parts.push(`${edited.title}: ${after[edited.id]?.date ? fmt(after[edited.id].date) : 'sense data'}`)
+  if (n) parts.push(`S'han recalculat ${n} ${n === 1 ? 'tasca' : 'tasques'}: ${S.prep.tasks.filter(t => flash[t.id]).map(t => `${t.title}, ${after[t.id].date ? fmt(after[t.id].date) : 'sense data'}`).join('; ')}`)
+  S.live = parts.join('. ')
+  queueRender()
+}
+function touch(mutator, editedId) { S.prepDirty = true; prepChange(mutator, editedId) }
+function setLag(t, type) {
+  const min = t.lag && t.lag.min != null ? t.lag.min : 1
+  if (type === 'open') { t.lag = { type, min: null, max: null }; t.manual = null }
+  else if (type === 'range') t.lag = { type, min, max: Math.max(t.lag?.max || 0, min + 3) }
+  else t.lag = { type: 'fix', min, max: min }
+}
+function payById(id) { return S.tpl.pay.find(p => p.id === id) }
+function waitPhrase(id) {
+  const i = S.tpl.pay.findIndex(p => p.id === id)
+  if (i < 0) return 'un cobrament'
+  return `el ${i + 1}r cobrament`.replace('1r', '1r').replace('2r', '2n').replace('3r', '3r')
+}
+function waitShort(id) {
+  const i = S.tpl.pay.findIndex(p => p.id === id)
+  return i < 0 ? 'cobrament' : `${i + 1}r`.replace('2r', '2n').replace('3r', '3r')
+}
+
+const NAV = flag => [
+  { g: 'Dia a dia', items: [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']] },
+  { g: 'Projectes i clients', items: [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal', 2], ['conversations', 'Converses', 'chat']] },
+  ...(flag ? [{ g: 'Comptabilitat', items: [['acc', 'Inici', 'pie'], ['sales', 'Vendes', 'invoice'], ['exp', 'Despeses', 'wallet'], ['accset', 'Configuració', 'sliders']] }] : []),
+  { g: 'Empresa', items: [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']] },
+]
+function shell(current, content, opts = {}) {
+  return `<aside class="side" aria-label="Menú"><div class="brand">${brandMark()}<span>Minerva Whitespring</span></div>
+    <nav aria-label="Menú principal">${NAV(S.flag).map((grp, gi) => `<div role="group" aria-labelledby="ng${gi}"><p class="nav-group-label" id="ng${gi}">${grp.g}</p><ul>${grp.items.map(([k, l, i, w]) => `<li><a href="#" class="nav-item" ${k === current ? 'aria-current="page"' : ''}>${ic(i)}<span class="nav-label">${l}</span>${w ? `<span class="nav-badge num">${w}</span>` : ''}</a></li>`).join('')}</ul></div>`).join('')}</nav>
+    <div class="account"><div class="account-box"><span class="avatar" aria-hidden="true">L</span><span style="flex:1;min-width:0;line-height:1.25"><span style="display:block;font-weight:600;font-size:.875rem">Laia Soler</span><span class="muted" style="font-size:.75rem">Administració</span></span><button type="button" class="btn btn-ghost btn-square" aria-label="Tanca la sessió">${ic('logout', 16)}</button></div></div>
+  </aside><div class="main-wrap"><header class="top"><div class="timer"><button type="button" class="btn btn-square" aria-label="Comença el temporitzador">${ic('play', 16)}</button><span class="muted">Cap temporitzador en marxa</span></div>
+    <button type="button" class="btn hide-sm">${ic('search', 16)}Cerca<span class="kbd">⌘K</span></button>
+    <button type="button" class="btn hide-sm">${ic('chat', 16)}Assistent<span class="kbd">⌘J</span></button>
+    <button type="button" class="btn btn-square" aria-label="Avisos${opts.bell ? ', 1 sense llegir' : ''}" aria-expanded="${!!opts.bellOpen}" data-act="bell" style="position:relative">${ic('bell', 16)}${opts.bell ? '<span class="dot" style="position:absolute;top:.3rem;right:.3rem;margin:0"></span>' : ''}</button>
+    ${opts.bellOpen || ''}</header><main id="main">${content}</main></div>
+    <div class="sr-only" aria-live="polite">${esc(S.live)}</div>`
+}
+
+function gapWidth(lag) {
+  if (!lag || lag.type === 'open') return '7.5rem'
+  const days = lag.type === 'range' ? (lag.max || 0) : (lag.min || 0)
+  return Math.min(16, Math.max(4.5, 2.2 + days * 0.72)).toFixed(2) + 'rem'
+}
+function gapAria(task, tasks) {
+  const pred = task.after ? titleOf(tasks, task.after) : 'l\'inici'
+  if (!task.after && task.offset != null && !task.lag) return `${task.offset} dies laborables entre l'inici i «${task.title}»`
+  if (!task.lag || task.lag.type === 'open') return `Marge obert entre «${pred}» i «${task.title}». Sense data fins que algú la decideixi.`
+  if (task.lag.type === 'range') return `Marge de ${task.lag.min} a ${task.lag.max} dies laborables entre «${pred}» i «${task.title}». Es planifica al mínim.`
+  return `Marge fix de ${dayWord(task.lag.min)} laborables entre «${pred}» i «${task.title}».`
+}
+function blocksFor(tasks) {
+  const out = [{ kind: 'start' }]
+  let box = null
+  for (const t of tasks) {
+    const pred = t.after ? tasks.find(x => x.id === t.after) : null
+    const gap = { kind: t.after ? 'gap' : 'off', task: t }
+    if (!box || box.phase !== t.phase) {
+      out.push(gap)
+      box = { kind: 'phase', phase: t.phase, items: [] }
+      out.push(box)
+    } else box.items.push(gap)
+    box.items.push({ kind: 'node', task: t })
+  }
+  return out
+}
+function payChips(when) {
+  return S.tpl.pay.filter(p => p.when === when).map(p => `<span class="mini-pay">${p.pct} % ${esc(whenLabel(p.when))}</span>`).join('')
+}
+function schematic(tasks, interactive) {
+  const pressed = (kind, id) => interactive && S.sel && S.sel.kind === kind && S.sel.id === id
+  const node = (t, i) => {
+    const wait = t.waits ? `espera ${waitShort(t.waits)}` : ''
+    const body = `<span class="k num">${i + 1}</span><span class="nm">${esc(t.title)}</span><span class="meta">${esc(t.role || 'Sense rol')}${wait ? ` · ${esc(wait)}` : ''}</span>`
+    if (!interactive) return `<div class="sch-node">${body}</div>`
+    return `<button type="button" class="sch-node" id="taskbtn-${t.id}" data-act="sel" data-kind="task" data-id="${t.id}" aria-pressed="${pressed('task', t.id)}" aria-label="${esc(t.title)}, ${esc(t.role || 'sense rol')}${wait ? `, ${esc(wait)}` : ''}">${body}</button>`
+  }
+  const gap = t => {
+    const off = !t.after
+    const lag = off ? null : (t.lag || { type: 'fix', min: 1, max: 1 })
+    const type = off ? 'fix' : (lag.type || 'fix')
+    const label = off ? dayWord(t.offset || 0) : (type === 'open' ? 'Obert' : lagText(lag))
+    const w = off ? gapWidth({ type: 'fix', min: t.offset || 0, max: t.offset || 0 }) : gapWidth(lag)
+    const fill = !off && type === 'range' && lag.max ? `width:${Math.round((lag.min / lag.max) * 100)}%` : ''
+    const kind = off ? 'off' : 'gap'
+    const inner = `${fill ? `<span class="fill" style="${fill}"></span>` : ''}<span class="lab">${esc(label)}</span>`
+    const aria = gapAria(t, tasks)
+    if (!interactive) return `<div class="gapbtn ${type}" style="--w:${w}" role="img" aria-label="${esc(aria)}">${inner}</div>`
+    return `<button type="button" class="gapbtn ${type}" id="gap-${t.id}" style="--w:${w}" data-act="sel" data-kind="${kind}" data-id="${t.id}" aria-pressed="${pressed(kind, t.id)}" aria-label="${esc(aria)}. Canvia'l.">${inner}</button>`
+  }
+  const html = blocksFor(tasks).map(b => {
+    if (b.kind === 'start') return `<div class="sch-start"><span class="peg" aria-hidden="true"></span><span style="font-weight:800">Inici</span>${payChips('win')}</div>`
+    if (b.kind === 'gap' || b.kind === 'off') return gap(b.task)
+    const p = PHASES.find(x => x.id === b.phase)
+    const headPay = payChips('phase:' + b.phase)
+    return `<section class="sch-phase ph-${b.phase}" aria-label="${esc(p.name)}"><div class="sch-ph-h"><span>${esc(p.name)}</span>${headPay}${interactive ? `<button type="button" class="btn btn-ghost btn-xs" data-act="add" data-phase="${b.phase}">${ic('plus', 14)}Tasca</button>` : ''}</div><div class="sch-row">${b.items.map(it => it.kind === 'node' ? node(it.task, tasks.indexOf(it.task)) : gap(it.task)).join('')}</div></section>`
+  }).join('')
+  const summary = tasks.map((t, i) => `${i + 1}. ${t.title}${t.after ? `, ${lagText(t.lag)} després de ${titleOf(tasks, t.after)}` : ''}`).join('; ')
+  return `<div class="track" role="group" aria-label="Cadena de la plantilla. ${esc(summary)}">${html}</div>`
+}
+function payBar(edit) {
+  const pays = S.tpl.pay
+  const sum = pays.reduce((a, p) => a + (Number(p.pct) || 0), 0)
+  const segs = pays.map(p => {
+    const label = `${p.pct} % ${whenLabel(p.when)}${S.flag ? `, ${money(pctCents(p.pct))}` : ''}`
+    const inner = `<b class="num">${p.pct} %</b><span>${esc(whenLabel(p.when))}</span>${S.flag ? `<span class="num">${money(pctCents(p.pct))}</span>` : ''}`
+    const flex = Math.max(Number(p.pct) || 0, 12)
+    if (!edit) return `<div class="payseg" style="flex:${flex}">${inner}</div>`
+    const on = S.sel && S.sel.kind === 'pay' && S.sel.id === p.id
+    return `<button type="button" class="payseg" style="flex:${flex}" data-act="sel" data-kind="pay" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(label)}">${inner}</button>`
+  }).join('')
+  const bad = sum === 100 ? '' : `<div class="payseg bad" style="flex:${Math.max(Math.abs(100 - sum), 12)}">${sum < 100 ? `Falta ${100 - sum} %` : `Sobra ${sum - 100} %`}</div>`
+  return `<div class="paybar" role="group" aria-label="Pla de cobrament. Suma ${sum} %.">${segs}${bad}</div>`
+}
+
+function extent(start, dates, undated) {
+  if (!start && !dates.length) return null
+  const all = dates.slice()
+  if (start) all.push(start)
+  if (!all.length) return null
+  let min = all.reduce((a, b) => a < b ? a : b)
+  let max = all.reduce((a, b) => a > b ? a : b)
+  if (undated) max = addDays(max, 12)
+  let from = min
+  while (dow(from) !== 1) from = addDays(from, -1)
+  let to = addDays(max, 3)
+  while (dow(to) !== 0) to = addDays(to, 1)
+  const days = []
+  for (let d = from; d <= to && days.length < 84; d = addDays(d, 1)) days.push(d)
+  return { from, days }
+}
+const L = n => `calc(${n} * var(--day))`
+const W = n => `calc(${Math.max(n, 0.75)} * var(--day))`
+function gantt(spec) {
+  const { tasks, dates, start, interactive, flash } = spec
+  const dated = []
+  tasks.forEach(t => { const r = dates[t.id]; if (r?.date) dated.push(r.date); if (r?.maxDate) dated.push(r.maxDate) })
+  const undated = tasks.some(t => !dates[t.id]?.date)
+  const ext = extent(start, dated, undated)
+  if (!ext) return `<p class="caption">Sense data d'inici no hi ha calendari. El projecte neix en esborrany.</p>${schematic(tasks, interactive)}`
+  const { from, days } = ext
+  const col = d => d ? daysBetween(from, d) : 0
+  const inRange = d => d && d >= days[0] && d <= days[days.length - 1]
+  const month = MES[D(days[0]).getUTCMonth()]
+  const month2 = MES[D(days[days.length - 1]).getUTCMonth()]
+  const headLabel = month === month2 ? `${month} ${D(days[0]).getUTCFullYear()}` : `${MS[D(days[0]).getUTCMonth()]} – ${MS[D(days[days.length - 1]).getUTCMonth()]}`
+  const dayHeads = days.map(d => {
+    const off = !isWork(d)
+    const hol = HOLIDAYS[d]
+    return `<span class="dh ${off ? 'off' : ''}"><span aria-hidden="true">${WD2[dow(d)]}</span><span aria-hidden="true" class="num">${D(d).getUTCDate()}</span>${hol ? `<span class="hol" aria-hidden="true">${ic('warn', 10)}</span>` : ''}<span class="sr-only">${fmtLong(d)}${hol ? `, festiu, ${hol}` : off ? ', no laborable' : ''}</span></span>`
+  }).join('')
+  const bg = `<div class="g-bg" aria-hidden="true">${days.map(d => `<i class="${isWork(d) ? '' : 'off'}"></i>`).join('')}</div>`
+  const now = start && inRange(start) ? `<span class="g-now" style="left:${L(col(start))}"></span>` : ''
+  const win = S.tpl.pay.find(p => p.when === 'win')
+  const nowLab = start && inRange(start) ? `<span class="g-now-lab" style="left:${L(col(start))}">Inici${win ? ` · ${win.pct} %` : ''}</span>` : ''
+  const rows = [`<div class="g-row head"><div class="g-name">${esc(headLabel)}</div><div class="g-canvas" style="--n:${days.length}"><div class="g-bg" aria-hidden="true">${dayHeads}</div>${now}${nowLab}</div></div>`]
+  for (const p of PHASES) {
+    const ts = tasks.filter(t => t.phase === p.id)
+    const phasePay = S.tpl.pay.find(pay => pay.when === 'phase:' + p.id)
+    let endCol = null
+    for (const t of ts) {
+      const r = dates[t.id]
+      if (r?.date) endCol = col(r.date)
+      else if (r?.reason === 'open') {
+        const pred = t.after && dates[t.after]?.date
+        if (pred) endCol = col(pred) + 12
+      }
+    }
+    const flag = phasePay && endCol != null ? `<span class="g-flag" style="left:${L(endCol)}">${phasePay.pct} % en acabar</span>` : ''
+    rows.push(`<div class="g-row ph ph-${p.id}" style="--phase:var(--tone-${p.id === 'prep' ? 'sky' : p.id === 'imp' ? 'sand' : 'sage'})"><div class="g-name"><span>${esc(p.name)}</span>${phasePay ? `<span class="mini-pay">${phasePay.pct} %</span>` : ''}${interactive && spec.allowAdd ? `<button type="button" class="btn btn-ghost btn-xs" data-act="add" data-phase="${p.id}" aria-label="Afegeix una tasca a ${esc(p.name)}">${ic('plus', 14)}</button>` : ''}</div><div class="g-canvas" style="--n:${days.length}">${bg}${now}${flag}</div></div>`)
+    ts.forEach(t => {
+      const i = tasks.indexOf(t)
+      const r = dates[t.id] || {}
+      const pred = t.after ? tasks.find(x => x.id === t.after) : null
+      const predDate = t.after ? dates[t.after]?.date : start
+      const sub = t.after ? `després de «${titleOf(tasks, t.after)}» · ${lagText(t.lag)}` : `${dayWord(t.offset || 0)} des de l'inici`
+      const wait = t.waits ? ` · espera el ${waitShort(t.waits)}` : ''
+      const flashed = flash && flash[t.id]
+      const on = S.sel && S.sel.kind === 'task' && S.sel.id === t.id
+      const canPlace = interactive && r.reason !== 'pred' && r.reason !== 'nostart' && t.status !== 'done'
+      const name = `<button type="button" class="nm ${flashed ? 'flash' : ''}" id="nm-${t.id}" data-act="sel" data-kind="task" data-id="${t.id}" ${canPlace ? `data-nudge-for="${t.id}" aria-keyshortcuts="ArrowLeft ArrowRight"` : ''} aria-pressed="${on}"><span class="k num">${i + 1}</span><span><span class="t">${esc(t.title)}</span><span class="s">${esc(sub)}${esc(wait)}${flashed ? ' · nova data' : ''}${t.manual ? ' · a mà' : ''}</span></span></button>`
+      let bar = ''
+      let chip = ''
+      if (predDate && r.date && inRange(r.date)) {
+        const left = col(predDate) + (r.date > predDate ? 1 : 0)
+        const spanEnd = r.maxDate && r.maxDate > r.date ? r.maxDate : r.date
+        const widthDays = Math.max(daysBetween(predDate, spanEnd), 1)
+        const type = r.bad ? 'before' : (t.lag?.type || (t.after ? 'fix' : 'fix'))
+        const fill = t.lag?.type === 'range' && r.maxDate && r.date <= r.maxDate ? Math.round(daysBetween(predDate, r.date) / Math.max(daysBetween(predDate, r.maxDate), 1) * 100) : 0
+        const lab = t.lag?.type === 'range' ? `${t.lag.min}–${t.lag.max}` : t.lag?.type === 'open' ? 'Obert' : dayWord(workBetween(predDate, r.date))
+        const gapKind = t.after ? 'gap' : 'off'
+        bar = `<button type="button" class="g-bar ${type}" style="left:${L(left)};width:${W(widthDays)}" data-act="sel" data-kind="${gapKind}" data-id="${t.id}" aria-pressed="${S.sel && S.sel.kind === gapKind && S.sel.id === t.id}" aria-label="${esc(gapAria(t, tasks))}">${fill ? `<span class="fill" style="width:${fill}%"></span>` : ''}<span class="lab">${esc(lab)}</span></button>`
+      } else if (r.reason === 'open' && predDate && inRange(predDate)) {
+        const left = col(predDate) + 1
+        bar = `<button type="button" class="g-bar open" style="left:${L(left)};width:${W(12)}" data-act="sel" data-kind="gap" data-id="${t.id}" aria-pressed="${S.sel && S.sel.kind === 'gap' && S.sel.id === t.id}" aria-label="${esc(gapAria(t, tasks))}"><span class="lab">Obert · per programar</span></button>`
+      }
+      if (r.date && inRange(r.date)) {
+        const warn = r.warn ? `<small>${r.bad ? ic('warn', 12) : ''}${esc(r.warn)}</small>` : (t.manual ? '<small>A mà</small>' : '')
+        chip = `<div class="g-chip" style="left:${L(col(r.date))}"><button type="button" class="g-date ${r.bad ? 'bad' : ''} ${flashed ? 'flash' : ''}" id="chip-${t.id}" data-act="sel" data-kind="task" data-id="${t.id}" ${canPlace ? `data-nudge-for="${t.id}"` : ''} aria-pressed="${on}" aria-label="${esc(t.title)}, ${fmtLong(r.date)}${r.warn ? `. ${r.warn}` : ''}">${fmtShort(r.date)}${warn}</button>${nudgeBtns(t, canPlace, !!r.date)}</div>`
+      } else if (r.reason === 'open' && predDate) {
+        const left = inRange(predDate) ? col(predDate) + 1 : 0
+        chip = `<div class="g-chip" style="left:${L(left)}"><button type="button" class="g-date" id="chip-${t.id}" data-act="sel" data-kind="task" data-id="${t.id}" ${canPlace ? `data-nudge-for="${t.id}"` : ''} aria-pressed="${on}">Per programar</button>${nudgeBtns(t, canPlace, false)}</div>`
+      } else if (r.reason === 'pred') {
+        chip = ''
+      }
+      rows.push(`<div class="g-row task ph-${p.id}" style="--phase:var(--tone-${p.id === 'prep' ? 'sky' : p.id === 'imp' ? 'sand' : 'sage'})"><div class="g-name">${spec.check ? spec.check(t) : ''}${name}</div><div class="g-canvas" style="--n:${days.length}">${bg}${now}${bar}${chip}</div></div>`)
+    })
+  }
+  const summary = tasks.map((t, i) => `${i + 1}. ${t.title}: ${dates[t.id]?.date ? fmt(dates[t.id].date) : 'sense data'}`).join('; ')
+  return `<div class="g-scroll" role="group" aria-label="Calendari. ${esc(summary)}">${rows.join('')}</div>`
+}
+function nudgeBtns(t, can, hasDate) {
+  if (!can) return ''
+  return `<span class="nudges"><button type="button" class="btn btn-xs" id="nudge-${t.id}--1" data-act="nudge" data-nudge-for="${t.id}" data-id="${t.id}" data-dir="-1" ${hasDate ? '' : 'disabled'}>−1 dia</button><button type="button" class="btn btn-xs" id="nudge-${t.id}-1" data-act="nudge" data-nudge-for="${t.id}" data-id="${t.id}" data-dir="1">+1 dia</button></span>`
+}
+
+function choices(id, type) {
+  const opts = [['fix', 'Fix', 'Sempre els mateixos dies'], ['range', 'Rang', 'Es planifica al mínim'], ['open', 'Obert', 'Sense data fins que la posis']]
+  return `<div class="choices" role="group" aria-label="Tipus de marge">${opts.map(([v, l, h]) => `<button type="button" class="choice" id="lag-${id}-${v}" data-act="lag" data-id="${id}" data-type="${v}" aria-pressed="${type === v}"><b>${l}</b><span>${h}</span></button>`).join('')}</div>`
+}
+function stepper(id, field, value, label) {
+  return `<label class="form-control"><span class="label">${label}</span><span class="stepper"><button type="button" class="btn" id="bump-${field}-${id}-m" data-act="bump" data-id="${id}" data-field="${field}" data-dir="-1" aria-label="Menys, ${label}">−</button><input class="input" id="panel-${field}-${id}" type="number" min="0" max="${field === 'pct' ? 100 : 365}" value="${value}" data-bind="${field}" data-id="${id}" aria-label="${label}"><button type="button" class="btn" id="bump-${field}-${id}-p" data-act="bump" data-id="${id}" data-field="${field}" data-dir="1" aria-label="Més, ${label}">+</button></span></label>`
+}
+function panel() {
+  if (!S.sel) return ''
+  const step = S.step
+  if (S.sel.kind === 'pay' && step === '1') return payPanel(payById(S.sel.id))
+  const tasks = step === '1' ? S.tpl.tasks : step === '4' ? (S.proj ? S.proj.tasks : []) : S.prep.tasks
+  const t = tasks.find(x => x.id === S.sel.id)
+  if (!t) return ''
+  if (S.sel.kind === 'gap' || S.sel.kind === 'off') return gapPanel(t, tasks, step)
+  return taskPanel(t, tasks, step)
+}
+function gapPanel(t, tasks, step) {
+  if (!t.after && S.sel.kind === 'off') {
+    return `<section class="panel" aria-label="Dies des de l'inici"><h3>Dies des de l'inici fins a «${esc(t.title)}»</h3><div class="fields">${stepper(t.id, 'offset', t.offset || 0, 'Dies laborables')}</div></section>`
+  }
+  const lag = t.lag || { type: 'fix', min: 1, max: 1 }
+  const pred = titleOf(tasks, t.after)
+  return `<section class="panel" aria-label="Marge"><h3>Entre «${esc(pred)}» i «${esc(t.title)}»</h3>${choices(t.id, lag.type)}<div class="fields">${lag.type === 'open' ? '<p class="caption">Queda «per programar» fins que algú hi posa data. No atura les altres: les següents també esperen.</p>' : ''}${lag.type !== 'open' ? stepper(t.id, 'min', lag.min ?? 0, lag.type === 'range' ? 'Mínim, dies laborables' : 'Dies laborables') : ''}${lag.type === 'range' ? stepper(t.id, 'max', lag.max ?? 0, 'Màxim, dies laborables') : ''}</div>${lag.type === 'range' ? '<p class="caption">Es planifica al mínim. Si un canvi el passa, avisa i no el bloqueja.</p>' : ''}</section>`
+}
+function taskPanel(t, tasks, step) {
+  const i = tasks.indexOf(t)
+  const before = tasks.slice(0, i)
+  const res = step === '3' || step === '3d' ? compute(S.prep) : null
+  const info = res ? res.out[t.id] : null
+  const proj = step === '4' ? S.proj.tasks.find(x => x.id === t.id) : null
+  const dateVal = step === '4' ? (proj?.due || '') : (info?.date || '')
+  const dateDisabled = (info && (info.reason === 'pred' || info.reason === 'nostart')) || proj?.status === 'done'
+  const phases = PHASES.map(p => `<option value="${p.id}" ${p.id === t.phase ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
+  const roles = `<option value="" ${!t.role ? 'selected' : ''}>Sense rol</option>` + ROLES.map(r => `<option ${r === t.role ? 'selected' : ''}>${esc(r)}</option>`).join('')
+  const afterOpts = `<option value="">l'inici</option>` + before.map(b => `<option value="${b.id}" ${b.id === t.after ? 'selected' : ''}>${esc(b.title)}</option>`).join('')
+  const pays = `<option value="">Cap</option>` + S.tpl.pay.map(p => `<option value="${p.id}" ${t.waits === p.id ? 'selected' : ''}>${esc(p.label)} (${p.pct} %)</option>`).join('')
+  const warn = info?.warn ? `<p class="${info.bad ? 'pill-bad' : ''} caption" role="status">${ic('warn', 14)} ${esc(info.warn)}. ${info.bad ? '' : 'La data es conserva.'}</p>` : ''
+  const dateBlock = step === '1' ? '' : `<label class="form-control"><span class="label">Data</span><input class="input" id="panel-date-${t.id}" type="date" value="${dateVal}" data-bind="date" data-id="${t.id}" ${dateDisabled ? 'disabled' : ''} aria-describedby="date-hint-${t.id}"></label>`
+  const hint = info?.reason === 'pred' ? `Espera la data de «${titleOf(tasks, t.after)}».` : info?.reason === 'open' && !info.date ? 'Marge obert: posa-hi una data per programar les següents.' : 'Les fletxes, amb la tasca seleccionada, mouen un dia laborable.'
+  return `<section class="panel" aria-label="Tasca"><h3>${esc(t.title)}</h3>
+    <div class="fields"><label class="form-control" style="flex:1;min-width:14rem"><span class="label">Nom</span><input class="input" id="panel-title-${t.id}" value="${esc(t.title)}" data-bind="title" data-id="${t.id}"></label>
+      ${step === '4' ? '' : `<label class="form-control"><span class="label">Fase</span><select class="select" data-bind="phase" data-id="${t.id}">${phases}</select></label>`}
+      ${step === '4' ? `<span class="form-control"><span class="label">Rol</span><span>${esc(t.role || 'Sense rol')}</span></span>` : `<label class="form-control"><span class="label">Rol</span><select class="select" data-bind="role" data-id="${t.id}">${roles}</select></label>`}
+      ${dateBlock}
+    </div>
+    <p class="caption" id="date-hint-${t.id}">${esc(hint)}</p>
+    ${warn}
+    ${step === '4' ? '' : `<div class="fields"><label class="form-control"><span class="label">Després de</span><select class="select" data-bind="after" data-id="${t.id}">${afterOpts}</select></label><label class="form-control"><span class="label">Espera un cobrament</span><select class="select" data-bind="waits" data-id="${t.id}">${pays}</select></label></div>`}
+    <div class="row">${t.manual && step !== '4' ? `<button type="button" class="btn btn-xs" data-act="unpin" data-id="${t.id}">${ic('refresh', 14)}Torna a la calculada</button>` : ''}${step === '4' && t.waits && proj?.status !== 'done' ? (proj.lifted ? `<span class="pill t-stone">Espera treta</span>` : `<button type="button" class="btn btn-xs" data-act="lift" data-id="${t.id}">Treu l'espera del cobrament</button>`) : ''}${step !== '4' ? `<span class="spacer"></span><button type="button" class="btn btn-xs" data-act="del" data-id="${t.id}">${ic('trash', 14)}Treu la tasca</button>` : ''}</div>
+  </section>`
+}
+function payPanel(p) {
+  if (!p) return ''
+  const whens = [['win', 'En guanyar'], ...PHASES.map(f => [`phase:${f.id}`, `En acabar ${f.name}`]), ['end', 'En acabar el projecte']]
+  return `<section class="panel" aria-label="Cobrament"><h3>${esc(p.label)}</h3><div class="fields"><label class="form-control" style="flex:1"><span class="label">Nom</span><input class="input" value="${esc(p.label)}" data-bind="paylabel" data-id="${p.id}"></label>${stepper(p.id, 'pct', p.pct, 'Percentatge')}</div><div class="choices" role="group" aria-label="Quan es factura">${whens.map(([v, l]) => `<button type="button" class="choice" data-act="when" data-id="${p.id}" data-when="${v}" aria-pressed="${p.when === v}"><b>${l}</b></button>`).join('')}</div>${S.flag ? `<p class="caption">${money(pctCents(p.pct))} de ${money(BASE)}, sense impostos. Els imports només es veuen amb la marca.</p>` : '<p class="caption">L\'equip veu el percentatge. L\'import, només amb la marca de comptabilitat.</p>'}</section>`
+}
+
+function step1() {
+  const sum = S.tpl.pay.reduce((a, p) => a + (Number(p.pct) || 0), 0)
+  return `<div class="page"><div class="page-head"><div><h1 class="page-title">Formació</h1><div class="page-head-meta"><span class="badge">Compartida</span><span class="muted">${PHASES.length} fases · ${S.tpl.tasks.length} tasques</span><span class="muted">Canviar-la no toca els projectes ja creats</span></div></div><button type="button" class="btn btn-primary" data-act="save-tpl">Desa la plantilla</button></div>
+    ${payBar(true)}
+    ${schematic(S.tpl.tasks, true)}
+    <p class="caption">${S.sel ? 'El requadre de sota és el que has clicat.' : 'Clica una tasca o un buit.'}</p>
+    ${panel()}
+    <details class="more"><summary>Descripció, rols${S.flag ? ' i línies de pressupost' : ''}</summary>
+      <div class="stack"><p>Formació a mida: validem l'índex, preparem el temari, impartim i lliurem els certificats.</p>
+      <p>${ROLES.map(r => `<b>${r}</b> · ${S.tpl.tasks.filter(t => t.role === r).length} tasques`).join(' · ')}. Qui els fa es tria en guanyar.</p>
+      ${S.flag ? `<p class="lockline">${ic('lock', 12)}Només comptabilitat</p><table class="table"><tbody>${LINES.map(l => `<tr><td>${l.c}</td><td class="r num">${l.q} ${l.u}</td><td class="r num">${money(l.a)}</td></tr>`).join('')}<tr><td colspan="2" class="r"><b>Base</b></td><td class="r num"><b>${money(BASE)}</b></td></tr></tbody></table>` : ''}
+      </div></details></div>`
+}
+
+function step2() {
+  const picked = S.tplPick
+  const offers = [
+    { n: 'Quadre de comandament de vendes', s: 'Guanyada', c: 't-teal', tpl: 'dev', d: 'Projecte en curs' },
+    { n: 'Manteniment Power BI 2027', s: 'Enviada', c: 't-sky', tpl: 'mant', d: 'Enviada el 2 de des.' },
+  ]
+  const cards = [
+    ['formacio', 'Formació', '3 fases · 50 / 50'],
+    ['dev', 'Desenvolupament a mida', '4 fases · 30 / 40 / 30'],
+    ['mant', 'Manteniment mensual', 'Quota mensual'],
+    ['', 'Sense plantilla', 'Projecte buit'],
+  ]
+  const form = S.s2 === 'form' ? `<form class="card" data-act="save-offer"><div class="card-body">
+      <h2 class="card-title">Nova oferta per a Acme</h2>
+      <div class="choices" role="radiogroup" aria-label="Plantilla de servei">${cards.map(([v, l, h]) => `<label class="tplcard ${picked === v ? 'on' : ''}"><input type="radio" name="tpl" id="tp-${v || 'none'}" value="${v}" ${picked === v ? 'checked' : ''} data-bind="tplpick"><span style="font-weight:800">${l}</span><span class="meta">${h}</span></label>`).join('')}</div>
+      <label class="form-control" style="max-width:32rem"><span class="label">Nom</span><input class="input" id="of-name" value="${esc(OFFER.name)}" required></label>
+      ${picked === 'formacio' ? `<div class="row"><p class="caption">Data prevista ${fmt(OFFER.expected)}${HOLIDAYS[OFFER.expected] ? ` (${HOLIDAYS[OFFER.expected]})` : ''} · ${OFFER.hours} h${S.flag ? ` · ${money(BASE)}` : ''}.</p><button type="button" class="btn btn-ghost btn-xs" data-act="more">${S.more ? 'Amaga' : 'Canvia'}</button></div>` : `<p class="caption">${picked ? 'En aquest prototip el detall és el de «Formació».' : 'Sense plantilla, en guanyar es crea un projecte buit.'}</p>`}
+      ${S.more ? `<div class="fields"><label class="form-control"><span class="label">Data prevista</span><input class="input" type="date" value="${OFFER.expected}" data-bind="expected"></label><label class="form-control"><span class="label">Hores estimades</span><input class="input" type="number" value="${OFFER.hours}" data-bind="hours"></label>${S.flag ? `<label class="form-control"><span class="label">Import estimat</span><input class="input" value="${money(BASE)}" disabled></label>` : ''}</div>` : ''}
+      ${picked === 'formacio' ? schematic(S.tpl.tasks, false) : ''}
+      <div class="row"><button class="btn btn-primary" id="save-offer">Desa l'oferta</button></div>
+    </div></form>` : ''
+  const quote = S.s2 === 'quote' ? `<div class="quote-box"><h2 class="card-title">Pressupost nou, omplert des de «Formació»</h2>${payBar(false)}<table class="table"><tbody>${LINES.map(l => `<tr><td>${l.c}</td><td class="r num">${l.q} ${l.u}</td><td class="r num">${money(l.a)}</td></tr>`).join('')}<tr><td colspan="2" class="r">IVA 21 %</td><td class="r num">${money(Math.round(BASE * 0.21))}</td></tr><tr><td colspan="2" class="r"><b>Total</b></td><td class="r num"><b>${money(BASE + Math.round(BASE * 0.21))}</b></td></tr></tbody></table><div class="row"><button type="button" class="btn btn-ghost" data-act="close-quote">Cancel·la</button><button type="button" class="btn btn-primary" id="create-quote" data-act="create-quote">Crea l'esborrany</button></div></div>` : ''
+  const mine = S.s2 !== 'form' ? `<li class="task"><span></span><div><div class="row"><span class="task-title">${esc(OFFER.name)}</span><span class="status t-stone">Idea</span><span class="badge">Formació</span></div><p class="task-sub" style="grid-column:auto">Data prevista ${fmt(OFFER.expected)} · ${OFFER.hours} h${S.flag ? ` · ${money(BASE)}` : ''} · 50 % en guanyar · 50 % en acabar Impartició${S.quote && S.flag ? ` · <a href="#" class="link-hover">P-2026-014</a> esborrany` : ''}</p></div><div class="task-end"><button type="button" class="btn btn-xs btn-ghost">Enviada</button>${S.flag && !S.quote ? `<button type="button" class="btn btn-xs" id="mk-quote" data-act="quote">${ic('invoice', 14)}Pressupost</button>` : ''}<button type="button" class="btn btn-xs btn-primary" id="win" data-act="win">Guanyada</button></div></li>` : ''
+  const rows = offers.filter(o => S.filter === 'all' || o.tpl === S.filter).map(o => `<li class="task"><span></span><div><div class="row"><span class="task-title">${o.n}</span><span class="status ${o.c}">${o.s}</span><span class="badge">${o.tpl === 'dev' ? 'Desenvolupament a mida' : 'Manteniment mensual'}</span></div><p class="muted meta">${o.d}</p></div></li>`).join('')
+  return `<div class="page"><div class="page-head"><div><h1 class="page-title">Acme</h1><div class="page-head-meta"><span class="status t-sky">Client actiu</span><span class="muted">Laia Soler</span></div></div>${S.s2 === 'form' ? '' : `<button type="button" class="btn" data-act="new-offer">${ic('plus', 16)}Nova oferta</button>`}</div>
+    <div class="tabs" role="tablist"><a href="#" class="tab" role="tab">Resum</a><a href="#" class="tab" role="tab" aria-selected="true">Ofertes</a><a href="#" class="tab" role="tab">Projectes</a></div>
+    ${form}${quote}
+    <section class="card"><div class="card-body"><div class="row"><h2 class="card-title">Ofertes</h2><span class="spacer"></span><label class="row meta"><span class="muted">Plantilla</span><select class="select select-xs" data-bind="filter"><option value="all" ${S.filter === 'all' ? 'selected' : ''}>Totes</option><option value="formacio">Formació</option><option value="dev">Desenvolupament a mida</option><option value="mant">Manteniment mensual</option></select></label></div><ul style="list-style:none;margin:0;padding:0">${mine}${rows}</ul></div></section></div>`
+}
+
+function step3() {
+  const st = S.prep
+  const res = compute(st)
+  const openN = st.tasks.filter(t => res.out[t.id].reason === 'open').length
+  const born = st.start ? ['Actiu', 't-sage', `Neix actiu. Inici el ${fmt(res.startEff)}.`] : ['Esborrany', 't-stone', 'Neix en esborrany, sense data d\'inici.']
+  const spec = { tasks: st.tasks, dates: res.out, start: res.startEff, interactive: true, flash: st.flash, allowAdd: true }
+  return `<div class="page"><div class="page-head"><div><h1 class="page-title">Prepara el projecte</h1><div class="page-head-meta"><span class="status t-teal">Oferta guanyada</span><span>Acme</span><span class="muted">Plantilla Formació</span></div></div></div>
+    <div class="row" style="align-items:flex-end"><label class="form-control"><span class="label">Data d'inici</span><input class="input" id="p-start" type="date" value="${st.start ?? ''}" data-bind="start"></label><div style="flex:1;min-width:16rem">${res.warns.filter(w => w.k === 'start' || w.k === 'nostart').map(w => `<p class="caption" role="status">${ic('warn', 14)} ${esc(w.t)}</p>`).join('') || `<p class="caption">Les dates surten d'aquí, en dies laborables.</p>`}</div></div>
+    ${payBar(false)}
+    ${gantt(spec)}
+    <p class="caption">${S.sel ? 'El requadre de sota és el que has clicat. −1 i +1 també es fan amb les fletxes.' : 'Clica una tasca o un buit. −1 i +1 mouen un dia laborable.'}</p>
+    ${panel()}
+    <div class="who">${ROLES.map(r => `<label class="form-control"><span class="label">${r} <span class="muted" style="font-weight:500">· ${st.tasks.filter(t => t.role === r).length}</span></span><span class="row"><span class="avatar sm" aria-hidden="true">${st.roles[r] ? initials(who(st.roles[r])) : '—'}</span><select class="select" id="p-role-${r}" data-bind="person" data-role="${r}"><option value="">Sense persona</option>${PEOPLE.map(p => `<option value="${p.id}" ${st.roles[r] === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></span>${!st.roles[r] ? `<span class="caption">Les seves tasques queden sense responsable.</span>` : ''}</label>`).join('')}</div>
+    <div class="actionbar"><span class="status ${born[1]}">${born[0]}</span><span class="caption" style="flex:1">${born[2]}${openN ? ` ${openN} per programar.` : ''}</span><button type="button" class="btn btn-primary" id="p-create" data-act="p-create">Crea el projecte</button></div>
+  </div>`
+}
+
+function planShift(P, movedId, oldDates) {
+  const moved = P.tasks.find(t => t.id === movedId)
+  const nd = { [movedId]: moved.due }
+  const changes = []
+  const seen = new Set([movedId])
+  let pending = true, loops = 0
+  while (pending && loops++ < 12) {
+    pending = false
+    for (const t of P.tasks) {
+      if (seen.has(t.id) || t.status === 'done' || !t.after || !(t.after in nd)) continue
+      const lag = t.lag || { type: 'fix', min: 1, max: 1 }
+      if (lag.type === 'open') { seen.add(t.id); continue }
+      let gap = lag.min, how = 'min'
+      if (t.due && oldDates[t.after] && lag.type === 'range') {
+        const had = workBetween(oldDates[t.after], t.due)
+        if (had > lag.max) { gap = lag.max; how = 'max' }
+        else if (had < lag.min) { gap = lag.min; how = 'min' }
+        else { gap = had; how = 'kept' }
+      }
+      const to = addWork(nd[t.after], gap)
+      seen.add(t.id)
+      nd[t.id] = to
+      if (to !== t.due) changes.push({ id: t.id, from: t.due, to, gap, how, lag })
+      pending = true
+    }
+  }
+  return changes
+}
+function makeProject() {
+  const res = compute(S.prep)
+  return {
+    tasks: S.prep.tasks.map(t => ({ id: t.id, title: t.title, phase: t.phase, role: t.role, assignee: t.role ? S.prep.roles[t.role] : null, after: t.after, lag: t.lag ? clone(t.lag) : null, offset: t.offset, due: res.out[t.id].date, manual: !!t.manual, status: 'open', waits: t.waits, lifted: null })),
+    start: res.startEff, c1: 'pending', c2: 'later', banner: null, c2ReadyOn: null,
+  }
+}
+function projDates(P) {
+  const map = {}
+  for (const t of P.tasks) {
+    const pred = t.after ? P.tasks.find(x => x.id === t.after) : null
+    const predDue = pred ? pred.due : P.start
+    const r = { date: t.due || null, maxDate: null, reason: null, warn: null, bad: false }
+    const bits = []
+    if (t.due && !isWork(t.due)) bits.push(`${notWorkReason(t.due)}, es conserva`)
+    if (t.due && pred?.due && t.due < pred.due) { bits.push('Abans de la tasca anterior'); r.bad = true }
+    else if (t.due && pred?.due && t.lag?.type === 'range' && t.due > addWork(pred.due, t.lag.max)) bits.push(`Passa del màxim (${t.lag.max} dies)`)
+    if (bits.length) r.warn = bits.join(' · ')
+    if (!t.due) {
+      if (t.lag?.type === 'open') r.reason = 'open'
+      else if (pred && !pred.due) r.reason = 'pred'
+      else r.reason = 'missing'
+    } else if (predDue && t.lag?.type === 'range') r.maxDate = addWork(predDue, t.lag.max)
+    map[t.id] = r
+  }
+  return map
+}
+function howText(c) {
+  if (!c.lag || c.lag.type !== 'range') return `${c.gap} ${c.gap === 1 ? 'dia' : 'dies'}`
+  if (c.how === 'kept') return `es manté el buit de ${c.gap} dies (dins de ${c.lag.min}–${c.lag.max})`
+  if (c.how === 'max') return `s'ajusta a ${c.gap} dies, el màxim`
+  return `s'ajusta a ${c.gap} dies, el mínim`
+}
+function step4() {
+  if (!S.proj) S.proj = makeProject()
+  const P = S.proj
+  const byId = id => P.tasks.find(t => t.id === id)
+  const dates = projDates(P)
+  const done = P.tasks.filter(t => t.status === 'done').length
+  const uns = P.tasks.filter(t => !t.due && t.status !== 'done').length
+  const banner = P.banner ? (() => {
+    const b = P.banner, m = byId(b.id)
+    const n = b.changes.length
+    const nTxt = `${n} ${n === 1 ? 'següent' : 'següents'}`
+    const verb = b.kind === 'fill' ? 'Programa' : 'Reprograma'
+    return `<section class="banner" id="banner" aria-labelledby="bn-t"><div class="card-body"><h3 id="bn-t">${b.kind === 'fill' ? `«${esc(m.title)}» ja té data: ${fmt(m.due)}` : `«${esc(m.title)}» passa al ${fmt(m.due)}`}</h3><p class="meta">${verb} les ${nTxt}? Res es mou fins que ho confirmes. Les tasques tancades no es mouen.</p>
+      <table class="table"><thead><tr><th>Tasca</th><th>Ara</th><th>Després</th><th>Buit</th></tr></thead><tbody>${b.changes.map(c => `<tr><td><b>${esc(byId(c.id).title)}</b><div class="muted meta">després de «${esc(titleOf(P.tasks, byId(c.id).after))}» · ${lagText(byId(c.id).lag)}</div></td><td>${c.from ? `<span class="diff-from">${fmt(c.from)}</span>` : '<span class="muted">sense data</span>'}</td><td><b>${fmt(c.to)}</b></td><td class="muted">${howText(c)}</td></tr>`).join('')}</tbody></table>
+      <div class="row"><button type="button" class="btn btn-primary" id="bn-apply" data-act="bn-apply">${verb} les ${nTxt}</button><button type="button" class="btn btn-ghost" id="bn-skip" data-act="bn-skip">${b.kind === 'fill' ? 'Ara no' : 'Només aquesta'}</button></div></div></section>`
+  })() : ''
+  const list = PHASES.map(p => {
+    const ts = P.tasks.filter(t => t.phase === p.id)
+    const dn = ts.filter(t => t.status === 'done').length
+    return `<section><h3 class="card-title" style="margin-top:.5rem">${esc(p.name)} <span class="muted meta" style="font-weight:600">${dn} de ${ts.length}</span></h3><ol style="list-style:none;margin:0;padding:0">${ts.map(t => {
+      const pred = t.after ? byId(t.after) : null
+      const phrase = pred ? `després de «${esc(pred.title)}» · ${esc(lagText(t.lag))}` : `a l'inici${t.offset ? ` · ${esc(dayWord(t.offset))}` : ''}`
+      const wait = t.waits && t.status !== 'done' ? (t.lifted ? `<span class="pill t-stone">Espera treta</span>` : P.c1 === 'received' && t.waits === 'c1' ? `<span class="pill t-sage">${ic('check', 12)}Cobrament rebut</span>` : `<span class="pill t-sand">${ic('wallet', 12)}Cobrament pendent</span> <span class="muted">es pot començar igualment</span>`) : ''
+      const nw = t.due && !isWork(t.due) ? ` · ${esc(notWorkReason(t.due))}, es conserva` : ''
+      const when = t.status === 'done' ? `<span class="muted meta">Feta${t.due ? ` · ${fmt(t.due)}` : ''}</span>` : t.due ? `<button type="button" class="btn btn-ghost btn-xs" data-act="sel" data-kind="task" data-id="${t.id}">${ic('week', 14)}${fmt(t.due)}${nw}</button>` : (pred && !pred.due) ? `<span class="muted meta">espera «${esc(pred.title)}»</span>` : `<span class="pill pill-open">Per programar</span><button type="button" class="btn btn-xs" data-act="sel" data-kind="task" data-id="${t.id}">Posa-hi data</button>`
+      const person = who(t.assignee)
+      return `<li class="task ${t.status === 'done' ? 'done' : ''}"><button type="button" class="check ${t.status === 'done' ? 'on' : ''}" id="chk-${t.id}" aria-pressed="${t.status === 'done'}" aria-label="${t.status === 'done' ? 'Torna a obrir' : 'Marca com a feta'}: ${esc(t.title)}" data-act="toggle" data-id="${t.id}">${t.status === 'done' ? ic('check', 14) : ''}</button><span class="task-title">${esc(t.title)}</span><span class="task-end">${when}<span class="avatar sm" aria-label="Responsable: ${esc(person)}">${t.assignee ? initials(person) : '—'}</span></span><span class="task-sub"><span class="muted">${phrase}${t.role ? ` · ${esc(t.role)}` : ''}</span>${wait}</span></li>`
+    }).join('')}</ol></section>`
+  }).join('')
+  const payState = c => c === 'received' ? '<span class="pill t-sage">Cobrament rebut</span>' : c === 'ready' || c === 'pending' ? '<span class="pill t-sand">Cobrament pendent</span>' : '<span class="muted meta">quan s\'acabi Impartició</span>'
+  const spec = { tasks: P.tasks, dates, start: P.start, interactive: true, flash: {}, allowAdd: false }
+  return `<div class="page"><div class="page-head"><div><h1 class="page-title">${esc(OFFER.name)}</h1><div class="page-head-meta"><span class="status t-sage">Actiu</span><span>Acme</span><span class="muted">Inici ${P.start ? fmt(P.start) : '—'}</span>${uns ? `<span class="pill pill-open">${uns} per programar</span>` : ''}</div></div></div>
+    <p class="caption"><b class="num">${done}</b> de ${P.tasks.length} tasques fetes · <b class="num">0 h</b> de ${OFFER.hours} h</p>
+    ${banner}${payBar(false)}${gantt(spec)}${panel()}
+    <div class="grid2"><section class="card" aria-label="Tasques"><div class="card-body">${list}</div></section>
+      <div class="stack"><section class="card"><div class="card-body"><h2 class="card-title">Origen</h2><p><a href="#" class="link-hover" data-go="2">Oferta · ${esc(OFFER.name)}</a></p><p>Client · Acme</p><p><a href="#" class="link-hover" data-go="1">Plantilla · Formació</a></p>${S.flag ? `<p><a href="#" class="link-hover" data-go="5">Pressupost P-2026-014</a> <span class="status t-teal">Acceptat</span><br><span class="lockline">${ic('lock', 12)}Només comptabilitat</span></p>` : ''}</div></section>
+      <section class="card"><div class="card-body"><h2 class="card-title">Cobraments</h2>${S.tpl.pay.map(p => `<div class="row"><span style="flex:1"><b class="num">${p.pct} %</b> ${esc(whenLabel(p.when))}</span>${payState(p.when === 'win' ? P.c1 : p.when === 'phase:imp' ? P.c2 : 'later')}</div>`).join('')}<p class="caption">Sense imports ni factures.</p></div></section>
+      <div class="sim"><b>Simula</b><button type="button" class="btn btn-xs" data-act="sim-paid">${P.c1 === 'received' ? 'El 1r cobrament encara no ha arribat' : 'El 1r cobrament arriba'}</button><button type="button" class="btn btn-xs" data-act="sim-postpone">${P.tasks.find(t => t.phase === 'imp')?.due ? 'S\'ajorna la impartició una setmana' : 'Posa data a la impartició'}</button><button type="button" class="btn btn-xs" data-act="sim-close">Tanca la fase Impartició</button></div>
+      </div></div></div>`
+}
+
+function step5() {
+  if (!S.flag) return `<div class="page"><h1 class="page-title">Comptabilitat</h1><div class="card"><div class="card-body">${ic('lock', 16)} Sense la marca de comptabilitat aquesta pantalla no hi és. Al projecte es veu «50 % en acabar Impartició · cobrament pendent», sense imports.</div></div></div>`
+  const ready = S.proj?.c2ReadyOn || '2027-02-10'
+  const bell = S.bellOpen ? `<div class="bell-pop" role="dialog" aria-label="Avisos"><header>Avisos<button type="button" class="btn btn-ghost btn-xs" data-act="bell">Tanca</button></header><div class="notice unread"><span class="dot"></span><div><p style="font-weight:700">A punt per facturar: Cobrament 2 · ${esc(OFFER.name)}</p><p class="muted meta">La fase Impartició s'ha acabat (${fmt(ready)}). 50 %, ${money(pctCents(50))} de base.</p></div></div><div class="notice"><span style="width:.5rem"></span><div><p>A punt per facturar: Cobrament 1</p><p class="muted meta">En crear el projecte. ${fmt('2026-12-11')}</p></div></div></div>` : ''
+  const c2 = S.tpl.pay.find(p => p.when === 'phase:imp') || S.tpl.pay[1]
+  const c1 = S.tpl.pay.find(p => p.when === 'win') || S.tpl.pay[0]
+  return { bell, content: `<div class="page"><div class="page-head"><div><h1 class="page-title">Pressupost P-2026-014</h1><div class="page-head-meta"><span class="status t-teal">Acceptat</span><span>Acme</span><a href="#" class="link-hover" data-go="4">Projecte</a></div></div></div>
+    <p class="caption" role="status">${ic('bell', 14)} <b>1 fita a punt per facturar.</b> La fase Impartició s'ha acabat el ${fmt(ready)}. Res es factura sol.</p>
+    <div class="paycards"><article class="paycard"><p class="muted meta">${esc(c1.label)}</p><p class="page-title" style="font-size:1.5rem">${c1.pct} %</p><p>${esc(whenLabel(c1.when))}</p><p class="num"><b>${money(pctCents(c1.pct))}</b></p><span class="status t-teal">Facturat · F-2027-003</span><p class="caption">Cobrada el ${fmt('2027-01-12')}. L'equip hi veu «Cobrament rebut».</p></article>
+      <article class="paycard ready" id="ms2"><p class="muted meta">${esc(c2.label)}</p><p class="page-title" style="font-size:1.5rem">${c2.pct} %</p><p>${esc(whenLabel(c2.when))}</p><p class="num"><b>${money(pctCents(c2.pct))}</b></p><span class="status t-sand">${ic('bell', 12)}A punt per facturar</span>
+      ${S.invoiced ? `<span class="pill t-sky">${ic('check', 12)}Esborrany creat</span><p class="caption">Emetre'l és una acció a part.</p>` : `<button type="button" class="btn btn-primary" id="mk-inv" data-act="invoice">${ic('invoice', 16)}Fes la factura</button><p class="caption">Crea un esborrany. Emetre'l és una altra acció.</p>`}</article></div>
+    <p class="caption">Facturat ${money(pctCents(c1.pct))} de ${money(BASE)}. Pendent ${money(pctCents(c2.pct))}.</p>
+  </div>` }
+}
+
+const STEPS = [['1', 'Plantilla'], ['2', 'Nova oferta'], ['3', 'Prepara el projecte'], ['3d', 'Prepara · fosc'], ['4', 'Projecte creat'], ['5', 'Comptabilitat']]
+const app = document.getElementById('app')
+let renderQueued = false
+function queueRender() { if (renderQueued) return; renderQueued = true; setTimeout(() => { renderQueued = false; render() }, 0) }
+function render() {
+  const active = document.activeElement
+  const keepId = S.focusId || (active && app.contains(active) ? active.id : null)
+  let sel = null
+  try { if (active && typeof active.selectionStart === 'number') sel = [active.selectionStart, active.selectionEnd] } catch { /* date inputs */ }
+  document.getElementById('steps').innerHTML = STEPS.map(([k, l]) => `<li><button type="button" id="nav-step-${k}" data-go="${k}" ${S.step === k ? 'aria-current="step"' : ''}><span class="n">${k === '3d' ? '3' : k}</span>${l}</button></li>`).join('')
+  const proto = document.getElementById('proto')
+  document.documentElement.style.setProperty('--proto-h', proto.offsetHeight + 'px')
+  app.classList.toggle('dark', S.step === '3d')
+  document.getElementById('toasts').classList.toggle('dark', S.step === '3d')
+  let html
+  if (S.step === '1') html = shell('projects', step1())
+  else if (S.step === '2') html = shell('clients', step2())
+  else if (S.step === '3' || S.step === '3d') html = shell('clients', step3())
+  else if (S.step === '4') html = shell('projects', step4())
+  else { const r = step5(); html = typeof r === 'string' ? shell('sales', r) : shell('sales', r.content, { bell: true, bellOpen: r.bell }) }
+  app.innerHTML = html
+  if (keepId) {
+    const el = document.getElementById(keepId)
+    if (el) {
+      el.focus({ preventScroll: true })
+      if (sel && !S.focusId) try { el.setSelectionRange(...sel) } catch { /* not text */ }
+      const sc = el.closest('.g-scroll')
+      if (sc) { const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(); if (r.right > s.right - 8 || r.left < s.left + 8) el.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }
+    }
+  }
+  S.focusId = null
+}
+function toast(msg, icon = 'check', extra = '', sticky = false) {
+  const box = document.getElementById('toasts')
+  box.replaceChildren()
+  const el = document.createElement('div')
+  el.className = 'toast'
+  el.innerHTML = `${ic(icon, 16)}<div style="flex:1">${msg}${extra ? `<div style="margin-top:.375rem">${extra}</div>` : ''}</div><button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Tanca l'avís">${ic('close', 14)}</button>`
+  el.querySelector('[aria-label="Tanca l\'avís"]').addEventListener('click', () => el.remove())
+  box.appendChild(el)
+  if (!sticky) setTimeout(() => el.remove(), 8000)
+}
+const undoBtn = () => `<button type="button" class="btn btn-xs" data-act="undo">Desfés</button>`
+function doUndo() {
+  const u = S.undo
+  if (!u) return
+  if (u.tpl) S.tpl = u.tpl
+  if (u.prep) { S.prep = u.prep; S.prepDirty = true }
+  if (u.proj) S.proj = u.proj
+  S.sel = u.sel || null
+  S.undo = null
+  render()
+  toast('Canvi desfet.')
+}
+function go(step) {
+  if ((step === '3' || step === '3d') && !S.prepDirty) S.prep = freshPrep()
+  if (step === '5') S.bellOpen = true
+  S.step = step
+  S.sel = null
+  S.live = ''
+  S.focusId = null
+  window.scrollTo(0, 0)
+  render()
+  document.getElementById('nav-step-' + step)?.focus({ preventScroll: true })
+}
+function relinkSentence(names, predTitle) {
+  if (!names.length) return ''
+  const who = names.map(n => `«${esc(n)}»`).join(' i ')
+  return `${who} ara ${names.length > 1 ? 'van' : 'va'} després de ${predTitle ? `«${esc(predTitle)}»` : "l'inici"}, amb el seu marge.`
+}
+function deleteFrom(listName, id) {
+  const isTpl = listName === 'tpl'
+  const snap = isTpl ? { tpl: clone(S.tpl), sel: S.sel } : { prep: clone(S.prep), sel: S.sel }
+  const tasks = isTpl ? S.tpl.tasks : S.prep.tasks
+  const t = tasks.find(x => x.id === id)
+  if (!t) return
+  const names = tasks.filter(x => x.after === id).map(x => x.title)
+  const predTitle = t.after ? titleOf(tasks, t.after) : null
+  const apply = s => {
+    const arr = isTpl ? s.tasks : s.tasks
+    arr.filter(x => x.after === id).forEach(x => { x.after = t.after; if (!t.after) { x.lag = null; x.offset = t.offset || 0 } })
+    if (isTpl) s.tasks = arr.filter(x => x.id !== id)
+    else s.tasks = arr.filter(x => x.id !== id)
+  }
+  S.undo = snap
+  S.sel = null
+  if (isTpl) { apply(S.tpl); render() }
+  else touch(apply)
+  toast(`«${esc(t.title)}» treta. ${relinkSentence(names, predTitle)}`, 'trash', undoBtn(), true)
+}
+function nudgePrep(id, dir) {
+  const res = compute(S.prep)
+  const t = S.prep.tasks.find(x => x.id === id)
+  if (!t) return
+  const cur = t.manual || res.out[id]?.date
+  let v
+  if (!cur) {
+    if (dir < 0) return
+    const pred = t.after ? res.out[t.after] : null
+    if (t.after && !pred?.date) return
+    const base = pred?.date || res.startEff
+    if (!base) return
+    const n = t.lag && t.lag.type !== 'open' && t.lag.min != null ? t.lag.min : 1
+    v = addWork(base, Math.max(n, 1))
+  } else v = dir < 0 ? subWork(cur, 1) : addWork(cur, 1)
+  S.focusId = `nudge-${id}-${dir}`
+  touch(s => { s.tasks.find(x => x.id === id).manual = v }, id)
+}
+function moveTask(id, v) {
+  const P = S.proj
+  const t = P.tasks.find(x => x.id === id)
+  if (!t || t.status === 'done') return
+  const oldDates = Object.fromEntries(P.tasks.map(x => [x.id, x.due]))
+  const from = t.due
+  t.due = v
+  t.manual = true
+  const changes = planShift(P, id, oldDates)
+  P.banner = changes.length ? { id, from, kind: from ? 'move' : 'fill', changes } : null
+  S.focusId = changes.length ? 'bn-apply' : `chip-${id}`
+  S.live = changes.length ? `${t.title}: ${fmt(v)}. ${changes.length} ${changes.length === 1 ? 'següent per confirmar' : 'següents per confirmar'}.` : `${t.title}: ${fmt(v)}.`
+  render()
+}
+function nudgeProj(id, dir) {
+  const P = S.proj
+  const t = P.tasks.find(x => x.id === id)
+  if (!t || t.status === 'done') return
+  let v
+  if (!t.due) {
+    if (dir < 0) return
+    const pred = t.after ? P.tasks.find(x => x.id === t.after) : null
+    if (t.after && !pred?.due) return
+    const base = pred?.due || P.start
+    if (!base) return
+    const n = t.lag && t.lag.type !== 'open' && t.lag.min != null ? t.lag.min : 1
+    v = addWork(base, Math.max(n, 1))
+  } else v = dir < 0 ? subWork(t.due, 1) : addWork(t.due, 1)
+  moveTask(id, v)
+}
+function afterPhaseCheck() {
+  const P = S.proj
+  if (!P) return
+  const imp = P.tasks.filter(t => t.phase === 'imp')
+  if (imp.length && imp.every(t => t.status === 'done') && P.c2 !== 'ready') {
+    P.c2 = 'ready'
+    P.c2ReadyOn = imp.map(t => t.due).filter(Boolean).sort().pop() || TODAY4
+    toast(`Fase Impartició acabada. El 2n cobrament queda a punt per facturar.`, 'bell', S.flag ? `<button type="button" class="btn btn-xs" data-go="5">Mira-ho a Comptabilitat</button>` : '')
+  } else if (imp.some(t => t.status !== 'done') && P.c2 === 'ready') P.c2 = 'later'
+}
+function bump(id, field, dir) {
+  const applyTask = t => {
+    if (!t) return
+    if (field === 'offset') t.offset = Math.max(0, (Number(t.offset) || 0) + dir)
+    if (field === 'min' && t.lag && t.lag.type !== 'open') {
+      t.lag.min = Math.max(0, (Number(t.lag.min) || 0) + dir)
+      if (t.lag.type === 'fix' || t.lag.max < t.lag.min) t.lag.max = t.lag.min
+    }
+    if (field === 'max' && t.lag && t.lag.type === 'range') t.lag.max = Math.max(t.lag.min || 0, (Number(t.lag.max) || 0) + dir)
+  }
+  if (field === 'pct') {
+    const p = payById(id)
+    if (p) p.pct = Math.max(0, Math.min(100, (Number(p.pct) || 0) + dir))
+    S.focusId = `bump-${field}-${id}-${dir < 0 ? 'm' : 'p'}`
+    queueRender(); return
+  }
+  S.focusId = `bump-${field}-${id}-${dir < 0 ? 'm' : 'p'}`
+  if (S.step === '1') { applyTask(S.tpl.tasks.find(t => t.id === id)); queueRender() }
+  else touch(s => applyTask(s.tasks.find(t => t.id === id)))
+}
+function addTask(phase) {
+  const nid = 'n' + (S.seq++)
+  const make = tasks => {
+    const inPhase = tasks.filter(t => t.phase === phase)
+    const anchor = inPhase[inPhase.length - 1] || [...tasks].reverse().find(t => PHASES.findIndex(p => p.id === t.phase) < PHASES.findIndex(p => p.id === phase))
+    const at = anchor ? tasks.indexOf(anchor) + 1 : tasks.length
+    tasks.splice(at, 0, { id: nid, title: 'Tasca nova', phase, role: '', after: anchor?.id ?? null, offset: 0, lag: anchor ? { type: 'fix', min: 1, max: 1 } : null, waits: null, manual: null })
+  }
+  S.sel = { kind: 'task', id: nid }
+  S.focusId = `panel-title-${nid}`
+  if (S.step === '1') { make(S.tpl.tasks); render() }
+  else touch(s => make(s.tasks), nid)
+}
+
+document.getElementById('flag').addEventListener('change', e => { S.flag = e.target.checked; if (!S.flag && S.step === '5') S.bellOpen = false; render() })
+document.getElementById('steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go) })
+document.getElementById('toasts').addEventListener('click', e => {
+  if (e.target.closest('[data-act="undo"]')) doUndo()
+  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go)
+})
+app.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]')
+  if (g && !g.closest('[data-act]')) { e.preventDefault(); go(g.dataset.go); return }
+  if (e.target.closest('a[href="#"]') && !e.target.closest('[data-act]')) { e.preventDefault(); return }
+  const a = e.target.closest('[data-act]'); if (!a) return
+  if (a.tagName === 'BUTTON') e.preventDefault()
+  const act = a.dataset.act, id = a.dataset.id
+  if (act === 'sel') { S.sel = { kind: a.dataset.kind, id }; S.focusId = a.id; render(); return }
+  if (act === 'nudge') { S.step === '4' ? nudgeProj(id, +a.dataset.dir) : nudgePrep(id, +a.dataset.dir); return }
+  if (act === 'lag') {
+    S.focusId = a.id
+    if (S.step === '1') { setLag(S.tpl.tasks.find(t => t.id === id), a.dataset.type); queueRender() }
+    else touch(s => setLag(s.tasks.find(t => t.id === id), a.dataset.type), id)
+    return
+  }
+  if (act === 'bump') { bump(id, a.dataset.field, +a.dataset.dir); return }
+  if (act === 'when') { const p = payById(id); if (p) p.when = a.dataset.when; S.focusId = a.id; queueRender(); return }
+  if (act === 'add') { addTask(a.dataset.phase); return }
+  if (act === 'del') { deleteFrom(S.step === '1' ? 'tpl' : 'prep', id); return }
+  if (act === 'unpin') { S.focusId = `panel-date-${id}`; touch(s => { s.tasks.find(t => t.id === id).manual = null }, id); return }
+  if (act === 'save-tpl') { toast('Plantilla desada. Els projectes ja creats no canvien.'); return }
+  if (act === 'more') { S.more = !S.more; render(); return }
+  if (act === 'new-offer') { S.s2 = 'form'; render(); return }
+  if (act === 'win') { S.prepDirty = false; S.prep = freshPrep(); go('3'); return }
+  if (act === 'quote') { S.s2 = 'quote'; render(); return }
+  if (act === 'close-quote') { S.s2 = 'saved'; S.focusId = 'mk-quote'; render(); return }
+  if (act === 'create-quote') { S.quote = true; S.s2 = 'saved'; S.focusId = 'win'; render(); toast('Pressupost P-2026-014 creat en esborrany, lligat a l\'oferta.'); return }
+  if (act === 'p-create') { S.proj = makeProject(); toast(`Projecte «${esc(OFFER.name)}» creat. El 1r cobrament queda a punt per facturar.`); go('4'); return }
+  if (act === 'bell') { S.bellOpen = !S.bellOpen; render(); return }
+  if (act === 'invoice') { S.invoiced = true; render(); toast('Esborrany de factura creat. Res s\'envia sol.', 'invoice'); return }
+  const P = S.proj
+  if (!P) return
+  if (act === 'toggle') { const t = P.tasks.find(x => x.id === id); t.status = t.status === 'done' ? 'open' : 'done'; S.focusId = a.id; afterPhaseCheck(); render(); return }
+  if (act === 'lift') { S.undo = { proj: clone(P), sel: S.sel }; P.tasks.find(x => x.id === id).lifted = 'laia'; S.focusId = `chk-${id}`; render(); toast('Espera treta. Queda a l\'activitat del projecte.', 'check', undoBtn(), true); return }
+  if (act === 'bn-apply') { const b = P.banner; b.changes.forEach(c => { const task = P.tasks.find(t => t.id === c.id); task.due = c.to; task.manual = false }); const n = b.changes.length; P.banner = null; S.focusId = `nm-${b.id}`; render(); toast(`${n} ${n === 1 ? 'tasca reprogramada' : 'tasques reprogramades'}.`, 'refresh'); return }
+  if (act === 'bn-skip') { const b = P.banner; P.banner = null; S.focusId = `nm-${b.id}`; render(); return }
+  if (act === 'sim-paid') { P.c1 = P.c1 === 'received' ? 'pending' : 'received'; render(); return }
+  if (act === 'sim-postpone') {
+    const t = P.tasks.find(x => x.phase === 'imp' && x.status !== 'done')
+    if (!t) return
+    if (!t.due) { const pred = P.tasks.find(x => x.id === t.after); moveTask(t.id, addWork(pred?.due || P.start || TODAY4, 10)); return }
+    moveTask(t.id, addWork(t.due, 5)); return
+  }
+  if (act === 'sim-close') { P.tasks.forEach(t => { if (t.phase !== 'tanc') { t.status = 'done'; if (!t.due) t.due = t.phase === 'imp' ? TODAY4 : (t.due || TODAY4) } }); afterPhaseCheck(); render(); return }
+})
+app.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  if (e.target.closest('input, select, textarea')) return
+  const host = e.target.closest('[data-nudge-for]')
+  if (!host) return
+  e.preventDefault()
+  const dir = e.key === 'ArrowLeft' ? -1 : 1
+  if (S.step === '4') nudgeProj(host.dataset.nudgeFor, dir)
+  else nudgePrep(host.dataset.nudgeFor, dir)
+})
+app.addEventListener('input', e => {
+  const el = e.target
+  if (el.dataset.bind === 'title') {
+    const t = (S.step === '1' ? S.tpl.tasks : S.prep.tasks).find(x => x.id === el.dataset.id)
+    if (t) t.title = el.value
+    if (S.step === '3' || S.step === '3d') S.prepDirty = true
+  }
+  if (el.dataset.bind === 'paylabel') { const p = payById(el.dataset.id); if (p) p.label = el.value }
+})
+app.addEventListener('change', e => {
+  const el = e.target
+  const id = el.dataset.id
+  const bind = el.dataset.bind
+  if (!bind) return
+  if (bind === 'tplpick') { S.tplPick = el.value; S.focusId = el.id; render(); return }
+  if (bind === 'filter') { S.filter = el.value; render(); return }
+  if (bind === 'expected') { OFFER.expected = el.value || OFFER.expected; if (!S.prepDirty) S.prep.start = OFFER.expected; return }
+  if (bind === 'hours') { OFFER.hours = Math.max(0, +el.value || 0); return }
+  if (bind === 'title' || bind === 'paylabel') { queueRender(); return }
+  if (bind === 'pct') { const p = payById(id); if (p) p.pct = Math.max(0, Math.min(100, +el.value || 0)); queueRender(); return }
+  if (bind === 'start') { S.focusId = 'p-start'; touch(s => { s.start = el.value || null }); return }
+  if (bind === 'person') { S.prep.roles[el.dataset.role] = el.value || null; S.prepDirty = true; S.focusId = el.id; queueRender(); return }
+  if (bind === 'date' && S.step === '4') { if (el.value) moveTask(id, el.value); return }
+  const onTpl = S.step === '1'
+  const apply = t => {
+    if (!t) return
+    if (bind === 'role') t.role = el.value
+    if (bind === 'phase') t.phase = el.value
+    if (bind === 'after') { t.after = el.value || null; if (t.after && !t.lag) t.lag = { type: 'fix', min: 1, max: 1 }; if (!t.after) t.lag = null }
+    if (bind === 'waits') t.waits = el.value || null
+    if (bind === 'date') t.manual = el.value || null
+    if (bind === 'offset') t.offset = Math.max(0, +el.value || 0)
+    if (bind === 'min' && t.lag) { t.lag.min = Math.max(0, +el.value || 0); if (t.lag.type === 'fix' || t.lag.max < t.lag.min) t.lag.max = t.lag.min }
+    if (bind === 'max' && t.lag) t.lag.max = Math.max(t.lag.min || 0, +el.value || 0)
+  }
+  S.focusId = el.id
+  if (onTpl) { apply(S.tpl.tasks.find(t => t.id === id)); queueRender() }
+  else touch(s => apply(s.tasks.find(t => t.id === id)), bind === 'date' ? id : null)
+})
+app.addEventListener('submit', e => {
+  const f = e.target.closest('[data-act="save-offer"]')
+  if (!f) return
+  e.preventDefault()
+  const name = document.getElementById('of-name')
+  if (name && name.value.trim()) OFFER.name = name.value.trim()
+  S.s2 = 'saved'
+  S.focusId = 'win'
+  render()
+  toast(S.tplPick === 'formacio' ? 'Oferta desada amb la plantilla «Formació».' : 'Oferta desada.')
+})
+render()
+</script>
+</body>
+</html>
