@@ -195,7 +195,12 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Full de tasca:** les lletres funcionen fora dels camps; J/K (o ↓↑) passen a la tasca següent o anterior de la llista
   d'on s'ha obert, i en tancar, la fila activa és l'última vista. `c` crea la tasca i n'obre el full.
 - **⌘K:** amb una tasca actual, les seves accions surten primer, amb la tecla. La cerca no distingeix accents i ensenya
-  l'estat, la persona i el venciment de cada tasca; amb el camp buit, «Les meves obertes» i «Recents». → o Tab sobre una
+  l'estat, la persona i el venciment de cada tasca; amb el camp buit, «Les meves obertes» i «Recents». Des de la
+  v0.36.6 troba les paraules en qualsevol ordre i, tolera errors de teclejar a les paraules de 5 lletres o més, cada paraula per separat (les aproximades
+  després de les exactes). Tasques primer (fins a 10): en curs, pendents i preparades, bloquejades, i després en revisió,
+  fetes i cancel·lades; dins de cada estat, el títol que millor coincideix i la més tocada recentment. Projectes actius
+  primer (amb l'estat si no ho són) i clients actius primer, després el pipeline obert, en pausa, perduts i inactius
+  (amb l'etapa al costat). Mentre s'escriu, la llista s'estreny sense buidar-se. → o Tab sobre una
   tasca en mostra les accions sense obrir-la; Enter l'obre al lloc, sense canviar de pàgina.
 - **Desfer i errors:** cada canvi fet amb el teclat mostra un avís amb «Desfés» (⌘Z/Ctrl+Z mentre és visible); no hi
   ha diàlegs, tampoc per cancel·lar. Si algú ha canviat la tasca, es rellegeix i es diu, sense reintentar; en bloc, el

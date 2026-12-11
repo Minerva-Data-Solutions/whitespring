@@ -10,10 +10,13 @@
 // - → (at the end of the text) or Tab on a task shows its actions without opening it; ←, Maj+Tab or Esc go back.
 //   Enter on a task opens its sheet over this page (`?task=`), without navigating away.
 // - An ARIA 1.2 combobox: the options in labelled groups, the active one by `aria-activedescendant`.
+// fast-search (v0.36.6): tasks first, ordered by the server (in progress → pending/ready → blocked → the rest), with typo
+// tolerance. While the next answer comes, the rows that still match the new text stay (no blinking); a newer text
+// cancels the request on its way, and answers already received come back at once until the palette closes.
 import type { TaskRef } from '~/composables/useTaskKeys'
 
 interface SearchTask { id: string, title: string, projectId: string, projectName: string, status: string, assigneeName: string | null, dueDate: string | null, priority: string }
-interface Results { clients: { id: string, name: string }[], projects: { id: string, name: string, clientName: string | null }[], tasks: SearchTask[] }
+interface Results { clients: { id: string, name: string, status: 'active' | 'inactive', stage: string }[], projects: { id: string, name: string, clientName: string | null, status: string }[], tasks: SearchTask[] }
 interface TaskRow { id: string, version: number, title: string, status: string, assigneeId: string | null, priority: string, dueDate: string | null, estimateMinutes: number | null }
 interface Item { id: string, label: string, hint?: string, group: string, run: () => unknown, /** A shortcut binding: shown as a key and said by `aria-keyshortcuts`. */ keys?: string, task?: SearchTask }
 
@@ -87,6 +90,7 @@ watch(open, async (v) => {
   if (v) {
     q.value = ''
     results.value = none()
+    cache.clear()
     search.value = 'idle'
     pickedProject.value = null
     sub.value = null
@@ -102,24 +106,45 @@ watch(open, async (v) => {
 // What the list is showing: results for the current text, a search on its way, or a search that failed.
 const search = ref<'idle' | 'searching' | 'failed'>('idle')
 const none = (): Results => ({ clients: [], projects: [], tasks: [] })
+// fast-search (v0.36.6): every word of the text, in any order, accents and case ignored — what the server's literal
+// match does, so a row kept while the next answer comes still matches the text on screen.
+const wordsOf = (v: string) => foldText(v).split(/\s+/u).filter(Boolean)
+const hasWords = (label: string, words: string[]) => { const l = foldText(label); return words.every(w => l.includes(w)) }
+/** Answers already received while the palette is open (backspacing or retyping shows them at once). */
+const cache = new Map<string, Results>()
 let seq = 0
+let inflight: AbortController | null = null
 async function runSearch(v: string) {
   active.value = 0
   const mine = ++seq
-  // Results belong to the text they were found for: as soon as it changes they go, so they never pass for the new ones.
-  results.value = none()
-  if (v.trim().length < 2 || pickedProject.value) { search.value = 'idle'; return }
+  inflight?.abort()
+  inflight = null
+  const text = v.trim().replace(/\s+/gu, ' ')
+  if (text.length < 2 || pickedProject.value) { results.value = none(); search.value = 'idle'; return }
+  const known = cache.get(foldText(text))
+  if (known) { results.value = known; search.value = 'idle'; return }
+  // Until the answer comes, keep only the rows that still match the new text: results never pass for the new ones, and
+  // the list narrows as you type instead of blinking empty.
+  const words = wordsOf(text)
+  const r = results.value
+  results.value = { clients: r.clients.filter(c => hasWords(c.name, words)), projects: r.projects.filter(p => hasWords(p.name, words)), tasks: r.tasks.filter(x => hasWords(x.title, words)) }
   search.value = 'searching'
-  await new Promise(r => setTimeout(r, 150))
+  await new Promise(r => setTimeout(r, 60))
   if (mine !== seq) return
+  const ctrl = new AbortController()
+  inflight = ctrl
   try {
-    const r = await $fetch<Results>('/api/v1/search', { query: { q: v.trim() } })
-    if (mine === seq) { results.value = r; search.value = 'idle' }
+    const found = await $fetch<Results>('/api/v1/search', { query: { q: text }, signal: ctrl.signal })
+    cache.set(foldText(text), found)
+    if (mine === seq) { results.value = found; search.value = 'idle' }
   }
   catch (e) {
+    if (ctrl.signal.aborted) return
     console.error('[palette] search failed', errorCode(e))
-    if (mine === seq) search.value = 'failed'
+    // A failed search keeps nothing: the rows kept while waiting were never confirmed for this text.
+    if (mine === seq) { results.value = none(); search.value = 'failed' }
   }
+  finally { if (inflight === ctrl) inflight = null }
 }
 // Typing leaves a task's actions for the results of the new text.
 watch(q, (v) => { sub.value = null; void runSearch(v) })
@@ -202,8 +227,10 @@ async function createTask() {
   finally { creating.value = false }
 }
 
+/** A project's client, and its status when it is not active (fast-search: active ones come first). */
+const projectHint = (p: Results['projects'][number]) => [p.clientName, p.status === 'active' ? null : t(`projects.status.${p.status}`)].filter(Boolean).join(' · ') || undefined
 const taskItem = (x: SearchTask, prefix: string, group: string): Item => ({ id: `${prefix}-${x.id}`, label: x.title, group, task: x, run: () => openTask(x.id) })
-const matches = (it: Item) => it.label.toLowerCase().includes(q.value.trim().toLowerCase())
+const matches = (it: Item) => hasWords(it.label, wordsOf(q.value))
 
 const items = computed<Item[]>(() => {
   const r = results.value
@@ -223,8 +250,8 @@ const items = computed<Item[]>(() => {
   return [
     ...currentActions.value.filter(matches),
     ...r.tasks.map(x => taskItem(x, 't', t('nav.tasks'))),
-    ...r.projects.map(p => ({ id: `p-${p.id}`, label: p.name, hint: p.clientName ?? undefined, group: t('nav.projects'), run: go(`/projects/${p.id}`) })),
-    ...r.clients.map(c => ({ id: `c-${c.id}`, label: c.name, group: t('nav.clients'), run: go(`/clients/${c.id}`) })),
+    ...r.projects.map(p => ({ id: `p-${p.id}`, label: p.name, hint: projectHint(p), group: t('nav.projects'), run: go(`/projects/${p.id}`) })),
+    ...r.clients.map(c => ({ id: `c-${c.id}`, label: c.name, hint: c.status === 'inactive' ? t('clients.inactive') : t(`pipeline.stage.${c.stage}`), group: t('nav.clients'), run: go(`/clients/${c.id}`) })),
     ...[...accountingActions.value, ...pages.value].filter(matches),
   ]
 })
@@ -281,7 +308,7 @@ const empty = computed(() => {
         class="input input-ghost w-full border-0 border-b border-(--edge) rounded-none focus:outline-none text-base"
         :placeholder="placeholder" :aria-label="placeholder" @keydown="onKey"
       >
-      <div id="palette-list" role="listbox" :aria-label="t('palette.title')" class="max-h-[50vh] overflow-y-auto p-2">
+      <div id="palette-list" role="listbox" :aria-label="t('palette.title')" :aria-busy="search === 'searching'" class="max-h-[50vh] overflow-y-auto p-2">
         <div v-for="g in groups" :key="g.id" role="group" :aria-labelledby="g.id">
           <div :id="g.id" class="px-2 pt-2 pb-1 text-meta muted truncate">{{ g.label }}</div>
           <div

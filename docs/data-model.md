@@ -347,7 +347,7 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 
 ### Cerca sense accents (v0.33.0, migració 0051)
 
-La migració `--custom` 0051 instal·la l'extensió `unaccent` (contrib, a la imatge oficial de PostgreSQL; si no hi és, la migració s'atura amb un missatge clar) i la funció `public.immutable_unaccent(text)`. `GET /search` compara noms i títols amb `immutable_unaccent(lower(…))`; no hi ha índex perquè un `%…%` no el faria servir.
+La migració `--custom` 0051 instal·la l'extensió `unaccent` (contrib, a la imatge oficial de PostgreSQL; si no hi és, la migració s'atura amb un missatge clar) i la funció `public.immutable_unaccent(text)`. `GET /search` compara noms i títols amb `immutable_unaccent(…)`. Des de la v0.36.6, la migració `--custom` 0055 instal·la `pg_trgm` (contrib; si no hi és, s'atura amb un missatge clar) i índexs GIN de trigrames sobre `immutable_unaccent(tasks.title)`, `immutable_unaccent(projects.name)` i `immutable_unaccent(client_accounts.name)` (`*_trgm`), que serveixen tant `ilike '%…%'` com l'operador de similitud `<%`.
 
 ## Migracions
 
