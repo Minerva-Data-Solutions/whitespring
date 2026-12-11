@@ -4,6 +4,7 @@ import { check, date, index, integer, numeric, pgTable, text, uuid } from 'drizz
 import { user } from './auth'
 import { stamps, ts } from './columns'
 import { clientAccounts, projects, tasks } from './work'
+import { projectTemplates } from './templates'
 
 export const ACTIVITY_KINDS = ['meeting', 'call', 'note', 'email'] as const
 
@@ -87,6 +88,8 @@ export const plannedProjects = pgTable('planned_projects', {
   lostNote: text('lost_note'),
   /** The real project it became. */
   projectId: uuid('project_id').references(() => projects.id),
+  /** The service it offers (v0.37.0, offer-to-project 02): the template the project will be prepared from. */
+  templateId: uuid('template_id').references(() => projectTemplates.id),
   archivedAt: ts('archived_at'),
   createdBy: text('created_by').notNull().references(() => user.id),
   version: integer('version').notNull().default(1),

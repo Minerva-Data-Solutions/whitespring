@@ -386,6 +386,20 @@
       "when": 1796663345937,
       "tag": "0054_themes",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797027357828,
+      "tag": "0055_offer_to_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797027366010,
+      "tag": "0056_offer_to_project_constraints",
+      "breakpoints": true
     }
   ]
 }
