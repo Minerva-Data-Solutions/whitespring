@@ -1040,6 +1040,20 @@ export const HourlyPriceSet = z.object({
   hourlyAmount: n(money), validFrom: n(date),
 }).meta({ id: 'HourlyPriceSet' })
 const HealthLevelSlim = z.enum(['ok', 'at_risk', 'off_track'])
+const TeamTask = z.object({
+  id, title: z.string(), status: z.enum(['pending', 'ready', 'in_progress', 'blocked', 'in_review']), dueDate: n(date), overdue: z.boolean(),
+  project: z.object({ id, name: z.string(), status: z.enum(['active', 'on_hold', 'draft']) }),
+  assignee: n(z.object({ id: uid, name: z.string() })), reviewer: n(z.object({ id: uid, name: z.string() })),
+  toReview: z.boolean().meta({ description: 'In review and on the reviewer\'s row' }),
+})
+export const TaskTeam = z.object({
+  today: date, weekStart: date,
+  issues: z.number().int().meta({ description: 'Open tasks overdue or blocked (all of them, whatever the filter)' }),
+  rows: z.array(z.object({
+    person: n(z.object({ id: uid, name: z.string(), kind: z.enum(['person', 'agent']) })).meta({ description: 'null = no assignee' }),
+    me: z.boolean(), doneThisWeek: z.number().int(), todo: z.array(TeamTask), doing: z.array(TeamTask),
+  })),
+}).meta({ id: 'TaskTeam' })
 export const ProjectsTimeline = z.object({
   today: date,
   items: z.array(z.object({

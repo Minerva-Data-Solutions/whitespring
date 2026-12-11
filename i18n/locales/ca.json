@@ -5841,5 +5841,26 @@
     "openProject": "Obre el projecte",
     "emptyTitle": "Cap projecte en marxa",
     "emptyText": "Els projectes actius, en espera i esborranys surten aquí amb les seves dates."
+  },
+  "team": {
+    "view": "Equip",
+    "issuesOnly": "Només incidències",
+    "whose": "A qui li toca",
+    "todo": "Per fer",
+    "doing": "En marxa",
+    "you": "(tu)",
+    "doneThisWeek": "Cap feta aquesta setmana | 1 feta aquesta setmana | {n} fetes aquesta setmana",
+    "none_todo": "Res per fer",
+    "none_doing": "Res en marxa",
+    "overdue": "vençuda {date}",
+    "toReview": "Per revisar",
+    "by": "de {name}",
+    "noReviewer": "sense revisor",
+    "showMore": "Mostra'n {n} més",
+    "showLess": "Mostra'n menys",
+    "emptyTitle": "Cap tasca oberta",
+    "emptyText": "Quan hi hagi feina als projectes, aquí es veurà a qui li toca.",
+    "noIssuesTitle": "Cap incidència",
+    "noIssuesText": "Cap tasca vençuda ni bloquejada."
   }
 }

@@ -13,6 +13,7 @@ import { moveProject } from '../server/services/project-move'
 import { listBudgetRevisions, reviseBudget } from '../server/services/budgets'
 import { changeBudget, getProjectTracking } from '../server/services/tracking'
 import { getProjectsTimeline } from '../server/services/timeline'
+import { getTaskTeam } from '../server/services/task-team'
 import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
@@ -456,6 +457,7 @@ beforeAll(async () => {
   r('getProjectsTimeline', await getProjectsTimeline(admin))
 
   const task = r('createTask', await createTask(admin, project.id, { title: 'Build', estimateMinutes: 60, dueDate: '2026-12-01' })) as { id: string, version: number }
+  r('getTaskTeam', await getTaskTeam(admin))
   const updatedTask = r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' })) as { version: number }
   // keyboard-first OR-1: one applied, one not found (a project id is no task).
   r('bulkUpdateTasks', await bulkUpdateTasks(admin, { items: [{ id: task.id, version: updatedTask.version }, { id: project.id, version: 1 }], set: { priority: 'high' } }))

@@ -1,0 +1,78 @@
+<script setup lang="ts">
+// Tasques › «Equip» (visual-redesign 01, OR-7): what each person has to act on — a row per person (me first, «Sense
+// responsable» last), «Per fer» and «En marxa». A task in review is on its reviewer's row, marked «Per revisar». Three
+// per cell and «Mostra'n N més»; «Només incidències» keeps the overdue and blocked ones. All of it from GET /tasks/team.
+interface TeamTask {
+  id: string, title: string, status: string, dueDate: string | null, overdue: boolean, toReview: boolean
+  project: { id: string, name: string, status: 'active' | 'on_hold' | 'draft' }
+  assignee: { id: string, name: string } | null, reviewer: { id: string, name: string } | null
+}
+interface TeamRow { person: { id: string, name: string, kind: string } | null, me: boolean, doneThisWeek: number, todo: TeamTask[], doing: TeamTask[] }
+const { t } = useI18n()
+const { day } = useFormat()
+const { sheetLink } = useTaskSheet()
+const issues = usePersistedRef('tasks.team.issues', false)
+const { data, error, refresh, pending } = useFetch<{ today: string, issues: number, rows: TeamRow[] }>('/api/v1/tasks/team', { query: computed(() => ({ issues: issues.value ? 'true' : undefined })) })
+const SHOWN = 3
+const expanded = ref<Record<string, boolean>>({})
+const key = (r: TeamRow, col: 'todo' | 'doing') => `${r.person?.id ?? 'none'}:${col}`
+const shown = (r: TeamRow, col: 'todo' | 'doing') => (expanded.value[key(r, col)] ? r[col] : r[col].slice(0, SHOWN))
+const totals = computed(() => ({ todo: data.value?.rows.reduce((n, r) => n + r.todo.length, 0) ?? 0, doing: data.value?.rows.reduce((n, r) => n + r.doing.length, 0) ?? 0 }))
+const initial = (name: string) => name.trim().charAt(0).toUpperCase()
+defineExpose({ refresh })
+</script>
+
+<template>
+  <div class="flex flex-col gap-3" data-task-team>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-sm gap-1.5" :class="issues ? 'pick-on' : ''" :aria-pressed="issues" @click="issues = !issues">
+        <AppIcon name="warn" :size="14" />{{ t('team.issuesOnly') }}<span v-if="data?.issues" class="badge badge-sm num">{{ data.issues }}</span>
+      </button>
+    </div>
+    <LoadError v-if="error" @retry="refresh()" />
+    <div v-else-if="!data && pending" class="skeleton h-48 w-full" />
+    <EmptyState v-else-if="!data?.rows.length" icon="tasks" :title="issues ? t('team.noIssuesTitle') : t('team.emptyTitle')" :text="issues ? t('team.noIssuesText') : t('team.emptyText')" />
+    <div v-else class="card bg-base-100 overflow-hidden">
+      <div class="max-md:hidden grid grid-cols-[13rem_1fr_1fr] border-b border-[var(--line)] text-sm font-semibold" aria-hidden="true">
+        <span class="px-3 py-2">{{ t('team.whose') }}</span>
+        <span class="px-3 py-2 border-l border-[var(--line)]">{{ t('team.todo') }} <span class="muted font-normal">· {{ totals.todo }}</span></span>
+        <span class="px-3 py-2 border-l border-[var(--line)]">{{ t('team.doing') }} <span class="muted font-normal">· {{ totals.doing }}</span></span>
+      </div>
+      <section v-for="r in data.rows" :key="r.person?.id ?? 'none'" class="grid md:grid-cols-[13rem_1fr_1fr] border-b border-[var(--line)] last:border-b-0" :aria-label="r.person ? r.person.name : t('tasks.unassigned')">
+        <div class="flex items-start gap-2 px-3 py-2.5 max-md:bg-base-200">
+          <span class="inline-grid place-items-center size-7 shrink-0 rounded-full border text-xs font-semibold" :class="r.person ? 'border-(--edge) bg-base-200' : 'border-dashed border-current'" aria-hidden="true">{{ r.person ? initial(r.person.name) : '?' }}</span>
+          <div class="min-w-0">
+            <h3 class="font-semibold break-words">{{ r.person ? r.person.name : t('tasks.unassigned') }}<span v-if="r.me" class="font-normal muted"> {{ t('team.you') }}</span></h3>
+            <p v-if="r.doneThisWeek" class="text-meta muted inline-flex items-center gap-1"><AppIcon name="check" :size="12" />{{ t('team.doneThisWeek', { n: r.doneThisWeek }, r.doneThisWeek) }}</p>
+          </div>
+        </div>
+        <div v-for="col in (['todo', 'doing'] as const)" :key="col" class="px-3 py-2 md:border-l border-[var(--line)] min-w-0">
+          <h4 class="md:hidden text-meta font-semibold muted mb-1">{{ t(`team.${col}`) }} · {{ r[col].length }}</h4>
+          <p v-if="!r[col].length" class="text-sm muted py-1">{{ t(`team.none_${col}`) }}</p>
+          <ul v-else class="flex flex-col divide-y divide-[var(--line)]">
+            <li v-for="x in shown(r, col)" :key="x.id" class="py-1.5 pl-2 border-l-4" :class="x.overdue || x.status === 'blocked' ? 'border-[var(--late)]' : 'border-transparent'" :data-task="x.id">
+              <div class="flex flex-wrap items-baseline gap-x-2">
+                <NuxtLink :to="sheetLink(x.id)" class="link link-hover font-semibold flex-1 min-w-32 break-words">{{ x.title }}</NuxtLink>
+                <span v-if="x.overdue" class="text-meta text-[var(--late)] font-semibold inline-flex items-center gap-1 whitespace-nowrap"><AppIcon name="warn" :size="12" />{{ t('team.overdue', { date: day(x.dueDate) }) }}</span>
+                <span v-else-if="x.dueDate" class="text-meta muted whitespace-nowrap">{{ day(x.dueDate) }}</span>
+              </div>
+              <p class="text-meta muted flex flex-wrap items-center gap-x-1.5">
+                <template v-if="x.status === 'in_review'">
+                  <span class="badge badge-sm status-pill status-in_review">{{ t('team.toReview') }}</span>
+                  <span>{{ x.toReview ? t('team.by', { name: x.assignee?.name ?? t('tasks.unassigned') }) : t('team.noReviewer') }}</span>
+                </template>
+                <span v-else-if="x.status === 'blocked'" class="text-[var(--late)] font-semibold">{{ t('tasks.status.blocked') }}</span>
+                <span v-else-if="x.status !== 'pending'" class="font-semibold text-base-content">{{ t(`tasks.status.${x.status}`) }}</span>
+                <span v-if="x.project.status !== 'active'" class="badge badge-sm badge-outline">{{ t(`projects.status.${x.project.status}`) }}</span>
+                <NuxtLink :to="`/projects/${x.project.id}`" class="link link-hover break-words">{{ x.project.name }}</NuxtLink>
+              </p>
+            </li>
+          </ul>
+          <button v-if="r[col].length > SHOWN" type="button" class="link text-sm font-medium min-h-9 sm:min-h-6 mt-1" :aria-expanded="!!expanded[key(r, col)]" @click="expanded = { ...expanded, [key(r, col)]: !expanded[key(r, col)] }">
+            {{ expanded[key(r, col)] ? t('team.showLess') : t('team.showMore', { n: r[col].length - SHOWN }) }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>
