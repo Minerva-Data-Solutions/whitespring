@@ -1004,6 +1004,8 @@ export const Today = z.object({
   today: date, timezone: z.string(), blocks: z.array(PlannedBlock), due: z.array(TaskListItem),
   blocked: z.array(z.object({ id, title: z.string(), projectId: id, projectName: z.string(), assigneeId: n(uid) })), timer: Timer,
   nextSteps: z.array(NextStep).meta({ description: 'My open next steps with clients: overdue, today and the next 7 days' }),
+  upcoming: z.array(TaskListItem).meta({ description: 'My open tasks due from tomorrow to 14 days ahead, by due date (at most 50)' }),
+  stepDays: z.array(NextStep).meta({ description: 'My open next steps with clients up to 14 days ahead (overdue included), by date (at most 50)' }),
   summary: z.object({
     overdue: z.number().int().meta({ description: 'My open tasks due before today' }),
     dueToday: z.number().int(), upcoming: z.number().int().meta({ description: 'Due in the next 7 days, after today' }),

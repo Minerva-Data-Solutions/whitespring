@@ -132,6 +132,17 @@
     "goToTask": "Obre el projecte"
   },
   "today": {
+    "ahead": {
+      "tomorrow": "Demà",
+      "zone_tasks": "Tasques dels propers dies",
+      "zone_steps": "Passos dels propers dies",
+      "below_tasks": "Cap tasca més avall | 1 tasca més avall | {n} tasques més avall",
+      "below_steps": "Cap pas més avall | 1 pas més avall | {n} passos més avall",
+      "all_tasks": "Veure-les totes a Tasques",
+      "all_steps": "Veure'ls tots al pipeline",
+      "steps_late": "Endarrerits",
+      "steps_today": "Avui"
+    },
     "title": "Avui",
     "clock": "Ara són les {time}",
     "jump": "Salta a",
@@ -360,7 +371,7 @@
       "ok": "{name}: dia ple",
       "of": "{name}: {h} de {w} h.",
       "scale": "Mateixa escala per a tothom.",
-      "capacity": "Capacitat"
+      "capacity": "Capacitat de l'equip · Avui"
     }
   },
   "clients": {

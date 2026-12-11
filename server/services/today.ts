@@ -37,13 +37,15 @@ export async function getToday(actor: Actor, at?: Date) {
   const yesterday = addDays(today, -1)
   const tomorrow = addDays(today, 1)
   const week = addDays(today, 7)
+  /** «Avui» in two columns (visual-redesign 02): my tasks and steps of the next 14 days, by day. */
+  const fortnight = addDays(today, 14)
   const start = fromZoned(today, 0, timezone)
   const end = fromZoned(tomorrow, 0, timezone)
   const mine = { assigneeId: actor.userId, status: OPEN_STATUSES, limit: GROUP_SHOWN }
   const blockedWhere = and(eq(tasks.status, 'blocked'), sql`${tasks.projectId} in (${visibleProjectIds(actor)})`,
     or(eq(tasks.assigneeId, actor.userId), eq(projects.ownerId, actor.userId)))
   const internal = actor.role !== 'client'
-  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests, atRisk] = await Promise.all([
+  const [blocks, overdue, dueToday, upcoming, counts, blocked, blockedTotal, timer, nextSteps, stepCounts, proposalsToApprove, newRequests, atRisk, coming, stepDays] = await Promise.all([
     listBlocks(actor, { from: new Date(start), to: new Date(end) }),
     listTasks(actor, { ...mine, dueBefore: yesterday }),
     listTasks(actor, { ...mine, dueFrom: today, dueBefore: today }),
@@ -66,6 +68,8 @@ export async function getToday(actor: Actor, at?: Date) {
     countProposalsToApprove(actor),
     countNewRequests(actor),
     projectsAtRisk(actor),
+    listTasks(actor, { assigneeId: actor.userId, status: OPEN_STATUSES, dueFrom: tomorrow, dueBefore: fortnight, limit: LIST_SHOWN }),
+    internal ? listSteps(actor, { assigneeId: actor.userId, to: fortnight, limit: LIST_SHOWN }) : [],
   ])
   const due = [...overdue, ...dueToday, ...upcoming].filter(t => t.dueDate)
   const c = counts[0] ?? { overdue: 0, dueToday: 0, upcoming: 0 }
@@ -74,6 +78,7 @@ export async function getToday(actor: Actor, at?: Date) {
   return {
     ...day,
     today, timezone, blocks, due, blocked, timer, nextSteps,
+    upcoming: coming, stepDays,
     summary: {
       ...timing, overdue: c.overdue, dueToday: c.dueToday, upcoming: c.upcoming, dueTotal: c.overdue + c.dueToday + c.upcoming,
       stepsOverdue: stepCounts[0]?.overdue ?? 0, stepsTotal: stepCounts[0]?.total ?? 0, blockedTotal: blockedTotal[0]?.n ?? 0,
