@@ -1,4 +1,11 @@
 {
+  "v0.38.0": {
+    "status": "planned",
+    "theme": "Redisseny visual: economia i risc del projecte, línia de temps de Projectes, Equip a Tasques, Avui en dues columnes, avisos i Clients",
+    "features": [
+      "visual-redesign"
+    ]
+  },
   "v0.36.3": {
     "status": "planned",
     "theme": "Avisos al mòbil (la campana s'obre sense focus), selector «Recents / No llegits primer» i «Avisos» al menú «Més»",

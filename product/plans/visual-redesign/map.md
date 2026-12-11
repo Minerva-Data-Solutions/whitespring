@@ -28,6 +28,8 @@ l'apartat de Clients (Kanban, llista, propers passos i fitxa del client).
 
 <!-- buit: destinació assolida (2026-12-11). Ordre de construcció (INICIAL): economia i risc → Projectes/Tasques → Avui → avisos → Clients (Clients després de fusionar la v0.37.0, perquè fa servir l'«Oferta»). -->
 
+Consolidat (2026-12-11): brief [features/visual-redesign.md](../../features/visual-redesign.md) i spec [specs/visual-redesign.md](../../specs/visual-redesign.md).
+
 ## Out of scope
 
 - Plantilles de servei i oferta → projecte (v0.37.0).
