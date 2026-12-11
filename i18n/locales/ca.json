@@ -692,6 +692,8 @@
     "newPlaceholder": "Què s'ha de fer?",
     "moreOptions": "Detalls",
     "moreOptionsHelp": "Responsable, fita i venciment",
+    "reviewer": "Revisor",
+    "noReviewer": "Sense revisor",
     "unassigned": "Sense responsable",
     "titleField": "Títol",
     "pickProject": "Tria un projecte",
