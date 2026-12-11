@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navegació lateral de Whitespring · GPT 6.2</title>
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz%2Cwght%5D.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+body, .light {
+  --paper: #fbf8f2; --stone: #f2ece0; --ink: #342f2b; --primary: #4d5575;
+  --chrome: var(--paper); --edge: var(--ink); --focus: #4d5575;
+  --sel-bg: var(--ink); --sel-fg: var(--paper); --sel-mark: transparent;
+  --tone-rose: #f9c0c4; --shadow-ink: #342f2b; --raise: var(--paper);
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  color-scheme: light;
+}
+.dark {
+  --paper: #24211e; --stone: #1b1917; --ink: #ede6d9; --primary: #8f98bd;
+  --chrome: var(--stone); --edge: color-mix(in oklab, #8f887d 45%, var(--paper)); --focus: #a9b1d3;
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--paper)); --sel-fg: var(--ink); --sel-mark: var(--primary);
+  --tone-rose: #673c40; --shadow-ink: rgb(0 0 0 / .5); --raise: var(--paper);
+  --mark-silhouette: var(--primary); --mark-retorn: color-mix(in oklab, var(--primary) 40%, var(--paper)); --mark-revers: var(--ink);
+  color-scheme: dark;
+}
+body, .theme {
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+}
+body { margin: 0; background: var(--stone); color: var(--ink); font: 14px/1.5 "DM Sans", system-ui, sans-serif; }
+main { max-width: 888px; margin: auto; padding: 36px clamp(12px, 4vw, 36px) 56px; }
+header { padding-bottom: 24px; }
+h1, h2, p, figure { margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 4px 0 12px; }
+h2 { font-size: 23px; margin-bottom: 4px; }
+header p, section > p { max-width: 72ch; }
+.author, .code { color: var(--muted); font-size: 13px; }
+.author { font-weight: 700; }
+section { border-top: 1.5px solid var(--edge); padding: 22px 0 28px; }
+.code { margin-top: 6px; }
+.themes { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.theme { padding: 10px; background: var(--stone); color: var(--ink); border: 1.5px solid var(--edge); border-radius: 14px; }
+figcaption { padding: 0 2px 8px; font-size: 13px; font-weight: 700; }
+.pair { display: flex; gap: 8px; }
+.sidebar { display: flex; flex-direction: column; flex: 0 1 256px; min-width: 0; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--chrome); }
+.sidebar.rail { flex: 0 0 4.5rem; order: 1; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 18px; height: 64px; font-size: 18px; font-weight: 800; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+nav { display: flex; flex-direction: column; gap: 16px; padding: 8px 11px 0; }
+.group { display: flex; flex-direction: column; }
+.group + .group { position: relative; }
+.group-name { color: var(--muted); padding: 0 12px 4px; font-size: 12px; font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px;
+  border: 0; border-radius: 8px; color: inherit; background: transparent; text-decoration: none;
+  text-align: start; font: inherit; font-weight: 500; cursor: pointer; position: relative;
+}
+.nav-item:is(:hover, [data-demo="hover"]) { background: var(--hover); }
+.nav-item[aria-current="page"] {
+  background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600;
+}
+.nav-item:is(:focus-visible, [data-demo="focus"]) { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 1; }
+.icon { position: relative; display: flex; flex: none; }
+.icon svg { width: 18px; height: 18px; }
+.label { flex: 1; min-width: 0; }
+.count, kbd {
+  flex: none; display: grid; place-items: center; padding-inline: 5px; min-width: 20px; height: 20px;
+  font-size: 12px; line-height: 1; font-weight: 600; color: var(--ink); white-space: nowrap;
+}
+.count { border: 1.5px solid var(--edge); border-radius: 20px; background: var(--tone-rose); font-variant-numeric: tabular-nums; }
+kbd { border: 1px solid var(--edge); border-radius: 4px; background: var(--paper); font-family: inherit; visibility: hidden; }
+.nav-item:is(:hover, :focus-visible, [data-demo]) kbd { visibility: visible; }
+.foot { margin-top: auto; padding: 24px 11px 11px; }
+.rail .brand { padding: 0; justify-content: center; }
+.rail .nav-item { justify-content: center; padding-inline: 0; }
+.rail .group-name { padding: 0; height: 22px; }
+.rail .group + .group::before { content: ""; position: absolute; inset: 6px 8px auto; border-top: 1px solid var(--line); }
+.rail :is(.group-name span, .brand span, .label, .count), .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.rail kbd { display: none; }
+.rail .has-count::after {
+  content: ""; position: absolute; top: -4px; right: -6px; border: 1px solid var(--edge);
+  border-radius: 50%; width: 10px; height: 10px; background: #e56343;
+}
+.tip {
+  position: fixed; z-index: 10; margin: 0; padding: 6px 10px; border-radius: 8px; transform: translateY(-50%);
+  background: var(--ink); color: var(--paper); font-weight: 600; white-space: nowrap;
+}
+
+/* A: the marker has air around it and survives on the rail. */
+.a .nav-item[aria-current="page"] {
+  background: color-mix(in oklab, var(--primary) 14%, var(--chrome));
+  color: var(--ink); box-shadow: none; font-weight: 700;
+}
+.a .nav-item[aria-current="page"]::after {
+  content: ""; position: absolute; top: 10px; bottom: 10px; left: 3px;
+  width: 3px; border-radius: 2px; background: var(--primary);
+}
+
+/* B: frame the icon alone with the same geometry at both widths. */
+.b .nav-item { padding-block: 2px; padding-inline-start: 3px; gap: 7px; }
+.b .icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid transparent; }
+.b .nav-item[aria-current="page"] { background: transparent; color: var(--ink); box-shadow: none; font-weight: 750; }
+.b .nav-item[aria-current="page"] .icon { border-color: var(--primary); background: var(--sel-bg); color: var(--sel-fg); }
+.b .nav-item:is(:hover, [data-demo="hover"]) { background: var(--hover); }
+
+/* C: a raised tab, with the border and its shadow inside the existing footprint. */
+.c .nav-item { border: 1.5px solid transparent; padding: 6px 10.5px; }
+.c .nav-item[aria-current="page"] {
+  border-color: var(--ink); background: var(--raise); color: var(--ink);
+  font-weight: 750; box-shadow: 2px 2px 0 var(--shadow-ink);
+}
+.c .rail .nav-item { padding-inline: 0; }
+
+@media (max-width: 690px) {
+  .themes { grid-template-columns: minmax(0, 384px); }
+}
+@media (max-width: 375px) {
+  .theme { padding-inline: 6px; }
+  .sidebar:not(.rail) .nav-item { gap: 6px; padding-inline: 6px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="author">GPT 6.2</p>
+    <h1>Navegació lateral</h1>
+    <p>La pàgina activa té molt pes en clar i un senyal més discret en fosc. La columna plegada accentua aquesta diferència.</p>
+  </header>
+  <div id="specimens"></div>
+</main>
+<div class="tip" aria-hidden="true" hidden></div>
+<script>
+const groups = [
+  ['Dia a dia', [
+    ['Avui', 'today', 'g a'], ['Objectius', 'check', 'g o'], ['Tasques', 'tasks', 'g t', 0, 'hover'],
+    ['Planificació', 'week', 'g l', 0, 'focus'], ['Temps', 'time', 'g h'],
+  ]],
+  ['Feina', [
+    ['Clients', 'clients', 'g c'], ['Projectes', 'projects', 'g p'], ['Sol·licituds', 'inbox', '', 3],
+    ['Propostes', 'proposal', '', 12], ['Converses', 'chat'],
+  ]],
+  ['Administració', [['Economia', 'money', 'g e'], ['Configuració', 'settings', 'g s']]],
+];
+const variants = [
+  ['actual', 'Actual', 'El CSS vigent marca Projectes amb tinta plena en clar i amb fons tenyit i una barra lateral en fosc. Tasques mostra el pas del cursor i Planificació mostra el focus de teclat.'],
+  ['a', 'A · Marca lateral', 'Una barra curta i un fons suau donen el mateix senyal als dos temes. La marca queda separada de la vora i es manté quan es plega el menú.', 'A .nav-item, el pseudo-element dibuixa la barra i el fons deriva de la primària del tema.'],
+  ['b', 'B · Icona emmarcada', 'Projectes concentra la selecció en un requadre de 36 px al voltant de la icona. En plegar el menú, el senyal conserva la mateixa mida i posició respecte de la icona.', 'El contenidor de la icona ja existeix. .nav-item li dona una mida fixa i aplica el marc a la pàgina activa.'],
+  ['c', 'C · Pestanya en relleu', 'Una vora d’1,5 px i una ombra desplaçada de 2 px identifiquen la pàgina oberta. En plegat, la mateixa pestanya envolta la icona i fa més visible la selecció.', 'A .nav-item, es reserva una vora transparent a totes les files i s’apliquen la vora visible i l’ombra a la pàgina activa.'],
+];
+const icons = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+};
+const mark = `<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false">
+  <polygon points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89" fill="var(--mark-silhouette)"/>
+  <polygon points="36,89 56,39 64,59 52,89" fill="var(--mark-retorn)"/>
+  <polygon points="56,39 74,44 84,69 76,89" fill="var(--mark-revers)"/>
+</svg>`;
+const icon = name => `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
+const row = ([label, name, keys, count, state]) => `<li>
+  <a class="nav-item" href="#${name}" data-destination="${name}" data-tip="${label}${count ? ` · ${count} per atendre` : ''}"
+    ${name === 'projects' ? 'aria-current="page"' : ''} ${state ? `data-demo="${state}"` : ''}>
+    <span class="icon${count ? ' has-count' : ''}">${icon(name)}</span>
+    <span class="label">${label}</span>
+    ${count ? `<span class="count"><span aria-hidden="true">${count}</span><span class="sr-only">${count} per atendre</span></span>` :
+      keys ? `<kbd aria-hidden="true">${keys}</kbd>` : ''}
+  </a>
+</li>`;
+const sidebar = (id, rail) => `<aside class="sidebar${rail ? ' rail' : ''}">
+  <div class="brand">${mark}<span>Whitespring</span></div>
+  <nav aria-label="${rail ? 'Menú plegat' : 'Menú desplegat'}">
+    ${groups.map(([name, items], index) => `<div class="group" role="group" aria-labelledby="${id}-${index}">
+      <p class="group-name" id="${id}-${index}"><span>${name}</span></p>
+      <ul>${items.map(row).join('')}</ul>
+    </div>`).join('')}
+  </nav>
+  <div class="foot">
+    <button type="button" class="nav-item toggle" data-tip="Amplia el menú">
+      <span class="icon">${icon('panel')}</span>
+      <span class="label">${rail ? 'Amplia el menú' : 'Plega el menú'}</span>
+    </button>
+  </div>
+</aside>`;
+const specimens = document.querySelector('#specimens');
+specimens.innerHTML = variants.map(([id, title, rationale, code]) => `<section class="${id}" aria-labelledby="${id}-title">
+  <h2 id="${id}-title">${title}</h2><p>${rationale}</p>
+  ${code ? `<p class="code">${code}</p>` : ''}
+  <div class="themes">
+    ${['light', 'dark'].map(theme => `<figure class="theme ${theme}">
+      <figcaption>${theme === 'light' ? 'Clar' : 'Fosc'}</figcaption>
+      <div class="pair">${sidebar(`${id}-${theme}-full`, false)}${sidebar(`${id}-${theme}-rail`, true)}</div>
+    </figure>`).join('')}
+  </div>
+</section>`).join('');
+
+const tip = document.querySelector('.tip');
+let tipTimer;
+let tipItem;
+function hideTip() {
+  clearTimeout(tipTimer);
+  tip.hidden = true;
+  tipItem = undefined;
+}
+function laterHide() {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(hideTip, 80);
+}
+function showTip(item) {
+  if (!item.closest('.rail')) return;
+  clearTimeout(tipTimer);
+  tipItem = item;
+  const box = item.getBoundingClientRect();
+  tip.className = `tip ${item.closest('.dark') ? 'dark' : 'light'}`;
+  tip.textContent = item.dataset.tip;
+  tip.hidden = false;
+  const right = box.right + 16;
+  tip.style.left = `${right + tip.offsetWidth < innerWidth - 8 ? right : Math.max(8, box.left - tip.offsetWidth - 16)}px`;
+  tip.style.top = `${box.top + box.height / 2}px`;
+}
+tip.addEventListener('mouseenter', () => clearTimeout(tipTimer));
+tip.addEventListener('mouseleave', laterHide);
+document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip(); });
+window.addEventListener('scroll', () => { if (tipItem) showTip(tipItem); }, { passive: true });
+window.addEventListener('resize', hideTip);
+for (const item of specimens.querySelectorAll('.nav-item')) {
+  item.addEventListener('mouseenter', () => showTip(item));
+  item.addEventListener('mouseleave', laterHide);
+  item.addEventListener('focus', () => showTip(item));
+  item.addEventListener('blur', laterHide);
+}
+specimens.addEventListener('click', event => {
+  const item = event.target.closest('.nav-item');
+  if (!item) return;
+  const pair = item.closest('.pair');
+  if (item.matches('a')) {
+    event.preventDefault();
+    for (const link of pair.querySelectorAll('a')) {
+      if (link.dataset.destination === item.dataset.destination) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    return;
+  }
+  const current = item.closest('.sidebar');
+  const other = [...pair.children].find(side => side !== current);
+  const wasRail = current.classList.contains('rail');
+  hideTip();
+  for (const side of [current, other]) {
+    const isRail = side.classList.toggle('rail');
+    side.querySelector('nav').setAttribute('aria-label', isRail ? 'Menú plegat' : 'Menú desplegat');
+    side.querySelector('.toggle .label').textContent = isRail ? 'Amplia el menú' : 'Plega el menú';
+  }
+  if (!wasRail) showTip(item);
+});
+</script>
+</body>
+</html>

@@ -623,6 +623,19 @@ Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fu
 | «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
 | Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
 
+## Menú lateral «Fitxa de pàgina» (v0.36.5)
+
+Encàrrec del propietari (2026-12-11): els botons del menú lateral no li agradaven. Propostes en HTML de Grok 4.7, GPT 6.2
+i Claude ([design/sidebar-botons](../product/design/sidebar-botons/index.html)); tiquet
+[offer-to-project 09](../product/plans/offer-to-project/decisions/09-botons-del-menu-lateral.md).
+
+| Decisió | Estat | Gist |
+|---|---|---|
+| Direcció «Fitxa» | CONFIRMAT (propietari, 2026-12-11) | la pàgina actual és una fitxa amb vora de tinta i ombra dura curta |
+| Variant claude-2 «Fitxa de pàgina» | CONFIRMAT (propietari, 2026-12-11) | fitxa del color de la pàgina, ombra recta de 2 px, sense reacció al ratolí; la resta sense caixa i el hover subratlla; la mateixa fitxa a la barra del mòbil |
+| Ombra en fosc | INICIAL | un pas sòlid de la línia del tema (`base-300` al 55 % sobre `base-200`), també als temes propis foscos |
+| Submenú de Configuració | INICIAL | conserva l'anella (`.nav-sub`), sense la fitxa |
+
 ## Factures amb qualsevol data (hotfix, v0.36.4, publicada)
 
 Encàrrec del propietari (2026-12-10): un agent no podia emetre una factura amb data del 12 perquè la sèrie ja tenia una
