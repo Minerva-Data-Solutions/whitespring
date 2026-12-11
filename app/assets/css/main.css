@@ -227,6 +227,8 @@ h1 {
 :root, [data-theme-sample] {
   --ink: var(--color-base-content);
   --shadow-ink: #342f2b;
+  --nav-card-fill: var(--color-base-200); /* the current menu row: the page's own colour */
+  --nav-card-ink: var(--shadow-ink); /* its 2px shadow straight down */
   --line: color-mix(in oklab, var(--color-base-content) 14%, transparent); /* hairlines inside a surface */
   --field-line: color-mix(in oklab, var(--color-base-content) 62%, transparent); /* field outlines: 3:1 on paper and stone */
   --muted: color-mix(in oklab, var(--color-base-content) 76%, transparent); /* secondary text: 4.5:1 on paper and stone */
@@ -294,7 +296,7 @@ h1 {
   --veil-alpha: 55%;
   --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
   --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
-  --shadow-ink: rgba(0, 0, 0, .5);
+  --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200)); /* a black shadow vanishes on dark */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -316,7 +318,7 @@ h1 {
     --veil-alpha: 55%;
     --pill-tone: 50%; --pill-base: var(--color-base-300); /* below the fields' outline: the words name the pill */
     --mark-silhouette: var(--color-primary); --mark-retorn: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100)); --mark-revers: var(--color-base-content);
-    --shadow-ink: rgba(0, 0, 0, .5);
+    --shadow-ink: rgba(0, 0, 0, .5); --nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200)); /* a black shadow vanishes on dark */
   }
 }
 :root[data-theme="whitespring-dark"] {
@@ -386,10 +388,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .rows > li:first-child { border-top: 0; padding-top: 0.25rem; }
   .rows > li:last-child { padding-bottom: 0.25rem; }
   /* A row of navigation (sidebar, settings sections): icon, name, and whatever goes at the end. Current = solid ink. */
-  .nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer; }
+  /* Menu rows (offer-to-project 09, «Fitxa de pàgina»): the current page is a card in the page's own colour with an ink
+     edge and a 2px shadow straight down: «you are here», never «click me» (buttons cast theirs diagonally and lift).
+     The other rows carry no box: grey icons, and hover underlines the name like a link (a wash only on the rail). */
+  .nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: calc(0.5rem - 1.5px) calc(0.75rem - 1.5px); border: 1.5px solid transparent; border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer; }
   .nav-item:hover { background: var(--hover); }
-  .nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600; }
-  .nav-item[aria-current="page"] .kbd { color: var(--color-base-content); }
+  .nav-item.nav-main:hover { background: transparent; }
+  .nav-item.nav-main > :first-child { color: var(--muted); }
+  .nav-item.nav-main:is(:hover, [aria-current="page"]) > :first-child { color: var(--color-base-content); }
+  .nav-item.nav-main:not([aria-current="page"]):hover .nav-label { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+  .nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover { background: var(--nav-card-fill); color: var(--color-base-content); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+  .nav-item .badge { border-radius: var(--radius-selector); min-width: 1.25rem; }
+  .nav-item .kbd { height: 1.25rem; padding-inline: 0.3125rem; font-size: 0.75rem; background: transparent; border-color: var(--field-line); color: var(--muted); }
+  @media (min-width: 1024px) {
+    [data-collapsed] .nav-item.nav-main { width: 2.5rem; margin-inline: auto; }
+    [data-collapsed] .nav-item.nav-main:not([aria-current="page"]):hover { background: var(--hover); }
+  }
+  /* The phone's tab bar: the same card. */
+  .nav-tab { margin: 0.375rem 0.1875rem; border: 1.5px solid transparent; border-radius: var(--radius-field); }
+  .nav-tab-on { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 700; }
   /* Anything selected in a set (segmented buttons, the day being looked at): the same look as the current menu item. */
   .pick-on, .pick-on:hover { background: var(--sel-bg) !important; color: var(--sel-fg) !important; border-color: var(--sel-edge) !important; }
   /* Secondary text inside a selected item (a date under a day): the selected text colour at 85 %, so it keeps 4.5:1 on any tint. */
@@ -398,7 +415,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .pick-bar-top.pick-on { box-shadow: inset 0 3px 0 var(--sel-mark); }
   .pick-bar-bottom.pick-on { box-shadow: inset 0 -3px 0 var(--sel-mark); }
   /* A second level of navigation inside a page (Settings): outlined, so it never competes with the main menu's fill. */
-  .nav-sub[aria-current="page"], .nav-sub[aria-current="page"]:hover { background: var(--sel-sub-bg); color: var(--color-base-content); box-shadow: inset 0 0 0 1.5px var(--sel-edge); }
+  .nav-sub[aria-current="page"], .nav-sub[aria-current="page"]:hover { background: var(--sel-sub-bg); color: var(--color-base-content); border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--sel-edge); }
   /* Numbered steps of a manual task (send by hand, share a link): a flat box per step with its number in a ring. */
   .task-step { display: flex; flex-direction: column; gap: 0.625rem; padding: 0.75rem; border: 1.5px solid var(--line); border-radius: var(--radius-box); }
   .task-step-title { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; }
@@ -932,6 +949,8 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 .dropdown-content { transition-duration: var(--dur-quick); transition-timing-function: var(--ease-out); animation-duration: var(--dur-quick); }
 /* A state that changes in place («Ara» starts running, a status pill, a selected option): the colour eases over. */
 .today-now, .status-pill, .pick-on, .nav-item, .badge, .tl-b { transition: background-color var(--dur-pop) ease, border-color var(--dur-pop) ease, color var(--dur-pop) ease; }
+/* Menu rows and phone tabs: the card's edge and shadow fade in with its fill. */
+.nav-item, .nav-tab { transition: background-color var(--dur-pop) ease, border-color var(--dur-pop) ease, color var(--dur-pop) ease, box-shadow var(--dur-pop) ease; }
 .btn { transition: transform .08s, box-shadow .08s, background-color var(--dur-quick) ease, border-color var(--dur-quick) ease; }
 /* A progress bar fills to its new value instead of jumping. */
 .meter-fill, .owed-bar > * { transition: width var(--dur-panel) var(--ease-out), background-color var(--dur-pop) ease; }
@@ -939,7 +958,7 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--ease-drawer); }
 @media (prefers-reduced-motion: reduce) {
   .modal, :is(.modal.modal-open, .modal[open], .modal:target), .modal-box, .task-sheet[open], .task-sheet[open]::backdrop, .today-popover, .plan-quick, .att-panel, [data-board-menu],
-  :root, .today-now, .status-pill, .pick-on, .nav-item, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
+  :root, .today-now, .status-pill, .pick-on, .nav-item, .nav-tab, .badge, .meter-fill, .owed-bar > *, .tl-b, .btn, .dropdown-content { transition: none !important; }
   .modal-box { scale: none; translate: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

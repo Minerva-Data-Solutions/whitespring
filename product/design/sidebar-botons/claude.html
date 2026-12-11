@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · botons del menú lateral · Claude Opus 5.5</title>
+<style>
+/* Proposals for the sidebar items. Tokens copied from app/assets/css/main.css (v0.36.4); icons from app/utils/icons.ts;
+   labels from i18n/locales/ca.json. Self-contained: only the DM Sans file from server/pdf/fonts is loaded. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-style: normal;
+}
+
+* { box-sizing: border-box; }
+html { background: #e7e0d3; }
+body { margin: 0; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: #342f2b; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 40px 24px 80px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 14px; font-weight: 700; }
+p { margin: 0; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; background: #f2ece0; border: 1px solid rgba(52, 47, 43, .14); border-radius: 4px; padding: 0 4px; }
+pre { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.55; background: #f2ece0; border: 1.5px solid rgba(52, 47, 43, .2); border-radius: 8px; padding: 12px 14px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.muted-page { color: rgba(52, 47, 43, .78); }
+
+.head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 36px; }
+.by { font-size: 14px; font-weight: 600; }
+.weak { max-width: 860px; font-size: 15px; }
+.weak strong { font-weight: 700; }
+
+.variant { background: #fbf8f2; border: 1.5px solid #342f2b; border-radius: 14px; padding: 28px; margin-bottom: 32px; }
+.variant-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 28px; margin-bottom: 24px; align-items: start; }
+@media (max-width: 960px) { .variant-head { grid-template-columns: 1fr; } }
+.variant-head .why { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; font-size: 15px; max-width: 640px; }
+.variant-head .code { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; border: 1.5px solid #342f2b; border-radius: 6px; padding: 0 8px; margin-right: 8px; vertical-align: 3px; }
+.legend { font-size: 13px; margin-top: 14px; color: rgba(52, 47, 43, .78); }
+
+.themes { display: flex; flex-wrap: wrap; gap: 20px; }
+.theme { display: flex; flex-direction: column; gap: 10px; }
+.theme-name { font-size: 13px; font-weight: 700; }
+.pair { display: flex; gap: 12px; align-items: flex-start; }
+
+/* ---------- specimen frames: a sidebar and a strip of the page beside it */
+.spec { --hover: color-mix(in oklab, var(--ink) 6%, transparent); --line: color-mix(in oklab, var(--ink) 14%, transparent); --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  position: relative; display: flex; border: 1.5px solid #342f2b; border-radius: 14px; overflow: hidden; color: var(--ink); background: var(--b200); font-size: 15px; }
+.t-light { color-scheme: light; --b100: #fbf8f2; --b200: #f2ece0; --b300: #342f2b; --ink: #342f2b; --primary: #4d5575; --accent: #e56343; --focus: #4d5575;
+  --tone-rose: #f9c0c4; --tone-sand: #ecd8af; --shadow-ink: #342f2b; --mark-s: #4d5575; --mark-r: #342f2b; --mark-v: #8f98bd;
+  --chrome: var(--b100); --edge: var(--b300); --sel-bg: var(--ink); --sel-fg: var(--b100); --sel-edge: var(--ink); --sel-mark: transparent; --pill-edge: var(--edge); --raise: var(--b100); }
+.t-dark { color-scheme: dark; --b100: #24211e; --b200: #1b1917; --b300: #8f887d; --ink: #ede6d9; --primary: #8f98bd; --accent: #e56343; --focus: #a9b1d3;
+  --tone-rose: #673c40; --tone-sand: #5d4d2d; --shadow-ink: rgba(0, 0, 0, .5); --mark-s: #8f98bd; --mark-r: #4d5575; --mark-v: #ede6d9;
+  --chrome: var(--b200); --edge: color-mix(in oklab, var(--b300) 45%, var(--b100)); --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--b100)); --sel-fg: var(--ink);
+  --sel-edge: color-mix(in oklab, var(--primary) 70%, var(--b100)); --sel-mark: var(--primary); --pill-edge: color-mix(in oklab, var(--edge) 50%, var(--b300)); --raise: color-mix(in oklab, var(--ink) 6%, transparent); }
+.t-dark.spec { border-color: #5a534c; }
+.page-strip { flex: 1; min-width: 48px; background: var(--b200); }
+.page-strip .bar { height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); }
+.spec.is-rail .page-strip { width: 150px; flex: none; }
+.spec.is-full .page-strip { width: 36px; flex: none; }
+
+/* ---------- the sidebar, as default.vue draws it */
+.side { width: 256px; flex: none; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.is-rail .side { width: 72px; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.025em; flex: none; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.is-rail .brand { padding: 0; justify-content: center; }
+.side nav { display: flex; flex-direction: column; gap: 16px; padding: 8px 12px 0; }
+.glabel { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gsep { display: none; margin: 0 8px 12px; border: 0; border-top: 1px solid var(--line); }
+.is-rail .gsep { display: block; }
+.side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ic-wrap { position: relative; flex: none; display: inline-flex; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.dot { display: none; position: absolute; top: -4px; right: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--accent); border: 1.5px solid var(--edge); }
+.is-rail .dot { display: block; }
+.foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 4px; border: 1.5px solid var(--edge); background: var(--b200); border-radius: 14px; padding: 6px; }
+.account .who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; padding: 4px; border-radius: 8px; color: inherit; text-decoration: none; }
+.account .who:hover { background: var(--hover); }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--tone-sand); font-weight: 700; font-size: 15px; }
+.account .nm { display: block; font-weight: 600; font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account .sub { display: block; font-size: 12px; line-height: 1.25; color: var(--muted); }
+.icon-btn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 999px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.icon-btn:hover { background: var(--hover); }
+.is-rail .account { flex-direction: column; border: 0; background: transparent; padding: 0; }
+.is-rail .account .who { justify-content: center; flex: none; }
+.sr, .is-rail .lbl, .is-rail .glabel, .is-rail .brand-name, .is-rail .badge, .is-rail .who-text { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.is-rail .kbd { display: none; }
+
+/* Rail tooltip: the app's pattern (ink bubble beside the icon, for the eye only). */
+.tip { position: absolute; left: 76px; transform: translateY(-50%); z-index: 5; border-radius: 8px; background: var(--ink); color: var(--b100); font-size: 14px; font-weight: 600; padding: 6px 10px; white-space: nowrap; pointer-events: none; }
+.tip[hidden] { display: none; }
+
+/* ---------- shared item geometry (today's .nav-item) */
+.nav-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.4; color: inherit; text-decoration: none; cursor: pointer; background: transparent; border: 0; transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease, translate 80ms ease; }
+.is-rail .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+.nav-item:focus-visible, .nav-item.is-focus, .account .who:focus-visible, .icon-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.badge { display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 8.5px; border-radius: 999px; border: 1.5px solid var(--pill-edge); background: var(--tone-rose); color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; flex: none; }
+.kbd { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 16px; padding: 0 5px; font-size: 10px; font-weight: 600; text-transform: uppercase; border: 1.5px solid var(--b300); border-bottom-width: 2.5px; border-radius: 5px; background: var(--b200); color: var(--ink); opacity: 0; transition: opacity 180ms ease; }
+.nav-item:hover .kbd, .nav-item.is-hover .kbd, .nav-item:focus-visible .kbd, .nav-item.is-focus .kbd { opacity: 1; }
+
+/* ========== ACTUAL (v0.36.4) */
+.v-now .nav-item:hover, .v-now .nav-item.is-hover { background: var(--hover); }
+.v-now .nav-item[aria-current="page"] { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600; }
+
+/* ========== A · Afinat: stone tint + a short bar, one language in both themes */
+.v-a .t-light { --nav-cur-bg: color-mix(in oklab, var(--ink) 10%, transparent); --nav-cur-mark: var(--ink); }
+.v-a .t-dark { --nav-cur-bg: var(--sel-bg); --nav-cur-mark: var(--sel-mark); }
+.v-a .nav-item .ic { color: var(--muted); }
+.v-a .nav-item:hover, .v-a .nav-item.is-hover { background: var(--hover); }
+.v-a .nav-item:hover .ic, .v-a .nav-item.is-hover .ic, .v-a .nav-item[aria-current="page"] .ic { color: var(--ink); }
+.v-a .nav-item[aria-current="page"] { background: var(--nav-cur-bg); font-weight: 600; }
+.v-a .nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--nav-cur-mark); }
+.v-a .kbd, .v-b .kbd, .v-c .kbd, .v-d .kbd { height: 20px; font-size: 12px; padding: 0 6px; }
+
+/* ========== B · Fitxa: the current page is the menu's one raised card */
+.v-b .side ul { padding-right: 3px; }
+.v-b .nav-item { border: 1.5px solid transparent; padding: 6.5px 10.5px; }
+.v-b .is-rail .nav-item { padding-left: 0; padding-right: 0; }
+.v-b .nav-item:hover, .v-b .nav-item.is-hover { border-color: color-mix(in oklab, var(--ink) 40%, transparent); }
+.v-b .nav-item[aria-current="page"] { background: var(--raise); border-color: var(--sel-edge); box-shadow: 3px 3px 0 var(--shadow-ink); font-weight: 600; }
+.v-b .t-dark .nav-item[aria-current="page"] { background: var(--sel-bg); }
+.v-b .nav-item:active { translate: 1px 1px; box-shadow: none; }
+.v-b .badge { border-radius: 6px; border-color: var(--edge); }
+.v-b .t-dark .badge { border-color: var(--pill-edge); }
+
+/* ========== C · Pestanya: the current page is a tab that opens into the page */
+.v-c .side nav { padding-right: 0; margin-right: -1.5px; }
+.v-c .nav-item { border: 1.5px solid transparent; border-right: 0; border-radius: 8px 0 0 8px; padding: 6.5px 13.5px 6.5px 10.5px; }
+.v-c .is-rail .nav-item { padding-left: 0; padding-right: 1.5px; }
+.v-c .nav-item:hover, .v-c .nav-item.is-hover { background: var(--hover); }
+.v-c .nav-item[aria-current="page"] { z-index: 1; background: var(--b200); border-color: var(--sel-edge); font-weight: 600; }
+.v-c .nav-item:focus-visible, .v-c .nav-item.is-focus { outline-offset: -4px; }
+.v-c .foot .nav-item { border-radius: 8px; border-right: 1.5px solid transparent; }
+
+/* ========== D · Índex: no buttons, a typographic index */
+.v-d .nav-item { padding-left: 24px; }
+.v-d .is-rail .nav-item { padding-left: 0; }
+.v-d .nav-item .ic { color: var(--muted); }
+.v-d .nav-item:hover .lbl, .v-d .nav-item.is-hover .lbl { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.v-d .nav-item:hover .ic, .v-d .nav-item.is-hover .ic, .v-d .nav-item[aria-current="page"] .ic { color: var(--ink); }
+.v-d .nav-item[aria-current="page"] { font-weight: 700; }
+.v-d .nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 2px; background: var(--ink); }
+.v-d .is-rail .nav-item:hover, .v-d .is-rail .nav-item.is-hover { background: var(--hover); }
+.v-d .is-rail .nav-item[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.v-d .is-rail .nav-item[aria-current="page"]::before { display: none; }
+.v-d .badge { background: transparent; border-color: var(--ink); border-radius: 6px; }
+
+.recommend { background: #342f2b; color: #fbf8f2; border-radius: 14px; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; }
+.recommend h2 { color: #fbf8f2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item, .kbd { transition: none !important; }
+  .v-b .nav-item:active { translate: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="head">
+  <p class="by">Dissenyador: Claude Opus 5.5 · menú lateral, propostes per als elements de navegació</p>
+  <h1>Botons del menú lateral</h1>
+  <p class="weak"><strong>Què falla avui:</strong> en clar, la pàgina actual és un bloc de tinta sòlida, l’element més fosc de la pantalla (pesa més que el botó primari i la targeta «Ara») i en fosc parla un altre idioma (tint i barra); la resta d’elements no tenen forma fins que hi passes per sobre, el hover (6 % de tinta) gairebé no es veu i la drecera surt a 10 px, per sota del mínim de 12.</p>
+  <p class="muted-page" style="font-size:14px">A cada mostra: <strong>Tasques</strong> amb hover forçat, <strong>Clients</strong> amb focus de teclat forçat, <strong>Projectes</strong> com a pàgina actual. Tot respon de veritat al ratolí, al tabulador i al clic (el clic mou la pàgina actual dins d’aquella mostra). Textos reals de <code>ca.json</code>.</p>
+</header>
+
+<div id="variants"></div>
+
+<section class="recommend" aria-labelledby="rec-h">
+  <h2 id="rec-h">Recomanació</h2>
+  <p><strong>C · Pestanya.</strong> És l’única que diu «ets aquí» amb l’estructura i no amb un farciment: el menú i la pàgina queden units per on la vora es trenca. Treu el bloc de tinta sense afegir ombres al menú, es llegeix igual en clar i en fosc, i el canvi és petit (una regla de <code>.nav-item</code> i el marge de <code>nav</code>). Si es vol el mínim risc, <strong>A · Afinat</strong> resol el mateix problema sense tocar la forma.</p>
+</section>
+
+</div>
+
+<script>
+// Icons: the real paths from app/utils/icons.ts.
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+}
+const icon = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" focusable="false">${ICONS[n]}</svg>`
+const MARK = '<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false"><polygon fill="var(--mark-s)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/><polygon fill="var(--mark-r)" points="36,89 56,39 64,59 52,89"/><polygon fill="var(--mark-v)" points="56,39 74,44 84,69 76,89"/></svg>'
+
+// The menu (default.vue), with the labels of i18n/locales/ca.json.
+const NAV = [
+  { label: 'Dia a dia', items: [
+    { l: 'Avui', i: 'today', k: 'g a' }, { l: 'Objectius', i: 'check', k: 'g o' }, { l: 'Tasques', i: 'tasks', k: 'g t' },
+    { l: 'Planificació', i: 'week', k: 'g l' }, { l: 'Temps', i: 'time', k: 'g h' },
+  ] },
+  { label: 'Projectes i clients', items: [
+    { l: 'Clients', i: 'clients', k: 'g c' }, { l: 'Projectes', i: 'projects', k: 'g p' },
+    { l: 'Sol·licituds', i: 'inbox', w: 3 }, { l: 'Propostes', i: 'proposal', w: 12 }, { l: 'Converses', i: 'chat' },
+  ] },
+  { label: 'Empresa', items: [{ l: 'Resum econòmic', i: 'money', k: 'g e' }, { l: 'Configuració', i: 'settings', k: 'g s' }] },
+]
+const FORCED = { hover: 'Tasques', focus: 'Clients', current: 'Projectes' }
+
+const VARIANTS = [
+  { cls: 'v-now', tag: 'Actual', name: 'Com és avui (v0.36.4)',
+    why: ['Recreació fidel de <code>.nav-item</code>: 40 px d’alt, radi de 8 px, pes 500. En clar, la pàgina actual és el farciment <code>--sel-bg</code> (tinta sòlida, text de paper); en fosc, un tint del primari amb barra de 3 px (<code>--sel-mark</code>).',
+      'Hover: 6 % de tinta. Comptador: pastilla rosa amb vora. Drecera: <code>kbd-xs</code> a 10 px, només en hover o focus. Al rail, un punt corall sobre la icona i el nom en una bafarada de tinta.'],
+    code: null },
+  { cls: 'v-a', tag: 'A', name: 'Afinat',
+    why: ['La mateixa geometria; només canvia el to. La pàgina actual deixa el bloc de tinta per un fons de pedra (10 % de tinta), una barra curta de 3 px i pes 600: el que el tema fosc ja fa, de manera que els dos temes diuen el mateix.',
+      'Les icones en repòs baixen a gris i tornen a tinta en hover i a la pàgina actual, perquè la llista respiri. La drecera puja a 12 px.'],
+    code: `/* main.css: two tokens; .pick-on and segmented buttons keep --sel-* */
+:root { --nav-cur-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+        --nav-cur-mark: var(--color-base-content); }
+/* dark themes */ --nav-cur-bg: var(--sel-bg); --nav-cur-mark: var(--sel-mark);
+
+.nav-item > svg, .nav-item > span > svg { color: var(--muted); }
+.nav-item[aria-current="page"] { background: var(--nav-cur-bg); font-weight: 600; }
+.nav-item[aria-current="page"]::before { /* 3 px bar, top/bottom 9 px */ }
+.nav-item .kbd-xs { font-size: .75rem; height: 1.25rem; }` },
+  { cls: 'v-b', tag: 'B', name: 'Fitxa',
+    why: ['La pàgina actual és una fitxa de paper amb vora de tinta i ombra dura de 3 px, com els botons primaris: l’únic objecte amb relleu del menú, i per tant on cau l’ull. En passar-hi per sobre apareix una vora suau; en prémer, la fitxa s’enfonsa un píxel.',
+      'El comptador passa a rectangle de 6 px perquè no sembli una pastilla. És la que més s’inclina cap al neobrutalisme; en fosc l’ombra gairebé no es veu (com als botons) i la vora i el tint la substitueixen.'],
+    code: `.nav-item { border: 1.5px solid transparent; } /* reserved: nothing jumps */
+.nav-item:hover { border-color: color-mix(in oklab, var(--color-base-content) 40%, transparent); }
+.nav-item[aria-current="page"] { background: var(--raise); border-color: var(--sel-edge);
+  box-shadow: 3px 3px 0 var(--shadow-ink); font-weight: 600; }   /* dark: --sel-bg */
+.nav-item:active { translate: 1px 1px; box-shadow: none; }
+/* default.vue: <ul class="... pr-[3px]"> (room for the shadow); badge rounded-selector */` },
+  { cls: 'v-c', tag: 'C', name: 'Pestanya',
+    why: ['La pàgina actual és una pestanya que trenca la vora del menú i continua dins la pàgina, com un separador d’arxivador: on ets es veu perquè el menú i el contingut queden units. Sense tinta sòlida ni ombres; la forma (vora a tres costats) fa la feina, i el pes 600 l’acompanya.',
+      'El hover pren la mateixa forma sense vora, com si estiressis la pestanya. El focus va per dins (la llista té scroll i el tallaria). Al mòbil, la pestanya toca la vora del calaix.'],
+    code: `/* default.vue: <nav class="... pl-3 pr-0 -mr-[1.5px]"> covers the aside's border */
+.nav-item { border: 1.5px solid transparent; border-right: 0;
+  border-radius: var(--radius-field) 0 0 var(--radius-field); }
+.nav-item[aria-current="page"] { position: relative; z-index: 1;
+  background: var(--color-base-200);   /* the page's own colour */
+  border-color: var(--sel-edge); font-weight: 600; }
+.nav-item:focus-visible { outline-offset: -4px; }
+/* the bottom buttons keep the full radius */` },
+  { cls: 'v-d', tag: 'D', name: 'Índex',
+    why: ['Treu els botons: el menú es llegeix com l’índex d’un document. Repòs en text net amb icona grisa, hover subratllat, pàgina actual en negreta amb un quadrat de tinta al marge. Cap farciment, cap ombra.',
+      'El comptador perd el rosa i queda en vora: el número ja ho diu. Al rail, on no hi ha text per subratllar ni negreta, la pàgina actual és un quadre amb vora de tinta.'],
+    code: `.nav-item { padding-left: 1.5rem; }        /* room for the marker */
+.nav-item svg { color: var(--muted); }
+.nav-item:hover .label { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { font-weight: 700; }
+.nav-item[aria-current="page"]::before { /* 8 px ink square at left .5rem */ }
+/* rail: [aria-current] { box-shadow: inset 0 0 0 1.5px var(--color-base-content); } */` },
+]
+
+let uid = 0
+function item(it, rail) {
+  const id = ++uid
+  const cur = it.l === FORCED.current
+  const forced = it.l === FORCED.hover ? ' is-hover' : it.l === FORCED.focus ? ' is-focus' : ''
+  const tip = it.w ? `${it.l} · ${it.w} per atendre` : it.l
+  const end = it.w
+    ? `<span class="badge"><span aria-hidden="true">${it.w}</span><span class="sr">${it.w} per atendre</span></span>`
+    : it.k ? `<kbd class="kbd" aria-hidden="true">${it.k}</kbd>` : ''
+  return `<li><a href="#" class="nav-item${forced}" data-tip="${tip}" data-id="${id}"${cur ? ' aria-current="page"' : ''}>
+    <span class="ic-wrap">${icon(it.i)}${it.w ? '<span class="dot" aria-hidden="true"></span>' : ''}</span>
+    <span class="lbl">${it.l}</span>${end}</a></li>`
+}
+function sidebar(rail, theme, variantName) {
+  const groups = NAV.map((g, gi) => {
+    const gid = `g${++uid}`
+    return `<div role="group" aria-labelledby="${gid}"><p class="glabel" id="${gid}">${g.label}</p>${gi ? '<hr class="gsep" aria-hidden="true">' : ''}<ul>${g.items.map(it => item(it, rail)).join('')}</ul></div>`
+  }).join('')
+  const toggle = rail ? 'Amplia el menú' : 'Redueix el menú'
+  return `<div class="spec ${theme} ${rail ? 'is-rail' : 'is-full'}">
+    <aside class="side">
+      <div class="brand">${MARK}<span class="brand-name">Whitespring</span></div>
+      <nav aria-label="Menú · ${variantName} · ${theme === 't-light' ? 'clar' : 'fosc'}${rail ? ' · reduït' : ''}">${groups}</nav>
+      <div class="foot">
+        <button type="button" class="nav-item" aria-pressed="${rail}" data-tip="${toggle}">${icon('panel')}<span class="lbl">${toggle}</span></button>
+        <div class="account">
+          <a href="#" class="who" data-tip="Pol Demo · El meu compte"><span class="avatar" aria-hidden="true">P</span><span class="who-text"><span class="nm">Pol Demo</span><span class="sub">El meu compte</span></span></a>
+          <button type="button" class="icon-btn" aria-label="Tanca la sessió" data-tip="Tanca la sessió">${icon('logout', 16)}</button>
+        </div>
+      </div>
+    </aside>
+    <div class="page-strip" aria-hidden="true"><div class="bar"></div></div>
+    ${rail ? '<div class="tip" aria-hidden="true" hidden></div>' : ''}
+  </div>`
+}
+function theme(theme, label, v) {
+  return `<div class="theme"><p class="theme-name">${label}</p><div class="pair">${sidebar(false, theme, v.name)}${sidebar(true, theme, v.name)}</div></div>`
+}
+document.getElementById('variants').innerHTML = VARIANTS.map(v => `
+  <section class="variant ${v.cls}" aria-labelledby="h-${v.cls}">
+    <div class="variant-head">
+      <div><h2 id="h-${v.cls}"><span class="tag">${v.tag}</span>${v.name}</h2><div class="why">${v.why.map(p => `<p>${p}</p>`).join('')}</div></div>
+      ${v.code ? `<div class="code"><h3>Què canvia al codi</h3><pre>${v.code.replace(/</g, '&lt;')}</pre></div>` : '<div class="code"><h3>Referència</h3><p class="muted-page" style="font-size:14px"><code>app/layouts/default.vue</code> i <code>.nav-item</code> a <code>app/assets/css/main.css</code>.</p></div>'}
+    </div>
+    <div class="themes">${theme('t-light', 'Whitespring clar', v)}${theme('t-dark', 'Whitespring fosc', v)}</div>
+    <p class="legend">Menú sencer (256 px) i reduït a icones (4,5 rem), amb la bafarada del nom al costat de l’element amb focus. Tasques: hover forçat · Clients: focus de teclat forçat · Projectes: pàgina actual · Sol·licituds i Propostes: comptador.</p>
+  </section>`).join('')
+
+// Interaction: a click moves the current page inside its own specimen; the rail shows the name beside the icon on
+// hover and focus (as default.vue does), back to the forced sample when the pointer and the focus leave.
+document.querySelectorAll('.spec').forEach((spec) => {
+  spec.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a')
+    if (!a) return
+    ev.preventDefault()
+    if (!a.classList.contains('nav-item')) return
+    spec.querySelectorAll('.nav-item[aria-current]').forEach(n => n.removeAttribute('aria-current'))
+    a.setAttribute('aria-current', 'page')
+  })
+  const tip = spec.querySelector('.tip')
+  if (!tip) return
+  const forced = spec.querySelector('.nav-item.is-focus')
+  const show = (el) => {
+    const box = el.getBoundingClientRect(), frame = spec.getBoundingClientRect()
+    tip.textContent = el.dataset.tip
+    tip.style.top = `${box.top - frame.top + box.height / 2}px`
+    tip.hidden = false
+  }
+  const rest = () => (forced ? show(forced) : (tip.hidden = true))
+  spec.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', () => show(el))
+    el.addEventListener('focus', () => show(el))
+    el.addEventListener('mouseleave', () => { if (document.activeElement !== el) rest() })
+    el.addEventListener('blur', rest)
+  })
+  requestAnimationFrame(rest)
+})
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') document.querySelectorAll('.tip').forEach(t => (t.hidden = true))
+})
+</script>
+</body>
+</html>

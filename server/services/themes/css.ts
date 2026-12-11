@@ -34,6 +34,8 @@ function darkRoles(c: ResolvedColors): [string, string][] {
     ['--now-edge', mixHex(c.line, c.surface, 0.45)], ['--sel-mark', c.primary], ['--tab-mark', c.primary],
     ['--surface-raised', mixHex(c.text, c.surface, 0.06)], ['--chrome', c.background], ['--field-line', c.line],
     ['--hatch', mixHex(c.text, c.surface, 0.09)],
+    // The current menu row's shadow: a black one vanishes on dark, so a solid step of the line (main.css › --nav-card-ink).
+    ['--nav-card-ink', mixHex(c.line, c.background, 0.55)],
     // «Now» in the theme's warning colour when it reads as a line (3:1), else in the text colour; never the incident red.
     ['--now', contrastRatio(c.warning, c.surface) >= 3 ? c.warning : c.text],
     // The attention list: neutral rows, the severity as a 3 px mark.

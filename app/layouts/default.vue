@@ -189,27 +189,27 @@ async function signOut() {
             <hr v-if="gi" class="hidden lg:group-data-[collapsed]/side:block mx-2 mb-3 border-0 border-t border-[var(--line)]" aria-hidden="true">
             <ul class="flex flex-col gap-0.5">
               <li v-for="item in group.items" :key="item.to">
-                <NuxtLink :to="item.to" class="nav-item group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item) ? 'page' : undefined" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
+                <NuxtLink :to="item.to" class="nav-item nav-main group/item lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-current="isCurrent(item) ? 'page' : undefined" @mouseenter="showTip($event, tipFor(item))" @mouseleave="hideTip" @focus="showTip($event, tipFor(item))" @blur="hideTip">
                   <span class="relative shrink-0">
                     <AppIcon :name="item.icon" />
                     <!-- Rail: a dot on the icon stands for the count (the link's name still says how many). -->
                     <span v-if="item.waiting" class="hidden lg:group-data-[collapsed]/side:block absolute -top-1 -right-1.5 size-2.5 rounded-full bg-accent border border-(--edge)" aria-hidden="true" />
                   </span>
-                  <span class="flex-1 truncate lg:group-data-[collapsed]/side:sr-only">{{ item.label }}</span>
+                  <span class="nav-label flex-1 truncate lg:group-data-[collapsed]/side:sr-only">{{ item.label }}</span>
                   <span v-if="item.waiting" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content lg:group-data-[collapsed]/side:sr-only"><span aria-hidden="true">{{ shown(item.waiting) }}</span><span class="sr-only">{{ t('nav.waiting', { n: item.waiting }) }}</span></span>
-                  <kbd v-else-if="item.keys && hint.on(item.keys)" class="kbd kbd-xs uppercase opacity-0 group-hover/item:opacity-100 group-focus-visible/item:opacity-100 transition-opacity max-lg:hidden lg:group-data-[collapsed]/side:hidden" aria-hidden="true">{{ item.keys }}</kbd>
+                  <kbd v-else-if="item.keys && hint.on(item.keys)" class="kbd kbd-xs uppercase opacity-0 group-hover/item:opacity-100 group-focus-visible/item:opacity-100 max-lg:hidden lg:group-data-[collapsed]/side:hidden" aria-hidden="true">{{ item.keys }}</kbd>
                 </NuxtLink>
               </li>
             </ul>
           </div>
         </nav>
         <div class="mt-auto p-3 pt-6 flex flex-col gap-2">
-          <button type="button" class="nav-item lg:hidden" aria-haspopup="true" @click="showNotices">
-            <AppIcon name="bell" /><span class="flex-1 text-left truncate">{{ t('notify.title') }}</span>
+          <button type="button" class="nav-item nav-main lg:hidden" aria-haspopup="true" @click="showNotices">
+            <AppIcon name="bell" /><span class="nav-label flex-1 text-left truncate">{{ t('notify.title') }}</span>
             <span v-if="notices.unread.value" class="badge badge-sm num bg-[var(--tone-rose)] text-base-content"><span aria-hidden="true">{{ shown(notices.unread.value) }}</span><span class="sr-only">{{ t('notify.unreadCount', { n: notices.unread.value }) }}</span></span>
           </button>
-          <button type="button" class="nav-item max-lg:hidden lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-pressed="collapsed" @mouseenter="showTip($event, t('nav.expand'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.expand'))" @blur="hideTip" @click="collapsed = !collapsed">
-            <AppIcon name="panel" /><span class="flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
+          <button type="button" class="nav-item nav-main max-lg:hidden lg:group-data-[collapsed]/side:justify-center lg:group-data-[collapsed]/side:px-0" :aria-pressed="collapsed" @mouseenter="showTip($event, t('nav.expand'))" @mouseleave="hideTip" @focus="showTip($event, t('nav.expand'))" @blur="hideTip" @click="collapsed = !collapsed">
+            <AppIcon name="panel" /><span class="nav-label flex-1 text-left truncate lg:group-data-[collapsed]/side:sr-only">{{ collapsed ? t('nav.expand') : t('nav.collapse') }}</span>
           </button>
           <!-- The account: the name leads to the person's own settings; signing out sits next to it. -->
           <div class="flex items-center gap-1 rounded-box border border-(--edge) bg-base-200 p-1.5 lg:group-data-[collapsed]/side:flex-col lg:group-data-[collapsed]/side:border-0 lg:group-data-[collapsed]/side:bg-transparent lg:group-data-[collapsed]/side:p-0">
@@ -233,10 +233,10 @@ async function signOut() {
     </div>
     <!-- Mobile tab bar: daily destinations; «Més» opens the full menu (and closes it), and says when something waits there. -->
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-(--chrome) border-t border-(--edge) grid grid-cols-5 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]" :aria-label="t('app.tabs')">
-      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="pick-bar-top flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item) && !drawer ? 'pick-on' : ''" :aria-current="isCurrent(item) ? 'page' : undefined">
+      <NuxtLink v-for="item in tabs" :key="item.to" :to="item.to" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="isCurrent(item) && !drawer ? 'nav-tab-on' : ''" :aria-current="isCurrent(item) ? 'page' : undefined">
         <AppIcon :name="item.icon" :size="22" />{{ item.label }}
       </NuxtLink>
-      <button ref="more" type="button" class="pick-bar-top flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'pick-on' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
+      <button ref="more" type="button" class="nav-tab flex flex-col items-center justify-center gap-0.5 text-xs font-semibold" :class="drawer ? 'nav-tab-on' : ''" aria-controls="nav-side" :aria-expanded="drawer" @click="drawer = !drawer">
         <span class="relative">
           <AppIcon :name="drawer ? 'close' : 'more'" :size="22" />
           <span v-if="waitingElsewhere && !drawer" class="absolute -top-1 -right-2 size-2.5 rounded-full bg-accent border border-(--edge)" aria-hidden="true" />

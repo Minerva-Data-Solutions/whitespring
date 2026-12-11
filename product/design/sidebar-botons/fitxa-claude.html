@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · menú lateral · Fitxa, ronda 2 · Claude Opus 5.5</title>
+<style>
+/* Round 2 of the sidebar items, «Fitxa» direction. Tokens from app/assets/css/main.css (v0.36.4), icons from
+   app/utils/icons.ts, labels from i18n/locales/ca.json (nav.*, app.*, projects.*). Only DM Sans is loaded. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+* { box-sizing: border-box; }
+html { background: #e7e0d3; }
+body { margin: 0; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: #342f2b; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 40px 24px 80px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.2; }
+.doc-h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 15px; font-weight: 700; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; background: #f2ece0; border: 1px solid rgba(52, 47, 43, .14); border-radius: 4px; padding: 0 4px; }
+pre { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.55; background: #f2ece0; border: 1.5px solid rgba(52, 47, 43, .2); border-radius: 8px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+.note { color: #5f5a55; font-size: 14px; }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+
+.head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 36px; max-width: 920px; }
+.by { font-size: 14px; font-weight: 600; }
+
+.variant { background: #fbf8f2; border: 1.5px solid #342f2b; border-radius: 14px; padding: 28px; margin-bottom: 32px; display: flex; flex-direction: column; gap: 24px; }
+.vhead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 1080px) { .vhead { grid-template-columns: 1fr; } }
+.vhead .why { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; border: 1.5px solid #342f2b; border-radius: 6px; padding: 0 8px; margin-right: 8px; vertical-align: 3px; }
+.solves { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.solves ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+details.code > summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+details.code > summary:focus-visible { outline: 3px solid #4d5575; outline-offset: 2px; border-radius: 4px; }
+details.code pre { margin-top: 8px; }
+.sub-h { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+
+/* ---------- theme tokens (whitespring-light / whitespring-dark) */
+.t-light { color-scheme: light; --b100: #fbf8f2; --b200: #f2ece0; --b300: #342f2b; --ink: #342f2b; --primary: #4d5575; --primary-c: #f8f5ef; --accent: #e56343; --focus: #4d5575;
+  --tone-rose: #f9c0c4; --tone-sand: #ecd8af; --tone-sage: #c6d9ba; --shadow-ink: #342f2b; --mark-s: #4d5575; --mark-r: #342f2b; --mark-v: #8f98bd;
+  --edge: var(--b300); --edge-ink: var(--ink); --btn-edge: var(--b300); --raise: var(--b100); --chrome: var(--b100);
+  --sel-bg: var(--ink); --sel-fg: var(--b100); --sel-edge: var(--ink); --sel-mark: transparent; --pill-edge: var(--edge);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent); }
+.t-dark { color-scheme: dark; --b100: #24211e; --b200: #1b1917; --b300: #8f887d; --ink: #ede6d9; --primary: #8f98bd; --primary-c: #1b1917; --accent: #e56343; --focus: #a9b1d3;
+  --tone-rose: #673c40; --tone-sand: #5d4d2d; --tone-sage: #3c4e31; --shadow-ink: rgba(0, 0, 0, .5); --mark-s: #8f98bd; --mark-r: #4d5575; --mark-v: #ede6d9;
+  --edge: color-mix(in oklab, var(--b300) 45%, var(--b100)); --edge-ink: var(--b300); --btn-edge: var(--b300); --raise: color-mix(in oklab, var(--ink) 6%, transparent); --chrome: var(--b200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--b100)); --sel-fg: var(--ink); --sel-edge: color-mix(in oklab, var(--primary) 70%, var(--b100)); --sel-mark: var(--primary);
+  --pill-edge: color-mix(in oklab, var(--edge) 50%, var(--b300)); --field-line: var(--b300); }
+.t-light, .t-dark { --line: color-mix(in oklab, var(--ink) 14%, transparent); --muted: color-mix(in oklab, var(--ink) 76%, transparent); --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --dur-quick: 140ms; color: var(--ink); }
+
+/* Variant tokens: what the proposal adds to main.css. */
+.v-1 .t-light { --nav-hover: color-mix(in oklab, var(--ink) 8%, transparent); --nav-card-fill: var(--b100); --nav-card-edge: var(--ink); --nav-card-ink: var(--shadow-ink); }
+.v-1 .t-dark { --nav-hover: color-mix(in oklab, var(--ink) 8%, transparent); --nav-card-fill: var(--sel-bg); --nav-card-edge: var(--b300); --nav-card-ink: color-mix(in oklab, var(--b300) 55%, var(--b200)); }
+.v-2 .t-light { --nav-hover: color-mix(in oklab, var(--ink) 8%, transparent); --nav-card-fill: var(--b200); --nav-card-edge: var(--ink); --nav-card-ink: var(--shadow-ink); }
+.v-2 .t-dark { --nav-hover: color-mix(in oklab, var(--ink) 8%, transparent); --nav-card-fill: var(--b200); --nav-card-edge: var(--b300); --nav-card-ink: color-mix(in oklab, var(--b300) 55%, var(--b200)); }
+
+/* ---------- specimen: a sidebar and a strip of the real page beside it */
+.spec { position: relative; display: flex; border: 1.5px solid #342f2b; border-radius: 14px; overflow: hidden; background: var(--b200); font-size: 15px; }
+.t-dark.spec, .t-dark.frame { border-color: #5a534c; }
+.side { width: 256px; flex: none; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.is-rail .side { width: 72px; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.025em; flex: none; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.is-rail .brand { padding: 0; justify-content: center; }
+.side nav { display: flex; flex-direction: column; gap: 16px; padding: 8px 12px 0; }
+.glabel { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.gsep { display: none; margin: 0 8px 12px; border: 0; border-top: 1px solid var(--line); }
+.is-rail .gsep { display: block; }
+.side ul, .states ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ic-wrap { position: relative; flex: none; display: inline-flex; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.dot { display: none; position: absolute; top: -4px; right: -6px; width: 10px; height: 10px; border-radius: 999px; background: var(--accent); border: 1px solid var(--edge); }
+.is-rail .dot { display: block; }
+.foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 4px; border: 1.5px solid var(--edge); background: var(--b200); border-radius: 14px; padding: 6px; }
+.account .who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; padding: 4px; border-radius: 8px; color: inherit; text-decoration: none; }
+.account .who:hover { background: var(--hover); }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--tone-sand); font-weight: 700; font-size: 15px; }
+.account .nm { display: block; font-weight: 600; font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account .sub { display: block; font-size: 12px; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 999px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.icon-btn:hover { background: var(--hover); }
+.is-rail .account { flex-direction: column; border: 0; background: transparent; padding: 0; }
+.is-rail .account .who { justify-content: center; flex: none; }
+.sr, .is-rail .lbl, .is-rail .glabel, .is-rail .brand-name, .is-rail .badge, .is-rail .who-text { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.is-rail .kbd { display: none; }
+.tip { position: absolute; left: 76px; transform: translateY(-50%); z-index: 5; border-radius: 8px; background: var(--ink); color: var(--b100); font-size: 14px; font-weight: 600; padding: 6px 10px; white-space: nowrap; pointer-events: none; }
+.tip[hidden] { display: none; }
+a:focus-visible, button:focus-visible, .is-focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- the page beside it: top bar (timer, search, notices) and the page header with its primary action */
+.page { flex: none; width: 580px; background: var(--b200); display: flex; flex-direction: column; }
+.is-rail .page { width: 228px; }
+.topbar { height: 64px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 20px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); }
+.timer { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 12px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--tone-sage); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.timer .rec { width: 8px; height: 8px; border-radius: 99px; background: var(--accent); flex: none; }
+.timer .tt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.timer .tt b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timer .tt span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-rail .timer, .is-rail .hide-rail { display: none; }
+.is-rail .topbar { justify-content: flex-end; padding: 0 12px; }
+.body { padding: 28px 24px; display: flex; flex-direction: column; gap: 20px; }
+.is-rail .body { padding: 24px 16px; }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.ph .ttl { flex: 1 1 140px; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.is-rail .ph .ttl { font-size: 24px; }
+.ph .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.plist { border: 1.5px solid var(--edge); border-radius: 14px; background: var(--b100); }
+.plist div { display: flex; flex-direction: column; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.plist div:first-child { border-top: 0; }
+.plist b { font-weight: 600; }
+.plist span { font-size: 13px; color: var(--muted); }
+.is-rail .plist { display: none; }
+
+/* .btn from main.css: plain lifts on hover, primary carries the shadow, both sink on press */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--raise); border: 1.5px solid var(--btn-edge); cursor: pointer; white-space: nowrap; transition: transform .08s, box-shadow .08s, background-color .08s; }
+.btn .ic { width: 16px; height: 16px; }
+.btn-square { width: 36px; padding: 0; }
+.btn-primary { background: var(--primary); color: var(--primary-c); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn:not(.btn-ghost):hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn:not(.btn-ghost):active { transform: translate(1px, 1px); box-shadow: none; }
+.btn-ghost { background: transparent; border-color: transparent; }
+.btn-ghost:hover { background: var(--hover); }
+.btn kbd { font: inherit; font-size: 12px; height: 20px; padding: 0 4px; display: inline-flex; align-items: center; border: 1.5px solid var(--b300); border-bottom-width: 2.5px; border-radius: 5px; }
+.btn-primary kbd { border-color: currentColor; }
+
+/* ---------- shared item geometry: today's .nav-item */
+.nav-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.4; color: inherit; text-decoration: none; cursor: pointer; background: transparent; border: 0; }
+.is-rail .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+.badge { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 20px; min-width: 20px; padding: 0 6px; border-radius: 999px; border: 1.5px solid var(--pill-edge); background: var(--tone-rose); color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.kbd { display: inline-flex; align-items: center; justify-content: center; flex: none; font: inherit; font-weight: 600; text-transform: uppercase; border: 1.5px solid var(--b300); border-bottom-width: 2.5px; border-radius: 5px; background: var(--b200); color: var(--ink); visibility: hidden; }
+.nav-item:is(:hover, .is-hover, :focus-visible, .is-focus) .kbd { visibility: visible; }
+
+/* ========== ACTUAL (v0.36.4): ink block in light, tint and bar in dark */
+.v-now .kbd { height: 16px; padding: 0 4px; font-size: 10px; }
+.v-now .nav-item:is(:hover, .is-hover) { background: var(--hover); }
+.v-now .nav-item[aria-current="page"] { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600; }
+.v-now .nav-item[aria-current="page"] .kbd { color: var(--ink); }
+.v-now .tab[aria-current="page"], .v-now .tab.on { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 0 3px 0 var(--sel-mark); }
+
+/* ========== FITXA, shared by both variants: a reserved edge so nothing jumps, a rectangle count, a 12 px key */
+.fx .nav-item { border: 1.5px solid transparent; padding: 6.5px 10.5px;
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out); }
+.fx .is-rail .nav-item { width: 40px; margin-inline: auto; padding: 0; }
+.fx .nav-item[aria-current="page"] { background: var(--nav-card-fill); color: var(--ink); border-color: var(--nav-card-edge); font-weight: 600; }
+.fx .badge { border-radius: 6px; }
+.fx .kbd { height: 20px; padding: 0 5px; font-size: 12px; background: transparent; border-color: var(--field-line); color: var(--muted); }
+.fx .tab { margin: 6px 3px; border: 1.5px solid transparent; border-radius: 8px; transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out); }
+.fx .tab[aria-current="page"], .fx .tab.on { background: var(--nav-card-fill); border-color: var(--nav-card-edge); font-weight: 700; }
+
+/* ========== claude-1 · Fitxa de paper: diagonal shadow, hover is a wash, a 1 px press */
+.v-1 .nav-item:is(:hover, .is-hover) { background: var(--nav-hover); }
+.v-1 .nav-item:is(:active, .is-active) { background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.v-1 .nav-item[aria-current="page"], .v-1 .nav-item[aria-current="page"]:is(:hover, .is-hover) { background: var(--nav-card-fill); box-shadow: 2px 2px 0 var(--nav-card-ink); }
+.v-1 .nav-item[aria-current="page"]:is(:active, .is-active) { translate: 1px 1px; box-shadow: 1px 1px 0 var(--nav-card-ink); }
+.v-1 .tab[aria-current="page"], .v-1 .tab.on { box-shadow: 2px 2px 0 var(--nav-card-ink); }
+
+/* ========== claude-2 · Fitxa de pàgina: the card in the page's colour, its shadow straight down, hover underlines */
+.v-2 .nav-item .ic { color: var(--muted); }
+.v-2 .nav-item:is(:hover, .is-hover, [aria-current="page"]) .ic { color: var(--ink); }
+.v-2 .nav-item:not([aria-current]):is(:hover, .is-hover) .lbl { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.v-2 .is-rail .nav-item:not([aria-current]):is(:hover, .is-hover) { background: var(--nav-hover); }
+.v-2 .nav-item[aria-current="page"] { box-shadow: 0 2px 0 var(--nav-card-ink); }
+.v-2 .tab[aria-current="page"], .v-2 .tab.on { box-shadow: 0 2px 0 var(--nav-card-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx .nav-item, .fx .tab, .btn { transition: none !important; }
+  .v-1 .nav-item[aria-current="page"]:is(:active, .is-active) { translate: none; }
+  .btn:not(.btn-ghost):is(:hover, :active) { transform: none; }
+}
+
+/* ---------- states table: each state alone, full and on the rail, beside the real buttons */
+.states { display: grid; grid-template-columns: 150px 232px 72px; align-items: center; gap: 6px 12px; padding: 16px; border-radius: 14px; background: var(--chrome); border: 1.5px solid var(--edge); }
+.t-dark.states { border-color: #5a534c; }
+.states .st { font-size: 13px; font-weight: 600; color: var(--muted); }
+.states .cell-rail { width: 72px; display: flex; justify-content: center; padding: 0 12px; }
+.states .cell-rail ul { width: 48px; }
+.states .cell-rail.is-rail { position: relative; }
+.states .btns { display: flex; gap: 8px; grid-column: 2 / 4; }
+.states .hr { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+
+/* ---------- phone tab bar (default.vue, lg:hidden) at 390 px */
+.frame { width: 390px; border: 1.5px solid #342f2b; border-radius: 14px; overflow: hidden; background: var(--b200); }
+.frame .pg { height: 44px; padding: 10px 16px; font-size: 13px; color: var(--muted); }
+.tabbar { display: grid; grid-template-columns: repeat(5, 1fr); height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); text-decoration: none; background: transparent; border: 0; cursor: pointer; min-width: 0; padding: 0; }
+.tab .ic { width: 22px; height: 22px; }
+.tab .ic-wrap .dot { display: block; right: -8px; }
+.tabbar[data-drawer] .tab[aria-current="page"] { background: transparent; border-color: transparent; box-shadow: none; color: var(--ink); font-weight: 600; }
+
+.recommend { background: #342f2b; color: #fbf8f2; border-radius: 14px; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; }
+.recommend code { background: #4a443f; border-color: #6b645d; color: #fbf8f2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="head">
+  <p class="by">Dissenyador: Claude Opus 5.5 · ronda 2 · direcció «Fitxa»</p>
+  <h1 class="doc-h1">Menú lateral: la fitxa, afinada</h1>
+  <p><strong>Què agafo de cada proposta de la ronda 1.</strong> De Grok B, que la fitxa prengui el to de la pàgina en lloc del del botó. De GPT C, que la fitxa càpiga a la mateixa fila (vora reservada, res salta) i que l’ombra sigui de 2 px, no 3. De la meva B, el comptador rectangular i la pressió d’1 px. <strong>Què descarto:</strong> el hover amb vora de les tres (era una fitxa sense ombra: un «actual» més feble) i l’ombra fosca en fosc, que no es veia.</p>
+  <p><strong>Com llegir-ho.</strong> A cada menú, <strong>Tasques</strong> té el hover forçat, <strong>Clients</strong> el focus de teclat forçat i <strong>Projectes</strong> és la pàgina actual. Tot respon de veritat al ratolí, al tabulador i al clic (el clic mou la pàgina actual dins d’aquella mostra; «Redueix el menú» la plega). Al costat de cada menú hi ha la barra superior i la capçalera reals de Projectes, amb el temporitzador en marxa i el botó primari «Nou projecte», per jutjar si la fitxa hi competeix. Textos de <code>ca.json</code>, amb el grup «Comptabilitat» que veu qui en té la marca.</p>
+</header>
+
+<div id="variants"></div>
+
+<section class="recommend" aria-labelledby="rec-h">
+  <h2 id="rec-h">Recomanació: claude-2 · Fitxa de pàgina</h2>
+  <p>Resol millor el problema de fons: la fitxa diu «ets aquí» amb tres coses que cap botó de l’app fa servir alhora: el color de la pàgina (pedra), una ombra que cau recta i no en diagonal, i que no reacciona al ratolí. Al costat de «Nou projecte» es llegeix com un objecte diferent, no com un segon botó. El hover subratllat no s’assembla a res de la fitxa, i en fosc la vora clara i el relleu (5:1 i 2,3:1) la mantenen sense encendre la pantalla.</p>
+  <p>claude-1 és la mateixa idea més a prop dels botons (ombra diagonal, pressió d’1 px). Si el propietari vol que la fitxa «sigui» un botó de la família, és aquesta; el risc és que, en clar, al costat d’un botó normal en hover, s’hi confon.</p>
+  <p>Totes dues porten la fitxa a la barra inferior del mòbil: el calaix «Més» obre el mateix menú, i si la barra continués amb el bloc de tinta el telèfon parlaria dos idiomes en una mateixa pantalla.</p>
+</section>
+
+</div>
+
+<script>
+// Icons: the real paths from app/utils/icons.ts.
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+}
+const icon = (n, s = 18) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" focusable="false">${ICONS[n]}</svg>`
+const MARK = '<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false"><polygon fill="var(--mark-s)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/><polygon fill="var(--mark-r)" points="36,89 56,39 64,59 52,89"/><polygon fill="var(--mark-v)" points="56,39 74,44 84,69 76,89"/></svg>'
+
+// default.vue's menu with ca.json: nav.groupDaily, nav.groupWork, nav.groupAccounting (with the flag), nav.groupAdmin.
+const NAV = [
+  { label: 'Dia a dia', items: [
+    { l: 'Avui', i: 'today', k: 'g a' }, { l: 'Objectius', i: 'check', k: 'g o' }, { l: 'Tasques', i: 'tasks', k: 'g t' },
+    { l: 'Planificació', i: 'week', k: 'g l' }, { l: 'Temps', i: 'time', k: 'g h' },
+  ] },
+  { label: 'Projectes i clients', items: [
+    { l: 'Clients', i: 'clients', k: 'g c' }, { l: 'Projectes', i: 'projects', k: 'g p' },
+    { l: 'Sol·licituds', i: 'inbox', w: 3 }, { l: 'Propostes', i: 'proposal', w: 12 }, { l: 'Converses', i: 'chat' },
+  ] },
+  { label: 'Comptabilitat', items: [
+    { l: 'Inici', i: 'pie', g: 'Comptabilitat' }, { l: 'Vendes', i: 'invoice', g: 'Comptabilitat' },
+    { l: 'Despeses', i: 'wallet', g: 'Comptabilitat' }, { l: 'Configuració', i: 'sliders', g: 'Comptabilitat' },
+  ] },
+  { label: 'Empresa', items: [{ l: 'Resum econòmic', i: 'money', k: 'g e' }, { l: 'Configuració', i: 'settings', k: 'g s' }] },
+]
+const FORCED = { hover: 'Tasques', focus: 'Clients', current: 'Projectes' }
+
+const VARIANTS = [
+  { cls: 'v-now', tag: 'Actual', name: 'Com és avui (v0.36.4)',
+    why: ['En clar, la pàgina actual és un bloc de tinta sòlida (<code>--sel-bg</code>), l’objecte més fosc de la pantalla, més que el botó primari. En fosc és un tint del primari amb barra de 3 px (<code>--sel-mark</code>): dos idiomes.',
+      'Hover al 6 % de tinta, gairebé invisible. Comptador en pastilla rosa. Drecera a 10 px (<code>kbd-xs</code>), per sota del mínim de 12. Al mòbil, la pestanya actual és el mateix bloc de tinta.'] },
+  { cls: 'v-1 fx', tag: 'claude-1', name: 'Fitxa de paper',
+    why: ['La pàgina actual és una fitxa de paper amb vora de tinta i l’ombra dura de 2 px dels botons primaris en repòs: la família dels botons, però quieta. No s’aixeca amb el ratolí (un botó sí), no canvia de color i no porta el color d’acció; en prémer, s’enfonsa 1 px.',
+      'El hover és un rentat del 8 % sense vora: un canal diferent del de la fitxa (to contra línia). En fosc, la fitxa pren el tint del primari que ja coneixeu, amb vora clara i un relleu de la mateixa vora en lloc de l’ombra negra.'],
+    solves: [
+      '<strong>Botó primari.</strong> Paper i tinta, mai l’indi del primari; 2 px fixos, sense l’elevació de 3 px del hover dels botons. Límit honest: en clar s’assembla a un botó normal en hover (mira «Cerca» al costat).',
+      '<strong>Fosc.</strong> Fons <code>--sel-bg</code>, vora <code>base-300</code> (5,0:1 sobre el menú, 3,4:1 sobre el seu fons) i relleu sòlid <code>base-300</code> al 55 % (2,3:1) en lloc de <code>rgba(0,0,0,.5)</code>.',
+      '<strong>Hover, actual, focus.</strong> Rentat sense vora · fitxa amb vora i ombra · anella indi de 3 px a 2 px de distància. Premut: rentat del 12 %; la fitxa s’enfonsa 1 px.',
+      '<strong>Comptador i drecera.</strong> Tots dos a 20 px d’alt i 12 px, alineats a la mateixa vora dreta; el comptador és rectangular (6 px) perquè no sigui una pastilla dins d’una fitxa; la drecera perd el fons i la vora forta.',
+      '<strong>Menú reduït.</strong> La fitxa és un quadrat de 40 px al voltant de la icona, amb la mateixa vora i ombra; el punt corall hi queda dins.',
+      '<strong>Moviment.</strong> Transició de fons, vora i ombra (140 ms, la corba ràpida de l’app); la pressió és instantània i desapareix amb moviment reduït.'],
+    code: `/* main.css · structure tokens (:root, [data-theme-sample]) */
+--nav-hover: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+--nav-card-fill: var(--color-base-100);
+--nav-card-edge: var(--color-base-content);
+--nav-card-ink: var(--shadow-ink);
+/* main.css · dark themes block (both copies) */
+--nav-card-fill: var(--sel-bg);
+--nav-card-edge: var(--color-base-300);   /* 5.0:1 on whitespring-dark, 4.4:1 on dracula */
+--nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200));
+
+/* main.css · @layer components, replaces the .nav-item lines (389–392) */
+.nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem;
+  padding: calc(0.5rem - 1.5px) calc(0.75rem - 1.5px); border: 1.5px solid transparent;
+  border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out); }
+.nav-item:hover { background: var(--nav-hover); }
+.nav-item:active { background: color-mix(in oklab, var(--color-base-content) 12%, transparent); }
+.nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover {
+  background: var(--nav-card-fill); color: var(--color-base-content); border-color: var(--nav-card-edge);
+  box-shadow: 2px 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"]:active { translate: 1px 1px; box-shadow: 1px 1px 0 var(--nav-card-ink); }
+.nav-item .badge { border-radius: var(--radius-selector); min-width: 1.25rem; }
+.nav-item .kbd { height: 1.25rem; padding-inline: 0.3125rem; font-size: 0.75rem;
+  background: transparent; border-color: var(--field-line); color: var(--muted); }
+@media (min-width: 1024px) { [data-collapsed] .nav-item { width: 2.5rem; margin-inline: auto; } }
+/* settings' second level keeps its own ring */
+.nav-sub[aria-current="page"] { border-color: transparent; }
+
+/* phone tab bar: the same card */
+.nav-tab { margin: 0.375rem 0.1875rem; border: 1.5px solid transparent; border-radius: var(--radius-field);
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out); }
+.nav-tab-on { background: var(--nav-card-fill); border-color: var(--nav-card-edge);
+  box-shadow: 2px 2px 0 var(--nav-card-ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-item, .nav-tab { transition: none; } .nav-item:active { translate: none; } }
+
+<!-- default.vue -->
+kbd: drop "transition-opacity" (motion only on background, edge, shadow)
+tabs and «Més»: "pick-bar-top" + pick-on  →  "nav-tab" + :class="{ 'nav-tab-on': … }"` },
+  { cls: 'v-2 fx', tag: 'claude-2', name: 'Fitxa de pàgina',
+    why: ['La pàgina actual és una fitxa tallada de la pàgina: pren el seu color (pedra en clar), la vora de tinta i una ombra de 2 px que cau recta, com una fitxa que reposa al menú. L’ombra en diagonal queda per als botons («actua»); la recta, per a «ets aquí». No reacciona al ratolí.',
+      'La resta del menú no té cap caixa: icones en gris, i el hover subratlla el nom i enfosqueix la icona, com un enllaç. Així el hover no pot semblar mai una fitxa més feble. Al menú reduït, on no hi ha nom per subratllar, el hover és un rentat.'],
+    solves: [
+      '<strong>Botó primari.</strong> Tres senyals que cap botó fa servir alhora: el color de la pàgina (no el paper ni l’indi dels botons), l’ombra recta (no en diagonal) i cap reacció al ratolí. Al costat de «Nou projecte» es llegeix com un altre objecte.',
+      '<strong>Fosc.</strong> El color de la pàgina és el del menú, així que la fitxa la fan la vora <code>base-300</code> (5,0:1) i un relleu sòlid de la mateixa vora al 55 % (2,3:1) que es veu, a diferència de l’ombra negra.',
+      '<strong>Hover, actual, focus.</strong> Subratllat (sense caixa) · fitxa · anella indi. Tres formes diferents, no tres intensitats. Sense estat premut: el subratllat ja ho diu.',
+      '<strong>Comptador i drecera.</strong> Igual que claude-1 (20 px, 12 px, mateixa vora dreta, comptador rectangular). El comptador rosa és l’únic color del menú en repòs, i per tant el que es veu.',
+      '<strong>Menú reduït.</strong> La mateixa fitxa de 40 px al voltant de la icona, amb el seu relleu recte.',
+      '<strong>Moviment.</strong> Transició de fons, vora i ombra; el subratllat és instantani. Res es mou: no hi ha pressió.'],
+    code: `/* main.css · structure tokens (:root, [data-theme-sample]) */
+--nav-hover: color-mix(in oklab, var(--color-base-content) 8%, transparent);   /* rail only */
+--nav-card-fill: var(--color-base-200);         /* the page's own colour */
+--nav-card-edge: var(--color-base-content);
+--nav-card-ink: var(--shadow-ink);
+/* main.css · dark themes block (both copies) */
+--nav-card-edge: var(--color-base-300);        /* 5.0:1 on whitespring-dark, 4.4:1 on dracula */
+--nav-card-ink: color-mix(in oklab, var(--color-base-300) 55%, var(--color-base-200));
+
+/* main.css · @layer components, replaces the .nav-item lines (389–392) */
+.nav-item { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem;
+  padding: calc(0.5rem - 1.5px) calc(0.75rem - 1.5px); border: 1.5px solid transparent;
+  border-radius: var(--radius-field); font-size: 0.875rem; font-weight: 500; cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out); }
+.nav-item > :first-child { color: var(--muted); }                  /* the icon */
+.nav-item:is(:hover, [aria-current="page"]) > :first-child { color: var(--color-base-content); }
+.nav-item:not([aria-current]):hover .nav-label {
+  text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"], .nav-item[aria-current="page"]:hover {
+  background: var(--nav-card-fill); color: var(--color-base-content); border-color: var(--nav-card-edge);
+  box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item .badge { border-radius: var(--radius-selector); min-width: 1.25rem; }
+.nav-item .kbd { height: 1.25rem; padding-inline: 0.3125rem; font-size: 0.75rem;
+  background: transparent; border-color: var(--field-line); color: var(--muted); }
+@media (min-width: 1024px) {
+  [data-collapsed] .nav-item { width: 2.5rem; margin-inline: auto; }
+  [data-collapsed] .nav-item:not([aria-current]):hover { background: var(--nav-hover); } }
+.nav-sub[aria-current="page"] { border-color: transparent; }   /* settings keeps its ring */
+
+/* phone tab bar: the same card */
+.nav-tab { margin: 0.375rem 0.1875rem; border: 1.5px solid transparent; border-radius: var(--radius-field);
+  transition: background-color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out),
+    box-shadow var(--dur-quick) var(--ease-out); }
+.nav-tab-on { background: var(--nav-card-fill); border-color: var(--nav-card-edge);
+  box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .nav-item, .nav-tab { transition: none; } }
+
+<!-- default.vue -->
+label span: add class="nav-label"
+kbd: drop "transition-opacity"
+tabs and «Més»: "pick-bar-top" + pick-on  →  "nav-tab" + :class="{ 'nav-tab-on': … }"` },
+]
+
+let uid = 0
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const tipFor = it => (it.w ? `${it.l} · ${it.w} per atendre` : it.g ? `${it.g} · ${it.l}` : it.l)
+function item(it, opts = {}) {
+  const cur = opts.current ?? it.l === FORCED.current
+  const forced = opts.cls ?? (it.l === FORCED.hover ? ' is-hover' : it.l === FORCED.focus ? ' is-focus' : '')
+  const end = it.w
+    ? `<span class="badge"><span aria-hidden="true">${it.w}</span><span class="sr">${it.w} per atendre</span></span>`
+    : it.k ? `<kbd class="kbd" aria-hidden="true">${it.k}</kbd>` : ''
+  return `<li><a href="#" class="nav-item${forced}" data-tip="${esc(tipFor(it))}"${cur ? ' aria-current="page"' : ''}>
+    <span class="ic-wrap">${icon(it.i)}${it.w ? '<span class="dot" aria-hidden="true"></span>' : ''}</span>
+    <span class="lbl">${esc(it.l)}</span>${end}</a></li>`
+}
+function page(rail) {
+  return `<div class="page">
+    <div class="topbar">
+      <div class="timer" aria-hidden="true"><span class="rec"></span><span class="tt"><b>2:23:16</b><span>Disseny visual de la botiga · Web i botiga en línia</span></span><span class="btn" style="height:32px;font-size:13px">Pausa</span></div>
+      <button type="button" class="btn${rail ? ' btn-square' : ''}" aria-label="Cerca">${icon('search', 16)}${rail ? '' : '<span>Cerca</span><kbd>⌘K</kbd>'}</button>
+      <button type="button" class="btn btn-square" aria-label="Avisos">${icon('bell', 16)}</button>
+    </div>
+    <div class="body">
+      <div class="ph"><p class="ttl">Projectes</p><div class="actions">
+        <button type="button" class="btn btn-ghost hide-rail">${icon('download', 16)}Exportacions CSV</button>
+        <button type="button" class="btn btn-primary">${icon('plus', 16)}Nou projecte</button></div></div>
+      <div class="plist" aria-hidden="true"><div><b>Web i botiga en línia</b><span>Fusteria Pujol</span></div><div><b>Identitat visual</b><span>Cafè Rovira</span></div><div><b>Manteniment 2027</b><span>Clínica Arenys</span></div></div>
+    </div>
+  </div>`
+}
+function sidebar(rail, theme, vname) {
+  const groups = NAV.map((g, gi) => {
+    const gid = `g${++uid}`
+    return `<div role="group" aria-labelledby="${gid}"><p class="glabel" id="${gid}">${g.label}</p>${gi ? '<hr class="gsep" aria-hidden="true">' : ''}<ul>${g.items.map(it => item(it)).join('')}</ul></div>`
+  }).join('')
+  const toggle = rail ? 'Amplia el menú' : 'Redueix el menú'
+  return `<div class="spec ${theme} ${rail ? 'is-rail' : 'is-full'}">
+    <aside class="side">
+      <div class="brand">${MARK}<span class="brand-name">Whitespring</span></div>
+      <nav aria-label="Menú · ${esc(vname)} · ${theme === 't-light' ? 'clar' : 'fosc'}${rail ? ' · reduït' : ''}">${groups}</nav>
+      <div class="foot">
+        <button type="button" class="nav-item toggle" aria-pressed="${rail}" data-tip="${toggle}">${icon('panel')}<span class="lbl">${toggle}</span></button>
+        <div class="account">
+          <a href="#" class="who" data-tip="Pol Demo · El meu compte"><span class="avatar" aria-hidden="true">P</span><span class="who-text"><span class="nm">Pol Demo</span><span class="sub">admin@exemple.cat</span><span class="sr"> · El meu compte</span></span></a>
+          <button type="button" class="icon-btn" aria-label="Instal·la l’app" data-tip="Instal·la l’app">${icon('download', 16)}</button>
+          <button type="button" class="icon-btn" aria-label="Tanca la sessió" data-tip="Tanca la sessió">${icon('logout', 16)}</button>
+        </div>
+      </div>
+    </aside>
+    ${page(rail)}
+    <div class="tip" aria-hidden="true" hidden></div>
+  </div>`
+}
+const AVUI = NAV[0].items[0], TASQ = NAV[0].items[2], TEMPS = NAV[0].items[4], CLI = NAV[1].items[0], PROJ = NAV[1].items[1], SOL = NAV[1].items[2], PROP = NAV[1].items[3]
+function states(theme, v) {
+  const rows = [
+    ['Repòs', AVUI, {}],
+    ['Hover (amb drecera)', TASQ, { cls: ' is-hover' }],
+    ['Premut', TEMPS, { cls: ' is-active' }],
+    ['Focus de teclat', CLI, { cls: ' is-focus' }],
+    ['Pàgina actual', PROJ, { current: true }],
+    ['Actual i premuda', PROJ, { current: true, cls: ' is-active' }],
+    ['Actual amb focus', PROJ, { current: true, cls: ' is-focus' }],
+    ['Actual amb comptador', SOL, { current: true }],
+    ['Comptador en repòs', PROP, {}],
+  ]
+  const cells = rows.map(([name, it, o]) => {
+    const opts = { current: !!o.current, cls: o.cls ?? '' }
+    return `<span class="st">${name}</span><ul>${item(it, opts)}</ul><div class="cell-rail is-rail"><ul>${item(it, opts)}</ul></div>`
+  }).join('')
+  return `<div class="states ${theme}" role="group" aria-label="Estats · ${theme === 't-light' ? 'clar' : 'fosc'}">
+    <span class="st">Menú</span><span class="st">Sencer</span><span class="st">Reduït</span>${cells}
+    <span class="hr"></span><span class="st">Botons de la pàgina</span><span class="btns"><button type="button" class="btn btn-primary">${icon('plus', 16)}Nou projecte</button><button type="button" class="btn">${icon('search', 16)}Cerca</button></span>
+  </div>`
+}
+function tabbar(theme) {
+  const tabs = NAV[0].items.filter(i => i.l !== 'Objectius')
+  return `<div class="frame ${theme}"><p class="pg" aria-hidden="true">Telèfon · 390 px · pàgina Tasques</p>
+    <nav class="tabbar" aria-label="Seccions principals · ${theme === 't-light' ? 'clar' : 'fosc'}">
+      ${tabs.map(t => `<a href="#" class="tab"${t.l === 'Tasques' ? ' aria-current="page"' : ''}>${icon(t.i, 22)}${t.l}</a>`).join('')}
+      <button type="button" class="tab" aria-expanded="false"><span class="ic-wrap">${icon('more', 22)}<span class="dot" aria-hidden="true"></span></span>Més<span class="sr"> · 15 per atendre</span></button>
+    </nav></div>`
+}
+document.getElementById('variants').innerHTML = VARIANTS.map(v => `
+  <section class="variant ${v.cls}" aria-labelledby="h-${v.tag}">
+    <div class="vhead">
+      <div><h2 id="h-${v.tag}"><span class="tag">${v.tag}</span>${v.name}</h2><div class="why">${v.why.map(p => `<p>${p}</p>`).join('')}</div></div>
+      ${v.solves ? `<div class="solves"><h3>Els sis problemes</h3><ol>${v.solves.map(s => `<li>${s}</li>`).join('')}</ol></div>`
+        : '<div class="solves"><h3>Referència</h3><p class="note"><code>app/layouts/default.vue</code> i <code>.nav-item</code> a <code>app/assets/css/main.css</code> (línies 389–392). Etiquetes de <code>ca.json</code>: el botó de baix és «Redueix el menú», no «Plega el menú».</p></div>'}
+    </div>
+    ${v.code ? `<details class="code"><summary>Què canvia al codi (CSS exacte)</summary><pre>${esc(v.code)}</pre></details>` : ''}
+    <div><p class="sub-h">Whitespring clar · menú sencer i reduït, amb la capçalera real al costat</p><div class="row">${sidebar(false, 't-light', v.tag)}${sidebar(true, 't-light', v.tag)}</div></div>
+    <div><p class="sub-h">Whitespring fosc</p><div class="row">${sidebar(false, 't-dark', v.tag)}${sidebar(true, 't-dark', v.tag)}</div></div>
+    <div><p class="sub-h">Cada estat sol, i la fitxa al costat dels botons reals</p><div class="row">${states('t-light', v)}${states('t-dark', v)}</div></div>
+    <div><p class="sub-h">Barra inferior del telèfon (Tasques és la pàgina actual; el punt de «Més» diu que hi ha coses per atendre)</p><div class="row">${tabbar('t-light')}${tabbar('t-dark')}</div></div>
+  </section>`).join('')
+
+// Live: a click moves the current page inside its own menu (or tab bar); «Redueix el menú» folds that specimen; on the
+// rail the name appears beside the icon on hover and focus (as default.vue does) and falls back to the forced sample.
+document.querySelectorAll('.spec').forEach((spec) => {
+  const tip = spec.querySelector('.tip')
+  const forced = spec.querySelector('.side .nav-item.is-focus')
+  const show = (el) => {
+    if (!spec.classList.contains('is-rail')) return
+    const box = el.getBoundingClientRect(), frame = spec.getBoundingClientRect()
+    tip.textContent = el.dataset.tip
+    tip.style.top = `${box.top - frame.top + box.height / 2}px`
+    tip.hidden = false
+  }
+  const rest = () => { if (spec.classList.contains('is-rail') && forced) show(forced); else tip.hidden = true }
+  spec.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', () => show(el))
+    el.addEventListener('focus', () => show(el))
+    el.addEventListener('mouseleave', () => { if (document.activeElement !== el) rest() })
+    el.addEventListener('blur', rest)
+  })
+  spec.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a')
+    if (a) {
+      ev.preventDefault()
+      if (!a.classList.contains('nav-item')) return
+      spec.querySelectorAll('.nav-item[aria-current]').forEach(n => n.removeAttribute('aria-current'))
+      a.setAttribute('aria-current', 'page')
+      return
+    }
+    const t = ev.target.closest('.toggle')
+    if (!t) return
+    const rail = spec.classList.toggle('is-rail')
+    spec.classList.toggle('is-full', !rail)
+    const label = rail ? 'Amplia el menú' : 'Redueix el menú'
+    t.setAttribute('aria-pressed', String(rail))
+    t.dataset.tip = label
+    t.querySelector('.lbl').textContent = label
+    if (rail) show(t); else tip.hidden = true
+  })
+  requestAnimationFrame(rest)
+})
+document.querySelectorAll('.states, .tabbar').forEach((box) => {
+  box.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a')
+    if (a) ev.preventDefault()
+  })
+})
+document.querySelectorAll('.tabbar').forEach((bar) => {
+  bar.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a.tab'), more = ev.target.closest('button.tab')
+    if (a) { bar.querySelectorAll('.tab[aria-current]').forEach(n => n.removeAttribute('aria-current')); a.setAttribute('aria-current', 'page') }
+    if (more) { const open = more.getAttribute('aria-expanded') !== 'true'; more.setAttribute('aria-expanded', String(open)); more.classList.toggle('on', open); bar.toggleAttribute('data-drawer', open) }
+  })
+})
+window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') document.querySelectorAll('.tip').forEach(t => (t.hidden = true)) })
+</script>
+</body>
+</html>

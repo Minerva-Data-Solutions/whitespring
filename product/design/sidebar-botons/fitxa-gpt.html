@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · Fitxa · GPT 6.2</title>
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans[opsz,wght].ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2ece0; color: #342f2b; font: 14px/1.45 "DM Sans", sans-serif; }
+main { max-width: 1224px; margin: auto; padding: 36px clamp(12px, 4vw, 44px) 64px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.05; margin-block: 8px 12px; }
+h2 { font-size: 27px; }
+h3 { font-size: 13px; }
+.author { font-weight: 700; }
+section { border-top: 1px solid #a99e90; margin-top: 28px; padding-top: 18px; }
+.intro { max-width: 76ch; margin-block: 5px 14px; }
+.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sample {
+  --color-base-100: #fbf8f2; --color-base-200: #f2ece0; --color-base-300: #342f2b;
+  --color-base-content: #342f2b; --color-primary: #4d5575; --color-primary-content: #f8f5ef;
+  --color-secondary: #6b6259; --tone-rose: #f9c0c4; --focus: #4d5575;
+  --chrome: var(--color-base-100); --edge: var(--color-base-300); --btn-edge: var(--edge);
+  --hover: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  --shadow-ink: #342f2b; --sel-bg: var(--color-base-content); --sel-fg: var(--color-base-100); --sel-mark: transparent;
+  --radius-field: .5rem; --radius-box: .875rem; --dur-pop: 180ms;
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  color: var(--color-base-content); background: var(--color-base-200);
+  border: 1.5px solid var(--edge); border-radius: var(--radius-box); padding: 10px;
+}
+.sample[data-theme="whitespring-dark"] {
+  color-scheme: dark;
+  --color-base-100: #24211e; --color-base-200: #1b1917; --color-base-300: #8f887d;
+  --color-base-content: #ede6d9; --color-primary: #8f98bd; --color-primary-content: #1b1917;
+  --color-secondary: #a89e92; --tone-rose: #673c40; --focus: #a9b1d3;
+  --chrome: var(--color-base-200); --edge: color-mix(in oklab, var(--color-base-300) 45%, var(--color-base-100));
+  --btn-edge: var(--color-base-300); --shadow-ink: rgb(0 0 0 / 50%);
+  --sel-bg: color-mix(in oklab, var(--color-primary) 20%, var(--color-base-100));
+  --sel-fg: var(--color-base-content); --sel-mark: var(--color-primary);
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
+}
+.sample h3 { margin: 0 0 8px 2px; }
+.desktop { display: flex; align-items: stretch; gap: 9px; }
+.side {
+  display: flex; flex-direction: column; width: 222px; flex: none;
+  border: 1.5px solid var(--edge); border-radius: var(--radius-box); background: var(--chrome);
+}
+.rail { width: 4.5rem; }
+.brand {
+  display: flex; align-items: center; gap: 9px; height: 47px; padding: 0 12px;
+  border-bottom: 1px solid var(--edge); font-size: 16px; font-weight: 750;
+}
+.brand svg { width: 24px; height: 24px; }
+.rail .brand { justify-content: center; }
+.rail .brand span, .rail .group-name { display: none; }
+.menu { padding: 7px 8px; }
+.group + .group { margin-block-start: 5px; }
+.group-name { padding: 4px 12px; color: var(--color-secondary); font-size: 12px; font-weight: 700; }
+.group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rail .group { padding-top: 4px; }
+.rail .group + .group { border-top: 1px solid var(--edge); padding-top: 6px; margin-top: 6px; }
+.icon { flex: none; }
+.nav-item {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.5rem; padding: .5rem .75rem;
+  border-radius: var(--radius-field); font: inherit; font-size: .875rem; font-weight: 500; cursor: pointer;
+  background: transparent; color: inherit; text-decoration: none; border: 0; position: relative; text-align: left;
+  transition: background-color var(--dur-pop) ease, border-color var(--dur-pop) ease, box-shadow var(--dur-pop) ease;
+}
+.nav-item:is(:hover, [data-demo="hover"]) { background: var(--hover); }
+.nav-item[aria-current="page"] {
+  background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 3px 0 0 var(--sel-mark); font-weight: 600;
+}
+:is(.nav-item, .tab, .btn):is(:focus-visible, [data-demo="focus"]) { outline: 2px solid var(--focus); outline-offset: 2px; z-index: 1; }
+.rail .nav-item { justify-content: center; padding-inline: 0; }
+.rail :is(.label, .kbd, .badge) { display: none; }
+.label { flex: 1 1 auto; }
+.badge, .kbd {
+  align-items: center; justify-content: center; flex: none; display: inline-flex;
+  border: 1px solid var(--edge); border-radius: 6px; font: inherit; font-size: .75rem;
+  font-weight: 600; font-variant-numeric: tabular-nums; min-width: 1.5rem; height: 1.25rem; padding-inline: .3rem;
+}
+.badge { background: var(--tone-rose); color: var(--color-base-content); }
+.kbd { visibility: hidden; background: var(--chrome); color: var(--color-base-content); text-transform: uppercase; }
+.nav-item:is(:hover, :focus-visible, [data-demo]) .kbd { visibility: visible; }
+.foot { margin-top: auto; padding: 6px 8px; border-top: 1px solid var(--edge); }
+.page-head {
+  align-self: start; min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--edge);
+  border-radius: var(--radius-box); background: var(--color-base-100); display: flex;
+  justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 9px;
+}
+.page-head h4 { font-size: 20px; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 9px;
+  border: 1.5px solid var(--btn-edge); border-radius: var(--radius-field);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.btn-primary { background: var(--color-primary); color: var(--color-primary-content); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-primary:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
+.page-head form { width: 100%; }
+.page-head input { width: 100%; padding: 5px; font: inherit; margin-block-start: 4px; }
+.tooltip {
+  display: none; position: absolute; inset-inline-start: calc(100% + 8px); z-index: 3;
+  white-space: nowrap; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px;
+  background: var(--color-base-content); color: var(--color-base-100); font-size: 12px; pointer-events: none;
+}
+.rail .nav-item:is(:hover, :focus-visible) .tooltip { display: block; }
+[hidden] { display: none !important; }
+.state-note { margin: 8px 2px 0; font-size: 12px; color: var(--color-secondary); }
+.phone { margin: 12px auto 0; max-width: 390px; }
+.phone h4 { font-size: 12px; margin: 0 0 4px 2px; }
+.phone nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--chrome); border: 1px solid var(--edge); border-radius: var(--radius-field); }
+.tab { min-height: 54px; padding: 4px 0; display: grid; place-content: center; justify-items: center; gap: 2px; color: inherit; text-decoration: none; font-size: 12px; font-weight: 600; position: relative; }
+.tab[aria-current="page"] { background: var(--sel-bg); color: var(--sel-fg); box-shadow: inset 0 3px 0 var(--sel-mark); }
+.tab-icon { display: grid; place-items: center; width: 30px; height: 26px; }
+.phone-menu { display: flex; flex-wrap: wrap; gap: 8px 14px; background: var(--chrome); padding: 8px; }
+.phone-menu[hidden] { display: none; }
+.phone-menu a { color: inherit; }
+details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 650; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: #fbf8f2; border: 1px solid #a99e90; border-radius: 8px; font-size: 12px; }
+@media (max-width: 1050px) { .themes { grid-template-columns: minmax(0, 560px); } }
+@media (max-width: 530px) { .desktop { flex-wrap: wrap; } .page-head { flex-basis: 100%; } }
+@media (max-width: 365px) { .side:not(.rail) { width: calc(100% - 81px); } .label { overflow-wrap: anywhere; } .nav-item { gap: .4rem; } }
+@media (prefers-reduced-motion: reduce) { .nav-item { transition: none !important; } }
+</style>
+<style id="fitxa-common">
+.fitxa .nav-item {
+  border: 1.5px solid transparent;
+  padding-block: calc(.5rem - 1.5px);
+  padding-inline: calc(.75rem - 1.5px);
+  transition: background-color var(--dur-pop) ease, border-color var(--dur-pop) ease, box-shadow var(--dur-pop) ease;
+}
+.fitxa .rail .nav-item { padding-inline: 0; inline-size: 2.5rem; margin-inline: auto; }
+.fitxa .nav-item:not([aria-current="page"]):is(:hover, [data-demo="hover"]) { background: var(--hover); }
+.fitxa .nav-item:is(:focus-visible, [data-demo="focus"]) { outline: 2px solid var(--focus); outline-offset: 2px; z-index: 1; }
+.fitxa .nav-item[aria-current="page"] {
+  background: var(--fitxa-fill);
+  color: var(--color-base-content);
+  border-color: var(--fitxa-edge);
+  box-shadow: var(--fitxa-offset) var(--fitxa-shadow);
+  font-weight: 600;
+}
+.fitxa .nav-item :is(.kbd, .badge) { font-size: .75rem; height: 1.25rem; }
+.fitxa .nav-item[aria-current="page"] .kbd { visibility: visible; }
+</style>
+<style id="gpt-1-css">
+.gpt-1 .sample {
+  --fitxa-edge: var(--color-base-content);
+  --fitxa-fill: var(--chrome);
+  --fitxa-offset: 1px 1px 0;
+  --fitxa-shadow: #827669;
+}
+.gpt-1 [data-theme="whitespring-dark"] {
+  --fitxa-edge: var(--color-base-300);
+  --fitxa-fill: var(--color-base-100);
+  --fitxa-shadow: #615c54;
+}
+.gpt-1 .tab[aria-current="page"] { background: transparent; color: inherit; box-shadow: none; }
+.gpt-1 .tab[aria-current="page"] .tab-icon {
+  background: var(--fitxa-fill);
+  border: 1.5px solid var(--fitxa-edge);
+  border-radius: var(--radius-field);
+  box-shadow: var(--fitxa-offset) var(--fitxa-shadow);
+}
+</style>
+<style id="gpt-2-css">
+.gpt-2 .sample {
+  --fitxa-edge: var(--color-base-content);
+  --fitxa-fill: var(--color-base-200);
+  --fitxa-offset: 0 2px 0;
+  --fitxa-shadow: #827669;
+}
+.gpt-2 [data-theme="whitespring-dark"] {
+  --fitxa-edge: var(--color-base-300);
+  --fitxa-fill: #302c27;
+  --fitxa-shadow: #746c61;
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="author">Whitespring · GPT 6.2</p>
+    <h1>Navegació lateral · Fitxa</h1>
+    <p>El farciment actual té molt pes en clar i es llegeix de manera diferent en fosc.</p>
+  </header>
+  <div id="specimens"></div>
+</main>
+<script>
+const icons = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+};
+const icon = (name, size = 18) => `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+const mark = `<svg viewBox="16 16 96 96" aria-hidden="true"><polygon fill="var(--mark-silhouette)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/><polygon fill="var(--mark-retorn)" points="36,89 56,39 64,59 52,89"/><polygon fill="var(--mark-revers)" points="56,39 74,44 84,69 76,89"/></svg>`;
+const groups = [
+  ['Dia a dia', [
+    ['Avui', 'today', 'g a'], ['Objectius', 'check', 'g o'], ['Tasques', 'tasks', 'g t'],
+    ['Planificació', 'week', 'g l'], ['Temps', 'time', 'g h'],
+  ]],
+  ['Projectes i clients', [
+    ['Clients', 'clients', 'g c'], ['Projectes', 'projects', 'g p'], ['Sol·licituds', 'inbox', '', 3],
+    ['Propostes', 'proposal', '', 12], ['Converses', 'chat'],
+  ]],
+  ['Empresa', [['Resum econòmic', 'money', 'g e'], ['Configuració', 'settings', 'g s']]],
+];
+const variants = [
+  ['actual', 'Actual', 'La fila activa fa servir el fons de selecció, el pes 600 i la barra de 3 px, visible en fosc. La drecera apareix en passar-hi el punter o quan rep el focus de teclat.'],
+  ['gpt-1', 'Fitxa plana', 'El fons continua sent el del menú en clar i puja un to en fosc. L’ombra d’1 × 1 px marca la ubicació mentre «Nou projecte» manté el farciment indi i l’ombra de botó. La vora en fosc té un contrast de 4,6:1 amb el fons de la fitxa.'],
+  ['gpt-2', 'Fitxa amb base', 'El fons de pedra i l’ombra de 2 px només a sota donen més cos a la pàgina oberta, amb un contorn neutre al costat de «Nou projecte». En fosc, la vora té un contrast de 4,0:1 amb el farciment.'],
+];
+const tooltip = label => `<span class="tooltip" aria-hidden="true">${label}</span>`;
+const row = ([label, name, keys, count]) => {
+  const accessible = count ? `${label} · ${count} per atendre` : label;
+  const forced = { tasks: 'hover', clients: 'focus' }[name];
+  return `<li><a class="nav-item" href="#${name}" data-label="${label}" aria-label="${accessible}"
+    ${name === 'projects' ? 'aria-current="page"' : ''} ${forced ? `data-demo="${forced}"` : ''}>${icon(name)}
+    <span class="label">${label}</span>${count ? `<span aria-hidden="true" class="badge">${count}</span>` : keys ? `<kbd aria-hidden="true" class="kbd">${keys}</kbd>` : ''}
+    ${tooltip(accessible)}</a></li>`;
+};
+function sidebar(rail) {
+  return `<aside class="side${rail ? ' rail' : ''}"><div class="brand" aria-label="Whitespring">${mark}<span>Whitespring</span></div>
+    <nav class="menu" aria-label="${rail ? 'Menú reduït' : 'Menú ampliat'}">
+      ${groups.map(([label, rows]) => `<div class="group" role="group" aria-label="${label}"><div class="group-name" aria-hidden="true">${label}</div><ul>${rows.map(row).join('')}</ul></div>`).join('')}
+    </nav>
+    <div class="foot">
+      <a class="nav-item" href="#avisos" data-label="Avisos" aria-label="Avisos">${icon('bell')}<span class="label">Avisos</span>${tooltip('Avisos')}</a>
+      <button type="button" class="nav-item toggle" aria-pressed="${rail}" aria-label="${rail ? 'Amplia el menú' : 'Redueix el menú'}">
+        ${icon('panel')}<span class="label">${rail ? 'Amplia el menú' : 'Redueix el menú'}</span>${tooltip('Amplia el menú')}
+      </button>
+    </div></aside>`;
+}
+function phone(id, variant) {
+  if (variant === 'actual') return '';
+  const tabs = groups[0][1].filter(([, name]) => name !== 'check');
+  return `<div class="phone">
+    <h4>Barra inferior · ${variant === 'gpt-1' ? 'Fitxa a la icona' : 'Selecció actual'}</h4>
+    <nav aria-label="Seccions principals">
+      ${[...tabs, ['Més', 'more']].map(([label, name]) => `<a class="tab" href="#${name}" data-label="${label}" ${name === 'today' ? 'aria-current="page"' : ''} ${name === 'more' ? `aria-expanded="false" aria-controls="phone-${id}"` : ''}><span class="tab-icon">${icon(name, 22)}</span>${label}</a>`).join('')}
+    </nav>
+    <div id="phone-${id}" class="phone-menu" hidden>${groups.slice(1).flatMap(([, rows]) => rows).map(([label, name]) => `<a href="#${name}" data-label="${label}">${label}</a>`).join('')}</div>
+  </div>`;
+}
+function sample(theme, variant) {
+  const id = variant + '-' + theme;
+  return `<div class="sample" data-theme="whitespring-${theme}">
+    <h3>whitespring-${theme}</h3>
+    <div class="desktop">${sidebar(false)}${sidebar(true)}
+      <header class="page-head"><h4>Projectes</h4>
+        <button class="btn btn-primary new" type="button" aria-controls="new-${id}" aria-expanded="false">${icon('plus', 16)}Nou projecte</button>
+        <form id="new-${id}" hidden><label for="name-${id}">Nom del projecte</label><input id="name-${id}" type="text"></form>
+      </header>
+    </div>
+    <p class="state-note">Punter a Tasques · Focus a Clients · Pàgina oberta a Projectes. Clica una fila o fes servir Tab per provar-la.</p>
+    ${phone(id, variant)}
+  </div>`;
+}
+const specimens = document.querySelector('#specimens');
+for (const [id, title, intro] of variants) {
+  const section = document.createElement('section');
+  section.className = id === 'actual' ? id : `${id} fitxa`;
+  section.innerHTML = `<h2>${id === 'actual' ? title : `${id} · ${title}`}</h2>
+    <p class="intro">${intro}</p>
+    <div class="themes">${['light', 'dark'].map(theme => sample(theme, id)).join('')}</div>`;
+  if (id !== 'actual') {
+    const implementation = document.createElement('details');
+    implementation.innerHTML = `<summary>Estats i canvi de CSS</summary>
+      <p class="intro">El punter només canvia el fons de les files inactives. El teclat dibuixa un anell indi de 2 px separat de la vora. Les xifres i la drecera fan 12 px i s’alineen a la dreta. La columna de 4,5 rem manté la fitxa de 40 px al voltant de la icona i mostra l’etiqueta al costat. Amb moviment reduït, els canvis són instantanis.</p>
+      <p class="intro">${id === 'gpt-1' ? 'Al mòbil sí: la vora d’1,5 px i l’ombra curta emmarquen només la icona i deixen cada etiqueta sota la seva icona.' : 'Al mòbil es manté la selecció actual: l’ombra inferior quedaria massa a prop de l’etiqueta o de la vora de la barra.'}</p>
+      <p class="intro">Substitueix les regles de selecció i de punter de la barra lateral. Les regles s’apliquen a <code>#nav-side</code>, incloent-hi el peu del menú. Retira <code>transition-opacity</code> de la drecera. ${id === "gpt-1" ? "A la barra inferior, afegeix <code>phone-nav</code> al nav i <code>tab</code> als enllaços, embolcalla la icona amb <code>tab-icon</code> i retira <code>pick-on</code> dels enllaços. Mantén la classe del botó Més." : ""}</p><pre></pre>`;
+    const tokens = document.getElementById(id + '-css').textContent.trim()
+      .replaceAll('.' + id + ' .sample', ':root')
+      .replaceAll('.' + id + ' [data-theme', ':root[data-theme')
+      .replaceAll('.' + id + ' .tab', '.phone-nav .tab')
+      .replace('.phone-nav .tab[aria-current="page"] { background: transparent; color: inherit; box-shadow: none; }',
+        '.phone-nav .tab-icon { display: grid; place-items: center; width: 30px; height: 26px; }');
+    const rows = document.querySelector('#fitxa-common').textContent.trim()
+      .replace('.fitxa .rail .nav-item { padding-inline: 0; inline-size: 2.5rem; margin-inline: auto; }',
+        '@media (min-width: 64rem) {\n  #nav-side[data-collapsed] .nav-item { padding-inline: 0; inline-size: 2.5rem; margin-inline: auto; }\n}')
+      .replaceAll('.fitxa ', '#nav-side ')
+      .replace('.kbd { visibility: visible; }', '.kbd { opacity: 1; }')
+      .replaceAll(':is(:hover, [data-demo="hover"])', ':hover')
+      .replaceAll(':is(:focus-visible, [data-demo="focus"])', ':focus-visible');
+    implementation.querySelector('pre').textContent = tokens + '\n\n' + rows +
+      '\n\n@media (prefers-reduced-motion: reduce) {\n  #nav-side .nav-item { transition: none; }\n}';
+    section.append(implementation);
+  }
+  specimens.append(section);
+}
+specimens.addEventListener('click', event => {
+  const control = event.target.closest('a, button');
+  if (!control) return;
+  const sample = control.closest('.sample');
+  if (control.matches('.new')) {
+    const form = document.getElementById(control.getAttribute('aria-controls'));
+    form.hidden = !form.hidden;
+    control.setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) form.querySelector('input').focus();
+    return;
+  }
+  if (control.matches('.toggle')) {
+    const side = control.closest('.side');
+    const rail = side.classList.toggle('rail');
+    const name = rail ? 'Amplia el menú' : 'Redueix el menú';
+    control.setAttribute('aria-pressed', String(rail));
+    control.setAttribute('aria-label', name);
+    control.querySelector('.label').textContent = name;
+    side.querySelector('nav').setAttribute('aria-label', rail ? 'Menú reduït' : 'Menú ampliat');
+    return;
+  }
+  event.preventDefault();
+  const phone = control.closest('.phone');
+  if (phone) {
+    const more = phone.querySelector('[aria-controls]');
+    const menu = document.getElementById(more.getAttribute('aria-controls'));
+    if (control === more) {
+      menu.hidden = !menu.hidden;
+      more.setAttribute('aria-expanded', String(!menu.hidden));
+    } else if (control.matches('.tab')) {
+      phone.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      control.setAttribute('aria-current', 'page');
+      menu.hidden = true;
+      more.setAttribute('aria-expanded', 'false');
+    } else {
+      const corresponding = sample.querySelector(`.desktop a[href="${control.getAttribute('href')}"]`);
+      corresponding.click();
+      menu.hidden = true;
+      more.setAttribute('aria-expanded', 'false');
+      more.focus();
+    }
+    return;
+  }
+  const target = control.getAttribute('href');
+  for (const link of sample.querySelectorAll('.desktop a')) {
+    if (link.getAttribute('href') === target) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    link.removeAttribute('data-demo');
+  }
+  sample.querySelector('.page-head h4').textContent = control.dataset.label;
+  sample.querySelector('.state-note').textContent = `Pàgina oberta · ${control.dataset.label}`;
+  sample.querySelector('.new').hidden = target !== '#projects';
+  sample.querySelector('.page-head form').hidden = true;
+  sample.querySelector('.new').setAttribute('aria-expanded', 'false');
+});
+specimens.addEventListener('submit', event => event.preventDefault());
+</script>
+</body>
+</html>
