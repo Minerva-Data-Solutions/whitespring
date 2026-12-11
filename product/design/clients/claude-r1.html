@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · Clients · Claude Opus 5.5 · ronda 1</title>
+<!--
+  Proposta de Claude Opus 5.5 — redisseny de Clients (Kanban, Llista, Propers passos) i de la fitxa del client · ronda 1 (2026-12-11).
+  Procés (propietari): Claude dissenya; dos crítics (Grok 4.7 i GPT 6.2 Astra) revisen cada versió fins a superar el 9/10.
+  Decisions vigents que la maqueta aplica: «Projecte plantejat» → «Oferta» a la UI (offer-to-project 02); el servei és la
+  plantilla (03); en guanyar, «Prepara el projecte» (05); l'equip veu el pla de cobrament en % i «pendent / rebut», mai
+  imports ni factures (06). Imports només amb `canViewFinance` o la marca de comptabilitat; Facturació només amb la marca;
+  l'accés al portal, només administració.
+  Paràmetres: ?view=kanban|list|steps|client · theme=light|dark · role=admin|finance|member · tab=sales|projects|billing|data
+  · menu=<id client> (menú «Mou a» obert) · shot (amaga la franja de proposta).
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000; font-style: normal; font-display: swap;
+}
+
+/* ---------- tokens (app/assets/css/main.css, whitespring-light / whitespring-dark) ---------- */
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --edge-ink: var(--ink); --btn-edge: var(--base-300);
+  --chrome: var(--base-100); --surface-raised: var(--base-100);
+  --shadow-ink: #342f2b; --nav-card-fill: var(--base-200); --nav-card-ink: #342f2b;
+  --sel-bg: var(--ink); --sel-fg: var(--base-100);
+  --lane: color-mix(in oklab, var(--ink) 5%, var(--base-200));
+  --wash: color-mix(in oklab, var(--ink) 4%, var(--base-100));
+  --band: var(--ink);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917;
+  --focus: #a9b1d3; --late: #f08695; --now: #e0a94f;
+  --hatch: color-mix(in oklab, var(--ink) 22%, transparent);
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge: color-mix(in oklab, var(--base-300) 70%, var(--base-100)); --edge-ink: var(--base-300); --btn-edge: var(--base-300);
+  --chrome: var(--base-200); --surface-raised: color-mix(in oklab, var(--ink) 6%, var(--base-100));
+  --shadow-ink: rgba(0,0,0,.55); --nav-card-ink: color-mix(in oklab, var(--base-300) 55%, var(--base-200)); --nav-card-fill: var(--base-200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--base-100)); --sel-fg: var(--ink);
+  --line: color-mix(in oklab, var(--ink) 24%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 84%, transparent);
+  --lane: color-mix(in oklab, var(--ink) 3%, var(--base-200));
+  --wash: color-mix(in oklab, var(--ink) 5%, var(--base-100));
+  --band: var(--primary);
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.meta { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.late { color: var(--late); font-weight: 600; }
+.spacer { flex: 1; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s16 { width: 16px; height: 16px; } svg.i.s14 { width: 14px; height: 14px; } svg.i.s12 { width: 12px; height: 12px; stroke-width: 2.4; }
+[hidden] { display: none !important; }
+
+/* ---------- proposal band (not part of the app; hidden with ?shot) ---------- */
+.proposal { background: #e7e0d3; color: #342f2b; border-bottom: 1.5px solid #342f2b; padding: 20px 24px; font-size: 14px; }
+[data-theme="dark"] .proposal { background: #2e2a26; color: #ede6d9; border-color: #8f887d; }
+.proposal .in { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; }
+.proposal h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+.proposal li { margin-top: 4px; }
+.proposal .ctl { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; align-items: center; }
+.proposal .ctl b { font-size: 12px; margin-left: 6px; }
+.proposal .ctl button { border: 1.5px solid currentColor; border-radius: 8px; padding: 2px 10px; font-weight: 600; font-size: 13px; }
+.proposal .ctl button[aria-pressed="true"] { background: #342f2b; color: #fbf8f2; }
+[data-theme="dark"] .proposal .ctl button[aria-pressed="true"] { background: #ede6d9; color: #1b1917; }
+.proposal details summary { font-weight: 700; cursor: pointer; }
+.proposal #log > li { font-size: 13px; }
+.proposal #log ul { list-style: disc; padding-left: 18px; }
+body.shot .proposal { display: none; }
+@media (max-width: 900px) { .proposal .in { grid-template-columns: 1fr; } }
+
+/* ---------- app shell (app/layouts/default.vue) ---------- */
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--base-100); display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.nav-group > p { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nav-group ul { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6.5px 10.5px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.nav-item > svg { color: var(--muted); }
+.nav-item:not([aria-current]):hover span { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"] > svg { color: var(--ink); }
+.side-foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 10px; }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--edge-ink); font-weight: 700; font-size: 13px; color: var(--ink); }
+.avatar.lg { width: 36px; height: 36px; font-size: 14px; }
+.avatar.sm { width: 24px; height: 24px; font-size: 11.5px; border-width: 1px; }
+.avatar.none { border-style: dashed; background: transparent !important; color: var(--muted); }
+
+.page { display: flex; flex-direction: column; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 32px; }
+.timer { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--tone-sage); padding: 4px 6px 4px 12px; box-shadow: 2px 2px 0 var(--shadow-ink); min-width: 0; }
+.timer .dot { width: 8px; height: 8px; border-radius: 50%; background: #c0392b; flex: none; }
+.timer b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.timer .what { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 18px; }
+main.wide { max-width: none; }
+.tabbar { display: none; }
+
+/* ---------- controls ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14px; white-space: nowrap; text-decoration: none; transition: transform .08s, box-shadow .08s; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn-primary { background: var(--primary); color: var(--primary-content); border-color: var(--edge-ink); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn-sm { height: 32px; padding: 0 10px; font-size: 13.5px; gap: 6px; }
+.btn-sq { width: 36px; padding: 0; } .btn-sm.btn-sq { width: 32px; }
+.kbd { font-size: 12px; border: 1px solid var(--field-line); border-radius: 5px; padding: 0 5px; line-height: 18px; font-weight: 500; }
+.linkbtn { font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.input { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); }
+.input input { border: 0; outline: 0; background: transparent; min-width: 0; flex: 1; font-size: 14px; }
+.input:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.select { height: 36px; padding: 0 30px 0 10px; border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 8px center / 16px; appearance: none; font-size: 14px; }
+.seg { display: inline-flex; border: 1.5px solid var(--btn-edge); border-radius: 8px; overflow: hidden; background: var(--base-100); }
+.seg button { display: inline-flex; align-items: center; gap: 6px; height: 33px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.seg button + button { border-left: 1.5px solid var(--btn-edge); }
+.seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; line-height: 20px; white-space: nowrap; color: var(--ink); background: var(--base-100); }
+.tchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; border: 1px solid var(--edge-ink); border-radius: 5px; padding: 0 6px; line-height: 19px; white-space: nowrap; color: var(--ink); }
+.tchip.none { border-style: dashed; font-weight: 600; color: var(--muted); background: transparent; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 13.5px; font-weight: 600; background: var(--base-100); }
+.toggle .n { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--edge-ink); font-size: 12px; display: inline-grid; place-items: center; }
+.toggle.is-late .n { background: var(--tone-rose); }
+.toggle[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--edge-ink); }
+.toggle[aria-pressed="true"] .n { background: var(--base-100); color: var(--ink); }
+
+/* page header and tabs */
+.ph { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ph h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.ph .acts { margin-left: auto; display: flex; gap: 8px; }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 0 10px; font-size: 14.5px; font-weight: 600; color: var(--muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-color: currentColor; }
+.tab .n { font-weight: 500; color: var(--muted); }
+.tab .warnn { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 700; color: var(--late); }
+.tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tools .input { width: 240px; }
+.filters { display: contents; }
+
+/* status glyphs (shape + word, never colour alone) */
+.g { width: 16px; height: 16px; flex: none; }
+
+/* ---------- Kanban ---------- */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 12px; overflow-x: auto; padding: 2px 2px 10px; align-items: start; }
+.board.lost-folded { grid-template-columns: repeat(5, minmax(184px, 1fr)) 60px; grid-auto-columns: unset; grid-auto-flow: row; }
+.col { background: var(--lane); border-radius: 14px; padding: 10px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-height: 340px; border: 1.5px solid transparent; }
+.col.over { border: 1.5px dashed var(--focus); background: color-mix(in oklab, var(--focus) 8%, var(--lane)); }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.col-h h2 { font-size: 14.5px; font-weight: 700; }
+.col-h .cnt { font-size: 13px; font-weight: 600; color: var(--muted); }
+.sw { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--edge-ink); flex: none; }
+.sw.prospect { background: var(--tone-sky); } .sw.talking { background: var(--tone-lilac); } .sw.proposal_sent { background: var(--tone-sand); }
+.sw.active { background: var(--tone-sage); } .sw.on_hold { background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, var(--base-100) 2px 5px); } .sw.lost { background: transparent; border-style: dashed; }
+.col-v { padding: 0 4px; font-size: 12.5px; color: var(--muted); line-height: 1.35; min-height: 34px; }
+.col-v b { color: var(--ink); font-weight: 700; }
+.col .drop-hint { display: none; font-size: 13px; font-weight: 600; color: var(--focus); padding: 0 4px; }
+.col.over .drop-hint { display: block; }
+.cards { display: flex; flex-direction: column; gap: 8px; }
+.col-empty { font-size: 13px; color: var(--muted); padding: 10px 6px; border: 1.5px dashed var(--line); border-radius: 8px; text-align: center; }
+.col.slim { padding: 10px 4px; align-items: center; }
+.slim-btn { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 4px 0 8px; border-radius: 8px; }
+.slim-btn:hover { background: var(--hover); }
+.slim-btn .vt { writing-mode: vertical-rl; font-size: 14px; font-weight: 700; display: inline-flex; gap: 8px; align-items: center; }
+.slim-btn .vt span { font-weight: 600; color: var(--muted); }
+
+.kcard { position: relative; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 8px; padding: 9px 10px 8px; display: flex; flex-direction: column; gap: 7px; cursor: grab; transition: transform .08s, box-shadow .08s; }
+.kcard:hover { border-color: var(--edge-ink); box-shadow: 3px 3px 0 var(--shadow-ink); transform: translate(-1px, -1px); }
+.kcard.dragging { opacity: .45; }
+.kcard.menu-open { z-index: 30; border-color: var(--edge-ink); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.kcard:focus-visible { outline-offset: 1px; }
+.kc-top { display: flex; align-items: flex-start; gap: 6px; }
+.kc-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.kc-name:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.kc-move { width: 28px; height: 28px; margin: -3px -4px 0 0; border-radius: 6px; display: grid; place-items: center; color: var(--muted); flex: none; }
+.kc-move:hover, .kc-move[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.kc-step { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px 6px; border-radius: 6px; background: var(--wash); }
+.kc-when { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+.kc-what { font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kc-step.overdue { background: color-mix(in oklab, var(--tone-rose) 38%, var(--base-100)); box-shadow: inset 3px 0 0 var(--late); padding-left: 10px; }
+.kc-step.overdue .kc-when { color: var(--late); font-weight: 700; }
+.kc-step.today .kc-when { color: var(--ink); font-weight: 700; }
+.today-tag { display: inline-block; font-size: 12px; font-weight: 700; line-height: 17px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--edge-ink); background: var(--tone-sky); color: var(--ink); }
+.kc-nostep { display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%; padding: 6px 8px; border: 1.5px dashed var(--field-line); border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.kc-nostep:hover { background: var(--hover); border-style: solid; }
+.kc-nostep .sub { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.kc-lost { font-size: 13px; color: var(--muted); }
+.kc-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.kc-foot .days { font-size: 12.5px; color: var(--muted); }
+.kc-foot .chip { font-size: 12px; }
+.kc-foot .right { margin-left: auto; display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* move menu */
+.menu { position: fixed; z-index: 45; top: 0; left: 0; width: 212px; background: var(--surface-raised); border: 1.5px solid var(--edge-ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--shadow-ink); padding: 6px; cursor: default; }
+.menu p { font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 8px 4px; }
+.menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 8px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); outline-offset: -2px; }
+.menu button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.menu button[aria-disabled="true"] .now { margin-left: auto; font-size: 12px; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+.menu .hint { font-size: 12px; color: var(--muted); padding: 6px 8px 2px; font-weight: 500; }
+
+/* phone stage pager (hidden on desktop) */
+.stagenav { display: none; }
+
+/* ---------- list ---------- */
+.panel { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-size: 13px; font-weight: 700; color: var(--muted); padding: 10px 12px; border-bottom: 1.5px solid var(--edge); white-space: nowrap; }
+.tbl td { padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:first-child td { border-top: 0; }
+.tbl tbody tr:hover { background: var(--hover); }
+.tbl .r { text-align: right; }
+.tbl .nm { font-weight: 700; text-decoration: none; }
+.tbl .nm:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.stage-btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 9px; border: 1.5px solid var(--line); border-radius: 7px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.stage-btn:hover { border-color: var(--edge-ink); }
+.stepcell { display: flex; flex-direction: column; gap: 0; line-height: 1.35; }
+.stepcell .w { font-size: 12.5px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.stepcell.overdue .w { color: var(--late); font-weight: 700; }
+.stepcell.today .w { color: var(--ink); font-weight: 700; }
+.nostep-link { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; border: 1.5px dashed var(--field-line); border-radius: 6px; padding: 2px 8px; }
+.cell-rel { position: relative; }
+.cell-rel .menu { top: 34px; left: 0; right: auto; }
+
+/* ---------- next steps ---------- */
+.sgroup + .sgroup { border-top: 1.5px solid var(--edge); }
+.sgroup h2 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; padding: 12px 16px 4px; }
+.sgroup h2 .n { font-weight: 500; color: var(--muted); }
+.sgroup.overdue h2 { color: var(--late); }
+.srow { display: grid; grid-template-columns: 132px minmax(0, 1fr) 170px auto; align-items: center; gap: 12px; padding: 8px 16px; }
+.srow + .srow { border-top: 1px solid var(--line); }
+.srow:hover { background: var(--hover); }
+.srow .when { font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.srow .when.late { color: var(--late); }
+.srow .ttl { font-weight: 600; font-size: 14.5px; line-height: 1.35; }
+.srow .cl { font-size: 13px; color: var(--muted); text-decoration: none; }
+.srow .cl:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+.tbl td .ow { white-space: nowrap; }
+.srow .who { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.srow .acts { display: flex; gap: 4px; }
+
+/* ---------- client page ---------- */
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; }
+.back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.chead { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+.chead h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin-top: 6px; }
+.cfacts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 14px; }
+.cfacts > span { display: inline-flex; align-items: center; gap: 7px; }
+.cfacts .k { color: var(--muted); }
+.cfacts a { text-underline-offset: 3px; }
+.road { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.stepper { display: flex; align-items: center; }
+.stepper li { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--muted); padding: 4px 10px; border: 1.5px solid transparent; border-radius: 7px; white-space: nowrap; }
+.stepper li + li::before { content: ""; width: 18px; height: 1.5px; background: var(--line); margin: 0 6px 0 -16px; display: inline-block; }
+.stepper li.past { color: var(--ink); }
+.stepper li.past svg { color: var(--muted); }
+.stepper li.cur { color: var(--ink); font-weight: 700; border-color: var(--edge-ink); background: var(--tone-sage); }
+.stepper li { margin-left: 6px; } .stepper li:first-child { margin-left: 0; }
+.offroad { font-size: 13px; color: var(--muted); }
+
+.nextcard { border: 1.5px solid var(--edge-ink); border-radius: 14px; background: var(--base-100); padding: 14px 16px; box-shadow: 3px 3px 0 var(--shadow-ink); display: flex; flex-direction: column; gap: 8px; }
+.nextcard .lbl { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.nextcard .ttl { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.nextcard .who { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.nextcard .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.nextcard.none { border-style: dashed; box-shadow: none; }
+
+.cgrid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sec { display: flex; flex-direction: column; gap: 10px; }
+.sec-h { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.sec-h h2 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.sec-h .n { font-size: 14px; font-weight: 500; color: var(--muted); }
+.sec-h .acts { margin-left: auto; display: flex; gap: 6px; }
+
+.offer { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.offer-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.offer h3 { font-size: 16.5px; font-weight: 700; line-height: 1.3; }
+.offer .amt { margin-left: auto; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.offer .amt.unknown { font-size: 13.5px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.track { display: inline-flex; align-items: center; gap: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.track i { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
+.track i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--field-line); }
+.track i.on::before { background: var(--ink); border-color: var(--ink); }
+.track i.cur { color: var(--ink); font-weight: 700; }
+.track b { width: 14px; height: 1.5px; background: var(--line); margin: 0 5px; }
+.ofacts { display: flex; flex-wrap: wrap; gap: 2px 7px; font-size: 13.5px; color: var(--muted); }
+.plan { display: flex; flex-direction: column; gap: 5px; }
+.plan .cap { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.planbar { display: flex; gap: 4px; }
+.planbar > span { flex: var(--p) 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--edge-ink); border-radius: 6px; padding: 4px 8px; background: var(--base-100); font-size: 12.5px; line-height: 1.3; }
+.planbar > span b { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.planbar > span .when { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.planbar > span.paid { background: color-mix(in oklab, var(--tone-sage) 70%, var(--base-100)); }
+.planbar > span.overdue { border-color: var(--late); box-shadow: inset 0 -3px 0 var(--late); }
+.planbar > span.overdue b { color: var(--late); }
+.planbar > span.billed { background: var(--wash); }
+.qline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.qline a { font-weight: 600; text-underline-offset: 3px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; line-height: 19px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--edge-ink); color: var(--ink); white-space: nowrap; }
+.pill.sent { background: var(--tone-sky); } .pill.ok { background: var(--tone-sage); } .pill.draft { background: transparent; border-style: dashed; }
+.pill.bad { background: var(--tone-rose); } .pill.issued { background: var(--wash); }
+.oacts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.closed { border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-100); }
+.closed li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 14px; }
+.closed li + li { border-top: 1px solid var(--line); }
+.closed .t { font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+.closed .m { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-top: 1px; }
+.closed .g { margin-top: 3px; }
+.miniplan { display: inline-flex; gap: 3px; align-items: center; }
+.miniplan i { width: 22px; height: 8px; border: 1.5px solid var(--edge-ink); border-radius: 2px; }
+.miniplan i.paid { background: var(--band); }
+.miniplan i.overdue { border-color: var(--late); background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--late) 45%, transparent) 0 2px, transparent 2px 5px); }
+
+.side-sec { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; }
+.side-sec + .side-sec { margin-top: 16px; }
+.side-sec > header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 6px; }
+.side-sec > header h2 { font-size: 15px; font-weight: 800; }
+.side-sec > header .n { font-size: 13.5px; color: var(--muted); }
+.side-sec > header .acts { margin-left: auto; display: flex; gap: 4px; }
+.osteps li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 14px; }
+.osteps li + li { border-top: 1px solid var(--line); }
+.osteps .tx { flex: 1; min-width: 0; }
+.osteps .t { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.osteps .m { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.logbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 14px 10px; }
+.feed { padding: 0 14px 12px; }
+.feed li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 10px 0; }
+.feed li + li { border-top: 1px solid var(--line); }
+.feed .ico { width: 28px; height: 28px; border-radius: 7px; border: 1.5px solid var(--edge-ink); display: grid; place-items: center; }
+.feed .ico.meeting { background: var(--tone-sky); } .feed .ico.call { background: var(--tone-teal); } .feed .ico.note { background: var(--tone-sand); } .feed .ico.email { background: var(--tone-lilac); }
+.feed .h { font-size: 13px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+.feed .h b { color: var(--ink); font-weight: 700; font-size: 13.5px; }
+.feed .b { font-size: 14px; line-height: 1.45; margin-top: 2px; }
+.feed li.stage { grid-template-columns: 28px minmax(0, 1fr); padding: 6px 0; }
+.feed li.stage .ico { border: 0; height: 20px; }
+.feed li.stage .b { font-size: 13px; color: var(--muted); margin: 0; }
+.more { padding: 0 14px 12px; }
+
+.prj li { display: grid; grid-template-columns: minmax(0, 1fr) 210px 150px 120px; gap: 16px; align-items: center; padding: 12px 16px; }
+.prj li + li { border-top: 1px solid var(--line); }
+.prj li:hover { background: var(--hover); }
+.prj .nm { font-weight: 700; font-size: 15px; text-decoration: none; }
+.prj .nm:hover { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.prj .org { font-size: 13px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.prog { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.meter { position: relative; flex: none; width: 96px; height: 12px; border: 1.5px solid var(--edge-ink); border-radius: 3px; background: var(--base-100); overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--band); }
+.prog b { font-weight: 700; }
+.pst { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 640px; }
+.tile { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 12px 16px; }
+.tile .k { font-size: 13px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tile .v { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+.tile .s { font-size: 13px; color: var(--muted); }
+.tile.bad { border-color: var(--late); box-shadow: inset 4px 0 0 var(--late); }
+.tile.bad .k, .tile.bad .v { color: var(--late); }
+.docs li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px 110px; gap: 14px; align-items: center; padding: 10px 16px; font-size: 14px; }
+.docs li + li { border-top: 1px solid var(--line); }
+.docs li:hover { background: var(--hover); }
+.docs .no { font-weight: 700; text-underline-offset: 3px; }
+.docs .r { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.docs li.bad { box-shadow: inset 3px 0 0 var(--late); }
+.billgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+.dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 14px; padding: 6px 14px 14px; font-size: 14px; }
+.dl dt { color: var(--muted); }
+.dl dd { font-weight: 500; overflow-wrap: anywhere; }
+.contacts li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; }
+.contacts li + li { border-top: 1px solid var(--line); }
+.contacts .t { font-weight: 700; font-size: 14.5px; }
+.contacts .m { font-size: 13px; color: var(--muted); }
+.adminonly { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.access li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 14px; }
+.access li + li { border-top: 1px solid var(--line); }
+
+/* dialogs and toast */
+dialog.dlg { width: 460px; max-width: calc(100% - 32px); color: var(--ink); background: var(--surface-raised); border: 1.5px solid var(--edge-ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--shadow-ink); padding: 20px 22px; }
+dialog.dlg::backdrop { background: rgba(0,0,0,.4); }
+.dlg h2 { font-size: 19px; font-weight: 800; line-height: 1.25; margin-bottom: 4px; }
+.dlg form { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 600; }
+.field input, .field textarea, .field select { border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); padding: 7px 10px; font-size: 14px; font-weight: 400; }
+.field .opt { font-weight: 400; color: var(--muted); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.radios { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.radios label { display: flex; align-items: center; gap: 8px; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+legend { font-size: 13.5px; font-weight: 700; padding: 0; margin-bottom: 6px; }
+.dlg-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--base-100); border-radius: 10px; padding: 9px 10px 9px 16px; font-size: 14px; font-weight: 500; box-shadow: 3px 3px 0 color-mix(in oklab, var(--ink) 40%, transparent); max-width: calc(100% - 32px); }
+.toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 2px 6px; border-radius: 6px; }
+.toast button:focus-visible { outline-color: var(--base-100); }
+
+/* ---------- phone ---------- */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .topbar { padding: 0 16px; }
+  .topbar .d-only { display: none; }
+  main { padding: 14px 16px 104px; gap: 12px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar a[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .tabbar svg.i { width: 22px; height: 22px; }
+  .chead { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cgrid, .billgrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  main { padding-top: 10px; gap: 10px; }
+  .ph h1 { font-size: 24px; }
+  .ph .acts .btn span { display: none; }
+  .ph .acts .btn { width: 36px; padding: 0; }
+  .tabs { gap: 18px; }
+  .tab { padding: 6px 0 8px; font-size: 14px; }
+  .tools { gap: 8px; }
+  .tools .input { width: 100%; order: -1; }
+  .tools .d-only, .d-only { display: none !important; }
+  .tools .toggle { height: 30px; padding: 0 8px; font-size: 13px; }
+  .stagenav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
+  .stagenav button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 13.5px; font-weight: 600; white-space: nowrap; background: var(--base-100); }
+  .stagenav button[aria-current="true"] { border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .stagenav .n { color: var(--muted); font-weight: 500; }
+  .board, .board.lost-folded { display: flex; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin: 0 -16px; padding: 2px 16px 10px; scroll-padding: 0 16px; scrollbar-width: none; }
+  .col { flex: 0 0 calc(100% - 28px); scroll-snap-align: start; min-height: 0; }
+  .col.slim { display: none; }
+  .col.lost-full { display: flex; }
+  .kc-name { font-size: 15.5px; }
+  .kc-move { width: 36px; height: 36px; margin: -6px -6px -4px 0; }
+  .tbl thead { display: none; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl tr { padding: 10px 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+  .tbl td { border: 0; padding: 0; }
+  .srow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 14px; }
+  .srow .when { grid-column: 1; grid-row: 1; }
+  .srow .main { grid-column: 1 / -1; grid-row: 2; }
+  .srow .who { grid-column: 1; grid-row: 3; font-size: 13px; }
+  .srow .acts { grid-column: 2; grid-row: 1; }
+  .chead h1 { font-size: 26px; margin-top: 2px; }
+  .cfacts { gap: 4px 14px; font-size: 13.5px; margin-top: 6px; }
+  .cfacts .k { display: none; }
+  .road { margin-top: 10px; gap: 6px; }
+  .stepper li:not(.cur):not(.next) { display: none; }
+  .stepper li { margin-left: 0; }
+  .stepper li + li::before { display: none; }
+  .tab .n { display: none; }
+  .filters { display: flex; gap: 8px; width: calc(100% + 32px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
+  .filters > * { flex: none; }
+  .filters .spacer { display: none; }
+  .col-v { min-height: 0; }
+  .nextcard { padding: 12px 14px; }
+  .nextcard .ttl { font-size: 16px; }
+  .offer { padding: 12px 14px; }
+  .offer .amt { font-size: 18px; }
+  .planbar { flex-direction: column; }
+  .closed li { grid-template-columns: 20px minmax(0, 1fr); }
+  .closed li > :last-child { grid-column: 2; }
+  .prj li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 14px; }
+  .prj .prog { grid-column: 1 / -1; }
+  .prj .due { grid-column: 1; font-size: 13px; color: var(--muted); }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tile .v { font-size: 21px; }
+  .docs li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .docs li > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; font-size: 13px; color: var(--muted); }
+  .dl { grid-template-columns: 1fr; gap: 0 0; } .dl dd { margin-bottom: 8px; }
+  .toast { bottom: 80px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<section class="proposal" aria-label="Proposta">
+  <div class="in">
+    <div>
+      <h1>Clients · proposta de Claude Opus 5.5 · ronda 1</h1>
+      <ul>
+        <li><b>Kanban</b>: cada targeta diu només el que cal per actuar: el client, el seu proper pas (amb «Endarrerit» o «Avui» escrit), qui el porta i les ofertes obertes. «Mou a…» a cada targeta (teclat i tàctil) i arrossegar.</li>
+        <li><b>Llista</b> i <b>Propers passos</b>: les mateixes peces, en taula i agrupades per quan toca.</li>
+        <li><b>Fitxa del client</b>: una capçalera (etapa, responsable, contacte i el proper pas amb «Completa…») i quatre pestanyes: Comercial, Projectes, Facturació (només amb la marca) i Dades i accés.</li>
+      </ul>
+      <div class="ctl" role="group" aria-label="Controls de la maqueta">
+        <b>Pantalla</b>
+        <button type="button" data-set="view=kanban">Kanban</button>
+        <button type="button" data-set="view=list">Llista</button>
+        <button type="button" data-set="view=steps">Propers passos</button>
+        <button type="button" data-set="view=client">Fitxa</button>
+        <b>Tema</b>
+        <button type="button" data-set="theme=light">Clar</button>
+        <button type="button" data-set="theme=dark">Fosc</button>
+        <b>Qui mira</b>
+        <button type="button" data-set="role=admin">Admin amb comptabilitat</button>
+        <button type="button" data-set="role=finance">Veu imports</button>
+        <button type="button" data-set="role=member">Membre sense imports</button>
+      </div>
+      <p class="meta" style="margin-top:10px;color:inherit">Maqueta: tots els clients obren la fitxa de Forn Sant Pere; els enllaços porten a rutes reals però no naveguen.</p>
+    </div>
+    <details open>
+      <summary>Registre de rondes</summary>
+      <ol id="log">
+        <li><b>Ronda 1</b> (2026-12-11) · què canvia respecte a les pantalles d'avui i per què:
+          <ul>
+            <li><b>Targeta del Kanban</b>: de fins a vuit línies soltes (responsable, dies, pas, estat, ofertes, imports, projectes, inactiu, «Mou…») a tres blocs fixos: nom · proper pas · peu (responsable, dies a l'etapa, ofertes i projectes). El proper pas és el que fa actuar, i per això és l'únic bloc amb fons; endarrerit = vora i paraula «Endarrerit» + icona, no només color.</li>
+            <li><b>«Sense proper pas»</b> deixa de ser una insígnia i és un botó «Planifica» a la mateixa targeta: el problema i la solució al mateix lloc.</li>
+            <li><b>Moure</b>: el botó de text «Mou…» de cada targeta passa a una icona amb menú «Mou a» (etapa actual marcada, «Perdut…» a part i demanant el motiu). Arrossegar continua; la columna de destí es marca amb vora discontínua i «Deixa-la aquí». Cada moviment s'anuncia i té «Desfés».</li>
+            <li><b>Perdut</b> plegat en una columna estreta (continua acceptant targetes i s'obre amb un clic): treu soroll de cada dia i deixa cinc columnes amples a 1440 px.</li>
+            <li><b>Valor per columna</b> només amb permís d'imports, en una línia: «16.200 € en ofertes · 1 sense import» (desconegut ≠ zero; sense permís no hi ha ni «—»).</li>
+            <li><b>Filtres d'acció</b> a la barra: «Endarrerits» i «Sense proper pas» amb el recompte, i «Servei» (la plantilla de l'oferta, decisió 02). «Mostra els inactius» i CSV passen al menú «Més».</li>
+            <li><b>Llista</b>: hi entra el proper pas i les ofertes; l'etapa és el mateix botó «Mou a» del Kanban (abans, un desplegable diferent).</li>
+            <li><b>Propers passos</b>: abans una llista plana amb filtres de dates; ara agrupada en Endarrerits · Avui · Setmana vinent · Més endavant, amb «Completa…» a cada fila i «Tots / Els meus».</li>
+            <li><b>Fitxa</b>: de dotze targetes en una graella de dues columnes (seguiment, passos, plantejats, comptabilitat, formulari sempre obert, contactes, projectes, enllaços, accés, activitat) a una capçalera i quatre pestanyes. El formulari obert passa a lectura amb «Edita». L'etapa es veu com un camí (Potencial → Client actiu) i es canvia amb el mateix «Mou a».</li>
+            <li><b>Ofertes</b> (abans «Projectes plantejats»): targeta amb el servei, l'estat en tres passos (Idea → Enviada → Guanyada), el pla de cobrament en % i, només amb la marca, el pressupost. Una sola acció principal per estat («Marca-la com a enviada» o «Guanyada: prepara el projecte»); la resta, al menú. Les guanyades i perdudes queden en una llista curta a sota.</li>
+            <li><b>Permisos</b>: sense permís d'imports desapareixen els imports del Kanban, de la llista i de les ofertes; sense la marca desapareix la pestanya Facturació i la línia del pressupost; l'equip veu el pla com a «rebut / pendent» (decisió 06); «Accés al portal» només per a administració.</li>
+          </ul>
+        </li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<div class="app">
+  <aside class="side" aria-label="Menú">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>Whitespring</div>
+    <nav class="nav" aria-label="Menú principal" id="nav"></nav>
+    <div class="side-foot">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg><span>Redueix el menú</span></a>
+      <div class="account">
+        <span class="avatar lg" style="background: var(--tone-sand)" aria-hidden="true">L</span>
+        <span style="min-width:0;flex:1;line-height:1.25"><b style="display:block;font-size:14px">Laia Puig</b><span class="meta">laia@exemple.cat</span></span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="page">
+    <header class="topbar">
+      <div class="timer">
+        <span class="dot" aria-hidden="true"></span>
+        <span style="min-width:0;line-height:1.2"><b>0:42:10</b><span class="what">Proves amb usuaris · Web i botiga en línia</span></span>
+        <button class="btn" style="height:32px" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pausa</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn d-only" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Cerca <span class="kbd">⌘K</span></button>
+      <button class="btn btn-sq" type="button" aria-label="Avisos"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="Pestanyes" id="tabbar"></nav>
+<p class="sr" role="status" aria-live="polite" id="live"></p>
+<div id="dlg-root"></div>
+<div id="toast-root"></div>
+
+<script>
+// ---------------- icons (app/utils/icons.ts) ----------------
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  dots: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4"/>',
+  upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+}
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+const GLYPH = {
+  won: '<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.2 2.2 4.2-4.6" fill="none" stroke="var(--base-100)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  lost: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+}
+const glyph = k => `<svg class="g" viewBox="0 0 16 16" aria-hidden="true">${GLYPH[k]}</svg>`
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+// ---------------- formats ----------------
+const TODAY = '2026-12-11'
+const WD = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const MO = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const MOL = ['de gener', 'de febrer', 'de març', "d'abril", 'de maig', 'de juny', 'de juliol', "d'agost", 'de setembre', "d'octubre", 'de novembre', 'de desembre']
+const D = s => new Date(s + 'T12:00:00')
+const day = s => `${D(s).getDate()} ${MO[D(s).getMonth()]}`
+const wday = s => `${WD[D(s).getDay()]} ${day(s)}`
+const longDay = s => `${D(s).getDate()} ${MOL[D(s).getMonth()]}`
+const diffDays = (a, b) => Math.round((D(a) - D(b)) / 86400000)
+const money = v => new Intl.NumberFormat('ca-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0, useGrouping: 'always' }).format(v)
+const money2 = v => new Intl.NumberFormat('ca-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2, useGrouping: 'always' }).format(v)
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+// ---------------- data (fictional) ----------------
+const PEOPLE = { lp: { name: 'Laia Puig', tone: 'sand' }, ms: { name: 'Marc Soler', tone: 'sky' }, nv: { name: 'Núria Vidal', tone: 'sage' }, jc: { name: 'Jordi Camps', tone: 'lilac' } }
+const ME = 'lp'
+const avatar = (id, cls = 'sm') => id ? `<span class="avatar ${cls}" style="background:var(--tone-${PEOPLE[id].tone})" aria-hidden="true">${PEOPLE[id].name[0]}</span>` : `<span class="avatar ${cls} none" aria-hidden="true">?</span>`
+const STAGES = [
+  ['prospect', 'Potencial'], ['talking', 'En conversa'], ['proposal_sent', 'Proposta enviada'], ['active', 'Client actiu'], ['on_hold', 'En pausa'], ['lost', 'Perdut'],
+]
+const stageName = k => STAGES.find(s => s[0] === k)[1]
+const REASONS = { price: 'Preu', timing: 'No és el moment', competitor: 'Han triat una altra opció', no_response: 'Sense resposta', other: 'Altres' }
+const SERVICES = { formacio: ['Formació', 'teal'], dev: ['Desenvolupament a mida', 'sky'], mkt: ['Màrqueting', 'lilac'], analisi: ['Anàlisi de dades', 'sand'] }
+
+const CLIENTS = [
+  { id: 'c1', name: 'Forn Sant Pere', stage: 'active', owner: 'lp', since: '2026-10-14', projects: 2 },
+  { id: 'c2', name: 'Clínica Dental Mar', stage: 'active', owner: 'ms', since: '2026-09-02', projects: 1 },
+  { id: 'c3', name: 'Celler Can Mas', stage: 'active', owner: 'nv', since: '2026-11-18', projects: 2 },
+  { id: 'c4', name: 'Cooperativa La Vinya', stage: 'proposal_sent', owner: 'lp', since: '2026-12-02', projects: 0 },
+  { id: 'c5', name: 'Gestoria Ribes', stage: 'proposal_sent', owner: 'jc', since: '2026-11-20', projects: 0 },
+  { id: 'c6', name: 'Hotel Miramar', stage: 'proposal_sent', owner: 'ms', since: '2026-12-07', projects: 0 },
+  { id: 'c7', name: 'Ajuntament de Vallbona', stage: 'talking', owner: 'nv', since: '2026-11-26', projects: 0 },
+  { id: 'c8', name: 'Fundació Riu', stage: 'talking', owner: 'lp', since: '2026-11-18', projects: 0 },
+  { id: 'c9', name: 'Escola Bressol Petits', stage: 'talking', owner: 'jc', since: '2026-12-04', projects: 0 },
+  { id: 'c10', name: 'Taller Mecànic Duran', stage: 'prospect', owner: 'ms', since: '2026-12-09', projects: 0 },
+  { id: 'c11', name: 'Llibreria La Ploma', stage: 'prospect', owner: null, since: '2026-11-30', projects: 0 },
+  { id: 'c12', name: 'Bodegues Ferrer', stage: 'prospect', owner: 'nv', since: '2026-12-01', projects: 0 },
+  { id: 'c13', name: 'Associació Veïns del Port', stage: 'on_hold', owner: 'lp', since: '2026-10-30', projects: 0 },
+  { id: 'c14', name: 'Estudi Arquitectura Pla', stage: 'lost', owner: 'jc', since: '2026-11-10', projects: 0, lostReason: 'price' },
+  { id: 'c15', name: 'Òptica Vidal', stage: 'lost', owner: 'ms', since: '2026-10-21', projects: 0, lostReason: 'timing' },
+]
+const STEPS = [
+  { id: 's3', client: 'c12', title: 'Respondre el correu de la Rosa sobre el tast', date: '2026-12-07', who: 'nv' },
+  { id: 's1', client: 'c3', title: 'Enviar les proves de la identitat visual', date: '2026-12-08', who: 'nv' },
+  { id: 's2', client: 'c5', title: 'Reenviar la proposta amb el nou abast', date: '2026-12-09', who: 'jc' },
+  { id: 's4', client: 'c1', title: "Trucar al Pere per validar l'índex de la formació", date: '2026-12-11', time: '12:30', who: 'lp' },
+  { id: 's5', client: 'c6', title: 'Reunió de seguiment de la proposta', date: '2026-12-11', time: '16:30', who: 'ms' },
+  { id: 's6', client: 'c4', title: 'Resoldre els dubtes del pressupost', date: '2026-12-14', who: 'lp' },
+  { id: 's7', client: 'c10', title: 'Trucada de presentació', date: '2026-12-14', who: 'ms' },
+  { id: 's8', client: 'c2', title: "Revisió mensual de l'app", date: '2026-12-16', who: 'ms' },
+  { id: 's9', client: 'c1', title: 'Enviar el calendari de la formació', date: '2026-12-16', who: 'lp' },
+  { id: 's10', client: 'c7', title: "Preparar l'índex de la formació", date: '2026-12-17', who: 'nv' },
+  { id: 's11', client: 'c9', title: 'Primera reunió presencial', date: '2026-12-18', who: 'jc' },
+  { id: 's12', client: 'c1', title: 'Revisar les fotos de producte amb la Marta', date: '2026-12-22', who: 'nv' },
+  { id: 's13', client: 'c13', title: 'Reprendre el contacte', date: '2027-01-12', who: 'lp' },
+]
+// Offers (planned_projects; «Oferta» in the UI). amount: null = unknown (never 0). plan: % with its moment (decision 03).
+const OFFERS = [
+  { id: 'o1', client: 'c1', name: "Formació en dades per a l'equip", svc: 'formacio', status: 'sent', amount: 6400, hours: 40, sentOn: '2026-12-02', expected: '2027-01', plan: [[50, 'en guanyar'], [50, 'en acabar el projecte']],
+    quote: { no: 'P-2026-031', status: 'sent', label: 'Enviat', until: '2027-01-01' } },
+  { id: 'o2', client: 'c1', name: 'Fotografia de producte per a la botiga', svc: null, status: 'idea', amount: null, hours: 12, expected: '2027-02', plan: null },
+  { id: 'o3', client: 'c1', name: 'Web i botiga en línia', svc: 'dev', status: 'won', amount: 18500, wonOn: '2026-10-14', project: 'Web i botiga en línia',
+    plan: [[40, 'en guanyar', 'paid'], [30, 'en acabar «Disseny»', 'overdue'], [30, 'en acabar el projecte', 'pending']] },
+  { id: 'o4', client: 'c1', name: 'Campanya de Nadal a les xarxes', svc: 'mkt', status: 'lost', amount: 2800, lostOn: '2026-11-03', lostReason: 'price', lostNote: 'Ho faran internament.' },
+  { id: 'o5', client: 'c2', name: "Recerca d'usuaris", svc: 'analisi', status: 'idea', amount: null },
+  { id: 'o6', client: 'c4', name: 'Quadre de comandament de vendes', svc: 'analisi', status: 'sent', amount: 12000 },
+  { id: 'o7', client: 'c5', name: 'Migració del CRM', svc: 'dev', status: 'sent', amount: null },
+  { id: 'o8', client: 'c6', name: 'Formació en atenció al client', svc: 'formacio', status: 'sent', amount: 4200 },
+  { id: 'o9', client: 'c7', name: 'Pla de formació digital 2027', svc: 'formacio', status: 'idea', amount: 9800 },
+]
+const PROJECTS = [
+  { id: 'p1', name: 'Web i botiga en línia', status: 'En marxa', done: 6, total: 9, start: '2026-10-20', due: '2027-01-23', offer: 'Web i botiga en línia', svc: 'dev', docs: 2 },
+  { id: 'p9', name: 'Integració amb el TPV', status: 'En marxa', done: 1, total: 4, start: null, due: null, offer: null, svc: null, docs: 0 },
+]
+const QUOTES = [
+  { no: 'P-2026-031', what: "Formació en dades per a l'equip", date: '2026-12-02', status: ['sent', 'Enviat'], note: 'caduca l’1 de gen.', total: 6400 },
+  { no: 'P-2026-018', what: 'Web i botiga en línia', date: '2026-10-08', status: ['ok', 'Acceptat'], note: 'acceptat el 14 d’oct.', total: 18500 },
+]
+const INVOICES = [
+  { no: 'F-2026-112', what: 'Manteniment del servidor · desembre', date: '2026-12-01', due: '2026-12-26', state: 'issued', total: 120 },
+  { no: 'F-2026-104', what: 'Web i botiga · 2n cobrament (30 %)', date: '2026-11-14', due: '2026-11-29', state: 'overdue', total: 5550 },
+  { no: 'F-2026-087', what: 'Web i botiga · 1r cobrament (40 %)', date: '2026-10-15', due: '2026-10-30', state: 'paid', paidOn: '2026-10-27', total: 7400 },
+]
+const ACTIVITY = [
+  { kind: 'call', label: 'Trucada', when: '2026-12-09', who: 'lp', with: 'Pere Vila', body: 'Vol començar la formació al gener. Demana el calendari abans de signar el pressupost.' },
+  { kind: 'email', label: 'Correu enviat', when: '2026-12-02', who: 'lp', with: 'Pere Vila', body: 'Proposta de formació en dades i pressupost adjunt.' },
+  { kind: 'meeting', label: 'Reunió', when: '2026-11-25', who: 'nv', with: 'Pere Vila, Marta Serra', body: 'Revisió del disseny de la botiga: aprovat amb dos canvis a la fitxa de producte.' },
+  { kind: 'note', label: 'Nota', when: '2026-11-03', who: 'lp', body: 'Descarten la campanya de Nadal pel preu; la faran internament.' },
+  { kind: 'stage', when: '2026-10-14', body: 'Etapa: de Proposta enviada a <b>Client actiu</b> en guanyar l’oferta «Web i botiga en línia» · Laia Puig' },
+]
+
+// ---------------- state ----------------
+const qs = new URLSearchParams(location.search)
+const S = {
+  view: qs.get('view') || 'kanban', theme: qs.get('theme') || 'light', role: qs.get('role') || 'admin', tab: qs.get('tab') || 'sales',
+  q: '', mine: false, svc: '', only: null, lostOpen: false, menu: qs.get('menu') || null, who: 'all', jump: 'prospect',
+}
+if (qs.has('shot')) document.body.classList.add('shot')
+const canAmounts = () => S.role !== 'member'
+const canAccounting = () => S.role === 'admin'
+const isAdmin = () => S.role === 'admin'
+
+const client = id => CLIENTS.find(c => c.id === id)
+const stepsOf = id => STEPS.filter(s => s.client === id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+const nextOf = id => stepsOf(id)[0] || null
+const stateOf = s => s.date < TODAY ? 'overdue' : s.date === TODAY ? 'today' : 'upcoming'
+const openOffers = id => OFFERS.filter(o => o.client === id && (o.status === 'idea' || o.status === 'sent'))
+const NEEDS_STEP = ['prospect', 'talking', 'proposal_sent', 'active']
+const daysIn = c => diffDays(TODAY, c.since)
+
+// ---------------- shell ----------------
+function renderNav() {
+  const groups = [
+    ['Dia a dia', [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]],
+    ['Projectes i clients', [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal'], ['conv', 'Converses', 'chat']]],
+    ...(canAccounting() ? [['Comptabilitat', [['acc', 'Inici', 'pie'], ['sales', 'Vendes', 'invoice'], ['exp', 'Despeses', 'wallet'], ['accset', 'Configuració', 'sliders']]]] : []),
+    ['Empresa', [...(canAmounts() ? [['finance', 'Resum econòmic', 'money']] : []), ['settings', 'Configuració', 'settings']]],
+  ]
+  document.getElementById('nav').innerHTML = groups.map(([g, items], gi) => `
+    <div class="nav-group" role="group" aria-labelledby="ng${gi}"><p id="ng${gi}">${g}</p><ul>
+      ${items.map(([k, l, i]) => `<li><a class="nav-item" href="/${k}" data-go="${k}" ${k === 'clients' ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a></li>`).join('')}
+    </ul></div>`).join('')
+  document.getElementById('tabbar').innerHTML = [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time'], ['more', 'Més', 'more']]
+    .map(([k, l, i]) => `<a href="/${k}" data-go="${k}" ${k === 'more' ? 'aria-current="page"' : ''}>${ic(i)}${l}</a>`).join('')
+}
+
+// ---------------- shared bits ----------------
+function whenLabel(s) {
+  const st = stateOf(s)
+  if (st === 'overdue') return `${ic('warn', 's12')}Endarrerit · ${day(s.date)}`
+  if (st === 'today') return `<span class="today-tag">Avui</span>${s.time ? `<span class="num">${s.time}</span>` : ''}`
+  return wday(s.date) + (s.time ? ` · <span class="num">${s.time}</span>` : '')
+}
+function offerSummary(c, mode) {
+  const os = openOffers(c.id)
+  if (!os.length) return ''
+  const label = plural(os.length, 'oferta', 'ofertes')
+  if (!canAmounts() || mode === 'card') return `<span class="chip">${label}</span>`
+  const known = os.filter(o => o.amount != null)
+  const sum = known.reduce((a, o) => a + o.amount, 0)
+  const unknown = os.length - known.length
+  const txt = known.length ? `${label} · <span class="num">${money(sum)}</span>${unknown ? ` <span class="muted">+ ${unknown} sense import</span>` : ''}` : `${label} · sense import`
+  return `<span class="chip">${txt}</span>`
+}
+function moveMenu(c) {
+  return `<div class="menu" role="menu" id="menu-${c.id}" aria-label="Mou ${esc(c.name)} a">
+    <p aria-hidden="true">Mou a</p>
+    ${STAGES.filter(s => s[0] !== 'lost').map(([k, l]) => k === c.stage
+      ? `<button type="button" role="menuitem" aria-disabled="true">${`<span class="sw ${k}" aria-hidden="true"></span>`}${l}<span class="now">ara</span></button>`
+      : `<button type="button" role="menuitem" data-to="${k}" data-cid="${c.id}"><span class="sw ${k}" aria-hidden="true"></span>${l}</button>`).join('')}
+    <hr>
+    ${c.stage === 'lost' ? `<button type="button" role="menuitem" aria-disabled="true"><span class="sw lost" aria-hidden="true"></span>Perdut<span class="now">ara</span></button>`
+      : `<button type="button" role="menuitem" data-to="lost" data-cid="${c.id}"><span class="sw lost" aria-hidden="true"></span>Perdut…<span class="sr"> (demana el motiu)</span></button>`}
+  </div>`
+}
+
+// ---------------- Clients page (shared header + tabs) ----------------
+function clientsHeader() {
+  const late = STEPS.filter(s => stateOf(s) === 'overdue').length
+  return `
+  <div class="ph"><h1>Clients</h1><div class="acts"><button class="btn btn-primary" type="button" data-toast="Obriria «Nou client»: nom i correu.">${ic('plus', 's16')}<span>Nou client</span></button></div></div>
+  <div class="tabs" role="tablist" aria-label="Vista">
+    ${[['kanban', 'Kanban', 'grid'], ['list', 'Llista', 'list'], ['steps', 'Propers passos', 'check']].map(([k, l, i]) => `<button class="tab" role="tab" type="button" aria-selected="${S.view === k}" data-view="${k}">${ic(i, 's16')}${l}${k === 'steps' ? ` <span class="warnn">${ic('warn', 's12')}${late}<span class="sr"> endarrerits</span></span>` : ''}</button>`).join('')}
+  </div>`
+}
+function filtered() {
+  return CLIENTS.filter(c => {
+    if (S.q && !c.name.toLowerCase().includes(S.q.toLowerCase())) return false
+    if (S.mine && c.owner !== ME) return false
+    if (S.svc && !openOffers(c.id).some(o => o.svc === S.svc)) return false
+    const n = nextOf(c.id)
+    if (S.only === 'late' && !(n && stateOf(n) === 'overdue')) return false
+    if (S.only === 'none' && !(NEEDS_STEP.includes(c.stage) && !n)) return false
+    return true
+  })
+}
+function tools() {
+  const late = CLIENTS.filter(c => { const n = nextOf(c.id); return n && stateOf(n) === 'overdue' }).length
+  const none = CLIENTS.filter(c => NEEDS_STEP.includes(c.stage) && !nextOf(c.id)).length
+  return `<div class="tools"><label class="input">${ic('search', 's16')}<span class="sr">Cerca clients</span><input type="search" placeholder="Cerca clients" value="${esc(S.q)}" data-q></label><div class="filters">
+    <div class="seg" role="group" aria-label="De qui"><button type="button" aria-pressed="${!S.mine}" data-mine="0">Tots</button><button type="button" aria-pressed="${S.mine}" data-mine="1">Els meus</button></div>
+    <button type="button" class="toggle is-late" aria-pressed="${S.only === 'late'}" data-only="late">${ic('warn', 's14')}Endarrerits <span class="n">${late}</span></button>
+    <button type="button" class="toggle" aria-pressed="${S.only === 'none'}" data-only="none">Sense proper pas <span class="n">${none}</span></button>
+    <label class="d-only" style="display:inline-flex"><span class="sr">Servei de l'oferta</span><select class="select" data-svc>
+      <option value="">Tots els serveis</option>${Object.entries(SERVICES).map(([k, [l]]) => `<option value="${k}" ${S.svc === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <span class="spacer"></span>
+    <button class="btn btn-ghost btn-sm d-only" type="button" data-toast="Menú «Més»: Mostra els inactius · Exporta CSV.">${ic('dots', 's16')}Més</button>
+  </div></div>`
+}
+
+// ---------------- Kanban ----------------
+function kcard(c) {
+  const n = nextOf(c.id)
+  let step = ''
+  if (c.stage === 'lost') step = `<p class="kc-lost">Motiu: ${REASONS[c.lostReason]}</p>`
+  else if (n) {
+    const st = stateOf(n)
+    step = `<div class="kc-step ${st}"><span class="kc-when">${c.stage === 'on_hold' ? ic('pause', 's12') : ''}${whenLabel(n)}</span><span class="kc-what">${esc(n.title)}</span></div>`
+  } else if (NEEDS_STEP.includes(c.stage)) {
+    step = `<button type="button" class="kc-nostep" data-plan="${c.id}" aria-label="${esc(c.name)}: sense proper pas. Planifica'n un">Sense proper pas <span class="sub">${ic('plus', 's12')}Planifica'n un</span></button>`
+  }
+  const days = daysIn(c)
+  const projects = c.projects ? `<span class="chip">${ic('projects', 's12')}${c.projects}<span class="sr"> ${c.projects === 1 ? 'projecte obert' : 'projectes oberts'}</span></span>` : ''
+  return `<li><article class="kcard ${S.menu === c.id ? 'menu-open' : ''}" id="card-${c.id}" draggable="true" data-card="${c.id}" tabindex="-1" aria-labelledby="n-${c.id}">
+    <div class="kc-top"><a class="kc-name" id="n-${c.id}" href="/clients/${c.id}" data-client="${c.id}">${esc(c.name)}</a>
+      <button type="button" class="kc-move" data-move="${c.id}" aria-haspopup="menu" aria-expanded="${S.menu === c.id}" aria-controls="menu-${c.id}" aria-label="Mou ${esc(c.name)} a una altra etapa" title="Mou a…">${ic('swap', 's16')}</button></div>
+    ${step}
+    <div class="kc-foot">${avatar(c.owner)}<span class="sr">Responsable: ${c.owner ? PEOPLE[c.owner].name : 'sense responsable'}.</span><span class="days">${days} ${days === 1 ? 'dia' : 'dies'}<span class="sr"> a l'etapa</span></span>
+      <span class="right">${offerSummary(c, 'card')}${projects}</span></div>
+    ${S.menu === c.id ? moveMenu(c) : ''}
+  </article></li>`
+}
+function colValue(cards) {
+  if (!canAmounts()) return ''
+  const os = cards.flatMap(c => openOffers(c.id))
+  if (!os.length) return ''
+  const known = os.filter(o => o.amount != null)
+  const unknown = os.length - known.length
+  const parts = []
+  if (known.length) parts.push(`<b class="num">${money(known.reduce((a, o) => a + o.amount, 0))}</b> en ofertes obertes`)
+  else parts.push('Ofertes sense import')
+  if (unknown && known.length) parts.push(`${unknown} sense import`)
+  return parts.join(' · ')
+}
+function kanbanPage() {
+  const list = filtered()
+  const cols = STAGES.map(([k, l]) => ({ k, l, cards: list.filter(c => c.stage === k).sort((a, b) => { const na = nextOf(a.id), nb = nextOf(b.id); return (na ? na.date : '9') .localeCompare(nb ? nb.date : '9') }) }))
+  const folded = !S.lostOpen
+  const colHTML = col => {
+    if (col.k === 'lost' && folded) return `<section class="col slim" data-stage="lost" aria-label="Perdut, ${col.cards.length} clients">
+      <button type="button" class="slim-btn" data-lost="open" aria-expanded="false" title="Obre la columna Perdut">${ic('right', 's16')}<span class="vt">Perdut <span>${col.cards.length}</span></span></button>
+      <span class="drop-hint" style="writing-mode:vertical-rl">Deixa-la aquí</span></section>`
+    return `<section class="col ${col.k === 'lost' ? 'lost-full' : ''}" data-stage="${col.k}" id="col-${col.k}" aria-labelledby="h-${col.k}">
+      <header class="col-h"><span class="sw ${col.k}" aria-hidden="true"></span><h2 id="h-${col.k}">${col.l}</h2><span class="cnt">${col.cards.length}</span>
+        ${col.k === 'lost' ? `<button type="button" class="btn btn-ghost btn-sm btn-sq" style="margin-left:auto" data-lost="close" aria-label="Plega la columna Perdut">${ic('close', 's14')}</button>` : ''}</header>
+      ${canAmounts() ? `<p class="col-v">${colValue(col.cards)}</p>` : ''}
+      <p class="drop-hint">Deixa-la aquí</p>
+      ${col.cards.length ? `<ul class="cards">${col.cards.map(kcard).join('')}</ul>` : `<p class="col-empty">${S.only || S.q || S.mine || S.svc ? 'Cap client amb aquests filtres' : 'Cap client'}</p>`}
+    </section>`
+  }
+  return `${clientsHeader()}${tools()}
+  <nav class="stagenav" aria-label="Etapes">${cols.map(c => `<button type="button" data-jump="${c.k}" aria-current="${S.jump === c.k}"><span class="sw ${c.k}" aria-hidden="true"></span>${c.l} <span class="n">${c.cards.length}</span></button>`).join('')}</nav>
+  <div class="board ${folded ? 'lost-folded' : ''}" role="region" aria-label="Clients per etapa. Per moure un client, fes servir el botó «Mou a» de la targeta o arrossega-la." id="board">${cols.map(colHTML).join('')}</div>`
+}
+
+// ---------------- List ----------------
+function listPage() {
+  const order = STAGES.map(s => s[0])
+  const rows = filtered().sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage) || a.name.localeCompare(b.name))
+  const row = c => {
+    const n = nextOf(c.id)
+    const st = n ? stateOf(n) : null
+    const stepCell = c.stage === 'lost' ? `<span class="meta">Motiu: ${REASONS[c.lostReason]}</span>`
+      : n ? `<span class="stepcell ${st}"><span class="w">${whenLabel(n)}</span><span>${esc(n.title)}</span></span>`
+      : NEEDS_STEP.includes(c.stage) ? `<button type="button" class="nostep-link" data-plan="${c.id}">${ic('plus', 's14')}Sense proper pas · Planifica</button>` : ''
+    const os = openOffers(c.id)
+    return `<tr id="card-${c.id}">
+      <td><a class="nm" href="/clients/${c.id}" data-client="${c.id}">${esc(c.name)}</a></td>
+      <td class="cell-rel"><button type="button" class="stage-btn" data-move="${c.id}" aria-haspopup="menu" aria-expanded="${S.menu === c.id}" aria-label="Etapa de ${esc(c.name)}: ${stageName(c.stage)}. Canvia-la"><span class="sw ${c.stage}" aria-hidden="true"></span>${stageName(c.stage)}<svg class="i s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>${S.menu === c.id ? moveMenu(c) : ''}</td>
+      <td style="min-width:260px">${stepCell}</td>
+      <td><span style="display:inline-flex;align-items:center;gap:8px">${avatar(c.owner)}<span class="ow">${c.owner ? PEOPLE[c.owner].name : '<span class="muted">Sense responsable</span>'}</span></span></td>
+      <td>${os.length ? offerSummary(c) : '<span class="muted">—</span>'}</td>
+      <td class="r num">${daysIn(c)} dies</td>
+    </tr>`
+  }
+  return `${clientsHeader()}${tools()}
+  <div class="panel" style="overflow-x:auto"><table class="tbl"><caption class="sr">Clients</caption>
+    <thead><tr><th scope="col">Client</th><th scope="col">Etapa</th><th scope="col">Proper pas</th><th scope="col">Responsable comercial</th><th scope="col">Ofertes obertes</th><th scope="col" class="r">A l'etapa</th></tr></thead>
+    <tbody>${rows.map(row).join('')}</tbody></table></div>`
+}
+
+// ---------------- Next steps ----------------
+function stepsPage() {
+  const all = STEPS.filter(s => S.who === 'all' || s.who === ME)
+  const end = '2026-12-20'
+  const groups = [
+    ['overdue', 'Endarrerits', all.filter(s => stateOf(s) === 'overdue')],
+    ['today', 'Avui · dv. 11 des.', all.filter(s => stateOf(s) === 'today')],
+    ['week', 'Setmana vinent', all.filter(s => s.date > TODAY && s.date <= end)],
+    ['later', 'Més endavant', all.filter(s => s.date > end)],
+  ].filter(g => g[2].length)
+  const row = s => {
+    const c = client(s.client), st = stateOf(s)
+    return `<li class="srow" id="step-${s.id}">
+      <span class="when ${st === 'overdue' ? 'late' : ''}">${st === 'overdue' ? `${ic('warn', 's14')}${wday(s.date)}<span class="sr"> (endarrerit, fa ${diffDays(TODAY, s.date)} dies)</span>` : st === 'today' ? (s.time ? `<span class="num">${s.time}</span>` : 'Avui') : wday(s.date) + (s.time ? ` · ${s.time}` : '')}</span>
+      <span class="main"><span class="ttl" style="display:block">${esc(s.title)}</span><a class="cl" href="/clients/${c.id}" data-client="${c.id}">${esc(c.name)} · ${stageName(c.stage)}</a></span>
+      <span class="who">${avatar(s.who)}${PEOPLE[s.who].name}</span>
+      <span class="acts"><button type="button" class="btn btn-sm" data-complete="${s.id}" aria-label="Completa: ${esc(s.title)} · ${esc(c.name)}">${ic('check', 's14')}Completa…</button><button type="button" class="btn btn-ghost btn-sm btn-sq" aria-label="Accions per a ${esc(s.title)}" data-toast="Menú: Edita · Converteix en tasca · Cancel·la el pas.">${ic('dots', 's16')}</button></span>
+    </li>`
+  }
+  return `${clientsHeader()}
+  <div class="tools"><div class="seg" role="group" aria-label="De qui"><button type="button" aria-pressed="${S.who === 'all'}" data-who="all">De tot l'equip</button><button type="button" aria-pressed="${S.who === 'me'}" data-who="me">Els meus</button></div>
+    <span class="meta">${plural(all.length, 'pas obert', 'passos oberts')}</span></div>
+  <div class="panel">${groups.map(([k, l, items]) => `<section class="sgroup ${k}" aria-labelledby="g-${k}"><h2 id="g-${k}">${k === 'overdue' ? ic('warn', 's16') : ''}${l} <span class="n">${items.length}</span></h2><ul>${items.map(row).join('')}</ul></section>`).join('')}</div>`
+}
+
+// ---------------- Client page (Forn Sant Pere) ----------------
+const C = CLIENTS[0]
+function clientPage() {
+  const steps = stepsOf(C.id)
+  const n = steps[0]
+  const os = OFFERS.filter(o => o.client === C.id)
+  const open = os.filter(o => o.status === 'idea' || o.status === 'sent')
+  const overdueInv = INVOICES.filter(i => i.state === 'overdue')
+  const order = ['prospect', 'talking', 'proposal_sent', 'active']
+  const ci = order.indexOf(C.stage)
+  const tabs = [
+    ['sales', `Comercial <span class="n">${plural(open.length, 'oferta oberta', 'ofertes obertes')}</span>`],
+    ['projects', `Projectes <span class="n">${PROJECTS.length}</span>`],
+    ...(canAccounting() ? [['billing', `Facturació ${overdueInv.length ? `<span class="warnn">${ic('warn', 's12')}${plural(overdueInv.length, 'vençuda', 'vençudes')}</span>` : ''}`]] : []),
+    ['data', 'Dades i accés'],
+  ]
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'sales'
+  const nextCard = n ? `<section class="nextcard" aria-labelledby="h-next">
+      <p class="lbl" id="h-next">Proper pas · ${whenLabel(n)}</p>
+      <p class="ttl">${esc(n.title)}</p>
+      <p class="who">${avatar(n.who)}${PEOPLE[n.who].name}${steps.length > 1 ? ` · <a href="#altres" data-tab="sales" data-focus="#h-osteps" class="linkbtn" style="font-size:13.5px">${plural(steps.length - 1, 'pas més', 'passos més')}</a>` : ''}</p>
+      <div class="acts"><button type="button" class="btn btn-primary btn-sm" data-complete="${n.id}">${ic('check', 's14')}Completa…</button><button type="button" class="btn btn-ghost btn-sm" data-toast="Menú: Edita · Converteix en tasca · Cancel·la el pas.">${ic('dots', 's16')}Més</button></div>
+    </section>` : `<section class="nextcard none"><p class="lbl">Proper pas</p><p class="ttl">Sense proper pas</p><div class="acts"><button type="button" class="btn btn-primary btn-sm" data-plan="${C.id}">${ic('plus', 's14')}Planifica</button></div></section>`
+  return `
+  <div class="chead">
+    <div>
+      <a class="back" href="/clients" data-view="kanban">${ic('back', 's16')}Clients</a>
+      <h1>${esc(C.name)}</h1>
+      <div class="cfacts">
+        <span><span class="k">Responsable</span>${avatar(C.owner)}${PEOPLE[C.owner].name}</span>
+        <span><span class="k">Contacte</span><b>Pere Vila</b> <span class="muted">gerent · 600 123 456</span></span>
+        <span><span class="k">Web</span><a href="https://fornsantpere.example">fornsantpere.example</a></span>
+        <span><span class="k">Origen</span>Recomanació</span>
+      </div>
+      <div class="road">
+        <ol class="stepper" aria-label="Etapa: ${stageName(C.stage)}">
+          ${order.map((k, i) => `<li class="${i < ci ? 'past' : i === ci ? 'cur' : i === ci + 1 ? 'next' : ''}" ${i === ci ? 'aria-current="step"' : ''}>${i < ci ? ic('check', 's14') : ''}${stageName(k)}</li>`).join('')}
+        </ol>
+        <span class="cell-rel" style="position:relative"><button type="button" class="btn btn-sm" data-move="${C.id}" aria-haspopup="menu" aria-expanded="${S.menu === C.id}">${ic('swap', 's14')}Canvia l'etapa</button>${S.menu === C.id ? moveMenu(C) : ''}</span>
+        <span class="offroad d-only">a l'etapa des del ${longDay(C.since)}</span>
+      </div>
+    </div>
+    ${nextCard}
+  </div>
+  <div class="tabs" role="tablist" aria-label="Seccions del client">
+    ${tabs.map(([k, l]) => `<button class="tab" role="tab" type="button" id="t-${k}" aria-controls="tp-${k}" aria-selected="${S.tab === k}" tabindex="${S.tab === k ? 0 : -1}" data-tab="${k}">${l}</button>`).join('')}
+  </div>
+  <div role="tabpanel" id="tp-${S.tab}" aria-labelledby="t-${S.tab}">${({ sales: salesTab, projects: projectsTab, billing: billingTab, data: dataTab })[S.tab]()}</div>`
+}
+
+function svcChip(k) {
+  if (!k) return '<span class="tchip none">Sense servei</span>'
+  const [l, t] = SERVICES[k]
+  return `<span class="tchip" style="background:var(--tone-${t})">${l}</span>`
+}
+function track(st) {
+  const on = { idea: 1, sent: 2, won: 3 }[st]
+  return `<span class="track" aria-label="Estat: ${({ idea: 'idea', sent: 'enviada' })[st]}"><i class="${on >= 1 ? 'on' : ''} ${st === 'idea' ? 'cur' : ''}">Idea</i><b></b><i class="${on >= 2 ? 'on' : ''} ${st === 'sent' ? 'cur' : ''}">Enviada</i><b></b><i>Guanyada</i></span>`
+}
+function offerCard(o) {
+  const amt = canAmounts() ? (o.amount != null ? `<span class="amt">${money(o.amount)}</span>` : `<span class="amt unknown">Sense import</span>`) : ''
+  const facts = [
+    o.sentOn ? `Enviada el ${day(o.sentOn)} (fa ${diffDays(TODAY, o.sentOn)} dies)` : 'Encara no enviada',
+    o.expected ? `prevista per al ${o.expected === '2027-01' ? 'gener' : 'febrer'}` : '',
+    o.hours ? `${o.hours} h estimades` : '',
+  ].filter(Boolean)
+  const plan = o.plan ? `<div class="plan"><p class="cap">Pla de cobrament${o.svc ? ` · de la plantilla ${SERVICES[o.svc][0]}` : ''}</p>
+    <div class="planbar">${o.plan.map(([p, w]) => `<span style="--p:${p}"><b class="num">${p} %${canAmounts() && o.amount ? ` · ${money(o.amount * p / 100)}` : ''}</b><span class="when">${w}</span></span>`).join('')}</div></div>`
+    : `<p class="meta">Sense servei triat: el pla de cobrament surt de la plantilla. <a href="#" class="linkbtn" data-toast="Obriria el selector de servei.">Tria'n un</a></p>`
+  const quote = canAccounting() ? (o.quote
+    ? `<p class="qline">${ic('invoice', 's16')}<a href="/accounting/quotes/p031">Pressupost ${o.quote.no}</a><span class="pill ${o.quote.status}">${o.quote.label}</span><span class="muted">caduca l'1 de gen.</span></p>`
+    : `<p class="qline">${ic('invoice', 's16')}<span class="muted">Sense pressupost</span><button type="button" class="linkbtn" data-toast="Crearia el pressupost en esborrany amb les línies i el pla de la plantilla.">Crea el pressupost</button></p>`) : ''
+  const primary = o.status === 'sent'
+    ? `<button type="button" class="btn btn-primary btn-sm" data-toast="Obriria «Prepara el projecte» amb la plantilla ${o.svc ? SERVICES[o.svc][0] : ''} triada.">${ic('check', 's14')}Guanyada: prepara el projecte</button><button type="button" class="btn btn-sm" data-toast="Demanaria el motiu (preu, moment, competència…).">Perduda…</button>`
+    : `<button type="button" class="btn btn-sm" data-toast="Oferta marcada com a enviada · Desfés">Marca-la com a enviada</button>`
+  return `<article class="offer" aria-labelledby="of-${o.id}">
+    <div class="offer-top">${svcChip(o.svc)}${track(o.status)}${amt}</div>
+    <h3 id="of-${o.id}">${esc(o.name)}</h3>
+    <p class="ofacts">${facts.join('<span aria-hidden="true">·</span>')}</p>
+    ${plan}
+    ${quote}
+    <div class="oacts">${primary}<span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm btn-sq" aria-label="Més accions per a ${esc(o.name)}" data-toast="Menú: Edita · Document de l'oferta · Arxiva.">${ic('dots', 's16')}</button></div>
+  </article>`
+}
+function closedRow(o) {
+  if (o.status === 'won') {
+    const st = o.plan.map(p => p[2])
+    const paid = st.filter(x => x === 'paid').length
+    const planTxt = canAccounting()
+      ? `${paid} de ${st.length} cobraments cobrats · <span class="late">1 factura vençuda</span>`
+      : `${plural(paid, 'cobrament rebut', 'cobraments rebuts')} de ${st.length}`
+    return `<li>${glyph('won')}<div><p class="t">${esc(o.name)}</p><p class="m"><b style="color:var(--ink)">Guanyada</b> el ${day(o.wonOn)} ${svcChip(o.svc)}${canAmounts() ? `<span class="num">${money(o.amount)}</span>` : ''}</p>
+      <p class="m"><span class="miniplan" aria-hidden="true">${st.map(x => `<i class="${canAccounting() ? x : x === 'paid' ? 'paid' : ''}"></i>`).join('')}</span>${planTxt}</p></div>
+      <a class="btn btn-sm" href="/projects/p1">Obre el projecte ${ic('right', 's14')}</a></li>`
+  }
+  return `<li>${glyph('lost')}<div><p class="t">${esc(o.name)}</p><p class="m"><b style="color:var(--ink)">Perduda</b> el ${day(o.lostOn)} ${svcChip(o.svc)}${canAmounts() ? `<span class="num">${money(o.amount)}</span>` : ''}</p>
+    <p class="m">Motiu: ${REASONS[o.lostReason]}${o.lostNote ? ` · «${esc(o.lostNote)}»` : ''}</p></div><span></span></li>`
+}
+function salesTab() {
+  const os = OFFERS.filter(o => o.client === C.id)
+  const open = os.filter(o => o.status === 'sent').concat(os.filter(o => o.status === 'idea'))
+  const closed = os.filter(o => o.status === 'won' || o.status === 'lost')
+  const rest = stepsOf(C.id).slice(1)
+  return `<div class="cgrid" style="margin-top:6px">
+    <section class="sec" aria-labelledby="h-offers">
+      <div class="sec-h"><h2 id="h-offers">Ofertes</h2><span class="n">${open.length} obertes</span><div class="acts"><button type="button" class="btn btn-sm" data-toast="Obriria «Nova oferta»: nom, servei i, si en tens permís, import.">${ic('plus', 's14')}Nova oferta</button></div></div>
+      ${open.map(offerCard).join('')}
+      <h3 class="meta" style="font-weight:700;margin-top:6px">Tancades</h3>
+      <ul class="closed">${closed.map(closedRow).join('')}</ul>
+    </section>
+    <div>
+      <section class="side-sec" aria-labelledby="h-osteps" id="altres">
+        <header><h2 id="h-osteps" tabindex="-1">Després</h2><span class="n">${plural(rest.length, 'pas', 'passos')}</span><div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-plan="${C.id}">${ic('plus', 's14')}Planifica</button></div></header>
+        <ul class="osteps">${rest.map(s => `<li><div class="tx"><p class="t">${esc(s.title)}</p><p class="m">${wday(s.date)} · ${avatar(s.who)}${PEOPLE[s.who].name}</p></div><button type="button" class="btn btn-ghost btn-sm" data-complete="${s.id}" aria-label="Completa: ${esc(s.title)}">${ic('check', 's14')}Completa…</button></li>`).join('')}</ul>
+      </section>
+      <section class="side-sec" aria-labelledby="h-act">
+        <header><h2 id="h-act">Activitat</h2></header>
+        <div class="logbar" role="group" aria-label="Registra">
+          ${[['meeting', 'Reunió', 'clients'], ['call', 'Trucada', 'chat'], ['note', 'Nota', 'edit'], ['email', 'Correu', 'inbox']].map(([k, l, i]) => `<button type="button" class="btn btn-sm" data-toast="Registraria una ${l.toLowerCase()}: quan, amb qui, què s'ha dit i, si cal, el següent pas.">${ic('plus', 's14')}${l}</button>`).join('')}
+        </div>
+        <ul class="feed">${ACTIVITY.map(a => a.kind === 'stage'
+          ? `<li class="stage"><span class="ico" aria-hidden="true">${ic('swap', 's14')}</span><p class="b">${day(a.when)} · ${a.body}</p></li>`
+          : `<li><span class="ico ${a.kind}" aria-hidden="true">${ic({ meeting: 'clients', call: 'chat', note: 'edit', email: 'inbox' }[a.kind], 's14')}</span><div><p class="h"><b>${a.label}</b>${a.with ? `<span>amb ${a.with}</span>` : ''}<span>· ${day(a.when)} · ${PEOPLE[a.who].name}</span></p><p class="b">${esc(a.body)}</p></div></li>`).join('')}</ul>
+        <div class="more"><button type="button" class="linkbtn" data-toast="Carregaria 10 activitats més.">Mostra'n més</button></div>
+      </section>
+    </div>
+  </div>`
+}
+function projectsTab() {
+  return `<section class="sec" style="margin-top:6px" aria-labelledby="h-prj">
+    <div class="sec-h"><h2 id="h-prj">Projectes</h2><span class="n">${PROJECTS.length} en marxa</span><div class="acts"><button type="button" class="btn btn-sm" data-toast="Obriria «Nou projecte» amb aquest client.">${ic('plus', 's14')}Nou projecte</button></div></div>
+    <ul class="panel prj">${PROJECTS.map(p => `<li>
+      <div><a class="nm" href="/projects/${p.id}">${esc(p.name)}</a>
+        <p class="org">${p.offer ? `De l'oferta «${esc(p.offer)}» ${svcChip(p.svc)}` : 'Creat sense oferta'}${p.docs ? ` · <a href="/projects/${p.id}#docs" class="linkbtn">${p.docs} documents del client per revisar</a>` : ''}</p></div>
+      <span class="prog"><span class="meter" aria-hidden="true"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></span><span><b class="num">${p.done}</b> de ${p.total} fetes</span></span>
+      <span class="due">${p.due ? `Entrega ${wday(p.due)}` : '<span class="muted">Sense dates</span>'}</span>
+      <span class="pst">${ic('right', 's14')}${p.status}</span>
+    </li>`).join('')}</ul>
+  </section>`
+}
+function billingTab() {
+  const pending = INVOICES.filter(i => i.state !== 'paid').reduce((a, i) => a + i.total, 0)
+  const overdue = INVOICES.filter(i => i.state === 'overdue')
+  const web = OFFERS.find(o => o.id === 'o3')
+  const stLabel = { paid: ['ok', 'Cobrat'], overdue: ['bad', 'Vençut'], pending: ['draft', 'Pendent'] }
+  return `<div class="sec" style="margin-top:6px">
+    <div class="sec-h"><h2>Facturació</h2><div class="acts"><button type="button" class="btn btn-sm" data-toast="Crearia un pressupost en esborrany per a aquest client.">${ic('plus', 's14')}Nou pressupost</button><a class="btn btn-ghost btn-sm" href="/accounting/sales?clientId=c1">Obre a Vendes ${ic('right', 's14')}</a></div></div>
+    <div class="tiles">
+      <div class="tile"><p class="k">Pendent de cobrar</p><p class="v">${money2(pending)}</p><p class="s">${plural(INVOICES.filter(i => i.state !== 'paid').length, 'factura emesa', 'factures emeses')}</p></div>
+      <div class="tile bad"><p class="k">${ic('warn', 's14')}Vençut</p><p class="v">${money2(overdue.reduce((a, i) => a + i.total, 0))}</p><p class="s">F-2026-104 · fa ${diffDays(TODAY, overdue[0].due)} dies</p></div>
+    </div>
+    <section class="side-sec" style="margin-top:4px" aria-labelledby="h-plan"><header><h2 id="h-plan">Cobraments de «${esc(web.name)}»</h2><span class="n">${money(web.amount)}</span></header>
+      <div style="padding:2px 14px 14px"><div class="planbar">${web.plan.map(([p, w, st]) => `<span style="--p:${p}" class="${st}"><b class="num">${p} % · ${money2(web.amount * p / 100)}</b><span class="when">${w}</span><span class="pill ${stLabel[st][0]}" style="align-self:flex-start;margin-top:3px">${st === 'overdue' ? ic('warn', 's12') : st === 'paid' ? ic('check', 's12') : ''}${stLabel[st][1]}</span></span>`).join('')}</div></div></section>
+    <div class="billgrid" style="margin-top:6px">
+      <section class="side-sec" aria-labelledby="h-q" style="margin:0"><header><h2 id="h-q">Pressupostos</h2><span class="n">${QUOTES.length}</span></header>
+        <ul class="docs">${QUOTES.map(q => `<li style="grid-template-columns:110px minmax(0,1fr) 92px"><a class="no" href="/accounting/quotes/${q.no}">${q.no}</a><span><span style="display:block">${esc(q.what)}</span><span class="meta"><span class="pill ${q.status[0]}">${q.status[1]}</span> ${q.note}</span></span><span class="r">${money(q.total)}</span></li>`).join('')}</ul></section>
+      <section class="side-sec" aria-labelledby="h-i" style="margin:0"><header><h2 id="h-i">Factures</h2><span class="n">${INVOICES.length}</span></header>
+        <ul class="docs">${INVOICES.map(i => `<li class="${i.state === 'overdue' ? 'bad' : ''}" style="grid-template-columns:110px minmax(0,1fr) 92px"><a class="no" href="/accounting/invoices/${i.no}">${i.no}</a><span><span style="display:block">${esc(i.what)}</span><span class="meta">${i.state === 'paid' ? `<span class="pill ok">${ic('check', 's12')}Cobrada</span> el ${day(i.paidOn)}` : i.state === 'overdue' ? `<span class="pill bad">${ic('warn', 's12')}Vençuda</span> <span class="late">fa ${diffDays(TODAY, i.due)} dies</span>` : `<span class="pill issued">Emesa</span> venç el ${day(i.due)}`}</span></span><span class="r">${money2(i.total)}</span></li>`).join('')}</ul></section>
+    </div>
+  </div>`
+}
+function dataTab() {
+  return `<div class="cgrid" style="margin-top:6px">
+    <div>
+      <section class="side-sec" aria-labelledby="h-ct"><header><h2 id="h-ct">Contactes</h2><span class="n">2</span><div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-toast="Obriria «Nou contacte».">${ic('plus', 's14')}Nou contacte</button></div></header>
+        <ul class="contacts">
+          <li>${'<span class="avatar" style="background:var(--tone-teal)" aria-hidden="true">P</span>'}<div><p class="t">Pere Vila <span class="meta">· Gerent</span></p><p class="m">pere@fornsantpere.example · 600 123 456</p></div></li>
+          <li>${'<span class="avatar" style="background:var(--tone-lilac)" aria-hidden="true">M</span>'}<div><p class="t">Marta Serra <span class="meta">· Administració</span></p><p class="m">marta@fornsantpere.example</p></div></li>
+        </ul></section>
+      <section class="side-sec" aria-labelledby="h-fis"><header><h2 id="h-fis">Dades de facturació</h2><div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-toast="Passaria a mode edició.">${ic('edit', 's14')}Edita</button></div></header>
+        <dl class="dl"><dt>Raó social</dt><dd>Forn Sant Pere, SL</dd><dt>NIF</dt><dd>B12345678</dd><dt>Adreça</dt><dd>C. Major, 14 · 08500 Vic · ES</dd><dt>Correu de facturació</dt><dd>admin@fornsantpere.example</dd><dt>Dies per pagar</dt><dd>15 dies</dd></dl></section>
+    </div>
+    <div>
+      <section class="side-sec" aria-labelledby="h-seg"><header><h2 id="h-seg">Seguiment comercial</h2><div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-toast="Passaria a mode edició.">${ic('edit', 's14')}Edita</button></div></header>
+        <dl class="dl"><dt>Responsable</dt><dd>Laia Puig</dd><dt>Origen</dt><dd>Recomanació</dd><dt>Web</dt><dd>fornsantpere.example</dd><dt>Estat</dt><dd>Actiu</dd></dl></section>
+      <section class="side-sec" aria-labelledby="h-ext"><header><h2 id="h-ext">Enllaços externs</h2></header>
+        <p class="meta" style="padding:2px 14px 14px">Cap enllaç. <button type="button" class="linkbtn" data-toast="Obriria «Afegeix un enllaç».">Afegeix-ne un</button></p></section>
+      ${isAdmin() ? `<section class="side-sec" aria-labelledby="h-portal"><header><h2 id="h-portal">Accés al portal</h2><span class="adminonly">${ic('lock', 's12')}Només administració</span><div class="acts"><button type="button" class="btn btn-ghost btn-sm" data-toast="Obriria «Convida al portal».">${ic('plus', 's14')}Convida</button></div></header>
+        <ul class="access"><li>${'<span class="avatar sm" style="background:var(--tone-teal)" aria-hidden="true">P</span>'}<span style="flex:1"><b>Pere Vila</b> <span class="meta">· tots els projectes · des del 20 d'oct.</span></span><button type="button" class="btn btn-ghost btn-sm" data-toast="Menú: Canvia l'abast · Revoca.">${ic('dots', 's16')}</button></li>
+          <li><span class="avatar sm none" aria-hidden="true">?</span><span style="flex:1"><b>marta@fornsantpere.example</b> <span class="meta">· invitació pendent · caduca el 14 de des.</span></span></li></ul></section>` : ''}
+    </div>
+  </div>`
+}
+
+// ---------------- dialogs ----------------
+function stepFields(prefix, req) {
+  return `<label class="field">Què cal fer ${req ? '' : '<span class="opt">(opcional)</span>'}<input name="${prefix}t" ${req ? 'required' : ''}></label>
+    <div class="row2"><label class="field">Quan<input type="date" name="${prefix}d" value="2026-12-18"></label>
+    <label class="field">Qui<select name="${prefix}w">${Object.entries(PEOPLE).map(([k, p]) => `<option value="${k}" ${k === ME ? 'selected' : ''}>${p.name}</option>`).join('')}</select></label></div>`
+}
+let lastTrigger = null
+function openDialog(html, onSubmit) {
+  lastTrigger = document.activeElement
+  const root = document.getElementById('dlg-root')
+  root.innerHTML = html
+  const dlg = root.querySelector('dialog')
+  dlg.addEventListener('close', () => { root.innerHTML = ''; if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus() })
+  dlg.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const ok = onSubmit(new FormData(e.target)); if (ok !== false) dlg.close() })
+  dlg.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', () => dlg.close()))
+  dlg.showModal()
+}
+function askLost(c, after) {
+  openDialog(`<dialog class="dlg" aria-labelledby="dl-t"><form><h2 id="dl-t">Per què no ha anat endavant ${esc(c.name)}?</h2>
+    <fieldset><legend>Motiu</legend><div class="radios">${Object.entries(REASONS).map(([k, l]) => `<label><input type="radio" name="r" value="${k}" required> ${l}</label>`).join('')}</div></fieldset>
+    <label class="field">Nota <span class="opt">(opcional)</span><textarea name="n" rows="2"></textarea></label>
+    <div class="dlg-acts"><button type="button" class="btn" data-cancel>Cancel·la</button><button class="btn btn-primary">Marca com a perdut</button></div></form></dialog>`,
+  f => { c.lostReason = f.get('r'); after() })
+}
+function completeStep(id) {
+  const s = STEPS.find(x => x.id === id), c = client(s.client)
+  openDialog(`<dialog class="dlg" aria-labelledby="dc-t"><form><h2 id="dc-t">Completa «${esc(s.title)}»</h2><p class="meta">${esc(c.name)}</p>
+    <label class="field">Com ha anat <span class="opt">(opcional, va a l'activitat)</span><textarea name="note" rows="3"></textarea></label>
+    <fieldset><legend>I ara què? Següent pas <span class="opt" style="font-weight:400">(opcional)</span></legend>${stepFields('n', false)}</fieldset>
+    <div class="dlg-acts"><button type="button" class="btn" data-cancel>Cancel·la</button><button class="btn btn-primary">Marca'l com a fet</button></div></form></dialog>`,
+  f => {
+    STEPS.splice(STEPS.indexOf(s), 1)
+    if (f.get('nt')) STEPS.push({ id: 'n' + Date.now(), client: c.id, title: f.get('nt'), date: f.get('nd') || '2026-12-18', who: f.get('nw') })
+    render(); toast(`Fet: «${s.title}».${f.get('nt') ? ' Següent pas planificat.' : ''}`)
+  })
+}
+function planStep(cid) {
+  const c = client(cid)
+  openDialog(`<dialog class="dlg" aria-labelledby="dp-t"><form><h2 id="dp-t">Proper pas amb ${esc(c.name)}</h2>${stepFields('n', true)}
+    <div class="dlg-acts"><button type="button" class="btn" data-cancel>Cancel·la</button><button class="btn btn-primary">Planifica</button></div></form></dialog>`,
+  f => { STEPS.push({ id: 'n' + Date.now(), client: cid, title: f.get('nt'), date: f.get('nd'), who: f.get('nw') }); render(); toast(`Proper pas planificat amb ${c.name}.`) })
+}
+
+// ---------------- moving ----------------
+let toastTimer
+function toast(msg, undo) {
+  const root = document.getElementById('toast-root')
+  root.innerHTML = `<div class="toast" role="status"><span>${esc(msg)}</span>${undo ? '<button type="button" id="undo">Desfés</button>' : ''}</div>`
+  document.getElementById('live').textContent = msg
+  if (undo) document.getElementById('undo').addEventListener('click', () => { undo(); root.innerHTML = '' })
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (root.innerHTML = ''), 6000)
+}
+function move(cid, to, focusSel) {
+  const c = client(cid)
+  if (c.stage === to) return
+  const go = () => {
+    const from = c.stage, since = c.since, reason = c.lostReason
+    c.stage = to; c.since = TODAY
+    S.menu = null
+    if (to === 'lost') S.lostOpen = S.lostOpen
+    render()
+    refocus(focusSel || `#card-${cid} .kc-move, #card-${cid} .stage-btn`)
+    toast(`${c.name}: de ${stageName(from)} a ${stageName(to)}.`, () => { c.stage = from; c.since = since; c.lostReason = reason; render(); refocus(`#card-${cid} .kc-move, #card-${cid} .stage-btn`) })
+  }
+  if (to === 'lost') { S.menu = null; render(); askLost(c, go) } else go()
+}
+function refocus(sel) {
+  const el = [...document.querySelectorAll(sel)].find(n => n.offsetParent)
+  if (el) el.focus()
+  else if (sel.includes('kc-move')) document.querySelector('.slim-btn')?.focus()
+}
+
+function placeMenu() {
+  const m = document.querySelector('.menu')
+  if (!m) return
+  const t = [...document.querySelectorAll(`[data-move="${S.menu}"]`)].find(n => n.offsetParent)
+  if (!t) return
+  const r = t.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth
+  let top = r.bottom + 4
+  if (top + h > innerHeight - 8 && r.top - h - 4 > 8) top = r.top - h - 4
+  const left = t.classList.contains('kc-move') ? r.right - w : r.left
+  m.style.top = `${Math.round(top)}px`; m.style.left = `${Math.round(Math.max(8, Math.min(left, innerWidth - w - 8)))}px`
+}
+addEventListener('scroll', placeMenu, true)
+addEventListener('resize', placeMenu)
+
+// ---------------- render + events ----------------
+function render() {
+  document.documentElement.dataset.theme = S.theme
+  document.querySelectorAll('.proposal [data-set]').forEach(b => { const [k, v] = b.dataset.set.split('='); b.setAttribute('aria-pressed', String(S[k] === v)) })
+  renderNav()
+  const main = document.getElementById('main')
+  main.className = S.view === 'kanban' ? 'wide' : ''
+  main.innerHTML = ({ kanban: kanbanPage, list: listPage, steps: stepsPage, client: clientPage })[S.view]()
+  placeMenu()
+  document.title = S.view === 'client' ? `${C.name} · Whitespring` : 'Clients · Whitespring'
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-set],[data-view],[data-tab],[data-move],[data-to],[data-only],[data-mine],[data-who],[data-lost],[data-plan],[data-complete],[data-client],[data-toast],[data-jump],a[href]')
+  if (!el) { if (S.menu && !e.target.closest('.menu')) { S.menu = null; render() } return }
+  e.preventDefault()
+  if (el.closest('.menu') && el.getAttribute('aria-disabled') === 'true') return
+  if (el.dataset.set) { const [k, v] = el.dataset.set.split('='); S[k] = v; S.menu = null; render(); return }
+  if (el.dataset.view) { S.view = el.dataset.view; S.menu = null; render(); refocus(`[data-view="${S.view}"]`); return }
+  if (el.dataset.tab) { S.tab = el.dataset.tab; render(); if (el.dataset.focus) document.querySelector(el.dataset.focus)?.focus(); else refocus(`#t-${S.tab}`); return }
+  if (el.dataset.to) { move(el.dataset.cid, el.dataset.to, S.view === 'client' ? `[data-move="${el.dataset.cid}"]` : null); return }
+  if (el.dataset.move) {
+    const id = el.dataset.move
+    S.menu = S.menu === id ? null : id; render()
+    if (S.menu) document.querySelector(`#menu-${id} [data-to]`)?.focus(); else refocus(`[data-move="${id}"]`)
+    return
+  }
+  if (el.dataset.only) { S.only = S.only === el.dataset.only ? null : el.dataset.only; render(); refocus(`[data-only="${el.dataset.only}"]`); return }
+  if (el.dataset.mine) { S.mine = el.dataset.mine === '1'; render(); refocus(`[data-mine="${el.dataset.mine}"]`); return }
+  if (el.dataset.who) { S.who = el.dataset.who; render(); refocus(`[data-who="${S.who}"]`); return }
+  if (el.dataset.lost) { S.lostOpen = el.dataset.lost === 'open'; render(); refocus(S.lostOpen ? '[data-lost="close"]' : '[data-lost="open"]'); if (S.lostOpen) document.getElementById('col-lost')?.scrollIntoView({ inline: 'end', block: 'nearest' }); return }
+  if (el.dataset.plan) { planStep(el.dataset.plan); return }
+  if (el.dataset.complete) { completeStep(el.dataset.complete); return }
+  if (el.dataset.client) { S.view = 'client'; S.tab = 'sales'; S.menu = null; render(); window.scrollTo(0, 0); document.querySelector('main h1')?.setAttribute('tabindex', '-1'); document.querySelector('main h1')?.focus(); return }
+  if (el.dataset.jump) { S.jump = el.dataset.jump; document.querySelectorAll('.stagenav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.jump === S.jump))); document.querySelector(`.col[data-stage="${S.jump}"]`)?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' }); return }
+  if (el.dataset.toast) { toast(el.dataset.toast); return }
+  // other links: real app routes; the mockup does not navigate
+})
+// Whole-card click opens the client (the name stays the link for keyboard and screen readers).
+document.addEventListener('click', e => {
+  const card = e.target.closest('.kcard')
+  if (card && !e.target.closest('button, a, .menu')) { S.view = 'client'; S.tab = 'sales'; S.menu = null; render(); window.scrollTo(0, 0) }
+}, true)
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-q]')) { S.q = e.target.value; const pos = e.target.selectionStart; render(); const i = document.querySelector('[data-q]'); i.focus(); i.setSelectionRange(pos, pos) }
+})
+document.addEventListener('change', e => { if (e.target.matches('[data-svc]')) { S.svc = e.target.value; render(); document.querySelector('[data-svc]').focus() } })
+document.addEventListener('keydown', e => {
+  const menu = e.target.closest('.menu')
+  if (menu) {
+    const items = [...menu.querySelectorAll('button')]
+    const i = items.indexOf(e.target)
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus() }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus() }
+    if (e.key === 'Home') { e.preventDefault(); items[0].focus() }
+    if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus() }
+    if (e.key === 'Tab') { const id = S.menu; S.menu = null; render(); refocus(`[data-move="${id}"]`) }
+  }
+  if (e.key === 'Escape' && S.menu && !document.querySelector('dialog[open]')) { const id = S.menu; S.menu = null; render(); refocus(`[data-move="${id}"]`) }
+  // tabs: arrow keys move between client sections
+  if (e.target.matches('.tab[data-tab]') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    const tabs = [...document.querySelectorAll('.tab[data-tab]')]
+    const i = tabs.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1)
+    const t = tabs[(i + tabs.length) % tabs.length]
+    S.tab = t.dataset.tab; render(); refocus(`#t-${S.tab}`)
+  }
+})
+// Drag (mouse); the «Mou a» menu is the keyboard and touch path.
+let dragId = null
+document.addEventListener('dragstart', e => { const c = e.target.closest?.('.kcard'); if (!c) return; dragId = c.dataset.card; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId) })
+document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragging,.over').forEach(n => n.classList.remove('dragging', 'over')) })
+document.addEventListener('dragover', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); document.querySelectorAll('.col.over').forEach(n => n !== col && n.classList.remove('over')); col.classList.add('over') })
+document.addEventListener('drop', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; move(id, col.dataset.stage) })
+render()
+if (S.menu) document.querySelector(`#menu-${S.menu} [data-to]`)?.focus()
+</script>
+</body>
+</html>

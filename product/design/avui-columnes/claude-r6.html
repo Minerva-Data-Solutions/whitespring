@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="ca" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · Avui en columnes · Claude Opus 5.5 · ronda 6</title>
+<!--
+  Proposta de Claude Opus 5.5, ronda 6 — nova disposició de la part de sota d'«Avui» (avui-columnes).
+  Ordre: (1) «Tasques» | «Els meus propers passos amb clients», dues columnes de la mateixa alçada (520 px com a màxim, fins a
+  600 quan cal) amb «Vençudes» i «Avui» fixos a dalt i les dues setmanes vinents, per dia, desplaçant-se a sota; (2) «Els meus
+  objectius» a tota l'amplada; (3) «La teva setmana» | «L'equip avui». La part de dalt (capçalera, «Ara», llista ràpida, «El
+  dia») no canvia.
+  Ronda 5 (nota del propietari: el desplaçament s'ha menjat quatre rondes; avorrit i robust): cada part és una zona de
+  desplaçament normal i res més. Ni assentament, ni retall, ni scroll-snap. Els dies vinents omplen fins al peu (flex), de
+  manera que no pot quedar cap franja buida mentre hi ha files amagades. On una vora talla una fila hi ha una vora discontínua,
+  un fos curt i un compte a la mateixa vora: «↑ N … més amunt · dies» i «↓ N … més avall · dies». El teclat (no el punter) porta
+  la fila amb el focus sencera a la vista.
+  Ronda 6 (nota del propietari: una fila tallada no es pot llegir malament): el desplaçament continua pla, però la vora de dalt
+  de cada part és una franja opaca, enganxada i part de la llista, que tapa sencer el tros de la fila que hi passa per sota.
+  La seva vora discontínua és exactament on comença la primera fila sencera. A la vora de sota, la fila tallada (que sí que
+  ensenya el nom) s'esvaeix del tot fins a la vora discontínua. Els comptes diuen sempre direcció, quantes i quins dies (en
+  dues línies si no hi caben). El fos i la franja es queden amb el focus.
+  Regla de mida (des de la ronda 3): el que no hi cap limita primer «Vençudes» (files senceres en repòs, mínim una) i després
+  «Avui»; les setmanes vinents sempre guarden el títol del primer dia i una fila. Mòbil: mai més que 100svh − 136 px.
+  Paràmetres: ?theme=light|dark · ?empty=1 (estats buits) · ?busy=1 (matí carregat) · ?shot=1 (sense la franja de la proposta) · ?phone=1 (marc de 390 px).
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000; font-style: normal; font-display: swap;
+}
+
+/* ---------- tokens (app/assets/css/main.css: whitespring-light / whitespring-dark) ---------- */
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef; --warning: #c98a2b;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --edge-ink: var(--ink); --btn-edge: var(--base-300); --raise: var(--base-100);
+  --bar: var(--ink); --chrome: var(--base-100); --surface-raised: var(--base-100);
+  --shadow-ink: #342f2b; --nav-card-fill: var(--base-200); --nav-card-ink: #342f2b;
+  --sel-bg: var(--ink); --sel-fg: var(--base-100);
+  --tone-now: color-mix(in oklab, var(--tone-sky) 60%, var(--base-100)); --now-edge: var(--edge-ink);
+  --meter: var(--tone-sky); --meter-over: var(--tone-rose);
+  --mark-silhouette: #4d5575; --mark-retorn: #342f2b; --mark-revers: #8f98bd;
+  --pill-edge: var(--edge);
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23342f2b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917; --warning: #e0a94f;
+  --focus: #a9b1d3; --late: #f08695; --now: #e0a94f;
+  --hatch: color-mix(in oklab, var(--ink) 9%, transparent);
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge: color-mix(in oklab, var(--base-300) 45%, var(--base-100)); --edge-ink: var(--base-300); --btn-edge: var(--base-300);
+  --raise: color-mix(in oklab, var(--ink) 6%, transparent);
+  --bar: var(--primary); --chrome: var(--base-200);
+  --surface-raised: color-mix(in oklab, var(--ink) 6%, var(--base-100));
+  --shadow-ink: rgba(0,0,0,.5); --nav-card-ink: color-mix(in oklab, var(--base-300) 55%, var(--base-200)); --nav-card-fill: var(--base-200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--base-100)); --sel-fg: var(--ink);
+  --field-line: var(--base-300);
+  --tone-now: color-mix(in oklab, var(--primary) 8%, var(--base-100)); --now-edge: var(--edge);
+  --meter: var(--bar); --meter-over: var(--late);
+  --mark-silhouette: #8f98bd; --mark-retorn: #4d5575; --mark-revers: #ede6d9;
+  --pill-edge: color-mix(in oklab, var(--base-300) 70%, var(--base-100));
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ede6d9' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { scroll-padding-top: 5rem; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; font-size: 13px; font-weight: 500; }
+.link:hover { text-decoration-thickness: 2px; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s16 { width: 16px; height: 16px; } svg.i.s14 { width: 14px; height: 14px; }
+
+/* ---------- proposal band (not part of the app) ---------- */
+.proposal { background: #e7e0d3; color: #342f2b; border-bottom: 1.5px solid #342f2b; padding: 20px 24px; font-size: 14px; }
+[data-theme="dark"] .proposal { background: #2e2a26; color: #ede6d9; border-color: #8f887d; }
+.proposal .in { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; }
+.proposal h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+.proposal li { margin-top: 4px; }
+.proposal ul > li { list-style: disc; margin-left: 18px; }
+.proposal .ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.proposal .ctl button { border: 1.5px solid currentColor; border-radius: 8px; padding: 2px 10px; font-weight: 600; font-size: 13px; }
+.proposal .ctl button[aria-pressed="true"] { background: #342f2b; color: #fbf8f2; }
+[data-theme="dark"] .proposal .ctl button[aria-pressed="true"] { background: #ede6d9; color: #1b1917; }
+.proposal details summary { font-weight: 700; cursor: pointer; }
+.proposal #log li { font-size: 13px; }
+body.shot .proposal { display: none; }
+@media (max-width: 900px) { .proposal .in { grid-template-columns: 1fr; } }
+.phone-frame { display: none; }
+body.phone .app, body.phone .tabbar { display: none !important; }
+body.phone .phone-frame { display: flex; justify-content: center; padding: 24px; }
+.phone-frame iframe { width: 390px; height: 844px; border: 1.5px solid var(--edge-ink); border-radius: 28px; background: var(--base-200); }
+
+/* ---------- app shell (app/layouts/default.vue) ---------- */
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.brand svg { width: 28px; height: 28px; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; }
+.nav-group > p { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nav-group ul { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6.5px 10.5px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.nav-item > svg { color: var(--muted); }
+.nav-item:not([aria-current]):hover span { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"] > svg { color: var(--ink); }
+.nav-item .count { margin-left: auto; font-size: 12px; font-weight: 600; border: 1.5px solid var(--pill-edge); border-radius: 6px; min-width: 20px; text-align: center; background: var(--tone-rose); padding: 0 5px; }
+.side-foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 8px; }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--edge); font-weight: 700; font-size: 14px; background: var(--tone-sand); }
+
+.page { display: flex; flex-direction: column; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 40px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px; background: var(--raise); font-weight: 600; font-size: 14px; white-space: nowrap; transition: transform .08s, box-shadow .08s; text-decoration: none; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.btn-sm { height: 32px; padding: 0 10px; font-size: 14px; }
+.btn-xs { height: 28px; padding: 0 9px; font-size: 13px; gap: 6px; border-radius: 7px; }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn-sq { width: 36px; padding: 0; }
+.btn-xs.btn-sq { width: 28px; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:hover, .btn:active { transform: none; } }
+.kbd { font-size: 12px; border: 1px solid var(--field-line); border-radius: 5px; padding: 0 5px; line-height: 18px; font-weight: 500; color: var(--muted); }
+.spacer { flex: 1; }
+.timer-idle { font-weight: 600; font-size: 14px; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 16px; }
+/* (Ronda 6: «display: flex» overrode [hidden], so in ronda 5 the stand-in pages were drawn below «Avui» instead of in its place) */
+main[hidden] { display: none; }
+.tabbar { display: none; }
+
+/* ---------- unchanged top of Today (drawn plainly: not part of this proposal) ---------- */
+.ph { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ph h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.ph .clock { font-size: 24px; font-weight: 700; color: var(--muted); }
+.ph .acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.att-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; border: 1.5px solid var(--edge-ink); font-size: 12px; font-weight: 700; background: var(--tone-rose); }
+.card { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 16px; min-width: 0; }
+.top-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+.now { background: var(--tone-now); border-color: var(--now-edge); }
+.kicker { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: none; }
+.ql li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.ql li:first-child { border-top: 0; }
+.box { width: 18px; height: 18px; border: 1.5px solid var(--field-line); border-radius: 5px; flex: none; }
+.tl { display: grid; grid-template-columns: 84px 1fr; row-gap: 0; font-size: 13px; }
+.tl .lbl { font-weight: 600; padding: 8px 0; }
+.tl .lane { position: relative; border-bottom: 1px solid var(--line); min-height: 36px; }
+.tl .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; padding-bottom: 2px; }
+.tl .blk { position: absolute; top: 6px; height: 24px; border: 1.5px solid var(--edge-ink); border-radius: 6px; background: var(--tone-sky); font-size: 12px; font-weight: 600; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 21px; }
+.tl .blk.rose { background: var(--tone-rose); }
+.tl .nowline { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--now); }
+.tl-wrap { position: relative; }
+
+/* ======================================================================================================
+   NEW: the part under «El dia»
+   ====================================================================================================== */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.cols > * { min-width: 0; }
+.cols.lists { align-items: start; }
+
+/* -- the two lists: 520 px (less when there is less to show, up to 600 px when today does not fit), a header, the immediate
+   part (overdue + today), the coming days below, a footer. Ronda 5: each part is a plain scroll region, nothing more. The
+   coming days fill the room down to the footer (flex), so there is never a blank band while something is hidden; a row cut at
+   an edge shows through a short fade, and the counts say how many rows are above and below and which days they are. -- */
+:root { --list-base: 520px; --list-max: 600px; --band: color-mix(in oklab, var(--ink) 5%, var(--base-100)); }
+.list-card { display: flex; flex-direction: column; max-height: var(--list-max); padding: 0; overflow: hidden; }
+.lc-head { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 11px 16px 2px; flex-wrap: wrap; }
+.lc-head .horizon { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.lc-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
+.lc-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.imm { flex: none; padding: 0 16px 6px; }
+.imm:not(:last-child) { border-bottom: 1.5px solid color-mix(in oklab, var(--ink) 32%, transparent); }
+.scroller { position: relative; overflow-y: auto; box-sizing: content-box; border-block: 1.5px dashed transparent; --fb: 0px;
+  /* focus and the browser's own scroll into view keep a row clear of the fade (and, in the days, of the band) */
+  scroll-padding-block: 4px 24px;
+  /* the bottom edge: the row it cuts (its name shows) fades out completely over the part that is in sight, down to the dashed
+     line, which stays opaque (the last 1.5 px are the border) */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5px - var(--fb)), transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5px - var(--fb)), transparent calc(100% - 1.5px), #000 calc(100% - 1.5px)); }
+.scroller.more-below { border-bottom-color: var(--field-line); }
+/* the focus ring is drawn over the band, and the fade stays (Ronda 6) */
+.scroller:focus-visible { outline: 0; }
+.zone { position: relative; }
+.zone:has(> .scroller:focus-visible)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; outline: 2px solid var(--focus); outline-offset: -3px; }
+.capped { margin: 0; padding: 0 16px; }
+.imm .zone { margin: 0 -16px; }
+/* the top edge: an opaque band, stuck to the top of the part and part of the list (it takes no room: its negative margin
+   gives back its height). It covers the whole of whatever is cut there, so the rest of a row is never seen without its name;
+   its dashed line is exactly where the first whole row starts. In the coming days it also says which day that row is and
+   holds the «↑ … més amunt» count. The script sets its height at every scroll. */
+.band { position: sticky; top: 0; z-index: 2; height: 0; margin: 0 -16px; padding: 0 16px; background: var(--band); border-bottom: 1.5px dashed var(--field-line); display: flex; align-items: flex-end; gap: 8px; overflow: hidden; }
+.band[hidden] { display: none; }
+.band .band-day { font-size: 13px; font-weight: 700; padding-bottom: 4px; white-space: nowrap; }
+.band .band-day .day { font-weight: 500; color: var(--muted); }
+.band .more { margin: 0 0 2px auto; }
+.band .more.two { line-height: 15px; }
+.later-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.later { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 16px; scroll-padding-top: 40px; }
+/* each count sits on the edge it speaks for: «↑ … més amunt» in the band on the top edge of the coming days; «↓ … més
+   avall» on the bottom edge, in the footer */
+.later .band .more { background: var(--base-100); }
+.later .band .more:hover { background: color-mix(in oklab, var(--ink) 6%, var(--base-100)); }
+.later .zin > section:last-child { padding-bottom: 4px; }
+.list-card:not([data-sized]) .later, .list-card:not([data-sized]) .later-wrap { flex: none; }
+
+.lc-foot { flex: none; margin-top: auto; display: flex; align-items: center; gap: 6px 10px; padding: 5px 16px 7px; border-top: 1px solid var(--line); font-size: 13px; min-height: 38px; }
+/* the counts: an arrow, the direction in words, how many and (when there is room) which days */
+.more { position: relative; color: var(--ink); font-weight: 600; display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 4px; padding: 1px 8px; border: 1.5px solid var(--field-line); border-radius: 12px; font-size: 12.5px; line-height: 18px; min-width: 0; text-align: left; }
+/* direction + number + noun is one unit, the days another: when they do not fit side by side the days go to a second line */
+.more .what, .more .days { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.more:hover { background: var(--hover); border-color: var(--ink); }
+.more[hidden] { display: none; }
+.more .days { font-weight: 500; color: var(--muted); }
+.more .noun { font-weight: 600; }
+.grp .mores { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; min-width: 0; }
+/* overdue and today: each row already shows its day, so their counts do not repeat it */
+.more .days::before { content: "·"; margin-right: 2px; }
+/* a list that misses the cap by 8 px or less fits at the cap: its footer gives up its padding */
+.list-card.tight .lc-foot { padding-block: 1px 3px; min-height: 30px; }
+.lc-foot .link .short { display: none; }
+/* a count in two lines (direction and number; the days) packs tighter, so the footer grows as little as it can */
+.more.two { line-height: 16px; padding-block: 1px; }
+.more.two .days { padding-left: 18px; }
+.more.two .days::before { content: none; }
+.lc-foot.two { padding-block: 2px 3px; }
+.lc-foot .link { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* group headings: overdue, today, then one per day (sticky inside the coming days, never focusable) */
+.grp { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; padding: 5px 0 0; }
+.grp .day { font-weight: 500; color: var(--muted); }
+.grp.late { color: var(--late); }
+.grp.late > svg { width: 15px; height: 15px; }
+.grp .n { font-weight: 600; color: var(--muted); }
+.later .grp { background: var(--base-100); margin: 0 -16px; padding: 5px 16px 0; }
+.grp-empty { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 6px 0 4px; }
+.grp-empty .grp { padding: 0; }
+.empty { font-size: 13px; color: var(--muted); }
+.later .zin > .empty { padding: 1px 0 6px; }
+
+/* a row: line 1 = check · title · status; line 2 = what makes you act (overdue day, priority if high or urgent, block or
+   «Programa»), then the project, the one thing that may be cut short (phones give it a line of its own) */
+.rows > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "chk title acts" ". line line"; column-gap: 10px; align-items: center; padding: 4px 0 5px; border-top: 1px solid var(--line); }
+.rows > li:first-child { border-top: 0; }
+.rows.steps > li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title acts" "line line"; }
+.rows > li > .chk { grid-area: chk; }
+.rows > li > .title { grid-area: title; min-width: 0; }
+.rows > li > .acts { grid-area: acts; }
+.line { grid-area: line; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; font-size: 12.5px; color: var(--muted); line-height: 1.45; white-space: nowrap; }
+.meta { display: inline-flex; flex: none; align-items: center; column-gap: 6px; }
+.meta:empty { display: none; }
+.line .proj { flex: 0 1 auto; max-width: max-content; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+/* a project that would be cut goes to a line of its own (two lines at most, no «Bodega Clo…»), without its «·» */
+.line .proj.wrapped::before { content: none; }
+.line .proj.own { flex: 1 1 100%; max-width: none; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sepd::before { content: "·"; opacity: .7; margin-right: 6px; color: var(--muted); font-weight: 400; }
+.meta .when-late { color: var(--late); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+.meta .strong { color: var(--ink); font-weight: 600; }
+.meta .prio { color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
+.line a:hover { text-decoration: underline; }
+.chk { position: relative; width: 20px; height: 20px; border: 1.5px solid var(--field-line); border-radius: 6px; background: var(--base-100); display: grid; place-items: center; }
+.chk::before { content: ""; position: absolute; inset: -3px; }
+.chk:hover { border-color: var(--ink); }
+.chk svg { width: 14px; height: 14px; opacity: 0; }
+.chk:hover svg { opacity: .55; }
+.chk[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--base-100); }
+.chk[aria-checked="true"] svg { opacity: 1; }
+li.done .title { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--muted); }
+a.title { font-weight: 600; font-size: 14.5px; line-height: 1.3; text-decoration: none; display: block; overflow-wrap: anywhere; }
+a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn-complete { padding: 0 12px; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 1.5px solid var(--btn-edge); border-radius: 6px; background: var(--raise); color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.chip:hover { box-shadow: 2px 2px 0 var(--shadow-ink); transform: translate(-1px, -1px); }
+.acts { display: flex; align-items: center; gap: 4px; }
+.status { appearance: none; -webkit-appearance: none; height: 26px; padding: 0 24px 0 10px; border: 1.5px solid var(--field-line); border-radius: 999px; background: var(--base-100) var(--chev) no-repeat right 8px center / 12px; font-size: 13px; font-weight: 600; cursor: pointer; field-sizing: content; }
+.status:hover { border-color: var(--ink); }
+.status.ready { background-color: color-mix(in oklab, var(--tone-sky) 55%, var(--base-100)); }
+.status.doing { background-color: color-mix(in oklab, var(--tone-sage) 60%, var(--base-100)); }
+.status.blocked { background-color: color-mix(in oklab, var(--tone-rose) 60%, var(--base-100)); }
+.status:disabled { opacity: .6; cursor: default; }
+.done-tag { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 1.5px dashed var(--field-line); border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+a.chip { text-decoration: none; white-space: nowrap; }
+.line .said { white-space: normal; color: var(--ink); flex: 1 1 100%; }
+.line .said.sepd::before { content: none; }
+.rows .btn-xs { height: 26px; }
+
+/* the «Completa…» form (the app opens it; here a stand-in so the path can be tried) */
+dialog.complete { border: 1.5px solid var(--edge-ink); border-radius: 14px; background: var(--base-100); color: var(--ink); padding: 18px; width: min(440px, calc(100vw - 32px)); box-shadow: 4px 4px 0 var(--shadow-ink); }
+dialog.complete::backdrop { background: rgb(0 0 0 / .45); }
+dialog.complete h2 { font-size: 17px; font-weight: 700; }
+dialog.complete label { display: block; font-size: 13px; font-weight: 600; margin-top: 12px; }
+dialog.complete textarea { display: block; width: 100%; margin-top: 4px; min-height: 64px; font: inherit; font-size: 14px; color: inherit; background: var(--base-100); border: 1.5px solid var(--field-line); border-radius: 8px; padding: 6px 8px; }
+dialog.complete .row-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn-primary { background: var(--primary); color: var(--primary-content); border-color: var(--edge-ink); box-shadow: 2px 2px 0 var(--shadow-ink); }
+
+/* the «…» menu of a step (as NextStepItem: Edita, Converteix en tasca, Cancel·la el pas); outside the list so no scroll
+   region clips it */
+.pop { position: fixed; z-index: 60; min-width: 224px; background: var(--base-100); border: 1.5px solid var(--edge-ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--shadow-ink); padding: 4px; }
+.pop[hidden] { display: none; }
+.pop button { display: flex; width: 100%; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 7px; font-size: 14px; font-weight: 500; }
+.pop button:hover { background: var(--hover); }
+dialog.complete input, dialog.complete select { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 14px; color: inherit; background: var(--base-100); border: 1.5px solid var(--field-line); border-radius: 8px; padding: 6px 8px; height: 38px; }
+dialog.complete .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+/* -- the stand-in pages the footer links open (the app's own pages; here only enough to go there and back) -- */
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-decoration: none; min-height: 36px; }
+.back:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.back svg { transform: rotate(180deg); }
+.stand-in { font-size: 13px; color: var(--muted); }
+.full-list li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.full-list li:first-child { border-top: 0; }
+.full-list .d { color: var(--muted); font-size: 13px; }
+.full-list .d.late { color: var(--late); font-weight: 600; }
+.full-list .p { grid-column: 2; color: var(--muted); font-size: 13px; }
+.full-list li.done b { text-decoration: line-through; color: var(--muted); }
+.full-list .st { grid-row: 1; grid-column: 3; font-size: 13px; font-weight: 600; }
+.full-list li.mark { background: var(--sel-bg); color: var(--sel-fg); margin: 0 -10px; padding-inline: 10px; border-radius: 8px; }
+.full-list .gnote { display: block; color: var(--ink); margin-top: 2px; }
+.vh { font-size: 15px; font-weight: 700; }
+
+/* -- goals: one full-width table -- */
+.goals-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.goals-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.goals-head .cnt { font-size: 12px; font-weight: 700; border: 1.5px solid var(--pill-edge); border-radius: 999px; padding: 0 7px; }
+.goals-head .gh-r { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; border: 1.5px solid var(--pill-edge); border-radius: 999px; padding: 0 8px; line-height: 20px; white-space: nowrap; text-decoration: none; }
+.badge.warn { background: var(--tone-sand); }
+.badge.ok { background: var(--tone-sage); }
+.gtab { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.1fr) minmax(0, 1.6fr) 164px; column-gap: 20px; align-items: center; }
+.gtab.hd { font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 0; border-bottom: 1.5px solid var(--edge); }
+.gtab.row { padding: 10px 0; border-top: 1px solid var(--line); }
+.gtab.row:nth-child(2) { border-top: 0; }
+.gtab .gt { font-weight: 600; font-size: 14.5px; text-decoration: none; }
+/* the pill goes with the title's last word, so it never sits alone on a line */
+.gtab .gt .nw { white-space: nowrap; }
+.gtab .gt .badge { margin-left: 8px; vertical-align: 1px; }
+.gtab .who .nw { white-space: nowrap; }
+.gtab .gt:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gtab .who { font-size: 13px; color: var(--muted); }
+.prog { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.prog .track { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 48px; }
+.prog .track i { display: block; height: 100%; background: var(--bar); border-radius: 999px; }
+.prog b { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 4.5em; }
+.prog .binary { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.gact { display: flex; justify-content: flex-end; }
+.cb { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cb input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.cb:hover { background: var(--hover); }
+.btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.btn[aria-disabled="true"]:hover { transform: none; box-shadow: none; }
+.goal-note { order: 5; flex-basis: 100%; display: flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--muted); }
+.goal-note svg { align-self: center; }
+dialog.complete fieldset.outcomes { border: 0; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+dialog.complete fieldset.outcomes legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 6px; }
+dialog.complete fieldset.outcomes label { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; padding: 0 10px; border: 1.5px solid var(--field-line); border-radius: 8px; font-weight: 500; font-size: 14px; cursor: pointer; }
+dialog.complete fieldset.outcomes label:has(input:checked) { border-color: var(--ink); box-shadow: 2px 2px 0 var(--shadow-ink); font-weight: 600; }
+dialog.complete fieldset.outcomes input { width: 16px; height: 16px; margin: 0; padding: 0; border: 0; accent-color: var(--primary); display: inline; flex: none; }
+
+/* -- week and team -- */
+.chart-card { display: flex; flex-direction: column; }
+.chart-card h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.chart-card .sub { font-size: 12.5px; color: var(--muted); }
+.wk { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 12px; }
+.wk .d { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wk .lab { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk .lab.over { color: var(--late); }
+.wk .area { position: relative; width: 56%; max-width: 64px; border-bottom: 1.5px solid var(--edge-ink); }
+.wk .frame { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px dashed var(--field-line); border-bottom: 0; border-radius: 4px 4px 0 0; }
+.wk .fill { position: absolute; left: 5px; right: 5px; bottom: 0; background: var(--tone-sky); border: 1.5px solid var(--edge-ink); border-bottom: 0; border-radius: 3px 3px 0 0; }
+.wk .fill.over { background: var(--tone-rose); }
+.wk .dn { font-size: 12.5px; color: var(--muted); }
+.wk .dn.today { color: var(--ink); font-weight: 700; text-decoration: underline 2px; text-underline-offset: 4px; }
+.note { font-size: 13px; margin-top: 10px; }
+.note .warn { font-weight: 600; }
+.team { display: grid; grid-template-columns: 116px minmax(0, 1fr) 100px; column-gap: 12px; row-gap: 10px; align-items: center; margin-top: 12px; font-size: 13px; }
+.team .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .lane { position: relative; height: 22px; border-left: 1.5px solid var(--edge-ink); }
+.team .cap { position: absolute; left: 0; top: 0; bottom: 0; border: 1.5px dashed var(--field-line); border-left: 0; border-radius: 0 4px 4px 0; }
+.team .pl { position: absolute; left: 0; top: 5px; bottom: 5px; background: var(--tone-sky); border: 1.5px solid var(--edge-ink); border-left: 0; border-radius: 0 3px 3px 0; }
+.team .pl.over { background: var(--tone-rose); }
+.team .off { position: absolute; inset: 0; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--hatch) 5px 10px); }
+.team .val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.team .val.over { color: var(--late); }
+.team-notes { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin-top: 12px; }
+.team-notes .over { font-weight: 600; }
+.foot-note { font-size: 12.5px; color: var(--muted); margin-top: auto; padding-top: 10px; }
+
+/* a narrow list: under 480 px the horizon goes and the title may take two lines beside the status. Under 360 px (a phone,
+   or a 1024 px laptop with the menu open) the row is the phone row: title; client · project on a full-width line of its
+   own (two lines at most); then what makes you act (overdue day, priority, block or «Programa») beside the status */
+.list-card { container: list / inline-size; }
+@container list (max-width: 480px) { .lc-head .horizon { display: none; } }
+@container list (max-width: 400px) { .lc-foot .link .long { display: none; } .lc-foot .link .short { display: inline; } }
+@container list (max-width: 520px) {
+  .imm .grp { flex-wrap: wrap; row-gap: 2px; }
+  .imm .grp .mores { margin-left: 0; flex-basis: 100%; }
+  .imm .grp .mores:not(:has(.more:not([hidden]))) { display: none; }
+}
+@container list (max-width: 360px) {
+  .rows > li { grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "chk title title" ". proj proj" ". meta acts"; row-gap: 0; column-gap: 10px; padding: 5px 0; }
+  .rows > li.nometa { grid-template-areas: "chk title title" ". proj acts"; }
+  /* a step keeps two lines: its title, then when · client beside «Completa…» */
+  .rows.steps > li, .rows.steps > li.nometa { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "line acts"; row-gap: 2px; }
+  .rows:not(.steps) .line { display: contents; }
+  .rows:not(.steps) .meta { grid-area: meta; flex-wrap: wrap; row-gap: 2px; column-gap: 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .rows:not(.steps) .meta .sepd::before { content: none; }
+  .rows:not(.steps) .line .proj, .rows:not(.steps) .line .proj.own { grid-area: proj; font-size: 12.5px; line-height: 1.35; color: var(--muted); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .rows:not(.steps) .line .proj.sepd::before { content: none; }
+  .rows > li > .chk { align-self: start; margin-top: -1px; }
+  a.title { line-height: 1.25; }
+}
+
+/* ---------- narrower screens ---------- */
+/* goals under 1280 px: the phone row (name and pill; «de qui · quan» across; progress and action below). The four-column
+   table only from 1280 px, where no date breaks. Column headings stay for screen readers. */
+@media (max-width: 1279.98px) {
+  .gtab.hd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; border: 0; }
+  .gtab.row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; column-gap: 16px; }
+  .gtab.row .c-title, .gtab.row .who { grid-column: 1 / -1; }
+  .gtab.row .prog { max-width: 440px; }
+  .gtab.row:nth-child(2) { border-top: 0; }
+}
+@media (max-width: 1023.98px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .topbar { padding: 0 16px; }
+  .topbar .d-only { display: none; }
+  main { padding: 16px 16px 112px; gap: 14px; }
+  .top-row { grid-template-columns: 1fr; }
+  .cols { grid-template-columns: 1fr; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar a[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .tabbar svg.i { width: 22px; height: 22px; }
+  html { scroll-padding-bottom: 5rem; }
+}
+@media (max-width: 639.98px) {
+  .ph h1 { font-size: 24px; }
+  .ph .clock { font-size: 20px; }
+  .ph .acts { width: 100%; margin-left: 0; }
+  .ph .acts .att { flex-basis: 100%; justify-content: flex-start; }
+  .ph .acts .att .att-badge { margin-left: auto; }
+  .ph .acts .btn .kbd { display: none; }
+  .jump { display: flex; gap: 6px; overflow-x: auto; }
+  .jump a { font-size: 13px; font-weight: 600; border: 1.5px solid var(--edge-ink); border-radius: 999px; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; background: var(--base-100); white-space: nowrap; text-decoration: none; }
+  .tl .axis span:nth-child(even) { visibility: hidden; }
+  .tl { grid-template-columns: 70px 1fr; }
+  /* the same structure, capped to what fits between the bars */
+  :root { --list-base: min(720px, calc(100svh - 136px)); --list-max: min(720px, calc(100svh - 136px)); }
+  /* the phone row (structure in the 360 px container rule above): bigger targets and 13 px meta */
+  .rows > li { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .meta, .line .proj, .line .proj.own { font-size: 13px; }
+  .chk { width: 24px; height: 24px; }
+  .status, .btn-xs, .rows .btn-xs { height: 30px; }
+  .chip { height: 26px; padding: 0 8px; font-size: 13px; }
+  .btn-xs.btn-sq { width: 32px; }
+  .goals-head .gh-r { margin-left: 0; width: 100%; }
+  .team { grid-template-columns: 88px minmax(0, 1fr) 92px; }
+}
+@media (min-width: 640px) { .jump { display: none; } }
+/* touch: the drawing stays, the hit area grows to 44 px */
+@media (pointer: coarse) {
+  .status, .btn-xs { min-height: 36px; }
+  .chk::before { inset: -10px; }
+  .chip::before { content: ""; position: absolute; inset: -9px -4px; }
+  /* every other control reaches 44 px too (the drawing stays): «Completa…», «…», «+1», «Marca com a fet», the counts */
+  .btn-complete, [data-menu], [data-plus], .cb { position: relative; }
+  .btn-complete::before, [data-plus]::before, [data-menu]::before, .cb::before { content: ""; position: absolute; inset: -4px; }
+  [data-menu]::before, [data-plus]::before { inset: -4px -6px; }
+  .cb::before { inset: -8px 0; }
+  .more::before { content: ""; position: absolute; inset: -11px -4px; }
+  .rows .acts { gap: 10px; }
+  .grp .mores, .lc-foot { gap: 10px; }
+  [data-plus] { min-width: 32px; }
+}
+</style>
+</head>
+<body>
+
+<section class="proposal" aria-label="Proposta">
+  <div class="in">
+    <div>
+      <h1>Proposta de Claude Opus 5.5 · ronda 6</h1>
+      <ul>
+        <li>Sota «El dia», dues columnes de la mateixa alçada: <b>Tasques</b> i <b>Els meus propers passos amb clients</b>. A dalt, fix: «Vençudes» (cada una amb el seu dia) i «Avui». A sota, les dues setmanes vinents per dia, que es desplacen dins la columna.</li>
+        <li><b>Regla de desbordament</b>: les dues llistes fan 520 px (menys si hi ha menys a mostrar); si avui + dues vençudes + el primer dia vinent no hi caben, creixen juntes fins a 600 px. Al mòbil, mai més que l'espai entre les barres. El que encara sobra limita primer «Vençudes» (files senceres, mínim una) i després «Avui», cada una amb els seus comptes; els dies vinents sempre ensenyen el títol del primer dia i una fila.</li>
+        <li><b>Desplaçament simple</b>: cada part és una zona de desplaçament normal. Els dies vinents arriben sempre al peu, així que mai queda un buit mentre hi ha files amagades. <b>Una fila tallada no es pot llegir malament</b>: a dalt, una franja opaca enganxada tapa sencer el que hi passa per sota, i la seva vora discontínua és on comença la primera fila sencera (als dies vinents, la franja diu de quin dia és i porta «↑ 2 tasques més amunt · Demà»). A baix, la fila tallada (amb el nom) s'esvaeix fins a la vora discontínua, i el peu diu «↓ 9 tasques més avall · dl. 14–dc. 23 des.». Els comptes diuen sempre direcció, quantes i quins dies, en dues línies si cal. Cada compte desplaça una pàgina, començant per una fila sencera. Amb el teclat, la fila amb el focus queda sencera a la vista, i el fos i la franja es queden.</li>
+        <li><b>Els meus objectius</b> a tota l'amplada. A sota, <b>La teva setmana</b> | <b>L'equip avui</b>. La part de dalt no canvia (aquí, simplificada).</li>
+        <li>Es pot provar: la casella fa la tasca «Feta» i es desfà amb la mateixa casella («Desfés: …»). «Programa» reserva la primera hora lliure d'avui. Quan no en queda cap, totes les files que en necessiten passen a «Planifica un altre dia». «Completa…», «Cancel·la el pas» i «Tanca l'objectiu…» desen el que hi has escrit. «Veure-les totes a Tasques», «Veure'ls tots al pipeline», «Tots els objectius», «Capacitat de l'equip» i el nom d'un objectiu tancat obren la seva pàgina i, en tornar, la pàgina és on era.</li>
+      </ul>
+      <div class="ctl" role="group" aria-label="Controls de la maqueta">
+        <button type="button" data-set="theme=dark">Fosc</button>
+        <button type="button" data-set="theme=light">Clar</button>
+        <button type="button" data-set="phone=0">Escriptori</button>
+        <button type="button" data-set="phone=1">Mòbil 390 px</button>
+        <button type="button" data-set="empty=0">Amb dades</button>
+        <button type="button" data-set="empty=1">Estats buits</button>
+        <button type="button" data-set="busy=0">Dia normal</button>
+        <button type="button" data-set="busy=1">Matí carregat</button>
+      </div>
+    </div>
+    <div>
+    <details open>
+      <summary>Ronda 6 · crítiques de Grok 4.7 (8,5) i GPT 6.2 (9,1)</summary>
+      <ol>
+        <li><b>Nota del propietari i Grok 1 · la fila tallada es llegia com una fila (projecte, «Programa» o estat sense el nom)</b>: fet. El desplaçament continua pla (decisió del propietari). A la vora de dalt de cada part hi ha una franja opaca, enganxada i part de la llista (no ocupa lloc), que tapa sencer el que hi passa per sota: arriba fins on comença la primera cosa sencera (una fila o, als dies vinents, un títol de dia). El tros d'una fila no es veu mai sense el seu nom, i la vora discontínua és la vora de sota de la franja, exactament al tall. Als dies vinents la franja fa de títol enganxat: si el títol del dia ha quedat a sota, diu el dia de la primera fila («dt. 15 des.») i porta «↑ 4 tasques més amunt · Demà–dl. 14 des.». Ja no hi ha títols enganxats, i un dia amb totes les files a dalt no es queda sol. A vençudes i avui la franja és només la tapa (els comptes continuen a la capçalera). A la vora de sota, la fila tallada (que ensenya el nom) s'esvaeix del tot sobre la part que es veu, fins a la vora discontínua, que queda opaca. Si un compte demana més del màxim, el navegador s'atura al final i la franja tapa el tros de dalt. Les posicions de Grok: roda de 70 px a 1440 → «Tancar les hores…» queda sota la franja i es veuen «dl. 14 des.» i «Migrar el blog…» sencers; 250 px → franja «dt. 15 des.» i «Revisar els textos legals» sencera; 390 amb 36 px → franja «Demà dv. 11 des.» i «Tancar les hores…» sencera; 1024 carregat amb 48 px a vençudes → la franja tapa «Respondre la incidència…», i no queda cap «Programa» ni estat sense nom. <code>claude-r6/measure.mjs</code>: 319 posicions de repòs a 1440, 1280, 1180, 1024 i 390, normal i carregat (roda de 30, 70, 120, 230, −40 i ±600 px, i els comptes fins al final i de tornada). En cap n'hi ha res visible sota la franja sense la seva part de dalt, i la vora sempre és a ±1,6 px del tall. Tampoc hi ha cap buit de més de 16 px amb files amagades ni cap fila amagada sense el seu compte. Preu, acceptat amb el desplaçament pla: mentre passa una fila, la franja pot fer fins a una fila d'alt; i en 37 aturades de roda, una part limitada a una fila no en mostra cap de sencera (abans 32, aleshores amb el tros a la vista). Rebutjat, només la forma: el fos de Grok a dalt (de la tinta al transparent sobre el tros). La franja opaca no deixa res mig llegible (nota del propietari).</li>
+        <li><b>Grok 2 i nota del propietari · entre 1024 i 1280, i al mòbil, el compte perdia els dies</b>: fet. Els dies es veuen sempre, a totes les amplades, als comptes de vençudes i dels dies vinents (els d'avui ja diuen «d'avui»). Fora les regles que amagaven els dies (menys de 520 px) i el nom (menys de 400 px). Si no hi caben, el compte fa dues línies, «↓ 11 tasques més avall» i, a sota i en text mut, «Demà–dc. 23 des.», més atapeïdes perquè el peu creixi poc. La prova llegeix <code>innerText</code> (el que es veu) i calcula ella mateixa els dies de les files amagades. Falla si el compte visible no diu direcció, quantes i quins dies, o si queda retallat. Les files en repòs són les de la ronda 5 a totes les amplades (1440: 559 px, 2/2, 3/3 i «Demà» amb dues files; 1024: 1 vençuda i 3 d'avui; mòbil: 708 px).</li>
+        <li><b>Grok 3 i nota del propietari · amb el focus, el fos desapareixia</b>: fet. Fora el <code>mask-image: none</code>. El contorn de focus es dibuixa per sobre de la franja. Mesurat: 35 parts enfocades amb una fila tallada a sota, totes amb el fos.</li>
+        <li><b>GPT 1 · «Tots els objectius» i «Capacitat de l'equip» anaven a <code>#</code></b>: fet. Obren Objectius i Planificació › Capacitat de l'equip (pàgines esbossades). En tornar (Enrere o «Torna a Avui»), la pàgina i cada zona són on eren i el focus torna a l'enllaç. Provat a 1440 i a 390 tàctil.</li>
+        <li><b>GPT 2 · tancar un objectiu posava la nota sencera a la capçalera</b>: fet. La capçalera només diu com ha acabat: «✓ Formació en accessibilitat · Tancat: Parcial.» (goals.closedAs). El nom obre el detall de l'objectiu tancat amb el resultat, qui el va tancar i la nota, i el focus hi va. La nota s'anuncia en desar-la.</li>
+        <li><b>GPT 3 · «Planifica un altre dia» barrejava dues setmanes sota «Setmana del 7 al 13 de desembre»</b>: fet. La llista es diu «Propers dies amb hores lliures».</li>
+        <li><b>Trobat en provar</b>: fet. (a) A la ronda 5, les pàgines esbossades (Tasques, Pipeline, Planificació) es dibuixaven sota Avui en lloc de substituir-la: <code>main</code> amb <code>display: flex</code> passava per sobre de <code>[hidden]</code>. La prova mirava l'atribut; ara mira el que es veu. (b) La geometria de les parts es pren de les caixes (fraccionals) i no d'<code>offsetTop</code>, perquè els comptes i la franja coincideixin amb el dibuix al píxel. (c) Quan una capçalera guanya una línia de comptes, els dies vinents es tornen a comptar. (d) El desplaçament que fa el navegador cap a un control enfocat deixa el marge de la franja, com el que fa la pàgina.</li>
+        <li><b>Mantingut</b> (ho demanaven tots dos): l'ordre, les dues columnes de la mateixa alçada i els 559 px al dia normal de 1440. Al mòbil, 708 px. També la fila, el projecte sencer, la casella de 20 / 24 px amb 44 px tàctils (comptes 223 i 276 × 44) i el contrast. Es queden «fins al dj. 24 des.», «Completa…», «Marca com a fet», «Encara no», «1 / 3», «3 de 4» i «Desfés: …», així com els textos desats i «Planifica un altre dia». Igual els enllaços que tornen al punt de lectura, la taula d'objectius apilada sota 1280, «Per tancar» amb l'última paraula i res de <code>scrollend</code>. Teclat: 2.030 parades de Tab i Maj+Tab, totes amb la fila sencera i lliure de la franja.</li>
+        <li><b>Rebutjat</b>: res de fons. De Grok 1 només la forma (fos → franja opaca, per la nota del propietari).</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 5 · crítiques de Grok 4.7 (8,4) i GPT 6.2 (9,1)</summary>
+      <ol>
+        <li><b>Nota del propietari i Grok 1 · una volta curta deixava 64 px buits, amagava la fila de sobre i el compte només baixava</b>: fet, simplificant en lloc d'afegir peces (nota del propietari). Fora l'assentament (<code>scrollend</code>), el retall (<code>clip-path</code>), l'espaiador i el préstec del peu: unes 120 línies menys. Ara cada part és una zona de desplaçament normal i els dies vinents omplen fins al peu (flex). Així no pot quedar cap franja buida mentre hi ha files amagades, a cap amplada. Cada vora on queda alguna cosa té el seu compte, amb direcció, quantes i quins dies: «↑ 2 tasques més amunt · Demà» a la vora de dalt dels dies vinents, al costat del títol de dia enganxat, i «↓ 9 tasques més avall · dl. 14–dc. 23 des.» al peu. Les vençudes i avui tenen tots dos comptes a la seva capçalera (sense els dies, que ja diu cada fila; en una línia pròpia quan la llista fa 520 px o menys). Cada compte desplaça una pàgina, començant per una fila sencera. Si el compte desapareix perquè ja no queda res cap a aquella banda, el focus passa a l'altre. El lector sent què hi ha ara a la vista. Un fos curt sobre la fila tallada a la vora i, només quan un títol de dia és enganxat a dalt, sota d'aquest títol. Mesurat (<code>claude-r5/measure.mjs</code>) a 1440, 1280, 1180, 1024 i 390, en dia normal i carregat, a les dues llistes: 289 posicions de repòs (roda de 30, 70, 120, 230, −40 i ±600 px, i els comptes avall fins al final i amunt fins al principi). Cap té un buit de més de 16 px amb files amagades ni una fila amagada sense el seu compte. La volta de 70 px de Grok a 1440: «↑ 2 tasques més amunt · Demà», «↓ 9 tasques més avall · dl. 14–dc. 23 des.», sense cap buit. Rebutjat, i és el preu que el propietari accepta: després d'una roda, una vora pot tallar una fila (en 32 de les aturades de roda, una part limitada a una fila no en mostra cap de sencera). El fos i el compte ho diuen. També s'ha provat <code>scroll-snap</code> per proximitat: no millorava les aturades de roda i movia 58 focus, així que fora.</li>
+        <li><b>Grok 2 · entre 1024 i 1180 la taula d'objectius partia les dates</b>: fet. Per sota de 1280 px, la fila del mòbil: nom i pastilla, «de qui · quan» a tota l'amplada, i progrés (fins a 440 px) i acció a sota. Les capçaleres de columna només les sent el lector. La taula de quatre columnes, només a partir de 1280. La pastilla «Per tancar» va enganxada a l'última paraula del nom (mai sola en una línia) i el període no es parteix mai («30 nov.–6 des.» va sencer).</li>
+        <li><b>Grok 3 · la casella d'una tasca feta es deia «Completa»</b>: fet. «Completa: …» quan és oberta i «Desfés: …» quan és feta. El text visible «Feta» es queda.</li>
+        <li><b>Grok 4 · al dit, controls per sota de 44 px</b>: fet amb el mateix <code>::before</code>, i el dibuix no canvia. Mesurat a 390 tàctil: casella 44 × 44, «Programa» 104 × 44, «Completa…» 124 × 44, «…» 44 × 44, «+1» 44 × 44, «Marca com a fet» 147 × 44, comptes 109 × 44 i 120 × 44. Entre «Completa…» i «…», i entre els dos comptes, hi ha 10 px perquè les àrees no se solapin.</li>
+        <li><b>GPT 1 · les confirmacions perdien el text escrit</b>: fet. «Com ha anat» i el motiu de cancel·lació es desen al registre de mostra. El pas tancat es queda al seu lloc com a registre, igual que una tasca feta: ratllat, «Fet» o «Cancel·lat», i «Com ha anat: «…»» o «Motiu: «…»». La capçalera del grup compta «Avui 0 · 1 tancat», i la llista del pipeline també ho mostra. La nota de «Tanca l'objectiu…» queda a la capçalera dels objectius («Tancat: … · Parcial · «…»»). Les tres coses s'anuncien («Com ha anat desat: …», «Nota desada: …»). Esc i «Cancel·la» continuen sense desar res.</li>
+        <li><b>GPT 2 i nota del propietari · «Programa» semblava disponible sense hora lliure</b>: fet. La disponibilitat es calcula per a tota la llista a cada reserva. Quan no queda cap hora fins a les 19, cap fila mostra «Programa»: totes les que en necessiten passen a «Planifica un altre dia», que obre Planificació amb aquella tasca marcada. Ho anuncia la mateixa reserva: «Avui ja no queda cap hora lliure: les 4 que falten es poden planificar un altre dia». Matí carregat: 13:00, 14:00, i llavors les quatre restants.</li>
+        <li><b>GPT 3 i nota del propietari · els peus portaven a <code>#</code></b>: fet. «Veure-les totes a Tasques» i «Veure'ls tots al pipeline» obren la llista sencera (aquí, una pàgina esbossada, amb el menú lateral a Tasques o Clients). «Torna a Avui» i el botó Enrere del navegador tornen al mateix punt de lectura: la pàgina i cada zona, amb el focus a l'enllaç d'on s'havia sortit. Provat a 1440 i a 390 tàctil: [454, 300] → [454, 300] i [802, 300] → [802, 300]. Per això la restauració del desplaçament la fa la pàgina, no el navegador. «Planifica un altre dia» torna igual.</li>
+        <li><b>Trobat en provar</b>: fet. (a) Prémer un control d'una fila mig visible ja no la desplaça a sota del dit: abans el clic queia en un altre lloc. Ara el focus porta la fila sencera a la vista només amb el teclat. (b) La llista que es passa del sostre per 8 px o menys hi cap traient el farciment del peu: a 1180 es veuen els 4 passos (597 px).</li>
+        <li><b>Mantingut</b> (ho demanaven tots dos): ordre, dues columnes de la mateixa alçada, 559 px al dia normal de 1440 (vençudes 2/2, avui 3/3, «Demà» amb dues files). A 1024 × 800 carregat: 1 vençuda, 2 d'avui (abans 3: els comptes ara tenen una línia pròpia) i «Demà» amb dues files. A 1180 carregat, els 4 passos. Al mòbil, 708 px fins a la barra. Es mantenen la fila, el projecte sencer, la casella de 20 / 24 px, el contrast, «fins al dj. 24 des.», «Completa…», «Marca com a fet», «Encara no», «1 / 3» i «3 de 4», la tasca feta al seu lloc, «+1», el diàleg de tancament, el menú «…» i les zones buides iguals (195 px). El teclat té 2.031 parades de Tab i Maj+Tab: totes amb la fila sencera i lliure del títol enganxat.</li>
+        <li><b>Rebutjat</b>: de Grok 1, només la forma. Ni la parada «més propera que ompli» ni el botó que segueix la direcció del darrer gest: el propietari vol el mecanisme més simple, i ara hi ha un compte per a cada direcció a la seva vora.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 4 · crítiques de Grok 4.7 (8,3) i GPT 6.2 (8,8)</summary>
+      <ol>
+        <li><b>Comú · «+1» no feia res</b> (Grok 4, GPT 3) — fet. Suma 1 al registre de mostra, la barra i el «1 / 3» canvien i el lector ho sent («Tancar tres clients nous: 2 / 3.»). El focus es queda al botó. A 3 / 3 el botó queda inactiu (<code>aria-disabled</code>, sense perdre el focus) i s'anuncia «Objectiu assolit».</li>
+        <li><b>GPT 3 · «Tanca l'objectiu…» apuntava a l'inici</b> — fet. Ara és un botó que obre el tancament de l'app (goals.closeTitle, closeHelp, outcome, closeNote): «Res es tanca sol: tu decideixes com ha anat», Resultat obligatori (Assolit, Parcial, No assolit, Descartat) i Nota. Esc i «Cancel·la» no tanquen res i tornen el focus al botó. «Tanca» treu l'objectiu de la llista activa (el recompte passa de 4 a 3), en deixa la nota «Tancat: Formació en accessibilitat · Parcial» a la capçalera i ho anuncia.</li>
+        <li><b>Grok 1 · cada fila heretava l'alçada de la més alta</b> (i nota 1 del propietari) — fet. Fora el <code>min-height</code> igualat: les files d'una part limitada s'encadenen per l'alçada real fins on hi caben senceres, i el que sobra baixa als dies vinents. A 1024 × 800 amb el menú i <code>?busy=1</code>: 1 vençuda + «4 vençudes més», 3 d'avui + «2 tasques d'avui més» i «Demà» amb una fila (abans 2 d'avui). Si una fila és més alta que el lloc de la seva part, es veu igualment sencera.</li>
+        <li><b>Grok 2 · la roda deixava una fila tallada i clicable</b> (i nota 2 del propietari) — fet, amb dues peces. (a) En aturar-se el desplaçament (<code>scrollend</code>; 160 ms on no n'hi ha) la part s'assenta a l'inici de fila més proper: la fila tallada a dalt o es veu sencera o surt, el que quedi més a prop. No sempre «el mínim que la deixa sencera», com proposava Grok: amb una volta llarga la roda tornaria enrere més de mitja fila i lluitaria amb la persona. Una fila amb el focus que encara es veu es queda sencera. (b) El que queda sota l'última fila sencera es retalla (<code>clip-path</code> sobre el contingut): no es dibuixa ni rep el clic, tampoc mentre el desplaçament dura. Mesurat: 48 voltes de roda (70, 230 i −40 px) a cada part que desplaça, a 1024, 1180, 1440 i 390, normal i carregat. Cap fila tallada en aturar-se, i el punt mig de la franja retallada no toca cap fila.</li>
+        <li><b>Grok 3 · 1180 carregat: 89 px en blanc i l'últim pas amagat per 5 px</b> (i nota 3 del propietari) — fet. Els dies vinents poden agafar fins a 8 px del farciment del peu, i una llista que passa del sostre per 8 px o menys hi cap. A 1180 carregat i normal, ara es veuen els 4 passos (600 px). Els dies vinents sempre arriben al peu: si la fila següent no hi cap, el lloc sobrant queda dins la zona i la vora discontínua toca el peu, com demanava Grok. A 1440 normal, 559 px com abans.</li>
+        <li><b>GPT 1 · una tasca feta encara demanava feina</b> (i nota 4 del propietari) — fet. En marcar-la, deixa de comptar («Vençudes 1 · 1 feta») i perd la marca de vençuda, la prioritat i «Programa». En lloc de l'estat diu «✓ Feta», amb text i no només color. Es queda al seu lloc per poder-la desfer amb la mateixa casella. Quan es reobre, torna l'estat desat (provat amb «En revisió») i s'anuncia: «torna a estar oberta: Pendent».</li>
+        <li><b>GPT 2 · «Programa» podia caure sobre una hora ocupada</b> (i nota 4 del propietari) — fet. Busca la primera hora lliure d'1 h a partir d'ara (11:15, en quarts) i no trepitja cap bloc, cap bloc de tasca ni el calendari («Ocupat» de 15 a 16). Primer surt 13:00, després 14:00 (no 15:00), després 17:30. La reserva es dibuixa a «El dia» i les hores de «Ara», la barra d'avui de «La teva setmana» i la teva fila de «L'equip avui» canvien amb ella. Si no queda cap hora fins a les 19, la fila diu «Avui no queda cap hora lliure» i el lector rep on planificar-la. Matí carregat: 13:00, 14:00 i, a la tercera, cap hora.</li>
+        <li><b>Mantingut</b> (ho demanaven tots dos): ordre, dues columnes de la mateixa alçada, 559 px al dia normal de 1440 (vençudes 2/2, avui 3/3, «Demà» amb dues files, «10 tasques més avall»), el sostre de 708 px al mòbil (el peu acaba a y 780, a la barra), la fila i el projecte sencer, la casella de 20 / 24 px amb 44 px tàctils, el contrast, «fins al dj. 24 des.», «Completa…», «Marca com a fet», «Encara no», «1 / 3» i «3 de 4». També el teclat (de 195 a 251 parades per vista; cap fila no sencera ni sense el clic al centre) i «N més» fins al final. El menú «…», Esc i «Cancel·la» als passos, l'estat que es manté i les zones buides iguals i fora del tabulador.</li>
+        <li><b>Rebutjat</b>: res de les dues crítiques. Només un canvi de forma a Grok 2: s'assenta a la fila més propera, no sempre enrere (motiu a dalt).</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 3 · crítiques de Grok 4.7 (7,8) i GPT 6.2 (8,1)</summary>
+      <ol>
+        <li><b>Comú · el focus entrava sota la coberta i «N més» deixava trossos de fila</b> (Grok 2, GPT 1) — fet, amb un mecanisme més simple en comptes de pedaços (nota del propietari). Fora el scroll-snap obligatori i fora la coberta. Cada part (vençudes, avui, dies vinents) és una zona de desplaçament normal: la seva alçada és sempre un nombre enter de files des d'on és (en repòs, després de «N més», després d'un focus i després d'un desplaçament lliure, quan s'atura). En cada <code>focusin</code> d'una fila, la fila es posa sencera sota el títol de dia enganxat (moure's avall: el mínim desplaçament; amunt: a dalt). «N més» porta la primera fila no sencera a dalt, amb el focus al títol; al final, «Torna amunt». Mesurat a 1024 (menú obert), 1180, 1440 i 390 × 844, normal i <code>?busy=1</code>: de 195 a 255 parades de Tab i Maj+Tab per vista, 0 amb la fila no sencera o sense rebre el punt central; «N més» fins al final a cada zona, cada pas amb files senceres.</li>
+        <li><b>Grok 1 · al mòbil, el matí carregat passava de la pantalla</b> — fet. El sostre al mòbil és <code>100svh − 136px</code> i el JS ja no hi suma res: a 390 × 844 Tasques fa 708 px (de y 72 a 780, la vora de la barra de pestanyes), amb 1 vençuda + «4 vençudes més», 4 d'avui + «1 tasca d'avui més», «Demà» amb una fila i el peu a la vista. Passos, 608 px.</li>
+        <li><b>GPT 2 · «Avui» s'amagava a 1180 carregat</b> — fet a mitges. Quan avui no hi cap sencer (passa després de limitar les vençudes a una), «Avui» té el seu propi «N tasques d'avui més» explícit a la capçalera, com demanava GPT. 1440 carregat: les 5 d'avui; 1180: 4 + «1 tasca d'avui més»; 1024 amb menú: 2 + «3 tasques d'avui més». Rebutjat: encongir els dies vinents per sota del títol del primer dia i una fila (Grok ho demana explícitament i ho manté de la ronda 2) i passar de 600 px (valor del propietari).</li>
+        <li><b>Grok 3 · 1024 amb menú: una vençuda amagada i el projecte retallat</b> — fet a mitges. Projecte: si no hi cap, passa a una línia pròpia (fins a dues, sense punts suspensius); mesurat sense cap títol ni projecte retallat a les 8 vistes. L'estat només baixa de línia per sota de 360 px de contenidor (abans 480). La fila que no hi cap ja no es tapa: la zona s'encongeix fins a l'última fila sencera. El que no es pot: a 1024 amb el menú obert, cada llista fa 336 px, la fila és la de mòbil (≈ 90 px per vençuda) i 600 px només donen 1 vençuda + «1 vençuda més» amb avui sencer i «Demà». La nota falsa de la ronda 2 («no limita res a 1024») es treu.</li>
+        <li><b>GPT 3 · Esc completava un pas</b> — fet. El <code>returnValue</code> es buida a cada obertura; només el botó del formulari aplica res. Esc i «Cancel·la» deixen la fila on era i tornen el focus al botó d'origen.</li>
+        <li><b>GPT 4 · el selector d'estat perdia el canvi; el menú «…» no responia</b> — fet. L'estat es desa al mateix registre de mostra que la casella i el color canvia al moment (i ho anuncia). «…» obre «Edita», «Converteix en tasca» i «Cancel·la el pas» (fletxes, Esc i focus de tornada), cada un amb el seu formulari.</li>
+        <li><b>GPT 5 · l'el·lipsi amagava el projecte</b> — fet: el criteri ja no és l'espai concedit sinó si el nom concret desborda (<code>scrollWidth &gt; clientWidth</code>); llavors va a línia pròpia.</li>
+        <li><b>Nota del propietari · 520 → 600 i el mòbil entre barres</b> — fet: creixen juntes fins a 600 px a escriptori; al mòbil mai més de l'espai entre les barres.</li>
+        <li><b>Mantingut</b> (ho demanaven tots dos): ordre, dues columnes de la mateixa alçada, 520 px al dia normal de 1440 (ara 559: les dues vençudes, les 3 d'avui i «Demà» sencers), la fila i el projecte en línia pròpia al mòbil, casella de 24 px / 44 px tàctil, contrast, escala dels gràfics, «Encara no», «Marca com a fet», «1 / 3» i «3 de 4», la roda que passa a la pàgina, zones que només són tabulador quan desborden, columnes buides a 202 px.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 2 · crítiques de Grok 4.7 (6,5) i GPT 6.2 (7,5)</summary>
+      <ol id="log">
+        <li><b>Comú 1 · les vençudes es plegaven massa aviat i, obertes, treien «Avui» de la vista</b> — fet. Fora el plegat. «Avui» es veu sencer sempre; les vençudes ensenyen les files senceres que hi caben (mínim una) i «N més» a la seva capçalera, que desplaça només les vençudes. A columna estreta (1024–1200 px amb menú) l'estat baixa a la segona línia perquè el títol no es parteixi; si encara no hi cap, les dues llistes creixen juntes fins a 600 px. Mesurat: el dia normal no limita res a 1024, 1100, 1180, 1280, 1366, 1512 ni a 390 px. Matí carregat: 1 vençuda + «4 més» i les 5 d'avui (1440); 2 + «3 més» al mòbil. Rebutjat de Grok: una sola franja amb «Vençudes» i «Avui» enganxats (les files d'avui hi poden sortir de la vista).</li>
+        <li><b>Comú 2 · files tallades a la vora i pel botó</b> — fet. A cada zona, la fila que no hi cap sencera (i el títol d'un dia que es queda sense files) queda coberta amb 8 px de fos; la coberta pren el punter. Desplaçament fila a fila (scroll-snap sota el títol del dia). «N més avall» porta la primera fila no sencera a dalt, sencera, i hi mou el focus (al títol): si el botó desapareix, el focus ja és a la llista. El recompte compta tota fila que no es veu sencera.</li>
+        <li><b>Comú 3 · mòbil: client i projecte</b> — fet. Fila de mòbil: títol / client · projecte en línia pròpia (fins a dues línies, sense punts suspensius) / el que fa actuar (dia vençut, prioritat, bloc o «Programa») al costat de l'estat. Casella de 24 px i, amb punter tàctil, àrea de 44 px a la casella, «Programa» i «N més».</li>
+        <li><b>Grok 4 · objectius a 1024–1180 i «Fet»</b> — fet. Columna d'acció de 164 px a tot arreu; el control diu «Marca com a fet» (goals.markDoneShort); el progrés segueix dient «Encara no» (goals.notDone). Rebutjat de GPT: «Pendent» per a l'objectiu binari («Pendent» és un estat de tasca; l'app diu «Encara no»).</li>
+        <li><b>Grok 5 · la franja es menjava la roda</b> — fet. La coberta és absoluta i no allarga res; cap zona té overscroll-behavior: en arribar al final, la roda passa a la pàgina.</li>
+        <li><b>Grok 6 · regions que no es mouen però són tabulador</b> — fet. Les tres zones només són regió amb tabindex quan desborden.</li>
+        <li><b>Grok 7 · fletxa de l'estat #888</b> — fet: color de la tinta de cada tema.</li>
+        <li><b>Grok · projecte retallat a escriptori</b> — fet a mitges: si al projecte li queden menys de ~10em, baixa a una línia pròpia; si no, encara es pot retallar al final (és el que menys fa actuar).</li>
+        <li><b>GPT 4 · accions sense resposta</b> — fet: casella (aria-checked, ratllat, avís al lector), «Programa» (1 h al primer forat: «bloc 14:00»), «Completa…» (formulari; la fila surt i el focus passa a la següent). El menú «…» no es simula.</li>
+        <li><b>GPT 5 · format del progrés i capçaleres al mòbil</b> — capçaleres: fet (amagades a la vista, no al lector). Unificar «1 / 3» i «3 de 4»: rebutjat (decisió del propietari: són goals.countOf i goals.itemsOf).</li>
+        <li><b>Grok · pregunta sobre les llistes buides</b> — decidit pel propietari: es redueixen (estat buit: 202 px cada una, iguals).</li>
+        <li><b>Valors del propietari aplicats</b>: prioritat només si és alta o urgent («↑ Alta»); cap «sense bloc», només «Programa»; cap «Setmana passada»; «Completa…» com a l'app; objectius amb «1 / 3».</li>
+        <li><b>Mantingut</b> (els dos ho demanaven): ordre i geometria, escala lineal comuna dels gràfics, contrast, frases buides, «fins al dj. 24 des.» (s'amaga a columna estreta), «N tasques més avall».</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Versió 1 · rondes amb el jutge</summary>
+      <ol>
+        <li>Rondes 1–6 amb el jutge Codex: global 6 sense millora; la versió 1 és a claude.html, amb el registre sencer.</li>
+      </ol>
+    </details>
+    </div>
+  </div>
+</section>
+
+<div class="phone-frame"><iframe id="phone-if" title="Avui en un mòbil de 390 px"></iframe></div>
+
+<div class="app">
+  <aside class="side" aria-label="Menú">
+    <div class="brand"><svg viewBox="16 16 96 96" aria-hidden="true"><polygon points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89" fill="var(--mark-silhouette)"/><polygon points="36,89 56,39 64,59 52,89" fill="var(--mark-retorn)"/><polygon points="56,39 74,44 84,69 76,89" fill="var(--mark-revers)"/></svg>Whitespring</div>
+    <nav class="nav" aria-label="Menú principal" id="nav"></nav>
+    <div class="side-foot">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg><span>Redueix el menú</span></a>
+      <div class="account">
+        <span class="avatar" aria-hidden="true">L</span>
+        <span style="min-width:0;flex:1;line-height:1.25"><b style="display:block;font-size:14px">Laia Puig</b><span class="muted" style="font-size:12px">laia@exemple.cat</span></span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="page">
+    <header class="topbar">
+      <span class="timer-idle">Cap temporitzador en marxa</span>
+      <button class="btn btn-sm d-only"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z"/></svg>Reprèn: proves de càrrega</button>
+      <span class="spacer"></span>
+      <button class="btn btn-sm d-only"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Cerca <span class="kbd">⌘K</span></button>
+      <button class="btn btn-sm d-only"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/></svg>Assistent <span class="kbd">⌘J</span></button>
+      <button class="btn btn-sm btn-sq" aria-label="Avisos"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    </header>
+    <main id="main"></main>
+    <main id="view" hidden></main>
+  </div>
+</div>
+<nav class="tabbar" aria-label="Pestanyes" id="tabbar"></nav>
+<div class="sr" aria-live="polite" id="live"></div>
+<dialog class="complete" id="complete-dlg" aria-labelledby="dlg-h"><form method="dialog"></form></dialog>
+<div class="pop" id="step-menu" hidden role="group"><button type="button" data-act="edit">Edita</button><button type="button" data-act="convert">Converteix en tasca</button><button type="button" data-act="cancel">Cancel·la el pas</button></div>
+<div id="probe" aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:1px;visibility:hidden"></div>
+
+<script>
+// ---------------- icons (app/utils/icons.ts) ----------------
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  dots: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>',
+  plan: '<path d="M20 11V7a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H12M3.5 10H20M8 3v4M16 3v4M18 15v6M15 18h6"/>',
+  down: '<path d="m7 10 5 5 5-5"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+}
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+// ---------------- state ----------------
+const qs = new URLSearchParams(location.search)
+const S = { busy: qs.get('busy') === '1', theme: qs.get('theme') || 'dark', empty: qs.get('empty') === '1', phone: qs.get('phone') === '1', shot: qs.has('shot') }
+document.documentElement.dataset.theme = S.theme
+if (S.shot) document.body.classList.add('shot')
+
+// ---------------- data (fictional) · today: dijous 10 de desembre de 2026, 11:12 ----------------
+const TODAY = '2026-12-10'
+const WD = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const WDL = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte']
+const MO = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const dOf = s => new Date(s + 'T12:00:00Z')
+const short = s => { const d = dOf(s); return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}` }
+const longDay = s => { const d = dOf(s); return `${WDL[d.getUTCDay()]} ${d.getUTCDate()} de desembre` }
+const addDays = (s, n) => { const d = dOf(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const TOMORROW = addDays(TODAY, 1)
+const dayTitle = s => (s === TOMORROW ? `Demà` : short(s))
+const STATUS = { pending: 'Pendent', ready: 'Preparada', in_progress: 'En curs', blocked: 'Bloquejada', in_review: 'En revisió' }
+const STATUS_CLS = { ready: 'ready', in_progress: 'doing', blocked: 'blocked' }
+
+const TASKS = [
+  // overdue
+  { id: 't1', title: 'Revisar el contracte de manteniment', project: 'Hotel Mirador · Manteniment 2026', due: '2026-12-07', status: 'pending', prio: 'high', block: null, toSchedule: true },
+  { id: 't2', title: "Enviar l'informe de rendiment de novembre", project: 'Fruites Serra · SEO i analítica', due: '2026-12-09', status: 'in_progress', prio: 'normal', block: '16:00', dur: 1.5, lane: 'Informe de rendiment' },
+  // today
+  { id: 't3', title: 'Enviar el pilot a la cooperativa', project: 'Vall Fosca · Estudi de mercat', due: TODAY, status: 'ready', prio: 'normal', block: '11:30', dur: 0.75, lane: 'Enviar el pilot' },
+  { id: 't4', title: 'Preparar el full de ruta de Ferreteria Puig', project: 'Comercial', due: TODAY, status: 'pending', prio: 'normal', block: '12:15', dur: 0.75, lane: 'Full de ruta' },
+  { id: 't5', title: 'Proves de càrrega a producció', project: 'Bodega Clos · Web nova', due: TODAY, status: 'pending', prio: 'urgent', block: null, toSchedule: true },
+  // next two weeks
+  { id: 't6', title: 'Validar les maquetes amb el client', project: 'Bodega Clos · Web nova', due: '2026-12-11', status: 'ready', prio: 'normal', block: 'dv. 9:30' },
+  { id: 't7', title: 'Tancar les hores de novembre', project: 'Intern · Administració', due: '2026-12-11', status: 'pending', prio: 'normal' },
+  { id: 't8', title: 'Migrar el blog a la plantilla nova', project: 'Bodega Clos · Web nova', due: '2026-12-14', status: 'pending', prio: 'normal' },
+  { id: 't9', title: 'Preparar la sessió de formació', project: 'Hotel Mirador · Manteniment 2026', due: '2026-12-14', status: 'pending', prio: 'high' },
+  { id: 't10', title: 'Revisar els textos legals', project: 'Bodega Clos · Web nova', due: '2026-12-15', status: 'blocked', prio: 'normal' },
+  { id: 't11', title: 'Configurar les analítiques del portal', project: 'Fruites Serra · SEO i analítica', due: '2026-12-16', status: 'pending', prio: 'normal' },
+  { id: 't12', title: 'Esborrany de proposta per a Gestoria Pons', project: 'Comercial', due: '2026-12-16', status: 'pending', prio: 'normal' },
+  { id: 't13', title: 'Segona iteració del pilot', project: 'Vall Fosca · Estudi de mercat', due: '2026-12-17', status: 'pending', prio: 'normal' },
+  { id: 't14', title: 'Retrospectiva del trimestre', project: 'Intern · Equip', due: '2026-12-18', status: 'pending', prio: 'normal' },
+  { id: 't15', title: 'Pujar la web a producció', project: 'Bodega Clos · Web nova', due: '2026-12-21', status: 'pending', prio: 'high' },
+  { id: 't16', title: "Informe final de l'estudi", project: 'Vall Fosca · Estudi de mercat', due: '2026-12-22', status: 'pending', prio: 'normal' },
+  { id: 't17', title: "Tancament d'any: còpies i accessos", project: 'Intern · Administració', due: '2026-12-23', status: 'pending', prio: 'normal' },
+]
+// ?busy=1: a bad morning (5 overdue, 5 today): overdue and today no longer fit and scroll too
+const BUSY = [
+  { id: 'b1', title: 'Respondre la incidència del formulari', project: 'Hotel Mirador · Manteniment 2026', due: '2026-12-04', status: 'pending', prio: 'urgent', block: null, toSchedule: true },
+  { id: 'b2', title: 'Actualitzar el pla de continguts', project: 'Fruites Serra · SEO i analítica', due: '2026-12-08', status: 'pending', prio: 'normal', block: null, toSchedule: true },
+  { id: 'b3', title: 'Revisar la factura del proveïdor', project: 'Intern · Administració', due: '2026-12-09', status: 'pending', prio: 'normal', block: null, toSchedule: true },
+  { id: 'b4', title: 'Trucar a la gestoria', project: 'Intern · Administració', due: TODAY, status: 'pending', prio: 'normal', block: '17:30', dur: 1, lane: 'Trucar a la gestoria' },
+  { id: 'b5', title: 'Penjar les fotos noves al web', project: 'Bodega Clos · Web nova', due: TODAY, status: 'pending', prio: 'normal', block: null, toSchedule: true },
+]
+const STEPS = [
+  { id: 's1', title: 'Trucar per la renovació del contracte', client: 'Hotel Mirador', due: '2026-12-08' },
+  { id: 's2', title: 'Presentació visual amb maquetes', client: 'Bodega Clos', due: TODAY, time: '16:00' },
+  { id: 's3', title: 'Enviar la proposta revisada', client: 'Gestoria Pons', due: '2026-12-11' },
+  { id: 's4', title: 'Reunió de seguiment del trimestre', client: 'Fruites Serra', due: '2026-12-14', time: '10:30' },
+  { id: 's5', title: 'Acabar la formació de l’equip', client: 'Cugat Residencial', due: '2026-12-17' },
+  { id: 's6', title: 'Trucar per tancar el pressupost de 2027', client: 'Vall Fosca', due: '2026-12-22' },
+]
+const GOALS = [
+  { id: 'g4', title: 'Formació en accessibilitat', scope: 'Personal', period: '30 nov.–6 des.', measure: 'items', done: 3, total: 4, toClose: true },
+  { id: 'g1', title: 'Tancar tres clients nous', scope: "D'empresa", period: 'desembre', measure: 'counter', done: 1, total: 3 },
+  { id: 'g2', title: 'Presentar els impostos del trimestre', scope: "D'empresa", period: 'desembre', measure: 'binary', doneAt: null },
+  { id: 'g3', title: 'Publicar la web de Bodega Clos', scope: 'Personal', period: '7–13 des.', measure: 'items', done: 4, total: 7 },
+]
+const WEEK_DATA = [ // minutes (today's comes from today's plan)
+  { date: '2026-12-07', p: 450, w: 480 }, { date: '2026-12-08', p: 180, w: 480 }, { date: '2026-12-09', p: 540, w: 480 },
+  { date: '2026-12-10', p: 360, w: 480 }, { date: '2026-12-11', p: 270, w: 480 },
+]
+const TEAM_DATA = [ // (yours comes from today's plan)
+  { name: 'Laia Puig', p: 360, w: 480, state: 'free', me: true },
+  { name: 'Marc Soler', p: 540, w: 480, state: 'over' },
+  { name: 'Jordi Ferrer', p: 480, w: 480, state: 'ok' },
+  { name: 'Núria Vidal', p: 0, w: null, state: 'off' },
+]
+const h = m => { const v = m / 60; return (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '')).replace('.', ',') }
+
+// today's plan (the «El dia» timeline): fixed blocks, the blocks of today's tasks, the calendar. «Programa» looks for the
+// first free hour from now on in all of them and books it, so the timeline, the week and the team move with it.
+const NOW_H = 11.2, DAY_END = 19
+const FIXED_PLAN = [{ a: 9, b: 10.5, label: 'Comercial: Ferreteria' }]
+const CAL = [{ a: 15, b: 16, label: 'Ocupat' }]
+const hOf = s => { const [H, M] = s.split(':').map(Number); return H + M / 60 }
+const hm = v => `${Math.floor(v)}:${String(Math.round((v % 1) * 60)).padStart(2, '0')}`
+const plannedToday = () => [...FIXED_PLAN, ...currentTasks().filter(t => t.block && /^\d/.test(t.block)).map(t => ({ a: hOf(t.block), b: hOf(t.block) + (t.dur || 1), label: '○ ' + (t.lane || t.title), rose: t.id === 't3' }))].sort((p, q) => p.a - q.a)
+const plannedMin = () => Math.round(sum(plannedToday().map(b => (b.b - b.a) * 60)))
+function freeSlot() {
+  const busy = [...plannedToday(), ...CAL]
+  for (let s = Math.ceil(NOW_H * 4) / 4; s + 1 <= DAY_END + 1e-9; s += 0.25) if (!busy.some(b => s < b.b - 1e-9 && s + 1 > b.a + 1e-9)) return s
+  return null
+}
+const nowHours = () => `Les teves hores d'avui: ${h(plannedMin())} planificades de 8`
+
+// ---------------- shell ----------------
+function renderShell(current = 'today') {
+  const groups = [
+    ['Dia a dia', [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]],
+    ['Projectes i clients', [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox', 2], ['proposals', 'Propostes', 'proposal'], ['conv', 'Converses', 'chat']]],
+    ['Comptabilitat', [['acc', 'Inici', 'pie'], ['sales', 'Vendes', 'invoice'], ['exp', 'Despeses', 'wallet'], ['accs', 'Configuració', 'sliders']]],
+    ['Empresa', [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']]],
+  ]
+  document.getElementById('nav').innerHTML = groups.map(([g, items], gi) => `
+    <div class="nav-group" role="group" aria-labelledby="ng${gi}"><p id="ng${gi}">${g}</p><ul>
+      ${items.map(([k, l, i, n]) => `<li><a class="nav-item" href="#" ${k === current ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${n ? `<span class="count" aria-label="${n} per atendre">${n}</span>` : ''}</a></li>`).join('')}
+    </ul></div>`).join('')
+  document.getElementById('tabbar').innerHTML = [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time'], ['more', 'Més', 'more']]
+    .map(([k, l, i]) => `<a href="#" ${k === current ? 'aria-current="page"' : ''}>${ic(i)}${l}</a>`).join('')
+}
+
+// ---------------- the unchanged top (simplified) ----------------
+function topHTML() {
+  const hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  const x = t => ((t - 8) / 11 * 100).toFixed(2) + '%'
+  const blk = (a, b, label, cls = '') => `<span class="blk ${cls}" style="left:${x(a)};width:calc(${x(b)} - ${x(a)})">${label}</span>`
+  return `
+  <div class="ph">
+    <h1>Dijous, 10 de desembre</h1><span class="clock num" role="timer" aria-label="Ara són les 11:12">11:12</span>
+    <div class="acts">
+      <button class="btn btn-sm att">${ic('warn', 's16')}Necessita atenció<span class="att-badge">3</span></button>
+      <button class="btn btn-sm">${ic('plus', 's16')}Apunta</button>
+      <button class="btn btn-sm">${ic('week', 's16')}Planifica <span class="kbd">L</span></button>
+    </div>
+  </div>
+  <nav class="jump" aria-label="Salta a"><a href="#h-quick">Llista ràpida</a><a href="#h-day">El dia</a><a href="#h-tasks">Tasques</a><a href="#h-steps">Passos amb clients</a></nav>
+  <div class="top-row">
+    <section class="card now" aria-labelledby="h-now">
+      <p class="kicker" id="h-now">Ara</p>
+      <p style="font-weight:700;font-size:18px;margin-top:4px">Enviar el pilot a la cooperativa</p>
+      <p class="muted" style="font-size:13px">Vall Fosca · Estudi de mercat · bloc 11:30–12:15</p>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-sm" style="background:var(--primary);color:var(--primary-content);border-color:var(--edge-ink);box-shadow:2px 2px 0 var(--shadow-ink)">${ic('right', 's16')}Comença</button><button class="btn btn-sm">Una altra</button></div>
+      <p class="muted" style="font-size:13px;margin-top:14px" id="now-hours">${nowHours()}</p>
+    </section>
+    <section class="card" aria-labelledby="h-quick">
+      <h2 id="h-quick" style="font-size:16px;font-weight:700">Llista ràpida</h2>
+      <ul class="ql" style="margin-top:6px">
+        <li><span class="box"></span>Trucar al gestor per l'IVA</li>
+        <li><span class="box"></span>Demanar factura del domini a Bodega Clos</li>
+        <li><span class="box"></span>Comprar paper per a la impressora</li>
+      </ul>
+    </section>
+  </div>
+  ${dayHTML()}`
+}
+function dayHTML() {
+  const hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  const x = t => ((t - 8) / 11 * 100).toFixed(2) + '%'
+  const blk = (a, b, label, cls = '', title = '') => `<span class="blk ${cls}" style="left:${x(a)};width:calc(${x(b)} - ${x(a)})" ${title ? `title="${esc(title)}"` : ''}>${label}</span>`
+  return `<section class="card" aria-labelledby="h-day" id="day-card">
+    <h2 id="h-day" style="font-size:16px;font-weight:700;margin-bottom:6px">El dia</h2>
+    <div class="tl">
+      <span></span><div class="axis">${hours.map(n => `<span>${n}</span>`).join('')}</div>
+      <span class="lbl">Planificat</span><div class="lane">${plannedToday().map(b => blk(b.a, b.b, b.label, b.rose ? 'rose' : '', `${b.label.replace('○ ', '')}, de ${hm(b.a)} a ${hm(b.b)}`)).join('')}<span class="nowline" style="left:${x(NOW_H)}" aria-hidden="true"></span></div>
+      <span class="lbl">Fet</span><div class="lane">${blk(9, 10.5, '✓ Comercial', '')}<span class="nowline" style="left:${x(NOW_H)}" aria-hidden="true"></span></div>
+      <span class="lbl">Calendari</span><div class="lane">${CAL.map(b => blk(b.a, b.b, b.label)).join('')}<span class="nowline" style="left:${x(NOW_H)}" aria-hidden="true"></span></div>
+    </div>
+  </section>`
+}
+
+// ---------------- NEW: the two lists ----------------
+// Line 2 of a row: overdue day, priority (only high or urgent), block or «Programa», then the project (or client).
+const sep = f => f.replace(/^<(\w+)( class="([^"]*)")?/, (m, tag, c, cls) => `<${tag} class="${cls ? cls + ' ' : ''}sepd"`)
+const line = (facts, proj) => `<div class="line"><span class="meta">${facts.map((x, i) => (i ? sep(x) : x)).join('')}</span>${facts.length ? sep(proj) : proj}</div>`
+function taskRow(t, kind) {
+  const f = []
+  if (t.done) {
+    // done: no longer asks for anything (no overdue mark, no priority, no «Programa»); it stays in place so it can be undone
+    if (kind === 'late') f.push(`<span><span class="sr">Era per al </span>${short(t.due)}</span>`)
+  } else {
+    if (kind === 'late') f.push(`<span class="when-late">${ic('warn', 's14')}<span class="sr">Vençuda el </span>${short(t.due)}</span>`)
+    if (t.prio === 'high' || t.prio === 'urgent') f.push(`<span class="prio">${ic('up', 's14')}${t.prio === 'urgent' ? 'Urgent' : 'Alta'}<span class="sr"> prioritat</span></span>`)
+    if (t.block) f.push(`<span>bloc ${t.block}</span>`)
+    // «Programa» books the first free hour today; when none is left (for any row, after any booking) every row that still
+    // needs a block offers «Planifica un altre dia» instead, which opens Planificació on that task
+    else if (kind !== 'later' && t.toSchedule) f.push(freeSlot() === null
+      ? `<span><a class="chip" href="#/planificacio?task=${t.id}" aria-label="Planifica un altre dia: ${esc(t.title)} (avui no queda cap hora lliure)">${ic('week', 's14')}Planifica un altre dia</a></span>`
+      : `<span><button type="button" class="chip" data-schedule="${t.id}" aria-label="Programa ${esc(t.title)} (1 h a la primera hora lliure d'avui)">${ic('plan', 's14')}Programa</button></span>`)
+  }
+  const opts = Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')
+  return `<li data-id="${t.id}" data-due="${t.due}" class="${f.length ? '' : 'nometa'} ${t.done ? 'done' : ''}">
+    <button type="button" class="chk" role="checkbox" aria-checked="${t.done ? 'true' : 'false'}" data-check="${t.id}" aria-label="${t.done ? 'Desfés' : 'Completa'}: ${esc(t.title)}">${ic('check')}</button>
+    <a href="#" class="title">${esc(t.title)}</a>${line(f, `<a class="proj" href="#" title="${esc(t.project)}">${esc(t.project)}</a>`)}
+    <div class="acts">${t.done ? `<span class="done-tag">${ic('check', 's14')}Feta</span>` : `<select class="status ${STATUS_CLS[t.status] || ''}" aria-label="Estat de ${esc(t.title)}">${opts}</select>`}</div>
+  </li>`
+}
+function stepRow(s, kind) {
+  // a closed step (completed or cancelled today) stays in place, as a record: what you wrote is kept and can be read
+  if (s.done) {
+    const said = s.note ? `<span class="said sepd">${s.closed === 'done' ? 'Com ha anat' : 'Motiu'}: «${esc(s.note)}»</span>` : ''
+    return `<li data-id="${s.id}" data-due="${s.due}" class="done">
+    <a href="#" class="title">${esc(s.title)}</a><div class="line"><span class="meta"><a class="proj" href="#">${esc(s.client)}</a></span>${said}</div>
+    <div class="acts"><span class="done-tag">${s.closed === 'done' ? `${ic('check', 's14')}Fet` : 'Cancel·lat'}</span></div>
+  </li>`
+  }
+  const f = []
+  if (kind === 'late') f.push(`<span class="when-late">${ic('warn', 's14')}<span class="sr">Endarrerit, era per al </span>${short(s.due)}</span>`)
+  if (s.time) f.push(`<span class="strong num">${s.time}</span>`)
+  return `<li data-id="${s.id}" data-due="${s.due}" class="${f.length ? '' : 'nometa'}">
+    <a href="#" class="title">${esc(s.title)}</a>${line(f, `<a class="proj" href="#">${esc(s.client)}</a>`)}
+    <div class="acts"><button type="button" class="btn btn-xs btn-complete" data-complete="${s.id}" aria-label="Completa…: ${esc(s.title)}">${ic('check', 's14')}Completa…</button><button type="button" class="btn btn-xs btn-ghost btn-sq" data-menu="${s.id}" aria-haspopup="true" aria-expanded="false" aria-label="Accions per a ${esc(s.title)}">${ic('dots', 's16')}</button></div>
+  </li>`
+}
+
+const LISTS = {
+  'h-tasks': { title: 'Tasques', row: taskRow, rowsCls: '', lateLabel: 'Vençudes', lateNone: 'Cap tasca vençuda.', todayEmpty: 'Cap tasca per avui.', laterEmpty: 'Cap tasca prevista les dues setmanes vinents.', allLabel: 'Veure-les totes a Tasques', allShort: 'Totes les tasques', allHref: '#/tasques', one: 'tasca', many: 'tasques', lateOne: 'vençuda', lateMany: 'vençudes', doneOne: 'feta', doneMany: 'fetes' },
+  'h-steps': { title: 'Els meus propers passos amb clients', row: stepRow, rowsCls: 'steps', lateLabel: 'Endarrerits', lateNone: 'Cap pas endarrerit.', todayEmpty: 'Cap pas amb clients per avui.', laterEmpty: 'Cap pas previst les dues setmanes vinents.', allLabel: 'Veure’ls tots al pipeline', allShort: 'Pipeline', allHref: '#/pipeline', one: 'pas', many: 'passos', lateOne: 'endarrerit', lateMany: 'endarrerits', doneOne: 'tancat', doneMany: 'tancats' },
+}
+function listCard(id, items) {
+  const c = LISTS[id]
+  items = [...items].sort((a, b) => a.due.localeCompare(b.due))
+  const late = items.filter(x => x.due < TODAY)
+  const today = items.filter(x => x.due === TODAY)
+  const later = items.filter(x => x.due > TODAY && x.due <= addDays(TODAY, 14))
+  const days = [...new Set(later.map(x => x.due))].sort()
+  const ul = (xs, kind) => `<ul class="rows ${c.rowsCls}">${xs.map(x => c.row(x, kind)).join('')}</ul>`
+  // one immediate group: its heading (with its own «N més», shown only when the group is capped) and its rows
+  const group = (key, cls, label, xs, none, kind) => xs.length
+    ? `<h3 class="grp ${cls}">${cls === 'late' ? ic('warn') : ''}${label} <span class="n num">${xs.filter(x => !x.done).length}</span>${xs.some(x => x.done) ? `<span class="n">· ${xs.filter(x => x.done).length} ${xs.filter(x => x.done).length === 1 ? c.doneOne : c.doneMany}</span>` : ''}<span class="mores"><button type="button" class="more" data-more="${key}" data-dir="up" hidden></button><button type="button" class="more" data-more="${key}" data-dir="down" hidden></button></span></h3>
+       <div class="zone"><div class="scroller capped" data-scroller="${key}" data-label="${c.title}: ${label.toLowerCase()}, ${xs.length}"><div class="band" hidden></div>${ul(xs, kind)}</div></div>`
+    : `<div class="grp-empty"><h3 class="grp">${label}</h3><p class="empty">${none}</p></div>`
+  const laterHTML = later.length
+    ? days.map(d => `<section aria-label="${d === TOMORROW ? 'Demà, ' + longDay(d) : longDay(d)}"><h3 class="grp">${d === TOMORROW ? `Demà <span class="day">${short(d)}</span>` : short(d)}</h3>${ul(later.filter(x => x.due === d), 'later')}</section>`).join('')
+    : `<h3 class="grp">Les dues setmanes vinents</h3><p class="empty">${c.laterEmpty}</p>`
+  return `
+  <section class="card list-card" aria-labelledby="${id}" data-list="${id}">
+    <div class="lc-head"><h2 id="${id}" tabindex="-1">${c.title}</h2><span class="horizon">fins al ${short(addDays(TODAY, 14))}</span></div>
+    <div class="lc-body">
+      <div class="imm">
+        ${group('late', 'late', c.lateLabel, late, c.lateNone, 'late')}
+        ${group('today', '', 'Avui', today, c.todayEmpty, 'today')}
+      </div>
+      <div class="later-wrap zone"><div class="scroller later" data-scroller="later" data-label="${c.title} dels propers 14 dies, ${later.length}"><div class="band" hidden><span class="band-day" aria-hidden="true"></span><button type="button" class="more more-up" data-more="later" data-dir="up" hidden></button></div><div class="zin">${laterHTML}</div></div></div>
+    </div>
+    <div class="lc-foot"><button type="button" class="more" data-more="later" data-dir="down" hidden></button><a href="${c.allHref}" class="link"><span class="long">${c.allLabel}</span><span class="short">${c.allShort}</span>${ic('right', 's14')}</a></div>
+  </section>`
+}
+
+// Layout of the two lists (ronda 5: plain scroll, nothing to settle).
+// Each part (overdue, today, the coming days) is a plain scroll region. Height of the two lists: 520 px, less when there is
+// less to show; when today (all of it) + two overdue rows + the first coming day (its heading and one row) do not fit, both
+// grow together up to 600 px. On a phone the height is the room between the bars (100svh − 136 px), never more. What is
+// still left over caps overdue first (whole rows at rest, at least one) and only then today. The coming days take all the
+// rest down to the footer (flex), so a blank band can only appear when nothing is hidden. Wherever a row is cut by an edge,
+// a short fade lies over it, the edge is dashed and the counts above and below say how many rows and which days.
+const TOL = 1.5
+const rowsOf = s => [...s.querySelectorAll('.rows > li')]
+const sum = a => a.reduce((x, y) => x + y, 0)
+const px = v => { const p = document.getElementById('probe'); p.style.height = v; return p.getBoundingClientRect().height }
+const wide = () => !matchMedia('(max-width: 1023.98px)').matches
+// rows of a zone in its own coordinates; «head» is the height of the row's day heading (0 in overdue and today), «start»
+// where the row is shown from (the first row of a day is shown with its heading)
+// (fractional: from the boxes, not offsetTop, so the counts and the band agree with what is drawn to the pixel)
+const yIn = (s, el) => el.getBoundingClientRect().top - s.getBoundingClientRect().top - s.clientTop + s.scrollTop
+function geo(s) {
+  return rowsOf(s).map(li => {
+    const hd = s._later ? li.closest('section').querySelector('.grp') : null, first = !li.previousElementSibling, top = yIn(s, li)
+    return { li, top, bottom: top + li.getBoundingClientRect().height, head: hd ? hd.offsetHeight : 0, start: hd && first ? yIn(s, hd) : top }
+  })
+}
+const inner = s => s.querySelector('.zin, .rows')
+const contentEnd = s => { const c = inner(s), last = rowsOf(s).at(-1); return c ? Math.max(yIn(s, c) + c.getBoundingClientRect().height, last ? yIn(s, last) + last.getBoundingClientRect().height : 0) : 0 }
+// where a whole thing can start right under the band: each row and (in the coming days) each day heading; and the end
+function bounds(s) {
+  const ys = rowsOf(s).map(li => yIn(s, li))
+  if (s._later) s.querySelectorAll('.zin .grp').forEach(g => ys.push(yIn(s, g)))
+  ys.push(contentEnd(s))
+  return [...new Set(ys)].sort((a, b) => a - b)
+}
+// the band at the top edge: how tall it must be (in the coming days, room for the day and the count; elsewhere nothing)…
+const bandMin = s => (s._later ? s._bandMin || 30 : 0)
+// …and where its dashed line falls at a scroll position: the first place a whole thing starts below that room. null: nothing
+// is above, no band.
+function edgeAt(s, st) {
+  if (st < 0.5) return null
+  const y = bounds(s).find(y => y >= st + bandMin(s) - TOL)
+  return Math.min(y === undefined ? Infinity : y, st + s.clientHeight)
+}
+// «Demà», «dl. 14», … and a range of them: «dl. 14–dj. 24 des.»
+const dayShort = d => (d === TOMORROW ? 'Demà' : `${WD[dOf(d).getUTCDay()]} ${dOf(d).getUTCDate()}`)
+const dayRange = (a, b) => (a === b ? dayTitle(a) : `${dayShort(a)}–${dayTitle(b)}`)
+// where a row is shown from right under the band: with its day heading if both fit, otherwise the row itself (the band
+// then names its day)
+const startOf = (s, r) => (r.bottom - (r.start - bandMin(s)) <= s.clientHeight + TOL ? r.start : r.top)
+// what is in sight of a zone now: rows hidden (under the band or above it), rows hidden (wholly or in part) below
+function sight(s) {
+  const st = s.scrollTop, H = s.clientHeight, g = geo(s), edge = edgeAt(s, st)
+  return { g, st, H, edge, above: edge === null ? [] : g.filter(r => r.top < edge - TOL), below: g.filter(r => r.bottom > st + H + TOL) }
+}
+
+function layoutLists() {
+  const cards = [...document.querySelectorAll('.list-card')].filter(c => c._measure)
+  if (!cards.length) return
+  cards.forEach(c => c._reset())
+  // desktop: a project that would be cut goes to a line of its own (and its «·» goes when it starts a line)
+  document.querySelectorAll('.line').forEach(l => {
+    const p = l.querySelector('.proj'), m = l.querySelector('.meta')
+    p.classList.remove('wrapped', 'own')
+    if (getComputedStyle(l).display !== 'flex') return
+    if (p.scrollWidth > p.clientWidth + 1) p.classList.add('own')
+    if (m.offsetHeight && p.offsetTop > m.offsetTop + 4) p.classList.add('wrapped')
+  })
+  const base = px('var(--list-base)'), cap = px('var(--list-max)')
+  cards.forEach(c => c.classList.remove('tight'))
+  let m = cards.map(c => c._measure())
+  if (m.some(x => x.natural > cap && x.natural - 8 <= cap)) { cards.forEach(c => c.classList.add('tight')); m = cards.map(c => c._measure()) }
+  // grow (up to the cap) for today + two overdue + the first coming row, or so that a list shows everything it has
+  const want = Math.max(...m.map(x => x.need), ...m.map(x => (x.natural <= cap ? x.natural : 0)))
+  const H = Math.min(cap, Math.max(base, Math.ceil(want)))
+  const used = cards.map((c, i) => c._plan(H, m[i]))
+  // side by side, the two lists are the same height; stacked (tablet, phone), each is its own
+  const own = i => Math.max(used[i], Math.min(H, m[i].natural))
+  cards.forEach((c, i) => c._finish(wide() ? Math.max(...cards.map((_, j) => own(j))) : own(i)))
+}
+
+function setupCard(card) {
+  const c = LISTS[card.dataset.list]
+  const sc = k => card.querySelector(`[data-scroller="${k}"]`)
+  const lateS = sc('late'), todayS = sc('today'), laterS = sc('later')
+  const zones = [lateS, todayS, laterS].filter(Boolean), imm = [lateS, todayS].filter(Boolean)
+  zones.forEach(s => { s._card = card; s._room = Infinity })
+  laterS._later = true
+  card._reset = () => {
+    card.removeAttribute('data-sized')
+    card.style.height = ''; card.style.maxHeight = 'none'
+    zones.forEach(s => { s.style.height = ''; s._room = Infinity; s.scrollTop = 0 })
+    laterS._bandMin = 0
+  }
+  card._measure = () => {
+    const fixed = card.offsetHeight - sum(zones.map(s => s.clientHeight))
+    // the coming days keep room for their tallest day heading + row
+    const g = geo(laterS), end = contentEnd(laterS)
+    const reserve = g.length ? Math.max(...g.map(r => Math.min(r.head + r.li.offsetHeight + (end - r.bottom < 6 ? end - r.bottom : 0), end))) : end
+    const L = lateS ? rowsOf(lateS).map(li => li.offsetHeight) : [], T = todayS ? rowsOf(todayS).map(li => li.offsetHeight) : []
+    return { fixed, reserve, L, T, natural: card.offsetHeight, need: fixed + reserve + sum(T) + sum(L.slice(0, 2)) }
+  }
+  // the first rows that truly fit in room, each with its own height (at least one)
+  const fitN = (a, room) => { let t = 0, n = 0; for (const x of a) { if (t + x > room + 0.5) break; t += x; n++ } return n ? [n, t] : [1, a[0]] }
+  // (in a narrow list a capped part's counts take a line of their own under its heading: that line is counted here)
+  card._plan = (H, { fixed, reserve, L, T }) => {
+    const avail = H - fixed - reserve, ex = card.offsetWidth <= 520 ? 26 : 0
+    let tH = sum(T), lH = sum(L)
+    if (lH + tH > avail) {
+      const l1 = L.length ? L[0] : 0
+      if (T.length && tH + l1 > avail) { const [n, t] = fitN(T, avail - l1 - ex - (L.length > 1 ? ex : 0)); if (n < T.length) { todayS._room = t; tH = t + ex } }
+      if (L.length && lH > avail - tH) { const [n, t] = fitN(L, avail - tH - ex); if (n < L.length) { lateS._room = t; lH = t + ex } }
+    }
+    return fixed + lH + tH + Math.min(contentEnd(laterS), Math.max(0, H - fixed - lH - tH))
+  }
+  card._finish = Hc => {
+    card.style.height = Hc + 'px'
+    imm.forEach(s => { s.style.height = s._room === Infinity ? '' : s._room + 'px' })
+    card.dataset.sized = ''
+    zones.forEach(s => card._refresh(s))
+  }
+  // the counts above and below, the dashed edges and fades, and whether the part is a scroll region
+  const nouns = key => (key === 'late' ? [c.lateOne, c.lateMany] : key === 'today' ? [`${c.one} d’avui`, `${c.many} d’avui`] : [c.one, c.many])
+  card._refresh = s => {
+    const key = s.dataset.scroller, over = s.scrollHeight > s.clientHeight + 1, band = s.querySelector('.band')
+    if (over) { s.tabIndex = 0; s.setAttribute('role', 'region'); s.setAttribute('aria-label', s.dataset.label) }
+    else { s.removeAttribute('tabindex'); s.removeAttribute('role'); s.removeAttribute('aria-label') }
+    // twice at most: the band of the coming days must hold the day and the count, and the count's text (one line or two)
+    // depends on where the band ends
+    for (let pass = 0; pass < 3; pass++) {
+      const { st, H, g, edge, above, below } = over ? sight(s) : { st: 0, H: s.clientHeight, g: [], edge: null, above: [], below: [] }
+      s.classList.toggle('more-below', below.length > 0)
+      s.classList.toggle('more-above', above.length > 0)
+      for (const [dir, rs] of [['up', above], ['down', below]]) {
+        const btn = card.querySelector(`[data-more="${key}"][data-dir="${dir}"]`)
+        btn.hidden = !rs.length
+        if (!rs.length) continue
+        const n = rs.length, noun = nouns(key)[n === 1 ? 0 : 1], where = dir === 'up' ? 'més amunt' : 'més avall'
+        const days = key === 'today' ? '' : dayRange(rs[0].li.dataset.due, rs.at(-1).li.dataset.due)
+        btn.innerHTML = `<span class="what">${ic(dir === 'up' ? 'up' : 'arrowDown', 's14')}${n} <span class="noun">${noun}</span> ${where}</span>${days ? `<span class="days">${days}</span>` : ''}`
+        btn.setAttribute('aria-label', `${dir === 'up' ? 'Puja' : 'Baixa'}: ${n} ${noun} ${where}${days ? `, ${days}` : ''}`)
+      }
+      // the band: hidden when nothing is above; otherwise down to the edge (at least its dashed line)
+      band.hidden = edge === null
+      if (edge !== null) {
+        const hb = Math.max(1.5, edge - st)
+        band.style.height = hb + 'px'; band.style.marginBottom = -hb + 'px'
+        // in the coming days, a band that ends on a row (not on a day heading) says which day that row is
+        const dayEl = band.querySelector('.band-day')
+        if (dayEl) {
+          const r = g.find(r => Math.abs(r.top - edge) < 1)
+          const d = r && r.li.dataset.due
+          dayEl.innerHTML = d ? (d === TOMORROW ? `Demà <span class="day">${short(d)}</span>` : short(d)) : ''
+          const pill = band.querySelector('.more')
+          const two = !pill.hidden && pill.offsetHeight > 30
+          pill.classList.toggle('two', two)
+          const need = Math.ceil(Math.max(d ? dayEl.offsetHeight - 2 : 0, pill.hidden ? 0 : pill.offsetHeight + 2) + (two ? 1 : 4) + 1.5)
+          // (it only grows until the next layout, so it settles instead of flipping between one and two lines)
+          if (need > bandMin(s) + 1) { s._bandMin = need; continue }
+        }
+      }
+      // the bottom edge: the thing it cuts fades out over the part that is in sight
+      const ys = bounds(s), last = [...ys].reverse().find(y => y < st + H - TOL), next = ys.find(y => y > (last ?? -1))
+      const cut = over && last !== undefined && next !== undefined && next > st + H + TOL
+      s.style.setProperty('--fb', (cut ? Math.max(0, st + H - Math.max(last, edge ?? 0, st)) : 0) + 'px')
+      // the browser's own scroll to a focused control keeps it clear of the band, as show() does
+      if (s._later) s.style.scrollPaddingTop = Math.ceil(bandMin(s) + 8) + 'px'
+      // a count that had to take two lines is packed tighter (and so is the footer that holds it)
+      card.querySelectorAll(`[data-more="${key}"]`).forEach(b => { b.classList.remove('two'); if (!b.hidden && b.offsetHeight > 30) b.classList.add('two'); b.parentElement.classList.toggle('two', b.parentElement.classList.contains('lc-foot') && b.classList.contains('two')) })
+      break
+    }
+  }
+  // a count moves its part one page: down puts the first row not wholly in sight right under the band (with its day
+  // heading if it is the day's first); up puts the part where the row now first in sight ends at the bottom, starting on a
+  // row. Past the end, the browser stops at the end and the band covers what is cut. The focus stays on the button (if that
+  // button goes, because nothing is left that way, it moves to the other one); the screen reader hears what is now in sight.
+  card.querySelectorAll('[data-more]').forEach(btn => btn.addEventListener('click', () => {
+    const s = sc(btn.dataset.more), { g, st, H, edge, above, below } = sight(s), B = bandMin(s)
+    if (btn.dataset.dir === 'down' && below.length) s.scrollTop = Math.max(0, startOf(s, below[0]) - B)
+    if (btn.dataset.dir === 'up' && above.length) {
+      const first = g.find(r => r.top >= edge - TOL) || g.at(-1)
+      const starts = [0, ...bounds(s).map(y => y - B).filter(x => x > 0.5)].filter(x => x < st - 0.5 && first.bottom <= x + H + TOL)
+      s.scrollTop = starts.length ? Math.min(...starts) : 0
+    }
+    card._refresh(s)
+    if (btn.hidden) card.querySelector(`[data-more="${btn.dataset.more}"][data-dir="${btn.dataset.dir === 'up' ? 'down' : 'up'}"]`)?.focus()
+    const v = sight(s), seen = v.g.filter(r => !v.above.includes(r) && !v.below.includes(r))
+    if (seen.length) live(`A la vista: ${seen.length} de ${v.g.length}${s._later || btn.dataset.more === 'late' ? `, ${dayRange(seen[0].li.dataset.due, seen.at(-1).li.dataset.due)}` : ''}.`)
+  }))
+  // a focus that lands in a row (Tab, Maj+Tab, a click) brings the whole row into its part with as little scroll as
+  // possible, clear of the sticky day heading; again after the browser's own scroll into view, then into the page
+  const show = li => {
+    const s = li.closest('[data-scroller]')
+    // twice at most: the band's own height can change with what it then says (a count that takes two lines)
+    for (let pass = 0; pass < 2; pass++) {
+      const r = geo(s).find(r => r.li === li)
+      const top = Math.max(0, startOf(s, r) - bandMin(s)), fit = r.bottom - s.clientHeight, edge = edgeAt(s, s.scrollTop)
+      // under the band: back up until it starts right under it (with its day heading if it is the day's first row)
+      if (edge !== null && edge > r.top + TOL) s.scrollTop = top
+      // below the bottom edge: the least scroll that shows it whole, unless the band would then cover it
+      else if (s.scrollTop < fit - 0.5) { const e = edgeAt(s, fit); s.scrollTop = fit > top || (e !== null && e > r.top + TOL) ? top : fit }
+      else break
+      card._refresh(s)
+    }
+    // (the browser may already have scrolled the row in by itself: the band follows at once, not a frame later)
+    card._refresh(s)
+  }
+  // (not for a pointer: a row must never move under a press, or the click lands on something else)
+  let pressing = false
+  card.addEventListener('pointerdown', () => { pressing = true; setTimeout(() => { pressing = false }, 0) }, true)
+  card.addEventListener('pointerup', () => { pressing = false }, true)
+  card.addEventListener('pointercancel', () => { pressing = false }, true)
+  card.addEventListener('focusin', e => {
+    const li = e.target.closest('[data-scroller] .rows > li')
+    if (!li || pressing) return
+    show(li)
+    requestAnimationFrame(() => { if (li.isConnected && li.contains(document.activeElement)) { show(li); pageReveal(li) } })
+  })
+  zones.forEach(s => {
+    let raf = 0
+    s.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => card._refresh(s)) }, { passive: true })
+  })
+  // a part that changes size (a count in a heading or the footer took a second line) says again what it hides
+  const ro = new ResizeObserver(es => es.forEach(e => { if (card.dataset.sized !== undefined && e.target.isConnected) card._refresh(e.target) }))
+  zones.forEach(s => ro.observe(s))
+}
+
+// ---------------- the prototype's actions (the app does these through the API; here they change the sample data) ----------------
+const live = msg => { const el = document.getElementById('live'); el.textContent = ''; setTimeout(() => { el.textContent = msg }, 30) }
+// a row in the page's own view, clear of the top bar and (on a phone) of the tab bar
+function pageReveal(el) {
+  if (!el || !el.isConnected) return
+  const r = el.getBoundingClientRect(), top = 72, bottom = innerHeight - (wide() ? 8 : 72)
+  if (r.top < top) scrollBy(0, r.top - top)
+  else if (r.bottom > bottom) scrollBy(0, r.bottom - bottom)
+}
+// re-render one list keeping where each part was (on a whole row), then put the focus back where it belongs
+function rerender(id, focusSel) {
+  // both lists keep where each part was (the layout runs on both), and the page does not move
+  const y = scrollY
+  const pos = Object.fromEntries([...document.querySelectorAll('.list-card [data-scroller]')].map(s => [s.closest('.list-card').dataset.list + '/' + s.dataset.scroller, s.scrollTop]))
+  const old = document.querySelector(`[data-list="${id}"]`)
+  old.outerHTML = listCard(id, id === 'h-tasks' ? currentTasks() : currentSteps())
+  const card = document.querySelector(`[data-list="${id}"]`)
+  setupCard(card)
+  layoutLists()
+  document.querySelectorAll('.list-card [data-scroller]').forEach(s => {
+    s.scrollTop = pos[s.closest('.list-card').dataset.list + '/' + s.dataset.scroller] || 0
+    s._card._refresh(s)
+  })
+  scrollTo(0, y)
+  const f = (focusSel && card.querySelector(focusSel)) || card.querySelector('h2')
+  f.focus({ preventScroll: true })
+  pageReveal(f.closest('.rows > li') || f)
+}
+// one dialog for the forms of a step (the app opens them inside the row; here a stand-in so each path can be tried)
+const dlg = () => document.getElementById('complete-dlg')
+const PROJECTS_OF = { 'Hotel Mirador': ['Hotel Mirador · Manteniment 2026'], 'Bodega Clos': ['Bodega Clos · Web nova'], 'Fruites Serra': ['Fruites Serra · SEO i analítica'], 'Vall Fosca': ['Vall Fosca · Estudi de mercat'], 'Gestoria Pons': [], 'Cugat Residencial': [] }
+function openStep(mode, s, origin) {
+  const d = dlg(), f = d.querySelector('form')
+  const forms = {
+    complete: [`Completa: ${s.title}`, `<label for="dlg-r">Com ha anat</label><textarea id="dlg-r" name="result"></textarea>
+      <label for="dlg-n">I ara què? Proper pas (opcional)</label><input id="dlg-n" name="next" autocomplete="off">
+      <label for="dlg-d">Quan</label><input id="dlg-d" name="date" type="date" value="${addDays(TODAY, 7)}">`, "Marca'l com a fet"],
+    edit: [`Edita el pas`, `<label for="dlg-t">Què cal fer</label><input id="dlg-t" name="title" value="${esc(s.title)}" required autocomplete="off">
+      <label for="dlg-d">Quan</label><input id="dlg-d" name="date" type="date" value="${s.due}" required>`, 'Desa'],
+    convert: [`Converteix en tasca`, PROJECTS_OF[s.client]?.length
+      ? `<label for="dlg-p">Al projecte</label><select id="dlg-p" name="project">${PROJECTS_OF[s.client].map(p => `<option>${esc(p)}</option>`).join('')}</select><p class="hint">«${esc(s.title)}» passa a Tasques amb el mateix dia.</p>`
+      : `<p class="hint">Aquest client no té cap projecte obert on crear la tasca.</p>`, PROJECTS_OF[s.client]?.length ? 'Converteix en tasca' : null],
+    cancel: [`Cancel·lar aquest pas?`, `<p class="hint">${esc(s.title)}</p><label for="dlg-c">Motiu (opcional)</label><input id="dlg-c" name="reason" autocomplete="off">`, 'Cancel·la el pas'],
+  }
+  const [title, body, ok] = forms[mode]
+  f.innerHTML = `<h2 id="dlg-h">${esc(title)}</h2>${body}<div class="row-b"><button type="button" class="btn btn-sm" data-close>Cancel·la</button>${ok ? `<button class="btn btn-sm btn-primary" value="ok">${ok}</button>` : ''}</div>`
+  d.returnValue = '' // a previous «ok» must never carry over to Esc
+  d._mode = mode; d._step = s.id; d._origin = origin
+  d.showModal()
+}
+document.getElementById('complete-dlg').addEventListener('click', e => { if (e.target.closest('[data-close]')) dlg().close('') })
+document.getElementById('complete-dlg').addEventListener('close', () => {
+  const d = dlg(), origin = d._origin
+  // only the form's own «ok» button applies anything; Esc and «Cancel·la» leave the row where it was
+  if (d.returnValue !== 'ok') { if (origin && origin.isConnected) origin.focus(); else document.querySelector(`[data-complete="${d._step}"]`)?.focus(); return }
+  if (d._mode === 'goal') {
+    const g = GOALS.find(x => x.id === d._goal), outcome = new FormData(d.querySelector('form')).get('outcome')
+    g.closed = outcome
+    g.note = (new FormData(d.querySelector('form')).get('note') || '').trim()
+    refreshGoals()
+    live(`Objectiu tancat: ${g.title}. Resultat: ${OUTCOMES[outcome]}.${g.note ? ` Nota desada: ${g.note}` : ''}`)
+    return
+  }
+  const fd = new FormData(d.querySelector('form')), s = STEPS.find(x => x.id === d._step)
+  const sorted = currentSteps().sort((a, b) => a.due.localeCompare(b.due)), next = sorted[sorted.indexOf(s) + 1] || sorted[sorted.indexOf(s) - 1]
+  if (d._mode === 'edit') {
+    s.title = fd.get('title').trim() || s.title; s.due = fd.get('date') || s.due
+    rerender('h-steps', `[data-id="${s.id}"] .title`); live(`Pas desat: ${s.title}, ${short(s.due)}.`); return
+  }
+  if (d._mode === 'convert') {
+    s.gone = true
+    const t = { id: 't' + Date.now(), title: s.title, project: fd.get('project'), due: s.due, status: 'pending', prio: 'normal', block: null, toSchedule: s.due <= TODAY }
+    ALL_TASKS.push(t); rerender('h-tasks')
+    rerender('h-steps', next ? `[data-id="${next.id}"] .title` : null)
+    live(`«${s.title}» ara és una tasca.`)
+    return
+  }
+  // completed or cancelled: the step is closed and keeps what was typed («Com ha anat», the reason); it stays in its place
+  s.done = true; s.closed = d._mode === 'complete' ? 'done' : 'cancelled'
+  s.note = ((d._mode === 'complete' ? fd.get('result') : fd.get('reason')) || '').trim()
+  const said = s.note ? ` ${s.closed === 'done' ? 'Com ha anat' : 'Motiu'} desat: ${s.note}.` : ''
+  if (d._mode === 'complete' && fd.get('next').trim()) {
+    const n = { id: 's' + Date.now(), title: fd.get('next').trim(), client: s.client, due: fd.get('date') || addDays(TODAY, 7) }
+    STEPS.push(n)
+    rerender('h-steps', `[data-id="${n.id}"] .title`); live(`Pas completat: ${s.title}.${said} Proper pas: ${n.title}, ${short(n.due)}.`); return
+  }
+  rerender('h-steps', `[data-id="${s.id}"] .title`)
+  live(s.closed === 'done' ? `Pas completat: ${s.title}.${said}` : `Pas cancel·lat: ${s.title}.${said}`)
+})
+// the «…» menu of a step
+function closeMenu(back) {
+  const m = document.getElementById('step-menu'); if (m.hidden) return
+  m.hidden = true
+  const b = m._btn; if (b && b.isConnected) { b.setAttribute('aria-expanded', 'false'); if (back) b.focus() }
+}
+function openMenu(btn) {
+  const m = document.getElementById('step-menu'), s = STEPS.find(x => x.id === btn.dataset.menu)
+  m._btn = btn; m._step = s.id
+  m.setAttribute('aria-label', `Accions per a ${s.title}`)
+  m.hidden = false; btn.setAttribute('aria-expanded', 'true')
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, hh = m.offsetHeight
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px'
+  m.style.top = (r.bottom + 4 + hh > innerHeight - 8 ? r.top - 4 - hh : r.bottom + 4) + 'px'
+  m.querySelector('button').focus()
+}
+document.getElementById('step-menu').addEventListener('keydown', e => {
+  const items = [...e.currentTarget.querySelectorAll('button')], i = items.indexOf(document.activeElement)
+  if (e.key === 'Escape') { e.preventDefault(); closeMenu(true) }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus() }
+  if (e.key === 'Tab') closeMenu(false)
+})
+document.getElementById('step-menu').addEventListener('focusout', e => { if (!e.currentTarget.contains(e.relatedTarget) && e.relatedTarget !== e.currentTarget._btn) closeMenu(false) })
+document.addEventListener('scroll', () => closeMenu(false), true)
+document.addEventListener('click', e => {
+  const chk = e.target.closest('[data-check]'), sch = e.target.closest('[data-schedule]'), cmp = e.target.closest('[data-complete]')
+  const mb = e.target.closest('[data-menu]'), mi = e.target.closest('#step-menu [data-act]')
+  if (!e.target.closest('#step-menu') && !mb) closeMenu(false)
+  if (chk) {
+    const t = currentTasks().find(x => x.id === chk.dataset.check); t.done = !t.done
+    rerender('h-tasks', `[data-check="${t.id}"]`)
+    live(t.done ? `«${t.title}» feta. Es pot desfer amb la mateixa casella.` : `«${t.title}» torna a estar oberta: ${STATUS[t.status]}.`)
+  }
+  if (sch) {
+    // the first free hour from now on (not over a block, a task's block or the calendar); none left: the row says so
+    const t = currentTasks().find(x => x.id === sch.dataset.schedule), s = freeSlot()
+    if (s !== null) {
+      t.block = hm(s); t.dur = 1; t.toSchedule = false; t.lane = t.title.split(' ').slice(0, 3).join(' ')
+      rerender('h-tasks', `[data-id="${t.id}"] .title`)
+      refreshPlan()
+      const left = currentTasks().filter(x => !x.done && x.toSchedule && x.due <= TODAY).length
+      live(`«${t.title}» programada de ${hm(s)} a ${hm(s + 1)}.${freeSlot() === null && left ? ` Avui ja no queda cap hora lliure: ${left === 1 ? 'la tasca que falta es pot' : `les ${left} que falten es poden`} planificar un altre dia.` : ''}`)
+    }
+  }
+  if (cmp) openStep('complete', STEPS.find(x => x.id === cmp.dataset.complete), cmp)
+  if (mb) { const m = document.getElementById('step-menu'); if (!m.hidden && m._btn === mb) closeMenu(true); else { closeMenu(false); openMenu(mb) } }
+  if (mi) {
+    const m = document.getElementById('step-menu'), s = STEPS.find(x => x.id === m._step), origin = m._btn
+    closeMenu(false); openStep(mi.dataset.act, s, origin)
+  }
+})
+// the status select keeps its value (in the same sample record the checkbox uses) and its colour changes at once
+document.addEventListener('change', e => {
+  const sel = e.target.closest('select.status')
+  if (!sel) return
+  const t = currentTasks().find(x => x.id === sel.closest('li').dataset.id)
+  t.status = sel.value
+  sel.className = `status ${STATUS_CLS[t.status] || ''}`
+  live(`${t.title}: ${STATUS[t.status]}.`)
+})
+// the plan changed: the timeline, the «Ara» hours, the week and the team follow
+function refreshPlan() {
+  document.getElementById('day-card').outerHTML = dayHTML()
+  document.getElementById('now-hours').textContent = nowHours()
+  document.getElementById('week-card').outerHTML = weekHTML()
+  document.getElementById('team-card').outerHTML = teamHTML()
+}
+
+// ---------------- NEW: goals ----------------
+const goalProg = g => (g.doneAt ? '<span class="binary">✓ Fet</span>' : '<span class="binary"><span aria-hidden="true">○</span> Encara no</span>')
+function goalsHTML() {
+  const active = GOALS.filter(g => !g.closed)
+  const rows = active.map(g => {
+    let prog, act = ''
+    if (g.measure === 'binary') {
+      prog = goalProg(g)
+      act = `<label class="cb"><input type="checkbox" data-goal="${g.id}" ${g.doneAt ? 'checked' : ''} aria-label="Marca com a fet: ${esc(g.title)}">Marca com a fet</label>`
+    } else {
+      const pct = Math.round(g.done / g.total * 100)
+      prog = `<span class="track" aria-hidden="true"><i style="width:${pct}%"></i></span><b>${g.measure === 'counter' ? `${g.done} / ${g.total}` : `${g.done} de ${g.total}`}</b>`
+      if (g.measure === 'counter' && !g.toClose) act = `<button type="button" class="btn btn-xs" data-plus="${g.id}" aria-label="Suma 1 a ${esc(g.title)}" ${g.done >= g.total ? 'aria-disabled="true"' : ''}>+1</button>`
+    }
+    if (g.toClose) act = `<button type="button" class="btn btn-xs" data-close-goal="${g.id}">Tanca l'objectiu…</button>`
+    return `<div class="gtab row" role="row">
+      <span role="cell" class="c-title"><a href="#" class="gt">${g.toClose ? `${esc(g.title.replace(/\s+\S+$/, ''))} <span class="nw">${esc(g.title.match(/\S+$/)[0])}<span class="badge warn">Per tancar</span></span>` : esc(g.title)}</a></span>
+      <span role="cell" class="who">${g.scope} · <span class="nw">${g.period}</span></span>
+      <span role="cell" class="prog" data-prog="${g.id}">${prog}</span>
+      <span role="cell" class="gact">${act}</span>
+    </div>`
+  }).join('')
+  const closed = GOALS.filter(g => g.closed)
+  return `
+  <section class="card" aria-labelledby="h-goals" id="goals-card">
+    <div class="goals-head">
+      <h2 id="h-goals" tabindex="-1">Els meus objectius</h2><span class="cnt num" aria-label="${active.length} actius">${active.length}</span>
+      ${closed.length ? `<span class="goal-note">${closed.map(g => `${ic('check', 's14')}<a href="#/objectius?goal=${g.id}" class="link">${esc(g.title)}</a> · Tancat: ${OUTCOMES[g.closed]}.`).join(' ')}</span>` : ''}
+      <div class="gh-r"><a href="#/objectius" class="link">Tots els objectius${ic('right', 's14')}</a></div>
+    </div>
+    <div role="table" aria-label="Els meus objectius">
+      <div class="gtab hd" role="row"><span role="columnheader">Objectiu</span><span role="columnheader">De qui · quan</span><span role="columnheader">Progrés</span><span role="columnheader"><span class="sr">Acció</span></span></div>
+      ${rows}
+    </div>
+  </section>`
+}
+
+const OUTCOMES = { achieved: 'Assolit', partial: 'Parcial', missed: 'No assolit', dropped: 'Descartat' }
+const refreshGoals = focusSel => {
+  document.getElementById('goals-card').outerHTML = goalsHTML()
+  const f = focusSel && document.querySelector(focusSel)
+  ;(f || document.getElementById('h-goals')).focus()
+}
+// «+1» adds one to the sample record; at the target the button stays (focus is not lost) but does nothing more
+document.addEventListener('click', e => {
+  const plus = e.target.closest('[data-plus]'), cg = e.target.closest('[data-close-goal]')
+  if (plus) {
+    const g = GOALS.find(x => x.id === plus.dataset.plus)
+    if (g.done >= g.total) { live(`${g.title}: ja és a ${g.total} / ${g.total}.`); return }
+    g.done++
+    refreshGoals(`[data-plus="${g.id}"]`)
+    live(`${g.title}: ${g.done} / ${g.total}.${g.done >= g.total ? ' Objectiu assolit.' : ''}`)
+  }
+  if (cg) openGoalClose(GOALS.find(x => x.id === cg.dataset.closeGoal), cg)
+})
+// «Tanca l'objectiu…» (goals.closeTitle / closeHelp / outcome / closeNote): the goal leaves the active list only on «Tanca»
+function openGoalClose(g, origin) {
+  const d = dlg(), f = d.querySelector('form')
+  f.innerHTML = `<h2 id="dlg-h">Tancar l'objectiu</h2>
+    <p class="hint"><b style="color:var(--ink)">${esc(g.title)}</b> · ${g.period} · ${g.done} de ${g.total}</p>
+    <p class="hint">Res es tanca sol: tu decideixes com ha anat.</p>
+    <fieldset class="outcomes"><legend>Resultat</legend>${Object.entries(OUTCOMES).map(([v, l]) => `<label><input type="radio" name="outcome" value="${v}" required>${l}</label>`).join('')}</fieldset>
+    <label for="dlg-note">Nota</label><textarea id="dlg-note" name="note"></textarea>
+    <div class="row-b"><button type="button" class="btn btn-sm" data-close>Cancel·la</button><button class="btn btn-sm btn-primary" value="ok">Tanca</button></div>`
+  d.returnValue = ''
+  d._mode = 'goal'; d._goal = g.id; d._origin = origin
+  d.showModal()
+}
+
+// ---------------- NEW: week and team ----------------
+function weekHTML() {
+  const WEEK = WEEK_DATA.map(d => (d.date === TODAY ? { ...d, p: plannedMin() } : d))
+  const top = Math.max(...WEEK.map(d => Math.max(d.p, d.w))) * 1.04, H = 112, k = m => (m / top * H).toFixed(1)
+  const over = WEEK.filter(d => d.p > d.w)
+  return `
+  <section class="card chart-card" aria-labelledby="h-week" id="week-card">
+    <h2 id="h-week">La teva setmana</h2>
+    <span class="sub">Hores planificades per dia; el marc discontinu és la jornada (8 h).</span>
+    <div class="wk" aria-hidden="true">${WEEK.map(d => `
+      <div class="d">
+        <span class="lab ${d.p > d.w ? 'over' : ''}">${d.p > d.w ? '⚠ ' : ''}${h(d.p)} h</span>
+        <span class="area" style="height:${H}px"><span class="frame" style="height:${k(d.w)}px"></span><span class="fill ${d.p > d.w ? 'over' : ''}" style="height:${k(d.p)}px"></span></span>
+        <span class="dn ${d.date === TODAY ? 'today' : ''}">${WD[dOf(d.date).getUTCDay()]}${d.date === TODAY ? ' (avui)' : ''}</span>
+      </div>`).join('')}
+    </div>
+    <ul class="sr">${WEEK.map(d => `<li>${WDL[dOf(d.date).getUTCDay()]}${d.date === TODAY ? ' (avui)' : ''}: ${h(d.p)} h planificades de ${h(d.w)} h${d.p > d.w ? ', per sobre' : ''}</li>`).join('')}</ul>
+    <p class="note">${over.length ? over.map(d => `<span class="warn"><span aria-hidden="true">⚠</span> ${WDL[dOf(d.date).getUTCDay()].replace(/^./, c => c.toUpperCase())}: ${h(d.p)} h de ${h(d.w)} h (+${h(d.p - d.w)} h)</span>`).join(' · ') : 'Cap dia per sobre de la jornada.'}</p>
+  </section>`
+}
+function teamHTML() {
+  const TEAM = TEAM_DATA.map(p => (p.me ? { ...p, p: plannedMin(), state: plannedMin() > p.w ? 'over' : plannedMin() < p.w ? 'free' : 'ok' } : p))
+  const top = Math.max(...TEAM.map(p => Math.max(p.p, p.w || 0))) * 1.04, k = m => (m / top * 100).toFixed(2)
+  const n = TEAM.filter(p => p.state === 'over').length
+  const val = p => (p.state === 'off' ? 'no disponible' : p.state === 'over' ? `⚠ ${h(p.p)}/${h(p.w)} h` : `${h(p.p)}/${h(p.w)} h`)
+  return `
+  <section class="card chart-card" aria-labelledby="h-team" id="team-card">
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 id="h-team">L'equip avui</h2>${n ? `<span class="sub" style="color:var(--late);font-weight:600"><span aria-hidden="true">⚠</span> ${n} ${n === 1 ? 'persona' : 'persones'} per sobre de la jornada</span>` : ''}</div>
+    <span class="sub">Planificat de cada persona; el marc és la seva jornada. Mateixa escala per a tothom.</span>
+    <div class="team" aria-hidden="true">${TEAM.map(p => `
+      <span class="nm">${p.name}</span>
+      <span class="lane">${p.state === 'off' ? '<span class="off"></span>' : `<span class="cap" style="width:${k(p.w)}%"></span><span class="pl ${p.state === 'over' ? 'over' : ''}" style="width:${k(p.p)}%"></span>`}</span>
+      <span class="val ${p.state === 'over' ? 'over' : p.state === 'off' ? 'muted' : ''}">${val(p)}</span>`).join('')}
+    </div>
+    <ul class="sr">${TEAM.map(p => `<li>${p.state === 'off' ? `${p.name}: no disponible avui` : `${p.name}: ${h(p.p)} de ${h(p.w)} h${p.state === 'over' ? `, ${h(p.p - p.w)} h per sobre` : p.state === 'free' ? `, ${h(p.w - p.p)} h sense planificar` : ''}.`}</li>`).join('')}</ul>
+    <p class="foot-note"><a href="#/capacitat" class="link">Capacitat de l'equip</a></p>
+  </section>`
+}
+
+// ---------------- the footer links: the full list (the app's page), and back to the same reading point ----------------
+// Leaving «Avui» keeps where the page and each part of the lists were; coming back (the «Avui» link, the browser's Back)
+// puts them there again and gives the focus back to the link that was used.
+let saved = null
+// the reading point is put back by the page itself, not by the browser's guess
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+function viewHTML(route, arg) {
+  const back = `<a href="#" class="back" data-back>${ic('right', 's16')}<span>Torna a Avui</span></a>`
+  const note = `<p class="stand-in">Pàgina de l'app, aquí només esbossada perquè es pugui anar i tornar.</p>`
+  if (route === 'tasques') {
+    const xs = [...currentTasks()].sort((a, b) => a.due.localeCompare(b.due))
+    return `${back}<div class="ph"><h1 tabindex="-1">Tasques</h1></div>${note}<section class="card"><ul class="full-list">${xs.map(t => `<li class="${t.done ? 'done' : ''}"><span class="d ${t.due < TODAY && !t.done ? 'late' : ''}">${t.due === TODAY ? 'Avui' : short(t.due)}</span><b>${esc(t.title)}</b><span class="st">${t.done ? 'Feta' : STATUS[t.status]}</span><span class="p">${esc(t.project)}</span></li>`).join('')}</ul></section>`
+  }
+  if (route === 'pipeline') {
+    const xs = [...currentSteps()].sort((a, b) => a.due.localeCompare(b.due))
+    return `${back}<div class="ph"><h1 tabindex="-1">Pipeline · propers passos</h1></div>${note}<section class="card"><ul class="full-list">${xs.map(x => `<li class="${x.done ? 'done' : ''}"><span class="d ${x.due < TODAY && !x.done ? 'late' : ''}">${x.due === TODAY ? 'Avui' : short(x.due)}</span><b>${esc(x.title)}</b><span class="st">${x.done ? (x.closed === 'done' ? 'Fet' : 'Cancel·lat') : ''}</span><span class="p">${esc(x.client)}${x.note ? ` · «${esc(x.note)}»` : ''}</span></li>`).join('')}</ul></section>`
+  }
+  if (route === 'objectius') {
+    // all goals; a closed goal keeps its result and its note here (the header of «Avui» only says how it ended)
+    const prog = g => (g.measure === 'binary' ? (g.doneAt ? 'Fet' : 'Encara no') : g.measure === 'counter' ? `${g.done} / ${g.total}` : `${g.done} de ${g.total}`)
+    const item = g => `<li class="${g.id === arg ? 'mark' : ''}" ${g.id === arg ? 'id="goal-mark" tabindex="-1"' : ''}><span class="d">${g.period}</span><b>${esc(g.title)}</b><span class="st">${g.closed ? `Tancat: ${OUTCOMES[g.closed]}.` : prog(g)}</span><span class="p">${g.scope}${g.closed ? ` · Tancat per Laia Puig${g.note ? `<span class="gnote">Nota: «${esc(g.note)}»</span>` : ''}` : ''}</span></li>`
+    const open = GOALS.filter(g => !g.closed), shut = GOALS.filter(g => g.closed)
+    return `${back}<div class="ph"><h1 tabindex="-1">Objectius</h1></div>${note}<section class="card"><h2 class="vh">Actius</h2><ul class="full-list">${open.map(item).join('')}</ul>${shut.length ? `<h2 class="vh" style="margin-top:16px">Tancats</h2><ul class="full-list">${shut.map(item).join('')}</ul>` : ''}</section>`
+  }
+  if (route === 'capacitat') {
+    const TEAM = TEAM_DATA.map(p => (p.me ? { ...p, p: plannedMin() } : p))
+    return `${back}<div class="ph"><h1 tabindex="-1">Capacitat de l'equip</h1></div>${note}<section class="card"><p class="stand-in">Per persona i setmana: hores compromeses (blocs i el que queda de les estimacions, repartit fins al venciment) de les disponibles (jornada menys festius i absències).</p><h2 class="vh" style="margin-top:10px">Setmana del 7 de desembre</h2><ul class="full-list">${TEAM.map(p => `<li><span class="d">${p.me ? 'Tu' : ''}</span><b>${p.name}</b><span class="st">${p.w ? (p.p > p.w ? `Sobrecarregat +${h(p.p - p.w)} h` : p.p === p.w ? 'Ple' : 'Lliure') : 'No disponible'}</span><span class="p">${p.w ? `${h(p.p)} h compromeses avui de ${h(p.w)} h` : 'Absència'}</span></li>`).join('')}</ul></section>`
+  }
+  const t = currentTasks().find(x => x.id === arg)
+  return `${back}<div class="ph"><h1 tabindex="-1">Planificació</h1></div>${note}<section class="card"><p style="font-weight:700">Propers dies amb hores lliures</p><ul class="full-list" style="margin-top:6px">${t ? `<li class="mark"><span class="d">Per planificar</span><b>${esc(t.title)}</b><span class="st">1 h</span><span class="p">${esc(t.project)} · avui no queda cap hora lliure: tria un altre dia</span></li>` : ''}${['2026-12-11', '2026-12-14', '2026-12-15'].map(d => `<li><span class="d">${short(d)}</span><b>${d === '2026-12-11' ? '3 h 30 lliures' : d === '2026-12-14' ? '6 h lliures' : '8 h lliures'}</b><span class="st"></span></li>`).join('')}</ul></section>`
+}
+function route() {
+  const m = location.hash.match(/^#\/(\w+)(?:\?(?:task|goal)=(\w+))?/)
+  const main = document.getElementById('main'), view = document.getElementById('view')
+  if (m) {
+    if (!main.hidden) saved = { y: scrollY, pos: Object.fromEntries([...document.querySelectorAll('.list-card [data-scroller]')].map(s => [s.closest('.list-card').dataset.list + '/' + s.dataset.scroller, s.scrollTop])), from: document.activeElement }
+    main.hidden = true; view.hidden = false
+    view.innerHTML = viewHTML(m[1], m[2])
+    renderShell({ tasques: 'tasks', pipeline: 'clients', objectius: 'goals' }[m[1]] || 'planning')
+    scrollTo(0, 0)
+    const mark = view.querySelector('#goal-mark')
+    ;(mark || view.querySelector('h1')).focus({ preventScroll: true })
+    if (mark) pageReveal(mark)
+    return
+  }
+  if (!main.hidden) return // an anchor inside «Avui» (the phone's «Salta a»): the browser moves there itself
+  view.hidden = true; main.hidden = false
+  renderShell()
+  // «Avui» was only hidden: lay the lists out again, then put everything back where it was
+  layoutLists()
+  if (saved) {
+    document.querySelectorAll('.list-card [data-scroller]').forEach(s => { s.scrollTop = saved.pos[s.closest('.list-card').dataset.list + '/' + s.dataset.scroller] || 0; s._card._refresh(s) })
+    scrollTo(0, saved.y)
+    const f = saved.from && saved.from.isConnected ? saved.from : null
+    ;(f || document.getElementById('h-tasks')).focus({ preventScroll: true })
+    const y = saved.y
+    requestAnimationFrame(() => { if (Math.abs(scrollY - y) > 1) scrollTo(0, y) })
+  }
+}
+window.addEventListener('hashchange', route)
+document.addEventListener('click', e => {
+  // «Torna a Avui»: the browser's own Back when we came from Avui (no extra history entry), a plain link otherwise
+  const b = e.target.closest('[data-back]')
+  if (b && saved) { e.preventDefault(); history.back() }
+})
+
+// ---------------- render ----------------
+const ALL_TASKS = S.busy ? [...TASKS, ...BUSY] : TASKS
+const currentTasks = () => (S.empty ? [] : ALL_TASKS)
+const currentSteps = () => (S.empty ? [] : STEPS.filter(x => !x.gone))
+function render() {
+  document.getElementById('main').innerHTML = `
+    ${topHTML()}
+    <div class="cols lists">${listCard('h-tasks', currentTasks())}${listCard('h-steps', currentSteps())}</div>
+    ${goalsHTML()}
+    <div class="cols">${weekHTML()}${teamHTML()}</div>`
+  document.querySelectorAll('.list-card').forEach(setupCard)
+  layoutLists()
+  document.querySelectorAll('.proposal [data-set]').forEach(b => {
+    const [k, v] = b.dataset.set.split('=')
+    b.setAttribute('aria-pressed', String(k === 'theme' ? S.theme === v : k === 'phone' ? S.phone === (v === '1') : k === 'busy' ? S.busy === (v === '1') : S.empty === (v === '1')))
+  })
+  document.body.classList.toggle('phone', S.phone)
+  if (S.phone) document.getElementById('phone-if').src = `claude-r6.html?shot=1&theme=${S.theme}${S.empty ? '&empty=1' : ''}${S.busy ? '&busy=1' : ''}`
+}
+document.fonts.ready.then(layoutLists)
+window.addEventListener('resize', layoutLists)
+document.addEventListener('change', e => {
+  const g = e.target.closest('[data-goal]')
+  if (!g) return
+  const goal = GOALS.find(x => x.id === g.dataset.goal); goal.doneAt = g.checked ? TODAY : null
+  document.querySelector(`[data-prog="${goal.id}"]`).innerHTML = goalProg(goal)
+  live(g.checked ? `${goal.title}: fet.` : `${goal.title}: encara no.`)
+})
+document.querySelectorAll('.proposal [data-set]').forEach(b => b.addEventListener('click', () => {
+  const [k, v] = b.dataset.set.split('=')
+  if (k === 'theme') { S.theme = v; document.documentElement.dataset.theme = v }
+  if (k === 'phone') S.phone = v === '1'
+  if (k === 'empty') S.empty = v === '1'
+  if (k === 'busy') { const u = new URL(location.href); u.searchParams.set('busy', v); u.searchParams.set('theme', S.theme); location.href = u.toString(); return }
+  render()
+}))
+renderShell()
+render()
+if (/^#\//.test(location.hash)) route()
+</script>
+</body>
+</html>

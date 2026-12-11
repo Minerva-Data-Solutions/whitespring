@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitespring · vista de projectes i tasques · Claude Opus 5.5</title>
+<!--
+  Proposta de Claude Opus 5.5 — vistes visuals de Projectes i Tasques · ronda 6 (2026-12-11).
+  Procés nou (propietari): Claude dissenya; dos crítics (Grok 4.7 i GPT 6.2) revisen cada versió. Sense jutge Codex.
+  Decisions del propietari (2026-12-11), fixes:
+  · El progrés va DINS la barra: la barra (contorn) va de l'inici a l'entrega; dins, una franja més prima i plena mostra
+    les tasques fetes, amb el text «4/9 fetes». Si la franja no arriba a la línia d'avui, el projecte va per darrere.
+  · Progrés = tasques fetes / tasques totals (sense les cancel·lades). Mai hores.
+  · Camp opcional nou «revisor» a les tasques: a Equip, una tasca en revisió surt a la fila del revisor (sense revisor,
+    a la del responsable), marcada «Per revisar».
+  Registre de rondes: a la capçalera visible (#log).
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000; font-style: normal; font-display: swap;
+}
+
+/* ---------- tokens (app/assets/css/main.css, whitespring-light / whitespring-dark) ---------- */
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --edge-ink: var(--ink); --btn-edge: var(--base-300);
+  --bar: var(--ink); --band: var(--ink); --bar-fill: color-mix(in oklab, var(--ink) 5%, var(--base-100)); --chrome: var(--base-100); --surface-raised: var(--base-100);
+  --shadow-ink: #342f2b; --nav-card-fill: var(--base-200); --nav-card-ink: #342f2b;
+  --sel-bg: var(--ink); --sel-fg: var(--base-100);
+  --open-wash: color-mix(in oklab, var(--ink) 4%, transparent);
+  --veil: color-mix(in srgb, #000 40%, transparent);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917;
+  --focus: #a9b1d3; --late: #f08695; --now: #e0a94f;
+  --hatch: color-mix(in oklab, var(--ink) 22%, transparent);
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge: color-mix(in oklab, var(--base-300) 45%, var(--base-100)); --edge-ink: var(--base-300); --btn-edge: var(--base-300);
+  --bar: var(--primary); --band: var(--ink); --bar-fill: color-mix(in oklab, var(--ink) 7%, var(--base-100)); --chrome: var(--base-200);
+  --surface-raised: color-mix(in oklab, var(--ink) 6%, var(--base-100));
+  --shadow-ink: rgba(0,0,0,.5); --nav-card-ink: color-mix(in oklab, var(--base-300) 55%, var(--base-200)); --nav-card-fill: var(--base-200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--base-100)); --sel-fg: var(--ink);
+  --veil: color-mix(in srgb, #000 55%, transparent);
+  --line: color-mix(in oklab, var(--ink) 24%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 84%, transparent);
+  --edge: color-mix(in oklab, var(--base-300) 70%, var(--base-100));
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.prow:focus-visible, .titem:focus-visible, .dl button:focus-visible { outline-offset: -4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.meta { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s16 { width: 16px; height: 16px; }
+svg.i.s14 { width: 14px; height: 14px; }
+
+/* ---------- proposal band (not part of the app; hidden in screenshots with ?shot) ---------- */
+.proposal { background: #e7e0d3; color: #342f2b; border-bottom: 1.5px solid #342f2b; padding: 20px 24px; font-size: 14px; }
+[data-theme="dark"] .proposal { background: #2e2a26; color: #ede6d9; border-color: #8f887d; }
+.proposal .in { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
+.proposal h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+.proposal li { margin-top: 4px; }
+.proposal .ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.proposal .ctl button { border: 1.5px solid currentColor; border-radius: 8px; padding: 2px 10px; font-weight: 600; font-size: 13px; }
+.proposal .ctl button[aria-pressed="true"] { background: #342f2b; color: #fbf8f2; }
+[data-theme="dark"] .proposal .ctl button[aria-pressed="true"] { background: #ede6d9; color: #1b1917; }
+.proposal details summary { font-weight: 700; cursor: pointer; }
+.proposal #log li { font-size: 13px; }
+body.shot .proposal { display: none; }
+@media (max-width: 900px) { .proposal .in { grid-template-columns: 1fr; } }
+
+/* ---------- app shell (app/layouts/default.vue) ---------- */
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--base-100); display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.nav-group > p { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nav-group ul { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6.5px 10.5px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.nav-item > svg { color: var(--muted); }
+.nav-item:not([aria-current]):hover span { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"] > svg { color: var(--ink); }
+.side-foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 10px; }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--edge-ink); font-weight: 700; font-size: 13px; color: var(--ink); }
+.avatar.lg { width: 36px; height: 36px; font-size: 14px; }
+.avatar.sm { width: 24px; height: 24px; font-size: 12px; border-width: 1px; }
+.avatar.none { border-style: dashed; background: transparent !important; color: var(--muted); }
+
+.page { display: flex; flex-direction: column; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 40px; }
+.timer { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--tone-sage); padding: 4px 6px 4px 12px; box-shadow: 2px 2px 0 var(--shadow-ink); min-width: 0; }
+.timer .dot { width: 8px; height: 8px; border-radius: 50%; background: #c0392b; flex: none; }
+.timer b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.timer .what { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14px; white-space: nowrap; transition: transform .08s, box-shadow .08s; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+a.btn:not(.btn-ghost) { text-decoration: none; }
+.btn-primary { background: var(--primary); color: var(--primary-content); border-color: var(--edge-ink); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn-sq { width: 36px; padding: 0; }
+.kbd { font-size: 12px; border: 1px solid var(--field-line); border-radius: 5px; padding: 0 5px; line-height: 18px; font-weight: 500; }
+.spacer { flex: 1; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 20px; }
+
+.tabbar { display: none; }
+.m-only { display: none; }
+
+/* page header and tabs */
+.ph { display: flex; align-items: flex-start; gap: 12px; }
+.ph h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.ph .acts { margin-left: auto; display: flex; gap: 8px; }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+.tab { padding: 8px 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-color: currentColor; }
+.bar-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--btn-edge); border-radius: 8px; overflow: hidden; background: var(--base-100); }
+.seg button { display: inline-flex; align-items: center; gap: 8px; height: 33px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.seg button + button { border-left: 1.5px solid var(--btn-edge); }
+.seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.winnav { display: inline-flex; align-items: center; gap: 6px; }
+.winnav .rng { font-size: 14px; font-weight: 600; min-width: 11.5em; text-align: center; }
+.winnav .btn { height: 33px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.lg-bar { position: relative; width: 34px; height: 16px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: var(--bar-fill); }
+.lg-band { width: 22px; height: 8px; border-radius: 2px; background: var(--band); }
+.lg-meter { display: inline-flex; gap: 2px; } .lg-meter i { width: 7px; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 2px; } .lg-meter i.on { background: var(--bar); }
+.lg-now { width: 2px; height: 16px; background: var(--now); border-radius: 1px; }
+.lg-hold { width: 22px; height: 16px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, var(--bar-fill) 2px 7px); }
+.lg-late { width: 22px; height: 16px; border: 1.5px dashed var(--late); border-radius: 4px; background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--late) 35%, transparent) 0 2px, transparent 2px 6px); }
+
+/* ---------- Projects timeline ---------- */
+.tl { --left: 320px; --pad: 24px; --chan: 7.5rem; position: relative; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; }
+/* rows make no stacking context, so a cut-bar caption (z 5) can sit above the today line (z 4) */
+.tl-row { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); align-items: center; position: relative; width: 100%; }
+.tl-head { height: 56px; border-bottom: 1.5px solid var(--edge); font-size: 13px; font-weight: 600; color: var(--muted); }
+.tl-head > div:first-child, .tl-head > .hp { padding: 0 16px; }
+.track { position: relative; height: 100%; margin: 0 calc(var(--pad) + var(--chan)) 0 var(--pad); }
+.month { position: absolute; top: 0; height: 30px; display: flex; align-items: flex-end; padding-left: 8px; white-space: nowrap; color: var(--ink); font-weight: 600; }
+.month small { font-weight: 500; color: var(--muted); font-size: 13px; margin-left: 4px; }
+.month .ms { display: none; }
+.grid-lines { position: absolute; z-index: 0; top: 56px; bottom: 0; left: calc(var(--left) + var(--pad)); right: calc(var(--pad) + var(--chan)); pointer-events: none; }
+.grid-lines i { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--line); }
+.now-line { position: absolute; z-index: 4; top: 56px; bottom: 0; left: calc(var(--left) + var(--pad)); right: calc(var(--pad) + var(--chan)); pointer-events: none; }
+.now-line i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--now); }
+.now-tag { position: absolute; top: 32px; transform: translateX(-50%); z-index: 5; background: var(--now); color: var(--base-100); font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+[data-theme="dark"] .now-tag { color: #1b1917; }
+.tl-group { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; background: var(--base-200); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; position: relative; z-index: 6; }
+.tl-group .cnt { font-weight: 500; color: var(--muted); }
+.prow { min-height: 60px; border-top: 1px solid var(--line); }
+.tl-group + .prow-wrap .prow { border-top: 0; }
+.prow:hover { background: var(--hover); }
+.prow[aria-expanded="true"] { background: var(--open-wash); }
+.prow .who { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 14px; min-width: 0; }
+.chev { color: var(--muted); transition: transform .14s; }
+.prow[aria-expanded="true"] .chev { transform: rotate(90deg); color: var(--ink); }
+.pname { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.pm { display: flex; flex-wrap: wrap; gap: 0 4px; }
+.pm .dd { white-space: nowrap; }
+.pm .cl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pm .dd { flex: none; }
+/* client and entrega each on a line when the term phrase is long (or the column narrow): a wrapped meta never starts or ends with «·» */
+.pm.long { flex-direction: column; }
+.pm.long .sep { display: none; }
+@media (max-width: 1439px) { .pm { flex-direction: column; } .pm .sep { display: none; } }
+/* a label that can sit across the today line gets the row colour behind it */
+.plabel.sl { z-index: 5; background: var(--base-100); padding: 0 4px; margin-left: -4px; border-radius: 3px; }
+.prow:hover .plabel.sl { background: color-mix(in oklab, var(--ink) 6%, var(--base-100)); }
+.prow[aria-expanded="true"] .plabel.sl { background: color-mix(in oklab, var(--ink) 4%, var(--base-100)); }
+.prow:hover .pname { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.ptrack { height: 60px; }
+.pbar { position: absolute; top: 50%; height: 22px; transform: translateY(-50%); border: 1.5px solid var(--edge-ink); border-radius: 6px; background: var(--bar-fill); }
+/* a bar cut by the window edge: the cut side has no border, and a caption under it says the real date */
+.clipnote { position: absolute; z-index: 5; left: 0; top: calc(50% + 13px); display: inline-flex; align-items: center; gap: 2px; padding-right: 4px; border-radius: 3px; background: var(--base-100); font-size: 12px; line-height: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.clipnote.r { padding: 0 0 0 4px; }
+.prow[aria-expanded="true"] .clipnote { background: color-mix(in oklab, var(--ink) 4%, var(--base-100)); }
+.clipnote.r { left: auto; right: 0; }
+.clipnote svg.i { width: 12px; height: 12px; stroke-width: 2.4; }
+
+.pbar.clip-l { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
+.pbar.clip-r { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
+.pbar.hold { background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, var(--bar-fill) 2px 7px); }
+.pbar.draft { border-style: dashed; background: transparent; }
+/* tasks done: a thinner solid band inside the time bar, never the bar itself */
+.band { position: absolute; top: 50%; height: 8px; transform: translateY(-50%); background: var(--band); border-radius: 2px; z-index: 2; }
+.band.clip-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* all the work done lies before the window: a fixed 8px stub of the band at the cut edge, never a recomputed share */
+/* …and its left end is an arrow point: «the rest of the band is further left», never a short proportional band */
+.band.stub { left: 0; width: 16px; height: 14px; border-radius: 0 3px 3px 0; clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); }
+/* the stub sits inside the bar; a visible piece under 48 px keeps only the hatch, the count and the caption */
+.pbar { container-type: inline-size; }
+@container (max-width: 47px) { .band.stub { display: none; } }
+/* start known, entrega not: an opening bracket at the start, never a duration */
+.startmark { position: absolute; top: 50%; transform: translateY(-50%); width: 8px; height: 22px; border: 1.5px solid var(--edge-ink); border-left-width: 3px; border-right: 0; border-radius: 3px 0 0 3px; }
+.plabel { position: absolute; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--ink); z-index: 3; }
+.plabel .of { font-weight: 500; color: var(--ink); }
+.over { position: absolute; top: 50%; height: 22px; transform: translateY(-50%); border: 1.5px dashed var(--late); border-left: 0; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--late) 35%, transparent) 0 2px, transparent 2px 6px); }
+.endmark { position: absolute; top: 50%; transform: translate(-50%, -50%) rotate(45deg); width: 13px; height: 13px; border: 1.5px solid var(--edge-ink); background: var(--base-100); }
+/* starts and ends the same day: the rombe filled like a bar, above the today line */
+.endmark.same { z-index: 5; background: var(--bar-fill); border-width: 2px; }
+.endnote { position: absolute; top: 50%; transform: translate(calc(-100% - 14px), -50%); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.nodates { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
+/* the sentence sits on the row colour, so the today line never runs through its words */
+.nodates .ndt { background: var(--base-100); padding-right: 6px; border-radius: 3px; }
+.prow:hover .ndt, .prow:hover .clipnote { background: color-mix(in oklab, var(--ink) 6%, var(--base-100)); }
+.prow[aria-expanded="true"] .ndt { background: color-mix(in oklab, var(--ink) 4%, var(--base-100)); }
+.nodates a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.pdone { padding: 0 12px 0 16px; line-height: 1.3; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.meter { position: relative; flex: none; width: 96px; height: 12px; border: 1.5px solid var(--edge-ink); border-radius: 3px; background: var(--base-100); overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--bar); }
+.row b { font-size: 16px; font-weight: 700; }
+.row .of { font-weight: 500; color: var(--muted); }
+.pdone b { font-size: 15px; font-weight: 700; }
+.pdone .of { font-size: 13px; color: var(--muted); }
+.sig { white-space: nowrap; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--late); margin-top: 1px; line-height: 1.35; }
+.sig.quiet { color: var(--muted); font-weight: 500; }
+
+/* drill-down */
+.drill { position: relative; z-index: 6; background: color-mix(in oklab, var(--ink) 3%, var(--base-100)); border-top: 1px dashed var(--line); border-bottom: 1.5px solid var(--edge); padding-bottom: 8px; }
+.drill-head { display: flex; align-items: center; gap: 16px; padding: 10px 20px 6px 44px; flex-wrap: wrap; }
+.dl { padding: 0 20px 0 32px; } .dl button { padding-left: 0 !important; }
+.dl button { display: grid; grid-template-columns: minmax(0, 520px) 190px 130px; justify-content: start; width: 100%; padding: 0 0 0 12px; border-radius: 6px; }
+.dl button:hover { background: var(--hover); }
+.dl .c { display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid var(--line); font-size: 14px; min-width: 0; }
+.dl .c.r { justify-content: flex-end; font-size: 13px; padding-right: 4px; }
+.dl li:first-child .c { border-top: 0; }
+/* title on its own line, the state (and who reviews) on the line below, as on the phone */
+.dl .c:first-child { align-items: flex-start; padding: 7px 0; }
+.dl .c:first-child .g { margin-top: 2px; }
+.dl .c .ttl, .dl .c .st-line { display: block; }
+.dl .c .ttl { line-height: 1.35; }
+.dl button:hover .ttl { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.drill-head .range { font-size: 13px; color: var(--muted); }
+.drill-head .btn { height: 32px; }
+.tgrp-toggle { display: flex; align-items: center; gap: 8px; width: 100%; }
+.tgrp-toggle .chev { transition: transform .14s; }
+.tgrp-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.trow { display: grid; grid-template-columns: var(--left) minmax(0, 1fr) var(--right); align-items: center; min-height: 44px; width: 100%; }
+.trow:hover { background: var(--hover); }
+.trow .tt { display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 44px; min-width: 0; }
+.trow .ttl { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.trow:hover .ttl { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.trow .ttrack { height: 44px; }
+.trow .due { padding: 0 16px; text-align: right; font-size: 13px; }
+.tmark { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.mile { position: absolute; top: 50%; transform: translate(-50%, -50%) rotate(45deg); width: 11px; height: 11px; border: 1.5px solid var(--edge-ink); background: var(--base-100); }
+.mile.got { background: var(--ink); }
+.mile-label { position: absolute; top: 50%; transform: translate(10px, -50%); font-size: 12.5px; white-space: nowrap; color: var(--muted); background: var(--base-100); padding: 0 4px; border-radius: 4px; z-index: 5; }
+.mrow { min-height: 34px; }
+.mrow .tt { font-size: 13px; color: var(--muted); font-weight: 600; }
+.more-done { padding: 4px 16px 4px 44px; }
+.linkbtn { font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.late { color: var(--late); font-weight: 600; }
+
+/* status glyphs */
+.g { width: 16px; height: 16px; flex: none; }
+
+/* phone timeline */
+.tlm { display: none; }
+
+/* ---------- Tasks · Equip ---------- */
+.team { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; }
+.team-row { display: grid; grid-template-columns: 240px minmax(0, 1fr) minmax(0, 1fr); }
+.tlist > li + li { border-top: 1px solid var(--line); }
+.titem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; width: 100%; padding: 7px 8px; border-radius: 6px; }
+.titem:hover { background: var(--hover); }
+.titem:hover .ct { text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.titem .g { margin-top: 2px; }
+/* the date sits beside the title only; the meta line below runs under it, so a review's «de Jordi Camps» keeps its line */
+.titem .tx { display: contents; }
+.titem .g { grid-column: 1; grid-row: 1 / span 2; }
+.titem .ct { grid-column: 2; grid-row: 1; min-width: 0; }
+.titem .cm { grid-column: 2 / 4; grid-row: 2; min-width: 0; }
+.titem .ct { display: block; overflow-wrap: break-word; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.titem .cm { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.titem .proj { flex: 1; min-width: 0; }
+.titem .st { color: var(--ink); font-weight: 600; }
+.titem .pj { white-space: nowrap; }
+/* a review: chip and author on the first line, the project on the second (never cut mid-name) */
+.titem .proj.rvm .rvh, .titem .proj.rvm .pj { display: block; }
+.titem .proj.rvm .pj { overflow: hidden; text-overflow: ellipsis; }
+.titem .dcol { grid-column: 3; grid-row: 1; min-width: 0; display: flex; justify-content: flex-end; font-size: 13px; color: var(--muted); padding-top: 1px; }
+.titem .d { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.titem.issue { box-shadow: inset 3px 0 0 var(--late); border-radius: 0 6px 6px 0; padding-left: 11px; }
+.titem.blocked .st { color: var(--late); }
+.tlist li:has(.blocked) + li, .tlist li + li:has(.blocked) { border-top-color: transparent; }
+.issues[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.issues .n { min-width: 20px; height: 20px; border-radius: 5px; background: var(--tone-rose); color: var(--ink); border: 1px solid var(--edge-ink); font-size: 12px; display: inline-grid; place-items: center; }
+.showmore { margin: 4px 8px 0; }
+.donesum { margin-top: 8px; font-size: 13px; }
+.donesum > button { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted); }
+.donesum > button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.donesum .done-list { margin-top: 8px; }
+.team-row > * { padding: 6px 10px; min-width: 0; }
+.team-row .pcell { padding: 10px 12px; }
+.team-row > * + * { border-left: 1px solid var(--line); }
+.team-head { background: var(--base-200); border-bottom: 1.5px solid var(--edge); }
+.team-head > * { padding: 10px 12px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.team-head .cnt { font-weight: 500; color: var(--muted); }
+.person + .person { border-top: 1px solid var(--line); }
+.pcell { display: flex; align-items: flex-start; gap: 10px; }
+.pcell > span:last-child { min-width: 0; }
+.pcell .nm { font-weight: 600; font-size: 14.5px; line-height: 1.3; padding-top: 5px; }
+.pcell .nm small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.card { display: block; width: 100%; border: 1.5px solid var(--edge); border-radius: 8px; background: var(--base-100); padding: 8px 10px; transition: transform .08s, box-shadow .08s; }
+.card:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); border-color: var(--edge-ink); }
+.card .ct { font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .cm { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.card .cm .proj { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .cm .d { flex: none; }
+.card.blocked { background: var(--tone-rose); border-color: var(--edge-ink); }
+.card.blocked .cm, .card.blocked .cm .late { color: var(--ink); }
+.card .flag { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; margin-bottom: 2px; }
+.chip.rv { background: var(--tone-sky); font-weight: 700; }
+.chip.ph { background: var(--base-200); margin-right: 4px; vertical-align: 1px; }
+.chip.ph.draft { border-style: dashed; background: transparent; }
+.chip.ph svg.i { width: 11px; height: 11px; stroke-width: 2.4; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border: 1px solid var(--edge-ink); border-radius: 5px; padding: 0 5px; background: var(--tone-sand); color: var(--ink); line-height: 18px; }
+.done-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.35; }
+.done-list li + li { margin-top: 8px; }
+.done-list button:hover .t { text-decoration: underline; text-underline-offset: 3px; }
+.done-list .t { font-weight: 500; }
+.empty { font-size: 13px; color: var(--muted); padding: 4px 2px; }
+.showmore { font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-align: left; padding: 2px; }
+.mseg { display: none; }
+
+/* sheet (task) */
+dialog.sheet { position: fixed; inset: 0 0 0 auto; margin: 0; height: 100%; max-height: none; width: 440px; max-width: 100%; color: var(--ink); background: var(--surface-raised); border: 0; border-left: 1.5px solid var(--edge); box-shadow: -6px 0 0 var(--shadow-ink); padding: 20px 24px; flex-direction: column; gap: 16px; }
+dialog.sheet[open] { display: flex; }
+dialog.sheet::backdrop { background: rgba(0,0,0,.4); }
+[data-theme="dark"] dialog.sheet::backdrop { background: rgba(0,0,0,.55); }
+.sheet h2 { font-size: 20px; font-weight: 800; line-height: 1.25; }
+.sheet dl { display: grid; grid-template-columns: 120px 1fr; gap: 10px 12px; margin: 0; font-size: 14px; }
+.sheet dt { color: var(--muted); }
+.sheet dd { margin: 0; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+[hidden] { display: none !important; }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 10px 12px; margin: 0; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+/* sample detail pages (the real project and task pages are outside this proposal) */
+.backlink { align-self: flex-start; margin-left: -12px; }
+.dhead h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.dhead h1:focus { outline: none; }
+.dhead h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.dhead .meta { margin-top: 6px; font-size: 14px; }
+.dhead .meta a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.dcard { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 10px; }
+.dcard .dl { padding: 0; }
+.dcard > p { font-size: 14px; color: var(--muted); }
+.dcard.task { max-width: 640px; padding: 20px; }
+.mocknote { font-size: 13px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
+.dlist-m { display: none; }
+
+/* phone tasks: issues per segment, readable on the pressed (dark) and the plain segment alike */
+.iss { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; padding: 0 4px; border-radius: 5px; background: var(--base-100); color: var(--late); border: 1px solid color-mix(in oklab, var(--late) 55%, transparent); font-size: 12px; font-weight: 700; line-height: 17px; }
+.iss svg.i { width: 12px; height: 12px; stroke-width: 2.4; }
+
+/* phone drawer behind «Més» (as in app/layouts/default.vue) */
+.scrim { display: none; }
+
+/* ---------- narrow desktop, menu open (1024–1439): the calendar keeps its room ---------- */
+@media (max-width: 1439px) {
+  .tl { --left: 232px; --pad: 16px; --chan: 6.5rem; }
+  /* client and entrega each on a line: a wrapped meta never starts with «·» */
+}
+@media (max-width: 1279px) {
+  /* short month names, as on the phone; the full range stays in the control */
+  .month .ml { display: none; }
+  .month .ms { display: inline; }
+}
+@media (max-width: 1299px) { .team-row { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } }
+/* below 1280 the today pill is day and short month, so it fits inside December's column */
+.now-tag .ns { display: none; }
+@media (max-width: 1279px) { .now-tag { padding: 1px 5px; } .now-tag .nl { display: none; } .now-tag .ns { display: inline; } }
+@media (max-width: 1199px) {
+  /* Equip: the due date drops under the title, so the title keeps the whole width (as on the phone); at 1200–1299 it stays on the right */
+  .titem .ct { grid-column: 2 / 4; }
+  .titem .dcol { grid-column: 2 / 4; grid-row: 3; justify-content: flex-start; padding-top: 0; }
+  .titem .dcol .d { justify-content: flex-start; }
+  .titem .dcol:empty { display: none; }
+  /* a review: chip and author on the first line, the project under it */
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .topbar { padding: 0 16px; }
+  .topbar .d-only { display: none; }
+  main { padding: 14px 16px 112px; gap: 12px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar a[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .tabbar svg.i { width: 22px; height: 22px; }
+  .tabbar > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar button[aria-expanded="true"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  body.drawer-open .side { display: flex; position: fixed; z-index: 36; top: 0; bottom: 64px; left: 0; height: auto; width: min(320px, 86vw); box-shadow: 6px 0 0 var(--shadow-ink); }
+  body.drawer-open .side .side-foot > a { display: none; }
+  body.drawer-open .scrim { display: block; position: fixed; inset: 0 0 64px 0; z-index: 35; background: var(--veil); }
+}
+@media (max-width: 760px) {
+  main { padding-top: 8px; gap: 8px; }
+  .ph { align-items: center; }
+  .ph h1 { font-size: 24px; }
+  .tab { padding: 4px 0 7px; }
+  .bar-tools.pt { gap: 8px; }
+  .bar-tools.pt .seg button { white-space: nowrap; }
+  .bar-tools.pt .seg button { padding: 0 10px; gap: 0; }
+  .bar-tools.pt .seg button svg { display: none; }
+  .bar-tools.pt .winnav { gap: 4px; }
+  .bar-tools.pt .winnav .btn:not(.btn-sq) { padding: 0 10px; }
+  .winnav .rng { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; min-width: 0; }
+  .legend .d-leg { display: none; }
+  .legend { flex-wrap: nowrap; height: 20px; flex-basis: 100%; }
+  .bar-tools.pt .spacer { display: none; }
+  .ph .acts .btn span { display: none; }
+  .tabs { gap: 20px; overflow-x: auto; }
+  .legend { gap: 4px 12px; font-size: 12px; width: 100%; } .legend .lg-bar { width: 26px; height: 12px; } .legend .lg-band { width: 16px; height: 6px; } .legend .lg-late, .legend .lg-hold { width: 18px; height: 12px; } .legend .lg-now { height: 12px; }
+  .m-only { display: initial; }
+  .tl { display: none; }
+  .tlm { display: flex; flex-direction: column; gap: 6px; }
+  .tlm-axis { position: sticky; top: 64px; z-index: 5; padding: 4px 15.5px; background: var(--base-200); border-bottom: 1px solid var(--line); margin: 0 -16px; padding-inline: 31.5px; }
+  .tlm-axis .ax { position: relative; height: 34px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .tlm-axis .ax span { position: absolute; top: 0; padding-left: 4px; border-left: 1px solid var(--line); }
+  .tlm-axis .ax b { position: absolute; top: 18px; line-height: 17px !important; transform: translateX(-50%); background: var(--now); color: var(--base-100); border-radius: 5px; padding: 0 5px; font-size: 12px; line-height: 20px; }
+  [data-theme="dark"] .tlm-axis .ax b { color: #1b1917; }
+  .pcard { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; }
+  .pcard > button { display: block; width: 100%; padding: 8px 14px 6px; }
+  .pcard .top .plabel { font-size: 13px; white-space: nowrap; }
+  .pcard .top { display: flex; align-items: center; gap: 8px; }
+  .pcard .top .pname { flex: 1; min-width: 0; }
+  .pcard .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 13px; color: var(--muted); }
+  .pcard .top .row { gap: 6px; } .pcard .top .meter { width: 56px; height: 10px; } .pcard .top .row b { font-size: 14px; }
+  .pcard .mmore { display: inline-flex; align-items: center; gap: 2px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .pcard > button[aria-expanded="true"] .mmore .chev { transform: rotate(90deg); }
+  .mtrack { position: relative; height: 18px; margin: 6px 0 4px; }
+  .mtrack .grid-m { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 1px solid var(--line); }
+  .mtrack .pbar { height: 16px; border-radius: 5px; } .mtrack .band { height: 6px; } .mtrack .band.stub { height: 12px; width: 14px; clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); }
+  .mtrack .over { height: 16px; border-radius: 0 5px 5px 0; }
+  .mtrack .now-m { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--now); z-index: 2; }
+  .mtrack .endmark { width: 11px; height: 11px; } .mtrack .startmark { height: 16px; }
+  .pcard .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .pcard .mdrill { border-top: 1px dashed var(--line); background: var(--open-wash); padding: 6px 14px 12px; }
+  .mdone { padding: 6px 0 2px; border-top: 1px solid var(--line); }
+  .mtask { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 0; }
+  .mtask + .mtask { border-top: 1px solid var(--line); }
+  .mtask .g { margin-top: 2px; }
+  .mgroup { font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 2px 0; }
+  .mgroup + .pcard { margin-top: -2px; }
+  .mclip { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 14px; color: var(--muted); margin: -2px 0 2px; }
+  .mclip span { display: inline-flex; align-items: center; gap: 2px; } .mclip svg.i { width: 12px; height: 12px; stroke-width: 2.4; }
+  .mempty { padding: 14px 12px; font-size: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .mtrack .nodates { font-size: 12.5px; }
+  .dl.pg { display: none; }
+  .dlist-m { display: block; }
+  .dhead h1 { font-size: 24px; }
+  .dcard { padding: 10px 14px 12px; gap: 6px; }
+  .kv { grid-template-columns: 104px 1fr; }
+
+  .team { display: none; }
+  .mseg { display: flex; }
+  .mseg .seg { width: 100%; }
+  .mseg .seg button { flex: 1; justify-content: center; padding: 0 6px; font-size: 13.5px; }
+  .mteam { display: flex; flex-direction: column; background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; }
+  .mperson { padding: 10px 8px 6px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .mdoneweek { padding: 10px 12px 0; }
+  .mdoneweek > button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13.5px; font-weight: 600; }
+  .mdoneweek > button[aria-expanded="true"] .chev { transform: rotate(90deg); color: var(--ink); }
+  .mdw { padding: 8px 0 4px 4px; }
+  .mdw h3 { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-bottom: 6px; }
+  .mdw .done-list { margin-left: 32px; }
+  .mcap { font-size: 12px; font-weight: 700; color: var(--muted); padding: 8px 12px 0; }
+  .mperson + .mperson { border-top: 1.5px solid var(--edge); }
+  .mperson.quiet { padding-block: 10px; }
+  .mperson .tlist .titem { padding-inline: 4px; }
+  .titem .ct { grid-column: 2 / 4; } .titem .dcol { grid-column: 2 / 4; grid-row: 3; justify-content: flex-start; padding-top: 0; } .titem .dcol .d { justify-content: flex-start; }
+  .mperson h3 { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+  .mperson h3 small { font-weight: 500; color: var(--muted); font-size: 13px; margin-left: auto; }
+  dialog.sheet { inset: auto 0 0 0; height: auto; width: 100%; border-left: 0; border-top: 1.5px solid var(--edge); border-radius: 14px 14px 0 0; box-shadow: 0 -6px 0 var(--shadow-ink); padding-bottom: 32px; }
+}
+@media (min-width: 761px) { .mteam, .mdoneweek { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<section class="proposal" aria-label="Proposta">
+  <div class="in">
+    <div>
+      <h1>Proposta de Claude Opus 5.5 · ronda 5</h1>
+      <ul>
+        <li><b>Projectes · «Línia de temps»</b>: cada projecte és una barra amb contorn de l'inici a l'entrega; a dins, una franja plena més prima creix amb les tasques fetes («4/9 fetes» al costat). La línia d'avui travessa totes les barres: si la franja no hi arriba, el projecte va per darrere. Clic o Retorn hi obre les tasques; «Obre el projecte» porta a la fitxa (aquí, una fitxa de mostra amb «Torna a Projectes»).</li>
+        <li><b>Tasques · «Equip»</b>: una fila per persona (tu primer, «Sense responsable» al final) i dues columnes, Per fer i En marxa. Cada tasca és a la fila de qui li toca: una tasca en revisió és a la fila del revisor, marcada «Per revisar».</li>
+      </ul>
+      <div class="ctl" role="group" aria-label="Controls de la maqueta">
+        <button type="button" data-set="view=projects">Projectes</button>
+        <button type="button" data-set="view=tasks">Tasques</button>
+        <button type="button" data-set="theme=light">Clar</button>
+        <button type="button" data-set="theme=dark">Fosc</button>
+      </div>
+    </div>
+    <details open>
+      <summary>Registre de rondes · nota del jutge</summary>
+      <ol id="log">
+        <li><b>Punt de partida</b>: la proposta de la ronda 1 (<code>claude.html</code>), 6 rondes, estancada a UI 8 · UX 6 · Claredat 7 · Lectura 7 · Global 7. El propietari en tria la direcció i fixa tres decisions (2026-12-11), que el jutge rep com a no discutibles: progrés dins la barra, progrés = tasques fetes / totals, camp «revisor».</li>
+        <li><b>Ronda 1</b> · UI 7 · UX 6 · Claredat 6 · Lectura 7 · Global 6. Primera versió: barra amb contorn de l'inici a l'entrega i franja plena de tasques fetes a dins, «4/9 fetes» al costat; fora la columna de comptador; avís en vermell sota el nom; revisió a la fila del revisor amb «Per revisar». Canvis: finestra de cinc mesos (oct.–febr.) perquè cap projecte actiu quedi tallat per defecte; entrega sota el nom també al mòbil; «de Jordi» → «feina de Jordi»; targetes mòbils més denses; capçalera del desplegable compacta; incidències amb una sola marca (vora carmesí + icona + paraula) en lloc del fons sencer; focus per dins. Rebutjat: «40 %» al costat de les barres tallades (el propietari va fixar «4/9»; el percentatge surt al focus i al desplegable).</li>
+        <li><b>Ronda 2</b> · UI 8 · UX 7 · Claredat 7 · Lectura 8 · Global 7. Canvis: «4 de 10 fetes» amb contrast complet; en passar-hi o enfocar, «4 de 10 tasques fetes (40 %) · ha passat el 55 % del termini»; ratllat d'«En espera» en l'altra direcció i a la llegenda, que ara també surt al mòbil; desplegable amb les columnes més juntes; venciment en columna fixa a Equip; al mòbil, fora les persones sense res al segment; projecte molt curt (Fotos de Nadal) i captura amb la finestra moguda. Rebutjat: convertir «sense revisor» en incidència amb «Assigna revisor» (el camp és opcional per decisió del propietari).</li>
+        <li><b>Ronda 3</b> · UI 8 · UX 6 · Claredat 6 · Lectura 7 · Global 6 (baixa perquè ara veu les barres tallades). Canvis: projectes amb només entrega = rombe + recompte a l'eix, «sense inici» sota el nom; el desplegable repeteix la frase de progrés i termini; capçalera «A qui li toca»; targeta mòbil de tres línies (nom + recompte, client · entrega, barra). Acceptat «feta per Jordi», desfet a la ronda 4.</li>
+        <li><b>Ronda 4</b> · UI 8 · UX 6 · Claredat 6 · Lectura 7 · Global 6 (sense millora). Canvis: fora la pestanya sòlida a les barres tallades (envaïa els noms); el focus diu «comença abans d'aquests mesos»; eix del mòbil alineat amb les barres; frase de progrés també al desplegable mòbil; «Per revisar · de Jordi Camps» (el jutge es contradiu: a la ronda 1 «de Jordi» era ambigu, a la 3 va demanar «feta per», a la 4 «de Jordi Camps»); el client ja no es retalla; cap «Cap incidència» repetit.</li>
+        <li><b>Ronda 5</b> · UI 8 · UX 6 · Claredat 6 · Lectura 7 · Global 6. Aturat: tres rondes seguides sense millora (6 · 6 · 6). Després, sense jutjar: «Preparada» escrit a Per fer; al mòbil, el venciment d'Equip passa a la seva línia. Rebutjat: una columna fixa de recompte fora de l'eix (el propietari vol el «4/9» amb la franja; quan la barra arriba al marge, l'etiqueta passa davant de l'inici) i un rètol «fora de finestra» dins les barres tallades (el xebró i el focus ja ho diuen; preguntar-ho al propietari si molesta).</li>
+        <li><b>Ronda 3</b> · procés nou: dos crítics sobre la ronda 2 (<code>claude-r2.html</code>), Grok 4.7 global 7,3 (UI 8,4 · UX 7,2 · Claredat 7,0 · Lectura 8,3) i GPT 6.2 global 7,4 (UI 8,5 · UX 6,6 · Claredat 7,1 · Lectura 8,1). Es manté el que tots dos diuen de mantenir: barra amb contorn + franja interior + «N de M fetes» enganxat a l'extrem; Equip amb la fila de qui ha d'actuar, «Preparada», incidència amb vora + icona + paraula, topall de 3; «sense dates» i el rombe amb «sense inici»; desplegable a la fila.
+          <ul style="list-style:disc;padding-left:18px;margin-top:4px">
+            <li><b>Franja que desapareix en moure la finestra</b> (tots dos): si tota la feina feta queda abans del primer mes visible, la barra porta igualment un cap de franja de 8 px enganxat a la vora esquerra (no es recalcula sobre el tros visible) i el recompte no es mou. Si la franja entra a la finestra, es pinta a escala com abans.</li>
+            <li><b>Barra tallada</b> (tots dos + criteri del propietari): fora el xebró sense significat; a sota de la vora tallada, en text, «‹ comença el 20 d'oct.» o «acaba el 12 de febr. ›». També al mòbil i al nom accessible.</li>
+            <li><b>Lloc fix per al recompte</b> (tots dos): canal de 7,5 rem a la dreta de la pista, fora del calendari (línia de tancament a la fi de la finestra). «N de M fetes» va sempre just després de l'extrem de la barra, dins el canal si cal; fora l'etiqueta que saltava davant de l'inici. Els projectes fora de la finestra també diuen el recompte.</li>
+            <li><b>Revisió al desplegable i al mòbil</b> (tots dos): text visible i nom accessible «Per revisar · revisor: Núria Vidal · de Aina Roca», o «Per revisar · sense revisor · de Núria Vidal». La columna de persona del desplegable continua sent el responsable. «En revisió» passa a dir «Per revisar» a tot arreu (una sola paraula per a l'estat). Criteri del propietari: sense revisor, la tasca és a la fila del responsable; amb revisor, a «En marxa» del revisor.</li>
+            <li><b>Fitxa de la tasca</b> (tots dos): diàleg modal natiu (<code>&lt;dialog&gt;</code> amb <code>showModal</code>): el fons queda inert i Tab no en surt; Escape, la creu o un clic al vel tanquen i el focus torna a la tasca visible d'on venia (per id, no per node). Fora «Comença» (Grok, GPT). «Obre la tasca» i «Obre el projecte» porten a la ruta real (<code>/tasks/…</code>, <code>/projects/…</code>); a la maqueta no naveguen.</li>
+            <li><b>Telèfon</b> (tots dos): el primer projecte comença a ≤ 320 px (mesurat a la captura, vegeu <code>claude-r3/r3-metrics.json</code>). Una sola fila de vista + ‹ Avui ›; el rang es treu de la vista (l'eix enganxat ja diu els mesos; es manté per al lector de pantalla); llegenda d'una fila amb dues mostres, barra i franja; capçalera i separacions més justes.</li>
+            <li><b>Incidències al mòbil</b> (GPT): si el segment triat queda buit, «Cap incidència per fer» amb un botó cap a l'altre segment; si no n'hi ha cap, «No hi ha incidències». Les cancel·lades no compten mai com a vençudes ni com a incidència.</li>
+            <li><b>Rebutjat</b>: el rètol «Banda fora de vista ←» (GPT): Grok demana no afegir cap frase i el text «comença el …» del propietari ja explica per què la franja és un cap. El botó «Llegenda» al mòbil (GPT): les tres mostres que hi anirien («En espera», «Passat de data», «Avui») ja són paraules a la targeta, al grup i a l'eix; queda una fila de dues mostres. Mostrar el revisor a la columna de persona del desplegable (GPT ho insinua): la columna és sempre el responsable, i la frase diu el revisor.</li>
+          </ul>
+        </li>
+        <li><b>Ronda 4</b> · crítics sobre la ronda 3 (<code>claude-r3.html</code>): Grok 4.7 global 8,2 (UI 8,6 · UX 7,9 · Claredat 8,2 · Lectura 8,4) i GPT 6.2 global 8,1 (UI 8,7 · UX 7,5 · Claredat 7,8 · Lectura 8,6). Es manté el que tots dos demanen mantenir: contorn + franja a escala + «N de M fetes» al canal; cap de franja quan tota la feina cau abans dels mesos visibles (no es recalcula); Equip per qui ha d'actuar, revisió amb «Per revisar», incidència amb vora + icona + paraula, topall de 3; «Sense dates», rombe amb «sense inici»; diàleg amb focus de tornada; 302 px fins a la primera targeta; llegenda de dues mostres; columna de persona = responsable.
+          <ul style="list-style:disc;padding-left:18px;margin-top:4px">
+            <li><b>Fet · incidències per segment al telèfon</b> (Grok): cada botó de «Per fer / En marxa» porta, si en té, una pastilla carmesí amb l'avís i el nombre d'incidències d'aquell segment (vençudes o bloquejades, cancel·lades fora), també quan no està premut: «Per fer 23 ⚠1», «En marxa 10 ⚠2». Nom accessible «Per fer, 23 tasques, 1 incidència». La pastilla té fons clar perquè es llegeixi sobre el segment premut (fons de tinta). El segment per defecte segueix sent En marxa.</li>
+            <li><b>Fet · trossos de barra massa curts al telèfon</b> (Grok): si la barra està tallada i el tros visible fa menys del 8 % de la pista, no es pinta (ni contorn, ni franja, ni ratllat); queden el recompte, el senyal («Vençut fa 6 dies») i el peu, que en aquest cas diu les dues dates: «‹ del 26 d'oct. al 5 de des.». A l'escriptori no canvia res.</li>
+            <li><b>Fet · fora el rètol flotant</b> (Grok): treta la bafarada negra en passar-hi o enfocar (tapava la fila de sobre). La frase sencera continua al nom accessible i al desplegable.</li>
+            <li><b>Fet · desplegable en dues línies</b> (Grok): el títol de la tasca va sol a la primera línia i l'estat («Per revisar · revisor: Laia Puig · de Jordi Camps») a la de sota, com al telèfon; a 1100 px ja no es parteix a mitja frase (captura <code>r4-drill-1100-light</code>).</li>
+            <li><b>Fet · recorregut complet</b> (GPT): «Obre el projecte» (desplegable, telèfon i fitxa) i «Obre la tasca» obren una fitxa de mostra amb l'id triat (ruta <code>#/projects/p1</code>, <code>#/tasks/t19</code>; el botó enrere del navegador també funciona), amb «Torna a Projectes / Tasques / &lt;projecte&gt;», que torna a la mateixa finestra i al mateix projecte obert, amb el focus a l'enllaç d'on venies. Una nota diu que és de mostra: la pàgina real no és objecte d'aquesta proposta. Al telèfon, «Més» és un botó que obre el menú sencer en calaix (com a <code>app/layouts/default.vue</code>): Projectes hi funciona, Escape o el vel el tanquen i el focus torna a «Més».</li>
+            <li><b>Fet · cap de franja amb punta</b> (GPT): quan tota la franja de fetes queda abans del primer mes visible, el cap (12 px) acaba en punta cap a l'esquerra, perquè no es llegeixi com una franja proporcional curta; el nom accessible i la frase del desplegable hi afegeixen «la franja de tasques fetes queda abans dels mesos visibles». Si part de la franja és visible, es pinta a escala com fins ara.</li>
+            <li><b>Fet · rombe fora de la finestra al telèfon</b> (GPT): la targeta fa la mateixa comprovació que l'escriptori; si l'entrega cau fora, en lloc del rombe diu «Entrega el 29 de gen., fora dels mesos visibles» (i el nom accessible hi afegeix «fora dels mesos visibles»). Escriptori i telèfon diuen ara «fora dels mesos visibles».</li>
+            <li><b>Fet · anunci del rang</b> (GPT): un sol node <code>role="status"</code> fora de la pàgina, que no es recrea; en moure els mesos se n'actualitza el text («Mesos visibles: nov. 2026 – març 2027») i el focus es queda al botó premut. Comprovat a la mesura (<code>r4-metrics.json</code>); falta la prova amb un lector de pantalla real.</li>
+            <li><b>Rebutjat</b>: cap. Matís: GPT proposava un rètol en enfocar la barra per a la franja fora de vista; Grok demana no tenir cap rètol flotant, i la frase va al nom accessible i al desplegable, que és on tots dos la llegeixen.</li>
+          </ul>
+        </li>
+        <li><b>Ronda 5</b> · crítics sobre la ronda 4 (<code>claude-r4.html</code>): Grok 4.7 global 8,3 (UI 8,7 · UX 8,4 · Claredat 8,3 · Lectura 8,0) i GPT 6.2 global 8,9 (UI 9,2 · UX 8,6 · Claredat 8,8 · Lectura 9,1). Es manté tot el que tots dos demanen mantenir (contorn + franja a escala + «N de M fetes» al canal; Equip per qui ha d'actuar; «Sense dates», rombe, diàleg, rutes de mostra, 302 px fins a la primera targeta; cap rètol flotant ni botó «Llegenda»). Captures a 1024, 1100, 1200, 1280 i 1440 amb el menú obert (<code>claude-r5/r5-*.png</code>, mesures a <code>r5-metrics.json</code>).
+          <ul style="list-style:disc;padding-left:18px;margin-top:4px">
+            <li><b>Fet · eix amb el menú obert</b> (Grok, propietari): per sota de 1440 la columna de noms fa 232 px i el canal del recompte 6,5 rem; per sota de 1280 els mesos són curts («oct. 26», «nov.», «gen. 27»), com al telèfon, i el rang llarg es queda al control. Mesurat: cap mes trepitja el següent a 1024, 1100, 1200, 1280 ni 1440 (marge mínim 21 px, a 1024). Per sota de 1440 el client i l'entrega van en dues línies, sense «·» penjat.</li>
+            <li><b>Fet · Equip a amplades estretes</b> (Grok): per sota de 1300 px el venciment baixa sota el títol, com al telèfon, i la columna de persona fa 200 px. Títol més estret: 177 px a 1024, 215 a 1100, 265 a 1200, 305 a 1280; cap títol desborda la seva caixa. (Grok deixava 1280 com estava, amb 138 px; l'hi he inclòs perquè és una amplada habitual.)</li>
+            <li><b>Fet · punta de la franja fora de vista</b> (Grok, propietari): la punta és dins la barra, a l'alçada interior (14 px a l'escriptori, 12 al telèfon), 16 px d'ample fixes i amb la punta de 8 px: es llegeix com una fletxa, no com una franja curta. Una consulta de contenidor l'amaga si el tros visible de la barra fa menys de 48 px (també en redimensionar); llavors queden el ratllat, el recompte i el peu. Fora el <code>min(12px, …)</code>. Cap frase nova a la fila.</li>
+            <li><b>Fet · inici sense entrega</b> (GPT, propietari): un projecte amb inici i sense entrega ja no diu «Sense dates». Mostra nova: Campanya de primavera (inici 30 de nov., sense entrega, 1 de 3 fetes). Sota el nom: «inici 30 de nov., sense entrega»; a la pista, un claudàtor d'obertura a la data d'inici i «sense entrega · 1 de 3 fetes», sense dibuixar cap durada; al nom accessible, «comença el 30 de nov., sense data d'entrega»; a la fitxa, «inici el 30 de nov., sense data d'entrega». Va entre els projectes amb entrega i els «Sense dates». Les frases que travessa la línia d'avui porten el color de la fila al darrere.</li>
+            <li><b>Fet · menú «Més» encallat</b> (GPT, propietari): si la finestra passa a l'amplada d'escriptori amb el calaix obert, es tanca, la pàgina deixa de ser inert i el focus va a l'enllaç actiu del menú. Comprovat: obrir a 390, ampliar a 1440, <code>inert</code> fals i una tasca s'obre (<code>r5-drawer-resize-light</code>).</li>
+            <li><b>Fet · fetes al desplegable del telèfon</b> (tots dos, propietari): «Mostra les 4 fetes» / «Amaga les fetes» entre les obertes i «Obre el projecte», plegat d'entrada, amb el focus al botó en prémer-lo (6 → 10 files). També en singular («Mostra la feta»). Una tasca feta diu «Feta el 9 de des. · Jordi Camps», no «Feta · … · feta 9 de des.». La fletxa de la targeta surt també quan només hi ha tasques fetes.</li>
+            <li><b>Fet · meta d'una revisió</b> (Grok): «Per revisar de Jordi Camps» a la primera línia i el projecte a la de sota, sencer o amb punts suspensius, mai partit; a totes les amplades, perquè la fila es llegeixi igual a 1440 i al telèfon. Les altres metas no canvien.</li>
+            <li><b>Rebutjat</b>: res. Matís: Grok proposava 220 px per sota de 1280; uso 232 px des de 1439 perquè els noms de dues paraules no es parteixin i els mesos curts ja deixen marge.</li>
+          </ul>
+        </li>
+        <li><b>Ronda 6</b> · crítics sobre la ronda 5 (<code>claude-r5.html</code>): Grok 4.7 global 8,7 (UI 9,0 · UX 8,6 · Claredat 8,4 · Lectura 8,7) i GPT 6.2 global 9,1 (UI 9,3 · UX 8,9 · Claredat 9,1 · Lectura 9,3). Ronda final de poliment (propietari): els sis punts concrets, res de nou. Es manté tot el que tots dos demanen mantenir (contorn + franja a escala + «N de M fetes» al canal, punta, ratllat; Equip per qui ha d'actuar amb «Per revisar de Jordi Camps», «sense revisor», vora + icona + paraula, topall de 3; «Sense dates», rombe, claudàtor d'inici sense entrega, diàleg, rutes, 302 px fins a la primera targeta; cap <code>.tip</code>, cap rètol flotant ni botó «Llegenda»). Captures i mesures a <code>claude-r6/r6-*.png</code> i <code>r6-metrics.json</code>.
+          <ul style="list-style:disc;padding-left:18px;margin-top:4px">
+            <li><b>Fet · feina de projectes en espera o esborrany</b> (Grok, propietari): a Equip, un xip amb vora i tinta, del mateix pes que «Per revisar»: «‖ En espera» o «Esborrany» (vora discontínua, com la barra d'esborrany), davant del nom del projecte; fora el sufix gris «· en espera». L'ordre de cada cel·la: primer els projectes actius (bloquejades, vençudes, per revisar, per data), després en espera, després esborranys. Laia veu Validació (vençuda), Posada en marxa i després Revisió amb lector de pantalla; Sense responsable acaba amb el guió d'esborrany. El nom accessible hi afegeix «projecte en espera» / «projecte en esborrany». El botó diu el que queda amagat: «Mostra'n 1 més», «Mostra'n 3 més». Igual al telèfon. Els totals de les columnes no canvien (una tasca en espera continua sent per fer).</li>
+            <li><b>Fet · Equip a 1200–1299</b> (Grok, propietari): el venciment baixa sota el títol només per sota de 1200 (abans, 1300); la columna de persona de 200 px es queda des de 1299. A més, la data només comparteix línia amb el títol: la línia del projecte passa per sota de la data, perquè a 1200 «Per revisar de Jordi Camps» no es partís (punt que tots dos demanaven mantenir). Mesurat: a 1200 i 1280, 25 de 25 dates al costat del títol, títol més estret 118 i 158 px, cap títol desborda; a 1199, 1100 i 1024 la data va a sota.</li>
+            <li><b>Fet · pastilla d'avui per sota de 1280</b> (Grok, propietari): «11 des.» (47 px) en lloc de «Avui · 11 de des.»; a 1024 la vora dreta queda a 29 px del rètol «gen. 27». A 1280 i 1440, la forma llarga. Continua <code>aria-hidden</code>.</li>
+            <li><b>Fet · fetes aquesta setmana a Equip al telèfon</b> (GPT, propietari): sota els segments, un sol desplegable «Fetes aquesta setmana · 3», plegat d'entrada, amb les tasques agrupades per persona i cada una obre la fitxa; s'amaga amb «Només incidències». Matís: GPT deia que a l'escriptori ja es podien obrir des de la fila de cada persona, però a la ronda 5 aquell resum s'havia perdut (el codi hi era i no es pintava). L'he tornat a posar on era a la primera proposta: plegat sota el nom («2 fetes aquesta setmana»), perquè telèfon i escriptori diguin el mateix.</li>
+            <li><b>Fet · data d'una tasca feta</b> (GPT, propietari): el text visible i el nom accessible surten de la mateixa data de finalització, també quan no tenia venciment: «Textos de les categories. Laia Puig. Feta el 3 de des.» (abans «Venç el 4 de des.»). Fora el doble punt «des..» als noms accessibles.</li>
+            <li><b>Fet · projecte d'un sol dia</b> (GPT, propietari): si l'inici i l'entrega són el mateix dia, una marca (rombe ple, per sobre de la línia d'avui) i el recompte; sota el nom «inici i entrega avui» (o «el 14 de des.»); al desplegable i a la fitxa, «0 de 2 tasques fetes (0 %) · inici i entrega avui», sense percentatge del termini. Mai NaN (comprovat a totes les captures). Mostra de prova: <code>?sameday</code> posa Fotos de Nadal a avui.</li>
+            <li><b>Fet · inicials de l'avatar petit</b> (Grok): 12 px.</li>
+            <li><b>Mantingut</b> (propietari): el claudàtor d'obertura per a l'inici sense entrega.</li>
+            <li><b>Rebutjat</b>: res.</li>
+          </ul>
+        </li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="Menú">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>Whitespring</div>
+    <nav class="nav" aria-label="Menú principal" id="nav"></nav>
+    <div class="side-foot">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg><span>Redueix el menú</span></a>
+      <div class="account">
+        <span class="avatar lg" style="background: var(--tone-sand)" aria-hidden="true">L</span>
+        <span style="min-width:0;flex:1;line-height:1.25"><b style="display:block;font-size:14px">Laia Puig</b><span class="meta">laia@exemple.cat</span></span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="page">
+    <header class="topbar">
+      <div class="timer">
+        <span class="dot" aria-hidden="true"></span>
+        <span style="min-width:0;line-height:1.2"><b>1:12:40</b><span class="what" style="display:block">Proves amb usuaris · Web i botiga en línia</span></span>
+        <button class="btn" style="height:32px"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pausa</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn d-only"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Cerca <span class="kbd">⌘K</span></button>
+      <button class="btn btn-sq m-only" aria-label="Cerca" style="display:none" id="m-search"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+      <button class="btn btn-sq" aria-label="Avisos"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+
+<div class="scrim" data-scrim aria-hidden="true"></div>
+<nav class="tabbar" aria-label="Pestanyes" id="tabbar"></nav>
+<div id="sheet-root"></div>
+<!-- one persistent status node: moving the window rewrites its text, never the node -->
+<div id="live" class="sr" role="status"></div>
+
+<script>
+// ---------------- icons (app/utils/icons.ts) ----------------
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  left: '<path d="m14 6-6 6 6 6"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  clientsI: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  play: '<path d="M8 5v14l11-7L8 5Z"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+}
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+// timeline icon (new): bars on an axis
+I.timeline = '<path d="M4 4v16M8 7h8M10 12h9M7 17h6"/>'
+
+// status glyphs: shape + word, never colour alone
+const GLYPH = {
+  todo: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  doing: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>',
+  review: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 1 1-6 6h6Z" fill="currentColor"/>',
+  blocked: '<circle cx="8" cy="8" r="6.25" fill="var(--tone-rose)" stroke="currentColor" stroke-width="1.5"/><path d="M5 11 11 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  done: '<circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.2 2.2 4.2-4.6" fill="none" stroke="var(--base-100)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+}
+const kindOf = s => ({ pending: 'todo', ready: 'todo', in_progress: 'doing', in_review: 'review', blocked: 'blocked', done: 'done' })[s]
+const STATUS = { pending: 'Pendent', ready: 'Preparada', in_progress: 'En curs', blocked: 'Bloquejada', in_review: 'Per revisar', done: 'Feta', cancelled: 'Cancel·lada' }
+const glyph = s => `<svg class="g" viewBox="0 0 16 16" aria-hidden="true">${GLYPH[kindOf(s)]}</svg>`
+
+// ---------------- data (fictional) ----------------
+const TODAY = '2026-12-11'
+const WEEK_START = '2026-12-07'
+const ME = 'lp'
+const PEOPLE = [
+  { id: 'lp', name: 'Laia Puig', tone: 'sand' },
+  { id: 'ms', name: 'Marc Soler', tone: 'sky' },
+  { id: 'nv', name: 'Núria Vidal', tone: 'sage' },
+  { id: 'jc', name: 'Jordi Camps', tone: 'lilac' },
+  { id: 'ar', name: 'Aina Roca', tone: 'teal' },
+]
+const person = id => PEOPLE.find(p => p.id === id)
+const PROJECTS = [
+  { id: 'p1', name: 'Web i botiga en línia', client: 'Forn Sant Pere', status: 'active', start: '2026-10-20', due: '2027-01-23',
+    milestones: [{ t: 'Disseny aprovat', d: '2026-11-27', got: true }, { t: 'Botiga en proves', d: '2027-01-08' }] },
+  { id: 'p2', name: 'App de reserves', client: 'Clínica Dental Mar', status: 'active', start: '2026-11-09', due: '2027-02-12',
+    milestones: [{ t: 'Prototip aprovat', d: '2026-11-27', got: true }, { t: 'Beta a la clínica', d: '2027-01-15' }, { t: 'Publicació', d: '2027-02-12' }] },
+  { id: 'p3', name: 'Pla de formació digital', client: 'Ajuntament de Vallbona', status: 'active', start: '2026-11-16', due: '2026-12-18', milestones: [] },
+  { id: 'p4', name: 'Migració del CRM', client: 'Gestoria Ribes', status: 'active', start: '2026-10-26', due: '2026-12-05', milestones: [] },
+  { id: 'p5', name: 'Quadre de comandament de vendes', client: 'Cooperativa La Vinya', status: 'active', start: '2026-12-01', due: '2027-01-30',
+    milestones: [{ t: 'Indicadors acordats', d: '2026-12-22' }] },
+  { id: 'p6', name: "Auditoria d'accessibilitat", client: 'Fundació Riu', status: 'on_hold', start: '2026-11-23', due: '2027-01-15', milestones: [] },
+  { id: 'p7', name: 'Manteniment anual 2027', client: 'Forn Sant Pere', status: 'draft', start: '2027-01-04', due: '2027-02-26', milestones: [] },
+  { id: 'p8', name: 'Identitat visual', client: 'Celler Can Mas', status: 'active', start: null, due: '2027-01-29', milestones: [] },
+  { id: 'p12', name: 'Campanya de primavera', client: 'Cooperativa La Vinya', status: 'active', start: '2026-11-30', due: null, milestones: [] },
+  { id: 'p9', name: 'Integració amb el TPV', client: 'Forn Sant Pere', status: 'active', start: null, due: null, milestones: [] },
+  { id: 'p11', name: 'Fotos de Nadal', client: 'Celler Can Mas', status: 'active', start: '2026-12-14', due: '2026-12-19', milestones: [] },
+  { id: 'p10', name: "Recerca d'usuaris", client: 'Clínica Dental Mar', status: 'draft', start: null, due: null, milestones: [] },
+]
+// [id, project, title, assignee, status, due, doneAt]
+const T = [
+  ['t1', 'p1', "Arquitectura de la informació", 'lp', 'done', '2026-11-06', '2026-11-05'],
+  ['t2', 'p1', 'Disseny visual de la botiga', 'nv', 'done', '2026-11-27', '2026-11-26'],
+  ['t3', 'p1', 'Textos de les categories', 'lp', 'done', '2026-12-04', '2026-12-03'],
+  ['t4', 'p1', 'Fitxes de producte', 'jc', 'done', '2026-12-09', '2026-12-09'],
+  ['t5', 'p1', 'Integració del pagament', 'ms', 'in_progress', '2026-12-17'],
+  ['t6', 'p1', 'Proves amb usuaris', 'lp', 'in_progress', '2027-01-08'],
+  ['t7', 'p1', 'Migració de comandes antigues', 'jc', 'pending', '2027-01-15'],
+  ['t8', 'p1', 'Posada en marxa', 'lp', 'pending', '2027-01-22'],
+  ['t45', 'p1', 'Fotografies de producte', null, 'pending', '2027-01-08'],
+  ['t9', 'p2', 'Flux de reserva en tres passos', 'ms', 'done', '2026-11-27', '2026-11-27'],
+  ['t15', 'p2', "Disseny de l'app", 'nv', 'done', '2026-11-20', '2026-11-19'],
+  ['t10', 'p2', 'API de disponibilitat', 'ms', 'in_progress', '2026-12-16'],
+  ['t11', 'p2', "Connexió amb l'agenda de la clínica", 'jc', 'blocked', '2026-12-10'],
+  ['t13', 'p2', 'Pantalla de cancel·lació', 'ms', 'ready', '2026-12-23'],
+  ['t12', 'p2', 'Avisos de recordatori', 'ar', 'pending', '2027-01-12'],
+  ['t14', 'p2', 'Revisió amb la clínica', 'ms', 'pending', '2027-02-05'],
+  ['t16', 'p3', 'Sessió 1: correu i calendari', 'nv', 'done', '2026-11-25', '2026-11-25'],
+  ['t17', 'p3', 'Material de la sessió 2', 'nv', 'done', '2026-12-02', '2026-12-01'],
+  ['t18', 'p3', 'Sessió 2: documents compartits', 'nv', 'done', '2026-12-09', '2026-12-09'],
+  ['t19', 'p3', 'Material de la sessió 3', 'ar', 'in_review', '2026-12-14'],
+  ['t20', 'p3', 'Sessió 3: seguretat bàsica', 'nv', 'pending', '2026-12-16'],
+  ['t21', 'p4', 'Inventari de dades', 'jc', 'done', '2026-11-04', '2026-11-03'],
+  ['t22', 'p4', 'Neteja de contactes', 'jc', 'done', '2026-11-14', '2026-11-14'],
+  ['t23', 'p4', 'Importació de prova', 'jc', 'done', '2026-11-25', '2026-11-24'],
+  ['t24', 'p4', "Formació a l'equip de la gestoria", 'ar', 'done', '2026-12-02', '2026-12-02'],
+  ['t25', 'p4', 'Importació definitiva', 'jc', 'in_progress', '2026-12-05'],
+  ['t26', 'p4', 'Validació amb la gestoria', 'lp', 'pending', '2026-12-05'],
+  ['t27', 'p5', "Entrevistes amb l'equip comercial", 'ar', 'done', '2026-12-04', '2026-12-04'],
+  ['t28', 'p5', 'Connexió amb el programa de vendes', 'ar', 'in_progress', '2026-12-18'],
+  ['t29', 'p5', 'Esbós dels indicadors', 'nv', 'ready', '2026-12-22'],
+  ['t30', 'p5', 'Quadre de vendes per botiga', 'ar', 'pending', '2027-01-15'],
+  ['t32', 'p5', 'Presentació a la direcció', 'ar', 'pending', '2027-01-28'],
+  ['t31', 'p5', 'Alertes setmanals', 'ms', 'pending', null],
+  ['t33', 'p6', 'Llista de pàgines a revisar', 'lp', 'done', '2026-11-27', '2026-11-27'],
+  ['t34', 'p6', 'Revisió amb lector de pantalla', 'lp', 'pending', '2026-12-18'],
+  ['t35', 'p6', 'Informe de millores', 'lp', 'pending', '2027-01-12'],
+  ['t36', 'p6', 'Proves de contrast', 'nv', 'pending', null],
+  ['t37', 'p7', 'Calendari de revisions', 'ms', 'pending', null],
+  ['t38', 'p7', 'Proposta de tasques mensuals', 'ms', 'pending', null],
+  ['t39', 'p8', 'Recull de referències', 'nv', 'done', '2026-12-07', '2026-12-07'],
+  ['t40', 'p8', 'Tres propostes de logotip', 'nv', 'in_progress', '2026-12-19'],
+  ['t41', 'p8', 'Manual de marca', 'nv', 'pending', '2027-01-26'],
+  ['t42', 'p9', "Documentació de l'API del TPV", 'jc', 'ready', null],
+  ['t43', 'p9', "Sincronització d'estoc", null, 'pending', null],
+  ['t44', 'p10', "Guió de les entrevistes", null, 'pending', null],
+  ['t48', 'p11', 'Llista de plànols', 'ar', 'ready', '2026-12-14'],
+  ['t49', 'p11', 'Sessió al celler', 'ms', 'pending', '2026-12-17'],
+  ['t50', 'p12', 'Calendari de publicacions', 'nv', 'done', '2026-12-04', '2026-12-04'],
+  ['t51', 'p12', 'Textos dels anuncis', 'ar', 'in_progress', '2026-12-18'],
+  ['t52', 'p12', 'Selecció de fotografies', 'ar', 'pending', null],
+  ['t46', 'p1', 'Textos legals de la botiga', 'jc', 'in_review', '2026-12-15'],
+  ['t47', 'p8', 'Paleta de colors', 'nv', 'in_review', '2026-12-14'],
+]
+// New optional field (owner, 2026-12-11): who reviews a task. In «Equip» a task in review sits in the reviewer's row.
+const REVIEWER = { t19: 'nv', t46: 'lp' }
+// Test only (?sameday): «Fotos de Nadal» starts and ends today.
+if (new URLSearchParams(location.search).has('sameday')) Object.assign(PROJECTS.find(p => p.id === 'p11'), { start: TODAY, due: TODAY })
+const TASKS = T.map(([id, project, title, who, status, due, doneAt]) => ({ id, project, title, who, status, due, doneAt, reviewer: REVIEWER[id] || null }))
+// Whose turn it is: the reviewer while the task is in review (if it has one), otherwise the assignee.
+const turnOf = t => (t.status === 'in_review' && t.reviewer) ? t.reviewer : t.who
+const proj = id => PROJECTS.find(p => p.id === id)
+// One phrasing for a task's state wherever both people matter (drill-down, phone, screen reader):
+// «Per revisar · revisor: Núria Vidal · de Aina Roca» / «Per revisar · sense revisor · de Núria Vidal».
+const nameOf = id => id ? person(id).name : 'sense responsable'
+const stateWho = t => t.status === 'in_review'
+  ? `Per revisar · ${t.reviewer ? `revisor: ${nameOf(t.reviewer)}` : 'sense revisor'} · de ${nameOf(t.who)}`
+  : `${STATUS[t.status]} · ${t.who ? nameOf(t.who) : 'Sense responsable'}`
+const tasksOf = pid => TASKS.filter(t => t.project === pid)
+
+// ---------------- dates ----------------
+const D = s => new Date(s + 'T12:00:00Z')
+const DAY = 864e5
+const days = (a, b) => Math.round((D(b) - D(a)) / DAY)
+const fmt = (s, o = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat('ca', { ...o, timeZone: 'UTC' }).format(D(s))
+const short = s => fmt(s)
+// The visible window: five months, from two months before today by default (every active bar fits whole); ‹ › move it a month at a time.
+const MNAME = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre']
+const MSHORT = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const monthStart = (y, m) => { const d = new Date(Date.UTC(y, m, 1)); return d.toISOString().slice(0, 10) }
+let WIN, SPAN, MONTHS
+function setWindow(offset) {
+  const t = D(TODAY), y = t.getUTCFullYear(), m = t.getUTCMonth() - 2 + offset
+  MONTHS = [0, 1, 2, 3, 4].map(i => { const d = monthStart(y, m + i), dd = D(d); return [d, MNAME[dd.getUTCMonth()], dd.getUTCMonth() === 0 || i === 0 ? String(dd.getUTCFullYear()) : '', MSHORT[dd.getUTCMonth()]] })
+  WIN = { from: MONTHS[0][0], to: monthStart(y, m + 5) }
+  SPAN = days(WIN.from, WIN.to)
+}
+const pct = s => Math.max(0, Math.min(100, days(WIN.from, s) / SPAN * 100))
+const inWin = s => s >= WIN.from && s < WIN.to
+const isLate = t => t.due && t.status !== 'done' && t.status !== 'cancelled' && t.due < TODAY
+
+function progress(pid) {
+  const ts = tasksOf(pid).filter(t => t.status !== 'cancelled')
+  const done = ts.filter(t => t.status === 'done').length
+  return { done, total: ts.length, frac: ts.length ? done / ts.length : 0 }
+}
+// Starts and ends on the same day: a mark on that day, never a zero-length bar nor a share of a zero-day term.
+const sameDay = p => !!(p.start && p.due && p.start === p.due)
+const onDay = s => s === TODAY ? 'avui' : `el ${short(s)}`
+const elapsedOf = p => p.start && p.due && !sameDay(p) ? Math.max(0, Math.min(100, Math.round(days(p.start, TODAY) / days(p.start, p.due) * 100))) : null
+const blockedIn = pid => tasksOf(pid).filter(t => t.status === 'blocked').length
+
+// ---------------- state ----------------
+const qs = new URLSearchParams(location.search)
+const S = { view: qs.get('view') || 'projects', theme: qs.get('theme') || 'light', open: qs.get('open') || null, showDone: false, phoneTab: qs.get('ptab') || 'doing', more: {}, sheet: qs.get('sheet') || null, offset: Number(qs.get('win') || 0), drafts: false, doneFor: {}, issues: qs.has('issues') }
+setWindow(S.offset)
+if (qs.has('shot')) document.body.classList.add('shot')
+
+// ---------------- shell ----------------
+function renderNav() {
+  const cur = S.view === 'tasks' ? 'tasks' : 'projects'
+  const groups = [
+    ['Dia a dia', [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]],
+    ['Projectes i clients', [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal'], ['conv', 'Converses', 'chat']]],
+    ['Empresa', [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']]],
+  ]
+  document.getElementById('nav').innerHTML = groups.map(([g, items], gi) => `
+    <div class="nav-group" role="group" aria-labelledby="ng${gi}"><p id="ng${gi}">${g}</p><ul>
+      ${items.map(([k, l, i]) => `<li><a class="nav-item" href="#" data-go="${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a></li>`).join('')}
+    </ul></div>`).join('')
+  // Phone: four daily places and «Més», which opens the full menu as a drawer (app/layouts/default.vue).
+  document.getElementById('tabbar').innerHTML = [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]
+    .map(([k, l, i]) => `<a href="#" data-go="${k}" ${k === cur && !S.drawer ? 'aria-current="page"' : ''}>${ic(i)}${l}</a>`).join('')
+    + `<button type="button" data-drawer aria-controls="side" aria-expanded="${S.drawer}">${ic(S.drawer ? 'close' : 'more')}${S.drawer ? 'Tanca' : 'Més'}</button>`
+}
+
+// ---------------- Projects ----------------
+const byDue = (a, b) => (a.due || (a.start ? '8' : '9')).localeCompare(b.due || (b.start ? '8' : '9'))
+function groupsOf() {
+  return [
+    { key: 'active', label: 'En marxa', items: PROJECTS.filter(p => p.status === 'active').sort(byDue) },
+    { key: 'hold', label: 'En espera', icon: 'pause', items: PROJECTS.filter(p => p.status === 'on_hold').sort(byDue) },
+    { key: 'draft', label: 'Esborranys', items: PROJECTS.filter(p => p.status === 'draft').sort(byDue), folded: !S.drafts },
+  ].filter(g => g.items.length)
+}
+
+function signalOf(p) {
+  if (p.due && p.due < TODAY && p.status === 'active') return { text: `Vençut fa ${days(p.due, TODAY)} dies` }
+  const b = blockedIn(p.id)
+  if (b) return { text: b === 1 ? '1 tasca bloquejada' : `${b} tasques bloquejades` }
+  return null
+}
+// What is known of the term: both dates, only the entrega, only the start (never «sense dates» when a start is known).
+const termMeta = p => sameDay(p) ? `inici i entrega ${onDay(p.due)}` : p.due ? `entrega ${short(p.due)}${p.start ? '' : ', sense inici'}` : p.start ? `inici ${short(p.start)}, sense entrega` : ''
+// The whole band of tasks done lies before the first visible month (the bar shows an arrow-pointed stub).
+function bandBefore(p) {
+  const pr = progress(p.id)
+  if (!pr.done || !clipOf(p).l) return false
+  return addDays(p.start, days(p.start, p.due) * pr.frac) <= WIN.from
+}
+const BAND_BEFORE = 'la franja de tasques fetes queda abans dels mesos visibles'
+// Phone: a cut bar whose visible piece is under 8 % of the track is not drawn (a 9 px blot reads as nothing);
+// the count, the caption with the real dates and the signal stay.
+function tinyCut(p) {
+  const c = clipOf(p)
+  return (c.l || c.r) && pct(p.due) - pct(p.start) < 8
+}
+function a11yName(p) {
+  const pr = progress(p.id)
+  const range = sameDay(p) ? `inici i entrega ${onDay(p.due)}${inWin(p.due) ? '' : ', fora dels mesos visibles'}` : p.start && p.due ? `del ${short(p.start)} al ${short(p.due)}${p.start < WIN.from && p.due >= WIN.from ? ', comença abans dels mesos visibles' : ''}${p.due >= WIN.to && p.start < WIN.to ? ', acaba després dels mesos visibles' : ''}${p.due < WIN.from || p.start >= WIN.to ? ', fora dels mesos visibles' : ''}` : p.due ? `entrega el ${short(p.due)}, sense data d'inici${inWin(p.due) ? '' : ', fora dels mesos visibles'}` : p.start ? `comença el ${short(p.start)}, sense data d'entrega${inWin(p.start) ? '' : ', fora dels mesos visibles'}` : 'sense dates'
+  const sig = signalOf(p)
+  const elapsed = elapsedOf(p)
+  const prog = pr.total ? `${pr.done} de ${pr.total} tasques fetes (${Math.round(pr.frac * 100)} %)${bandBefore(p) ? `, ${BAND_BEFORE}` : ''}${elapsed !== null ? `; ha passat el ${elapsed} % del termini` : ''}` : 'sense tasques'
+  return `${p.name}, ${p.client}. ${range}. ${prog}.${sig ? ' ' + sig.text + '.' : ''} Mostra les tasques.`
+}
+function meterHTML(pr) {
+  if (!pr.total) return `<span class="muted" style="font-size:13px">Sense tasques</span>`
+  return `<span class="meter"><i style="width:${pr.frac * 100}%"></i></span><b class="num">${pr.done}<span class="of">/${pr.total}</span></b>`
+}
+
+// Date as "YYYY-MM-DD" n days after s
+const addDays = (s, n) => new Date(D(s).getTime() + Math.round(n) * DAY).toISOString().slice(0, 10)
+const fetesTxt = pr => pr.total ? `<b class="num">${pr.done} de ${pr.total}</b> <span class="of">fetes</span>` : '<span class="of">Sense tasques</span>'
+// Is the bar cut by the window? l = starts before the first visible month, r = ends after the last one.
+function clipOf(p) {
+  if (!p.start || !p.due || p.due < WIN.from || p.start >= WIN.to) return { l: false, r: false }
+  return { l: p.start < WIN.from, r: p.due >= WIN.to }
+}
+const clipStartTxt = p => `${ic('left')}comença el ${short(p.start)}`
+const clipEndTxt = p => `acaba el ${short(p.due)}${ic('right')}`
+function barHTML(p, opts = {}) {
+  const pr = progress(p.id)
+  const lbl = opts.noLabel ? '' : fetesTxt(pr)
+  const inline = opts.noLabel ? '' : ` · <span class="plabel" style="position:static;transform:none">${lbl}</span>`
+  const sentence = t => `<div class="nodates"><span class="ndt">${t}${inline}</span></div>`
+  if (!p.due && !p.start) return sentence('Sense dates')
+  if (!p.due) {
+    // Start known, entrega not: a start mark and the count, never a duration.
+    if (!inWin(p.start)) return sentence(`Inici el ${short(p.start)}, sense data d'entrega`)
+    return `<span class="startmark" style="left:${pct(p.start)}%"></span>${opts.noLabel ? '' : `<span class="plabel sl" style="left:calc(${pct(p.start)}% + 14px)"><span class="of">sense entrega ·</span> ${lbl}</span>`}`
+  }
+  if (sameDay(p)) {
+    if (!inWin(p.due)) return sentence(`Inici i entrega el ${short(p.due)}, fora dels mesos visibles`)
+    return `<span class="endmark same" style="left:${pct(p.due)}%"></span>${opts.noLabel ? '' : `<span class="plabel sl" style="left:calc(${pct(p.due)}% + 14px)">${lbl}</span>`}`
+  }
+  if (!p.start) {
+    if (!inWin(p.due)) return sentence(`Entrega el ${short(p.due)}, fora dels mesos visibles`)
+    return `<span class="endmark" style="left:${pct(p.due)}%"></span>${opts.noLabel ? '' : `<span class="plabel" style="left:calc(${pct(p.due)}% + 14px)">${lbl}</span>`}`
+  }
+  if (p.due < WIN.from || p.start >= WIN.to) return sentence(`Del ${short(p.start)} al ${short(p.due)}, fora dels mesos visibles`)
+  if (opts.noLabel && tinyCut(p)) return ''
+  const l = pct(p.start), r = pct(p.due)
+  const { l: clip, r: clipR } = clipOf(p)
+  const cls = ['pbar', clip ? 'clip-l' : '', clipR ? 'clip-r' : '', p.status === 'on_hold' ? 'hold' : '', p.status === 'draft' ? 'draft' : ''].join(' ')
+  // All the work done lies before the window: a fixed arrow stub at the cut edge, inside the bar (never a rescaled share).
+  const stub = pr.done && addDays(p.start, days(p.start, p.due) * pr.frac) <= WIN.from && clip ? '<span class="band clip-l stub"></span>' : ''
+  let h = `<span class="${cls}" style="left:${l}%;width:${r - l}%">${stub}</span>`
+  // Tasks done: the band covers the same share of the bar as the share of tasks done (cancelled excluded).
+  if (pr.done) {
+    const bandEnd = addDays(p.start, days(p.start, p.due) * pr.frac)
+    if (bandEnd > WIN.from) {
+      const bl = Math.max(l, 0), br = pct(bandEnd)
+      h += `<span class="band ${clip ? 'clip-l' : ''}" style="left:calc(${bl}% + ${clip ? 0 : 4}px);width:calc(${Math.max(br - bl, 0)}% - ${clip ? 0 : 4}px - ${pr.frac === 1 ? 4 : 0}px)"></span>`
+    }
+  }
+  let end = r
+  if (p.status === 'active' && p.due < TODAY && pr.done < pr.total) { h += `<span class="over" style="left:${r}%;width:${pct(TODAY) - r}%"></span>`; end = pct(TODAY) }
+  if (!opts.noLabel) {
+    // The count always follows the end of the bar; the 7.5rem channel to the right of the calendar keeps room for it.
+    h += `<span class="plabel" style="left:calc(${Math.min(end, 100)}% + 8px)">${lbl}</span>`
+    if (clip) h += `<span class="clipnote">${clipStartTxt(p)}</span>`
+    if (clipR) h += `<span class="clipnote r">${clipEndTxt(p)}</span>`
+  }
+  return h
+}
+
+function progressLine(p) {
+  const pr = progress(p.id)
+  if (!pr.total) return 'Sense tasques'
+  const el = elapsedOf(p)
+  return `<b style="color:var(--ink)">${pr.done} de ${pr.total} tasques fetes</b> (${Math.round(pr.frac * 100)} %)${el !== null ? ` · ha passat el ${el} % del termini` : sameDay(p) ? ` · inici i entrega ${onDay(p.due)}` : ''}${bandBefore(p) ? ` · ${BAND_BEFORE}` : ''}`
+}
+// One task row for the drill-down and the sample project page: title on its line, the state (with the reviewer) below.
+// A done task speaks of the day it was done, in the visible text and in the accessible name alike (with or without a due date).
+const isDone = t => t.status === 'done' && t.doneAt
+const dateSr = t => isDone(t) ? `Feta el ${short(t.doneAt)}` : t.due ? (isLate(t) ? 'Vençuda el ' : 'Venç el ') + short(t.due) : 'Sense venciment'
+function taskRowHTML(t) {
+  const who = t.who ? person(t.who) : null
+  const late = isLate(t)
+  const dueTxt = isDone(t) ? `<span class="num">feta ${short(t.doneAt)}</span>` : t.due ? (late ? `<span class="late" style="display:inline-flex;gap:4px;align-items:center">${ic('warn', 's14')}vençuda ${short(t.due)}</span>` : `<span class="num">${short(t.due)}</span>`) : '<span class="muted">sense venciment</span>'
+  const st = t.status === 'in_review' ? stateWho(t) : STATUS[t.status]
+  const srHead = t.status === 'in_review' ? stateWho(t) : isDone(t) ? (t.who ? nameOf(t.who) : 'Sense responsable') : stateWho(t).replace(' · ', '. ')
+  return `<li><button data-task="${t.id}" aria-label="${t.title}. ${srHead}. ${dateSr(t)}.">
+    <span class="c" aria-hidden="true">${glyph(t.status)}<span style="min-width:0"><span class="ttl" style="font-weight:600">${t.title}</span><span class="meta st-line">${st}</span></span></span>
+    <span class="c" aria-hidden="true">${who ? `<span class="avatar sm" style="background:var(--tone-${who.tone})" aria-hidden="true">${who.name[0]}</span>${who.name}` : '<span class="avatar sm none" aria-hidden="true">?</span><span class="muted">Sense responsable</span>'}</span>
+    <span class="c r" aria-hidden="true">${dueTxt}</span></button></li>`
+}
+// The same task as a phone row (drill-down and sample pages).
+const mtaskHTML = t => `<button class="mtask" data-task="${t.id}" aria-label="${t.title}. ${isDone(t) ? (t.who ? nameOf(t.who) : 'Sense responsable') : stateWho(t)}. ${dateSr(t)}.">${glyph(t.status)}<span style="min-width:0;flex:1" aria-hidden="true"><span class="ttl" style="display:block;font-weight:600;font-size:14px">${t.title}</span><span class="meta">${isDone(t) ? `Feta el ${short(t.doneAt)} · ${t.who ? nameOf(t.who) : 'Sense responsable'}` : `${stateWho(t)}${t.due ? ' · ' + (isLate(t) ? `<span class="late" style="white-space:nowrap">vençuda ${short(t.due)}</span>` : `<span style="white-space:nowrap">${short(t.due)}</span>`) : ''}`}</span></span></button>`
+const doneToggleTxt = n => S.showDone ? (n === 1 ? 'Amaga la feta' : 'Amaga les fetes') : (n === 1 ? 'Mostra la feta' : `Mostra les ${n} fetes`)
+const openFirst = ts => ts.filter(t => t.status !== 'done').sort((a, b) => (a.status === 'blocked' ? -1 : 0) - (b.status === 'blocked' ? -1 : 0) || byDue(a, b))
+const doneLast = ts => ts.filter(t => t.status === 'done').sort((a, b) => b.doneAt.localeCompare(a.doneAt))
+function drillHTML(p) {
+  const ts = tasksOf(p.id)
+  const open = openFirst(ts), done = doneLast(ts)
+  return `<div class="drill" id="drill-${p.id}" role="region" aria-label="Tasques de ${p.name}">
+    <div class="drill-head"><span class="range">${progressLine(p)} · ${open.length} obertes</span>
+      <a class="btn" href="/projects/${p.id}" data-route="project:${p.id}">Obre el projecte ${ic('right', 's16')}</a></div>
+    <ul class="dl">${open.map(taskRowHTML).join('')}${S.showDone ? done.map(taskRowHTML).join('') : ''}</ul>
+    ${done.length ? `<div class="more-done"><button class="linkbtn" data-toggle-done aria-expanded="${S.showDone}">${doneToggleTxt(done.length)}</button></div>` : ''}
+  </div>`
+}
+
+function projectsDesktop() {
+  const lines = MONTHS.map(([d]) => `<i style="left:${pct(d)}%"></i>`).join('') + '<i style="left:100%"></i>'
+  const nowIn = inWin(TODAY)
+  const head = `<div class="tl-row tl-head" aria-hidden="true"><div>Projecte</div><div class="track">${MONTHS.map(([d, m, y, ms]) => `<span class="month" style="left:${pct(d)}%"><span class="ml">${m}${y ? `<small>${y}</small>` : ''}</span><span class="ms">${ms}${y ? `<small>${y.slice(2)}</small>` : ''}</span></span>`).join('')}${nowIn ? `<span class="now-tag" style="left:${pct(TODAY)}%"><span class="nl">Avui · ${short(TODAY)}</span><span class="ns">${D(TODAY).getUTCDate()} ${MSHORT[D(TODAY).getUTCMonth()]}</span></span>` : ''}</div></div>`
+  const body = groupsOf().map(g => `
+    <div class="tl-group" role="heading" aria-level="2">${g.key === 'draft'
+      ? `<button class="tgrp-toggle" data-drafts aria-expanded="${!g.folded}">${ic('right', 'chev s14')}${g.label} <span class="cnt">· ${g.items.length}</span></button>`
+      : `${g.icon ? ic(g.icon, 's14') : ''}${g.label} <span class="cnt">· ${g.items.length}</span>`}</div>
+    ${g.folded ? '' : g.items.map(p => {
+      const pr = progress(p.id), sig = signalOf(p), open = S.open === p.id
+      return `<div class="prow-wrap"><button class="tl-row prow" data-open="${p.id}" aria-expanded="${open}" aria-controls="drill-${p.id}" aria-label="${a11yName(p)}">
+        <span class="who" aria-hidden="true">${ic('right', 'chev s16')}<span style="min-width:0"><span class="pname" style="display:block">${p.name}</span><span class="meta pm ${p.start && p.due && !sameDay(p) ? '' : 'long'}"><span class="cl">${p.client}</span>${termMeta(p) ? `<span class="sep">·</span><span class="dd">${termMeta(p)}</span>` : ''}</span>${sig ? `<span class="sig">${ic('warn', 's14')}${sig.text}</span>` : ''}</span></span>
+        <span class="track ptrack" aria-hidden="true">${barHTML(p)}</span>
+      </button>${open ? drillHTML(p) : ''}</div>`
+    }).join('')}`).join('')
+  return `<div class="tl" role="region" aria-label="Línia de temps dels projectes">
+    <div class="grid-lines" aria-hidden="true">${lines}</div>
+    ${nowIn ? `<div class="now-line" aria-hidden="true"><i style="left:${pct(TODAY)}%"></i></div>` : ''}
+    ${head}${body}</div>`
+}
+
+function projectsPhone() {
+  const nowIn = inWin(TODAY)
+  const cards = groupsOf().map(g => (g.key === 'draft'
+    ? `<p class="mgroup" role="heading" aria-level="2"><button class="tgrp-toggle" data-drafts aria-expanded="${!g.folded}">${ic('right', 'chev s14')}${g.label} · ${g.items.length}</button></p>`
+    : `<p class="mgroup" role="heading" aria-level="2">${g.label} · ${g.items.length}</p>`) + (g.folded ? '' : g.items.map(p => {
+    const pr = progress(p.id), sig = signalOf(p), open = S.open === p.id
+    const grid = MONTHS.slice(1).map(([d]) => `<i class="grid-m" style="left:${pct(d)}%"></i>`).join('')
+    const cut = clipOf(p), tiny = tinyCut(p)
+    // Same rules as the desktop bar: an entrega outside the window is a sentence, never a rombe at the edge.
+    const inner = p.due || p.start ? barHTML(p, { noLabel: true }) : ''
+    const outside = inner.startsWith('<div class="nodates">')
+    const foot = tiny ? `<span>${ic('left')}del ${short(p.start)} al ${short(p.due)}</span><span></span>`
+      : `<span>${cut.l ? clipStartTxt(p) : ''}</span><span>${cut.r ? clipEndTxt(p) : ''}</span>`
+    const track = !inner ? '' : outside ? `<div class="mtrack" aria-hidden="true">${inner}</div>`
+      : `<div class="mtrack" aria-hidden="true">${grid}${inner}${nowIn ? `<i class="now-m" style="left:${pct(TODAY)}%"></i>` : ''}</div>${cut.l || cut.r ? `<span class="mclip" aria-hidden="true">${foot}</span>` : ''}`
+    const ts = openFirst(tasksOf(p.id)), done = doneLast(tasksOf(p.id))
+    const doneBlock = done.length ? `${S.showDone ? done.map(mtaskHTML).join('') : ''}<div class="mdone"><button class="linkbtn" data-toggle-done aria-expanded="${S.showDone}">${doneToggleTxt(done.length)}</button></div>` : ''
+    const drill = open ? `<div class="mdrill" id="mdrill-${p.id}"><p class="meta" style="padding:6px 0 2px">${progressLine(p)}</p>${ts.map(mtaskHTML).join('')}${doneBlock}<a class="btn" style="width:100%;margin-top:8px" href="/projects/${p.id}" data-route="project:${p.id}">Obre el projecte ${ic('right', 's16')}</a></div>` : ''
+    return `<div class="pcard"><button data-open="${p.id}" aria-expanded="${open}" aria-controls="mdrill-${p.id}" aria-label="${a11yName(p)}">
+      <span class="top" aria-hidden="true"><span class="pname">${p.name}</span><span class="plabel" style="position:static;transform:none">${fetesTxt(pr)}</span>${ts.length + done.length ? `<span class="mmore">${ic('right', 'chev s16')}</span>` : ''}</span>
+      <span class="sub" aria-hidden="true"><span>${p.client} · ${termMeta(p) || 'sense dates'}</span>${sig ? `<span class="late" style="display:flex;gap:4px;align-items:center;width:100%">${ic('warn', 's14')}${sig.text}</span>` : ''}</span>
+      ${track}
+    </button>${drill}</div>`
+  }).join(''))).join('')
+  return `<div class="tlm"><div class="tlm-axis" aria-hidden="true"><div class="ax">${MONTHS.map((m, i) => `<span style="left:${pct(m[0])}%">${m[3]}${m[2] ? ' ' + m[2].slice(2) : ''}</span>`).join('')}${nowIn ? `<b style="left:${pct(TODAY)}%">avui</b>` : ''}</div></div>${cards}</div>`
+}
+
+const rangeTxt = () => `${MSHORT[D(MONTHS[0][0]).getUTCMonth()]} ${D(MONTHS[0][0]).getUTCFullYear()} – ${MSHORT[D(MONTHS[4][0]).getUTCMonth()]} ${D(MONTHS[4][0]).getUTCFullYear()}`
+function projectsPage() {
+  const rng = rangeTxt()
+  return `
+  <div class="ph"><h1>Projectes</h1><div class="acts"><a class="btn btn-ghost" href="#">${ic('download', 's16')}<span>CSV</span></a><button class="btn btn-primary">${ic('plus', 's16')}<span>Nou projecte</span></button></div></div>
+  <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Projectes</button><button class="tab" role="tab" aria-selected="false" tabindex="-1">Cartera</button><button class="tab" role="tab" aria-selected="false" tabindex="-1">Plantilles</button></div>
+  <div class="bar-tools pt">
+    <div class="seg" role="group" aria-label="Vista"><button aria-pressed="true">${ic('timeline', 's16')}Línia de temps</button><button aria-pressed="false">${ic('list', 's16')}Llista</button></div>
+    <div class="winnav" role="group" aria-label="Mesos visibles"><button class="btn btn-sq" data-win="-1" aria-label="Mes anterior">${ic('left', 's16')}</button><button class="btn" data-win="0">Avui</button><button class="btn btn-sq" data-win="1" aria-label="Mes següent">${ic('right', 's16')}</button><span class="rng">${rng}</span></div>
+    <span class="spacer"></span>
+    <div class="legend d-only-leg" aria-hidden="true"><span><i class="lg-bar"></i>De l'inici a l'entrega</span><span><i class="lg-band"></i>Tasques fetes</span><span class="d-leg"><i class="lg-now"></i>Avui</span><span class="d-leg"><i class="lg-hold"></i>En espera</span><span class="d-leg"><i class="lg-late"></i>Passat de data</span></div>
+  </div>
+  ${projectsDesktop()}${projectsPhone()}`
+}
+
+// ---------------- Tasks · Equip ----------------
+const COLS = [
+  { key: 'todo', label: 'Per fer', test: t => t.status === 'pending' || t.status === 'ready' },
+  { key: 'doing', label: 'En marxa', test: t => ['in_progress', 'in_review', 'blocked'].includes(t.status) },
+]
+const DONE_WEEK = t => t.status === 'done' && t.doneAt >= WEEK_START
+const ISSUE = t => t.status !== 'done' && t.status !== 'cancelled' && (t.status === 'blocked' || isLate(t))
+const visible = t => !S.issues || ISSUE(t)
+// Work of a project on hold or still a draft is not today's work: it goes after every active task, on hold before drafts.
+const projRank = t => ({ active: 0, on_hold: 1, draft: 2 })[proj(t.project).status] ?? 1
+function sortTasks(list) {
+  // One order everywhere: active projects first (blocked, overdue, to review, then by due date, undated last), then on hold, then drafts.
+  const rank = t => (t.status === 'blocked' ? 0 : isLate(t) ? 1 : t.status === 'in_review' ? 2 : 3)
+  return [...list].sort((a, b) => projRank(a) - projRank(b) || rank(a) - rank(b) || byDue(a, b))
+}
+// A chip with the same weight as «Per revisar» (border, ink), never a grey suffix.
+const projChip = p => p.status === 'on_hold' ? `<span class="chip ph">${ic('pause')}En espera</span>` : p.status === 'draft' ? '<span class="chip ph draft">Esborrany</span>' : ''
+const projSr = p => p.status === 'on_hold' ? ', projecte en espera' : p.status === 'draft' ? ', projecte en esborrany' : ''
+function itemHTML(t, col) {
+  const p = proj(t.project), late = isLate(t), blocked = t.status === 'blocked'
+  const due = t.due ? (late ? `<span class="d late">${ic('warn', 's14')}vençuda ${short(t.due)}</span>` : `<span class="d num">${short(t.due)}</span>`) : ''
+  const chip = projChip(p)
+  const review = t.status === 'in_review'
+  const author = t.who ? person(t.who).name.split(' ')[0] : null
+  const state = t.status === 'ready' ? `<span class="st">Preparada</span> · ` : review ? `<span class="rvh"><span class="chip rv">Per revisar</span> ${t.reviewer ? `de ${t.who ? person(t.who).name : 'ningú'}` : 'sense revisor'}</span>` : col === 'doing' ? `<span class="st">${STATUS[t.status]}</span> · ` : ''
+  const srState = review ? stateWho(t) : STATUS[t.status]
+  return `<li><button class="titem ${blocked ? 'blocked' : ''} ${blocked || late ? 'issue' : ''}" data-task="${t.id}" aria-label="${t.title}. ${srState}. ${p.name}${projSr(p)}. ${t.due ? (late ? 'Vençuda el ' : 'Venç el ') + short(t.due) : 'Sense venciment'}.">
+    ${glyph(t.status)}<span class="tx" aria-hidden="true"><span class="ct">${t.title}</span><span class="cm">${review ? `<span class="proj rvm">${state}<span class="pj">${chip}${p.name}</span></span>` : `<span class="proj">${state}${chip}${p.name}</span>`}</span></span><span class="dcol" aria-hidden="true">${due}</span></button></li>`
+}
+function doneHTML(list) {
+  return `<ul class="done-list">${list.map(t => `<li><button data-task="${t.id}" style="display:flex;gap:8px;align-items:flex-start;text-align:left" aria-label="${t.title}. Feta el ${short(t.doneAt)}. ${proj(t.project).name}.">${glyph('done')}<span aria-hidden="true"><span class="t">${t.title}</span><span class="meta" style="display:block">${proj(t.project).name}</span></span></button></li>`).join('')}</ul>`
+}
+function doneSummary(p, list) {
+  if (!list.length || S.issues) return ''
+  const open = !!S.doneFor[p.id]
+  return `<div class="donesum"><button data-donefor="${p.id}" aria-expanded="${open}">${glyph('done')}${list.length === 1 ? '1 feta' : `${list.length} fetes`} aquesta setmana</button>${open ? doneHTML(list) : ''}</div>`
+}
+const LIMIT = 3
+function cellHTML(pid, col, list) {
+  if (!list.length) return S.issues ? '' : `<p class="empty">${ col.key === 'doing' ? 'Res en marxa' : 'Res per fer'}</p>`
+  const k = pid + col.key, all = S.more[k]
+  const shown = all ? list : list.slice(0, LIMIT)
+  const rest = list.length - LIMIT
+  // Says what is still hidden, not the total already in view.
+  const label = rest > 0 ? `Mostra'n ${rest} més` : ''
+  return `<ul class="tlist">${shown.map(t => itemHTML(t, col.key)).join('')}</ul>${rest > 0 ? `<button class="showmore" data-more="${k}" aria-expanded="${!!all}">${all ? 'Mostra menys' : label}</button>` : ''}`
+}
+function rows() {
+  const ppl = [...PEOPLE].sort((a, b) => (a.id === ME ? -1 : b.id === ME ? 1 : 0))
+  const r = ppl.map(p => ({ id: p.id, name: p.name, tone: p.tone, me: p.id === ME, tasks: TASKS.filter(t => turnOf(t) === p.id) }))
+  r.push({ id: 'none', name: 'Sense responsable', none: true, tasks: TASKS.filter(t => !turnOf(t)) })
+  return S.issues ? r.filter(p => p.tasks.some(ISSUE)) : r
+}
+const avatar = (p, cls = '') => `<span class="avatar ${cls} ${p.none ? 'none' : ''}" style="background:var(--tone-${p.tone || 'sand'})" aria-hidden="true">${p.none ? '?' : p.name[0]}</span>`
+function tasksDesktop() {
+  const totals = COLS.map(c => TASKS.filter(t => c.test(t) && visible(t)).length)
+  const head = `<div class="team-row team-head" role="row"><div role="columnheader">A qui li toca</div>${COLS.map((c, i) => `<div role="columnheader">${c.key === 'todo' ? glyph('pending') : glyph('in_progress')}${c.label} <span class="cnt num">· ${totals[i]}</span></div>`).join('')}</div>`
+  const body = rows().map(p => {
+    const lists = COLS.map(c => sortTasks(p.tasks.filter(t => c.test(t) && visible(t))))
+    return `<div class="team-row person" role="row">
+      <div class="pcell" role="rowheader">${avatar(p)}<span><span class="nm" style="display:block">${p.name}${p.me ? ' <span class="muted" style="font-weight:500">(tu)</span>' : ''}</span>${p.none ? '' : doneSummary(p, TASKS.filter(t => DONE_WEEK(t) && t.who === p.id))}</span></div>
+      ${COLS.map((c, i) => `<div role="cell" aria-label="${c.label}">${cellHTML(p.id, c, lists[i])}</div>`).join('')}
+    </div>`
+  }).join('')
+  return `<div class="team" role="table" aria-label="Tasques per persona">${head}${body}</div>`
+}
+function tasksPhone() {
+  const col = COLS.find(c => c.key === S.phoneTab) || COLS[1]
+  // Each segment says how many incidents it holds, so «Per fer» never hides an overdue task while «En marxa» is shown.
+  const seg = `<div class="mseg"><div class="seg" role="group" aria-label="Estat">${COLS.map(c => {
+    const n = TASKS.filter(t => c.test(t) && visible(t)).length, k = TASKS.filter(t => c.test(t) && ISSUE(t)).length
+    return `<button aria-pressed="${c.key === col.key}" data-ptab="${c.key}" aria-label="${c.label}, ${n} ${n === 1 ? 'tasca' : 'tasques'}${k ? `, ${k} ${k === 1 ? 'incidència' : 'incidències'}` : ''}">${c.label} <span class="num" style="font-weight:500">${n}</span>${k ? `<span class="iss num">${ic('warn')}${k}</span>` : ''}</button>`
+  }).join('')}</div></div>`
+  const blocks = rows().map(p => {
+    const list = sortTasks(p.tasks.filter(t => col.test(t) && visible(t)))
+    if (!list.length) return ''
+    const c = COLS.map(cc => p.tasks.filter(t => cc.test(t) && visible(t)).length)
+    return `<section class="mperson ${list.length ? '' : 'quiet'}" aria-label="${p.name}"><h3>${avatar(p, 'sm')}${p.name}${p.me ? ' <span class="muted" style="font-weight:500">(tu)</span>' : ''}<small>${COLS.map((cc, i) => cc.key === col.key ? `<b style="color:var(--ink)">${c[i]} ${cc.key === 'todo' ? 'per fer' : 'en marxa'}</b>` : `${c[i]} ${cc.key === 'todo' ? 'per fer' : 'en marxa'}`).join(' · ')}</small></h3>
+      ${list.length ? cellHTML('m' + p.id, col, list) : ''}</section>`
+  }).join('')
+  // «Només incidències» can leave the chosen segment empty while the other has some: say so and offer the other one.
+  let empty = ''
+  if (!blocks.trim()) {
+    const other = COLS.find(c => c.key !== col.key), n = TASKS.filter(t => other.test(t) && visible(t)).length
+    const what = col.key === 'todo' ? 'per fer' : 'en marxa'
+    empty = S.issues && !TASKS.some(ISSUE) ? `<div class="mempty">No hi ha incidències.</div>`
+      : `<div class="mempty">${S.issues ? `Cap incidència ${what}.` : `Res ${what}.`}${n ? `<button class="btn" data-ptab="${other.key}">Mostra ${other.label.toLowerCase()} · ${n}</button>` : ''}</div>`
+  }
+  return `${seg}${phoneDoneHTML()}<div class="mteam"><p class="mcap">A qui li toca</p>${blocks}${empty}</div>`
+}
+// Phone: the segments hold open work only, so the week's done tasks get one fold of their own (a person with only done work stays reachable).
+function phoneDoneHTML() {
+  if (S.issues) return ''
+  const groups = PEOPLE.map(p => ({ p, list: TASKS.filter(t => DONE_WEEK(t) && t.who === p.id).sort((a, b) => b.doneAt.localeCompare(a.doneAt)) })).filter(g => g.list.length)
+  const n = groups.reduce((a, g) => a + g.list.length, 0)
+  if (!n) return ''
+  return `<div class="mdoneweek"><button class="linkbtn" data-phonedone aria-expanded="${!!S.phoneDone}">${ic('right', 'chev s14')}${glyph('done')}Fetes aquesta setmana <span class="num" style="font-weight:500">· ${n}</span></button>
+    ${S.phoneDone ? groups.map(g => `<section class="mdw" aria-label="Fetes de ${g.p.name}"><h3>${avatar(g.p, 'sm')}${g.p.name}</h3>${doneHTML(g.list)}</section>`).join('') : ''}</div>`
+}
+function tasksPage() {
+  const n = TASKS.filter(ISSUE).length
+  return `
+  <div class="ph"><h1>Tasques</h1><div class="acts"><button class="btn btn-primary">${ic('plus', 's16')}<span>Nova tasca</span></button></div></div>
+  <div class="bar-tools">
+    <div class="seg" role="group" aria-label="Vista"><button aria-pressed="false">${ic('list', 's16')}Llista</button><button aria-pressed="false">${ic('grid', 's16')}Tauler</button><button aria-pressed="true">${ic('clients', 's16')}Equip</button></div>
+    <button class="btn issues" data-issues aria-pressed="${!!S.issues}">${ic('warn', 's16')}Només incidències <span class="n num">${n}</span></button>
+  </div>
+  ${tasksDesktop()}${tasksPhone()}`
+}
+
+// ---------------- sheet ----------------
+function kvHTML(t) {
+  const who = t.who ? person(t.who) : null
+  return `<dl class="kv"><dt>Estat</dt><dd>${glyph(t.status)}${STATUS[t.status]}</dd>
+      <dt>Responsable</dt><dd>${who ? `<span class="avatar sm" style="background:var(--tone-${who.tone})" aria-hidden="true">${who.name[0]}</span>${who.name}` : 'Sense responsable'}</dd>
+      ${t.reviewer || t.status === 'in_review' ? `<dt>Revisor</dt><dd>${t.reviewer ? `<span class="avatar sm" style="background:var(--tone-${person(t.reviewer).tone})" aria-hidden="true">${person(t.reviewer).name[0]}</span>${person(t.reviewer).name}` : '<span class="muted">Sense revisor</span>'}</dd>` : ''}
+      <dt>Venciment</dt><dd>${t.due ? (isLate(t) ? `<span class="late">${fmt(t.due, { weekday: 'short', day: 'numeric', month: 'short' })} · vençuda</span>` : fmt(t.due, { weekday: 'short', day: 'numeric', month: 'short' })) : '<span class="muted">Sense venciment</span>'}</dd></dl>`
+}
+function sheetHTML() {
+  const t = TASKS.find(x => x.id === S.sheet)
+  if (!t) return ''
+  const p = proj(t.project)
+  return `<dialog class="sheet" aria-labelledby="sheet-t">
+    <div style="display:flex;gap:8px;align-items:center"><span class="meta">${p.name}</span><span class="spacer"></span><button class="btn btn-ghost btn-sq" data-close aria-label="Tanca">${ic('close')}</button></div>
+    <h2 id="sheet-t">${t.title}</h2>
+    ${kvHTML(t)}
+    <div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap"><a class="btn btn-primary" href="/tasks/${t.id}" data-route="task:${t.id}">Obre la tasca ${ic('right', 's16')}</a><a class="btn" href="/projects/${p.id}" data-route="project:${p.id}">Obre el projecte</a></div>
+  </dialog>`
+}
+
+// ---------------- sample detail pages + routes ----------------
+// «Obre el projecte» / «Obre la tasca» open a sample page for that id (hash route, so the browser's back works too);
+// «Torna a …» goes back to where you were (same window, same open project) with focus on the link you used.
+const PSTATUS = { draft: 'Esborrany', active: 'En marxa', on_hold: 'En espera', completed: 'Completat', archived: 'Arxivat' }
+const STACK = []
+const routeOfHash = h => { const m = /^#\/(projects|tasks)\/([\w-]+)$/.exec(h || ''); return m ? `${m[1] === 'projects' ? 'project' : 'task'}:${m[2]}` : null }
+const hashOf = r => r ? `#/${r.startsWith('project:') ? 'projects' : 'tasks'}/${r.split(':')[1]}` : ''
+const routeTarget = r => { if (!r) return null; const [k, id] = r.split(':'); return k === 'project' ? proj(id) : TASKS.find(t => t.id === id) }
+const validRoute = r => routeTarget(r) ? r : null
+function backLabel() {
+  const top = STACK[STACK.length - 1]
+  if (top && top.route) { const x = routeTarget(top.route); return `Torna a ${x.name || x.title}` }
+  return S.view === 'tasks' ? 'Torna a Tasques' : 'Torna a Projectes'
+}
+const mockNote = path => `<p class="mocknote">Fitxa de mostra. A l'app, aquí hi ha la pàgina real (<code>${path}</code>), que aquesta proposta no canvia.</p>`
+function projectDetail(p) {
+  const sig = signalOf(p), ts = tasksOf(p.id), list = [...openFirst(ts), ...doneLast(ts)]
+  const range = sameDay(p) ? `inici i entrega ${onDay(p.due)}` : p.start && p.due ? `del ${short(p.start)} al ${short(p.due)}` : p.due ? `entrega el ${short(p.due)}, sense inici` : p.start ? `inici el ${short(p.start)}, sense data d'entrega` : 'sense dates'
+  return `<button class="btn btn-ghost backlink" data-back>${ic('back', 's16')}${backLabel()}</button>
+  <div class="dhead"><h1 id="dh" tabindex="-1">${p.name}</h1><p class="meta">${p.client} · ${range} · ${PSTATUS[p.status]}</p>${sig ? `<p class="sig">${ic('warn', 's14')}${sig.text}</p>` : ''}</div>
+  <section class="dcard" aria-labelledby="dt-h"><h2 id="dt-h" class="sr">Tasques</h2><p>${progressLine(p)}</p>
+    <ul class="dl pg">${list.map(taskRowHTML).join('')}</ul><div class="dlist-m">${list.map(mtaskHTML).join('')}</div></section>
+  ${mockNote(`/projects/${p.id}`)}`
+}
+function taskDetail(t) {
+  const p = proj(t.project)
+  return `<button class="btn btn-ghost backlink" data-back>${ic('back', 's16')}${backLabel()}</button>
+  <div class="dhead"><p class="meta" style="margin:0 0 4px"><a href="/projects/${p.id}" data-route="project:${p.id}">${p.name}</a> · ${p.client}</p><h1 id="dh" tabindex="-1">${t.title}</h1></div>
+  <section class="dcard task" aria-label="Detall de la tasca">${kvHTML(t)}</section>
+  ${mockNote(`/tasks/${t.id}`)}`
+}
+const detailPage = () => { const x = routeTarget(S.route); return S.route.startsWith('project:') ? projectDetail(x) : taskDetail(x) }
+function focusIn(sel) {
+  const all = sel ? [...document.querySelectorAll(`#main ${sel}`)] : []
+  const el = all.find(n => n.offsetParent) || all[0] || document.getElementById('dh') || document.querySelector('#main h1')
+  el?.focus()
+}
+function go(route, returnFocus) {
+  STACK.push({ route: S.route, focus: returnFocus })
+  S.route = route
+  location.hash = hashOf(route)
+  render()
+  focusIn(null)
+}
+function back() {
+  if (STACK.length) history.back()
+  else location.hash = ''
+}
+addEventListener('hashchange', () => {
+  const r = validRoute(routeOfHash(location.hash))
+  if (r === S.route) return
+  const top = STACK[STACK.length - 1]
+  S.route = r; S.sheet = null
+  render()
+  if (top && top.route === r) { STACK.pop(); focusIn(top.focus) } else focusIn(null)
+})
+
+// ---------------- render + events ----------------
+S.route = validRoute(routeOfHash(location.hash))
+S.drawer = qs.has('drawer')
+let suppressReturn = false
+function render() {
+  document.documentElement.dataset.theme = S.theme
+  document.querySelectorAll('.proposal [data-set]').forEach(b => { const [k, v] = b.dataset.set.split('='); b.setAttribute('aria-pressed', String(S[k] === v)) })
+  renderNav()
+  document.getElementById('main').innerHTML = S.route ? detailPage() : S.view === 'tasks' ? tasksPage() : projectsPage()
+  // A short month already ends in a point («des.»): never read «des..» before the next sentence.
+  document.querySelectorAll('#main [aria-label]').forEach(n => n.setAttribute('aria-label', n.getAttribute('aria-label').replace(/\.\.(?=\s|$)/g, '.')))
+  // Phone drawer: while it is open the page behind takes neither focus nor clicks.
+  document.body.classList.toggle('drawer-open', S.drawer)
+  document.querySelector('.page').inert = S.drawer
+  document.querySelector('.proposal').inert = S.drawer
+  openSheet()
+}
+// The task sheet is a native modal dialog: the page behind is inert, Tab stays inside, Escape closes it.
+// On close, focus goes back to the visible trigger, found again by the task id (the node may have been re-rendered).
+function openSheet() {
+  const root = document.getElementById('sheet-root')
+  root.innerHTML = sheetHTML()
+  const dlg = root.querySelector('dialog')
+  if (!dlg) return
+  dlg.addEventListener('close', () => {
+    const id = S.sheet
+    S.sheet = null
+    if (root.contains(dlg)) root.innerHTML = ''
+    if (suppressReturn) { suppressReturn = false; return } // left through «Obre la tasca / el projecte»
+    focusIn(`[data-task="${id}"]`)
+  })
+  dlg.addEventListener('click', e => {
+    if (e.target !== dlg) return
+    const r = dlg.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close()
+  })
+  dlg.showModal()
+  dlg.querySelector('[data-close]')?.focus()
+}
+function setDrawer(open) {
+  S.drawer = open
+  render()
+  if (open) { const nav = document.getElementById('side'); (nav.querySelector('a[aria-current="page"]') || nav.querySelector('a'))?.focus() }
+  else document.querySelector('[data-drawer]')?.focus()
+}
+const phoneMenu = matchMedia('(max-width: 1023px)')
+phoneMenu.addEventListener('change', () => {
+  if (phoneMenu.matches || !S.drawer) return
+  S.drawer = false
+  render()
+  document.querySelector('#side a[aria-current="page"]')?.focus()
+})
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.drawer && !document.querySelector('dialog[open]')) setDrawer(false) })
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-route],[data-back],[data-drawer],[data-scrim],[data-issues],[data-win],[data-drafts],[data-donefor],[data-phonedone],[data-set],[data-open],[data-task],[data-close],[data-toggle-done],[data-more],[data-ptab],[data-go],a[href="#"],a[href^="/"]')
+  if (!el) return
+  // Mockup: links keep the real app routes in href (/tasks/…, /projects/…); here they open a sample page.
+  e.preventDefault()
+  if (el.dataset.route) {
+    const dlg = el.closest('dialog')
+    const ret = dlg ? `[data-task="${S.sheet}"]` : `[data-route="${el.dataset.route}"]`
+    if (dlg) { suppressReturn = true; S.sheet = null; dlg.close() }
+    go(el.dataset.route, ret); return
+  }
+  if ('back' in el.dataset) { back(); return }
+  if ('drawer' in el.dataset) { setDrawer(!S.drawer); return }
+  if ('scrim' in el.dataset) { setDrawer(false); return }
+  let focus = null, live = null
+  if (el.dataset.set) { const [k, v] = el.dataset.set.split('='); S[k] = v; S.sheet = null; if (k === 'view') { S.route = null; STACK.length = 0; if (location.hash) location.hash = '' } }
+  else if (el.dataset.go) {
+    if (el.dataset.go !== 'tasks' && el.dataset.go !== 'projects') return
+    S.view = el.dataset.go; S.route = null; STACK.length = 0; if (location.hash) location.hash = ''
+    const fromDrawer = S.drawer; S.drawer = false
+    focus = fromDrawer ? '[data-drawer]' : `[data-go="${el.dataset.go}"]`
+  }
+  else if ('issues' in el.dataset) { S.issues = !S.issues; focus = '[data-issues]' }
+  else if (el.dataset.win !== undefined) { S.offset = el.dataset.win === '0' ? 0 : S.offset + Number(el.dataset.win); setWindow(S.offset); focus = `[data-win="${el.dataset.win}"]`; live = `Mesos visibles: ${rangeTxt()}` }
+  else if ('drafts' in el.dataset) { S.drafts = !S.drafts; focus = '[data-drafts]' }
+  else if ('phonedone' in el.dataset) { S.phoneDone = !S.phoneDone; focus = '[data-phonedone]' }
+  else if (el.dataset.donefor) { S.doneFor[el.dataset.donefor] = !S.doneFor[el.dataset.donefor]; focus = `[data-donefor="${el.dataset.donefor}"]` }
+  else if (el.dataset.open) { S.open = S.open === el.dataset.open ? null : el.dataset.open; S.showDone = false; focus = `[data-open="${el.dataset.open}"]` }
+  else if (el.dataset.task) { S.sheet = el.dataset.task; openSheet(); return }
+  else if ('close' in el.dataset) { el.closest('dialog')?.close(); return }
+  else if ('toggleDone' in el.dataset) { S.showDone = !S.showDone; focus = '[data-toggle-done]' }
+  else if (el.dataset.more) { S.more[el.dataset.more] = !S.more[el.dataset.more]; focus = `[data-more="${el.dataset.more}"]` }
+  else if (el.dataset.ptab) { S.phoneTab = el.dataset.ptab; focus = `[data-ptab="${el.dataset.ptab}"]` }
+  else return
+  render()
+  if (focus) { const all = [...document.querySelectorAll(focus)]; (all.find(n => n.offsetParent) || all[0])?.focus() }
+  // The status node persists across renders; only its text changes, after the window has moved.
+  if (live) document.getElementById('live').textContent = live
+})
+render()
+</script>
+</body>
+</html>
