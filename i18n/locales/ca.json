@@ -2178,6 +2178,21 @@
     "tokens": "{n} tokens"
   },
   "projectTemplates": {
+    "example": {
+      "name": "Formació",
+      "description": "Una formació a mida: es valida l'índex amb el client, s'elabora el temari, s'imparteix i es tanca amb els certificats. Dos cobraments del 50 %: en guanyar l'oferta i en acabar la impartició.",
+      "role": "Formació",
+      "phasePrep": "Preparació",
+      "phaseTeach": "Impartició",
+      "phaseClose": "Tancament",
+      "taskIndex": "Validació de l'índex",
+      "taskSyllabus": "Elaboració del temari",
+      "taskTeach": "Impartició",
+      "taskCertificates": "Certificats",
+      "taskClose": "Tancament",
+      "payStart": "Inici",
+      "payEnd": "En acabar la impartició"
+    },
     "tab": "Plantilles",
     "projectsTab": "Projectes",
     "title": "Plantilles de projecte",
@@ -2423,6 +2438,12 @@
     }
   },
   "errors": {
+    "dependency_cycle": "Aquesta tasca acabaria anant després d'ella mateixa: tria una altra tasca de la qual depengui.",
+    "start_date_required": "Per guanyar una oferta amb servei cal la data d'arrencada.",
+    "quote_not_sendable": "Aquest pressupost no es pot marcar com a acceptat: ha de ser un pressupost enviat d'aquesta oferta.",
+    "payment_plan_mismatch": "Els percentatges del pla de cobrament han de sumar exactament 100 %.",
+    "invalid_payment": "Aquest cobrament no és d'aquest projecte.",
+    "already_prepared": "Aquest projecte ja està preparat.",
     "signal_not_active": "Aquest senyal ja no compta: no cal reconèixer-lo. Torna a carregar la salut del projecte.",
     "already_acknowledged": "Aquest senyal ja està reconegut.",
     "invalid_until": "La data ha de ser entre demà i d'aquí a 30 dies.",
@@ -4822,6 +4843,7 @@
     "expense_to_confirm": "Despesa recurrent per confirmar: {title}",
     "expense_recurring_failed": "No s'ha pogut crear la despesa recurrent: {title}",
     "project_health": "Salut del projecte: {title}",
+    "payment_ready": "Cobrament a punt per facturar: {title}",
     "prefs": "Avisos per correu",
     "prefsHelp": "Els avisos sempre surten a la campaneta. Tria quins vols rebre també per correu.",
     "prefsPush": "Avisos per correu i al dispositiu",
@@ -4854,6 +4876,7 @@
       "expense_to_confirm": "Despeses recurrents creades i per confirmar amb l'import real (si tens la marca de comptabilitat)",
       "expense_recurring_failed": "Una despesa recurrent no s'ha pogut crear (plantilla que ja no val o període tancat), un cop per renovació, si tens la marca de comptabilitat",
       "project_health": "Un projecte que portes passa a «en risc» o «fora de pla», o hi apareix un risc nou (com a molt un cop al dia per projecte)",
+      "payment_ready": "Un cobrament d'un projecte queda a punt per facturar (en guanyar l'oferta o en acabar-se la seva fase), si tens la marca de comptabilitat",
       "version_approved": "Versió aprovada pel client",
       "version_changes_requested": "Canvis demanats pel client",
       "client_request": "Sol·licitud nova del client",

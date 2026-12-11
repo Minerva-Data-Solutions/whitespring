@@ -42,7 +42,8 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
   programar» (`open_lag`). Una data posada a mà es manté (també en dia no laborable, amb avís `non_working_day`) i
   avisa si queda abans del mínim (`lag_too_short`) o després del màxim (`lag_exceeded`). Un cicle és `400
   dependency_cycle`.
-- **Data d'una fase** = el venciment més tardà de les seves tasques amb data; si no en té cap, el seu `offsetDays`.
+- **Data d'una fase** = el seu `offsetDays` (com a la v0.23.0); si no en té, el venciment més tardà de les seves tasques
+  amb data.
 - **Reprogramar** (`POST /projects/{id}/reschedule`): opcionalment mou la tasca a `dueDate` i recalcula les següents
   (totes les descendents per `after`, en ordre). Una tasca tancada no es mou però les seves següents es calculen des del
   seu venciment. Fix: exactament el mínim. Rang: es manté la distància anterior (en laborables) si hi cap; si no,
@@ -133,10 +134,10 @@ Decisions de spec, INICIALS (2026-12-11, preses pel lead amb l'autonomia que el 
 | `GET /projects/{id}/origin` | Origen del projecte. |
 | `GET /projects/{id}/chain` | Fases, tasques amb dependència, «per programar», avisos, N per reprogramar i cobraments (projecció). |
 | `POST /projects/{id}/reschedule` | `{ taskId, dueDate?, preview? }` → canvis abans → després. `Idempotency-Key`. |
-| `POST /projects/{id}/prepare` | `{ startDate, roles, milestones?, tasks?, preview? }`; `409 not_pending`. |
+| `POST /projects/{id}/prepare` | `{ startDate, roles, milestones?, tasks?, preview? }`; `409 already_prepared`. |
 | `POST/PATCH /projects/{id}/tasks`, `/tasks/{id}` | + `afterTaskId`, `lagMinDays`, `lagMaxDays`, `parallel`, `paymentId`. Errors `dependency_cycle`, `invalid_relation`. |
 
-Errors nous: `dependency_cycle`, `start_date_required`, `not_pending`, `payment_plan_mismatch` (els % no sumen 100),
+Errors nous: `dependency_cycle`, `start_date_required`, `already_prepared`, `payment_plan_mismatch` (els % no sumen 100),
 `invalid_payment`, `quote_not_sendable`.
 
 ## Schema

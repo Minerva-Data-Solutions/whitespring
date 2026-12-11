@@ -12,6 +12,7 @@ import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema
 import { HealthThresholdsSchema as HealthThresholds } from '../services/health/thresholds'
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
+import { PAYMENT_MOMENTS, PHASE_TONES, UNSCHEDULED_REASONS } from '../../shared/utils/offer'
 const dt = z.iso.datetime()
 const date = z.iso.date()
 const money = z.string().regex(/^-?\d+\.\d{2}$/)
@@ -690,12 +691,12 @@ const DescriptionHtml = n(z.string()).meta({ description: 'The description as sa
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(PROJECT_STATUSES), ownerId: uid,
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
-  portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
+  portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
-export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
+export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
   descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
@@ -774,7 +775,10 @@ export const HealthChange = z.object({
 
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }), version: z.number().int(), ...stamps,
+  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }),
+  afterTaskId: n(id).meta({ description: 'Due after this task of the project (finish → start)' }), lagMinDays: n(z.number().int()).meta({ description: 'Working days after it; null with afterTaskId = open lag («per programar»)' }),
+  lagMaxDays: n(z.number().int()).meta({ description: 'Upper limit of a range (only warns)' }), parallel: z.boolean().meta({ description: 'Runs in parallel: no conflict in Today with another parallel task' }),
+  paymentId: n(id).meta({ description: 'Waits for this payment of the project (warns, never blocks)' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
 export const TaskDetail = Task.extend({
   projectName: z.string(), descriptionHtml: DescriptionHtml,
@@ -1531,7 +1535,16 @@ export const CodexStatus = z.object({
   pending: n(z.object({ verificationUri: z.string(), userCode: z.string(), expiresAt: dt })).meta({ description: 'A device-code login waiting for me at OpenAI' }),
 }).meta({ id: 'CodexStatus' })
 
-// ---- project templates (v0.23.0)
+// ---- project templates (v0.23.0) and service templates (v0.37.0)
+const percent3 = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Percentage with 3 decimals, e.g. "50.000"' })
+const PhaseTone = z.enum(PHASE_TONES).meta({ description: 'Phase colour (`--tone-*`)' })
+export const TemplatePaymentView = z.object({
+  key: z.string(), label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS),
+  milestoneKey: n(z.string()).meta({ description: 'phase_end: the phase' }), offsetDays: n(z.number().int()).meta({ description: 'date: days from the start' }),
+}).meta({ id: 'TemplatePayment' })
+const TemplateQuoteLineView = z.object({
+  catalogItemId: n(z.string()).optional(), description: z.string().optional(), quantity: z.string(), unit: z.string().optional(), unitPrice: z.string().optional(), discountPercent: n(z.string()).optional(),
+})
 const TemplateRuleView = z.object({ description: n(z.string()).optional(), trigger: AutomationTriggerSchema, conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })
 export const ProjectTemplate = z.object({
   id, name: z.string(), description: n(z.string()), createdBy: uid, createdByName: z.string(),
@@ -1542,8 +1555,13 @@ export const ProjectTemplate = z.object({
   hourlyAmount: n(money).optional().meta({ description: 'Finance permission only (absent otherwise)' }),
   hourBank: n(z.object({ includedMinutes: z.number().int(), monthlyFee: n(money).optional() })),
   roles: z.array(z.string()),
-  milestones: z.array(z.object({ key: z.string(), title: z.string(), offsetDays: n(z.number().int()) })),
-  tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), description: n(z.string()), priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()), role: n(z.string()) })),
+  milestones: z.array(z.object({ key: z.string(), title: z.string(), offsetDays: n(z.number().int()), tone: n(PhaseTone) })).meta({ description: 'Phases' }),
+  tasks: z.array(z.object({
+    key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), description: n(z.string()), priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()), role: n(z.string()),
+    afterKey: n(z.string()), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentKey: n(z.string()),
+  })),
+  payments: z.array(TemplatePaymentView).meta({ description: 'Payment plan in percent (empty = none)' }),
+  quoteLines: n(z.array(TemplateQuoteLineView)).optional().meta({ description: 'Accounting flag only (absent otherwise); null = none' }),
   automations: z.array(z.object({ id, name: z.string(), rule: TemplateRuleView })),
   version: z.number().int(), createdAt: dt, updatedAt: dt,
 }).meta({ id: 'ProjectTemplate' })
@@ -1556,13 +1574,23 @@ export const TemplateWarning = z.object({
   count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day' }),
   reason: z.enum(['finance_permission', 'currency']).optional(), role: z.string().optional(), automation: z.string().optional(),
 }).meta({ id: 'TemplateWarning' })
+export const PlanPhase = z.object({ key: z.string(), title: z.string(), dueDate: n(date).meta({ description: 'Its own day, else its latest dated task' }), tone: PhaseTone }).meta({ id: 'PlanPhase' })
+export const PlanTask = z.object({
+  key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()),
+  afterKey: n(z.string()), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentKey: n(z.string()),
+  pinned: z.boolean().meta({ description: 'Its date was set by hand' }),
+  unscheduled: n(z.enum(UNSCHEDULED_REASONS)).meta({ description: '«Per programar»: open_lag (its lag is open) · after_unscheduled (the task it follows has no date)' }),
+  warnings: z.array(z.enum(['lag_too_short', 'lag_exceeded', 'non_working_day'])).meta({ description: 'About a date set by hand' }),
+}).meta({ id: 'PlanTask' })
+export const PlanPayment = z.object({ key: z.string(), label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), milestoneKey: n(z.string()), dueDate: n(date) }).meta({ id: 'PlanPayment' })
 export const ProjectFromTemplate = z.object({
   project: n(ProjectDetail).meta({ description: 'The project created (null with `preview`)' }),
   preview: n(z.object({
     currency: z.string(), contractType: z.enum(CONTRACT_TYPES), budgetMinutes: n(z.number().int()),
     amounts: z.object({ agreedAmount: n(money), hourlyAmount: n(money), hourBankFee: n(money) }).optional().meta({ description: 'Finance permission only' }),
-    milestones: z.array(z.object({ title: z.string(), dueDate: n(date) })),
-    tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()) })),
+    milestones: z.array(PlanPhase),
+    tasks: z.array(PlanTask),
+    payments: z.array(PlanPayment).meta({ description: 'The payment plan, with the phase or the expected date' }),
     automations: z.array(z.object({ name: z.string() })).meta({ description: 'Created paused' }),
   })),
   warnings: z.array(TemplateWarning),
@@ -1570,6 +1598,8 @@ export const ProjectFromTemplate = z.object({
 export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
+  phases: z.array(z.object({ key: z.string(), title: z.string(), tone: n(PhaseTone) })).meta({ description: 'Its phases in order (the service cards)' }),
+  payments: z.array(TemplatePaymentView).meta({ description: 'Its payment plan in percent' }),
 }).meta({ id: 'ProjectTemplateListItem' })
 
 // ---- themes (v0.34.0, spec `themes`)

@@ -80,6 +80,7 @@ import { fakeModel } from './fake-model'
 import { archiveTemplate as archiveProjectTemplate, createTemplate as createProjectTemplate, getTemplate as getProjectTemplate, listTemplates as listProjectTemplates, setTemplateShared as setProjectTemplateShared, updateTemplate as updateProjectTemplate } from '../server/services/templates/templates'
 import { saveAsTemplate as saveProjectAsTemplate } from '../server/services/templates/snapshot'
 import { instantiateTemplate as instantiateProjectTemplate } from '../server/services/templates/instantiate'
+import { createExampleTemplate } from '../server/services/templates/example'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -790,6 +791,8 @@ beforeAll(async () => {
   r('unshareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, false))
   r('getProjectTemplate', await getProjectTemplate(admin, tpl.id))
   r('listProjectTemplates', await listProjectTemplates(admin))
+  r('createExampleTemplate', await createExampleTemplate(admin))
+  r('getProjectTemplate', await updateProjectTemplate(admin, tpl.id, { name: 'Web 3', version: tpl2.version + 2, quoteLines: [{ description: 'Disseny', quantity: '10', unit: 'hour', unitPrice: '60.00' }], payments: [{ key: 'p', label: 'Inici', percent: '100', moment: 'on_win' }] }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01', preview: true }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01' }))
   r('archiveProjectTemplate', await archiveProjectTemplate(admin, tpl.id, true))
