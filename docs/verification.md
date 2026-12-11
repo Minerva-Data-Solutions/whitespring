@@ -2,13 +2,14 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
-## v0.36.5 — menú lateral «Fitxa de pàgina»
+## v0.36.5 — menú lateral «Fitxa de pàgina» (publicada 2026-12-11)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
 | Temes (fitxa en fosc, temes propis foscos amb `--nav-card-ink`) | `tests/theme.test.ts`, `themes-custom.test.ts`, `themes-presets.test.ts` | en verd (34/34) |
 | Accessibilitat, navegació i temes amb el build de producció | `playwright test e2e/a11y.spec.ts e2e/navigation.spec.ts e2e/themes.spec.ts` (escriptori i 375 px, clar i fosc, axe 4.14) | 1089 correctes, 44 omeses, 0 fallades |
 | Aspecte | Captures amb dades de prova: clar, fosc, menú reduït i barra del mòbil (pàgina actual, hover, comptadors) | comprovat |
+| Desplegament (2026-12-11) | `main` a f7df71f (PR #26; etiqueta `v0.36.5` a `origin` i `minerva`), desplegat a Dokploy per ordre del propietari (ordre a les 09:59 UTC, `done` a les 10:01 UTC). Whitespring i `app.minervaly.com` 200 durant tot el desplegament; després `GET /health` i `GET /ready` 200 i el CSS servit porta `--nav-card-ink` | fet |
 
 ## v0.36.4 — factures amb qualsevol data (publicada 2026-12-10)
 

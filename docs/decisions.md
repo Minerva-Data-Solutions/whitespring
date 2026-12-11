@@ -623,7 +623,7 @@ Encàrrec del propietari (2026-12-09), amb la v0.36.2 aprovada i encara sense fu
 | «Avisos» al menú «Més» | CONFIRMAT (propietari, 2026-12-09) | entrada amb el nombre de no llegits; tanca el menú i obre el panell amb el focus a dins |
 | Safari real a les proves | CONFIRMAT (propietari, 2026-12-09) | no: la prova imita el toc de l'iPhone dins de Chrome (un `click` sense focus) |
 
-## Menú lateral «Fitxa de pàgina» (v0.36.5)
+## Menú lateral «Fitxa de pàgina» (v0.36.5, publicada)
 
 Encàrrec del propietari (2026-12-11): els botons del menú lateral no li agradaven. Propostes en HTML de Grok 4.7, GPT 6.2
 i Claude ([design/sidebar-botons](../product/design/sidebar-botons/index.html)); tiquet
