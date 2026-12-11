@@ -10,6 +10,7 @@ const { t, locale } = useI18n()
 const zone = ref<HTMLElement>()
 const foot = ref<HTMLElement>()
 const cut = ref(new Set<string>())
+const above = ref(new Set<string>())
 const below = ref<{ n: number, from: string | null, to: string | null }>({ n: 0, from: null, to: null })
 const dayName = (d: string) => {
   const name = new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`))
@@ -19,19 +20,23 @@ const short = (d: string) => new Intl.DateTimeFormat(locale.value, { weekday: 's
 const total = computed(() => props.days.reduce((n, d) => n + d.items.length, 0))
 
 const COLUMN_MAX = 600
-/** The zone's height, which units are not wholly above the footer, and how many rows (and which days) are below. */
+/** The zone's height, the rows only partly in view (not drawn), and how many rows (and which days) are below. */
 function measure() {
   const z = zone.value
   if (!z) return
   // The room left in the column up to 600 px (never less than a heading and a row: the CSS minimum).
   const card = z.closest<HTMLElement>('.today-card')
   if (card) {
-    const above = z.getBoundingClientRect().top - card.getBoundingClientRect().top
+    const offset = z.getBoundingClientRect().top - card.getBoundingClientRect().top
     const pad = Number.parseFloat(getComputedStyle(card).paddingBottom) || 0
-    z.style.maxHeight = `${Math.max(0, COLUMN_MAX - above - pad)}px`
+    z.style.maxHeight = `${Math.max(0, COLUMN_MAX - offset - pad)}px`
   }
-  const bottom = z.getBoundingClientRect().bottom - (foot.value?.offsetHeight ?? 0)
+  const box = z.getBoundingClientRect()
+  const bottom = box.bottom - (foot.value?.offsetHeight ?? 0)
+  // At the top the sticky day heading is the band: a row partly under it is not drawn either (nor clickable).
+  const top = box.top + (z.querySelector<HTMLElement>('.today-ahead-head')?.offsetHeight ?? 0)
   const hidden = new Set<string>()
+  const over = new Set<string>()
   let n = 0
   let from: string | null = null
   let to: string | null = null
@@ -44,8 +49,10 @@ function measure() {
       from ??= d
       to = d
     }
+    else if (z.scrollTop > 0 && r.top < top - 0.5 && r.bottom > box.top) over.add(el.dataset.unit!)
   }
   cut.value = hidden
+  above.value = over
   below.value = { n, from, to }
 }
 let ro: ResizeObserver | null = null
@@ -68,7 +75,7 @@ watch(() => props.days, () => nextTick(measure), { deep: true })
       <section v-for="d in days" :key="d.date" class="today-ahead-day" :aria-label="dayName(d.date)">
         <!-- The heading sticks inside its own group and is drawn only with its first row (never alone). -->
         <h3 class="today-ahead-head" :class="{ 'today-cut': cut.has(d.items[0]!.id) }">{{ dayName(d.date) }} <span class="muted font-normal">· {{ d.items.length }}</span></h3>
-        <div v-for="x in d.items" :key="x.id" :data-unit="x.id" :data-day="d.date" :class="{ 'today-cut': cut.has(x.id) }">
+        <div v-for="x in d.items" :key="x.id" :data-unit="x.id" :data-day="d.date" :class="{ 'today-cut': cut.has(x.id) || above.has(x.id) }">
           <slot name="item" :item="x" />
         </div>
       </section>
