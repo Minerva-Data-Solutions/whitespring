@@ -103,8 +103,8 @@ function prepare(p: Planned) {
   const q = win.acceptQuote ? sentQuoteOf(p) : undefined
   return navigateTo({ path: `/planned-projects/${p.id}/prepare`, query: { client: props.client.id, area: win.areaId, owner: win.ownerId, start: win.startDate, ...(q ? { quote: q.id, quoteVersion: String(q.version) } : {}) } })
 }
-const winForm = ref<HTMLFormElement>()
-function prepareIfValid(p: Planned) { if (winForm.value?.reportValidity()) prepare(p) }
+// The win form sits in a v-for (a template ref there would be an array): check the button's own form.
+function prepareIfValid(p: Planned, e: Event) { if ((e.currentTarget as HTMLButtonElement).form?.reportValidity()) prepare(p) }
 async function saveLose(p: Planned) {
   if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/lose` as string, { method: 'POST', body: { version: p.version, lostReason: lose.reason, lostNote: lose.note || null } }))) acting.value = null
 }
@@ -168,7 +168,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
             </template>
             <button v-if="p.status !== 'won'" type="button" class="btn btn-ghost btn-xs" @click="archive(p)" :aria-label="`${t('planned.archive')}: ${p.name}`">{{ t('planned.archive') }}</button>
           </div>
-          <form v-if="acting?.id === p.id && acting.kind === 'win'" ref="winForm" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveWin(p)">
+          <form v-if="acting?.id === p.id && acting.kind === 'win'" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveWin(p)">
             <p class="sm:col-span-2 text-sm">{{ p.templateId ? t('offer.winHelp', { service: p.templateName ?? t('offer.serviceHidden') }) : finance ? t('planned.winHelp') : t('planned.winHelpNoFinance') }}</p>
             <label v-if="p.templateId" class="form-control sm:col-span-2"><span class="label">{{ t('offer.startDate') }}</span>
               <input v-model="win.startDate" type="date" required class="input input-sm w-full sm:w-56" :aria-describedby="`start-help-${p.id}`">
@@ -186,7 +186,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
               <span>{{ t('offer.acceptQuote', { number: sentQuoteOf(p)!.number ?? t('accounting.quotes.draftTitle') }) }}</span>
             </label>
             <div v-if="p.templateId" class="sm:col-span-2 flex flex-wrap gap-2">
-              <button type="button" class="btn btn-primary btn-sm" @click="prepareIfValid(p)">{{ t('offer.prepareNow') }}<AppIcon name="right" :size="14" /></button>
+              <button type="button" class="btn btn-primary btn-sm" @click="prepareIfValid(p, $event)">{{ t('offer.prepareNow') }}<AppIcon name="right" :size="14" /></button>
               <button class="btn btn-sm">{{ t('offer.winLater') }}</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="acting = null">{{ t('common.cancel') }}</button>
             </div>
