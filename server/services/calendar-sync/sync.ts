@@ -111,12 +111,16 @@ async function handlerFor(kind: JobKind): Promise<Handler | undefined> {
 /** Run due jobs. Each is claimed (moved forward) under SKIP LOCKED, so concurrent workers never share one. */
 export async function processCalendarJobs(limit = 20, now = new Date()) {
   const db = getDb()
-  const claimed = await db.execute<{ id: string, connection_id: string, kind: JobKind, target: string | null, attempts: number }>(sql`
-    update ${calendarJobs} set run_after = ${new Date(now.getTime() + 10 * 60_000)}, attempts = attempts + 1
-    where id in (select id from ${calendarJobs} where done_at is null and run_after <= ${now} order by run_after limit ${limit} for update skip locked)
-    returning id, connection_id, kind, target, attempts`)
+  // `update … returning` gives rows in no set order: keep the due order (an `initial_publish` queued before a block's own
+  // `publish_block` runs first and reuses it instead of queueing the same publication again).
+  const claimed = await db.execute<{ id: string, connection_id: string, kind: JobKind, target: string | null, attempts: number, due: Date, created_at: Date }>(sql`
+    with picked as (select id, run_after from ${calendarJobs} where done_at is null and run_after <= ${now} order by run_after, created_at limit ${limit} for update skip locked)
+    update ${calendarJobs} j set run_after = ${new Date(now.getTime() + 10 * 60_000)}, attempts = j.attempts + 1
+    from picked where j.id = picked.id
+    returning j.id, j.connection_id, j.kind, j.target, j.attempts, picked.run_after as due, j.created_at`)
+  const rows = claimed.rows.sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime() || new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
   let done = 0
-  for (const j of claimed.rows) {
+  for (const j of rows) {
     const run = await handlerFor(j.kind)
     try {
       if (!run) throw new Error('no_handler')
