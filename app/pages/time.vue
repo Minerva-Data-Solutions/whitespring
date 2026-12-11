@@ -174,7 +174,7 @@ const csvUrl = computed(() => `/api/v1/exports/time-entries.csv?${new URLSearchP
     <div v-if="qProject" class="flex flex-wrap items-center gap-2 text-sm" role="status">
       <span class="badge gap-1 h-auto py-0.5">{{ t('time.filterProject', { name: filterProject?.name ?? '…' }) }}<template v-if="qIssue"> · {{ t(`projectView.sessionsFilter.${qIssue}`) }}</template></span>
       <button type="button" class="btn btn-ghost btn-sm" @click="clearProjectFilter">{{ t('time.filterClear') }}</button>
-      <NuxtLink :to="{ path: `/projects/${qProject}`, query: { tab: 'summary', sessions: qIssue || 'open' } }" class="link link-hover">{{ t('time.backToProject') }}</NuxtLink>
+      <NuxtLink :to="{ path: `/projects/${qProject}`, query: { tab: 'tracking', sessions: qIssue || 'open' } }" class="link link-hover">{{ t('time.backToProject') }}</NuxtLink>
     </div>
     <label class="label cursor-pointer gap-2 text-sm text-base-content w-fit"><input v-model="onlyReview" type="checkbox" class="checkbox checkbox-sm">{{ t('time.onlyReview') }}</label>
 

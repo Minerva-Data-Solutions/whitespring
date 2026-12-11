@@ -40,13 +40,12 @@ test('«Cartera»: worst first, filters kept in the address', async ({ page }) =
   await expect(page.getByRole('combobox', { name: 'Responsable' })).toHaveValue('me')
 })
 
-test('«Salut» card: acknowledge with a reason (focus back on close), then withdraw', async ({ page }) => {
+test('risk band: «Ho sé…» with a note (focus back on close), then withdraw', async ({ page }) => {
   const name = `Targeta ${test.info().project.name}`
   const id = await atRisk(page.request, name)
-  await page.goto(`/projects/${id}?tab=summary`)
+  await page.goto(`/projects/${id}?tab=tracking`)
   await hydrated(page)
-  const card = page.locator('[data-health-card]')
-  await expect(card.getByRole('heading', { name: 'Salut' })).toBeVisible()
+  const card = page.locator('[data-health-band]')
   await expect(card).toContainText('Avís')
   await expect(card.locator('[data-signal="milestone_overdue"]')).toContainText(`Disseny ${name}`)
 
@@ -67,7 +66,7 @@ test('«Salut» card: acknowledge with a reason (focus back on close), then with
   await expect(dialog).toBeHidden()
   const acked = card.locator('[data-signal="milestone_overdue"]')
   await expect(acked).toContainText('El client ens ha demanat esperar')
-  await expect(card).toContainText('Va bé')
+  await expect(page.locator('.health-on_track').first()).toBeVisible() // «Va bé» beside the status
 
   await card.getByRole('button', { name: 'Retira el reconeixement de «Fites vençudes»' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Retira' }).click()

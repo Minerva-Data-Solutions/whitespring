@@ -89,7 +89,7 @@ async function writeTeamReading(tx: DbOrTx, projectId: string, project: { name: 
     if (sees) {
       await notify(tx, {
         userId: project.ownerId, kind: 'project_health', title: `${project.name}: ${LEVEL_TEXT[level]}`, resourceType: 'project', resourceId: projectId,
-        path: `/projects/${projectId}?tab=summary`, dedupeKey: `health:${projectId}:${today}`,
+        path: `/projects/${projectId}?tab=tracking`, dedupeKey: `health:${projectId}:${today}`,
       })
     }
   }

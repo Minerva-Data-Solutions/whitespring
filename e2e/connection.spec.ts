@@ -95,7 +95,7 @@ test.describe('team', () => {
   })
 
   test('a new version is announced; with unsaved edits the app knows about, reloading asks to discard them', async ({ page }) => {
-    await open(page, `/projects/${state.projectId}?tab=summary`)
+    await open(page, `/projects/${state.projectId}?tab=tracking`)
     const banner = page.locator('[data-new-version]')
     await expect(banner).toHaveAttribute('role', 'status')
     await expect(banner.getByRole('button')).toHaveCount(0)

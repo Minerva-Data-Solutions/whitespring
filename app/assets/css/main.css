@@ -598,6 +598,10 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
 .health-at_risk { --tone-fill: var(--tone-sand); }
 .health-off_track { --tone-fill: var(--tone-rose); }
 .health-not_evaluable { --tone-fill: var(--color-base-200); }
+/* Seguiment (visual-redesign 03): the hours between the Avís mark and the budget striped (not colour alone), and the
+   hours over the budget striped in the incident colour. */
+.tracking-warn { background: repeating-linear-gradient(45deg, var(--tone-sand) 0 4px, var(--color-base-100) 4px 7px); }
+.tracking-over { background: repeating-linear-gradient(45deg, var(--late) 0 4px, var(--color-base-100) 4px 7px); }
 .status-pill { background-color: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--pill-edge); border-radius: 999px; font-weight: 600; color: var(--color-base-content); }
 /* A pill that is a control (a status to change) keeps the fields' outline: 3:1 like any control. */
 select.status-pill { border-color: var(--field-line); }

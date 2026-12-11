@@ -638,6 +638,7 @@
     "portalServerChanged": "L'esborrany del portal ha canviat al servidor mentre l'editaves. Els teus canvis es conserven aquí; si els deses, substituiran els del servidor.",
     "rateProvisionalShort": "provisional mentre el projecte continuï obert",
     "calcDetail": "Detall del càlcul",
+    "contractEconomy": "Contracte i economia",
     "moreSettings": "Àrea, enllaços i plantilla"
   },
   "summary": {
@@ -2374,6 +2375,10 @@
       "withdrawText": "«{signal}» tornarà a comptar ara mateix per a la salut del projecte.",
       "withdrawn": "Reconeixement retirat.",
       "noHealth": "Els projectes acabats i arxivats no tenen salut."
+    },
+    "band": {
+      "more": "i {n} més",
+      "acknowledged": "Cap reconegut | 1 reconegut | {n} reconeguts"
     },
     "ack": {
       "title": "Ho sé: «{signal}»",
@@ -5721,5 +5726,82 @@
     "none": "Sense preu",
     "useCompany": "Torna al de l'empresa",
     "costsNote": "El que costa cada persona (per al marge) no és un preu: és a"
+  },
+  "tracking": {
+    "hours": "Hores",
+    "ofBudget": "de {budget} · {pct}",
+    "noBudget": "Sense pressupost d'hores",
+    "running": "+ {h} en marxa",
+    "runningShort": "en marxa",
+    "warnMark": "Avís a {h} (80 %)",
+    "limitMark": "Pressupost {h}",
+    "level": {
+      "at_risk": "Avís: s'ha passat el 80 % de les hores del pressupost.",
+      "off_track": "En risc: s'han gastat totes les hores del pressupost."
+    },
+    "people": "Qui hi ha posat hores",
+    "budget": "Pressupost",
+    "mode": {
+      "hourly": "Per hores",
+      "fixed_price": "Preu tancat",
+      "hour_bank": "Bossa d'hores"
+    },
+    "budgetHours": "Hores",
+    "limit": "Límit intern d'hores",
+    "none": "Cap",
+    "price": "Preu",
+    "perHour": "{price}/h",
+    "inherited": {
+      "company": "el de l'empresa en crear-lo",
+      "client": "el del client en crear-lo"
+    },
+    "amount": "Import",
+    "accrued": "Fet fins ara",
+    "accruedOf": "{done} de {of}",
+    "unpriced": "{h} sense preu",
+    "newer_company": "L'empresa ara és {now}/h; aquest projecte segueix a {kept}/h.",
+    "newer_client": "El client ara és {now}/h; aquest projecte segueix a {kept}/h.",
+    "bankTerms": "Les hores i la quota de cada mes són les condicions de la bossa (Configuració › Contracte i economia).",
+    "change": "Canvia el pressupost",
+    "set": "Posa pressupost",
+    "history": "Historial",
+    "revision": "Revisió {n}",
+    "current": "vigent",
+    "chart": {
+      "summary": "Acumulat setmanal de {weeks} setmanes: {used} de {budget}.",
+      "summaryNoBudget": "Acumulat setmanal de {weeks} setmanes: {used}.",
+      "warn": "{h} · avís",
+      "budget": "{h} · pressupost",
+      "due": "Entrega",
+      "today": "Avui",
+      "data": "Mostra les dades",
+      "week": "Setmana del",
+      "weekHours": "Hores de la setmana",
+      "cumulative": "Acumulat"
+    },
+    "editor": {
+      "title": "Canvia el pressupost",
+      "mode": "Tipus",
+      "hours": "Hores pressupostades",
+      "limit": "Límit intern d'hores",
+      "hoursHelp": "En hores, amb coma o punt per als decimals (60 o 60,5). Buit = sense pressupost d'hores.",
+      "hoursInvalid": "Escriu les hores com 60 o 60,5.",
+      "price": "Preu per hora",
+      "keep": "Mantén {price}/h",
+      "apply_company": "Aplica {price}/h de l'empresa",
+      "apply_client": "Aplica {price}/h del client",
+      "other": "Un altre",
+      "otherPrice": "Un altre preu per hora",
+      "amount": "Import tancat",
+      "same": "Igual que ara.",
+      "computed": "Import: {amount} (hores × preu).",
+      "noAmount": "Sense preu o sense hores no hi ha import.",
+      "reason": "Motiu",
+      "reasonOptional": "Motiu (opcional)",
+      "reasonHelp": "El projecte ja té hores: es desa com a revisió {n} i el pressupost d'abans es conserva.",
+      "freeHelp": "Encara no hi ha hores: es corregeix el pressupost vigent.",
+      "saveRevision": "Desa la revisió {n}",
+      "unchanged": "Cap canvi al pressupost."
+    }
   }
 }

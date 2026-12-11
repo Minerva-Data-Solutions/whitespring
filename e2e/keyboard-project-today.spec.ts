@@ -117,7 +117,7 @@ test('project: «N bloquejada» opens the list filtered (in the address, a remov
   const sub = await (await page.request.post(`/api/v1/projects/${project.id}/tasks`, { data: { title: `${tag} sub`, parentId: ids[0] } })).json() as { id: string }
   const blocked = await task(page.request, ids[1]!)
   expect((await page.request.patch(`/api/v1/tasks/${ids[1]}`, { data: { version: blocked.version, status: 'blocked' } })).status()).toBe(200)
-  await page.goto(`/projects/${project.id}?tab=summary`)
+  await page.goto(`/projects/${project.id}?tab=tracking`)
   await ready(page)
 
   // The summary's badge is a link: the task list with only the blocked ones, the focus on the first.
@@ -175,11 +175,8 @@ test('project: «Selecciona» shows a box per row in the order shown (subtask af
   await expect(boxes).toHaveCount(0)
   await expect(page.locator('[data-row-id][aria-selected="true"]')).toHaveCount(0)
 
-  // The header says the reader's health (as the projects list), named with its main reason when one counts.
-  const health = page.getByRole('link', { name: /^Salut: / })
-  await expect(health).toBeVisible()
-  await health.click()
-  await expect(page).toHaveURL(/[?&]tab=summary(&|$)/)
+  // The header says «Va bé» beside the status (visual-redesign 03: «Avís» / «En risc» would be the band below).
+  await expect(page.locator('header .health-on_track, header .health-not_evaluable, [data-health-band]').first()).toBeVisible()
 })
 
 test('Today: J → S on the task list; with a timeline move, one ⌘Z undoes only the last of the two', async ({ page }) => {

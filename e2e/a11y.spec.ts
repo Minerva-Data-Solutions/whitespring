@@ -68,8 +68,8 @@ const VIEWS: View[] = [
   // form, and the thresholds in Settings.
   { name: 'projects-portfolio', role: 'admin', path: '/projects?tab=portfolio' },
   { name: 'projects-portfolio-member', role: 'member', path: '/projects?tab=portfolio&level=at_risk,off_track' },
-  { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
-  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Ho sé: «Fites vençudes»' },
+  { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking` },
+  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking`, open: 'Ho sé: «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
   // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
   // editing (the theme read, its ignored keys and the sample).
@@ -81,10 +81,10 @@ const VIEWS: View[] = [
     await page.getByRole('button', { name: 'Llegeix', exact: true }).click()
     await page.locator('dialog[data-theme-editor] [data-ignored-keys]').waitFor()
   } },
-  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=summary` },
-  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=summary` },
-  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=budget` },
-  { name: 'project-sessions', role: 'admin', path: `${P}?tab=summary&sessions=open` },
+  { name: 'hour-bank-card', role: 'admin', path: `/projects/${state.bankProjectId}?tab=tracking` },
+  { name: 'hour-bank-card-member', role: 'member', path: `/projects/${state.bankProjectId}?tab=tracking` },
+  { name: 'hour-bank-terms', role: 'admin', path: `/projects/${state.bankProjectId}?tab=settings` },
+  { name: 'project-sessions', role: 'admin', path: `${P}?tab=tracking&sessions=open` },
   // v0.19.0 capacity: the view (admin and member) and one person's week in detail.
   { name: 'capacity', role: 'admin', path: '/planning?view=capacity' },
   { name: 'capacity-member', role: 'member', path: '/planning?view=capacity' },

@@ -27,7 +27,7 @@ export async function runHourBankNotices(now = new Date()) {
     const pct = available > 0 ? (m.usedSeconds / available) * 100 : m.usedSeconds > 0 ? 100 : 0
     const reached = THRESHOLDS.filter(t => pct >= t).at(-1)
     if (!reached || !await recipient(b.ownerId)) continue
-    if (await notify(db, { userId: b.ownerId, kind: 'hour_bank_threshold', title: `${b.name}: ${reached} % · ${label}`, resourceType: 'project', resourceId: b.id, path: `/projects/${b.id}?tab=summary`, dedupeKey: `hour-bank:${b.id}:${month}:${reached}` })) created++
+    if (await notify(db, { userId: b.ownerId, kind: 'hour_bank_threshold', title: `${b.name}: ${reached} % · ${label}`, resourceType: 'project', resourceId: b.id, path: `/projects/${b.id}?tab=tracking`, dedupeKey: `hour-bank:${b.id}:${month}:${reached}` })) created++
   }
   return created
 }

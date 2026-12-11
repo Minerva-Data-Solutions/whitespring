@@ -315,7 +315,7 @@ describe('state changes, notice and trigger (OR-4)', () => {
     expect(rows.find(r => r.from === 'on_track')).toMatchObject({ to: 'at_risk', signals: [{ code: 'tasks_blocked', level: 'at_risk', items: [`task:${t.id}`] }] })
     const notes = await healthNotices(ana.userId)
     expect(notes).toHaveLength(1)
-    expect(notes[0]).toMatchObject({ title: 'Web Acme: amb avís', path: `/projects/${p.id}?tab=summary`, resourceId: p.id })
+    expect(notes[0]).toMatchObject({ title: 'Web Acme: amb avís', path: `/projects/${p.id}?tab=tracking`, resourceId: p.id })
     const evs = await db().select().from(automationEvents).where(eq(automationEvents.type, 'project.health_worsened'))
     expect(evs).toHaveLength(1)
     expect(evs[0]!.data).toEqual({ from: 'on_track', to: 'at_risk', signals: ['tasks_blocked'] })

@@ -25,6 +25,8 @@ const props = defineProps<{
   canFinance: boolean
   /** From the address (`?sessions=`): open the sessions, all of them or only those with one problem. */
   sessionsFilter?: Which | null
+  /** «Seguiment» (visual-redesign 03) shows the counter itself: here only the hour bank and the sessions. */
+  sessionsOnly?: boolean
 }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
@@ -151,7 +153,7 @@ onMounted(() => { if (props.sessionsFilter) openSessions() })
 <template>
   <div class="flex flex-col gap-4 sm:gap-5">
     <HourBankCard v-if="project.contractType === 'hour_bank'" :project-id="project.id" :currency="project.currency" />
-    <section class="card bg-base-100" aria-labelledby="hours-heading">
+    <section v-if="!sessionsOnly" class="card bg-base-100" aria-labelledby="hours-heading">
       <div class="card-body gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <h2 id="hours-heading" class="card-title flex-1">{{ t('projects.summary') }}</h2>
@@ -243,7 +245,7 @@ onMounted(() => { if (props.sessionsFilter) openSessions() })
         </template>
         <div class="flex flex-wrap gap-2">
           <NuxtLink v-if="canFinance && which === 'unvalued'" to="/settings?tab=rates" class="btn btn-sm">{{ t('projectView.setRates') }}</NuxtLink>
-          <NuxtLink v-if="canFinance && which === 'unpriced'" :to="`/projects/${project.id}?tab=budget`" class="btn btn-sm">{{ t('projectView.setPrice') }}</NuxtLink>
+          <NuxtLink v-if="canFinance && which === 'unpriced'" :to="`/projects/${project.id}?tab=settings`" class="btn btn-sm">{{ t('projectView.setPrice') }}</NuxtLink>
           <NuxtLink :to="timeLink()" class="btn btn-ghost btn-sm">{{ t('projectView.goToTime') }}</NuxtLink>
           <a :href="`/api/v1/exports/time-entries.csv?projectId=${project.id}`" class="btn btn-ghost btn-sm gap-2"><AppIcon name="download" :size="16" />{{ t('time.export') }}</a>
           <a :href="`/api/v1/exports/tasks.csv?projectId=${project.id}`" class="btn btn-ghost btn-sm gap-2"><AppIcon name="download" :size="16" />{{ t('tasks.title') }} CSV</a>
