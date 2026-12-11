@@ -606,6 +606,24 @@ Decisions: [identitat i permisos](../product/plans/agent-chat/decisions/05-ident
 - **El ChatGPT de cada persona (Codex):** només ella el connecta i el desconnecta, amb sessió; la credencial es desa
   xifrada i mai es mostra ni es comparteix.
 
+## De l'oferta al projecte (v0.37.0)
+
+Spec: [offer-to-project](../product/specs/offer-to-project.md).
+
+- **Servei d'una oferta:** només una plantilla que la persona veu i no arxivada (si no, 404 o `409 template_archived`);
+  la resposta en dona el nom només a qui veu la plantilla. Guanyar i preparar més tard funcionen per a qui veu el
+  projecte encara que no vegi la plantilla.
+- **Línies de pressupost de la plantilla:** només es llegeixen i es desen amb la marca de comptabilitat (`403
+  accounting_forbidden`). **Cobraments:** l'equip intern que veu el projecte en veu l'etiqueta, el %, el moment, la fase
+  i si s'ha rebut; l'estat, l'import, el pressupost i la factura només amb la marca. L'avís `payment_ready` només va a
+  persones amb la marca que veuen el projecte. Res d'això surt al portal.
+- **Guanyar:** igual que abans (`approval: 'finance'` per a agents si hi ha imports, també els del contracte del servei);
+  `acceptQuote` demana la marca de comptabilitat (`403 accounting_forbidden`) i fa que guanyar sigui una proposta per a un
+  agent. **Preparar, cadena i reprogramar:** qui veu el projecte (persones i agents, directe: no toca imports ni el
+  client); reprogramar i preparar accepten `Idempotency-Key` i queden a l'auditoria (`project.prepare`,
+  `task.reschedule`). Treure l'espera d'una tasca queda a l'auditoria (`task.payment_wait_lifted`).
+- **Origen:** qui veu el projecte; els pressupostos només amb la marca de comptabilitat.
+
 ## Salut dels projectes (v0.30.0)
 
 Decisions: [on es veu, qui ho veu i com avisa](../product/plans/project-health/decisions/04-on-es-veu-qui-ho-veu-i-com-avisa.md).

@@ -87,6 +87,31 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Privades fins que es comparteixen amb tot l'equip intern; les gestiona qui les crea o l'administració. S'arxiven,
   mai s'esborren. Spec: [project-templates](../product/specs/project-templates.md).
 
+### De l'oferta al projecte: plantilles de servei (v0.37.0)
+- **Servei = plantilla.** Una plantilla de servei afegeix a la de la v0.23.0: **fases** (les fites de la plantilla) amb
+  un to de color (`sky`, `sage`, `sand`, `rose`, `lilac`, `teal`; sempre amb el nom), tasques **«després de»** una altra
+  amb un marge en dies laborables des del venciment de l'anterior (fix, rang mínim–màxim o **obert** = «per programar»),
+  tasques **en paral·lel** (els seus blocs no fan conflicte a Avui), un **pla de cobrament** en % que suma 100 (en
+  guanyar, en acabar una fase, en acabar el projecte o en una data) amb l'espera opcional d'una tasca, i **línies de
+  pressupost** (només amb la marca de comptabilitat). «Afegeix l'exemple: Formació» crea una plantilla privada d'exemple.
+- **Oferta** (abans «Projecte plantejat»; l'API es diu igual): tria el servei amb targetes que en mostren les fases i el
+  pla. El pipeline filtra per servei. «Crea un pressupost» d'una oferta amb servei omple les línies i el pla de
+  facturació.
+- **Guanyar** una oferta amb servei demana la **data d'arrencada**. «Prepara el projecte» obre la cadena vertical
+  (fases, marges, per programar, cobraments) per retocar-la abans de crear-lo: es crea tot d'un cop i, amb data, actiu.
+  «Guanya i prepara més tard» crea el projecte en esborrany amb les fases i els cobraments; «Prepara el projecte» queda
+  pendent al projecte i, 14 dies abans de l'inici, a «Necessita atenció» del responsable. Si hi ha un pressupost enviat
+  i tens la marca, «Marca el pressupost … com a acceptat» és una casella desmarcada.
+- **Al projecte:** bloc «Origen» (oferta, client, servei i, amb la marca, pressupostos) al Resum; vista «Cadena» (Fites
+  → Cadena) amb «Ara toca», per programar, avisos de les dates fetes a mà, «Canvia la data» i «Reprograma les N
+  següents» sempre amb vista prèvia abans → després; «Cobraments». Les tasques poden tenir predecessora, marge,
+  paral·lel i espera d'un cobrament (avisa, mai bloqueja; treure l'espera queda a l'auditoria).
+- **Cobraments:** «en guanyar» neix a punt per facturar; quan una fase queda sense tasques obertes (amb almenys una feta)
+  els seus «en acabar la fase» passen a punt, i el mateix amb «en acabar el projecte». Passar a punt avisa qui té la
+  marca de comptabilitat (`payment_ready`, sense push per defecte). L'equip veu etiqueta, %, moment i si s'ha rebut;
+  comptabilitat, l'estat, l'import de la fita del pressupost i la factura.
+- Spec: [offer-to-project](../product/specs/offer-to-project.md).
+
 ### Clients i pipeline (v0.10.0)
 - **Kanban:** Clients mostra tots els clients en sis etapes que descriuen la relació (Potencial, En conversa, Proposta enviada, Client actiu, En pausa, Perdut), o en llista. Es mouen arrossegant, amb el menú «Mou…» de cada targeta (teclat), des de la llista o des de la fitxa; Perdut demana motiu; cada moviment queda a l'auditoria. Només guanyar un projecte plantejat mou un client sol (a Client actiu). Filtres «només els meus» i «mostra els inactius»; CSV.
 - **Fitxa comercial:** responsable comercial (una persona), origen, web i «Seguiment»: reunions, trucades, notes i correus enganxats (Markdown), amb assistents de l'equip i del client, barrejats amb els canvis d'etapa. Només l'autor o l'admin edita o arxiva; res s'esborra.

@@ -8,4 +8,4 @@ amb «Reprograma les N següents» i cobraments que avisen comptabilitat quan un
 |---|---|---|---|
 | `offer-to-project` | [mapa](../plans/offer-to-project/map.md) | [brief](../features/offer-to-project.md) | [spec](../specs/offer-to-project.md) |
 
-**Estat:** planificada; en construcció a la branca `feature/v0.37.0-offer-to-project`.
+**Estat:** construïda a la branca `feature/v0.37.0-offer-to-project` (OR-1 a OR-9); pendent de la suite e2e completa i de publicar. Canvis: [changelog](changelog.md).

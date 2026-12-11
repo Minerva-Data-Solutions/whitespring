@@ -85,6 +85,12 @@ Les tres taules filles s'esborren amb la plantilla (`cascade`), però una planti
 substitueix les files filles senceres dins d'una transacció. `projects.template_id`: de quina plantilla ve un projecte,
 només informació (sense FK ni sincronització).
 
+**Plantilles de servei (v0.37.0, migracions 0055–0056):** `project_templates.quote_lines` (jsonb, línies de
+pressupost; només amb la marca de comptabilitat); `project_template_milestones.tone` (un dels sis tons, check);
+`project_template_tasks.after_key`, `lag_min_days`, `lag_max_days` (≥ 0, màxim ≥ mínim), `parallel`, `payment_key`;
+taula `project_template_payments` (`key`, etiqueta, `percent numeric(6,3)` > 0, `moment` `on_win` · `phase_end` ·
+`project_end` · `date`, `milestone_key`, `offset_days`, ordre; esborrat amb la plantilla).
+
 ### Planificació i temps (`time.ts`)
 
 | Taula | Què guarda | Regles |
@@ -325,6 +331,16 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | `calendar_event_links` | Bloc ↔ esdeveniment al calendari «Whitespring» | `published_version` evita l'eco |
 | `calendar_busy` | Intervals ocupats llegits dels calendaris | **cap text**: ni títol ni assistents; `tentative` |
 | `calendar_jobs` | Cua de sincronització sobre PostgreSQL | `SKIP LOCKED`, reintents amb espera; mai bloqueja una acció de l'usuari |
+
+### De l'oferta al projecte (v0.37.0, migracions 0055–0056)
+
+| Taula / columna | Què guarda | Regles |
+|---|---|---|
+| `planned_projects.template_id` | El servei de l'oferta | FK a `project_templates` |
+| `projects.needs_preparation` | «Prepara el projecte» pendent | `boolean`, per defecte `false` |
+| `milestones.tone` | To de la fase | un dels sis tons o nul (= per posició), check |
+| `tasks.after_task_id`, `lag_min_days`, `lag_max_days`, `parallel`, `payment_id` | La cadena i l'espera | FK composta `(after_task_id, project_id)` → `tasks` amb `ON DELETE SET NULL (after_task_id)`; checks `tasks_lag` (≥ 0, màxim amb mínim i ≥ mínim) i `tasks_after_self`; `payment_id` → `project_payments` `SET NULL` |
+| `project_payments` | El pla de cobrament del projecte | ordre, etiqueta, `percent numeric(6,3)`, moment, fase (`milestone_id` `SET NULL`), data prevista, `status` `pending` · `ready`, `ready_at`, `quote_milestone_id` → `quote_milestones` `SET NULL`; esborrat amb el projecte |
 
 ## Restriccions fora de Drizzle
 

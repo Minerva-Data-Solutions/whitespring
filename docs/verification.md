@@ -2,6 +2,22 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.37.0 — de l'oferta al projecte (en construcció)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Càlcul de dates i cicles (B3, B4) | `tests/offer-schedule.test.ts` | en verd (7/7) |
+| Plantilles de servei: fases, cadena, pla, línies, exemple (B1, B4) | `tests/offer-templates.test.ts` | en verd (5/5) |
+| Crear des d'un servei amb edicions (B3, B6, B8) | `tests/offer-instantiate.test.ts` | en verd (3/3) |
+| Oferta amb servei, guanyar, preparar més tard, origen, pressupost des del servei (B1, B2, B9) | `tests/offer-win.test.ts` | en verd (5/5) |
+| Cadena, reprogramar, cobraments a punt, espera, paral·lel a Avui (B4–B7) | `tests/offer-chain.test.ts` | en verd (5/5) |
+| Contractes, propostes, assistent, MCP | `tests/contracts.test.ts`, `proposals.test.ts`, `assistant.test.ts`, `mcp.test.ts` | en verd |
+| Tota la suite (abans de la UI) | `bun run test` | 136 fitxers, 1386 correctes, 2 omeses, 0 fallades (una execució anterior va fallar a `time-batch.test.ts` passades les 23:40 per `crosses_midnight`, una prova que depèn del rellotge i no d'aquests canvis) |
+| Tota la suite (amb la UI) | `bun run test` | 1385 correctes, 2 omeses, 1 fallada: `calendar-pull.test.ts` (una feina `publish_block` de més), que també falla sola i ja fallava a `main` a la v0.36.4; aquesta branca no toca el calendari |
+| Tipus | `bun run typecheck` | net |
+| Recorregut a la UI (B10) | `e2e/offer-to-project.spec.ts` amb el build de producció (escriptori 1280 px i mòbil 390 px): oferta amb servei → «Guanyada» amb data → «Prepara el projecte» (axe sense violacions greus, res més ample que la pantalla, una data moguda i desfeta anunciada a la regió viva) → «Crea el projecte» → pestanya Cadena amb «Ara toca», «Cobraments» i «Per programar»; i «Guanya i prepara més tard» → avís al projecte → preparar-lo des d'allà | en verd (4/4 + 3 d'inici de sessió). Va trobar un error real: «Prepara el projecte» no feia res perquè el formulari era dins d'un `v-for` (corregit) |
+| e2e completa | `bun run build && bun run test:e2e` | PENDENT: la fa el coordinador al final de la versió |
+
 ## v0.36.5 — menú lateral «Fitxa de pàgina» (publicada 2026-12-11)
 
 | Canvi | Prova | Resultat |

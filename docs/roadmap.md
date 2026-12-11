@@ -28,6 +28,7 @@ Què s'ha publicat, què ve ara i què queda per més endavant. El comportament 
 | v0.17.0 | 2026-11-23 | Tancament del mes a Economia: què s'ha de facturar per client, tancar-ho perquè no canviï, marcar-ho enviat i exportar-ho en CSV, sense emetre factures |
 | v0.18.0 | 2026-11-23 | Bosses d'hores: hores mensuals per una quota, sobrants un mes, hores de més al preu per hora, avisos al 80 i al 100 %, i tot sol al tancament del mes |
 | v0.19.0 | 2026-11-24 | Previsió de capacitat: jornada, festius i absències, i una vista «Capacitat» a Planificació amb les hores disponibles contra les compromeses per persona i setmana |
+| v0.37.0 | en construcció | De l'oferta al projecte: plantilles de servei amb fases, tasques encadenades i pla de cobrament; «Prepara el projecte» en guanyar una oferta; cadena viva al projecte amb reprogramar i cobraments a punt per facturar |
 | v0.36.5 | 2026-12-11 | Menú lateral «Fitxa de pàgina»: la pàgina actual és una fitxa del color de la pàgina amb vora de tinta i ombra recta, també a la barra del mòbil |
 | v0.36.4 | 2026-12-10 | Factures amb qualsevol data: emetre ja no exigeix una data igual o posterior a l'última de la sèrie; la numeració segueix consecutiva en l'ordre d'emissió |
 | v0.36.3 | 2026-12-09 | Avisos al mòbil: la campana s'obre a l'iPhone i a Safari (no depèn del focus), «Recents / No llegits primer» i «Avisos» al menú «Més» |
