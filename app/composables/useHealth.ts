@@ -2,13 +2,13 @@
 // threshold (GET /projects/{id}/health and /projects/health); this turns them into Catalan and links each signal to the
 // place where it is solved.
 export type HealthLevel = 'on_track' | 'at_risk' | 'off_track' | 'not_evaluable'
-export type HealthCode = 'budget_ahead' | 'milestone_overdue' | 'project_due' | 'inactive' | 'requests_unanswered' | 'tasks_blocked' | 'hour_bank_exhausted' | 'cost_incomplete'
+export type HealthCode = 'budget_ahead' | 'milestone_overdue' | 'project_due' | 'inactive' | 'requests_unanswered' | 'tasks_blocked' | 'hour_bank_exhausted' | 'cost_incomplete' | 'hours_budget'
 export interface HealthItem { type: 'milestone' | 'request' | 'task', id: string, title: string, dueDate?: string, since?: string }
 export interface HealthSignalView {
   code: HealthCode, state: 'active' | 'ok' | 'not_evaluable' | 'acknowledged', level: 'at_risk' | 'off_track' | null
   reason: string | null, since: string | null, value: string | null, threshold: string | null, basis: 'minutes' | 'amount' | null
   items?: HealthItem[]
-  acknowledgement: { id: string, reason: string, until: string, createdBy: string, createdByName: string, createdAt: string } | null
+  acknowledgement: { id: string, reason: string | null, until: string, createdBy: string, createdByName: string, createdAt: string } | null
 }
 export interface ProjectHealthView {
   projectId: string, name: string, ownerId: string, level: HealthLevel | null, since: string | null
@@ -19,7 +19,7 @@ export interface ProjectHealthView {
 /** Where each signal is solved, as a tab of the project. */
 const SOLVE: Record<HealthCode, Record<string, string>> = {
   budget_ahead: { tab: 'summary' }, milestone_overdue: { tab: 'milestones' }, project_due: { tab: 'settings' }, inactive: { tab: 'tasks' },
-  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks', status: 'blocked' }, hour_bank_exhausted: { tab: 'summary' }, cost_incomplete: { tab: 'summary', sessions: 'unvalued' },
+  requests_unanswered: { tab: 'requests' }, tasks_blocked: { tab: 'tasks', status: 'blocked' }, hour_bank_exhausted: { tab: 'summary' }, cost_incomplete: { tab: 'summary', sessions: 'unvalued' }, hours_budget: { tab: 'summary' },
 }
 
 export function useHealth() {

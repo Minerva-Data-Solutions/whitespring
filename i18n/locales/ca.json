@@ -1218,8 +1218,12 @@
         "title": "Entitats de facturació",
         "hint": "Les societats amb què es contracten els projectes."
       },
+      "prices": {
+        "title": "Preus per hora",
+        "hint": "El preu per hora de l'empresa i de cada client, que hereten els projectes nous."
+      },
       "rates": {
-        "title": "Tarifes",
+        "title": "Costos interns",
         "hint": "El cost per hora de cada persona, per períodes."
       },
       "automations": { "title": "Automatitzacions", "hint": "Regles de tota la instal·lació: «quan passa X, fes Y», amb els permisos de qui les crea." },
@@ -2423,6 +2427,7 @@
     }
   },
   "errors": {
+    "invalid_amount": "L'import no és vàlid: escriu-lo amb xifres i, si cal, dos decimals després d'una coma o un punt (2400 o 48,50).",
     "signal_not_active": "Aquest senyal ja no compta: no cal reconèixer-lo. Torna a carregar la salut del projecte.",
     "already_acknowledged": "Aquest senyal ja està reconegut.",
     "invalid_until": "La data ha de ser entre demà i d'aquí a 30 dies.",
@@ -5687,5 +5692,29 @@
     "text": "Viu a la barra de menús: el temporitzador en marxa, començar la tasca suggerida, canviar-ne o aturar-lo, i apuntar a la llista ràpida des de qualsevol lloc amb una drecera de teclat. Necessita macOS 15 o posterior.",
     "steps": "Baixa el fitxer .dmg, arrossega Whitespring a Aplicacions i obre-la. A la seva configuració, escriu {address} i prem «Entra».",
     "download": "Baixa l'app de Mac"
+  },
+  "prices": {
+    "company": "Preu per hora de l'empresa",
+    "change": "Canvia",
+    "set": "Posa'n un",
+    "setOwn": "Posa'n un",
+    "perHourLabel": "Preu per hora ({currency})",
+    "perHourCol": "Preu per hora",
+    "perHourFor": "Preu per hora de {client}",
+    "invalid": "Escriu l'import amb xifres i, si cal, dos decimals després d'una coma o un punt («2400» o «48,50»; «2.400» és ambigu).",
+    "same": "És el preu d'ara: no hi ha res a desar.",
+    "fromToday": "S'aplica des d'avui als projectes nous. Els oberts no canvien.",
+    "since": "des del {date}",
+    "before": "abans {price}",
+    "noCompany": "Encara no hi ha preu per hora de l'empresa: els projectes nous per hores es creen sense preu.",
+    "companyHelp": "Per als projectes nous de clients sense preu propi. Els projectes oberts no canvien.",
+    "clients": "Preu per client",
+    "clientsHelp": "Opcional: només els clients que paguen diferent.",
+    "noClients": "No hi ha cap client actiu.",
+    "openProjects": "Projectes oberts",
+    "companyOne": "El de l'empresa · {price}",
+    "none": "Sense preu",
+    "useCompany": "Torna al de l'empresa",
+    "costsNote": "El que costa cada persona (per al marge) no és un preu: és a"
   }
 }

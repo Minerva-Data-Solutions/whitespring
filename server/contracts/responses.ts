@@ -774,7 +774,7 @@ export const HealthChange = z.object({
 
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }), version: z.number().int(), ...stamps,
+  assigneeId: n(uid), reviewerId: n(uid).meta({ description: 'Who reviews it (optional)' }), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
 export const TaskDetail = Task.extend({
   projectName: z.string(), descriptionHtml: DescriptionHtml,
@@ -1021,6 +1021,21 @@ export const Today = z.object({
 export const CostRate = z.object({ id, userId: n(uid), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int(), createdBy: uid, ...stamps }).meta({ id: 'CostRate' })
 export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.string()), hourlyAmount: money, currency: z.string(), validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'CostRateListItem' })
 export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
+const PriceAt = z.object({ hourlyAmount: money, validFrom: date })
+export const HourlyPrices = z.object({
+  currency: z.string().meta({ description: 'The installation currency: prices are inherited only by projects in it' }),
+  company: n(PriceAt).meta({ description: 'The company price in force; null = none' }),
+  previous: n(PriceAt).meta({ description: 'The company price before it' }),
+  clients: z.array(z.object({
+    clientId: id, clientName: z.string(),
+    hourlyAmount: n(money).meta({ description: 'Own price; null = the company one' }), validFrom: n(date),
+    openProjects: z.number().int().meta({ description: 'Draft, active or on-hold projects of this client you can see' }),
+  })),
+}).meta({ id: 'HourlyPrices', description: 'Hourly prices new projects inherit (client → company); existing projects never change' })
+export const HourlyPriceSet = z.object({
+  unchanged: z.boolean().meta({ description: 'true = same as the price in force: nothing written' }),
+  hourlyAmount: n(money), validFrom: n(date),
+}).meta({ id: 'HourlyPriceSet' })
 export const DirectCost = z.object({
   id, description: z.string(), amount: money, currency: z.string(), incurredOn: date, rebillable: z.boolean(), createdAt: dt.optional(),
   expenseId: n(id).meta({ description: 'The expense it comes from (accounting): it changes with the expense, never from the project (409 managed_by_expense)' }),

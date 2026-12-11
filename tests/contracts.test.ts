@@ -15,6 +15,7 @@ import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
 import { getClient, listClients, saveClient, saveContact } from '../server/services/clients'
+import { getHourlyPrices, setClientPrice, setCompanyPrice } from '../server/services/prices'
 import { createComment, listComments } from '../server/services/comments'
 import { addVersion, createDeliverable, listDecisions, listDeliverables, publishVersion, updateDeliverable, withdrawVersion } from '../server/services/deliverables'
 import { financeOverview, projectFinance } from '../server/services/finance'
@@ -49,7 +50,7 @@ import { getMe, listUsers, updateMyPreferences } from '../server/services/users'
 import { search, searchSuggestions } from '../server/services/search'
 import { getNotificationPreferences, listNotifications, markRead, setNotificationPreference, unreadNotifications } from '../server/services/notifications'
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
-import { session } from '../server/database/schema'
+import { hourlyPrices, session } from '../server/database/schema'
 import { setPushTransport } from '../server/services/push/send'
 import { listDevices, registerDevice, testDevice } from '../server/services/push/subscriptions'
 import { generateVapidKeys, publicPushConfig } from '../server/services/push/vapid'
@@ -468,6 +469,11 @@ beforeAll(async () => {
   r('rateImpact', await rateImpact(admin, { id: rate.id, hourlyAmount: '45.00' }))
   r('updateRate', await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Fix' }))
   r('listRates', await listRates(admin))
+  // Hourly prices (visual-redesign OR-1).
+  r('setCompanyPrice', await setCompanyPrice(admin, { hourlyAmount: '50.00' }))
+  r('setClientPrice', await setClientPrice(admin, client.id, { hourlyAmount: '55.00' }))
+  r('getHourlyPrices', await getHourlyPrices(admin))
+  await getDb().delete(hourlyPrices) // the projects below set their own prices
   r('addDirectCost', await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-11-03' }))
   r('listDirectCosts', await listDirectCosts(admin, project.id))
   {

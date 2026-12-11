@@ -67,6 +67,7 @@ export const ProjectBody = z.object({
   status: z.enum(['draft', 'active', 'on_hold', 'completed', 'archived']).optional(), ownerId: z.string().optional(),
   startDate: dateOnly.nullish(), dueDate: dateOnly.nullish(), currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   estimatedRemainingMinutes: minutes.nullish(), agreedAmount: money.nullish(), budgetMinutes: minutes.nullish(),
+  hourlyAmount: money.nullish().meta({ description: 'Hourly projects: the hourly price from its start. Omitted = inherited from the client or the company (GET /hourly-prices); null = none' }),
   contractType: z.enum(['fixed_price', 'hourly']).optional().meta({ description: '`hourly`: billed by rounded sessions × the project hourly price; change it later with PATCH /projects/{id}/billing' }),
   billingIncrementMinutes: z.union([z.literal(1), z.literal(6), z.literal(15), z.literal(30)]).optional().meta({ description: 'Hourly projects: each session is rounded up to this many minutes' }),
 })
@@ -76,6 +77,7 @@ export const MilestoneBody = z.object({ title: text(), dueDate: dateOnly.nullish
 export const TaskBody = z.object({
   title: text(300), description: optText(), status: z.enum(['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled']).optional(),
   priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), assigneeId: z.string().nullish(), milestoneId: id.nullish(),
+  reviewerId: z.string().nullish().meta({ description: 'Who reviews it (optional, an internal person or agent): while `in_review` the task is theirs in GET /tasks/team' }),
   parentId: id.nullish(), estimateMinutes: minutes.nullish(), dueDate: dateOnly.nullish(),
 })
 

@@ -5,7 +5,7 @@
 import { asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { automationRules, hourBankTerms, milestones, projectHourlyRates, projects, projectTemplateAutomations, projectTemplates, projectTemplateMilestones, projectTemplateTasks, tasks, user } from '../../database/schema'
+import { automationRules, hourBankTerms, milestones, projects, projectTemplateAutomations, projectTemplates, projectTemplateMilestones, projectTemplateTasks, tasks, user } from '../../database/schema'
 import type { AutomationAction } from '../../database/schema/automations'
 import { addDays } from '../../../shared/utils/tz'
 import { requireInternal, requireInternalUser, type Actor } from '../access/actor'
@@ -206,12 +206,11 @@ export async function buildFromTemplate(tx: DbOrTx, actor: Actor, p: Plan, field
     ...fields, currency: p.currency, contractType: p.t.contractType, billingIncrementMinutes: p.t.billingIncrementMinutes,
     agreedAmount: fields.agreedAmount !== undefined ? fields.agreedAmount : p.amounts.agreedAmount,
     budgetMinutes: fields.budgetMinutes !== undefined ? fields.budgetMinutes : p.t.budgetMinutes,
+    // The template's price wins; without one, the client's or the company's (visual-redesign OR-1).
+    ...(p.amounts.hourlyAmount != null ? { hourlyAmount: p.amounts.hourlyAmount } : {}),
   })
   await tx.update(projects).set({ templateId: p.t.id }).where(eq(projects.id, project.id))
   const from = fields.startDate ?? civilDate(settings.timezone)
-  if (p.amounts.hourlyAmount != null) {
-    await tx.insert(projectHourlyRates).values({ projectId: project.id, hourlyAmount: p.amounts.hourlyAmount, validFrom: from, createdBy: actor.userId })
-  }
   if (p.t.contractType === 'hour_bank' && p.t.hourBankMinutes != null && p.amounts.hourBankFee != null) {
     await tx.insert(hourBankTerms).values({ projectId: project.id, validFrom: from.slice(0, 7), includedMinutes: p.t.hourBankMinutes, monthlyFee: p.amounts.hourBankFee, reason: 'template', createdBy: actor.userId })
   }

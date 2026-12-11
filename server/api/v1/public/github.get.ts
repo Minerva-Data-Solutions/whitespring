@@ -7,7 +7,9 @@ const stars = defineCachedFunction(async () => {
   if (!repo) return { url: null, stars: null }
   const url = `https://github.com/${repo}`
   try {
-    const res = await $fetch<{ stargazers_count?: number }>(`https://api.github.com/repos/${repo}`, {
+    // Untyped on purpose: matching an external URL against Nitro's route types is too deep for TypeScript.
+    const get = $fetch as unknown as (url: string, opts: object) => Promise<{ stargazers_count?: number }>
+    const res = await get(`https://api.github.com/repos/${repo}`, {
       headers: { 'User-Agent': 'Whitespring', Accept: 'application/vnd.github+json' }, timeout: 5000,
     })
     return { url, stars: typeof res.stargazers_count === 'number' ? res.stargazers_count : null }

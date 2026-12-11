@@ -14,6 +14,7 @@ import { fail, notFound, pgCode } from './errors'
 import { renderDescription, type DescriptionFormat } from './markdown'
 import { getSettings } from './settings'
 import { assertGroupChange } from './month-lock'
+import { inheritedPrice } from './prices'
 
 type Status = typeof PROJECT_STATUSES[number]
 
@@ -179,6 +180,11 @@ export interface ProjectInput {
   billingIncrementMinutes?: number
   agreedAmount?: string | null
   budgetMinutes?: number | null
+  /**
+   * Hourly price of an hourly project or an hour bank (visual-redesign OR-1). Omitted = inherited from the client or
+   * the company (if any, in the installation currency); `null` = none.
+   */
+  hourlyAmount?: string | null
 }
 
 async function assertAreaUsable(actor: Actor, db: DbOrTx, areaId: string) {
@@ -194,7 +200,7 @@ export async function createProject(actor: Actor, input: ProjectInput) {
 
 /** Create a project inside the caller's transaction (e.g. winning a planned project, clients-pipeline 05). */
 export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInput) {
-  if (input.agreedAmount != null && !actor.canViewFinance) fail(403, 'finance_forbidden')
+  if ((input.agreedAmount != null || input.hourlyAmount != null) && !actor.canViewFinance) fail(403, 'finance_forbidden')
   const settings = await getSettings()
   {
     await assertAreaUsable(actor, tx, input.areaId)
@@ -213,6 +219,19 @@ export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInpu
         projectId: p!.id, revision: 1, agreedAmount: input.agreedAmount ?? null, budgetMinutes: input.budgetMinutes ?? null,
         effectiveDate: input.startDate ?? civilDate(settings.timezone), reason: 'initial', createdBy: actor.userId,
       })
+      // Its hourly price: the one given, or the client's / company's of today, taken once (never followed afterwards).
+      // A given price is kept as it was always kept (a template's, even on a fixed-price project); inheriting is for
+      // hourly projects and hour banks only.
+      if (input.hourlyAmount != null || (input.hourlyAmount === undefined && p!.contractType !== 'fixed_price')) {
+        const today = civilDate(settings.timezone)
+        const price = input.hourlyAmount != null ? { hourlyAmount: input.hourlyAmount, source: null }
+          : await inheritedPrice(tx, p!.clientId, today, p!.currency)
+        if (price) {
+          await tx.insert(projectHourlyRates).values({
+            projectId: p!.id, hourlyAmount: price.hourlyAmount, validFrom: input.startDate ?? today, inheritedFrom: price.source, createdBy: actor.userId,
+          })
+        }
+      }
       await audit(tx, actor, 'project.create', 'project', p!.id)
       return p!
     }
@@ -223,7 +242,7 @@ export async function insertProject(tx: DbOrTx, actor: Actor, input: ProjectInpu
   }
 }
 
-export type ProjectPatch = Partial<Omit<ProjectInput, 'agreedAmount' | 'budgetMinutes' | 'contractType' | 'billingIncrementMinutes'>>
+export type ProjectPatch = Partial<Omit<ProjectInput, 'agreedAmount' | 'budgetMinutes' | 'contractType' | 'billingIncrementMinutes' | 'hourlyAmount'>>
 
 /** Optimistic concurrency: a stale `version` gets 409 instead of overwriting newer data. */
 export async function updateProject(actor: Actor, id: string, version: number, patch: ProjectPatch) {

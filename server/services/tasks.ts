@@ -180,6 +180,8 @@ export interface TaskInput {
   status?: Status
   priority?: Priority
   assigneeId?: string | null
+  /** Who reviews it (visual-redesign 01): an internal person or agent; optional. */
+  reviewerId?: string | null
   milestoneId?: string | null
   parentId?: string | null
   estimateMinutes?: number | null
@@ -196,6 +198,7 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   const db = getDb()
   await requireVisibleProject(actor, projectId)
   if (input.assigneeId) await requireInternalUser(db, input.assigneeId)
+  if (input.reviewerId) await requireInternalUser(db, input.reviewerId)
   let t: typeof tasks.$inferSelect
   try {
     t = await db.transaction(async (tx) => {
@@ -239,6 +242,7 @@ const changedFields = (patch: TaskPatch) => Object.keys(patch).filter(k => (patc
 async function changeTask(tx: Tx, actor: Actor, id: string, version: number, patch: TaskPatch) {
   const current = await requireVisibleTask(actor, id, tx)
   if (patch.assigneeId) await requireInternalUser(tx, patch.assigneeId)
+  if (patch.reviewerId) await requireInternalUser(tx, patch.reviewerId)
   const goalsService = patch.goalId !== undefined || patch.status ? await import('./goals/goals') : null
   if (patch.goalId) await goalsService!.requireTaskGoal(tx, actor, current.projectId, patch.goalId)
   // A real status change restarts «since when» (project-health: blocked for how many working days).

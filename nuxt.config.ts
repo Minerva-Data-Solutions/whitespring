@@ -52,7 +52,10 @@ export default defineNuxtConfig({
         const routes = types.routes as Record<string, Record<string, string[]>>
         // `/api/v1/projects/health` would also match `/projects/{id}` in typed fetches (every project read becomes a
         // union): the portfolio names its own type instead (v0.30.0).
-        const fetched = (path: string) => (path.startsWith('/api/') && path !== '/api/v1/projects/health') || path === '/oauth/request'
+        // Files the browser downloads through links (CSV, ICS, PDF, uploaded files, logos) are never read with `$fetch`
+        // either: untyped too, to keep room under the limit (v0.38.0).
+        const download = (path: string) => /^\/api\/v1\/(exports\/|.*\.(csv|ics)$|.*\/(pdf|file|logo)$|files\/|asset-files\/|expense-files\/|imports\/csv\/template$)/.test(path)
+        const fetched = (path: string) => (path.startsWith('/api/') && path !== '/api/v1/projects/health' && !download(path)) || path === '/oauth/request'
         for (const [path, methods] of Object.entries(routes)) if ((!methods.get && !methods.default) || !fetched(path)) delete routes[path]
       },
     },

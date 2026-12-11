@@ -156,6 +156,8 @@ export const tasks = pgTable('tasks', {
   status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
   priority: text('priority', { enum: TASK_PRIORITIES }).notNull().default('normal'),
   assigneeId: text('assignee_id').references(() => user.id),
+  /** Who reviews it (visual-redesign 01): optional; while `in_review` the task is theirs in Tasques › Equip. */
+  reviewerId: text('reviewer_id').references(() => user.id),
   estimateMinutes: integer('estimate_minutes'),
   dueDate: date('due_date', { mode: 'string' }),
   /** The goal it helps with (quick-list-goals 04): a company goal only for tasks in a business area visible to everyone. */
@@ -171,6 +173,7 @@ export const tasks = pgTable('tasks', {
   foreignKey({ columns: [t.parentId, t.projectId], foreignColumns: [t.id, t.projectId] }),
   index('tasks_project_idx').on(t.projectId),
   index('tasks_assignee_idx').on(t.assigneeId),
+  index('tasks_reviewer_idx').on(t.reviewerId),
 ])
 
 export const externalRefs = pgTable('external_refs', {

@@ -11,7 +11,7 @@ import type { HealthThresholds } from './thresholds'
 /** How many elements of a signal a reading shows; `value` keeps the full count. */
 export const ITEMS_SHOWN = 20
 
-export interface Acknowledgement { id: string, reason: string, until: string, createdBy: string, createdByName: string, createdAt: Date }
+export interface Acknowledgement { id: string, reason: string | null, until: string, createdBy: string, createdByName: string, createdAt: Date }
 export interface Signal extends Omit<SignalResult, 'state'> { state: SignalState, acknowledgement: Acknowledgement | null }
 export interface Reading { level: HealthLevel | null, progress: Progress | null, notEvaluable: number, signals: Signal[] }
 

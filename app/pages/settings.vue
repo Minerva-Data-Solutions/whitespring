@@ -19,7 +19,7 @@ const groups = computed(() => [
     ...(isAdmin.value ? [section('general', 'settings')] : []),
     section('areas', 'grid'),
     ...(isAdmin.value ? [section('people', 'clients'), section('entities', 'building')] : []),
-    ...(me.value?.canViewFinance ? [section('rates', 'money')] : []),
+    ...(me.value?.canViewFinance ? [section('prices', 'money'), section('rates', 'money')] : []),
     ...(isAdmin.value ? [section('health', 'warn'), section('agents', 'robot'), section('automations', 'swap'), section('webhooks', 'upload')] : []),
     section('import', 'upload'), section('integrations', 'plug'),
   ] },
@@ -486,6 +486,7 @@ const pushOn = computed(() => pushConfig.value?.enabled === true)
       </div>
     </section>
 
+    <HourlyPrices v-else-if="tab === 'prices' && me?.canViewFinance" />
     <CostRates v-else-if="tab === 'rates' && me?.canViewFinance" :people="people.filter(p => !p.banned)" :default-currency="settings?.currency ?? 'EUR'" />
 
     <section v-else-if="tab === 'api'" class="flex flex-col gap-4">
