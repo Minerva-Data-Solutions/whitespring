@@ -145,7 +145,9 @@ export function checkStructure(b: Structure) {
   if (issues.length) fail(400, 'validation_error', { issues })
 }
 
-const canSee = (actor: Actor) => or(eq(projectTemplates.createdBy, actor.userId), isNotNull(projectTemplates.sharedAt))!
+/** Mine or shared with the team (v0.37.0: also the names of the services on offers). */
+export const canSeeTemplate = (actor: Actor) => or(eq(projectTemplates.createdBy, actor.userId), isNotNull(projectTemplates.sharedAt))!
+const canSee = canSeeTemplate
 const canManage = (actor: Actor, t: { createdBy: string }) => t.createdBy === actor.userId || actor.role === 'admin'
 
 /** A template `actor` can see; 404 otherwise (a private template of someone else does not exist for them). */

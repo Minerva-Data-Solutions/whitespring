@@ -32,6 +32,7 @@ export const AcceptInput = z.object({
   winPlanned: z.boolean().optional().meta({ description: 'Also win the linked planned project (it must be open): the real project is created with the quote\'s net (after discount, before tax) as its agreed amount, in the same step. Needs what winning needs, plus the finance permission for the amount' }),
   areaId: id.optional().meta({ description: 'With `winPlanned`: the area of the new project (required then)' }),
   ownerId: z.string().min(1).nullish().meta({ description: 'With `winPlanned`: the project owner; default the client\'s sales owner' }),
+  startDate: z.iso.date().nullish().meta({ description: 'With `winPlanned`: the start date, required when the offer has a service (the project is born as a draft with its phases and payments, «Prepara el projecte» pending)' }),
 }).refine(b => !b.winPlanned || b.areaId, { message: 'required with winPlanned', path: ['areaId'] })
 export const RejectInput = z.object({
   version: z.number().int().positive().meta({ description: 'The quote\'s current version (409 stale otherwise)' }),
@@ -161,14 +162,31 @@ export async function acceptQuote(actor: Actor, quoteId: string, input: z.output
       if (planned!.currency !== q.currency) fail(409, 'currency_mismatch', { plannedCurrency: planned!.currency })
       // Loaded here: the pipeline module reaches the route contracts, which reach this module (an import cycle).
       const { winPlannedIn } = await import('../pipeline/planned-projects')
-      projectId = await winPlannedIn(tx, actor, planned!.id, { version: planned!.version, areaId: input.areaId!, ownerId: input.ownerId }, { agreedAmount: q.netTotal })
+      projectId = await winPlannedIn(tx, actor, planned!.id, { version: planned!.version, areaId: input.areaId!, ownerId: input.ownerId, startDate: input.startDate }, { agreedAmount: q.netTotal })
       wonPlannedProjectId = planned!.id
     }
     const now = new Date()
     const [row] = await tx.update(quotes).set({ status: 'accepted', decidedAt: now, projectId, version: q.version + 1, updatedAt: now }).where(eq(quotes.id, q.id)).returning()
     await audit(tx, actor, 'quote.accept', 'quote', q.id, { number: q.number, revision: q.revision, ...(wonPlannedProjectId ? { wonPlannedProjectId, projectId } : {}) })
+    // v0.37.0: the project's payments are invoiced through this quote's billing plan (same count, by position).
+    if (wonPlannedProjectId && projectId) await (await import('../project-payments')).linkQuotePlan(tx, projectId, q.id)
     return quoteView(tx, row!)
   })
+}
+
+/**
+ * Winning an offer can also mark one of its sent quotes accepted (v0.37.0, offer-to-project 05: offered, never by
+ * itself), in the winning transaction: the accounting flag, a sent quote of that offer at the version seen (409
+ * quote_not_sendable / stale otherwise). The quote is linked to the new project.
+ */
+export async function acceptQuoteOfWin(tx: DbOrTx, actor: Actor, ref: { id: string, version: number }, plannedProjectId: string, projectId: string) {
+  requireAccounting(actor)
+  const q = await loadQuote(tx, ref.id, true)
+  if (q.plannedProjectId !== plannedProjectId || q.status !== 'sent') fail(409, 'quote_not_sendable')
+  if (q.version !== ref.version) fail(409, 'stale')
+  const now = new Date()
+  await tx.update(quotes).set({ status: 'accepted', decidedAt: now, projectId, version: q.version + 1, updatedAt: now }).where(eq(quotes.id, q.id))
+  await audit(tx, actor, 'quote.accept', 'quote', q.id, { number: q.number, revision: q.revision, wonPlannedProjectId: plannedProjectId, projectId })
 }
 
 /** POST /quotes/{id}/reject: only a sent quote; the reason is for the team. */

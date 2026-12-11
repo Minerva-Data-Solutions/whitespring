@@ -184,6 +184,38 @@ export interface TaskInput {
   parentId?: string | null
   estimateMinutes?: number | null
   dueDate?: string | null
+  afterTaskId?: string | null
+  lagMinDays?: number | null
+  lagMaxDays?: number | null
+  parallel?: boolean
+  paymentId?: string | null
+}
+
+const CLOSED: Status[] = ['done', 'cancelled']
+
+/**
+ * The chain fields of a new or changed task (offer-to-project 05): the predecessor is a top-level task of the same
+ * project and never closes a cycle (400 dependency_cycle); a range needs its minimum; the wait is a payment of the project.
+ */
+async function checkChain(tx: DbOrTx, projectId: string, taskId: string | null, current: { parentId: string | null, lagMinDays: number | null, lagMaxDays: number | null } | null, patch: TaskPatch) {
+  const lagMin = patch.lagMinDays !== undefined ? patch.lagMinDays : current?.lagMinDays ?? null
+  const lagMax = patch.lagMaxDays !== undefined ? patch.lagMaxDays : current?.lagMaxDays ?? null
+  if (lagMax != null && (lagMin == null || lagMax < lagMin)) fail(400, 'validation_error', { issues: [{ path: 'lagMaxDays', code: 'invalid_range' }] })
+  if (patch.afterTaskId) {
+    const parentId = patch.parentId !== undefined ? patch.parentId : current?.parentId ?? null
+    const [pred] = await tx.select({ id: tasks.id, parentId: tasks.parentId }).from(tasks).where(and(eq(tasks.id, patch.afterTaskId), eq(tasks.projectId, projectId)))
+    if (!pred || pred.parentId || parentId || pred.id === taskId) fail(400, 'invalid_relation')
+    if (taskId) {
+      const { chainOrder } = await import('./templates/schedule')
+      const rows = await tx.select({ key: tasks.id, afterKey: tasks.afterTaskId }).from(tasks).where(eq(tasks.projectId, projectId))
+      chainOrder(rows.map(r => (r.key === taskId ? { key: r.key, afterKey: patch.afterTaskId! } : r)))
+    }
+  }
+  if (patch.paymentId) {
+    const { projectPayments } = await import('../database/schema')
+    const [pay] = await tx.select({ id: projectPayments.id }).from(projectPayments).where(and(eq(projectPayments.id, patch.paymentId), eq(projectPayments.projectId, projectId)))
+    if (!pay) fail(400, 'invalid_payment')
+  }
 }
 
 /** Milestone and parent must belong to the same project: enforced by composite foreign keys, reported as 400. */
@@ -199,6 +231,7 @@ export async function createTask(actor: Actor, projectId: string, input: TaskInp
   let t: typeof tasks.$inferSelect
   try {
     t = await db.transaction(async (tx) => {
+      await checkChain(tx, projectId, null, null, input)
       const [row] = await tx.insert(tasks).values({ ...input, projectId }).returning()
       await emitEvent(tx, actor, 'task.created', projectId, taskEventData(row!))
       await audit(tx, actor, 'task.create', 'task', row!.id)
@@ -241,6 +274,7 @@ async function changeTask(tx: Tx, actor: Actor, id: string, version: number, pat
   if (patch.assigneeId) await requireInternalUser(tx, patch.assigneeId)
   const goalsService = patch.goalId !== undefined || patch.status ? await import('./goals/goals') : null
   if (patch.goalId) await goalsService!.requireTaskGoal(tx, actor, current.projectId, patch.goalId)
+  await checkChain(tx, current.projectId, id, current, patch)
   // A real status change restarts «since when» (project-health: blocked for how many working days).
   const statusChangedAt = patch.status !== undefined ? { statusChangedAt: sql`case when ${tasks.status} = ${patch.status} then ${tasks.statusChangedAt} else now() end` } : {}
   const [row] = await tx.update(tasks).set({ ...patch, ...statusChangedAt, ...(patch.description !== undefined ? { descriptionFormat: 'markdown' as const } : {}), version: sql`${tasks.version} + 1`, updatedAt: new Date() })
@@ -251,6 +285,11 @@ async function changeTask(tx: Tx, actor: Actor, id: string, version: number, pat
   if (row!.assigneeId !== current.assigneeId) await emitEvent(tx, actor, 'task.assignee_changed', row!.projectId, { ...taskEventData(row!), from: current.assigneeId, to: row!.assigneeId })
   if (goalsService && row!.goalId && (row!.status !== current.status || row!.goalId !== current.goalId)) await goalsService.checkReached(tx, row!.goalId, actor)
   await audit(tx, actor, 'task.update', 'task', id, { fields: changedFields(patch) })
+  // A lifted payment wait is its own trail line (offer-to-project 05); a task that closes may make payments ready.
+  if (patch.paymentId === null && current.paymentId) await audit(tx, actor, 'task.payment_wait_lifted', 'task', id, { paymentId: current.paymentId })
+  if (CLOSED.includes(row!.status) && !CLOSED.includes(current.status) && !row!.parentId) {
+    await (await import('./project-payments')).readyAfterTaskClosed(tx, actor, { projectId: row!.projectId, milestoneId: row!.milestoneId })
+  }
   const after = async () => {
     if (patch.assigneeId && patch.assigneeId !== current.assigneeId) await notifyTaskAssigned(actor, row!)
     // Published blocks carry the task title (calendari-real 02).

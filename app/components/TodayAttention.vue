@@ -16,8 +16,8 @@ const button = ref<HTMLButtonElement>()
 const panel = ref<HTMLElement>()
 const place = ref<Record<string, string>>({})
 
-const icon = { project_health: 'projects', proposal: 'proposal', request: 'inbox', blocked: 'warn' } as const
-const link = (x: TodayAttention) => (x.kind === 'project_health' ? `/projects/${x.id}?tab=summary` : x.kind === 'proposal' ? `/proposals/${x.id}` : x.kind === 'request' ? `/requests/${x.id}` : sheetLink(x.id))
+const icon = { project_health: 'projects', prepare_project: 'projects', proposal: 'proposal', request: 'inbox', blocked: 'warn' } as const
+const link = (x: TodayAttention) => (x.kind === 'project_health' ? `/projects/${x.id}?tab=summary` : x.kind === 'prepare_project' ? `/projects/${x.id}/prepare` : x.kind === 'proposal' ? `/proposals/${x.id}` : x.kind === 'request' ? `/requests/${x.id}` : sheetLink(x.id))
 // A project's line says its level in words (high = off track) and its most serious signal; never amounts.
 const why = (x: TodayAttention) => (x.kind === 'project_health'
   ? [t(`health.level.${x.severity === 'high' ? 'off_track' : 'at_risk'}`), x.signal ? t(`health.signal.${x.signal}`) : null].filter(Boolean).join(' · ')

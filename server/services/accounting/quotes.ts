@@ -9,7 +9,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { QUOTE_STATUSES, SECOND_LOCALES, clientAccounts, files, invoices, legalEntities, plannedProjects, projects, quoteLines, quoteMilestones, quoteRevisions, quotes, type QuoteSnapshot, workAreas } from '../../database/schema'
+import { QUOTE_STATUSES, SECOND_LOCALES, clientAccounts, files, invoices, legalEntities, plannedProjects, projects, projectTemplatePayments, projectTemplates, quoteLines, quoteMilestones, quoteRevisions, quotes, type QuoteSnapshot, workAreas } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -19,7 +19,7 @@ import { csvList, dateOnly, id, optText } from '../../utils/schemas'
 import { requireAccounting } from './access'
 import {
   afterCursor, calculateDocument, CalculateInput, Currency, DiscountInput, discountOf, DocumentLineInput, documentView, lineRows, lineSummaries, loadClient, newDraft,
-  pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type ResolvedLine,
+  pageOf, patchDraft, pickEntity, resolvedOf, savedDocument, today, totalsOf, type LineInput, type ResolvedLine,
 } from './documents'
 import { divRound, scaled, type Totals } from './totals'
 
@@ -44,6 +44,7 @@ export const QuoteInput = z.object({
   issueDate: fields.issueDate.optional(), validUntil: fields.validUntil.optional(), discount: fields.discount.optional(), notes: fields.notes,
   secondLocale: fields.secondLocale.optional(), bankAccountId: fields.bankAccountId.optional(),
   lines: z.array(DocumentLineInput).max(500).default([]).meta({ description: 'Lines in order. Each is a catalogue item (`catalogItemId`: text, unit and price fill what you omit) or free text with `description`, `quantity` and `unitPrice` (decimal strings). Without `unitPrice` and no catalogue price: 400 price_required. Omit the tax fields to get the proposed tax' }),
+  fromTemplate: z.boolean().optional().meta({ description: 'With `plannedProjectId` of an offer with a service (v0.37.0): the service\'s quote lines (when `lines` is empty, taxes proposed) and its payment plan as the billing plan in percent' }),
 })
 export const QuotePatch = z.object(fields).partial().extend({
   lines: z.array(DocumentLineInput).max(500).optional().meta({ description: 'The full list of lines, in order: it replaces the saved ones. Send a saved line\'s `id` to keep it (and its tax). Each line is sent whole (its text, quantity, price…): the `id` only keeps its saved tax' }),
@@ -223,14 +224,28 @@ export async function createQuote(actor: Actor, input: z.output<typeof QuoteInpu
     const issueDate = input.issueDate ?? null
     const validUntil = input.validUntil ?? null
     checkValidity(issueDate, validUntil)
-    const { lines, totals, columns } = await newDraft(tx, entity, client, input, issueDate)
+    const service = input.fromTemplate && input.plannedProjectId ? await serviceOf(tx, input.plannedProjectId) : null
+    const fromService = service && !input.lines.length ? (service.lines as LineInput[]) : input.lines
+    const { lines, totals, columns } = await newDraft(tx, entity, client, { ...input, lines: fromService }, issueDate)
     const [row] = await tx.insert(quotes).values({
       ...columns, plannedProjectId: input.plannedProjectId ?? null, projectId: input.projectId ?? null, issueDate, validUntil, createdBy: actor.userId,
     }).returning()
     await writeQuoteLines(tx, row!.id, lines, totals)
-    await audit(tx, actor, 'quote.create', 'quote', row!.id, { legalEntityId: entity.id, clientId: client.id, plannedProjectId: row!.plannedProjectId })
+    if (service?.payments.length) await tx.insert(quoteMilestones).values(service.payments.map((p, i) => ({ quoteId: row!.id, position: i, label: p.label, percent: p.percent })))
+    await audit(tx, actor, 'quote.create', 'quote', row!.id, { legalEntityId: entity.id, clientId: client.id, plannedProjectId: row!.plannedProjectId, ...(service ? { fromTemplate: service.templateId } : {}) })
     return quoteView(tx, row!)
   })
+}
+
+/** The service of an offer (v0.37.0): its quote lines and payment plan, for a quote made from it; null without one. */
+async function serviceOf(db: DbOrTx, plannedProjectId: string) {
+  const [o] = await db.select({ templateId: plannedProjects.templateId }).from(plannedProjects).where(eq(plannedProjects.id, plannedProjectId))
+  if (!o?.templateId) return null
+  const [[t], payments] = await Promise.all([
+    db.select({ lines: projectTemplates.quoteLines }).from(projectTemplates).where(eq(projectTemplates.id, o.templateId)),
+    db.select({ label: projectTemplatePayments.label, percent: projectTemplatePayments.percent }).from(projectTemplatePayments).where(eq(projectTemplatePayments.templateId, o.templateId)).orderBy(asc(projectTemplatePayments.position)),
+  ])
+  return { templateId: o.templateId, lines: t?.lines ?? [], payments }
 }
 
 /** The current revision as it stands, for `quote_revisions` (amounts included, as stored). */

@@ -951,7 +951,7 @@ const TodayNow = z.object({
   busyUntil: n(dt).meta({ description: 'End of the busy time going on now, if any' }),
 })
 const TodayAttentionItem = z.object({
-  kind: z.enum(['project_health', 'proposal', 'request', 'blocked']).meta({ description: 'project_health: a project I own that is off track (high) or at risk (mid); `id` is the project, `title` its name · proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
+  kind: z.enum(['project_health', 'proposal', 'request', 'blocked', 'prepare_project']).meta({ description: 'project_health: a project I own that is off track (high) or at risk (mid); `id` is the project, `title` its name · prepare_project: a project I own won without preparing it, starting within 14 days (high once started); `id` is the project (POST /projects/{id}/prepare) · proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
   id, title: z.string(), projectName: n(z.string()), since: n(dt).meta({ description: 'project_health: since its level' }), severity: z.enum(['high', 'mid', 'low']),
   signal: n(HealthSignalE).meta({ description: 'project_health: its most serious counting signal (team reading, never economics); null for the other kinds' }),
 })
@@ -1398,6 +1398,7 @@ export const PlannedProject = z.object({
   estimatedAmount: n(money).optional().meta({ description: 'Finance permission only: absent otherwise' }), currency: z.string(),
   estimatedMinutes: n(z.number().int()), expectedOn: n(date), sentOn: n(date), lostReason: n(LostReason), lostNote: n(z.string()),
   projectId: n(id).meta({ description: 'The project it became when won' }), archivedAt: n(dt), version: z.number().int(), ...stamps,
+  templateId: n(id).meta({ description: 'The service this offer sells (v0.37.0)' }), templateName: n(z.string()).meta({ description: 'Its name, only if the caller can see the template' }),
 }).meta({ id: 'PlannedProject' })
 export const PipelineCard = z.object({
   id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
@@ -1574,9 +1575,10 @@ export const TemplateWarning = z.object({
   count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day' }),
   reason: z.enum(['finance_permission', 'currency']).optional(), role: z.string().optional(), automation: z.string().optional(),
 }).meta({ id: 'TemplateWarning' })
-export const PlanPhase = z.object({ key: z.string(), title: z.string(), dueDate: n(date).meta({ description: 'Its own day, else its latest dated task' }), tone: PhaseTone }).meta({ id: 'PlanPhase' })
+export const PlanPhase = z.object({ key: z.string(), title: z.string(), dueDate: n(date).meta({ description: 'Its own day, else its latest dated task' }), tone: PhaseTone, offsetDays: n(z.number().int()).meta({ description: 'Its own day from the start, if it has one' }) }).meta({ id: 'PlanPhase' })
 export const PlanTask = z.object({
   key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()),
+  priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()).meta({ description: 'Days from the start (a task without a predecessor)' }),
   afterKey: n(z.string()), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentKey: n(z.string()),
   pinned: z.boolean().meta({ description: 'Its date was set by hand' }),
   unscheduled: n(z.enum(UNSCHEDULED_REASONS)).meta({ description: '«Per programar»: open_lag (its lag is open) · after_unscheduled (the task it follows has no date)' }),
@@ -1595,6 +1597,37 @@ export const ProjectFromTemplate = z.object({
   })),
   warnings: z.array(TemplateWarning),
 }).meta({ id: 'ProjectFromTemplate' })
+export const ProjectPaymentView = z.object({
+  id, label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), milestoneId: n(id).meta({ description: 'phase_end: the phase' }),
+  dueDate: n(date).meta({ description: 'date: the expected day' }), received: z.boolean().meta({ description: 'Its invoice is issued and paid in full' }),
+  status: z.enum(['pending', 'ready']).optional().meta({ description: 'Accounting flag only: ready = to invoice' }), readyAt: n(dt).optional(),
+  quoteMilestoneId: n(id).optional(), quoteId: n(id).optional(), amount: n(money).optional().meta({ description: 'Accounting flag only: the net of the quote milestone' }), currency: n(z.string()).optional(),
+  invoice: n(z.object({ id, number: n(z.string()), status: z.string(), paid: z.boolean() })).optional(),
+}).meta({ id: 'ProjectPayment' })
+export const ProjectChain = z.object({
+  projectId: id, startDate: n(date), needsPreparation: z.boolean(), calendarKnown: z.boolean().meta({ description: 'False without a company schedule: every day counts' }),
+  phases: z.array(z.object({ id, title: z.string(), tone: n(PhaseTone), dueDate: n(date), position: z.number().int(), openTasks: z.number().int(), doneTasks: z.number().int() })),
+  tasks: z.array(z.object({
+    id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), milestoneId: n(id), assigneeId: n(uid), assigneeName: n(z.string()),
+    afterTaskId: n(id), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentId: n(id), version: z.number().int(),
+    unscheduled: n(z.enum(UNSCHEDULED_REASONS)).meta({ description: 'Why an open task has no date: open_lag or after_unscheduled' }),
+    warnings: z.array(z.enum(['lag_too_short', 'lag_exceeded', 'non_working_day'])),
+    ready: z.boolean().meta({ description: 'Open and its predecessor closed (or none): «Ara toca»' }),
+    followersToMove: z.number().int().meta({ description: 'Followers that POST /projects/{id}/reschedule from this task would move now' }),
+  })).meta({ description: 'Top-level tasks, each after its predecessor' }),
+  payments: z.array(ProjectPaymentView),
+}).meta({ id: 'ProjectChain' })
+export const RescheduleResult = z.object({
+  applied: z.boolean(), changes: z.array(z.object({ taskId: id, title: z.string(), from: n(date), to: date })),
+}).meta({ id: 'RescheduleResult' })
+export const ProjectOrigin = z.object({
+  projectId: id,
+  offer: n(z.object({ id, name: z.string(), status: z.enum(['idea', 'sent', 'won', 'lost']), sentOn: n(date), wonAt: dt.meta({ description: 'When the offer was last changed (won)' }) })).meta({ description: 'The offer it was won from' }),
+  client: n(z.object({ id, name: z.string() })),
+  service: n(z.object({ id, name: n(z.string()).meta({ description: 'Only if the caller can see the template' }) })),
+  needsPreparation: z.boolean().meta({ description: '«Prepara el projecte» is pending (POST /projects/{id}/prepare)' }),
+  quotes: z.array(z.object({ id, number: n(z.string()), revision: z.number().int(), status: z.string(), netTotal: money, total: n(money), currency: z.string() })).optional().meta({ description: 'Accounting flag only: the quotes of the offer or the project' }),
+}).meta({ id: 'ProjectOrigin' })
 export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,

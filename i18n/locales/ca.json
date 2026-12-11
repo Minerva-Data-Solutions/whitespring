@@ -1,4 +1,30 @@
 {
+  "offer": {
+    "service": "Servei",
+    "serviceHidden": "un servei que no veus",
+    "noService": "Sense servei",
+    "noServiceHelp": "El projecte es crearà buit, com fins ara.",
+    "noServices": "Encara no hi ha cap servei.",
+    "goTemplates": "Crea'n un a Plantilles",
+    "archived": "Arxivat",
+    "phases": "Fases",
+    "noPhases": "Sense fases",
+    "paymentPlan": "Pla de cobrament",
+    "moment": {
+      "on_win": "en guanyar",
+      "phase_end": "en acabar {phase}",
+      "project_end": "en acabar el projecte",
+      "date": "en una data"
+    },
+    "winHelp": "Es crearà el projecte del servei «{service}» a partir de la data d'arrencada, i el client passarà a «Client actiu».",
+    "startDate": "Data d'arrencada",
+    "startDateHelp": "El dia 0 del servei: les tasques es calculen en dies laborables des d'aquí.",
+    "acceptQuote": "Marca el pressupost {number} com a acceptat",
+    "prepareNow": "Prepara el projecte",
+    "winLater": "Guanya i prepara més tard",
+    "filterAll": "Tots els serveis",
+    "filterLabel": "Servei de les ofertes"
+  },
   "app": {
     "name": "Whitespring",
     "loading": "Carregant…",
@@ -187,23 +213,27 @@
       "below": "{n} més a sota | {n} més a sota",
       "none": "Res no espera la teva resposta.",
       "why": {
+        "prepare_project": "Guanyat · prepara el projecte abans que comenci",
         "proposal": "Proposta per aprovar",
         "request": "Sol·licitud nova d'un client",
         "blocked": "Bloquejada · digues què espera"
       },
       "action": {
+        "prepare_project": "Prepara",
         "project_health": "Obre",
         "proposal": "Revisa",
         "request": "Obre",
         "blocked": "Revisa"
       },
       "actionOf": {
+        "prepare_project": "Prepara el projecte: {title}",
         "project_health": "Obre la salut del projecte: {title}",
         "proposal": "Revisa la proposta: {title}",
         "request": "Obre la sol·licitud: {title}",
         "blocked": "Revisa el bloqueig: {title}"
       },
       "kindCount": {
+        "prepare_project": "{n} projecte per preparar | {n} projectes per preparar",
         "project_health": "{n} projecte en risc | {n} projectes en risc",
         "proposal": "{n} proposta | {n} propostes",
         "request": "{n} sol·licitud | {n} sol·licituds",
@@ -1334,9 +1364,9 @@
     "state": { "overdue": "Endarrerit", "none": "Sense proper pas" }
   },
   "planned": {
-    "title": "Projectes plantejats",
-    "new": "Nou projecte plantejat",
-    "empty": "Encara no hi ha cap projecte plantejat amb aquest client.",
+    "title": "Ofertes",
+    "new": "Nova oferta",
+    "empty": "Encara no hi ha cap oferta per a aquest client.",
     "description": "Descripció (Markdown)",
     "hours": "Hores estimades",
     "expected": "Data prevista",
@@ -1345,7 +1375,7 @@
     "sentOn": "Enviat",
     "status": { "idea": "Idea", "sent": "Enviada", "won": "Guanyada", "lost": "Perduda" },
     "send": "Marca-la com a enviada",
-    "win": "Guanyat: crea el projecte",
+    "win": "Guanyada",
     "lose": "Perduda",
     "markLost": "Marca-la com a perduda",
     "archive": "Arxiva",
@@ -1836,7 +1866,7 @@
     "tab": "Automatitzacions",
     "title": "Automatitzacions",
     "help": "Regles «quan passa X, fes Y». Actuen amb els permisos de qui les crea, que es tornen a comprovar a cada execució, i el que fa una regla no en dispara cap altra.",
-    "helpInstallation": "Regles de tota la instal·lació: només actuen sobre els projectes que veu qui les crea. Els esdeveniments dels clients (etapes, propers passos, projectes plantejats i seguiment) i dels objectius d'empresa només es poden fer servir aquí.",
+    "helpInstallation": "Regles de tota la instal·lació: només actuen sobre els projectes que veu qui les crea. Els esdeveniments dels clients (etapes, propers passos, ofertes i seguiment) i dels objectius d'empresa només es poden fer servir aquí.",
     "empty": "Encara no hi ha cap regla.",
     "new": "Nova regla",
     "edit": "Edita la regla",
@@ -1903,7 +1933,7 @@
       "client_stage_changed": "Un client canvia d'etapa",
       "client_next_step_due": "Un proper pas amb un client està a punt de vèncer",
       "client_next_step_overdue": "Un proper pas amb un client ha vençut (l'endemà)",
-      "planned_project_status_changed": "Un projecte plantejat canvia d'estat",
+      "planned_project_status_changed": "Una oferta canvia d'estat",
       "client_activity_logged": "Es registra una reunió, trucada, nota o correu d'un client",
       "goal_target_reached": "Un objectiu d'empresa arriba a la meta",
       "goal_closed": "Es tanca un objectiu d'empresa",
@@ -1985,7 +2015,7 @@
     "quickHint": "Esc tanca · ⌘J també",
     "transcript": "Enganxa una transcripció",
     "transcriptTitle": "Enganxa la transcripció o les notes d'una reunió",
-    "transcriptHelp": "L'assistent en treu els canvis (reunió, etapa, propers passos, plantejats, tasques) i te'ls ensenya per revisar-los. No s'aplica res fins que no ho dius. El text només queda en aquest fil.",
+    "transcriptHelp": "L'assistent en treu els canvis (reunió, etapa, propers passos, ofertes, tasques) i te'ls ensenya per revisar-los. No s'aplica res fins que no ho dius. El text només queda en aquest fil.",
     "transcriptLabel": "Transcripció o notes",
     "transcriptCount": "{n} de 60.000 caràcters",
     "extract": "Treu els canvis",
@@ -2002,7 +2032,7 @@
     "because": "Perquè diu",
     "editText": "Edita el text",
     "save": "Desa",
-    "kinds": {"meeting": "Reunió", "note": "Nota", "stage": "Etapa", "nextStep": "Proper pas", "plannedProject": "Projecte plantejat", "task": "Tasca", "quickItem": "Recordatori"},
+    "kinds": {"meeting": "Reunió", "note": "Nota", "stage": "Etapa", "nextStep": "Proper pas", "plannedProject": "Oferta", "task": "Tasca", "quickItem": "Recordatori"},
     "itemStatus": {"pending": "Pendent", "applied": "Fet", "failed": "No s'ha pogut", "skipped": "No aplicat"},
     "group": "Van junts",
     "forMe": "Per a tu",
@@ -2266,7 +2296,7 @@
       "preview": "Vista prèvia",
       "previewTitle": "Què es crearà",
       "fromTemplate": "El contracte i el pressupost surten de la plantilla. Els pots canviar després al projecte.",
-      "fromPlanned": "El nom, el client, la moneda i el pressupost surten del projecte plantejat; l'estructura, el contracte i les automatitzacions, de la plantilla.",
+      "fromPlanned": "El nom, el client, la moneda i el pressupost surten de l'oferta; l'estructura, el contracte i les automatitzacions, de la plantilla.",
       "noDate": "sense data",
       "paused": "en pausa",
       "needArea": "Tria l'àrea per veure la vista prèvia.",
@@ -2438,6 +2468,7 @@
     }
   },
   "errors": {
+    "task_closed": "Aquesta tasca ja està tancada: no es pot moure.",
     "dependency_cycle": "Aquesta tasca acabaria anant després d'ella mateixa: tria una altra tasca de la qual depengui.",
     "start_date_required": "Per guanyar una oferta amb servei cal la data d'arrencada.",
     "quote_not_sendable": "Aquest pressupost no es pot marcar com a acceptat: ha de ser un pressupost enviat d'aquesta oferta.",
@@ -2458,8 +2489,8 @@
     "milestone_required": "Aquest pressupost té pla de fites: tria quina fita factures.",
     "nothing_pending": "No queda res per facturar d'aquest pressupost.",
     "exceeds_pending": "Aquesta fita és més del que queda per facturar del pressupost (potser ja s'ha facturat el romanent).",
-    "no_planned_project": "Aquest pressupost no està vinculat a cap projecte plantejat.",
-    "invalid_planned_project": "El projecte plantejat ha de ser del mateix client.",
+    "no_planned_project": "Aquest pressupost no està vinculat a cap oferta.",
+    "invalid_planned_project": "L'oferta ha de ser del mateix client.",
     "legal_entity_required": "Hi ha més d'una societat activa: tria quina emet el document.",
     "invalid_legal_entity": "Aquesta societat no existeix o està inactiva.",
     "invalid_client": "Aquest client no existeix.",
@@ -2563,7 +2594,7 @@
     "agent_cannot_see_resource": "Aquest agent no veu la tasca o el projecte: tria'n un altre o afegeix-lo a l'àrea.",
     "suggestion_closed": "Aquest suggeriment ja està tancat (acceptat, rebutjat, substituït o caducat).",
     "goal_link_forbidden": "Aquesta tasca no es pot vincular a aquest objectiu: un objectiu d'empresa només pren tasques d'àrees que veu tot l'equip.",
-    "planned_project_closed": "Aquest projecte plantejat ja està tancat (guanyat, perdut o arxivat).",
+    "planned_project_closed": "Aquesta oferta ja està tancada (guanyada, perduda o arxivada).",
     "sales_owner_invalid": "El responsable comercial ha de ser una persona activa de l'equip.",
     "automation_invalid": "La regla té un camp, un valor o un marcador que no existeix per a aquest disparador.",
     "automation_scope_forbidden": "Només l'administració pot crear regles de tota la instal·lació, i el responsable del projecte, les del seu projecte.",
@@ -2576,7 +2607,7 @@
     "webhook_invalid_url": "La URL ha de ser https i pública (mai una adreça de la xarxa interna).",
     "webhook_archived": "Aquesta destinació està arxivada.",
     "webhook_destination_disabled": "La destinació del webhook està desactivada.",
-    "invalid_relation": "La fita o la tasca pare ha de ser del mateix projecte.",
+    "invalid_relation": "La fita, la tasca pare o la tasca anterior ha de ser del mateix projecte (i una cadena només enllaça tasques principals).",
     "invalid_area": "Tria una àrea on tinguis accés.",
     "area_archived": "L'àrea està arxivada.",
     "area_not_member": "Per moure-hi un projecte has de ser membre d'aquesta àrea.",
@@ -2779,7 +2810,7 @@
       },
       "pipeline": {
         "title": "Clients i propostes",
-        "text": "Un CRM lleuger: etapes, reunions, propers passos i projectes plantejats."
+        "text": "Un CRM lleuger: etapes, reunions, propers passos i ofertes."
       },
       "accounting": {
         "title": "Pressupostos i factures",
@@ -3759,7 +3790,7 @@
       "settings": { "title": "Configuració", "subtitle": "Societats, impostos, sèries, comptes i categories de la comptabilitat." }
     },
     "tabs": { "invoices": "Factures", "quotes": "Pressupostos", "expenses": "Despeses", "suppliers": "Proveïdors", "recurring": "Recurrents", "assets": "Actius", "catalog": "Catàleg" },
-    "quotes": {"new": "Nou pressupost", "newHelp": "Per vincular-lo a un projecte plantejat, crea'l des de la fitxa del client, amb «Crea un pressupost».", "searchPlaceholder": "Número o client", "help": "Pressupostos de totes les societats. El número s'assigna en enviar-lo per primer cop.", "none": "Encara no hi ha cap pressupost.", "noMatch": "Cap pressupost coincideix amb els filtres.", "status": {"draft": "Esborrany", "sent": "Enviat", "accepted": "Acceptat", "rejected": "Rebutjat", "expired": "Caducat"}, "incomplete": "Incomplet", "validUntil": "Vàlid fins al", "validUntilOn": "vàlid fins al {date}", "validUntilLine": "Vàlid fins al {date}", "issueDateHelp": "Opcional a l'esborrany: en enviar-lo, avui si és buida.", "numberTitle": "Pressupost {number}", "draftTitle": "Esborrany de pressupost", "draftOf": "Pressupost per a {client}", "deleteTitle": "Vols esborrar aquest esborrany?", "deleteText": "No s'ha enviat mai i no té número. No es pot desfer.", "delete": "Esborra l'esborrany", "deleted": "Esborrany esborrat.", "revise": "Crea una revisió", "reviseTitle": "Vols començar la revisió {n}?", "reviseText": "La versió enviada es conserva, només de lectura, i el pressupost torna a ser un esborrany amb el mateix número. Quan l'enviïs, el client rebrà la versió nova.", "revised": "Revisió nova en esborrany.", "sendAgain": "Torna a enviar", "markAccepted": "Marca com a acceptat", "markRejected": "Marca com a rebutjat", "saveFirst": "Desa els canvis abans d'enviar-lo.", "pdfUnavailable": "El servidor no té Typst, el programa que fa els PDF. Mentre no hi sigui, no es poden enviar pressupostos ni veure'n els esborranys; els PDF ja enviats es poden baixar. L'administració ho pot resoldre (vegeu Configuració → Integracions).", "stateTitle": "Estat", "revisionLine": "Número {number}, revisió {n}.", "notSent": "Encara no s'ha enviat.", "sentEmail": "Enviat el {when} a {to}.", "sentManual": "Marcat com a enviat el {when}.", "sentManualTo": "Marcat com a enviat el {when} a {to}.", "expiredHelp": "La validesa va acabar el {date}. Encara es pot marcar com a acceptat, o revisar-lo amb una data nova.", "acceptedOn": "Acceptat el {when}.", "rejectedOn": "Rebutjat el {when}.", "plannedProject": "Projecte plantejat", "lockedHelp": "Un pressupost enviat no s'edita: «Crea una revisió» en fa una de nova i conserva l'anterior.", "revisions": "Revisions anteriors", "revisionsHelp": "El que el client va rebre en cada revisió. Només de lectura.", "revisionN": "Revisió {n}", "sentOn": "enviada el {when}", "acceptTitle": "Accepta {number}", "rejectTitle": "Rebutja {number}", "acceptHelp": "Registra l'acceptació comunicada pel client. Després podràs fer-ne les factures.", "winPlanned": "I guanya el projecte plantejat «{name}»", "winHelp": "Es crearà el projecte en esborrany amb {net} (base sense impostos) com a import acordat, i el client passarà a «Client actiu». Tot alhora: si alguna cosa falla, no canvia res.", "winNoFinance": "Guanyar-lo posa un import al projecte: cal el permís d'imports.", "rejectReason": "Què ha dit el client", "accepted": "Pressupost acceptat.", "acceptedWon": "Pressupost acceptat i projecte creat.", "rejected": "Pressupost marcat com a rebutjat.", "fromQuote": "del pressupost {number}", "suggest": "Proposa línies", "suggesting": "Proposant…", "suggestHelp": "Línies proposades a partir de la descripció del projecte plantejat i del catàleg. Revisa-les: no s'afegeix res fins que ho triïs.", "suggestTitle": "Línies proposades", "suggestNone": "El pressupost no té cap projecte plantejat amb descripció: no hi ha res d'on proposar línies.", "suggestEmpty": "No s'ha proposat cap línia.", "suggestAdd": "Afegeix les triades", "suggestAdded": "Línies afegides a l'esborrany. Desa'l per conservar-les.", "suggestCatalog": "del catàleg", "suggestNoPrice": "sense preu", "noValidity": "Sense data", "notSentShort": "No enviat", "decision": "Resposta del client", "saveAndSend": "Desa i envia", "areasFailed": "No s'han pogut carregar les àrees.", "winAreasFailed": "Per guanyar el projecte cal triar-ne l'àrea, i ara no es poden llegir. Torna-ho a provar, o accepta'l sense guanyar-lo.", "winNoAreas": "No hi ha cap àrea d'empresa activa on crear el projecte."},
+    "quotes": {"new": "Nou pressupost", "newHelp": "Per vincular-lo a una oferta, crea'l des de la fitxa del client, amb «Crea un pressupost».", "searchPlaceholder": "Número o client", "help": "Pressupostos de totes les societats. El número s'assigna en enviar-lo per primer cop.", "none": "Encara no hi ha cap pressupost.", "noMatch": "Cap pressupost coincideix amb els filtres.", "status": {"draft": "Esborrany", "sent": "Enviat", "accepted": "Acceptat", "rejected": "Rebutjat", "expired": "Caducat"}, "incomplete": "Incomplet", "validUntil": "Vàlid fins al", "validUntilOn": "vàlid fins al {date}", "validUntilLine": "Vàlid fins al {date}", "issueDateHelp": "Opcional a l'esborrany: en enviar-lo, avui si és buida.", "numberTitle": "Pressupost {number}", "draftTitle": "Esborrany de pressupost", "draftOf": "Pressupost per a {client}", "deleteTitle": "Vols esborrar aquest esborrany?", "deleteText": "No s'ha enviat mai i no té número. No es pot desfer.", "delete": "Esborra l'esborrany", "deleted": "Esborrany esborrat.", "revise": "Crea una revisió", "reviseTitle": "Vols començar la revisió {n}?", "reviseText": "La versió enviada es conserva, només de lectura, i el pressupost torna a ser un esborrany amb el mateix número. Quan l'enviïs, el client rebrà la versió nova.", "revised": "Revisió nova en esborrany.", "sendAgain": "Torna a enviar", "markAccepted": "Marca com a acceptat", "markRejected": "Marca com a rebutjat", "saveFirst": "Desa els canvis abans d'enviar-lo.", "pdfUnavailable": "El servidor no té Typst, el programa que fa els PDF. Mentre no hi sigui, no es poden enviar pressupostos ni veure'n els esborranys; els PDF ja enviats es poden baixar. L'administració ho pot resoldre (vegeu Configuració → Integracions).", "stateTitle": "Estat", "revisionLine": "Número {number}, revisió {n}.", "notSent": "Encara no s'ha enviat.", "sentEmail": "Enviat el {when} a {to}.", "sentManual": "Marcat com a enviat el {when}.", "sentManualTo": "Marcat com a enviat el {when} a {to}.", "expiredHelp": "La validesa va acabar el {date}. Encara es pot marcar com a acceptat, o revisar-lo amb una data nova.", "acceptedOn": "Acceptat el {when}.", "rejectedOn": "Rebutjat el {when}.", "plannedProject": "Oferta", "lockedHelp": "Un pressupost enviat no s'edita: «Crea una revisió» en fa una de nova i conserva l'anterior.", "revisions": "Revisions anteriors", "revisionsHelp": "El que el client va rebre en cada revisió. Només de lectura.", "revisionN": "Revisió {n}", "sentOn": "enviada el {when}", "acceptTitle": "Accepta {number}", "rejectTitle": "Rebutja {number}", "acceptHelp": "Registra l'acceptació comunicada pel client. Després podràs fer-ne les factures.", "winPlanned": "I guanya l'oferta «{name}»", "winHelp": "Es crearà el projecte en esborrany amb {net} (base sense impostos) com a import acordat, i el client passarà a «Client actiu». Tot alhora: si alguna cosa falla, no canvia res.", "winNoFinance": "Guanyar-lo posa un import al projecte: cal el permís d'imports.", "rejectReason": "Què ha dit el client", "accepted": "Pressupost acceptat.", "acceptedWon": "Pressupost acceptat i projecte creat.", "rejected": "Pressupost marcat com a rebutjat.", "fromQuote": "del pressupost {number}", "suggest": "Proposa línies", "suggesting": "Proposant…", "suggestHelp": "Línies proposades a partir de la descripció de l'oferta i del catàleg. Revisa-les: no s'afegeix res fins que ho triïs.", "suggestTitle": "Línies proposades", "suggestNone": "El pressupost no té cap oferta amb descripció: no hi ha res d'on proposar línies.", "suggestEmpty": "No s'ha proposat cap línia.", "suggestAdd": "Afegeix les triades", "suggestAdded": "Línies afegides a l'esborrany. Desa'l per conservar-les.", "suggestCatalog": "del catàleg", "suggestNoPrice": "sense preu", "noValidity": "Sense data", "notSentShort": "No enviat", "decision": "Resposta del client", "saveAndSend": "Desa i envia", "areasFailed": "No s'han pogut carregar les àrees.", "winAreasFailed": "Per guanyar el projecte cal triar-ne l'àrea, i ara no es poden llegir. Torna-ho a provar, o accepta'l sense guanyar-lo.", "winNoAreas": "No hi ha cap àrea d'empresa activa on crear el projecte."},
     "plan": {"title": "Facturació", "help": "Pla de fites: cada fita factura una part del pressupost (en percentatge o en import). Sense pla, es factura sencer.", "create": "Crea un pla de fites", "edit": "Edita el pla", "none": "Sense pla de fites.", "invoiced": "Facturat", "pending": "Pendent de facturar", "netHelp": "Imports sense impostos: factures emeses menys rectificatives.", "mode": "Les fites són", "modes": {"percent": "Percentatges", "amount": "Imports ({currency})"}, "percentHelp": "Han de sumar 100 %. L'última fita agafa els cèntims de l'arrodoniment.", "amountHelp": "Han de sumar la base del pressupost: {net}.", "label": "Fita {n}", "percent": "%", "amount": "Import", "expectedOn": "Data prevista", "expectedOnDay": "prevista el {date}", "moveUp": "Puja la fita {n}", "moveDown": "Baixa la fita {n}", "remove": "Treu la fita {n}", "add": "Afegeix una fita", "locked": "Ja té factura: es pot canviar el nom i la data, no la part.", "removePlan": "Treu el pla", "removeTitle": "Vols treure el pla de fites?", "removeText": "S'esborren les {n} fites del pla. Després el pressupost es factura sencer, o pots fer un pla nou.", "removed": "Pla de fites tret.", "milestones": "Fites del pla", "noMilestones": "Sense fites: afegeix-ne una, o desa sense cap per treure el pla.", "rowNet": "Factura {amount}", "assignedPercent": "Assignat {percent} ({amount})", "assignedAmount": "Assignat {amount}", "adds": "Quadra amb la base: {net}", "missingPercent": "Falta {percent} ({amount})", "missingAmount": "Falta {amount}", "overPercent": "Sobra {percent} ({amount})", "overAmount": "Sobra {amount}", "unfilled": "Hi ha fites sense part", "state": {"ok": "Quadra", "short": "Incomplet", "over": "Passa del total"}, "previewFailed": "No s'ha pogut comprovar el repartiment. Torna-ho a provar, o desa'l: es comprova en desar.", "recalculating": "Recalculant…", "waitingLines": "Desa les línies per comprovar el repartiment.", "unsaved": "Canvis pendents", "saving": "Desant…", "noChanges": "Sense canvis", "discardTitle": "Vols descartar els canvis del pla?", "discardText": "Els canvis que has fet al pla de fites es perdran.", "discard": "Descarta els canvis", "mismatch": "Les fites ja no sumen la base del pressupost ({net}). Corregeix el pla per poder-les facturar.", "invoice": "Factura", "invoiceMilestone": "Fes la factura de la fita «{label}»", "invoiceAll": "Factura el pressupost sencer", "invoiceRest": "Factura el que queda", "invoiceCreated": "Esborrany de factura creat.", "acceptFirst": "Les factures es fan quan el pressupost és acceptat.", "invoices": "Factures del pressupost", "blocked": "Les línies tenen canvis sense desar. Desa-les abans de canviar el pla: el pla es comprova amb la base desada.", "conflict": {"title": "El pressupost ha canviat. El teu pla es conserva.", "help": "Algú altre l'ha desat mentre editaves el pla. Revisa els canvis i tria: el teu pla es torna a comprovar amb la versió nova abans de desar-lo.", "pending": "Conflicte per revisar", "review": "Revisa els canvis", "status": "Estat del pressupost ara: {status}.", "net": "La base del pressupost ha canviat: {before} → {after}.", "planChanged": "El pla desat ha canviat.", "gone": "La fita «{label}» ja no és al pla desat: es desarà com a fita nova.", "mode": "Les fites facturades fixen el tipus de pla: ara és en {mode}.", "restored": "La fita «{label}» s'ha facturat mentrestant (factura {invoice}): s'ha tornat a posar al teu pla, amb la seva part ({share}).", "invoiced": "La fita «{label}» s'ha facturat mentrestant (factura {invoice}): es manté amb la seva part ({share}).", "other": "Ha canviat una altra part del pressupost; el pla desat és el mateix que quan vas començar.", "rejected": "El pressupost s'ha rebutjat mentrestant: el pla ja no es pot canviar.", "deleted": "El pressupost s'ha esborrat mentre editaves el pla. Els teus canvis no s'han desat.", "unread": "No s'ha pogut recuperar la versió actual del pressupost. El teu pla es conserva.", "checkFailed": "No s'ha pogut comprovar el pla amb la versió actual. Torna-ho a provar.", "notValid": "El teu pla no quadra amb la versió actual del pressupost: corregeix-lo abans de desar (ho diu el repartiment).", "saveMine": "Desa el meu pla", "takeCurrent": "Agafa el pla actual", "columns": {"start": "Quan vas començar", "current": "Desat ara", "mine": "El teu pla (sense desar)"}, "tagNew": "nova", "tagChanged": "canviada", "tagInvoiced": "factura {invoice}", "draftInvoice": "en esborrany", "removed": "Tretes:"}, "issue": {"invoiced": "La fita «{label}» ja té factura: ha de quedar al pla amb la seva part ({share}).", "unknown": "La fita {n} ja no és d'aquest pressupost: treu-la i afegeix-ne una de nova."}},
     "back": {"client": {"invoices": "Torna a les factures de {name}", "quotes": "Torna als pressupostos de {name}"}, "clientPage": "Torna al client", "quote": "Torna al pressupost", "quoteNumber": "Torna al pressupost {number}", "invoice": "Torna a la factura", "invoiceNumber": "Torna a la factura {number}", "creditNote": "Torna a la rectificativa", "creditNoteNumber": "Torna a la rectificativa {number}", "monthClose": "Torna al tancament del mes", "list": {"invoices": "Torna a les factures", "quotes": "Torna als pressupostos"}},
     "conflict": {"title": "El document ha canviat mentre l'editaves. Els teus canvis es conserven.", "help": "Algú altre l'ha desat i heu canviat el mateix. Tria què es queda en cada cas: es desarà sobre la versió nova.", "helpNone": "Ningú més ha tocat el que has canviat tu. Es desarà sobre la versió nova.", "taken": "De la versió nova ja s'ha agafat: {fields}.", "keepMine": "Mantén el meu", "takeTheirs": "Agafa el nou", "saveChoice": "Desa amb aquesta tria", "save": "Desa sobre la versió nova", "keepEditing": "Continua editant", "empty": "(buit)", "yourClient": "El client que has triat", "lines": "Cap línia | {n} línia | {n} línies", "linesTotal": "{n} línia · total {total} | {n} línies · total {total}", "pending": "Abans de desar, tria què es queda dels canvis que coincideixen.", "gone": {"invoices": {"changed": "Aquesta factura ja no és un esborrany: algú l'ha emesa mentre l'editaves. Els teus canvis no s'han desat; recarrega la pàgina per veure-la.", "deleted": "Aquesta factura s'ha esborrat mentre l'editaves. Els teus canvis no s'han desat."}, "quotes": {"changed": "Aquest pressupost ja no és un esborrany: algú l'ha enviat mentre l'editaves. Els teus canvis no s'han desat; recarrega la pàgina per veure'l.", "deleted": "Aquest pressupost s'ha esborrat mentre l'editaves. Els teus canvis no s'han desat."}}, "review": "Revisa el conflicte", "unread": "No s'ha pogut recuperar la versió actual. Els teus canvis es conserven.", "recovering": "Recuperant la versió actual…", "keepMyLines": "Conserva totes les meves línies", "takeTheirLines": "Utilitza totes les línies actuals", "compareLines": "Compara les línies", "differences": "cap diferència | 1 diferència | {n} diferències", "mineColumn": "La teva versió", "theirsColumn": "Versió actual", "position": "Posició {n}", "positionMoved": "Posició {mine} → {theirs}", "positionMovedSr": "Posició {mine} a la teva versió, {theirs} a la versió actual", "positionMine": "Posició {n} a la teva versió", "positionTheirs": "Posició {n} a la versió actual", "orderDiffers": "Ordre diferent", "sameContent": "Mateix contingut", "onlyOrder": "{n} línia en un altre ordre: el contingut és el mateix | {n} línies en un altre ordre: el contingut és el mateix", "differencesOrder": "{n} diferència, també d'ordre | {n} diferències, també d'ordre", "orderNote": "Les línies són en un altre ordre: el document es desarà en l'ordre de la versió que triïs.", "lineChanged": "Diferent: {parts}", "lineState": {"same": "Igual a les dues", "onlyMine": "Nova, només a la teva versió", "goneTheirs": "L'altra versió l'ha treta", "onlyTheirs": "Nova a la versió actual", "goneMine": "L'has treta tu"}, "parts": {"description": "concepte", "quantity": "quantitat", "unitPrice": "preu", "discountPercent": "descompte", "tax": "impost"}, "taxProposed": "Impost per proposar", "lineDiscount": "descompte {value}", "noLineDiscount": "sense descompte", "notInMine": "No hi és a la teva versió", "notInTheirs": "No hi és a la versió actual", "readNotes": "Llegeix les notes senceres", "mineNotes": "Les teves notes", "theirNotes": "Notes actuals"},

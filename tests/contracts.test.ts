@@ -81,6 +81,7 @@ import { archiveTemplate as archiveProjectTemplate, createTemplate as createProj
 import { saveAsTemplate as saveProjectAsTemplate } from '../server/services/templates/snapshot'
 import { instantiateTemplate as instantiateProjectTemplate } from '../server/services/templates/instantiate'
 import { createExampleTemplate } from '../server/services/templates/example'
+import { getChain, getOrigin, prepareProject, reschedule } from '../server/services/chain'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -791,7 +792,18 @@ beforeAll(async () => {
   r('unshareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, false))
   r('getProjectTemplate', await getProjectTemplate(admin, tpl.id))
   r('listProjectTemplates', await listProjectTemplates(admin))
-  r('createExampleTemplate', await createExampleTemplate(admin))
+  const example = r('createExampleTemplate', await createExampleTemplate(admin)) as { id: string }
+  // ---- offer → project (v0.37.0)
+  const offer = r('createPlannedProject', await createPlanned(admin, client.id, { name: 'Formació', templateId: example.id })) as { id: string, version: number }
+  const wonOffer = r('winPlannedProject', await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-02-01' })) as { projectId: string }
+  r('getProjectOrigin', await getOrigin(admin, wonOffer.projectId))
+  r('prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {}, preview: true }))
+  r('prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {} }))
+  const chain = r('getProjectChain', await getChain(admin, wonOffer.projectId)) as { tasks: { id: string, dueDate: string | null }[] }
+  const first = chain.tasks.find(x => x.dueDate)!
+  r('rescheduleProject', await reschedule(admin, wonOffer.projectId, { taskId: first.id, dueDate: '2027-03-01', preview: true }))
+  r('rescheduleProject', await reschedule(admin, wonOffer.projectId, { taskId: first.id, dueDate: '2027-03-01' }))
+  r('getPipeline', await getBoard(admin, { templateId: example.id }))
   r('getProjectTemplate', await updateProjectTemplate(admin, tpl.id, { name: 'Web 3', version: tpl2.version + 2, quoteLines: [{ description: 'Disseny', quantity: '10', unit: 'hour', unitPrice: '60.00' }], payments: [{ key: 'p', label: 'Inici', percent: '100', moment: 'on_win' }] }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01', preview: true }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01' }))

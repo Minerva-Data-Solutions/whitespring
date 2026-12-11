@@ -5,7 +5,7 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../../database'
-import { clientAccounts, plannedProjects } from '../../database/schema'
+import { clientAccounts, plannedProjects, projectTemplates } from '../../database/schema'
 import type { Actor } from '../access/actor'
 import { audit } from '../audit'
 import { fail, notFound } from '../errors'
@@ -15,6 +15,7 @@ import { emitEvent } from '../automations/events'
 import { insertProject } from '../projects'
 import { buildFromTemplate, InstantiateBody, plan } from '../templates/instantiate'
 import { WinTemplate } from '../templates/win-template'
+import { canSeeTemplate, visibleTemplate } from '../templates/templates'
 import { getSettings } from '../settings'
 import { emitStageChanged, type LostReason } from './board'
 import { localNow } from './next-steps'
@@ -35,16 +36,35 @@ export interface PlannedInput {
   currency?: string | null
   estimatedMinutes?: number | null
   expectedOn?: string | null
+  /** The service (v0.37.0): a template the actor can see; null = none. */
+  templateId?: string | null
 }
 
 /** The amount travels only to people (and agents) with the finance permission; the key is absent otherwise. */
-export function plannedView(actor: Actor, r: Row) {
+export function plannedView(actor: Actor, r: Row, templateNames: Map<string, string> = new Map()) {
   return {
     id: r.id, clientId: r.clientId, name: r.name, description: r.description, descriptionHtml: r.description ? renderMarkdown(r.description) : null,
     status: r.status, currency: r.currency, estimatedMinutes: r.estimatedMinutes, expectedOn: r.expectedOn, sentOn: r.sentOn,
     lostReason: r.lostReason, lostNote: r.lostNote, projectId: r.projectId, archivedAt: r.archivedAt, version: r.version, createdAt: r.createdAt, updatedAt: r.updatedAt,
+    // The service: its name only for someone who can see the template (a private one of someone else stays nameless).
+    templateId: r.templateId, templateName: r.templateId ? templateNames.get(r.templateId) ?? null : null,
     ...(actor.canViewFinance ? { estimatedAmount: r.estimatedAmount } : {}),
   }
+}
+
+/** Names of the templates of these offers that `actor` can see. */
+async function templateNamesFor(db: DbOrTx, actor: Actor, rows: Row[]) {
+  const ids = [...new Set(rows.map(r => r.templateId).filter((x): x is string => !!x))]
+  if (!ids.length) return new Map<string, string>()
+  const ts = await db.select({ id: projectTemplates.id, name: projectTemplates.name }).from(projectTemplates).where(and(inArray(projectTemplates.id, ids), canSeeTemplate(actor)))
+  return new Map(ts.map(t => [t.id, t.name]))
+}
+
+/** A service an offer can take: a template the actor sees, not archived (404 / 409 template_archived otherwise). */
+async function requireService(db: DbOrTx, actor: Actor, templateId: string | null | undefined) {
+  if (!templateId) return
+  const t = await visibleTemplate(actor, templateId, db)
+  if (t.archivedAt) fail(409, 'template_archived')
 }
 
 function guardAmount(actor: Actor, input: { estimatedAmount?: string | null }) {
@@ -62,7 +82,9 @@ async function getRow(db: DbOrTx, id: string) {
 }
 
 async function getOne(actor: Actor, id: string) {
-  return plannedView(actor, await getRow(getDb(), id))
+  const db = getDb()
+  const r = await getRow(db, id)
+  return plannedView(actor, r, await templateNamesFor(db, actor, [r]))
 }
 
 /** A client's planned projects: open first, then won and lost; archived only when asked. */
@@ -72,7 +94,8 @@ export async function listPlanned(actor: Actor, clientId: string, f: { includeAr
   await requireClient(db, clientId)
   const rows = await db.select().from(plannedProjects).where(and(eq(plannedProjects.clientId, clientId), f.includeArchived ? undefined : isNull(plannedProjects.archivedAt)))
     .orderBy(sql`case ${plannedProjects.status} when 'sent' then 0 when 'idea' then 1 when 'won' then 2 else 3 end`, asc(plannedProjects.createdAt))
-  return rows.map(r => plannedView(actor, r))
+  const names = await templateNamesFor(db, actor, rows)
+  return rows.map(r => plannedView(actor, r, names))
 }
 
 export async function createPlanned(actor: Actor, clientId: string, input: PlannedInput, key?: string) {
@@ -80,13 +103,14 @@ export async function createPlanned(actor: Actor, clientId: string, input: Plann
   guardAmount(actor, input)
   const db = getDb()
   await requireClient(db, clientId)
+  await requireService(db, actor, input.templateId)
   const currency = input.currency ?? (await getSettings()).currency
   const id = await onceByKey(actor.userId, key, `planned.create:${clientId}`, async (tx) => {
     const [row] = await tx.insert(plannedProjects).values({
       clientId, name: input.name.trim(), description: input.description?.trim() || null, currency,
-      estimatedAmount: input.estimatedAmount ?? null, estimatedMinutes: input.estimatedMinutes ?? null, expectedOn: input.expectedOn ?? null, createdBy: actor.userId,
+      estimatedAmount: input.estimatedAmount ?? null, estimatedMinutes: input.estimatedMinutes ?? null, expectedOn: input.expectedOn ?? null, templateId: input.templateId ?? null, createdBy: actor.userId,
     }).returning({ id: plannedProjects.id })
-    await audit(tx, actor, 'planned_project.create', 'planned_project', row!.id, { clientId, withAmount: input.estimatedAmount != null })
+    await audit(tx, actor, 'planned_project.create', 'planned_project', row!.id, { clientId, withAmount: input.estimatedAmount != null, ...(input.templateId ? { templateId: input.templateId } : {}) })
     return row!.id
   })
   return getOne(actor, id)
@@ -112,8 +136,10 @@ export async function updatePlanned(actor: Actor, id: string, input: Partial<Pla
   if ((input.estimatedAmount !== undefined || input.currency !== undefined) && !actor.canViewFinance) fail(403, 'finance_forbidden')
   const db = getDb()
   const r = await requireOpen(db, id)
+  if (input.templateId !== undefined && input.templateId !== r.templateId) await requireService(db, actor, input.templateId)
   await db.transaction(async (tx) => {
     await update(tx, id, input.version, {
+      ...(input.templateId !== undefined ? { templateId: input.templateId } : {}),
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
       ...(input.estimatedAmount !== undefined ? { estimatedAmount: input.estimatedAmount } : {}),
@@ -158,7 +184,13 @@ export async function losePlanned(actor: Actor, id: string, input: { version: nu
   return getOne(actor, id)
 }
 
-export interface WinInput { version: number, areaId: string, ownerId?: string | null, template?: z.input<typeof WinTemplate> | null }
+export interface WinInput {
+  version: number, areaId: string, ownerId?: string | null, template?: z.input<typeof WinTemplate> | null
+  /** v0.37.0: the start date (required when the offer has a service). */
+  startDate?: string | null
+  /** v0.37.0: also accept this sent quote of the offer, in the same transaction (accounting flag). */
+  acceptQuote?: { id: string, version: number } | null
+}
 
 /**
  * Won: the real project (draft; client, name, description, currency; the chosen area and owner, by default the client's
@@ -190,25 +222,40 @@ export async function winPlannedIn(tx: DbOrTx, actor: Actor, id: string, input: 
   const ownerId = input.ownerId ?? c.salesOwnerId ?? (actor.kind === 'person' ? actor.userId : null)
   if (!ownerId) fail(400, 'validation_error', { issues: [{ path: 'ownerId', code: 'required' }] })
   const amount = override ? override.agreedAmount : actor.canViewFinance ? r.estimatedAmount : null
+  const t = input.template ? WinTemplate.parse(input.template) : null
+  // v0.37.0: an offer with a service needs the start date (the project is born dated, never empty).
+  const startDate = input.startDate ?? t?.startDate ?? null
+  if (r.templateId && !startDate) fail(400, 'start_date_required')
+  const serviceId = t?.id ?? r.templateId
   let project: { id: string }
-  if (input.template) {
-    const t = WinTemplate.parse(input.template)
-    const p = await plan(tx, actor, t.id, InstantiateBody.parse({ name: r.name, areaId: input.areaId, clientId: r.clientId, currency: r.currency, startDate: t.startDate, roles: t.roles }))
+  if (serviceId) {
+    // «Prepara el projecte» now (`template`, with its edits) or later (the offer's service: phases and payments only).
+    const later = !t
+    const p = await plan(tx, actor, serviceId, InstantiateBody.parse({
+      name: r.name, areaId: input.areaId, clientId: r.clientId, currency: r.currency, startDate, roles: t?.roles ?? {}, milestones: t?.milestones, tasks: t?.tasks,
+    }), { trusted: serviceId === r.templateId }) // the offer's service was checked when it was chosen; whoever wins it may not see it
+    // Decision 05: prepared with a start date, the project is active. A v0.23.0 call (no service, no edits) stays a draft.
+    const active = !later && !!startDate && (!!r.templateId || !!t?.tasks)
     // The planned estimate wins; what it does not say comes from the template.
     project = { id: await buildFromTemplate(tx, actor, p, {
-      areaId: input.areaId, clientId: r.clientId, name: r.name, status: 'draft', ownerId: ownerId!, startDate: t.startDate ?? null,
+      areaId: input.areaId, clientId: r.clientId, name: r.name, status: active ? 'active' : 'draft', ownerId: ownerId!, startDate,
       ...(r.description ? { description: r.description, descriptionFormat: 'plain' as const } : { description: p.t.description }),
       ...(amount != null ? { agreedAmount: amount } : {}), ...(r.estimatedMinutes != null ? { budgetMinutes: r.estimatedMinutes } : {}),
-    }) }
+    }, { withoutTasks: later }) }
   }
   else {
     project = await insertProject(tx, actor, {
       areaId: input.areaId, clientId: r.clientId, name: r.name, description: r.description, descriptionFormat: 'plain', status: 'draft', ownerId: ownerId!, currency: r.currency,
-      agreedAmount: amount, budgetMinutes: r.estimatedMinutes,
+      agreedAmount: amount, budgetMinutes: r.estimatedMinutes, startDate,
     })
   }
+  if (input.acceptQuote) {
+    const { acceptQuoteOfWin } = await import('../accounting/quote-actions')
+    await acceptQuoteOfWin(tx, actor, input.acceptQuote, r.id, project.id)
+  }
+  await (await import('../project-payments')).linkAcceptedQuote(tx, project.id, r.id)
   await update(tx, id, input.version, { status: 'won', projectId: project.id })
-  await audit(tx, actor, 'planned_project.status', 'planned_project', id, { from: r.status, to: 'won', projectId: project.id, ...(input.template ? { templateId: input.template.id } : {}) })
+  await audit(tx, actor, 'planned_project.status', 'planned_project', id, { from: r.status, to: 'won', projectId: project.id, ...(serviceId ? { templateId: serviceId } : {}), ...(input.acceptQuote ? { quoteId: input.acceptQuote.id } : {}) })
   await emitStatus(tx, actor, r, 'won')
   if (c.stage !== 'active') {
     await tx.update(clientAccounts).set({ stage: 'active', stageChangedAt: new Date(), lostReason: null, lostNote: null, version: sql`${clientAccounts.version} + 1`, updatedAt: new Date() })
@@ -254,9 +301,22 @@ export async function openPlannedFor(clientIds: string[]) {
     .from(plannedProjects).where(and(inArray(plannedProjects.clientId, clientIds), inArray(plannedProjects.status, ['idea', 'sent']), isNull(plannedProjects.archivedAt)))
 }
 
+/** The offers (planned projects) of a project (its origin, v0.37.0). */
+export async function offerOfProject(db: DbOrTx, projectId: string) {
+  const [r] = await db.select().from(plannedProjects).where(eq(plannedProjects.projectId, projectId))
+  return r ?? null
+}
+
 /** For the contract (`approvalWhen`): winning this one creates a project with an amount, an outward action for agents. */
 export async function plannedHasAmount(id: string | undefined) {
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return false
   const [r] = await getDb().select({ a: plannedProjects.estimatedAmount }).from(plannedProjects).where(eq(plannedProjects.id, id))
   return r?.a != null
+}
+
+/** v0.37.0: the offer's service brings amounts (contract prices) — winning it is then an outward action for agents. */
+export async function offerServiceHasAmounts(id: string | undefined) {
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return false
+  const [r] = await getDb().select({ t: plannedProjects.templateId }).from(plannedProjects).where(eq(plannedProjects.id, id))
+  return !!r?.t && (await import('../templates/instantiate')).templateHasAmounts(r.t)
 }

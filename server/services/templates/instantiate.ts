@@ -18,7 +18,8 @@ import { fail } from '../errors'
 import { onceByKey } from '../idempotency'
 import { civilDate, getProject, insertProject, type ProjectInput } from '../projects'
 import { getSettings } from '../settings'
-import { checkStructure, ROLE_REF, TemplatePhase, TemplateTask, visibleTemplate } from './templates'
+import { checkStructure, ROLE_REF, visibleTemplate } from './templates'
+import { PlanEdits } from './win-template'
 import { workdays } from './workdays'
 import { scheduleTasks, type SchedWarning } from './schedule'
 import { notify, recipient } from '../notifications'
@@ -26,16 +27,6 @@ import { toneAt, type PaymentMoment, type PhaseTone, type UnscheduledReason } fr
 
 const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-
-/** A task as «Prepara el projecte» leaves it (v0.37.0): the template's task shape plus a date set by hand. */
-export const EditedTask = TemplateTask.extend({
-  dueDate: date.nullish().meta({ description: 'Set by hand: kept as it is (warns outside its lag or on a non-working day); null = computed' }),
-})
-/** The structure edited before creating (v0.37.0): it replaces the template's phases and tasks for this project only. */
-export const PlanEdits = z.object({
-  milestones: z.array(TemplatePhase).max(50).optional().meta({ description: 'The phases, edited (omitted = the template\'s)' }),
-  tasks: z.array(EditedTask).max(200).optional().meta({ description: 'Every task, edited: renamed, moved, added (new key) or removed (left out). A task with the key of the template\'s keeps its description when `description` is omitted. Omitted = the template\'s' }),
-})
 
 export const InstantiateBody = z.object({
   name: z.string().trim().min(1).max(200),
@@ -103,7 +94,7 @@ function resolveRule(rule: StoredRule, personOf: (role: string) => string | null
 
 export interface PlanTask {
   key: string, parentKey: string | null, milestoneKey: string | null, title: string, description: string | null, priority: typeof projectTemplateTasks.$inferSelect['priority']
-  estimateMinutes: number | null, dueDate: string | null, role: string | null, assigneeId: string | null
+  estimateMinutes: number | null, dueDate: string | null, role: string | null, assigneeId: string | null, dueOffsetDays: number | null
   afterKey: string | null, lagMinDays: number | null, lagMaxDays: number | null, parallel: boolean, paymentKey: string | null
   /** v0.37.0: set by hand, why it has no date, what its date warns about. */
   pinned: boolean, unscheduled: UnscheduledReason | null, chainWarnings: SchedWarning[]
@@ -113,7 +104,7 @@ export interface Plan {
   t: TemplateRow
   currency: string
   amounts: { agreedAmount: string | null, hourlyAmount: string | null, hourBankFee: string | null }
-  milestones: { key: string, title: string, dueDate: string | null, tone: PhaseTone }[]
+  milestones: { key: string, title: string, dueDate: string | null, tone: PhaseTone, offsetDays: number | null }[]
   tasks: PlanTask[]
   payments: PlanPayment[]
   rules: { name: string, rule: StoredRule }[]
@@ -125,9 +116,13 @@ const CHAIN_SPAN_DAYS = 3 * 366
 
 export type PlanInput = Pick<z.output<typeof InstantiateBody>, 'roles' | 'startDate' | 'currency' | 'amounts' | 'milestones' | 'tasks'>
 
-export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: PlanInput): Promise<Plan> {
-  const t = await visibleTemplate(actor, templateId, db)
-  if (t.archivedAt) fail(409, 'template_archived')
+/**
+ * `trusted` (v0.37.0): preparing a project that was won with this service — the template is the project's own record,
+ * read even if it was archived since or is private to whoever made the offer.
+ */
+export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: PlanInput, opts: { trusted?: boolean } = {}): Promise<Plan> {
+  const t = opts.trusted ? (await db.select().from(projectTemplates).where(eq(projectTemplates.id, templateId)))[0] ?? fail(404, 'not_found') : await visibleTemplate(actor, templateId, db)
+  if (t.archivedAt && !opts.trusted) fail(409, 'template_archived')
   const [tms, tts, autos, pays, settings] = await Promise.all([
     db.select().from(projectTemplateMilestones).where(eq(projectTemplateMilestones.templateId, t.id)).orderBy(asc(projectTemplateMilestones.position)),
     db.select().from(projectTemplateTasks).where(eq(projectTemplateTasks.templateId, t.id)).orderBy(asc(projectTemplateTasks.position)),
@@ -144,9 +139,9 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
         key: x.key, parentKey: x.parentKey ?? null, milestoneKey: x.milestoneKey ?? null, title: x.title, description: x.description !== undefined ? x.description ?? null : described.get(x.key) ?? null,
         priority: x.priority ?? 'normal' as const, estimateMinutes: x.estimateMinutes ?? null, dueOffsetDays: x.dueOffsetDays ?? null, role: x.role ?? null,
         afterKey: x.afterKey ?? null, lagMinDays: x.afterKey ? x.lagMinDays ?? null : null, lagMaxDays: x.afterKey ? x.lagMaxDays ?? null : null, parallel: x.parallel ?? false, paymentKey: x.paymentKey ?? null,
-        dueDate: x.dueDate ?? null,
+        dueDate: x.dueDate ?? null, assigneeId: x.assigneeId,
       }))
-    : tts.map(x => ({ ...x, dueDate: null as string | null }))
+    : tts.map(x => ({ ...x, dueDate: null as string | null, assigneeId: undefined as string | null | undefined }))
   if (input.milestones || input.tasks) {
     checkStructure({
       roles: t.roles, automations: [],
@@ -158,7 +153,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
 
   // Roles → people: only the template's roles; each person must be an active internal user.
   for (const role of Object.keys(input.roles)) if (!t.roles.includes(role)) fail(400, 'role_unknown', { role })
-  for (const u of new Set(Object.values(input.roles).filter((u): u is string => !!u))) await requireInternalUser(db, u)
+  for (const u of new Set([...Object.values(input.roles), ...ts.map(x => x.assigneeId)].filter((u): u is string => !!u))) await requireInternalUser(db, u)
   const personOf = (role: string) => input.roles[role] ?? null
   for (const role of t.roles) if (!personOf(role)) warnings.push({ code: 'role_unassigned', role })
 
@@ -213,7 +208,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
     const s = scheduled?.get(x.key)
     return {
       key: x.key, parentKey: x.parentKey, milestoneKey: x.milestoneKey, title: x.title, description: x.description, priority: x.priority, estimateMinutes: x.estimateMinutes,
-      dueDate: s ? s.dueDate : x.dueDate, role: x.role, assigneeId: x.role ? personOf(x.role) : null,
+      dueDate: s ? s.dueDate : x.dueDate, role: x.role, assigneeId: x.assigneeId !== undefined ? x.assigneeId : x.role ? personOf(x.role) : null, dueOffsetDays: x.dueOffsetDays,
       afterKey: x.afterKey, lagMinDays: x.lagMinDays, lagMaxDays: x.lagMaxDays, parallel: x.parallel, paymentKey: x.paymentKey,
       pinned: !!x.dueDate, unscheduled: s ? s.unscheduled : x.afterKey && !x.dueDate ? (x.lagMinDays == null ? 'open_lag' : 'after_unscheduled') : null, chainWarnings: s?.warnings ?? [],
     }
@@ -221,7 +216,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
   // A phase is due on its own day (as in v0.23.0); without one, with its latest dated task.
   const phaseDue = (key: string, offset: number | null) => at(offset) ?? planTasks.filter(x => x.milestoneKey === key && x.dueDate).map(x => x.dueDate!).sort().pop() ?? null
   const dated = {
-    milestones: ms.map((m, i) => ({ key: m.key, title: m.title, dueDate: phaseDue(m.key, m.offsetDays), tone: toneAt(m.tone, i) })),
+    milestones: ms.map((m, i) => ({ key: m.key, title: m.title, dueDate: phaseDue(m.key, m.offsetDays), tone: toneAt(m.tone, i), offsetDays: m.offsetDays })),
     tasks: planTasks,
     payments: pays.map(p => ({ key: p.key, label: p.label, percent: p.percent, moment: p.moment, milestoneKey: p.milestoneKey, dueDate: p.moment === 'date' ? at(p.offsetDays) : null })),
   }
@@ -232,6 +227,7 @@ export async function plan(db: DbOrTx, actor: Actor, templateId: string, input: 
 /** A task of the plan as the preview shows it (also «Prepara el projecte» and winning with a preview). */
 export const previewTask = (x: PlanTask, people: Map<string, string>) => ({
   key: x.key, parentKey: x.parentKey, milestoneKey: x.milestoneKey, title: x.title, dueDate: x.dueDate, role: x.role, assigneeId: x.assigneeId,
+  priority: x.priority, estimateMinutes: x.estimateMinutes, dueOffsetDays: x.dueOffsetDays,
   assigneeName: x.assigneeId ? people.get(x.assigneeId) ?? null : null, afterKey: x.afterKey, lagMinDays: x.lagMinDays, lagMaxDays: x.lagMaxDays,
   parallel: x.parallel, paymentKey: x.paymentKey, pinned: x.pinned, unscheduled: x.unscheduled, warnings: x.chainWarnings,
 })
@@ -254,7 +250,7 @@ export async function instantiateTemplate(actor: Actor, templateId: string, raw:
       preview: {
         currency: p.currency, contractType: p.t.contractType, budgetMinutes: p.t.budgetMinutes,
         ...(actor.canViewFinance ? { amounts: p.amounts } : {}),
-        milestones: p.milestones.map(m => ({ key: m.key, title: m.title, dueDate: m.dueDate, tone: m.tone })),
+        milestones: p.milestones.map(m => ({ key: m.key, title: m.title, dueDate: m.dueDate, tone: m.tone, offsetDays: m.offsetDays })),
         tasks: p.tasks.map(x => previewTask(x, people)),
         payments: p.payments,
         automations: p.rules.map(r => ({ name: r.name })),
