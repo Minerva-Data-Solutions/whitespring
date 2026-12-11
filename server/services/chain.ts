@@ -1,14 +1,14 @@
 // A project's chain (v0.37.0, offer-to-project 02/04/05): where it comes from (offer, client, service, quotes),
 // «Prepara el projecte» for a project won without preparing it, the chain of tasks with what is «per programar», and
 // rescheduling what follows a task — always previewed, never by itself.
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type DbOrTx } from '../database'
-import { clientAccounts, milestones, plannedProjects, projectPayments, projects, projectTemplates, quotes, tasks, user } from '../database/schema'
+import { clientAccounts, milestones, plannedProjects, projectPayments, projects, projectTemplates, quotes, tasks } from '../database/schema'
 import { addDays } from '../../shared/utils/tz'
 import type { UnscheduledReason } from '../../shared/utils/offer'
 import { paymentsView } from './project-payments'
-import { rescheduleChain, type ChainTask, type SchedWarning } from './templates/schedule'
+import { chainOrder, dateWarnings, rescheduleChain, type ChainTask } from './templates/schedule'
 import { workdays, type Workdays } from './templates/workdays'
 import { requireInternal, type Actor } from './access/actor'
 import { audit } from './audit'
@@ -137,16 +137,10 @@ const asChain = (rows: TaskRow[]): ChainTask[] => rows.map(r => ({ key: r.id, af
 /** Why an open task has no date, what is off about the date it has, and whether it can start (offer-to-project 05). */
 function reading(t: TaskRow, pred: TaskRow | undefined, cal: Workdays) {
   const open = !CLOSED.has(t.status)
-  const warnings: SchedWarning[] = []
-  let unscheduled: UnscheduledReason | null = null
-  if (open && !t.dueDate && t.afterTaskId) unscheduled = t.lagMinDays == null ? 'open_lag' : pred && !pred.dueDate ? 'after_unscheduled' : null
-  if (open && t.dueDate) {
-    if (pred?.dueDate && t.lagMinDays != null) {
-      if (t.dueDate < cal.add(pred.dueDate, t.lagMinDays)) warnings.push('lag_too_short')
-      else if (t.lagMaxDays != null && t.dueDate > cal.add(pred.dueDate, t.lagMaxDays)) warnings.push('lag_exceeded')
-    }
-    if (cal.known && cal.next(t.dueDate) !== t.dueDate) warnings.push('non_working_day')
-  }
+  const unscheduled: UnscheduledReason | null = open && !t.dueDate && t.afterTaskId
+    ? t.lagMinDays == null ? 'open_lag' : pred && !pred.dueDate ? 'after_unscheduled' : null
+    : null
+  const warnings = open && t.dueDate ? dateWarnings(t.dueDate, pred?.dueDate ?? null, t, cal) : []
   return { unscheduled, warnings, ready: open && (!pred || CLOSED.has(pred.status)) }
 }
 
@@ -168,8 +162,9 @@ export async function getChain(actor: Actor, projectId: string) {
   const cal = await calendarFor(db, rows, [p.startDate])
   const byId = new Map(rows.map(r => [r.id, r]))
   const chain = asChain(rows)
-  const people = await nameMap(db, [...new Set(rows.map(r => r.assigneeId).filter((u): u is string => !!u))])
-  const ordered = chainOrderOf(rows)
+  const people = await names(db, [...new Set(rows.map(r => r.assigneeId).filter((u): u is string => !!u))])
+  // A stored chain has no cycles: the writes refuse them.
+  const ordered = chainOrder(rows.map(r => ({ key: r.id, afterKey: r.afterTaskId }))).map(x => byId.get(x.key)!)
   return {
     projectId: p.id, startDate: p.startDate, needsPreparation: p.needsPreparation, calendarKnown: cal.known,
     phases: ms.map(m => ({
@@ -187,25 +182,6 @@ export async function getChain(actor: Actor, projectId: string) {
     }),
     payments,
   }
-}
-
-/** Tasks with each one after its predecessor (a stored chain has no cycles: the writes refuse them). */
-function chainOrderOf(rows: TaskRow[]) {
-  const byId = new Map(rows.map(r => [r.id, r]))
-  const out: TaskRow[] = []
-  const seen = new Set<string>()
-  const visit = (r: TaskRow, depth = 0) => {
-    if (seen.has(r.id) || depth > rows.length) return
-    const pred = r.afterTaskId ? byId.get(r.afterTaskId) : undefined
-    if (pred) visit(pred, depth + 1)
-    if (!seen.has(r.id)) { seen.add(r.id); out.push(r) }
-  }
-  for (const r of rows) visit(r)
-  return out
-}
-
-async function nameMap(db: DbOrTx, ids: string[]) {
-  return new Map((ids.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, ids)) : []).map(u => [u.id, u.name]))
 }
 
 export const RescheduleBody = z.object({

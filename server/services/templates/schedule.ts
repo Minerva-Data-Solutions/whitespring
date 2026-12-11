@@ -41,6 +41,17 @@ export function chainOrder<T extends { key: string, afterKey: string | null }>(t
   return out
 }
 
+/** What a date set by hand warns about: outside the lag after its predecessor's date, or on a non-working day. */
+export function dateWarnings(due: string, predDue: string | null, lag: { lagMinDays: number | null, lagMaxDays: number | null }, cal: Workdays): SchedWarning[] {
+  const out: SchedWarning[] = []
+  if (predDue && lag.lagMinDays != null) {
+    if (due < cal.add(predDue, lag.lagMinDays)) out.push('lag_too_short')
+    else if (lag.lagMaxDays != null && due > cal.add(predDue, lag.lagMaxDays)) out.push('lag_exceeded')
+  }
+  if (cal.known && cal.next(due) !== due) out.push('non_working_day')
+  return out
+}
+
 /** Every task's date from `startDate` (null = no dates) and the working-day calendar. */
 export function scheduleTasks(tasks: SchedTask[], opts: { startDate: string | null, cal: Workdays }): Map<string, Scheduled> {
   const { cal, startDate } = opts
@@ -49,12 +60,7 @@ export function scheduleTasks(tasks: SchedTask[], opts: { startDate: string | nu
     const pred = t.afterKey ? out.get(t.afterKey) : undefined
     const warnings: SchedWarning[] = []
     if (t.dueDate) {
-      if (pred?.dueDate && t.lagMinDays != null) {
-        if (t.dueDate < cal.add(pred.dueDate, t.lagMinDays)) warnings.push('lag_too_short')
-        else if (t.lagMaxDays != null && t.dueDate > cal.add(pred.dueDate, t.lagMaxDays)) warnings.push('lag_exceeded')
-      }
-      if (cal.next(t.dueDate) !== t.dueDate) warnings.push('non_working_day')
-      out.set(t.key, { dueDate: t.dueDate, unscheduled: null, moved: false, warnings })
+      out.set(t.key, { dueDate: t.dueDate, unscheduled: null, moved: false, warnings: dateWarnings(t.dueDate, pred?.dueDate ?? null, t, cal) })
       continue
     }
     if (pred) {

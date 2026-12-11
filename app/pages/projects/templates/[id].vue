@@ -131,7 +131,7 @@ function removeRole(i: number) {
   draft.tasks.forEach((x) => { if (x.roleUid === String(r.uid)) x.roleUid = '' })
   draft.roles.splice(i, 1)
 }
-function addMilestone() { draft.milestones.push({ key: nextKey('m', draft.milestones.map(m => m.key)), title: '', offset: '' }); void focusLast('milestones') }
+function addMilestone() { draft.milestones.push({ key: nextKey('m', draft.milestones.map(m => m.key)), title: '', offset: '', tone: '' }); void focusLast('milestones') }
 function removeMilestone(i: number) {
   const k = draft.milestones[i]!.key
   draft.tasks.forEach((x) => { if (x.milestoneKey === k) x.milestoneKey = '' })
