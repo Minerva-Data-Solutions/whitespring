@@ -85,7 +85,7 @@ Les tres taules filles s'esborren amb la plantilla (`cascade`), però una planti
 substitueix les files filles senceres dins d'una transacció. `projects.template_id`: de quina plantilla ve un projecte,
 només informació (sense FK ni sincronització).
 
-**Plantilles de servei (v0.37.0, migracions 0055–0056):** `project_templates.quote_lines` (jsonb, línies de
+**Plantilles de servei (v0.37.0, migracions 0056–0057):** `project_templates.quote_lines` (jsonb, línies de
 pressupost; només amb la marca de comptabilitat); `project_template_milestones.tone` (un dels sis tons, check);
 `project_template_tasks.after_key`, `lag_min_days`, `lag_max_days` (≥ 0, màxim ≥ mínim), `parallel`, `payment_key`;
 taula `project_template_payments` (`key`, etiqueta, `percent numeric(6,3)` > 0, `moment` `on_win` · `phase_end` ·
@@ -332,7 +332,7 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 | `calendar_busy` | Intervals ocupats llegits dels calendaris | **cap text**: ni títol ni assistents; `tentative` |
 | `calendar_jobs` | Cua de sincronització sobre PostgreSQL | `SKIP LOCKED`, reintents amb espera; mai bloqueja una acció de l'usuari |
 
-### De l'oferta al projecte (v0.37.0, migracions 0055–0056)
+### De l'oferta al projecte (v0.37.0, migracions 0056–0057)
 
 | Taula / columna | Què guarda | Regles |
 |---|---|---|
@@ -363,7 +363,7 @@ També: `user.assistant_notice_at` (avís acceptat), `api_tokens.assistant_threa
 
 ### Cerca sense accents (v0.33.0, migració 0051)
 
-La migració `--custom` 0051 instal·la l'extensió `unaccent` (contrib, a la imatge oficial de PostgreSQL; si no hi és, la migració s'atura amb un missatge clar) i la funció `public.immutable_unaccent(text)`. `GET /search` compara noms i títols amb `immutable_unaccent(lower(…))`; no hi ha índex perquè un `%…%` no el faria servir.
+La migració `--custom` 0051 instal·la l'extensió `unaccent` (contrib, a la imatge oficial de PostgreSQL; si no hi és, la migració s'atura amb un missatge clar) i la funció `public.immutable_unaccent(text)`. `GET /search` compara noms i títols amb `immutable_unaccent(…)`. Des de la v0.36.6, la migració `--custom` 0055 instal·la `pg_trgm` (contrib; si no hi és, s'atura amb un missatge clar) i índexs GIN de trigrames sobre `immutable_unaccent(tasks.title)`, `immutable_unaccent(projects.name)` i `immutable_unaccent(client_accounts.name)` (`*_trgm`), que serveixen tant `ilike '%…%'` com l'operador de similitud `<%`.
 
 ## Migracions
 

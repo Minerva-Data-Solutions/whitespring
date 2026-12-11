@@ -523,7 +523,7 @@ export const routes = {
   unlinkDocumentTask: op({ confirm: 'destructive', method: 'delete', path: '/client-documents/{id}/tasks/{taskId}', tag: 'Client documents', auth: 'any', summary: 'Unlink a task', params: z.object({ id, taskId: id }), response: Ok }),
 
   // ---- search
-  search: op({ method: 'get', path: '/search', tag: 'Search', auth: 'any', summary: 'Find visible clients, projects and tasks by name, ignoring accents and case (up to 8 of each; open tasks first)', query: z.object({ q: z.string().min(2).max(100) }), response: R.SearchResults }),
+  search: op({ method: 'get', path: '/search', tag: 'Search', auth: 'any', summary: 'Find visible tasks, projects and clients by name: every word in any order, ignoring accents and case; words of 5+ letters also tolerate typos (close matches come after exact ones, and only when exact ones do not fill the list). Tasks in progress first, then pending/ready, blocked, and in review/done/cancelled last; active projects and clients first', query: z.object({ q: z.string().min(2).max(100) }), response: R.SearchResults }),
   searchSuggestions: op({ method: 'get', path: '/search/suggestions', tag: 'Search', auth: 'any', summary: 'What to offer before typing: `mine` (my open tasks, by due date then priority) and `recent` (visible tasks where I logged time, had a planned block or made a change in the last 14 days, most recent first); up to 8 each', response: R.SearchSuggestions }),
 
   // ---- notifications (own inbox)

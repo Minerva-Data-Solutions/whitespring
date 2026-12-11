@@ -1151,9 +1151,12 @@ export const SearchTask = z.object({
   assigneeName: n(z.string()).meta({ description: 'Who it is assigned to; null = nobody' }), dueDate: n(date), priority: z.enum(TASK_PRIORITIES),
 }).meta({ id: 'SearchTask' })
 export const SearchResults = z.object({
-  clients: z.array(z.object({ id, name: z.string() })),
-  projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()) })),
-  tasks: z.array(SearchTask),
+  clients: z.array(z.object({ id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage }))
+    .meta({ description: 'Active clients first, then the open pipeline (proposal sent, talking, prospect), on hold, lost; inactive last; up to 8' }),
+  projects: z.array(z.object({ id, name: z.string(), clientName: n(z.string()), status: z.enum(PROJECT_STATUSES) }))
+    .meta({ description: 'Active first, then draft, on hold, completed, archived; up to 8' }),
+  tasks: z.array(SearchTask)
+    .meta({ description: 'In progress first, then pending and ready, blocked, in review, done, cancelled; within each, best title match then most recently changed; up to 10' }),
 }).meta({ id: 'SearchResults' })
 export const SearchSuggestions = z.object({
   mine: z.array(SearchTask).meta({ description: 'My open tasks, by due date (none last) then priority; up to 8' }),
