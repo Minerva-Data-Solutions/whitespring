@@ -83,6 +83,41 @@ async function go(n: Notice) {
   await refresh()
   await navigateTo(n.path)
 }
+// v0.38.0: one notice read without opening it, from its ✓ or (touch only) a swipe left past 80 px. The team's bell
+// only: the portal keeps its plain list. Focus goes back to the row, which keeps its place or moves under «Ja llegits».
+const canMark = computed(() => props.base === '/api/v1/me')
+async function markRead(n: Notice) {
+  await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { ids: [n.id] } }).catch(() => {})
+  await refresh()
+  await nextTick()
+  panel.value?.querySelector<HTMLElement>(`[data-notice="${n.id}"]`)?.focus()
+}
+const SWIPE_PX = 80
+const swipe = reactive<{ id: string | null, x0: number, y0: number, dx: number, moved: boolean }>({ id: null, x0: 0, y0: 0, dx: 0, moved: false })
+function swipeStart(ev: PointerEvent, n: Notice) {
+  if (ev.pointerType !== 'touch' || !canMark.value || n.readAt) return
+  Object.assign(swipe, { id: n.id, x0: ev.clientX, y0: ev.clientY, dx: 0, moved: false })
+}
+function swipeMove(ev: PointerEvent) {
+  if (!swipe.id) return
+  const dx = ev.clientX - swipe.x0
+  // A mostly vertical drag is the list scrolling, not a swipe.
+  if (!swipe.moved && Math.abs(ev.clientY - swipe.y0) > Math.abs(dx)) { swipe.id = null; return }
+  swipe.moved ||= Math.abs(dx) > 8
+  swipe.dx = Math.min(0, dx)
+}
+function swipeEnd(n: Notice) {
+  if (swipe.id !== n.id) return
+  const past = swipe.dx < -SWIPE_PX
+  swipe.id = null
+  swipe.dx = 0
+  if (past) void markRead(n)
+}
+// A swipe that ends on the row is not a tap that opens it.
+function tap(n: Notice) {
+  if (swipe.moved) { swipe.moved = false; return }
+  void go(n)
+}
 async function readAll() {
   await $fetch<unknown>(`${props.base}/notifications/read` as string, { method: 'POST', body: { all: true } }).catch(() => {})
   await refresh()
@@ -120,13 +155,23 @@ const uid = useId()
           <template v-for="g in groups" :key="g.key">
             <p v-if="g.label" :id="`${uid}-${g.key}`" class="px-2 pt-3 pb-1 text-xs font-semibold muted border-t border-[var(--line)] mt-1">{{ g.label }}</p>
             <ul :aria-labelledby="g.label ? `${uid}-${g.key}` : undefined" :data-notice-group="g.key">
-              <li v-for="n in g.items" :key="n.id">
-                <button type="button" class="w-full text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @click="go(n)">
+              <li
+                v-for="n in g.items" :key="n.id" class="flex items-stretch gap-1 notice-row"
+                :style="swipe.id === n.id && swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined"
+                @pointerdown="swipeStart($event, n)" @pointermove="swipeMove" @pointerup="swipeEnd(n)" @pointercancel="swipe.id = null; swipe.dx = 0"
+              >
+                <button type="button" :data-notice="n.id" class="flex-1 min-w-0 text-left px-2 py-2.5 rounded-field hover:bg-base-200 focus-visible:bg-base-200 flex gap-2.5" @click="tap(n)">
                   <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="n.readAt ? 'bg-transparent' : 'bg-primary'" :aria-label="n.readAt ? undefined : t('notify.unread')" />
                   <span class="flex-1 min-w-0">
                     <span class="block text-sm" :class="{ 'font-semibold': !n.readAt }">{{ text(n) }}</span>
                     <span class="block text-meta muted">{{ when(n.createdAt) }}</span>
                   </span>
+                </button>
+                <button
+                  v-if="canMark && !n.readAt" type="button" class="btn btn-ghost btn-square min-h-11 min-w-11 self-center shrink-0"
+                  :title="t('notify.markOne')" :aria-label="`${t('notify.markOne')}: ${text(n)}`" @click="markRead(n)"
+                >
+                  <AppIcon name="check" :size="16" />
                 </button>
               </li>
             </ul>

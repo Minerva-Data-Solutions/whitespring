@@ -4825,6 +4825,7 @@
     "title": "Avisos",
     "empty": "No tens cap avís.",
     "markAll": "Marca-ho tot com a llegit",
+    "markOne": "Marca com a llegit",
     "open": "Obre els avisos",
     "pushTest": "Notificació de prova: en aquest dispositiu funcionen.",
     "task_assigned": "T'han assignat la tasca «{title}»",

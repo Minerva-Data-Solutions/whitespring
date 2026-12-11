@@ -979,3 +979,6 @@ button.sk-key[aria-pressed="true"] { outline: 3px solid var(--focus); outline-of
   .modal-box { scale: none; translate: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* v0.38.0: a notice row follows the finger left (swipe to mark it read); a vertical drag still scrolls the list. */
+.notice-row { touch-action: pan-y; }
