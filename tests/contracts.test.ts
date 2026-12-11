@@ -12,6 +12,7 @@ import { createArea, listAreas, setAreaMember, updateArea } from '../server/serv
 import { moveProject } from '../server/services/project-move'
 import { listBudgetRevisions, reviseBudget } from '../server/services/budgets'
 import { changeBudget, getProjectTracking } from '../server/services/tracking'
+import { getProjectsTimeline } from '../server/services/timeline'
 import { feedStatus } from '../server/services/calendar'
 import { inviteClientUser, listClientAccess, portalMe } from '../server/services/client-access'
 import { addExternalRef, createProject, getProject, listProjects, saveMilestone, updateProject } from '../server/services/projects'
@@ -452,6 +453,7 @@ beforeAll(async () => {
   r('changeBudget', await changeBudget(admin, project.id, { version: p.version, budgetMinutes: 720, agreedAmount: p.budget?.agreedAmount ?? null }))
   r('getProjectTracking', await getProjectTracking(admin, project.id))
   r('listProjects', await listProjects(admin))
+  r('getProjectsTimeline', await getProjectsTimeline(admin))
 
   const task = r('createTask', await createTask(admin, project.id, { title: 'Build', estimateMinutes: 60, dueDate: '2026-12-01' })) as { id: string, version: number }
   const updatedTask = r('updateTask', await updateTask(admin, task.id, task.version, { status: 'in_progress' })) as { version: number }

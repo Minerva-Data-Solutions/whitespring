@@ -12,6 +12,7 @@ const q = usePersistedRef('projects.q', '')
 // Ordered on the server; by default the worst health first (then due date and name), so what needs attention leads.
 const SORTS = ['health', 'name', 'due'] as const
 const sort = usePersistedRef<typeof SORTS[number]>('projects.sort', 'health')
+const view = usePersistedRef<'timeline' | 'list'>('projects.view', 'timeline')
 // Each project's health is read now with the reader's permissions (as the portfolio): the search waits for a pause in typing.
 const qSent = ref(q.value)
 let qTimer: ReturnType<typeof setTimeout> | undefined
@@ -168,6 +169,13 @@ async function createFromTemplate() {
           </div>
         </div>
       </form>
+      <!-- Línia de temps | Llista (visual-redesign 01): the view is remembered; the timeline has its own window. -->
+      <div class="join self-start" role="group" :aria-label="t('timeline.view')">
+        <button type="button" class="join-item btn btn-sm gap-1.5" :class="view === 'timeline' ? 'pick-on' : ''" :aria-pressed="view === 'timeline'" @click="view = 'timeline'"><AppIcon name="plan" :size="16" />{{ t('timeline.timeline') }}</button>
+        <button type="button" class="join-item btn btn-sm gap-1.5" :class="view === 'list' ? 'pick-on' : ''" :aria-pressed="view === 'list'" @click="view = 'list'"><AppIcon name="list" :size="16" />{{ t('timeline.list') }}</button>
+      </div>
+      <ProjectsTimeline v-if="view === 'timeline'" />
+      <template v-else>
       <div class="flex flex-wrap gap-2 sm:gap-3 items-center" role="search" :aria-label="t('projects.title')">
         <label class="input input-sm w-full sm:w-72"><AppIcon name="search" :size="16" /><span class="sr-only">{{ t('common.search') }}</span><input v-model="q" type="search" :placeholder="t('common.search')"></label>
         <select v-model="areaId" class="select select-sm w-full sm:w-auto" :aria-label="t('common.area')">
@@ -223,6 +231,7 @@ async function createFromTemplate() {
           </tbody>
         </table>
       </div>
+      </template>
     </div>
   </div>
 </template>

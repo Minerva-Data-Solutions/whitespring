@@ -5805,5 +5805,41 @@
       "saveRevision": "Desa la revisió {n}",
       "unchanged": "Cap canvi al pressupost."
     }
+  },
+  "timeline": {
+    "view": "Vista",
+    "timeline": "Línia de temps",
+    "list": "Llista",
+    "today": "Avui",
+    "previous": "Mesos anteriors",
+    "next": "Mesos següents",
+    "legend": "Llegenda",
+    "legendRange": "De l'inici a l'entrega",
+    "legendDone": "Tasques fetes",
+    "legendLate": "Passat de data",
+    "group": {
+      "active": "En marxa",
+      "on_hold": "En espera",
+      "draft": "Esborranys"
+    },
+    "count": "{done} de {total} fetes",
+    "doneOf": "{done} de {total} tasques fetes ({pct} %)",
+    "noTasks": "Sense tasques",
+    "elapsed": "ha passat el {pct} % del termini",
+    "due": "entrega {date}",
+    "dueNoStart": "entrega {date}, sense inici",
+    "startNoDue": "inici {date}, sense entrega",
+    "overdue": "Vençut avui | Vençut fa 1 dia | Vençut fa {n} dies",
+    "blocked": "Cap tasca bloquejada | 1 tasca bloquejada | {n} tasques bloquejades",
+    "startsOn": "comença el {date}",
+    "endsOn": "acaba el {date}",
+    "before": "abans d'aquests mesos",
+    "after": "després d'aquests mesos",
+    "noDates": "Sense dates",
+    "showTasks": "Tasques obertes de {name}",
+    "noOpenTasks": "Cap tasca oberta.",
+    "openProject": "Obre el projecte",
+    "emptyTitle": "Cap projecte en marxa",
+    "emptyText": "Els projectes actius, en espera i esborranys surten aquí amb les seves dates."
   }
 }

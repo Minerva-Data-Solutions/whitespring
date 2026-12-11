@@ -1040,6 +1040,17 @@ export const HourlyPriceSet = z.object({
   hourlyAmount: n(money), validFrom: n(date),
 }).meta({ id: 'HourlyPriceSet' })
 const HealthLevelSlim = z.enum(['ok', 'at_risk', 'off_track'])
+export const ProjectsTimeline = z.object({
+  today: date,
+  items: z.array(z.object({
+    id, name: z.string(), status: z.enum(['active', 'on_hold', 'draft']), startDate: n(date), dueDate: n(date),
+    client: n(z.object({ id, name: z.string() })),
+    tasks: z.object({ done: z.number().int(), total: z.number().int().meta({ description: 'Not cancelled; 0 = no tasks (no percentage, never 0 %)' }) }),
+    overdueDays: n(z.number().int()).meta({ description: 'Days past the due date with open tasks; null otherwise' }),
+    blockedTasks: z.number().int(),
+    healthLevel: n(z.enum(['on_track', 'at_risk', 'off_track', 'not_evaluable'])).meta({ description: 'The team\'s stored reading; null for drafts or before the first reading' }),
+  })),
+}).meta({ id: 'ProjectsTimeline' })
 export const ProjectTracking = z.object({
   projectId: id, version: z.number().int(), contractType: z.enum(['hourly', 'fixed_price', 'hour_bank']), currency: z.string(),
   today: date, startDate: n(date), dueDate: n(date),

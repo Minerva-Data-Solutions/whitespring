@@ -602,6 +602,9 @@ kbd, .kbd { border: 1.5px solid var(--color-base-300); border-bottom-width: 2.5p
    hours over the budget striped in the incident colour. */
 .tracking-warn { background: repeating-linear-gradient(45deg, var(--tone-sand) 0 4px, var(--color-base-100) 4px 7px); }
 .tracking-over { background: repeating-linear-gradient(45deg, var(--late) 0 4px, var(--color-base-100) 4px 7px); }
+/* Línia de temps (visual-redesign 01): on hold hatched one way, past the due date hatched in the incident colour. */
+.timeline-held { background: repeating-linear-gradient(-45deg, var(--color-base-200) 0 4px, color-mix(in oklab, var(--color-base-content) 18%, var(--color-base-200)) 4px 5px); }
+.timeline-late { border: 1.5px solid var(--late); background: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in oklab, var(--late) 45%, transparent) 4px 6px); }
 .status-pill { background-color: var(--tone-fill, var(--color-base-100)); border: 1.5px solid var(--pill-edge); border-radius: 999px; font-weight: 600; color: var(--color-base-content); }
 /* A pill that is a control (a status to change) keeps the fields' outline: 3:1 like any control. */
 select.status-pill { border-color: var(--field-line); }
