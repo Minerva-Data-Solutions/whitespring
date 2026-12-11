@@ -26,7 +26,7 @@ function itemLink(i: HealthItem) {
 const itemWhen = (i: HealthItem) => (i.dueDate ? t('health.itemOverdue', { date: longDate(i.dueDate) }) : i.since ? lowerFirst(dated('since', i.since)) : '')
 const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1)
 
-// ---- acknowledging: a small form (reason required; until tomorrow..today + 30, today + 14 proposed)
+// ---- acknowledging: a small form (note optional, read only with finance; until tomorrow..today + 30, today + 14 proposed)
 const dlg = ref<HTMLDialogElement | null>(null)
 const tz = useTz()
 const today = computed(() => todayInTz(tz.value))
@@ -54,7 +54,7 @@ async function saveAck() {
   saving.value = true
   try {
     data.value = await $fetch<ProjectHealthView>(`/api/v1/projects/${props.projectId}/health/acknowledgements` as string, {
-      method: 'POST', headers: { 'Idempotency-Key': key }, body: { signal: form.signal, reason: form.reason, until: form.until },
+      method: 'POST', headers: { 'Idempotency-Key': key }, body: { signal: form.signal, reason: form.reason.trim() || null, until: form.until },
     })
     emit('changed')
     toasts.success(t('health.ack.saved', { until: dated('until', form.until) }))
@@ -127,7 +127,8 @@ defineExpose({ refresh })
               <div class="flex-1 min-w-56">
                 <div class="font-semibold">{{ signalName(s.code) }} <span class="badge badge-sm badge-ghost">{{ t('health.card.acknowledged') }}</span></div>
                 <p class="text-sm">{{ detail(s) }}</p>
-                <p class="text-sm mt-1">«{{ s.acknowledgement!.reason }}»</p>
+                <p v-if="s.acknowledgement!.reason" class="text-sm mt-1">«{{ s.acknowledgement!.reason }}»</p>
+                <p v-else-if="s.acknowledgement!.hasNote" class="text-meta muted mt-1">{{ t('health.card.hiddenNote') }}</p>
                 <p class="text-meta muted">{{ s.acknowledgement!.createdByName }} · {{ dated('until', s.acknowledgement!.until) }}</p>
               </div>
               <button v-if="canManage" type="button" class="btn btn-sm btn-ghost underline" :aria-label="t('health.card.withdrawSignal', { signal: signalName(s.code) })" @click="withdraw(s)">{{ t('health.card.withdraw') }}</button>
@@ -156,7 +157,7 @@ defineExpose({ refresh })
         <p class="text-sm muted">{{ t('health.ack.help') }}</p>
         <label class="form-control">
           <span class="label">{{ t('health.ack.reason') }}</span>
-          <textarea id="health-ack-reason" v-model="form.reason" required maxlength="500" rows="3" class="textarea textarea-sm w-full" aria-describedby="health-ack-reason-help" />
+          <textarea id="health-ack-reason" v-model="form.reason" maxlength="500" rows="3" class="textarea textarea-sm w-full" aria-describedby="health-ack-reason-help" />
           <span id="health-ack-reason-help" class="text-meta muted mt-1">{{ t('health.ack.reasonHelp') }}</span>
         </label>
         <label class="form-control">

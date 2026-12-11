@@ -69,7 +69,7 @@ const VIEWS: View[] = [
   { name: 'projects-portfolio', role: 'admin', path: '/projects?tab=portfolio' },
   { name: 'projects-portfolio-member', role: 'member', path: '/projects?tab=portfolio&level=at_risk,off_track' },
   { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary` },
-  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Reconeix «Fites vençudes»' },
+  { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=summary`, open: 'Ho sé: «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
   // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
   // editing (the theme read, its ignored keys and the sample).

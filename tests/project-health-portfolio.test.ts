@@ -142,21 +142,19 @@ describe('portfolio (OR-2)', () => {
     expect((await listPortfolio(ana)).items.map(r => r.name)).toEqual(['Privat', 'Studio'])
   })
 
-  it('B3: economics only for a reader with finance; without it the level is the team one and nothing reveals amounts', async () => {
+  it('B3: every reader gets the same level (no finance reading); nothing reveals amounts without finance', async () => {
     const { admin, ana, fin, area } = await setup()
-    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00', budgetMinutes: 60 })
     const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
     const start = ago(1)
-    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // no rate: unknown cost
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // the whole hours budget
     const forFin = (await listPortfolio(fin)).items[0]!
-    expect(forFin).toMatchObject({ level: 'at_risk', since: null })
-    expect(forFin.signals.find(s => s.code === 'cost_incomplete')).toMatchObject({ state: 'active' })
     const forAna = (await listPortfolio(ana)).items[0]!
-    expect(forAna.level).toBe('on_track')
-    expect(forAna.since).not.toBeNull()
-    expect(forAna.signals.find(s => s.code === 'cost_incomplete')).toBeUndefined()
+    expect(forFin).toMatchObject({ level: 'off_track' })
+    expect(forAna.level).toBe(forFin.level)
+    expect(forAna.signals.find(s => s.code === 'hours_budget')).toMatchObject({ state: 'active', level: 'off_track', value: '100.0' })
     expect(JSON.stringify(forAna)).not.toContain('1000')
-    expect((await listPortfolio(ana, { level: ['at_risk'] })).items).toEqual([])
+    expect((await listPortfolio(ana, { level: ['off_track'] })).items).toHaveLength(1)
   })
 
   it('the stored project list carries the team\'s stored level (no economics); none for completed ones or before a reading', async () => {
@@ -169,42 +167,42 @@ describe('portfolio (OR-2)', () => {
     expect((await listProjects(ana)).find(p => p.id === risk.id)!.healthLevel).toBeNull()
   })
 
-  it('GET /projects reads the reader\'s health now: the same level as the portfolio, economics only with finance', async () => {
+  it('GET /projects reads the health now: the same level as the portfolio, for every reader', async () => {
     const { admin, ana, fin, area } = await setup()
-    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00', budgetMinutes: 60 })
     const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
     const start = ago(1)
-    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // no rate: unknown cost
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // the whole hours budget
     const draft = await createProject(ana, { areaId: area.id, name: 'Esborrany', status: 'draft' })
     const done = await createProject(ana, { areaId: area.id, name: 'Acabat', status: 'completed' })
     // No reading stored yet: it is evaluated now, not «not evaluated yet».
     const level = async (actor: Actor, id: string) => (await listProjects(actor, {}, { health: 'reader' })).find(x => x.id === id)!.healthLevel
-    expect(await level(fin, p.id)).toBe('at_risk') // cost_incomplete, with finance
+    expect(await level(fin, p.id)).toBe('off_track')
     expect(await level(fin, p.id)).toBe((await listPortfolio(fin)).items.find(r => r.projectId === p.id)!.level)
-    expect(await level(ana, p.id)).toBe('on_track')
+    expect(await level(ana, p.id)).toBe('off_track')
     expect(await level(ana, p.id)).toBe((await listPortfolio(ana)).items.find(r => r.projectId === p.id)!.level)
     expect(await level(ana, draft.id)).toBe('not_evaluable')
     expect(await level(ana, done.id)).toBeNull()
-    // By default (GET /projects without `health`): the team's stored reading, never economics, and nothing evaluated.
+    // By default (GET /projects without `health`): the stored reading, nothing evaluated.
     const stored = async (id: string) => (await listProjects(fin, {})).find(x => x.id === id)!.healthLevel
-    expect(await stored(p.id)).toBe('on_track') // the team reading the reader's reading just stored: no cost signal
+    expect(await stored(p.id)).toBe('off_track')
     expect(await getProject(fin, p.id)).not.toHaveProperty('healthLevel') // GET /projects/{id} without `health=true`
   })
 
-  it('GET /projects/{id} carries the same level as the list and its main reason (a serious signal first), economics only with finance', async () => {
+  it('GET /projects/{id} carries the same level as the list and its main reason (a serious signal first)', async () => {
     const { admin, ana, fin, area } = await setup()
-    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00', budgetMinutes: 60 })
     const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
     const start = ago(1)
-    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // no rate: unknown cost
+    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: start, endedAt: new Date(start.getTime() + 3_600_000), source: 'manual' }) // the whole hours budget
     const head = async (actor: Actor, id: string) => {
       const { healthLevel, healthSignal } = await getProject(actor, id, { health: true })
       return { healthLevel, healthSignal }
     }
     const listed = async (actor: Actor, id: string) => (await listProjects(actor, {}, { health: 'reader' })).find(x => x.id === id)!.healthLevel
-    expect(await head(fin, p.id)).toEqual({ healthLevel: 'at_risk', healthSignal: 'cost_incomplete' })
+    expect(await head(fin, p.id)).toEqual({ healthLevel: 'off_track', healthSignal: 'hours_budget' })
     expect((await head(fin, p.id)).healthLevel).toBe(await listed(fin, p.id))
-    expect(await head(ana, p.id)).toEqual({ healthLevel: 'on_track', healthSignal: null }) // no finance: no cost signal
+    expect(await head(ana, p.id)).toEqual({ healthLevel: 'off_track', healthSignal: 'hours_budget' })
     expect((await head(ana, p.id)).healthLevel).toBe(await listed(ana, p.id))
 
     // Off track and at risk at once: the serious one is the main reason, as the portfolio row's first line.
@@ -249,10 +247,10 @@ describe('acknowledgements (OR-3)', () => {
     const h = await acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: '  El client ho sap  ', until: addDays(d, 14) })
     expect(h.level).toBe('on_track')
     expect(h.signals.find(s => s.code === 'milestone_overdue')).toMatchObject({
-      state: 'acknowledged', acknowledgement: { reason: 'El client ho sap', until: addDays(d, 14), createdBy: ana.userId, createdByName: 'Ana' },
-    })
+      state: 'acknowledged', acknowledgement: { reason: null, hasNote: true, until: addDays(d, 14), createdBy: ana.userId, createdByName: 'Ana' },
+    }) // the note is read only with finance, which Ana lacks
     const [stored] = await db().select().from(projectHealthAcks).where(eq(projectHealthAcks.projectId, p.id))
-    expect(stored).toMatchObject({ levelAt: 'at_risk', endedAt: null })
+    expect(stored).toMatchObject({ levelAt: 'at_risk', endedAt: null, reason: 'El client ho sap' })
     expect(stored!.itemsAt).toHaveLength(1)
     const audits = await db().select().from(auditEvents).where(eq(auditEvents.resourceId, p.id))
     expect(audits.map(a => a.action)).toContain('project_health.acknowledge')
@@ -289,11 +287,13 @@ describe('acknowledgements (OR-3)', () => {
     const p = await atRisk(ana, area.id, 'Web')
     const d = await today()
     await expectFail(acknowledgeSignal(ana, p.id, { signal: 'tasks_blocked', reason: 'X', until: addDays(d, 5) }), 409, 'signal_not_active')
-    await expectFail(acknowledgeSignal(ana, p.id, { signal: 'cost_incomplete', reason: 'X', until: addDays(d, 5) }), 409, 'signal_not_active') // not in her reading
+    await expectFail(acknowledgeSignal(ana, p.id, { signal: 'cost_incomplete', reason: 'X', until: addDays(d, 5) }), 409, 'signal_not_active') // no longer evaluated
     await expectFail(acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: 'X', until: d }), 400, 'invalid_until')
     await expectFail(acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: 'X', until: addDays(d, 31) }), 400, 'invalid_until')
-    await expectFail(acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: '   ', until: addDays(d, 2) }), 400, 'validation_error')
-    expect((await acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: 'X', until: addDays(d, 1) })).level).toBe('on_track')
+    // The note is optional (visual-redesign): a blank one is no note.
+    const h = await acknowledgeSignal(ana, p.id, { signal: 'milestone_overdue', reason: '   ', until: addDays(d, 1) })
+    expect(h.level).toBe('on_track')
+    expect(h.signals.find(s => s.code === 'milestone_overdue')!.acknowledgement).toMatchObject({ reason: null, hasNote: false })
   })
 
   it('an Idempotency-Key retry returns the health instead of a conflict', async () => {
@@ -319,35 +319,18 @@ describe('acknowledgements (OR-3)', () => {
     expect(await db().select().from(projectHealthAcks).where(sql`ended_at is null`)).toHaveLength(12)
   })
 
-  it('an acknowledged cost_incomplete ends when another session without a cost takes the place of the one silenced', async () => {
+  it('an acknowledged hours_budget at Avís ends when it reaches the whole budget (worsened)', async () => {
     const { admin, ana, area } = await setup()
-    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
-    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
-    const at = (d: number) => ({ userId: ana.userId, taskId: t.id, startedAt: ago(d), endedAt: new Date(ago(d).getTime() + 3_600_000), source: 'manual' as const })
-    const [first] = await db().insert(timeEntries).values(at(2)).returning() // no rate: unknown cost
-    await acknowledgeSignal(admin, p.id, { signal: 'cost_incomplete', reason: 'Tarifa pendent', until: addDays(await today(), 5) })
-    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'cost_incomplete')).toMatchObject({ state: 'acknowledged' })
-    // Same count, another session: not what was acknowledged.
-    await db().delete(timeEntries).where(eq(timeEntries.id, first!.id))
-    await db().insert(timeEntries).values(at(1))
+    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, budgetMinutes: 100 })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    const at = (d: number, minutes: number) => ({ userId: ana.userId, taskId: t.id, startedAt: ago(d), endedAt: new Date(ago(d).getTime() + minutes * 60_000), source: 'manual' as const })
+    await db().insert(timeEntries).values(at(2, 80))
+    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'hours_budget')).toMatchObject({ state: 'active', level: 'at_risk' })
+    await acknowledgeSignal(admin, p.id, { signal: 'hours_budget', until: addDays(await today(), 5) })
+    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'hours_budget')).toMatchObject({ state: 'acknowledged' })
+    await db().insert(timeEntries).values(at(1, 20))
     const h = await getProjectHealth(admin, p.id)
-    expect(h.signals.find(s => s.code === 'cost_incomplete')).toMatchObject({ state: 'active', value: '1', acknowledgement: null })
-    expect((await db().select().from(projectHealthAcks))[0]).toMatchObject({ endReason: 'worsened' })
-  })
-
-  it('an acknowledgement of the budget by amount never silences the budget by minutes, nor shows its reason without finance', async () => {
-    const { admin, ana, area } = await setup()
-    const p = await createProject(admin, { areaId: area.id, name: 'Web', ownerId: ana.userId, agreedAmount: '1000.00' })
-    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
-    await db().insert(directCosts).values({ projectId: p.id, description: 'Llicències', amount: '900.00', currency: 'EUR', incurredOn: await today(), createdBy: admin.userId })
-    expect((await getProjectHealth(admin, p.id)).signals.find(s => s.code === 'budget_ahead')).toMatchObject({ state: 'active', basis: 'amount' })
-    await acknowledgeSignal(admin, p.id, { signal: 'budget_ahead', reason: 'Marge de 900 € pactat', until: addDays(await today(), 5) })
-    // An hours budget now: the same signal, another basis and another risk.
-    await db().insert(timeEntries).values({ userId: ana.userId, taskId: t.id, startedAt: ago(1), endedAt: new Date(ago(1).getTime() + 3_600_000), source: 'manual' })
-    await db().insert(budgetRevisions).values({ projectId: p.id, revision: 2, agreedAmount: '1000.00', budgetMinutes: 60, effectiveDate: await today(), createdBy: admin.userId })
-    const forAna = await getProjectHealth(ana, p.id)
-    expect(forAna.signals.find(s => s.code === 'budget_ahead')).toMatchObject({ state: 'active', basis: 'minutes', acknowledgement: null })
-    expect(JSON.stringify(forAna)).not.toContain('900')
+    expect(h.signals.find(s => s.code === 'hours_budget')).toMatchObject({ state: 'active', level: 'off_track', acknowledgement: null })
     expect((await db().select().from(projectHealthAcks))[0]).toMatchObject({ endReason: 'worsened' })
   })
 

@@ -8,7 +8,7 @@ export interface HealthSignalView {
   code: HealthCode, state: 'active' | 'ok' | 'not_evaluable' | 'acknowledged', level: 'at_risk' | 'off_track' | null
   reason: string | null, since: string | null, value: string | null, threshold: string | null, basis: 'minutes' | 'amount' | null
   items?: HealthItem[]
-  acknowledgement: { id: string, reason: string | null, until: string, createdBy: string, createdByName: string, createdAt: string } | null
+  acknowledgement: { id: string, reason: string | null, hasNote: boolean, until: string, createdBy: string, createdByName: string, createdAt: string } | null
 }
 export interface ProjectHealthView {
   projectId: string, name: string, ownerId: string, level: HealthLevel | null, since: string | null
@@ -43,6 +43,7 @@ export function useHealth() {
       case 'budget_ahead': return t(s.basis === 'amount' ? 'health.detail.budget_ahead_amount' : 'health.detail.budget_ahead_minutes', { value: num(s.value), threshold: num(s.threshold) })
       case 'project_due': return n < 0 ? t('health.detail.project_due_past', { n: -n }) : n === 0 ? t('health.detail.project_due_today') : t('health.detail.project_due_left', { n, threshold: s.threshold })
       case 'inactive': return t('health.detail.inactive', { value: s.value, threshold: s.threshold })
+      case 'hours_budget': return t('health.detail.hours_budget', { value: num(s.value), warn: num(s.threshold), limit: 100 })
       case 'hour_bank_exhausted': return s.value == null ? t('health.detail.hour_bank_exhausted_none') : t('health.detail.hour_bank_exhausted', { value: num(s.value) })
       default: return t(`health.detail.${s.code}`, { n, threshold: s.threshold }, n)
     }
@@ -54,6 +55,7 @@ export function useHealth() {
     if (s.code === 'budget_ahead') return t(s.basis === 'amount' ? 'health.short.budget_ahead_amount' : 'health.short.budget_ahead_minutes', { value: num(s.value), threshold: num(s.threshold) })
     if (s.code === 'project_due' && n > 0) return t('health.short.project_due_left', { n })
     if (s.code === 'inactive') return t('health.short.inactive', { value: s.value })
+    if (s.code === 'hours_budget') return t('health.short.hours_budget', { value: num(s.value) })
     return detail(s)
   }
   const solveLink = (projectId: string, code: HealthCode) => ({ path: `/projects/${projectId}`, query: SOLVE[code] })

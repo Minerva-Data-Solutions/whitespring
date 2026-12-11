@@ -66,35 +66,6 @@ async function quiet(projectId: string, days: number) {
 }
 
 describe('signals (project-health 02)', () => {
-  it('budget_ahead: no budget, no progress (B1), ok, at risk and off track; minutes first', async () => {
-    const { ana, area } = await setup()
-    const none = await project(ana, area.id)
-    expect(signal(await getProjectHealth(ana, none.id), 'budget_ahead')).toMatchObject({ state: 'not_evaluable', reason: 'no_budget', level: null })
-
-    const p = await project(ana, area.id, { budgetMinutes: 600 })
-    const t1 = await createTask(ana, p.id, { title: 'Disseny' })
-    await session(ana.userId, t1.id, 60)
-    let h = await getProjectHealth(ana, p.id)
-    expect(h.progress).toBeNull()
-    expect(signal(h, 'budget_ahead')).toMatchObject({ state: 'not_evaluable', reason: 'no_progress' })
-
-    // Estimates: 300 done of 600 → progress 50 %. Consumption 60/600 = 10 % → ok.
-    await updateTask(ana, t1.id, t1.version, { estimateMinutes: 300, status: 'done' })
-    await createTask(ana, p.id, { title: 'Codi', estimateMinutes: 300 })
-    await createTask(ana, p.id, { title: 'Sense estimació' })
-    h = await getProjectHealth(ana, p.id)
-    expect(h.progress).toEqual({ doneMinutes: 300, totalMinutes: 600, unestimatedTasks: 1 })
-    expect(signal(h, 'budget_ahead')).toMatchObject({ state: 'ok', value: '10.0', threshold: '65.0', basis: 'minutes' })
-    // 420 minutes: 70 % ≥ 50 + 15 → at risk.
-    await session(ana.userId, t1.id, 360, 2)
-    expect(signal(await getProjectHealth(ana, p.id), 'budget_ahead')).toMatchObject({ state: 'active', level: 'at_risk', value: '70.0' })
-    // Over 100 % is serious (B2): the project is off track whatever the rest says.
-    await session(ana.userId, t1.id, 200, 3)
-    h = await getProjectHealth(ana, p.id)
-    expect(signal(h, 'budget_ahead')).toMatchObject({ state: 'active', level: 'off_track' })
-    expect(h.level).toBe('off_track')
-  })
-
   it('milestone_overdue: open, past due and with open tasks; a milestone without open tasks does not count', async () => {
     const { ana, area } = await setup()
     const p = await project(ana, area.id)
@@ -111,7 +82,7 @@ describe('signals (project-health 02)', () => {
     expect(signal(h, 'milestone_overdue')!.state).toBe('ok')
   })
 
-  it('project_due: no due date, past with open work (serious), close with too much pending, far away', async () => {
+  it('project_due: no due date, past with open work (serious); close to it is no risk any more (visual-redesign 03)', async () => {
     const { ana, area } = await setup()
     const d = await today()
     const nodue = await project(ana, area.id)
@@ -128,9 +99,9 @@ describe('signals (project-health 02)', () => {
     const soon = await project(ana, area.id, { dueDate: addDays(d, 3) })
     const a = await createTask(ana, soon.id, { title: 'A', estimateMinutes: 100 })
     await createTask(ana, soon.id, { title: 'B', estimateMinutes: 100 })
-    expect(signal(await getProjectHealth(ana, soon.id), 'project_due')).toMatchObject({ state: 'active', level: 'at_risk', value: '3' })
-    await updateTask(ana, a.id, a.version, { status: 'done' }) // 50 % pending, still > 20 %
-    expect(signal(await getProjectHealth(ana, soon.id), 'project_due')!.state).toBe('active')
+    expect(signal(await getProjectHealth(ana, soon.id), 'project_due')).toMatchObject({ state: 'ok', value: '3' })
+    await updateTask(ana, a.id, a.version, { status: 'done' })
+    expect(signal(await getProjectHealth(ana, soon.id), 'project_due')!.state).toBe('ok')
 
     const far = await project(ana, area.id, { dueDate: addDays(d, 30) })
     await createTask(ana, far.id, { title: 'A', estimateMinutes: 100 })
@@ -198,43 +169,6 @@ describe('signals (project-health 02)', () => {
     expect(signal(await getProjectHealth(ana, p.id), 'tasks_blocked')).toMatchObject({ state: 'active', level: 'at_risk', items: [{ type: 'task', id: t.id, title: 'Esperant' }] })
   })
 
-  it('hour_bank_exhausted: not a bank; this month used up is serious', async () => {
-    const { admin, ana, area } = await setup()
-    const p = await project(admin, area.id, { ownerId: ana.userId })
-    expect(signal(await getProjectHealth(ana, p.id), 'hour_bank_exhausted')).toMatchObject({ state: 'not_evaluable', reason: 'not_hour_bank' })
-    await setBilling(admin, p.id, { version: p.version, contractType: 'hour_bank' })
-    await setTerms(admin, p.id, { validFrom: (await today()).slice(0, 7), includedMinutes: 60, monthlyFee: '100.00', reason: 'Contracte' })
-    const t = await createTask(ana, p.id, { title: 'Suport' })
-    expect(signal(await getProjectHealth(ana, p.id), 'hour_bank_exhausted')).toMatchObject({ state: 'ok', value: '0.0' })
-    await session(ana.userId, t.id, 90, 0.01)
-    const h = await getProjectHealth(ana, p.id)
-    expect(signal(h, 'hour_bank_exhausted')).toMatchObject({ state: 'active', level: 'off_track', value: '150.0' })
-    expect(h.level).toBe('off_track')
-  })
-
-  it('cost_incomplete and budget in amount: only for a reader with finance; the others never see them (B3)', async () => {
-    const { admin, ana, fin, area } = await setup()
-    const p = await project(admin, area.id, { ownerId: ana.userId, agreedAmount: '1000.00' })
-    const t = await createTask(ana, p.id, { title: 'A', estimateMinutes: 100 })
-    const forFin = await getProjectHealth(fin, p.id)
-    expect(signal(forFin, 'cost_incomplete')).toMatchObject({ state: 'ok', value: '0' })
-    expect(signal(forFin, 'budget_ahead')).toMatchObject({ state: 'ok', basis: 'amount', value: '0.0' })
-    await session(ana.userId, t.id, 60) // no cost rate: its cost is unknown
-    const withUnknown = await getProjectHealth(fin, p.id)
-    expect(signal(withUnknown, 'cost_incomplete')).toMatchObject({ state: 'active', level: 'at_risk', value: '1' })
-    expect(withUnknown.level).toBe('at_risk')
-    expect(withUnknown.since).toBeNull() // the team reading is on track: this one adds economics
-
-    const forAna = await getProjectHealth(ana, p.id)
-    expect(signal(forAna, 'cost_incomplete')).toBeUndefined()
-    expect(signal(forAna, 'budget_ahead')).toMatchObject({ state: 'not_evaluable', reason: 'no_budget', basis: null, value: null })
-    expect(forAna.level).toBe('on_track')
-    expect(JSON.stringify(forAna)).not.toContain('1000')
-    // The team reading (stored, notified) has no economics either.
-    const [stored] = await db().select().from(projectHealth).where(eq(projectHealth.projectId, p.id))
-    expect(stored!.level).toBe('on_track')
-    expect(stored!.signals.map(s => s.code)).not.toContain('cost_incomplete')
-  })
 })
 
 describe('level and visibility', () => {
@@ -248,7 +182,7 @@ describe('level and visibility', () => {
     const { ana, area } = await setup()
     const p = await project(ana, area.id)
     const h = await getProjectHealth(ana, p.id)
-    expect(h).toMatchObject({ level: 'on_track', notEvaluable: 4, progress: null }) // budget, due date, requests, bank
+    expect(h).toMatchObject({ level: 'on_track', notEvaluable: 3, progress: null }) // hours budget, due date, requests
     const done = await updateProject(ana, p.id, (await getProject(ana, p.id)).version, { status: 'completed' })
     expect(await getProjectHealth(ana, done.id)).toMatchObject({ level: null, signals: [], notEvaluable: 0 })
   })
@@ -295,7 +229,7 @@ describe('acknowledgements are honoured (B5)', () => {
     const key = signal(h0, 'milestone_overdue')!.items.map(i => `${i.type}:${i.id}`)
     const a = await ack(p.id, ana.userId, addDays(await today(), 3), key)
     const h = await getProjectHealth(ana, p.id)
-    expect(signal(h, 'milestone_overdue')).toMatchObject({ state: 'acknowledged', level: 'at_risk', acknowledgement: { id: a.id, reason: 'El client ho sap', createdByName: 'Ana' } })
+    expect(signal(h, 'milestone_overdue')).toMatchObject({ state: 'acknowledged', level: 'at_risk', acknowledgement: { id: a.id, reason: null, hasNote: true, createdByName: 'Ana' } }) // the note: finance only
     expect(h.level).toBe('on_track')
     await db().update(projectHealthAcks).set({ until: await today() }).where(eq(projectHealthAcks.id, a.id))
     expect((await getProjectHealth(ana, p.id)).level).toBe('at_risk')
@@ -381,7 +315,7 @@ describe('state changes, notice and trigger (OR-4)', () => {
     expect(rows.find(r => r.from === 'on_track')).toMatchObject({ to: 'at_risk', signals: [{ code: 'tasks_blocked', level: 'at_risk', items: [`task:${t.id}`] }] })
     const notes = await healthNotices(ana.userId)
     expect(notes).toHaveLength(1)
-    expect(notes[0]).toMatchObject({ title: 'Web Acme: en risc', path: `/projects/${p.id}?tab=summary`, resourceId: p.id })
+    expect(notes[0]).toMatchObject({ title: 'Web Acme: amb avís', path: `/projects/${p.id}?tab=summary`, resourceId: p.id })
     const evs = await db().select().from(automationEvents).where(eq(automationEvents.type, 'project.health_worsened'))
     expect(evs).toHaveLength(1)
     expect(evs[0]!.data).toEqual({ from: 'on_track', to: 'at_risk', signals: ['tasks_blocked'] })

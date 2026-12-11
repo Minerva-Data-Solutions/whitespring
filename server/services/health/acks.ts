@@ -26,7 +26,8 @@ async function requireAckManager(actor: Actor, projectId: string) {
   return p
 }
 
-export interface AckInput { signal: HealthSignal, reason: string, until: string }
+/** `reason` is the optional note (visual-redesign 03): only readers with the finance permission see it. */
+export interface AckInput { signal: HealthSignal, reason?: string | null, until: string }
 
 /**
  * POST /projects/{id}/health/acknowledgements: the signal must be active in the reader's reading now. With an
@@ -43,8 +44,7 @@ export async function acknowledgeSignal(actor: Actor, projectId: string, input: 
     const s = full.find(x => x.code === input.signal)
     if (s?.state === 'acknowledged') fail(409, 'already_acknowledged')
     if (!s || s.state !== 'active' || !s.level) fail(409, 'signal_not_active')
-    const reason = input.reason.trim()
-    if (!reason) fail(400, 'validation_error', { path: 'reason' })
+    const reason = input.reason?.trim() || null
     // A savepoint: a concurrent acknowledgement of the same signal is a clean 409, not an aborted transaction.
     const row = await tx.transaction(async (sp) => {
       const [r] = await sp.insert(projectHealthAcks).values({

@@ -740,9 +740,12 @@ export const HealthSignal = z.object({
   since: n(date).meta({ description: 'The date it refers to: oldest element, last activity or due date' }),
   value: n(z.string()).meta({ description: 'Percentages with one decimal, days and counts as integers' }),
   threshold: n(z.string()),
-  basis: n(z.enum(['minutes', 'amount'])).meta({ description: 'budget_ahead: closed minutes over the hours budget, or (finance permission, no hours budget) known cost over the agreed amount' }),
+  basis: n(z.enum(['minutes', 'amount'])).meta({ description: 'hours_budget: `minutes` (closed and running sessions over the hours budget). `amount` only in readings before v0.38.0' }),
   items: z.array(HealthItem).meta({ description: 'The elements behind it (at most 20; `value` has the count)' }),
-  acknowledgement: n(z.object({ id, reason: z.string(), until: date, createdBy: uid, createdByName: z.string(), createdAt: dt })),
+  acknowledgement: n(z.object({
+    id, reason: n(z.string()).meta({ description: 'The note: only with the finance permission (null otherwise, or without a note)' }),
+    hasNote: z.boolean().meta({ description: 'Whether there is a note, for everyone' }), until: date, createdBy: uid, createdByName: z.string(), createdAt: dt,
+  })),
 }).meta({ id: 'HealthSignal' })
 export const ProjectHealth = z.object({
   projectId: id, name: z.string(), ownerId: uid,
