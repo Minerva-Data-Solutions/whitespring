@@ -1,9 +1,8 @@
 # Changelog — v0.37.0
 
-Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **construïda, pendent de publicar** (branca
-`feature/v0.37.0-offer-to-project`; falta la suite e2e completa, que fa el coordinador).
+Format: [Keep a Changelog](https://keepachangelog.com/). Estat: **publicada** (PR #28, desplegada el 2026-12-12).
 
-## [0.37.0] — Unreleased
+## [0.37.0] — 2026-12-12
 
 ### Added
 

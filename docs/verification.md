@@ -37,7 +37,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Revisió de Clients (`release-refactor-review`) | les etapes i els motius de pèrdua en un sol lloc (`shared/utils/pipeline.ts`, que també fa servir l'esquema), el menú d'etapes en un composable (`useStageMenu`, amb el separador sempre abans de «Perdut…») i el menú d'un pas en un component (`StepMenu`, abans repetit tres cops); `daysInStage` compartit entre el tauler i la fitxa; 18 claus d'i18n sense ús. La prova del Kanban espera que el tauler es rellegeixi abans de tornar a obrir «Mou a» (fallava 1 de 3 cops: la targeta es torna a muntar a la columna nova) | en verd (`bun run test`: 146 fitxers, 1.443 correctes, 2 omeses; tipus net; `clients-redesign*` dues vegades cadascuna, 15 correctes; `keyboard-pipeline*`; axe `client*` a `desktop-light` i `mobile-dark`, 47 correctes) |
 | E2E sencera | `bun run build && bun run test:e2e` | pendent (la fa el coordinador abans de publicar) |
 
-## v0.37.0 — de l'oferta al projecte (en construcció)
+## v0.37.0 — de l'oferta al projecte (publicada 2026-12-12)
 
 | Canvi | Prova | Resultat |
 |---|---|---|
@@ -60,6 +60,7 @@ Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). N
 | Jutge, ronda 3 (Codex): vista prèvia de «Prepara el projecte» a través de l'oferta (`POST /planned-projects/{id}/plan`); preus del servei en una altra moneda; festius abans de l'inici amb una data a mà; bloqueig de la cadena en crear | `tests/offer-win.test.ts`, `tests/offer-instantiate.test.ts`, `tests/contracts.test.ts` (les tres primeres fallen sense les correccions; el bloqueig en crear no té prova pròpia, és el mateix de la ronda 1) | en verd |
 | Tota la suite (després de la ronda 3) | `bun run test` | 136 fitxers, 1404 correctes, 2 omeses, 0 fallades |
 | e2e completa (2026-12-12, build de producció) | `bun run build && bun run test:e2e`, 1428 proves en 82 projectes, en tres trams perquè la màquina era compartida i el primer va arribar al límit d'una hora a la 1347 | 1a passada: 16 fallades, totes a `a11y.spec.ts`: 12 perquè l'spec buscava «Nou projecte plantejat» i «Guanyat: crea el projecte» (reanomenats a la v0.37.0 a «Nova oferta» i «Guanyada»; corregit, 12/12 en verd en tornar-les a passar) i 4 de `quick-edit-series` (els 4 temes). Les 81 que no s'havien arribat a fer, i `installable-mobile` sencer: 91 correctes, 2 omeses. Queda `quick-edit-series`, que no depèn d'aquesta branca: el seed crea «Mirar la bústia compartida» com una sèrie de dies feiners que comença avui, i el 2026-12-12 és dissabte, així que no surt a Avui (falla els caps de setmana) |
+| Desplegament (2026-12-12) | `main` a 505b162 (PR #28; etiqueta `v0.37.0` a `origin` i `minerva`), desplegat a Dokploy dins el traspàs nocturn del propietari (ordre a les 01:25 UTC, rutes noves servides 90 s després). Després `GET /health` i `GET /ready` 200, `/api/v1/openapi.json` porta `/planned-projects/{id}/plan` i `app.minervaly.com` 200 | fet |
 
 ## v0.36.6 — cerca ràpida (⌘K)
 
