@@ -5815,7 +5815,8 @@
       "reasonHelp": "El projecte ja té hores: es desa com a revisió {n} i el pressupost d'abans es conserva.",
       "freeHelp": "Encara no hi ha hores: es corregeix el pressupost vigent.",
       "saveRevision": "Desa la revisió {n}",
-      "unchanged": "Cap canvi al pressupost."
+      "unchanged": "Cap canvi al pressupost.",
+      "stale": "Algú ha canviat el projecte mentrestant. Ja tens la versió nova i el que havies escrit es manté: revisa-ho i torna a desar."
     }
   },
   "timeline": {

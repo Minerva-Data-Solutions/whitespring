@@ -6,7 +6,7 @@
 import { costCents, fromCents, toCents } from '~~/shared/utils/money'
 import type { Tracking } from './ProjectTracking.vue'
 const props = defineProps<{ tracking: Tracking }>()
-const emit = defineEmits<{ saved: [], cancel: [] }>()
+const emit = defineEmits<{ saved: [], cancel: [], stale: [] }>()
 const { t } = useI18n()
 const { money } = useFormat()
 const toasts = useToasts()
@@ -49,6 +49,8 @@ const unchanged = computed(() => {
 })
 const needsReason = computed(() => tr.value.hasSessions)
 const nextRevision = computed(() => (tr.value.budget?.revision ?? 0) + 1)
+// A typed change or reason is unsaved work: the project page asks before another view throws it away.
+useUnsavedForm(() => !unchanged.value || !!form.reason.trim())
 const canSave = computed(() => !invalid.value && !unchanged.value && (!needsReason.value || !!form.reason.trim()))
 const saving = ref(false)
 async function save() {
@@ -67,7 +69,14 @@ async function save() {
     toasts.success(r.unchanged ? t('tracking.editor.unchanged') : t('common.saved'))
     emit('saved')
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    // Someone changed the project meanwhile: the parent reloads it and what was typed stays, ready to save again.
+    if (errorCode(e) === 'stale') {
+      toasts.error(t('tracking.editor.stale'))
+      emit('stale')
+    }
+    else toasts.error(e)
+  }
   finally { saving.value = false }
 }
 onMounted(() => document.getElementById(`${uid}-hours`)?.focus())
@@ -83,7 +92,7 @@ onMounted(() => document.getElementById(`${uid}-hours`)?.focus())
     </fieldset>
     <label class="form-control">
       <span class="label">{{ form.mode === 'fixed_price' || isBank ? t('tracking.editor.limit') : t('tracking.editor.hours') }}</span>
-      <input :id="`${uid}-hours`" v-model="form.hours" inputmode="decimal" class="input input-sm w-full sm:w-40" :aria-invalid="minutes === undefined" :aria-describedby="`${uid}-hours-help`">
+      <input :id="`${uid}-hours`" v-model="form.hours" data-budget-hours inputmode="decimal" class="input input-sm w-full sm:w-40" :aria-invalid="minutes === undefined" :aria-describedby="`${uid}-hours-help`">
       <span :id="`${uid}-hours-help`" class="text-meta mt-1" :class="minutes === undefined ? 'text-[var(--late)]' : 'muted'">{{ minutes === undefined ? t('tracking.editor.hoursInvalid') : t('tracking.editor.hoursHelp') }}</span>
     </label>
     <fieldset v-if="form.mode === 'hourly' && !isBank" class="flex flex-col gap-1">

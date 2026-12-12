@@ -32,8 +32,10 @@ const total = computed(() => idx(to.value) - idx(from.value) + 1)
 const months = computed(() => Array.from({ length: MONTHS }, (_, i) => monthStart(today.value, -2 + offset.value + i)))
 const pct = (d: string) => Math.min(100, Math.max(0, ((idx(d) - idx(from.value)) / total.value) * 100))
 const inWindow = (d: string) => d >= from.value && d <= to.value
-const monthLabel = (m: string, i: number) => {
-  const f = new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC', ...(i === 0 || m.endsWith('-01-01') ? { year: 'numeric' } : {}) })
+// The year only on January: the range above the chart already says which years the window covers, and «octubre del
+// 2026» does not fit a month's width at 1280 px.
+const monthLabel = (m: string) => {
+  const f = new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC', ...(m.endsWith('-01-01') ? { year: 'numeric' } : {}) })
   return f.format(new Date(`${m}T00:00:00Z`))
 }
 const range = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(`${from.value}T00:00:00Z`), new Date(`${to.value}T00:00:00Z`)))
@@ -115,16 +117,16 @@ async function toggle(p: Item) {
       <div class="max-sm:hidden grid grid-cols-[15rem_1fr_7.5rem] border-b border-[var(--line)] text-sm" aria-hidden="true">
         <span class="px-4 py-2 muted">{{ t('common.project') }}</span>
         <div class="relative h-9">
-          <span v-for="(m, i) in months" :key="m" class="absolute top-2 font-semibold whitespace-nowrap pl-1.5" :style="{ left: `${pct(m)}%` }">{{ monthLabel(m, i) }}</span>
+          <span v-for="m in months" :key="m" class="absolute top-2 font-semibold whitespace-nowrap overflow-hidden text-ellipsis pl-1.5" :style="{ left: `${pct(m)}%`, maxWidth: `${100 / MONTHS}%` }">{{ monthLabel(m) }}</span>
         </div>
         <span />
       </div>
       <section v-for="g in groups" :key="g.key" :aria-labelledby="`tl-group-${g.key}`">
-        <h3 class="bg-base-200 border-b border-[var(--line)]">
+        <h2 class="bg-base-200 border-b border-[var(--line)]">
           <button :id="`tl-group-${g.key}`" type="button" class="w-full flex items-center gap-2 px-4 min-h-9 text-sm font-semibold text-left" :aria-expanded="!folded.includes(g.key)" @click="toggleGroup(g.key)">
             <AppIcon name="right" :size="14" class="transition-transform" :class="{ 'rotate-90': !folded.includes(g.key) }" />{{ t(`timeline.group.${g.key}`) }} <span class="muted font-normal">· {{ g.items.length }}</span>
           </button>
-        </h3>
+        </h2>
         <ul v-if="!folded.includes(g.key)">
           <li v-for="p in g.items" :key="p.id" class="border-b border-[var(--line)] last:border-b-0" :data-project="p.id">
             <div class="grid sm:grid-cols-[15rem_1fr_7.5rem] items-center">
@@ -135,7 +137,7 @@ async function toggle(p: Item) {
                 <div class="min-w-0 flex-1">
                   <NuxtLink :to="`/projects/${p.id}`" class="font-semibold link link-hover break-words">{{ p.name }}</NuxtLink>
                   <span class="sm:hidden num text-sm"> · {{ count(p) }}</span>
-                  <p v-if="p.client" class="text-meta muted break-words"><NuxtLink :to="`/clients/${p.client.id}`" class="link link-hover">{{ p.client.name }}</NuxtLink></p>
+                  <p v-if="p.client" class="text-meta muted break-words"><NuxtLink :to="`/clients/${p.client.id}`" class="link link-hover inline-flex items-center min-h-6">{{ p.client.name }}</NuxtLink></p>
                   <p v-if="dates(p)" class="text-meta muted">{{ dates(p) }}</p>
                   <p v-if="p.overdueDays != null" class="text-meta text-[var(--late)] font-semibold inline-flex items-center gap-1"><AppIcon name="warn" :size="12" />{{ t('timeline.overdue', { n: p.overdueDays }, p.overdueDays) }}</p>
                   <p v-if="p.blockedTasks" class="text-meta text-[var(--late)] font-semibold inline-flex items-center gap-1"><AppIcon name="warn" :size="12" />{{ t('timeline.blocked', { n: p.blockedTasks }, p.blockedTasks) }}</p>
@@ -168,7 +170,7 @@ async function toggle(p: Item) {
               <p v-else-if="!(openTasks[p.id] as OpenTask[]).length" class="text-sm muted">{{ t('timeline.noOpenTasks') }}</p>
               <ul v-else class="flex flex-col divide-y divide-[var(--line)] text-sm">
                 <li v-for="x in openTasks[p.id] as OpenTask[]" :key="x.id" class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">
-                  <NuxtLink :to="sheetLink(x.id)" class="link link-hover flex-1 min-w-40 break-words">{{ x.title }}</NuxtLink>
+                  <NuxtLink :to="sheetLink(x.id)" class="link link-hover flex-1 min-w-40 min-h-6 break-words">{{ x.title }}</NuxtLink>
                   <span class="badge badge-sm status-pill" :class="`status-${x.status}`">{{ t(`tasks.status.${x.status}`) }}</span>
                   <span class="muted">{{ x.assigneeName ?? t('tasks.unassigned') }}</span>
                   <span v-if="x.dueDate" class="muted num"><DueDate :date="x.dueDate" /></span>

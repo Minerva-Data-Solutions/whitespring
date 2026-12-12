@@ -263,7 +263,7 @@ test('a search that fails says so and shows no leftover results', async ({ page 
 })
 
 test('any form is sent once: a double click on «Afegeix» adds one direct cost', async ({ page }) => {
-  await page.goto(`/projects/${state.projectId}?tab=budget`)
+  await page.goto(`/projects/${state.projectId}?tab=settings`)
   await ready(page)
   const slow = async (r: import('@playwright/test').Route) => { if (r.request().method() === 'POST') await new Promise(done => setTimeout(done, 600)); await r.fallback() }
   await page.route('**/api/v1/projects/*/direct-costs', slow)

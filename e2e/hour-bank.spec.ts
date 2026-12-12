@@ -1,4 +1,5 @@
-// hour-bank OR-4/OR-6: an hour bank from the project page — terms on «Seguiment → Pressupost i contracte», the balance on «Hores» — and the same
+// hour-bank OR-4/OR-6: an hour bank from the project page — terms on «Configuració → Contracte i economia», the balance on
+// «Seguiment» (v0.38.0) — and the same
 // with the keyboard only. Desktop and 375 px, each with its own project (the same admin runs both).
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { keyboardToSection, openSection } from './project-sections'
@@ -21,13 +22,13 @@ async function bankProject(api: APIRequestContext, name: string, hour: number) {
   return p.id
 }
 
-test('terms on «Pressupost i contracte», the balance on «Hores»', async ({ page }) => {
+test('terms on «Configuració», the balance on «Seguiment»', async ({ page }) => {
   const run = test.info().project.name
   const id = await bankProject(page.request, `Bossa ${run}`, run.endsWith('-mobile') ? 3 : 1)
   await page.goto(`/projects/${id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  await openSection(page, 'budget', 'Seguiment', 'Pressupost i contracte')
+  await openSection(page, 'settings', 'Configuració')
   const terms = page.locator('section', { has: page.getByRole('heading', { name: 'Condicions de la bossa' }) })
   await expect(terms).toContainText('Encara no hi ha condicions')
   await terms.getByLabel('Hores al mes').fill('10')
@@ -37,7 +38,7 @@ test('terms on «Pressupost i contracte», the balance on «Hores»', async ({ p
   await expect(terms).toContainText('10 h 00 min al mes')
   await expect(terms).toContainText('Contracte de manteniment')
 
-  await openSection(page, 'summary', 'Seguiment', 'Hores')
+  await openSection(page, 'tracking', 'Seguiment')
   const card = page.locator('section', { has: page.getByRole('heading', { name: 'Bossa d\'hores' }) })
   await expect(card).toContainText(/Queden (8|10) h 00 min aquest mes\./)
   await expect(card).toContainText('Quota')
@@ -59,8 +60,8 @@ test('keyboard only: fill the terms and save them', async ({ page }) => {
   await page.goto(`/projects/${id}`)
   await page.waitForLoadState('networkidle')
   await hydrated(page)
-  await keyboardToSection(page, 'budget', 'Seguiment', 'Pressupost i contracte')
-  for (let i = 0; i < 150 && (await label()) !== 'Hores al mes'; i++) await page.keyboard.press('Tab')
+  await keyboardToSection(page, 'settings', 'Configuració')
+  for (let i = 0; i < 300 && (await label()) !== 'Hores al mes'; i++) await page.keyboard.press('Tab')
   await focusShown()
   await page.keyboard.type('12')
   await page.keyboard.press('Tab')

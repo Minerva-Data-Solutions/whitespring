@@ -28,7 +28,7 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 ### Instal·lació i accés
 - Instal·lació amb `docker compose up -d --wait`, servei `migrate` one-shot, `/health` i `/ready`. Cap credencial predefinida ni registre públic.
 - Invitacions d'un sol ús amb caducitat; restabliment de contrasenya per correu (si hi ha SMTP) o per enllaç que genera l'admin.
-- Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
+- Configuració, en dos grups de seccions amb adreça pròpia (`/settings?tab=…`): «El meu compte» (Avisos, Calendari, Accés per API) i «Empresa» (General, Àrees, Persones, Entitats de facturació, Preus per hora —v0.38.0, amb economia—, Tarifes, Agents, Importació, Integracions; segons el rol). General: empresa, marca, logotip, color primari (el text sobre el color es tria per contrast), moneda, zona horària, límits i text legal (`/legal`).
   Al peu, la versió que corre la instal·lació («Whitespring v0.31.1», v0.31.1; també `appVersion` a `GET /api/v1/settings`).
 - Menú: mostra què espera resposta (sol·licituds noves, propostes per decidir, converses sense llegir; `GET /api/v1/me/attention`), es pot reduir a un rail d'icones i, al mòbil, és una barra de pestanyes amb un calaix.
 - **Adreça de la instal·lació i web del producte (v0.28.1):** `LANDING=off` fa que `/` obri l'app («Avui», o l'inici de sessió). Les adreces de `LANDING_HOSTS` són el web del producte: a `/` hi ha la landing de Whitespring (sense entrar ni instal·lar res; el codi i la guia d'instal·lació) i qualsevol altre camí es redirigeix a `APP_URL` amb el mateix camí, perquè els enllaços ja enviats (portal, PDF, pujades, calendaris, `/mcp`) continuïn funcionant. La landing ensenya captures reals de l'app amb dades de mostra.
@@ -38,13 +38,18 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - Clients amb contactes; projectes en una àrea, amb client i societat opcionals, estat, responsable, dates i moneda; fites; enllaços externs (Notion, Akaunting…).
 - Projectes de **preu tancat** (import acordat i hores pressupostades, opcionals), **per hores** (preu per hora per períodes, increment de facturació 1/6/15/30 min) o **bossa d'hores** (v0.18.0: hores incloses cada mes per una quota fixa; vegeu Economia).
 - Tasques amb llista i tauler, estats (`pending`…`cancelled`), prioritat, responsable, estimació, venciment, subtasques; «enganxa una llista»; importador CSV idempotent.
+- **Revisor de la tasca (v0.38.0):** camp opcional `reviewerId` (una persona o un agent interns) a crear, editar i a les
+  respostes; a la fitxa, «Revisor» dins de «Més». Un revisor que no és intern respon `400 invalid_user`. Mentre la tasca
+  és «En revisió», surt a la fila del revisor a Tasques › Equip.
 - **Fitxa de projecte en seccions (v0.24.0):** Tasques (Llista i Tauler, amb cerca i filtre de persona compartits; la
   Llista té també filtre d'estat), Fites, Client (Actualitzacions, Lliurables, Sol·licituds, Documents del client,
-  Portal), Seguiment (Hores, Economia, Pressupost i contracte), Automatitzacions i Configuració. Al mòbil, un selector
+  Portal), Seguiment (des de la v0.38.0 una sola pestanya; abans Hores, Economia, Pressupost i contracte),
+  Automatitzacions i Configuració. Al mòbil, un selector
   «Secció». La vista va a l'adreça (`?tab=`) i enrere la restaura. Un formulari amb canvis sense desar avisa abans de
   canviar de vista o de sortir. La llista de Projectes mostra el responsable i el seguiment (hores sobre pressupost,
-  tasques obertes i bloquejades), calculats pel servidor. A Economia, amb cost incomplet, els titulars diuen «Cost
-  incomplet» i «Marge no determinat», i «Revisa les sessions» obre les sessions sense valorar a Hores.
+  tasques obertes i bloquejades), calculats pel servidor. Al resum econòmic (des de la v0.38.0 a Configuració ›
+  «Contracte i economia»), amb cost incomplet, els titulars diuen «Cost incomplet» i «Marge no determinat», i «Revisa
+  les sessions» obre les sessions sense valorar a Seguiment.
   Revisió d'UI de desembre del 2026: els filtres de les tasques del projecte van a l'adreça (`status` = `open` per
   defecte, `all` o un estat; `person`; `q`), i «N bloquejades» del resum obre `?tab=tasks&status=blocked` amb el focus a
   la primera fila. Llista/Tauler, l'entrada ràpida i la cerca comparteixen una fila (al mòbil, l'entrada ràpida darrere
@@ -54,12 +59,47 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
   F2; Esc cancel·la).
   Ronda 3: la capçalera del projecte porta, al costat de l'estat, la insígnia de salut de qui mira (la mateixa que la
   llista de Projectes: `healthLevel` i el motiu principal `healthSignal`, el primer senyal que compta amb el greu primer,
-  a `GET /projects/{id}` amb `health=true`), enllaçada al Resum. La llista té «Selecciona / Acaba» al costat de «Filtres» (una casella per
+  a `GET /projects/{id}` amb `health=true`), enllaçada al Resum (des de la v0.38.0 la capçalera només hi porta «Va bé»
+  o «No avaluable»; «Avís» i «En risc» van a la franja de risc de sota, vegeu Salut dels projectes). La llista té «Selecciona / Acaba» al costat de «Filtres» (una casella per
   fila, en l'ordre de la llista, mares i filles); les hores per sobre de l'estimació es marquen com al tauler (icona i
   «per sobre», `overEstimate`); una data vençuda avisa un sol cop (icona i data; «Vençuda» al nom accessible i al títol).
   Al mòbil, el resum és «64 h de 120 h · 53 %» amb la barra, i una segona línia amb obertes, bloquejades i el detall; cada
   fila de la llista ocupa tres línies (títol amb iniciar i planificar; prioritat, hores i subtasques; estat, persona i
   venciment).
+- **Seguiment del projecte (v0.38.0):** una sola pestanya «Seguiment» substitueix «Hores», «Economia» i «Pressupost i
+  contracte»; les adreces velles (`?tab=summary|finance|budget|hours|economics|contract`) hi porten. Tot surt de
+  `GET /projects/{id}/tracking` (la bossa d'hores i les sessions, dels seus endpoints de sempre):
+  - **Comptador:** hores fetes (sessions tancades + les que corren ara, «+ N en marxa») de les pressupostades, amb el
+    percentatge i una barra ratllada amb la marca de l'avís (80 %) i el límit; sense pressupost d'hores, «Sense
+    pressupost d'hores». Les hores no són avanç.
+  - **Acumulat setmanal:** gràfic SVG propi (setmanes ISO, les 26 darreres com a molt) amb l'avís, el pressupost,
+    «Avui» i l'entrega, i «Mostra les dades» com a taula. Després, qui hi ha posat hores (i qui en té en marxa).
+  - **Pressupost i historial:** hores (o límit intern d'hores), i amb economia el preu, l'import (per hores, sempre hores × preu del
+    projecte avui) i el fet fins ara (les sessions facturables valorades amb el preu del seu dia; les hores sense preu
+    es diuen a part). Si el preu de l'empresa o del client ha canviat des que
+    el projecte el va heretar, una línia ho diu («L'empresa ara és 50 €/h; aquest projecte segueix a 48 €/h»). Les
+    revisions amb data i autor; imports i motius només amb economia (sense, les revisions seguides amb les mateixes hores
+    es pleguen en la més nova).
+  - **«Canvia el pressupost» / «Posa pressupost»** (només amb economia; no per a bosses d'hores, que es configuren a
+    Configuració): Per hores | Preu tancat (canviar-ho canvia el tipus de contracte); hores amb coma o punt («2.400» es
+    rebutja); preu («Mantén X», «Aplica Y de l'empresa / del client», «Un altre») i l'import calculat (hores × preu);
+    o import tancat i límit intern. Sense cap sessió es corregeix el pressupost vigent; amb sessions es desa com a
+    «Revisió N» amb motiu obligatori. El mateix pressupost no desa res. El que s'ha escrit queda protegit per la
+    pregunta de descartar de la pàgina, i si algú ha canviat el projecte mentrestant (`409 stale`), el Seguiment es
+    torna a llegir i es manté el que s'havia escrit.
+  - **Bossa d'hores:** el consum del mes (`GET /projects/{id}/hour-bank`) i les sessions, també en aquesta pestanya.
+  - **Configuració › «Contracte i economia»** (només amb economia): arrodoniment i preus per període, condicions de la
+    bossa d'hores, costos directes i el resum econòmic del projecte (cost intern i marge). La targeta de pressupost
+    d'abans i el camp i la previsió del que queda per estimar ja no són a la UI (`estimatedRemainingMinutes` continua a
+    l'API).
+  - Spec: [visual-redesign](../product/specs/visual-redesign.md).
+- **Projectes › Línia de temps (v0.38.0):** «Línia de temps | Llista» a Projectes (la línia de temps per defecte, la
+  tria es recorda al navegador), de `GET /projects/timeline`. Grups «En marxa» → «En espera» → «Esborranys» (aquest,
+  plegat per defecte; què hi ha plegat es recorda). Finestra de 5 mesos amb ‹ Avui ›; cada projecte és una barra de
+  l'inici a l'entrega amb l'avenç a dins (tasques fetes / no cancel·lades, mai hores; sense tasques, sense percentatge),
+  el retard («Vençut fa N dies», només amb feina oberta), les bloquejades i la salut d'equip desada; els en espera i els
+  endarrerits tenen un estil propi i tot es diu també en paraules. Cada fila es desplega amb les seves tasques obertes;
+  cada nom és un enllaç.
 - **Moure un projecte d'àrea (v0.16.0):** a «Configuració», la targeta «Àrea» té «Mou a una altra àrea…».
   - Abans de confirmar, un resum del servidor diu qui el deixarà de veure (i què se li netejarà), qui el veurà de nou i,
     si no es pot moure, per què.
@@ -141,6 +181,14 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 - **Minimapa:** quan el tauler no hi cap, a sota hi ha les columnes en miniatura (nom, comptador, una ratlleta per tasca i les vençudes marcades amb una forma diferent) i un rectangle de la part visible. El rectangle s'arrossega, i clicar una columna hi salta. Amb el teclat, cada columna és un botó «Ves a…» que hi porta el focus. El minimapa no tapa mai el focus.
 - **Mòbil (menys de 768 px):** una columna alhora, amb pestanyes d'estat que també funcionen amb les fletxes, Inici i Fi.
 - Spec: [task-board](../product/specs/task-board.md).
+- **Tasques › Equip (v0.38.0):** tercera vista, «Llista | Tauler | Equip» (`?view=team`, es recorda), de
+  `GET /tasks/team`: què li toca a cadascú. Una fila per persona (o agent) interna amb feina oberta en projectes actius,
+  en espera o esborranys que qui mira veu —primer jo, després per nom— i «Sense responsable» al final. Dues columnes:
+  «Per fer» (pendent, preparada) i «En marxa» (en curs, bloquejada, en revisió); una tasca en revisió amb revisor va a
+  la fila del revisor («Per revisar»), sense revisor a la del responsable. Dins de cada cel·la, vençudes → per data →
+  sense data, amb les de projectes en espera o esborrany després; 3 per cel·la i «Mostra'n N més». Cada fila diu «N
+  fetes aquesta setmana» (fetes des de dilluns, per `status_changed_at`). «Només incidències» (`issues=true`) deixa les
+  vençudes i les bloquejades. Spec: [visual-redesign](../product/specs/visual-redesign.md).
 
 ### Temes (v0.34.0, publicada 2026-12-07)
 - **Triar:** Configuració › El meu compte › **Aparença** és un grup de botons d'opció, un per tema: «El de la
@@ -216,28 +264,38 @@ dades fiscals, no el contingut dels projectes). El permís d'imports no hi dona 
 
 ### Salut dels projectes (v0.30.0, publicada 2026-12-07)
 Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** o és **no avaluable**, i per què. Regles explícites al servidor (`server/services/health/`), cap model; desconegut no és «va bé» i l'avanç mai surt de les hores.
-- **On:** Projectes → **Cartera** (`?tab=portfolio`, filtres d'estat i responsable a l'adreça): els projectes en esborrany, actius i en pausa que la persona veu, primer fora de pla, després en risc, no avaluables i va bé; dins de cada grup, el més antic primer. A dalt, el recompte de cada nivell (de totes les pàgines, amb els altres filtres) com a botons que fixen el filtre d'estat, i el total. Cada fila: projecte, client, responsable, insígnia (text + icona), un motiu per línia (nom curt del senyal i valor breu, enllaçat on es resol; el detall llarg al `title`), el més greu primer segons l'ordre que dona el servidor (al mòbil, el primer i «N motius més» desplegable); una fila no avaluable diu què falta (si el projecte no és actiu, només això), igual a l'escriptori i al mòbil; i l'avanç com a «N % de les hores estimades» (i quantes tasques no tenen estimació). A la **llista de Projectes** (revisió d'UI de desembre del 2026), la insígnia va a la línia del nom i l'estat de flux (Actiu, Esborrany…) és una dada secundària; és **la mateixa lectura que la cartera** (la de la persona, avaluada en llegir-la al servidor; abans era la lectura d'equip desada i podia dir «Va bé» on la cartera deia «En risc» per «Cost incomplet»). La llista s'ordena al servidor (`sort`): per salut (per defecte a la UI: pitjor primer, després venciment i nom), per nom o per venciment, recordat com els altres filtres. «N bloquejades» enllaça a les tasques del projecte filtrades per «Bloquejada» (`?tab=tasks&status=blocked`); al mòbil, la mateixa barra de consum que a l'escriptori. Al **Resum del projecte**, la targeta **Salut**: nivell i des de quan, avanç (o per què no se sap), senyals que compten amb valor i llindar enllaçats on es resolen, reconeguts a part (qui, motiu, fins quan) i no avaluables. A **Avui**, els projectes propis en risc o fora de pla dins de «Necessita atenció» (vegeu Avui).
-- **Avanç:** minuts estimats de les tasques fetes ÷ minuts estimats de les no cancel·lades (subtasques incloses); sense cap estimació, desconegut.
-- **Vuit senyals** (llindars per defecte entre parèntesis):
-  - `budget_ahead` — hores consumides per davant de l'avanç (consum ≥ avanç + 15 punts). En minuts contra la revisió vigent del pressupost; sense pressupost en minuts, només per a qui té economia i en projectes `fixed_price`, cost conegut ÷ import acordat. Més del 100 % és **greu**; sense avanç (cap estimació) és no avaluable, també per sobre del 100 %.
+**Des de la v0.38.0**, a la UI els nivells es diuen «Va bé» (`on_track`), «Avís» (`at_risk`), «En risc» (`off_track`) i
+«No avaluable»; els codis de l'API no canvien. En aquesta secció, «en risc» és `at_risk` i «fora de pla» és `off_track`.
+- **On:** Projectes → **Cartera** (`?tab=portfolio`, filtres d'estat i responsable a l'adreça): els projectes en esborrany, actius i en pausa que la persona veu, primer fora de pla, després en risc, no avaluables i va bé; dins de cada grup, el més antic primer. A dalt, el recompte de cada nivell (de totes les pàgines, amb els altres filtres) com a botons que fixen el filtre d'estat, i el total. Cada fila: projecte, client, responsable, insígnia (text + icona), un motiu per línia (nom curt del senyal i valor breu, enllaçat on es resol; el detall llarg al `title`), el més greu primer segons l'ordre que dona el servidor (al mòbil, el primer i «N motius més» desplegable); una fila no avaluable diu què falta (si el projecte no és actiu, només això), igual a l'escriptori i al mòbil; i l'avanç com a «N % de les hores estimades» (i quantes tasques no tenen estimació). A la **llista de Projectes** (revisió d'UI de desembre del 2026), la insígnia va a la línia del nom i l'estat de flux (Actiu, Esborrany…) és una dada secundària; és **la mateixa lectura que la cartera** (la de la persona, avaluada en llegir-la al servidor; abans era la lectura d'equip desada i podia dir «Va bé» on la cartera deia «En risc» per «Cost incomplet»). La llista s'ordena al servidor (`sort`): per salut (per defecte a la UI: pitjor primer, després venciment i nom), per nom o per venciment, recordat com els altres filtres. «N bloquejades» enllaça a les tasques del projecte filtrades per «Bloquejada» (`?tab=tasks&status=blocked`); al mòbil, la mateixa barra de consum que a l'escriptori. Sota la capçalera del projecte, la **franja de risc** (v0.38.0; abans, la targeta «Salut» del Resum): una línia per senyal que compta, amb el seu nivell («Avís» o «En risc»), el valor, l'enllaç on es resol (Seguiment, les tasques bloquejades, la tasca, la fita o la sol·licitud) i «Ho sé…»; els reconeguts, plegats a part (qui i fins quan; la nota només amb economia). A **Avui**, els projectes propis en risc o fora de pla dins de «Necessita atenció» (vegeu Avui).
+- **Avanç:** minuts estimats de les tasques fetes ÷ minuts estimats de les no cancel·lades (subtasques incloses); sense cap estimació, desconegut. Des de la v0.38.0 cap senyal en depèn: només es mostra a la cartera.
+- **Senyals** (v0.38.0: quatre famílies —hores, terminis, bloquejos i client, inactivitat— en sis codis; llindars per defecte entre parèntesis):
+  - `hours_budget` (v0.38.0) — hores fetes (sessions tancades + les que corren ara) ÷ hores pressupostades de la revisió vigent: «Avís» a partir del 80 %, «En risc» (**greu**) a partir del 100 %. Només amb un pressupost d'hores > 0 (si no, no avaluable, `no_budget`); mai es compara amb l'avanç i no és cap import.
   - `milestone_overdue` — fita oberta vençuda que encara té tasques obertes.
-  - `project_due` — venciment del projecte passat amb feina oberta (**greu**), o a 7 dies amb més del 20 % de l'estimació pendent.
+  - `project_due` — venciment del projecte passat amb feina oberta (**greu**). Des de la v0.38.0 ja no hi ha «a prop del venciment» amb l'estimació pendent.
   - `inactive` — 14 dies sense activitat de l'equip (sessions, tasques, comentaris de l'equip, actualitzacions); sense cap activitat, compta des de la creació. Només projectes actius.
   - `requests_unanswered` — sol·licitud del client oberta més de 3 dies laborables sense resposta. L'última paraula del client és la sol·licitud o un comentari seu; només respon un comentari de l'equip al fil del client.
   - `tasks_blocked` — tasca bloquejada més de 5 dies laborables (des de `tasks.status_changed_at`). Dies laborables: jornada de l'empresa menys festius.
-  - `hour_bank_exhausted` — la bossa d'hores del mes amb el que queda ≤ 0 i hores disponibles o gastades (**greu**); sense mes de bossa, no avaluable.
-  - `cost_incomplete` — sessions tancades sense cost; només per a qui té economia.
+  - Ja no surten en cap lectura nova (v0.38.0; els codis queden a l'enum per l'historial): `budget_ahead` (hores per davant de l'avanç, substituït per `hours_budget`), `hour_bank_exhausted` (la bossa avisa al 80 i al 100 % al Seguiment i amb el seu avís, sense risc) i `cost_incomplete`.
 - **Nivell:** esborrany i en pausa → no avaluable; completats i arxivats no en tenen. Un senyal greu que compta → fora de pla; qualsevol altre → en risc; cap avaluable → no avaluable; si no, va bé (amb quants no avaluables).
-- **Dues lectures:** la de la persona (amb els seus permisos: els senyals d'economia només amb economia, absents sense) i la **d'equip** (sense economia), que és la que es desa, té historial, avisa i activa regles. Llegir el detall, la cartera, la llista de projectes amb `health=mine` (els actius) o un projecte amb `health=true` avalua i desa la lectura d'equip (també amb un token de lectura). Totes les pantalles que la persona veu (llista de Projectes, capçalera del projecte, cartera, Resum) demanen i mostren la seva lectura; Avui, els avisos i `GET /projects` sense `health` (selectors, agents) fan servir la d'equip desada, que no costa cap avaluació. L'exportació completa de dades porta la desada (no avalua).
-- **Reconèixer un senyal:** el responsable o un admin, només persones, amb motiu i data (de demà a avui + 30 dies, 14 per defecte, zona de la instal·lació), contra la seva pròpia lectura. Mentre dura, el senyal no compta; torna sol en arribar la data o si empitjora (nivell més alt o un element nou). «Retira» el torna a fer comptar. Auditat (senyal, data i id; mai el motiu).
-- **Canvis i avisos:** es desen només els canvis de nivell de la lectura d'equip. La primera lectura d'un projecte queda com a canvi des de `null` sense avís ni esdeveniment (desplegar no avisa els projectes que ja estaven en risc). Empitjorar és que el nivell puja, un senyal nou compta, un senyal es fa més greu o té un element nou; si el nivell nou és en risc o fora de pla, avís `project_health` al responsable (si encara veu el projecte; com a molt un per projecte i dia; títol «Projecte: en risc», mai imports; push per defecte, a «La teva feina» de les preferències) i esdeveniment `project.health_worsened` per a les automatitzacions. Millorar no avisa.
+- **Dues lectures:** la de la persona (amb els seus permisos: els senyals d'economia només amb economia, absents sense) i la **d'equip** (sense economia), que és la que es desa, té historial, avisa i activa regles. Llegir el detall, la cartera, la llista de projectes amb `health=mine` (els actius) o un projecte amb `health=true` avalua i desa la lectura d'equip (també amb un token de lectura). Totes les pantalles que la persona veu (llista de Projectes, capçalera del projecte, cartera, Resum —des de la v0.38.0, la franja de risc—) demanen i mostren la seva lectura; Avui, els avisos i `GET /projects` sense `health` (selectors, agents) fan servir la d'equip desada, que no costa cap avaluació. L'exportació completa de dades porta la desada (no avalua). Des de la v0.38.0 cap senyal depèn de l'economia: la lectura de cada persona és la d'equip, i només la nota d'un reconeixement depèn del permís.
+- **Reconèixer un senyal** («Ho sé…» des de la v0.38.0): el responsable o un admin, només persones, amb data (de demà a avui + 30 dies, 14 per defecte, zona de la instal·lació) i una nota (abans obligatòria; **opcional** des de la v0.38.0), contra la seva pròpia lectura. La nota només la retorna l'API a qui té economia; la resta rep qui, fins quan i `hasNote`. Mentre dura, el senyal no compta; torna sol en arribar la data o si empitjora (nivell més alt o un element nou). «Retira» el torna a fer comptar. Auditat (senyal, data i id; mai el motiu).
+- **Canvis i avisos:** es desen només els canvis de nivell de la lectura d'equip. La primera lectura d'un projecte queda com a canvi des de `null` sense avís ni esdeveniment (desplegar no avisa els projectes que ja estaven en risc). Empitjorar és que el nivell puja, un senyal nou compta, un senyal es fa més greu o té un element nou; si el nivell nou és en risc o fora de pla, avís `project_health` al responsable (si encara veu el projecte; com a molt un per projecte i dia; títol «Projecte: en risc» —des de la v0.38.0 «Projecte: amb avís» o «Projecte: en risc», i l'avís obre el Seguiment—, mai imports; push per defecte, a «La teva feina» de les preferències) i esdeveniment `project.health_worsened` per a les automatitzacions. Millorar no avisa.
 - **Avaluació:** el scheduler avalua cada projecte com a molt un cop per hora, fins a 200 per tic, els més antics primer.
-- **Llindars:** Configuració → **Salut dels projectes** (admin): sis valors, «Restaura els valors per defecte»; s'apliquen a la propera avaluació.
+- **Llindars:** Configuració → **Salut dels projectes** (admin): sis valors, «Restaura els valors per defecte»; s'apliquen a la propera avaluació. Des de la v0.38.0 només se'n mostren tres (dies d'inactivitat, de sol·licitud sense resposta i de bloqueig); el marge del pressupost i els dos de «a prop del venciment» ja no fan res, però l'API els continua acceptant i desant.
 - **API i agents:** `GET /projects/health` (cartera), `GET /projects/{id}/health`, `GET /projects/{id}/health/changes`, `POST /projects/{id}/health/acknowledgements` i `DELETE …/acknowledgements/{signal}` (persones); `PATCH /settings` amb `healthThresholds`. Les lectures són eines MCP; el resum setmanal porta `healthChanges` i l'assistent troba «com van els projectes?». Res al portal.
-- Spec: [project-health](../product/specs/project-health.md).
+- Specs: [project-health](../product/specs/project-health.md), [visual-redesign](../product/specs/visual-redesign.md) (v0.38.0).
 
 ### Avui, planificació i temps
 - **Avui** (v0.31.0, publicada 2026-12-07, el dia d'un cop d'ull; tot calculat al servidor a `GET /api/v1/today`): la data i el rellotge (des de l'hora del servidor); **Necessita atenció** com a botó amb comptador a la capçalera (v0.33.1); **Ara**, al costat de **la llista ràpida** (v0.33.1: a l'escriptori la fila fa l'alçada d'«Ara», com a mínim 26 rem, i al mòbil la llista es desplaça a partir de 28 rem; el títol i el camp per afegir sempre a la vista); **El dia** a tota l'amplada; i a sota tres columnes que creixen amb el seu contingut (Tasques d'avui i objectius · els propers passos amb clients · la setmana i, per a l'admin, l'equip avui). Al mòbil, el mateix ordre amb salts a dalt (llista ràpida, el dia, tasques).
+  - **En dues columnes (v0.38.0):** sota El dia, **Tasques | Propers passos** en dues columnes de la mateixa alçada
+    (600 px com a màxim), després els objectius a tota l'amplada i, a sota, la meva setmana | l'equip avui. Cada
+    columna té les vençudes i les d'avui a dalt (mai es desplacen) i els dies que vénen, fins a 14 (`upcoming`: les
+    meves tasques obertes que vencen de demà a 14 dies; `stepDays`: els meus propers passos oberts fins a 14 dies), en
+    una zona que es desplaça a dins, un grup per dia. Regla simple (INICIAL): el títol de cada dia queda enganxat dins
+    el seu grup i s'amaga quan la seva primera fila queda tallada (mai sol); a baix, un peu opac d'alçada fixa diu «↓ N
+    … més avall · dies» amb l'enllaç a veure-les totes; una fila que no es veu sencera (sota el peu o sota el títol
+    enganxat) no es pinta, de manera que mai hi ha un tros de fila clicable. Cada nom (tasca, projecte, pas) enllaça el
+    seu detall. «L'equip avui» enllaça «Capacitat de l'equip · Avui».
   - **Ara**, per ordre: el temporitzador en marxa (Atura, Canvia de tasca…, Completa i atura) → el bloc en curs d'una tasca no feta (Comença) → ocupat al calendari connectat (diu quan acaba i què fer després) → la suggerència (la primera tasca d'avui sense bloc pendent, amb el motiu; Comença, Programa…) → res. A sota, el pròxim compromís («Després · en 25 min») i les hores amb la seva semàntica: planificades de la jornada (o «sense jornada no es pot dir quant et queda», mai 0), registrat (amb el temporitzador fins ara) i blocs pendents com a franja (els solapaments un sol cop).
   - **Necessita atenció** (v0.33.1, un botó a la capçalera; al mòbil, una fila sencera): el comptador diu quantes coses esperen (to de sorra si n'hi ha una per respondre; el nom del botó ho diu en paraules: «6 coses esperen la teva resposta: 1 sol·licitud, 4 propostes, 1 bloquejada»). Obre un panell sota el botó amb els meus projectes fora de pla (primer) o en risc (v0.30.0: segons la lectura d'equip desada, com a molt d'una hora, amb el motiu més greu; fins a 5 i «Veure'ls tots a la cartera», `/projects?tab=portfolio&owner=me`; el comptador pren el to rosa si n'hi ha un fora de pla), les propostes per aprovar, les sol·licituds noves i les tasques bloquejades, cadascuna amb la seva acció; el focus va a la primera acció, ↑↓ Inici Fi es mouen entre accions, Esc o «Tanca» el tanquen i tornen el focus al botó, i un clic fora o sortir-ne amb Tab també el tanquen. El panell queda dins la columna del contingut i sobre la barra del mòbil; amb poc espai (un mòbil de costat) ocupa tot l'espai entre les barres. Les vençudes són a Tasques, no aquí.
   - **El dia:** una línia del temps (8:00–19:00, eixamplada si cal) amb els blocs en carrils, el que s'ha fet, l'ocupació del calendari, «ara» i els conflictes (bloc amb ocupat i bloc amb bloc) en bandes i en un desplegable que els diu amb les hores; o la mateixa jornada com a **Llista** (la que llegeixen els lectors de pantalla i la que surt al mòbil, amb el que ha passat plegat). Els blocs **es replanifiquen** des d'aquí: arrossegant (amb l'interval i «✓» o «⚠ N» en viu), la vora dreta per a la durada, el teclat (← → 15 min, Maj+← → durada, Retorn) o el diàleg **Mou** (dia —avui i els sis laborables següents—, inici i durada, amb els conflictes dits abans de desar). Un bloc començat només mou o treu **el que queda** (el passat es queda); un de passat es **reprograma**; un de tasca feta no es mou. **Per programar** (tasques d'avui sense bloc) s'arrossega a la línia o es programa al primer forat d'1 h amb un clic; **→ Demà** passa un bloc al pròxim dia laborable a la mateixa hora o al primer forat. Cada canvi es pot **desfer** (botó o ⌘Z/Ctrl+Z) mentre dura la visita; si algú l'ha canviat mentrestant, es diu i no es desfà. Replanificar mai toca el temps registrat ni el temporitzador.
@@ -287,9 +345,26 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
 
 ### Economia operativa (amb permís financer)
 - Pressupost inicial i revisions conservades; tarifes de cost per persona i general per períodes (un canvi no recalcula l'històric; la correcció retroactiva és explícita, amb motiu i auditada); costos directes.
-- Resum per projecte: hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
+- Resum per projecte (des de la v0.38.0 a Configuració › «Contracte i economia»; les hores, al Seguiment): hores vs pressupost, cost de treball, cost directe, marge estimat, tarifa efectiva i, si falten tarifes, **cost incomplet** amb el motiu. Desconegut ≠ zero.
 - Resum econòmic global. No és comptabilitat: les factures són a Comptabilitat (v0.26.0, més avall).
 - Spec: [economia-i-portal](../product/specs/economia-i-portal.md).
+- **Preus per hora (v0.38.0):** Configuració › «Preus per hora»: el preu de l'empresa (amb l'anterior, «abans 48 €/h»)
+  i, per a cada client actiu, un preu propi opcional (Canvia · Posa'n un · «Torna al de l'empresa») amb els
+  seus projectes oberts. Cadascun té historial: un canvi val des d'avui, i el mateix dia substitueix el del dia; el
+  mateix preu no desa res. Moneda: la de la instal·lació. Un projecte per hores o una bossa d'hores que es crea sense
+  preu propi (també des d'una plantilla sense preu) rep un preu des del seu inici (o avui): el del client o, si no n'hi
+  ha, el de l'empresa, i en desa l'origen; sense cap dels dos, no en té (import absent, mai 0). L'hereta **un sol cop**:
+  canviar després el preu de l'empresa o del client no toca cap projecte existent (el Seguiment ho diu i ofereix
+  «Aplica»). Un projecte en una altra moneda no hereta res. API: `GET /hourly-prices`, `PUT /hourly-prices/company`,
+  `PUT /clients/{id}/hourly-price` (`null` = torna al de l'empresa), i `hourlyAmount` opcional a `POST /projects`.
+- **Canviar el pressupost (v0.38.0):** des del Seguiment o `PUT /projects/{id}/budget` (amb economia; `version`,
+  `Idempotency-Key`; auditat `budget.update` o `budget.revise`). Per hores, l'import és hores × preu (el calcula el
+  servidor; un preu nou val des d'avui i les sessions passades conserven el seu); preu tancat, import i límit intern
+  d'hores; `mode` passa d'un a l'altre i canvia el tipus de contracte. Sense cap sessió es corregeix la revisió vigent;
+  amb sessions es crea la revisió N+1 i cal motiu (`400 reason_required`); el mateix pressupost respon
+  `unchanged: true` sense desar res; una `version` vella, `409 stale`. Les bosses d'hores mantenen el seu endpoint
+  (`/projects/{id}/hour-bank`) i no poden canviar de mode (`409 not_hourly`, com un projecte per hores en una àrea
+  personal).
 - **Tancament del mes (v0.17.0):** Economia → «Tancament». Per a cada mes (per defecte, l'anterior), una fila per
   client × societat emissora × moneda amb el que s'hauria de facturar:
   - hores facturables dels projectes per hores, arrodonides per sessió i valorades amb el preu del seu dia (sense
@@ -311,7 +386,7 @@ Cada projecte obert diu si **va bé**, està **en risc**, està **fora de pla** 
   condicions per mesos (un canvi val des d'un mes; els anteriors no canvien) i un darrer mes opcional. Gasten la bossa
   les sessions facturables arrodonides a l'increment del projecte: primer les que sobren del mes anterior (només valen
   un mes, després caduquen), després les del mes; les de més es facturen al preu per hora del projecte. La pestanya
-  «Hores» mostra el consum a qui veu el projecte (la quota, només amb permís financer), el temporitzador diu quantes en
+  «Hores» (des de la v0.38.0, «Seguiment») mostra el consum a qui veu el projecte (la quota, només amb permís financer), el temporitzador diu quantes en
   queden, i el responsable rep un avís al 80 % i al 100 %. Al tancament del mes hi entren sola la quota (amb el resum
   d'hores) i les hores de més; els mesos d'un client amb bossa es tanquen i es reobren en ordre. El client no en veu
   res. Spec: [hour-bank](../product/specs/hour-bank.md).
@@ -682,6 +757,11 @@ seu saldo. Res no es connecta al banc (ni conciliació, ni importació d'extract
   «Avisos» amb el nombre de no llegits que tanca el menú i obre el panell. L'API accepta el mateix ordre
   (`order=recent|unread_first` a `GET /me/notifications` i `GET /portal/notifications`; per defecte, `recent`).
   Spec: [notifications-mobile-order](../product/specs/notifications-mobile-order.md).
+- **Marcar un avís com a llegit sense obrir-lo (v0.38.0):** a la campana de l'equip, cada avís no llegit té un botó ✓
+  «Marca com a llegit» (44 px al dit); al tàctil, lliscar la fila a l'esquerra més de 80 px fa el mateix (un
+  desplaçament sobretot vertical és la llista que es mou, no un lliscament). Fa servir la crida de sempre
+  (`POST /me/notifications/read` amb l'id) i el focus torna a la fila. La campana del portal no canvia. Spec:
+  [visual-redesign](../product/specs/visual-redesign.md).
 - Spec: [us-diari](../product/specs/us-diari.md).
 
 ### App instal·lable (v0.25.0)

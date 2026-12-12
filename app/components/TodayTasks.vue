@@ -80,7 +80,7 @@ const ahead = computed(() => {
             <p class="text-xs muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span v-if="x.due === 'overdue'" class="badge badge-sm badge-error gap-1"><span aria-hidden="true">⚠</span>{{ t('today.dueTag.overdue') }}</span>
               <span v-else-if="x.due === 'today'" class="badge badge-sm badge-warning">{{ t('today.dueTag.today') }}</span>
-              <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover">{{ x.projectName }}</NuxtLink><span aria-hidden="true">·</span>
+              <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ x.projectName }}</NuxtLink><span aria-hidden="true">·</span>
               <span :class="{ 'font-semibold text-base-content': x.blockPast }">{{ when(x) }}</span><span aria-hidden="true">·</span>
               <span class="font-semibold text-base-content">{{ t('today.priority', { p: t(`tasks.priorities.${x.priority}`) }) }}</span>
             </p>
@@ -99,7 +99,7 @@ const ahead = computed(() => {
           <NuxtLink :to="sheetLink(x.id)" class="font-semibold link link-hover break-words">{{ x.title }}</NuxtLink>
           <p class="text-xs muted flex flex-wrap items-center gap-x-1.5">
             <span v-if="x.status !== 'pending'" class="font-semibold text-base-content">{{ t(`tasks.status.${x.status}`) }}</span>
-            <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover">{{ x.projectName }}</NuxtLink>
+            <NuxtLink :to="`/projects/${x.projectId}`" class="link link-hover inline-flex items-center min-h-6">{{ x.projectName }}</NuxtLink>
           </p>
         </div>
       </template>

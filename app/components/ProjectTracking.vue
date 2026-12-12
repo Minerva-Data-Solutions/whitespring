@@ -116,7 +116,7 @@ defineExpose({ refresh })
           <div v-if="data.money && data.contractType !== 'hour_bank' && !editing">
             <button type="button" class="btn btn-sm" @click="editing = true">{{ data.budget?.budgetMinutes || data.money.agreedAmount ? t('tracking.change') : t('tracking.set') }}</button>
           </div>
-          <BudgetEditor v-if="editing && data.money" :tracking="data" @saved="saved" @cancel="cancel" />
+          <BudgetEditor v-if="editing && data.money" :tracking="data" @saved="saved" @cancel="cancel" @stale="refresh()" />
 
           <div v-if="data.history.length">
             <h3 class="section-title mb-2">{{ t('tracking.history') }}</h3>

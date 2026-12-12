@@ -147,6 +147,8 @@ test('project: «N bloquejada» opens the list filtered (in the address, a remov
   await expect.poll(async () => (await page.request.get(`/api/v1/tasks/${ids[0]}`).then(r => r.json()) as { dueDate: string | null }).dueDate).toBe('2031-01-15')
   const said = page.getByRole('button', { name: new RegExp(`^Venciment: ${tag} 1: .*2031`) })
   await expect(said).toBeFocused()
+  // The cell ignores F2 until its own save has settled (the API can answer the poll first).
+  await expect(said).not.toHaveAttribute('aria-busy', 'true')
   await page.keyboard.press('F2')
   await expect(field).toBeFocused()
   await page.keyboard.press('Escape')

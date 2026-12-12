@@ -42,17 +42,17 @@ defineExpose({ refresh })
         <div class="flex items-start gap-2 px-3 py-2.5 max-md:bg-base-200">
           <span class="inline-grid place-items-center size-7 shrink-0 rounded-full border text-xs font-semibold" :class="r.person ? 'border-(--edge) bg-base-200' : 'border-dashed border-current'" aria-hidden="true">{{ r.person ? initial(r.person.name) : '?' }}</span>
           <div class="min-w-0">
-            <h3 class="font-semibold break-words">{{ r.person ? r.person.name : t('tasks.unassigned') }}<span v-if="r.me" class="font-normal muted"> {{ t('team.you') }}</span></h3>
+            <h2 class="font-semibold break-words">{{ r.person ? r.person.name : t('tasks.unassigned') }}<span v-if="r.me" class="font-normal muted"> {{ t('team.you') }}</span></h2>
             <p v-if="r.doneThisWeek" class="text-meta muted inline-flex items-center gap-1"><AppIcon name="check" :size="12" />{{ t('team.doneThisWeek', { n: r.doneThisWeek }, r.doneThisWeek) }}</p>
           </div>
         </div>
         <div v-for="col in (['todo', 'doing'] as const)" :key="col" class="px-3 py-2 md:border-l border-[var(--line)] min-w-0">
-          <h4 class="md:hidden text-meta font-semibold muted mb-1">{{ t(`team.${col}`) }} · {{ r[col].length }}</h4>
+          <h3 class="md:hidden text-meta font-semibold muted mb-1">{{ t(`team.${col}`) }} · {{ r[col].length }}</h3>
           <p v-if="!r[col].length" class="text-sm muted py-1">{{ t(`team.none_${col}`) }}</p>
           <ul v-else class="flex flex-col divide-y divide-[var(--line)]">
             <li v-for="x in shown(r, col)" :key="x.id" class="py-1.5 pl-2 border-l-4" :class="x.overdue || x.status === 'blocked' ? 'border-[var(--late)]' : 'border-transparent'" :data-task="x.id">
               <div class="flex flex-wrap items-baseline gap-x-2">
-                <NuxtLink :to="sheetLink(x.id)" class="link link-hover font-semibold flex-1 min-w-32 break-words">{{ x.title }}</NuxtLink>
+                <NuxtLink :to="sheetLink(x.id)" class="link link-hover font-semibold flex-1 min-w-32 min-h-6 break-words">{{ x.title }}</NuxtLink>
                 <span v-if="x.overdue" class="text-meta text-[var(--late)] font-semibold inline-flex items-center gap-1 whitespace-nowrap"><AppIcon name="warn" :size="12" />{{ t('team.overdue', { date: day(x.dueDate) }) }}</span>
                 <span v-else-if="x.dueDate" class="text-meta muted whitespace-nowrap">{{ day(x.dueDate) }}</span>
               </div>
@@ -64,7 +64,7 @@ defineExpose({ refresh })
                 <span v-else-if="x.status === 'blocked'" class="text-[var(--late)] font-semibold">{{ t('tasks.status.blocked') }}</span>
                 <span v-else-if="x.status !== 'pending'" class="font-semibold text-base-content">{{ t(`tasks.status.${x.status}`) }}</span>
                 <span v-if="x.project.status !== 'active'" class="badge badge-sm badge-outline">{{ t(`projects.status.${x.project.status}`) }}</span>
-                <NuxtLink :to="`/projects/${x.project.id}`" class="link link-hover break-words">{{ x.project.name }}</NuxtLink>
+                <NuxtLink :to="`/projects/${x.project.id}`" class="link link-hover break-words inline-flex items-center min-h-6">{{ x.project.name }}</NuxtLink>
               </p>
             </li>
           </ul>

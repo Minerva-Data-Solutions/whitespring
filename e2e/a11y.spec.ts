@@ -63,7 +63,7 @@ const VIEWS: View[] = [
   } },
   // v0.17.0 month close (last month): the list, a draft (Beta: hours, a fixed-price project, a cost), its «Tanca el mes»
   // confirmation, a closed one (Gamma) and its «Marca com a enviat» dialog.
-  // v0.18.0 hour bank: the card on «Seguiment → Hores» (admin and member) and its terms on «Pressupost i contracte».
+  // v0.18.0 hour bank: the card on «Seguiment» (admin and member) and its terms on «Configuració» (v0.38.0).
   // v0.30.0 project health: the portfolio (admin and member), the «Salut» card of a project at risk, its acknowledgement
   // form, and the thresholds in Settings.
   { name: 'projects-portfolio', role: 'admin', path: '/projects?tab=portfolio' },
@@ -71,6 +71,10 @@ const VIEWS: View[] = [
   { name: 'project-health-card', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking` },
   { name: 'project-health-ack', role: 'admin', path: `/projects/${state.healthProjectId}?tab=tracking`, open: 'Ho sé: «Fites vençudes»' },
   { name: 'settings-health', role: 'admin', path: '/settings?tab=health' },
+  // v0.38.0 visual redesign: «Seguiment» with the budget editor open, the tasks' team view and the projects list
+  // (the timeline, as `projects` above, is the default view).
+  { name: 'project-tracking-budget', role: 'admin', path: `${P}?tab=tracking`, open: 'Canvia el pressupost' },
+  { name: 'tasks-team', role: 'admin', path: '/tasks?view=team' },
   // v0.34.0 themes OR-3: the theme editor (a new theme, with the server's contrast report) and an import read before
   // editing (the theme read, its ignored keys and the sample).
   { name: 'theme-editor', role: 'admin', path: '/settings?tab=appearance', open: 'Nou tema', act: async (page) => {
