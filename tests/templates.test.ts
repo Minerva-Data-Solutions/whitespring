@@ -132,7 +132,7 @@ describe('OR-2 save a project as a template', () => {
     const t = await saveAsTemplate(mia, p.id, { name: 'Web corporativa', roles: { [laia.userId]: 'Disseny', [bo.userId]: null } })
     expect(t).toMatchObject({ name: 'Web corporativa', description: 'Web per a Acme', shared: false, mine: true, budgetMinutes: 2400, agreedAmount: '4500.00', contractType: 'fixed_price', currency: 'EUR' })
     expect(t.roles).toEqual(['Disseny'])
-    expect(t.milestones).toEqual([{ key: 'm1', title: 'Disseny aprovat', offsetDays: 14 }])
+    expect(t.milestones).toEqual([{ key: 'm1', title: 'Disseny aprovat', offsetDays: 14, tone: null }])
     expect(t.tasks.map(x => [x.title, x.parentKey, x.milestoneKey, x.role, x.dueOffsetDays, x.estimateMinutes])).toEqual([
       ['Wireframes', null, 'm1', 'Disseny', 7, 600],
       ['Revisió amb el client', 't1', null, 'Disseny', 10, null],

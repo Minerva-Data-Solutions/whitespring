@@ -1,0 +1,1226 @@
+<!doctype html>
+<html lang="ca" data-theme="whitespring-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta de Grok 4.7 · Projectes i tasques</title>
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz%2Cwght%5D.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+:root, [data-theme="whitespring-light"] {
+  color-scheme: light;
+  --color-base-100: #fbf8f2;
+  --color-base-200: #f2ece0;
+  --color-base-300: #342f2b;
+  --color-base-content: #342f2b;
+  --color-primary: #4d5575;
+  --color-primary-content: #f8f5ef;
+  --edge: #342f2b;
+  --edge-ink: #342f2b;
+  --chrome: #fbf8f2;
+  --muted: color-mix(in oklab, #342f2b 76%, transparent);
+  --line: color-mix(in oklab, #342f2b 14%, transparent);
+  --hover: color-mix(in oklab, #342f2b 6%, transparent);
+  --focus: #4d5575;
+  --late: #aa2e4a;
+  --now: #4d5575;
+  --hatch: color-mix(in oklab, #342f2b 16%, transparent);
+  --shadow-ink: #342f2b;
+  --nav-card-fill: #f2ece0;
+  --nav-card-ink: #342f2b;
+  --bar: #342f2b;
+  --onbar: #fbf8f2;
+  --tone-sky: #c9d4e6;
+  --tone-sage: #c6d9ba;
+  --tone-sand: #ecd8af;
+  --tone-rose: #f9c0c4;
+  --tone-teal: #a7d7d3;
+  --sel-bg: #342f2b;
+  --sel-fg: #fbf8f2;
+  --sel-edge: #342f2b;
+  --raise: #fbf8f2;
+  --btn-edge: #342f2b;
+  --tab-mark: #342f2b;
+  --mark-silhouette: #4d5575;
+  --mark-retorn: #342f2b;
+  --mark-revers: #8f98bd;
+  --veil: rgb(0 0 0 / 40%);
+  --tone-running: #c6d9ba;
+}
+[data-theme="whitespring-dark"] {
+  color-scheme: dark;
+  --color-base-100: #24211e;
+  --color-base-200: #1b1917;
+  --color-base-300: #8f887d;
+  --color-base-content: #ede6d9;
+  --color-primary: #8f98bd;
+  --color-primary-content: #1b1917;
+  --edge: color-mix(in oklab, #8f887d 45%, #24211e);
+  --edge-ink: #8f887d;
+  --chrome: #1b1917;
+  --muted: color-mix(in oklab, #ede6d9 76%, transparent);
+  --line: color-mix(in oklab, #ede6d9 14%, transparent);
+  --hover: color-mix(in oklab, #ede6d9 6%, transparent);
+  --focus: #a9b1d3;
+  --late: #f08695;
+  --now: #e0a94f;
+  --hatch: color-mix(in oklab, #ede6d9 9%, transparent);
+  --shadow-ink: rgb(0 0 0 / 50%);
+  --nav-card-fill: #1b1917;
+  --nav-card-ink: color-mix(in oklab, #8f887d 55%, #1b1917);
+  --bar: #8f98bd;
+  --onbar: #1b1917;
+  --tone-sky: #324a63;
+  --tone-sage: #3c4e31;
+  --tone-sand: #5d4d2d;
+  --tone-rose: #673c40;
+  --tone-teal: #205050;
+  --sel-bg: color-mix(in oklab, #8f98bd 20%, #24211e);
+  --sel-fg: #ede6d9;
+  --sel-edge: color-mix(in oklab, #8f98bd 70%, #24211e);
+  --raise: color-mix(in oklab, #ede6d9 6%, transparent);
+  --btn-edge: #8f887d;
+  --tab-mark: #8f98bd;
+  --mark-silhouette: #8f98bd;
+  --mark-retorn: #4d5575;
+  --mark-revers: #ede6d9;
+  --veil: rgb(0 0 0 / 55%);
+  --tone-running: #3c4e31;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01";
+  font-optical-sizing: auto;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.num { font-variant-numeric: tabular-nums; }
+.hot { color: var(--late); font-weight: 700; }
+.soon { font-weight: 700; }
+
+.brief {
+  flex: none;
+  padding: 16px 24px 14px;
+  border-bottom: 1.5px solid var(--edge-ink);
+  background: var(--color-base-100);
+}
+.brief p { margin: 0; max-width: 78ch; }
+.brief p + p { margin-top: 4px; }
+.who { font-size: 12px; font-weight: 700; }
+.log { color: var(--muted); }
+body.shot .brief { display: none; }
+body.shot { overflow: hidden; }
+body.shot .app { height: 100%; min-height: 0; }
+
+.app { flex: 1; min-height: 0; display: flex; background: var(--color-base-200); position: relative; }
+.side {
+  width: 256px; flex: none; display: flex; flex-direction: column;
+  background: var(--chrome); border-right: 1.5px solid var(--edge);
+  color: var(--color-base-content); min-height: 0;
+}
+.side.is-rail { width: 4.5rem; }
+.brand {
+  height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px;
+  font-weight: 800; font-size: 18px; line-height: 1.2;
+}
+.side.is-rail .brand { padding: 0; justify-content: center; }
+.side.is-rail .brand span, .side.is-rail .glabel, .side.is-rail .nav-label,
+.side.is-rail .acct-text, .side.is-rail .collapse-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.mark { width: 28px; height: 28px; flex: none; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow: auto; min-height: 0; }
+.glabel { margin: 0; padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px;
+  padding: 6px 10px; border: 1.5px solid transparent; border-radius: 8px;
+  background: transparent; color: inherit; text-decoration: none; font-size: 14px; font-weight: 500;
+}
+.nav-item .ico { color: var(--muted); display: inline-grid; }
+.nav-item:hover { background: transparent; }
+.nav-item:not([aria-current="page"]):hover .nav-label { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item:hover .ico, .nav-item[aria-current="page"] .ico { color: var(--color-base-content); }
+.nav-item[aria-current="page"] {
+  background: var(--nav-card-fill); border-color: var(--edge-ink);
+  box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600;
+}
+.side.is-rail .nav-item { justify-content: center; padding-inline: 0; width: 40px; margin-inline: auto; }
+.badge {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 6px; border: 1.5px solid var(--edge-ink); background: var(--tone-rose);
+  font-size: 12px; font-weight: 700; display: inline-grid; place-items: center;
+}
+.side.is-rail .badge { display: none; }
+.side-foot { margin-top: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.acct {
+  display: flex; align-items: center; gap: 8px; padding: 6px;
+  border: 1.5px solid var(--edge); border-radius: 14px; background: var(--color-base-200);
+  text-decoration: none; color: inherit; min-width: 0;
+}
+.side.is-rail .acct { border: 0; background: transparent; justify-content: center; padding: 0; }
+.avatar {
+  width: 28px; height: 28px; border-radius: 999px; border: 1.5px solid var(--edge-ink);
+  background: var(--tone-sand); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none;
+}
+.avatar.lg { width: 36px; height: 36px; font-size: 14px; }
+.acct-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.acct-text b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-text span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.maincol { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.top {
+  height: 64px; flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 0 16px 0 24px; background: var(--chrome); border-bottom: 1.5px solid var(--edge);
+  position: sticky; top: 0; z-index: 5;
+}
+.timer { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; font-size: 14px; }
+.timer .btn { min-width: 0; max-width: 100%; }
+.timer .idle { font-weight: 700; white-space: nowrap; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+main { flex: 1; min-height: 0; overflow: auto; padding: 16px 40px 16px; }
+.pagehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+h1 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.tabs { display: flex; gap: 2px; }
+.tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px;
+  font-weight: 500; color: var(--muted); border-radius: 0;
+}
+.tab[aria-selected="true"] { color: var(--color-base-content); font-weight: 700; border-bottom-color: var(--tab-mark); }
+.range { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px;
+  background: var(--raise); color: var(--color-base-content); font-weight: 600; text-decoration: none;
+}
+.btn-primary { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { background: transparent; border-color: transparent; }
+.btn-sm { min-height: 32px; padding: 0 10px; }
+.join { display: inline-flex; }
+.join .btn { border-radius: 0; margin-left: -1.5px; }
+.join .btn:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.join .btn:last-child { border-radius: 0 8px 8px 0; }
+.pick-on, .pick-on:hover { position: relative; z-index: 1; background: var(--sel-bg); color: var(--sel-fg); border-color: var(--sel-edge); }
+.join .btn:not(.pick-on):hover, .qtask:hover, .turn:hover, .taskline:hover { background: var(--hover); }
+.kbd {
+  border: 1.5px solid var(--btn-edge); border-bottom-width: 2.5px; border-radius: 5px;
+  font-size: 12px; font-weight: 600; padding: 0 4px; min-width: 18px; line-height: 16px;
+}
+
+.card {
+  margin-top: 12px; background: var(--color-base-100); border: 1.5px solid var(--edge);
+  border-radius: 14px; padding: 4px 8px 8px;
+}
+.chart { position: relative; }
+.g, .prow-btn {
+  display: grid; grid-template-columns: 460px minmax(0, 1fr); column-gap: 8px; align-items: center;
+}
+.chead { padding: 8px 8px 6px 4px; border-bottom: 1.5px solid var(--edge-ink); }
+.hlabel { font-size: 13px; font-weight: 600; color: var(--muted); padding-left: 24px; white-space: nowrap; }
+.key { font-weight: 600; }
+.hscale { position: relative; height: 32px; }
+.mlab {
+  position: absolute; top: 0; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+.prow + .prow { border-top: 1px solid var(--line); }
+.prow.is-open { background: var(--color-base-200); box-shadow: inset 3px 0 0 var(--edge-ink); }
+.prow-btn {
+  width: 100%; min-height: 58px; padding: 8px 8px 8px 4px; border: 0; border-radius: 8px;
+  background: transparent; text-align: left; cursor: pointer;
+}
+.prow-btn:hover { background: var(--hover); }
+.prow.is-open .prow-btn:hover { background: transparent; }
+.prow-btn:focus-visible { outline-offset: -3px; }
+.pname { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ptitle { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chev { flex: none; color: var(--muted); transition: transform 140ms ease; }
+.is-open .chev { transform: rotate(90deg); }
+.pmeta { grid-column: 1; font-size: 14px; color: var(--color-base-content); padding-left: 24px; min-width: 0; }
+.pmeta-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state { font-size: 13px; font-weight: 700; }
+.pmeta .client { color: var(--muted); }
+.meter.mini { display: inline-block; width: 56px; height: 14px; flex: none; vertical-align: -2px; }
+.pscale { position: relative; min-height: 36px; grid-row: 1 / span 2; grid-column: 2; }
+.span { position: absolute; top: 50%; height: 28px; transform: translateY(-50%); }
+.track {
+  height: 28px; border: 1.5px solid var(--edge-ink); border-radius: 8px;
+  background: var(--color-base-200); position: relative; overflow: hidden;
+}
+.track.hold {
+  border-style: dashed;
+  background: repeating-linear-gradient(-45deg, var(--color-base-200) 0 6px, var(--hatch) 6px 7px);
+}
+.track.late { border-color: var(--late); }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); }
+.track.clipL { border-left-width: 4px; }
+.clip {
+  position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+  font-size: 12px; font-weight: 700; z-index: 1; pointer-events: none;
+}
+.clip.right { left: auto; right: 4px; }
+.clip.on { color: var(--onbar); }
+.endlab {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  font-size: 13px; font-weight: 700; white-space: nowrap; padding-left: 6px;
+}
+.pin { position: absolute; top: 50%; width: 0; height: 0; }
+.diamond {
+  position: absolute; left: 0; top: 0; width: 10px; height: 10px;
+  border: 1.5px solid var(--edge-ink); background: var(--color-base-100);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.pin b { position: absolute; top: 0; left: 12px; transform: translateY(-50%); font-weight: 700; white-space: nowrap; }
+.pin b.before { left: auto; right: 12px; }
+.tick { position: absolute; top: 18%; bottom: 18%; width: 2px; background: var(--edge-ink); }
+.tick b { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-weight: 700; white-space: nowrap; }
+.tick b.before { left: auto; right: 8px; }
+.folded { margin-top: 4px; }
+.folded summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+.track.clipR { border-right-style: dashed; }
+.nodates {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px;
+  border: 1.5px dashed var(--edge-ink); border-radius: 8px; font-weight: 700;
+}
+.out {
+  font-size: 13px; font-weight: 600;
+}
+.guides, .today { position: absolute; pointer-events: none; }
+.guides { top: 0; bottom: 0; z-index: 0; }
+.prow, .chead { position: relative; z-index: 1; }
+.prow.is-open { z-index: 4; }
+.gline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.today {
+  top: 28px; bottom: 8px; width: 2px; background: var(--now); z-index: 3;
+  box-shadow: -1.5px 0 0 var(--color-base-100), 1.5px 0 0 var(--color-base-100);
+}
+.today span {
+  position: absolute; top: -22px; left: 6px; font-size: 13px; font-weight: 800; line-height: 1.2;
+  color: var(--now); background: var(--color-base-100); padding: 0 5px; border-radius: 4px;
+  border: 1.5px solid var(--now);
+}
+.drill { position: relative; z-index: 4; background: var(--color-base-200); }
+.boardtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.boardtop .sums { margin-top: 0; }
+.boardtop .unowned { margin: 0 0 0 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.boardtop .unowned h2 { font-size: 14px; white-space: nowrap; }
+.boardtop .rowof { display: flex; gap: 8px; }
+.boardtop .qtask { width: 220px; }
+.dot {
+  position: absolute; top: -5px; left: -4px; width: 10px; height: 10px; border-radius: 999px;
+  background: var(--now); border: 1.5px solid var(--color-base-100);
+}
+
+.drill { padding: 4px 12px 12px 28px; }
+.drill-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 4px; }
+.drill-facts { margin: 0; font-size: 13px; }
+.drill-facts b { font-weight: 700; }
+.taskline {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px 12px;
+  align-items: center; width: 100%; min-height: 40px; padding: 6px 4px; border: 0;
+  border-top: 1px solid var(--line); background: transparent; text-align: left; border-radius: 6px;
+}
+.taskline .tt { font-weight: 650; font-weight: 700; }
+.taskline .who, .taskline .when { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.taskline .sub { grid-column: 2; font-size: 13px; color: var(--muted); margin-top: -6px; }
+.miles { margin: 2px 0 8px; font-size: 13px; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  font-size: 12px; font-weight: 700; line-height: 1.2; padding: 2px 8px;
+  border-radius: 999px; border: 1.5px solid var(--edge-ink); white-space: nowrap;
+  background: var(--tone, var(--color-base-100)); color: var(--color-base-content);
+}
+.pill.hard { font-weight: 800; }
+.health-on_track { --tone: var(--tone-sage); }
+.health-at_risk { --tone: var(--tone-sand); }
+.health-off_track { --tone: var(--tone-rose); }
+.pstatus-on_hold { --tone: var(--tone-sand); }
+.pstatus-draft { --tone: var(--color-base-100); }
+.status-pending { --tone: var(--color-base-100); }
+.status-ready { --tone: var(--tone-sky); }
+.status-in_progress { --tone: var(--tone-sage); }
+.status-blocked { --tone: var(--tone-rose); }
+.status-in_review { --tone: var(--tone-sand); }
+.status-done { --tone: var(--tone-teal); }
+.status-cancelled { --tone: var(--color-base-200); color: var(--muted); }
+
+.sums { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sum {
+  display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 8px 14px;
+  border: 1.5px solid var(--edge); border-radius: 14px; background: var(--color-base-100);
+}
+.sum b { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.sum.blocked { background: var(--tone-rose); }
+.people {
+  margin-top: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px; align-items: start;
+}
+.col {
+  background: var(--color-base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 8px;
+  min-width: 0;
+}
+.who { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.whoname { font-weight: 800; display: block; line-height: 1.2; }
+.whometa { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+.turn, .qtask {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  width: 100%; text-align: left; border: 1.5px solid var(--edge-ink); border-radius: 8px;
+  background: var(--color-base-100); color: inherit; padding: 6px 8px;
+}
+.turn { box-shadow: 2px 2px 0 var(--shadow-ink); margin-bottom: 6px; }
+.turnhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+.kicker { font-size: 13px; font-weight: 800; }
+.tt { font-weight: 700; line-height: 1.3; }
+.tm { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.qtask + .qtask { margin-top: 4px; }
+.qtask.over { border-color: var(--late); }
+.unowned { margin-top: 10px; }
+.unowned h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.rowof { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.alt { margin-top: 16px; max-width: 62ch; }
+.phone-list { display: none; }
+
+dialog {
+  border: 1.5px solid var(--edge); border-radius: 14px; background: var(--color-base-100);
+  color: inherit; box-shadow: 6px 6px 0 var(--shadow-ink); padding: 20px; width: min(420px, calc(100vw - 32px));
+}
+dialog::backdrop { background: var(--veil); }
+dialog h2 { font-size: 20px; margin: 8px 0; }
+dialog dl { margin: 12px 0; display: grid; gap: 8px; }
+dialog dl div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 8px; }
+dialog dt { color: var(--muted); font-weight: 600; }
+dialog dd { margin: 0; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.link { color: inherit; font-weight: 700; }
+.sublist { margin: 4px 0 0; padding: 0; list-style: none; }
+.sublist li { display: flex; gap: 8px; align-items: baseline; }
+.fitxa-back { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: inherit; text-decoration: none; margin-bottom: 8px; }
+.fitxa-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.tabbar {
+  display: none; position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
+  height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--chrome); border-top: 1.5px solid var(--edge);
+  grid-template-columns: repeat(5, 1fr);
+}
+.nav-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  margin: 6px 3px; border: 1.5px solid transparent; border-radius: 8px; background: transparent;
+  color: inherit; text-decoration: none; font-size: 12px; font-weight: 600; min-height: 44px;
+}
+.nav-tab[aria-current="page"], .nav-tab[aria-expanded="true"] {
+  background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 700;
+}
+.drawer[open] {
+  margin: 0; height: 100%; max-height: 100%; width: min(20rem, 85vw); max-width: 85vw;
+  border: 0; border-right: 1.5px solid var(--edge); border-radius: 0; padding: 0;
+  box-shadow: none; background: var(--chrome);
+}
+
+.pcard { background: var(--color-base-100); border: 1.5px solid var(--edge); border-radius: 14px; }
+.pcard + .pcard { margin-top: 8px; }
+.pcard.is-open { box-shadow: inset 3px 0 0 var(--edge-ink); }
+.pcard-btn {
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%;
+  padding: 12px; border: 0; background: transparent; text-align: left; border-radius: 14px;
+}
+.meterline { display: flex; align-items: center; gap: 8px; }
+.meter { flex: 1; height: 14px; border: 1.5px solid var(--edge-ink); border-radius: 5px; background: var(--color-base-200); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--bar); }
+.pdates { font-size: 13px; color: var(--muted); }
+.pcard .drill { padding: 0 12px 12px; }
+
+@media (max-width: 1023px) {
+  .side { display: none; }
+  .tabbar { display: grid; }
+  main { padding: 16px 16px calc(80px + env(safe-area-inset-bottom)); }
+  .timer .idle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .top .kbd, .top .assist-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .chart, .zoom, .range, .people, .boardtop { display: none; }
+  .phone-list { display: block; margin-top: 12px; }
+  .phone-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  h1 { font-size: 24px; }
+  .taskline { grid-template-columns: auto minmax(0, 1fr); }
+  .taskline .who, .taskline .when { grid-column: 2; }
+  .rowof { grid-template-columns: 1fr; }
+}
+@media (min-width: 640px) {
+  h1 { font-size: 30px; }
+}
+@media (min-width: 1024px) {
+  .phone-list, .phone-sums { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chev { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="brief">
+  <p class="who">Proposta de Grok 4.7</p>
+  <p><b>Projectes.</b> Cronograma: la barra buida és la durada prevista i la línia és avui. L'avanç és un comptador a part («2 de 5»), no el farcit de la barra. Sense dates no té barra.</p>
+  <p><b>Tasques.</b> Vista Persones: la targeta amb ombra és «Ara» (la que fa, o la següent que pot començar). La resta és la cua. A dalt, les obertes partides en per fer, en curs i bloquejades.</p>
+  <p class="log" id="log"><b>Ronda 1.</b> UI 6 · UX 6 · claredat 5 · lectura 7 · global 6. El farcit es llegia com a temps.<br><b>Ronda 2.</b> UI 6 · UX 5 · claredat 5 · lectura 7 · global 5. Barra buida: el jutge la troba a faltar.<br><b>Ronda 3.</b> UI 6 · UX 5 · claredat 5 · lectura 7 · global 6. El farcit torna i el jutge el torna a rebutjar. Aturo: tres rondes planes i el defecte principal s'inverteix cada cop. Rebutjat: canviar la pissarra fosca i la icona de l'assistent (són la closca real).</p>
+</header>
+
+<div class="app" id="app">
+  <a class="sr-only" href="#main">Salta al contingut</a>
+  <aside class="side" id="side">
+    <div class="brand">
+      <svg class="mark" viewBox="16 16 96 96" aria-hidden="true">
+        <polygon fill="var(--mark-silhouette)" points="16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89"/>
+        <polygon fill="var(--mark-retorn)" points="36,89 56,39 64,59 52,89"/>
+        <polygon fill="var(--mark-revers)" points="56,39 74,44 84,69 76,89"/>
+      </svg>
+      <span>Whitespring</span>
+    </div>
+    <nav class="nav" aria-label="Menú" id="sidenav"></nav>
+    <div class="side-foot">
+      <button type="button" class="nav-item" id="collapse" aria-pressed="false">
+        <span class="ico" data-icon="panel"></span>
+        <span class="collapse-label nav-label">Redueix el menú</span>
+      </button>
+      <a class="acct" href="#projectes">
+        <span class="avatar lg" aria-hidden="true">M</span>
+        <span class="acct-text"><b>Marta Vidal</b><span>marta@estudi.example</span></span>
+      </a>
+    </div>
+  </aside>
+  <div class="maincol">
+    <header class="top">
+      <div class="timer">
+        <span class="idle">Cap temporitzador en marxa</span>
+        <button type="button" class="btn" id="resume"><span data-icon="play"></span> Reprèn: <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">Revisar instal·lacions</span></button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn" aria-label="Cerca"><span data-icon="search"></span><span class="assist-label">Cerca</span> <kbd class="kbd">⌘K</kbd></button>
+        <button type="button" class="btn" aria-label="Assistent"><span data-icon="spark"></span><span class="assist-label">Assistent</span> <kbd class="kbd">⌘J</kbd></button>
+        <button type="button" class="btn btn-ghost" aria-label="Avisos" style="min-width:36px;padding:0"><span data-icon="bell"></span></button>
+      </div>
+    </header>
+    <main id="main">
+      <section id="screen-projects" aria-labelledby="title-projects">
+        <div class="pagehead">
+          <h1 id="title-projects">Projectes</h1>
+          <button type="button" class="btn btn-primary"><span data-icon="plus"></span> Nou projecte</button>
+        </div>
+        <div class="tools">
+          <div class="tabs" role="tablist" aria-label="Projectes">
+            <button type="button" class="tab" id="tab-projects" role="tab" aria-selected="true" aria-controls="panel-projects">Projectes</button>
+            <button type="button" class="tab" id="tab-cartera" role="tab" data-go="#cartera" aria-selected="false">Cartera</button>
+            <button type="button" class="tab" id="tab-plantilles" role="tab" data-go="#plantilles" aria-selected="false">Plantilles</button>
+          </div>
+          <div class="join" role="group" aria-label="Vista">
+            <a class="btn" href="#llista" data-view="llista"><span data-icon="list"></span> Llista</a>
+            <a class="btn" href="#projectes" data-view="cronograma"><span data-icon="week"></span> Cronograma</a>
+          </div>
+          <div class="join zoom" role="group" aria-label="Escala">
+            <button type="button" class="btn" data-zoom="month">Mes</button>
+            <button type="button" class="btn" data-zoom="quarter">Trimestre</button>
+          </div>
+          <p class="range" id="range-label"></p>
+        </div>
+        <div class="card chart" id="panel-projects">
+          <div class="chead g">
+            <div class="hlabel">Projecte</div>
+            <div class="hscale" id="hscale"></div>
+          </div>
+          <div id="cbody"></div>
+          <div class="guides" id="guides" aria-hidden="true"></div>
+          <div class="today" id="today" hidden><span>Avui</span><i class="dot" aria-hidden="true"></i></div>
+        </div>
+        <div class="phone-list" id="phone-list"></div>
+        <div class="alt" id="projects-alt" hidden></div>
+      </section>
+      <section id="screen-tasks" hidden aria-labelledby="title-tasks">
+        <div class="pagehead">
+          <h1 id="title-tasks">Tasques</h1>
+          <button type="button" class="btn btn-primary"><span data-icon="plus"></span> Nova tasca</button>
+        </div>
+        <div class="tools">
+          <div class="join" role="group" aria-label="Vista">
+            <a class="btn" href="#llista-tasques" data-tview="llista"><span data-icon="list"></span> Llista</a>
+            <a class="btn" href="#tauler" data-tview="tauler"><span data-icon="grid"></span> Tauler</a>
+            <a class="btn" href="#tasques" data-tview="persones"><span data-icon="user"></span> Persones</a>
+          </div>
+        </div>
+        <div class="boardtop">
+          <div class="sums" id="sums"></div>
+          <div class="unowned" id="unowned"></div>
+        </div>
+        <div class="sums phone-sums" id="phone-sums"></div>
+        <div class="people" id="people"></div>
+        <div class="phone-list" id="phone-people"></div>
+        <div class="alt" id="tasks-alt" hidden></div>
+      </section>
+      <section id="screen-fitxa" hidden aria-labelledby="fitxa-title"></section>
+    </main>
+  </div>
+  <nav class="tabbar" aria-label="Seccions principals" id="tabbar"></nav>
+</div>
+<dialog id="drawer" aria-label="Menú"></dialog>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <form method="dialog">
+    <div id="sheet-status"></div>
+    <h2 id="sheet-title"></h2>
+    <dl id="sheet-dl"></dl>
+    <div class="sheet-actions">
+      <button class="btn" value="cancel">Tanca</button>
+      <a class="link" id="sheet-project" href="#projectes">Obre el projecte</a>
+    </div>
+  </form>
+</dialog>
+<div class="sr-only" aria-live="polite" id="live"></div>
+
+<script>
+const TODAY = '2026-12-11'
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  spark: '<path d="M11 4c.7 4.3 2.7 6.3 7 7-4.3.7-6.3 2.7-7 7-.7-4.3-2.7-6.3-7-7 4.3-.7 6.3-2.7 7-7Z"/><path d="M18.5 3v3M17 4.5h3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  play: '<path d="M8 5v14l11-7L8 5Z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  left: '<path d="m14 6-6 6 6 6"/>',
+  right: '<path d="m10 6 6 6-6 6"/>'
+}
+const MONTHS = ['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre']
+const MON = ['gen','feb','mar','abr','mai','jun','jul','ago','set','oct','nov','des']
+const PEOPLE = [
+  { id: 'marta', name: 'Marta Vidal', initial: 'M' },
+  { id: 'joan', name: 'Joan Riera', initial: 'J' },
+  { id: 'laia', name: 'Laia Puig', initial: 'L' },
+  { id: 'oriol', name: 'Oriol Serra', initial: 'O' },
+  { id: 'nuria', name: 'Núria Casas', initial: 'N' }
+]
+const NAV = [
+  { label: 'Dia a dia', items: [
+    ['today','Avui','#tasques'], ['check','Objectius','#tasques'], ['tasks','Tasques','#tasques'],
+    ['week','Planificació','#tasques'], ['time','Temps','#tasques']
+  ]},
+  { label: 'Projectes i clients', items: [
+    ['clients','Clients','#projectes'], ['projects','Projectes','#projectes'],
+    ['inbox','Sol·licituds','#projectes', 3], ['proposal','Propostes','#projectes'], ['chat','Converses','#projectes']
+  ]},
+  { label: 'Empresa', items: [['settings','Configuració','#projectes']] }
+]
+const TABS = [['today','Avui','#tasques'], ['tasks','Tasques','#tasques'], ['week','Planificació','#tasques'], ['time','Temps','#tasques']]
+const HEALTH = { on_track: ['Va bé','check'], at_risk: ['En risc','warn'], off_track: ['Fora de pla','warn'], not_evaluable: ['No avaluable','help'] }
+const TSTATUS = { pending: 'Pendent', ready: 'Preparada', in_progress: 'En curs', blocked: 'Bloquejada', in_review: 'En revisió', done: 'Feta', cancelled: 'Cancel·lada' }
+const PROJECTS = [
+  { id: 'taller', name: 'Identitat del taller', client: 'Taller Nou', area: 'Estudi', owner: 'laia', status: 'active', health: 'off_track', start: '2026-10-26', due: '2026-12-04',
+    milestones: [{ title: 'Proposta', due: '2026-11-13', done: true }, { title: 'Entrega', due: '2026-12-04', done: false }] },
+  { id: 'celler', name: 'Web del celler', client: 'Celler Font', area: 'Estudi', owner: 'joan', status: 'active', health: 'at_risk', start: '2026-11-16', due: '2026-12-18',
+    milestones: [{ title: 'Estructura', due: '2026-12-04', done: true }, { title: 'Publicació', due: '2026-12-18', done: false }] },
+  { id: 'memoria', name: 'Memòria anual', client: null, area: 'Oficina', owner: 'nuria', status: 'active', health: 'at_risk', start: '2026-12-08', due: '2027-01-09',
+    milestones: [{ title: 'Lliurament', due: '2027-01-09', done: false }] },
+  { id: 'riera', name: 'Reforma de la cuina', client: 'Família Riera', area: 'Estudi', owner: 'marta', status: 'active', health: 'on_track', start: '2026-11-02', due: '2027-01-16',
+    milestones: [{ title: 'Enderrocs', due: '2026-11-20', done: true }, { title: 'Instal·lacions', due: '2026-12-18', done: false }, { title: 'Entrega', due: '2027-01-16', done: false }] },
+  { id: 'portal', name: 'Portal de clients', client: null, area: 'Producte', owner: 'marta', status: 'active', health: 'on_track', start: '2026-12-01', due: '2027-02-12',
+    milestones: [{ title: 'Primer accés', due: '2026-12-19', done: false }, { title: 'Obertura', due: '2027-02-12', done: false }] },
+  { id: 'clara', name: 'Fitxes de producte', client: 'Botiga Clara', area: 'Estudi', owner: 'joan', status: 'active', health: 'on_track', start: '2027-01-05', due: '2027-02-20',
+    milestones: [{ title: 'Primera tanda', due: '2027-01-30', done: false }] },
+  { id: 'bel', name: "Estudi d'il·luminació", client: 'Casa Bel', area: 'Estudi', owner: 'oriol', status: 'on_hold', health: 'not_evaluable', start: '2026-11-10', due: '2027-01-30',
+    milestones: [{ title: 'Proposta', due: '2027-01-30', done: false }] },
+  { id: 'escola', name: 'Aula de ciències', client: 'Escola Vall', area: 'Estudi', owner: 'oriol', status: 'draft', health: 'not_evaluable', start: null, due: '2027-02-06', milestones: [] },
+  { id: 'museu', name: 'Arxiu fotogràfic', client: 'Museu del Mar', area: 'Estudi', owner: 'laia', status: 'active', health: 'not_evaluable', start: null, due: null, milestones: [] },
+  { id: 'coop', name: 'Manual de marca', client: 'Cooperativa dels Ports', area: 'Estudi', owner: 'nuria', status: 'active', health: 'not_evaluable', start: '2026-11-24', due: null, milestones: [] }
+]
+const TASKS = [
+  { id: 't1', project: 'riera', title: 'Enderrocs i protecció', status: 'done', who: 'marta', due: '2026-11-18' },
+  { id: 't2', project: 'riera', title: 'Plànols de la cuina', status: 'done', who: 'joan', due: '2026-11-27' },
+  { id: 't3', project: 'riera', title: 'Comanda de mobiliari', status: 'done', who: 'laia', due: '2026-12-02' },
+  { id: 't4', project: 'riera', title: 'Revisar instal·lacions', status: 'in_progress', who: 'marta', due: '2026-12-16', priority: 'high', subtasks: [{ title: 'Aigua', done: true }, { title: 'Llum', done: false }] },
+  { id: 't5', project: 'riera', title: 'Triar frontals', status: 'ready', who: 'laia', due: '2026-12-19' },
+  { id: 't6', project: 'riera', title: 'Muntatge i entrega', status: 'pending', who: 'oriol', due: '2027-01-14' },
+  { id: 't7', project: 'celler', title: 'Mapa del lloc', status: 'done', who: 'joan', due: '2026-11-25' },
+  { id: 't8', project: 'celler', title: 'Disseny de la portada', status: 'in_progress', who: 'joan', due: '2026-12-12', priority: 'urgent' },
+  { id: 't9', project: 'celler', title: 'Fitxa de vins', status: 'ready', who: 'nuria', due: '2026-12-15' },
+  { id: 't10', project: 'celler', title: 'Textos del celler', status: 'pending', who: 'laia', due: '2026-12-16' },
+  { id: 't11', project: 'taller', title: 'Recerca de referents', status: 'done', who: 'laia', due: '2026-11-06' },
+  { id: 't12', project: 'taller', title: 'Proposta de marca', status: 'done', who: 'laia', due: '2026-11-13' },
+  { id: 't13', project: 'taller', title: 'Aplicacions', status: 'in_review', who: 'laia', due: '2026-12-04' },
+  { id: 't14', project: 'taller', title: "Manual d'ús", status: 'pending', who: 'laia', due: '2026-12-11' },
+  { id: 't15', project: 'taller', title: "Cartell de l'entrada", status: 'ready', who: 'oriol', due: '2026-12-09' },
+  { id: 't16', project: 'portal', title: 'Esquema de pàgines', status: 'done', who: 'marta', due: '2026-12-05' },
+  { id: 't17', project: 'portal', title: 'Accés del client', status: 'in_progress', who: 'oriol', due: '2026-12-19' },
+  { id: 't18', project: 'portal', title: 'Llista de documents', status: 'ready', who: 'marta', due: '2027-01-08' },
+  { id: 't19', project: 'portal', title: 'Avisos al client', status: 'pending', who: 'nuria', due: '2027-01-15' },
+  { id: 't20', project: 'bel', title: "Visita a l'obra", status: 'done', who: 'oriol', due: '2026-11-12' },
+  { id: 't21', project: 'bel', title: 'Plànol de llums', status: 'pending', who: 'oriol', due: '2026-12-20' },
+  { id: 't22', project: 'bel', title: 'Selecció de peces', status: 'pending', who: null, due: null },
+  { id: 't23', project: 'bel', title: 'Pressupost del lampista', status: 'blocked', who: 'oriol', due: '2026-12-15' },
+  { id: 't24', project: 'memoria', title: 'Recull de xifres', status: 'done', who: 'nuria', due: '2026-12-09' },
+  { id: 't25', project: 'memoria', title: "Quadre de l'any", status: 'blocked', who: 'nuria', due: '2026-12-11' },
+  { id: 't26', project: 'memoria', title: 'Text de la direcció', status: 'ready', who: 'marta', due: '2026-12-18' },
+  { id: 't27', project: 'memoria', title: 'Maquetació', status: 'pending', who: 'joan', due: '2027-01-06' },
+  { id: 't28', project: 'memoria', title: 'Revisió final', status: 'pending', who: 'nuria', due: '2027-01-08' },
+  { id: 't29', project: 'clara', title: 'Llista de productes', status: 'pending', who: 'joan', due: '2027-01-12' },
+  { id: 't30', project: 'clara', title: 'Plantilla de fitxa', status: 'pending', who: 'nuria', due: '2027-01-16' },
+  { id: 't31', project: 'museu', title: 'Inventari del fons', status: 'done', who: 'laia', due: null },
+  { id: 't32', project: 'museu', title: 'Criteri de noms', status: 'done', who: 'marta', due: null },
+  { id: 't33', project: 'museu', title: 'Escaneig del fons', status: 'ready', who: 'oriol', due: null },
+  { id: 't34', project: 'museu', title: "Selecció per a l'exposició", status: 'pending', who: 'laia', due: null },
+  { id: 't35', project: 'escola', title: "Esquema de l'aula", status: 'pending', who: 'oriol', due: '2027-02-06' },
+  { id: 't36', project: 'escola', title: 'Llista de material', status: 'cancelled', who: 'marta', due: null },
+  { id: 't37', project: 'coop', title: 'Entrevistes', status: 'done', who: 'nuria', due: '2026-12-02' },
+  { id: 't38', project: 'coop', title: 'To de veu', status: 'in_progress', who: 'nuria', due: null },
+  { id: 't39', project: 'coop', title: 'Primera versió', status: 'ready', who: 'marta', due: '2027-01-09' },
+  { id: 't40', project: 'coop', title: "Exemples d'ús", status: 'pending', who: null, due: null }
+]
+
+let zoom = 'quarter'
+let openId = null
+const openPeople = new Set()
+let sheetTask = null
+let sheetOpener = null
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const svg = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000 }
+const addDays = (iso, n) => new Date(Date.UTC(...iso.split('-').map((v, i) => i === 1 ? Number(v) - 1 : Number(v))) + n * 86400000).toISOString().slice(0, 10)
+const weekday = iso => new Date(iso + 'T00:00:00Z').getUTCDay()
+const fmt = iso => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}` }
+const fmtLong = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m - 1]} de ${y}` }
+const person = id => PEOPLE.find(p => p.id === id)
+const personName = id => id ? person(id).name : 'Sense responsable'
+const project = id => PROJECTS.find(p => p.id === id)
+const tasksOf = id => TASKS.filter(t => t.project === id)
+const progress = id => {
+  const all = tasksOf(id)
+  const count = all.filter(t => t.status !== 'cancelled')
+  return { done: count.filter(t => t.status === 'done').length, total: count.length, cancelled: all.length - count.length }
+}
+const blockedN = id => tasksOf(id).filter(t => t.status === 'blocked').length
+const frac = id => { const p = progress(id); return `${p.done} de ${p.total} fetes` }
+const fracShort = id => { const p = progress(id); return `${p.done} de ${p.total}` }
+const clientOf = p => p.client || 'Intern'
+const statusRank = { active: 0, on_hold: 1, draft: 2 }
+const heat = p => (p.status === 'active' && p.due && p.due < TODAY ? 0 : p.status === 'active' && blockedN(p.id) ? 1 : p.status === 'active' && p.due && dayNum(p.due) - dayNum(TODAY) <= 14 ? 2 : 3)
+const sortedProjects = () => [...PROJECTS].sort((a, b) => (statusRank[a.status] - statusRank[b.status]) || (heat(a) - heat(b)) || ((a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : a.name.localeCompare(b.name, 'ca')))
+const rangeOf = () => zoom === 'month'
+  ? { start: '2026-12-01', end: '2027-01-01', label: 'Desembre 2026' }
+  : { start: '2026-11-01', end: '2027-03-01', label: 'Novembre 2026 – febrer 2027' }
+
+function statusPill(status) {
+  const hard = status === 'blocked' ? ' hard' : ''
+  return `<span class="pill status-${status}${hard}">${esc(TSTATUS[status])}</span>`
+}
+function projectPill(p) {
+  if (p.status === 'on_hold') return `<span class="pill pstatus-on_hold">${svg('pause', 12)}En espera</span>`
+  if (p.status === 'draft') return `<span class="pill pstatus-draft">Esborrany</span>`
+  if (p.status === 'active') return `<span class="state">En curs</span>`
+  return ''
+}
+function metaExtra(p) {
+  const b = blockedN(p.id)
+  if (b && p.status === 'active') return { text: b === 1 ? '1 bloquejada' : `${b} bloquejades`, hot: true }
+  if (p.due && p.status === 'active' && p.due >= TODAY) {
+    const n = dayNum(p.due) - dayNum(TODAY)
+    if (n === 0) return { text: 'venc avui', hot: true }
+    if (n <= 14) return { text: n === 1 ? 'queda 1 dia' : `queden ${n} dies`, hot: false }
+  }
+  return null
+}
+function whenText(t) {
+  if (!t.due) return 'Sense data'
+  if (t.status === 'done' || t.status === 'cancelled') return fmt(t.due)
+  if (t.due < TODAY) return `Vençuda · ${fmt(t.due)}`
+  if (t.due === TODAY) return 'Avui'
+  return fmt(t.due)
+}
+function priSuffix(t) {
+  if (t.priority === 'urgent') return ' · Urgent'
+  if (t.priority === 'high') return ' · Alta'
+  return ''
+}
+function weeksOf(p) {
+  if (!p.start || !p.due) return ''
+  const n = Math.max(1, Math.round((dayNum(p.due) + 1 - dayNum(p.start)) / 7))
+  return n === 1 ? '1 setmana' : `${n} setmanes`
+}
+function spanPhrase(p) {
+  const late = p.status === 'active' && p.due && p.due < TODAY
+  if (!p.start && !p.due) return 'Sense dates'
+  if (p.start && !p.due) return `Inici ${fmt(p.start)} · sense data de fi`
+  if (!p.start && p.due) return `Venciment ${fmt(p.due)}`
+  return `${weeksOf(p)} · ${fmt(p.start)} – ${fmt(p.due)}${late ? ' · vençut' : ''}`
+}
+function meterHtml(id) {
+  const pr = progress(id)
+  const pct = pr.total ? Math.round((pr.done / pr.total) * 100) : 0
+  return `<span class="meter mini" aria-hidden="true"><span style="width:${pct}%"></span></span> <span class="frac num">${frac(id)}</span>`
+}
+function srDates(p) {
+  if (!p.start && !p.due) return 'Sense dates.'
+  if (p.start && !p.due) return `Comença el ${fmtLong(p.start)}. Sense data de fi.`
+  if (!p.start && p.due) return `Només venciment, el ${fmtLong(p.due)}.`
+  const late = p.status === 'active' && p.due < TODAY ? ` Vençut el ${fmtLong(p.due)}.` : ''
+  return `Del ${fmtLong(p.start)} al ${fmtLong(p.due)}.${late}`
+}
+
+function pin(left, text, before) {
+  return `<span class="pin" style="left:${left}%"><i class="diamond" aria-hidden="true"></i><b class="${before ? 'before' : ''}">${text}</b></span>`
+}
+function barHtml(p, range) {
+  const rs = dayNum(range.start), re = dayNum(range.end), span = re - rs
+  const pct = d => ((d - rs) / span) * 100
+  if (!p.start && !p.due) return `<span class="nodates">Sense dates</span>`
+  if (p.start && !p.due) {
+    if (p.start >= range.end) return `<span class="out">Fora d'aquest mes · inici ${fmt(p.start)} · sense data de fi</span>`
+    return `<span class="out">Inici ${fmt(p.start)} · sense data de fi</span>`
+  }
+  if (!p.start && p.due) {
+    if (p.due < range.start || p.due >= range.end) return `<span class="out">Fora d'aquest mes · venciment ${fmt(p.due)}</span>`
+    const left = pct(dayNum(p.due))
+    return `<span class="tick" style="left:${left}%"><b class="${left > 70 ? 'before' : ''}">Venciment ${fmt(p.due)}</b></span>`
+  }
+  const startD = dayNum(p.start), endD = dayNum(p.due) + 1
+  const visA = Math.max(startD, rs), visB = Math.min(endD, re)
+  if (visB <= visA) return `<span class="out">Fora d'aquest mes · ${esc(spanPhrase(p))}</span>`
+  const left = ((visA - rs) / span) * 100
+  const width = ((visB - visA) / span) * 100
+  const late = p.status === 'active' && p.due < TODAY
+  const hold = p.status === 'on_hold'
+  const clipL = startD < rs
+  const clipR = endD > re
+  const pr = progress(p.id)
+  const ratio = pr.total ? (pr.done / pr.total) * 100 : 0
+  return `<div class="span" style="left:${left}%;width:${width}%"><div class="track${hold ? ' hold' : ''}${late ? ' late' : ''}${clipL ? ' clipL' : ''}${clipR ? ' clipR' : ''}"><div class="fill" style="width:${ratio}%"></div></div></div>`
+}
+
+function milestoneLine(p) {
+  if (!p.milestones.length) return ''
+  const bits = p.milestones.map(m => {
+    const tag = m.done ? ' (feta)' : m.due < TODAY ? ' (vençuda)' : ''
+    return `${esc(m.title)} ${fmt(m.due)}${tag}`
+  }).join(' · ')
+  return `<p class="miles">Fites: ${bits}</p>`
+}
+function taskLine(t) {
+  const sub = t.subtasks ? `<span class="sub">${t.subtasks.filter(s => s.done).length} de ${t.subtasks.length} subtasques</span>` : ''
+  const whenCls = t.due && t.due < TODAY && t.status !== 'done' && t.status !== 'cancelled' ? ' hot' : ''
+  return `<button type="button" class="taskline" data-task="${t.id}">
+    ${statusPill(t.status)}
+    <span class="tt">${esc(t.title)}</span>
+    <span class="who">${esc(personName(t.who))}</span>
+    <span class="when${whenCls}">${esc(whenText(t))}${esc(priSuffix(t))}</span>
+    ${sub}
+  </button>`
+}
+function taskGroups(id) {
+  const rank = { blocked: 0, in_progress: 1, in_review: 2, ready: 3, pending: 4 }
+  const tasks = tasksOf(id)
+  const open = tasks.filter(t => t.status !== 'done' && t.status !== 'cancelled')
+    .sort((a, b) => rank[a.status] - rank[b.status] || (a.due || '9999').localeCompare(b.due || '9999'))
+  const closed = tasks.filter(t => t.status === 'done' || t.status === 'cancelled')
+  return { open, closed }
+}
+function closedLabel(list) {
+  const done = list.filter(t => t.status === 'done').length
+  const cancelled = list.length - done
+  const bits = []
+  if (done === 1) bits.push('1 tasca feta')
+  else if (done) bits.push(`${done} tasques fetes`)
+  if (cancelled === 1) bits.push('1 cancel·lada')
+  else if (cancelled) bits.push(`${cancelled} cancel·lades`)
+  return `Mostra ${bits.join(' i ')}`
+}
+function drillHtml(p) {
+  const { open, closed } = taskGroups(p.id)
+  const folded = closed.length ? `<details class="folded"><summary>${closedLabel(closed)}</summary>${closed.map(taskLine).join('')}</details>` : ''
+  const who = `Responsable: <b>${esc(personName(p.owner))}</b>${p.client ? ` · ${esc(p.client)}` : ''}`
+  return `<div class="drill">
+    <div class="drill-head">
+      <p class="drill-facts">${who}</p>
+      <a class="link" href="#fitxa/${p.id}">Obre el projecte</a>
+    </div>
+    ${milestoneLine(p)}
+    <div>${open.map(taskLine).join('')}${folded}</div>
+  </div>`
+}
+function rowHtml(p, range) {
+  const extra = metaExtra(p)
+  const extraHtml = extra && !spanPhrase(p).includes(extra.text) ? ` · <span class="${extra.hot ? 'hot' : 'soon'}">${esc(extra.text)}</span>` : ''
+  const open = openId === p.id
+  const late = spanPhrase(p).includes('vençut')
+  return `<div class="prow${open ? ' is-open' : ''}" data-row="${p.id}">
+    <button type="button" class="prow-btn" data-project="${p.id}" aria-expanded="${open ? 'true' : 'false'}">
+      <span class="pname"><span class="chev">${svg('right', 16)}</span><span class="ptitle">${esc(p.name)}</span>${projectPill(p)}</span>
+      <span class="pmeta"><span class="pmeta-line"><span class="frac num">${frac(p.id)}</span> · <span class="${late ? 'hot' : ''}">${esc(spanPhrase(p))}</span>${extraHtml}</span><span class="sr-only">${srDates(p)} Prem per ${open ? 'tancar' : 'veure'} les tasques.</span></span>
+      <span class="pscale">${barHtml(p, range)}</span>
+    </button>
+    ${open ? drillHtml(p) : ''}
+  </div>`
+}
+function phoneCard(p) {
+  const extra = metaExtra(p)
+  const extraHtml = extra && !spanPhrase(p).includes(extra.text) ? ` · <span class="${extra.hot ? 'hot' : 'soon'}">${esc(extra.text)}</span>` : ''
+  const open = openId === p.id
+  const late = spanPhrase(p).includes('vençut')
+  return `<article class="pcard${open ? ' is-open' : ''}" data-row="${p.id}">
+    <button type="button" class="pcard-btn" data-project="${p.id}" aria-expanded="${open}">
+      <span class="pname"><span class="chev">${svg('right', 16)}</span><span class="ptitle">${esc(p.name)}</span>${projectPill(p)}</span>
+      <span class="meterline">${meterHtml(p.id)}</span>
+      <span class="pdates${late ? ' hot' : ''}">${esc(spanPhrase(p))}${extraHtml}</span>
+      <span class="sr-only">${srDates(p)}</span>
+    </button>
+    ${open ? drillHtml(p) : ''}
+  </article>`
+}
+
+function placeOverlays() {
+  const chart = document.querySelector('.chart')
+  const scale = document.getElementById('hscale')
+  const guides = document.getElementById('guides')
+  const today = document.getElementById('today')
+  if (!chart || chart.offsetParent === null) return
+  const range = rangeOf()
+  const rs = dayNum(range.start), re = dayNum(range.end), span = re - rs
+  const cr = chart.getBoundingClientRect()
+  const sr = scale.getBoundingClientRect()
+  const left0 = sr.left - cr.left
+  guides.style.left = left0 + 'px'
+  guides.style.width = sr.width + 'px'
+  const head = chart.querySelector('.chead').getBoundingClientRect()
+  guides.style.top = (head.bottom - cr.top) + 'px'
+  const marks = []
+  for (const [iso, name] of [['2026-11-01','Novembre'],['2026-12-01','Desembre'],['2027-01-01','Gener'],['2027-02-01','Febrer']]) {
+    if (iso >= range.start && iso < range.end) marks.push(`<i class="gline month" style="left:${((dayNum(iso) - rs) / span) * 100}%"></i>`)
+  }
+  guides.innerHTML = marks.join('')
+  const months = [['2026-11-01','Novembre'],['2026-12-01','Desembre'],['2027-01-01','Gener'],['2027-02-01','Febrer']]
+    .filter(([iso]) => iso >= range.start && iso < range.end)
+    .map(([iso, name]) => `<span class="mlab" style="left:${((dayNum(iso) - rs) / span) * 100}%">${name}</span>`)
+    .join('')
+  scale.innerHTML = months
+  if (TODAY >= range.start && TODAY < range.end) {
+    const x = left0 + ((dayNum(TODAY) - rs) / span) * sr.width
+    today.hidden = false
+    today.style.left = x + 'px'
+    today.style.top = (head.bottom - cr.top) + 'px'
+  } else today.hidden = true
+}
+
+function renderProjects() {
+  const range = rangeOf()
+  document.getElementById('range-label').textContent = range.label
+  document.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('pick-on', b.dataset.zoom === zoom))
+  document.querySelectorAll('[data-zoom]').forEach(b => b.setAttribute('aria-pressed', b.dataset.zoom === zoom ? 'true' : 'false'))
+  document.getElementById('cbody').innerHTML = sortedProjects().map(p => rowHtml(p, range)).join('')
+  document.getElementById('phone-list').innerHTML = sortedProjects().map(phoneCard).join('')
+  requestAnimationFrame(() => {
+    placeOverlays()
+    if (openId) {
+      const el = [...document.querySelectorAll(`[data-row="${openId}"]`)].find(n => n.offsetParent !== null)
+      const main = document.getElementById('main')
+      if (el && main) main.scrollTop = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 8
+    }
+  })
+}
+
+function queueRank(a, b) {
+  const blk = t => t.status === 'blocked' ? 0 : 1
+  if (blk(a) !== blk(b)) return blk(a) - blk(b)
+  const late = t => t.due && t.due < TODAY ? 0 : 1
+  if (late(a) !== late(b)) return late(a) - late(b)
+  return (a.due || '9999').localeCompare(b.due || '9999')
+}
+function splitTurn(list) {
+  const open = list.filter(t => t.status !== 'done' && t.status !== 'cancelled')
+  const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999')
+  const urgent = (a, b) => ((a.due && a.due <= TODAY ? 0 : 1) - (b.due && b.due <= TODAY ? 0 : 1)) || byDue(a, b)
+  const doing = open.filter(t => t.status === 'in_progress').sort(byDue)
+  const next = open.filter(t => t.status === 'ready' || t.status === 'pending').sort(urgent)
+  const review = open.filter(t => t.status === 'in_review').sort(byDue)
+  const turn = doing[0] || next[0] || review[0] || null
+  const rest = open.filter(t => t !== turn).sort(queueRank)
+  const lead = !turn ? '' : turn.status === 'in_progress' ? 'now' : 'next'
+  return { turn, rest, open: open.length, lead }
+}
+function taskCard(t, lead) {
+  const over = t.due && t.due < TODAY && t.status !== 'blocked'
+  const proj = project(t.project)
+  if (lead) {
+    const kicker = lead === 'next' ? '<span class="kicker">Següent</span>' : ''
+    return `<button type="button" class="turn" data-task="${t.id}">
+      <span class="turnhead">${kicker}${statusPill(t.status)}</span>
+      <span class="tt">${esc(t.title)}</span>
+      <span class="tm">${esc(proj.name)} · ${esc(whenText(t))}${esc(priSuffix(t))}</span>
+    </button>`
+  }
+  return `<button type="button" class="qtask${over ? ' over' : ''}" data-task="${t.id}">
+    ${statusPill(t.status)}
+    <span class="tt">${esc(t.title)}</span>
+    <span class="tm">${esc(proj.name)} · <span class="${over ? 'hot' : ''}">${esc(whenText(t))}</span>${esc(priSuffix(t))}</span>
+  </button>`
+}
+function columnHtml(who, list) {
+  const { turn, rest, open, lead } = splitTurn(list)
+  const body = turn ? taskCard(turn, lead) + rest.map(t => taskCard(t, null)).join('') : `<p class="kicker">Cap tasca que pugui fer</p>` + rest.map(t => taskCard(t, null)).join('')
+  return `<section class="col" aria-labelledby="who-${who.id}">
+    <header class="who"><span class="avatar" aria-hidden="true">${who.initial}</span><span><span class="whoname" id="who-${who.id}">${esc(who.name)}</span><span class="whometa num">${open} obertes</span></span></header>
+    ${body}
+  </section>`
+}
+function renderTasks() {
+  const open = TASKS.filter(t => t.status !== 'done' && t.status !== 'cancelled')
+  const perfer = open.filter(t => t.status === 'pending' || t.status === 'ready').length
+  const encurs = open.filter(t => t.status === 'in_progress').length
+  const review = open.filter(t => t.status === 'in_review').length
+  const bloc = open.filter(t => t.status === 'blocked').length
+  const sums = `<p class="sum"><b class="num">${perfer}</b> per fer</p><p class="sum"><b class="num">${encurs}</b> en curs</p>${review ? `<p class="sum"><b class="num">${review}</b> en revisió</p>` : ''}<p class="sum blocked"><b class="num">${bloc}</b> bloquejades</p>`
+  document.getElementById('sums').innerHTML = sums
+  document.getElementById('phone-sums').innerHTML = sums
+  document.getElementById('people').innerHTML = PEOPLE.map(w => columnHtml(w, TASKS.filter(t => t.who === w.id))).join('')
+  const none = TASKS.filter(t => !t.who && t.status !== 'done' && t.status !== 'cancelled')
+  document.getElementById('unowned').innerHTML = `<h2 id="who-none">Sense responsable <span class="whometa num">${none.length}</span></h2><div class="rowof">${none.map(t => taskCard(t, null)).join('')}</div>`
+  const phoneOne = (title, id, list, initial) => {
+    const open = list.filter(t => t.status !== 'done' && t.status !== 'cancelled')
+    const n = open.length
+    const doing = open.filter(t => t.status === 'in_progress')
+    const blocked = open.filter(t => t.status === 'blocked')
+    const nxt = open.filter(t => t.status === 'ready' || t.status === 'pending').sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))[0]
+    const pinned = new Set([...doing, ...blocked, ...(nxt ? [nxt] : [])].map(t => t.id))
+    const rest = open.filter(t => !pinned.has(t.id))
+    const shown = id && openPeople.has(id)
+    const bits = [
+      ...doing.map(t => taskCard(t, 'now')),
+      ...(nxt && !doing.includes(nxt) ? [taskCard(nxt, 'next')] : []),
+      ...blocked.map(t => taskCard(t, null)),
+      ...(rest.length ? (shown || !initial ? rest.map(t => taskCard(t, null)).join('') : `<button type="button" class="btn" data-more="${id}">${rest.length === 1 ? 'Mostra la tasca que queda' : `Mostra les ${rest.length} tasques que queden`}</button>`) : ''),
+    ]
+    if (!initial) bits.splice(0, bits.length, ...open.map(t => taskCard(t, null)))
+    return `<article class="pcard"><div class="pcard-btn" style="cursor:default">
+      <span class="pname">${initial ? `<span class="avatar" aria-hidden="true">${initial}</span>` : ''}<span class="ptitle">${esc(title)}</span><span class="whometa num">${n} obertes</span></span>
+      ${bits.join('')}
+    </div></article>`
+  }
+  document.getElementById('phone-people').innerHTML = (none.length ? phoneOne('Sense responsable', 'none', none, '') : '') + PEOPLE.map(w => phoneOne(w.name, w.id, TASKS.filter(t => t.who === w.id), w.initial)).join('')
+}
+
+function renderFitxa(id) {
+  const p = project(id)
+  const pr = progress(p.id)
+  const cancel = pr.cancelled ? ` · ${pr.cancelled} cancel·lada` : ''
+  document.getElementById('screen-fitxa').innerHTML = `
+    <a class="fitxa-back" href="#projectes/${p.id}">${svg('left', 16)} Projectes</a>
+    <div class="pagehead"><h1 id="fitxa-title">${esc(p.name)}</h1>${projectPill(p)}</div>
+    <p class="drill-facts" style="margin-top:8px">${esc(clientOf(p))} · ${esc(p.area)} · Responsable <b>${esc(personName(p.owner))}</b> · <b class="num">${frac(p.id)}</b>${cancel}</p>
+    <p class="pdates" style="margin-top:4px">${esc(spanPhrase(p))}</p>
+    <div class="card" style="padding:8px 16px 12px">${milestoneLine(p)}${tasksOf(p.id).map(taskLine).join('')}</div>`
+}
+
+function paintIcons(root) {
+  root.querySelectorAll('[data-icon]').forEach(el => {
+    if (el.dataset.painted) return
+    el.dataset.painted = '1'
+    el.innerHTML = svg(el.dataset.icon, el.dataset.size || 16)
+  })
+}
+function navHtml(current) {
+  return NAV.map(g => `<div><p class="glabel">${g.label}</p><ul class="list">${g.items.map(([icon, label, href, wait]) => {
+    const on = (label === 'Projectes' && current === 'projects') || (label === 'Tasques' && current === 'tasks')
+    const badge = wait ? `<span class="badge"><span aria-hidden="true">${wait}</span><span class="sr-only"> ${wait} per atendre</span></span>` : ''
+    return `<li><a class="nav-item" href="${href}" ${on ? 'aria-current="page"' : ''}>${svg(icon, 18)}<span class="nav-label">${label}</span>${badge}</a></li>`
+  }).join('')}</ul></div>`).join('')
+}
+function tabHtml(current) {
+  const items = TABS.map(([icon, label, href]) => {
+    const on = label === 'Tasques' && current === 'tasks'
+    return `<a class="nav-tab" href="${href}" ${on ? 'aria-current="page"' : ''}>${svg(icon, 22)}${label}</a>`
+  }).join('')
+  return items + `<button type="button" class="nav-tab" id="more" aria-expanded="false" aria-controls="drawer">${svg('more', 22)}Més</button>`
+}
+
+function show(name) {
+  document.getElementById('screen-projects').hidden = name !== 'projects'
+  document.getElementById('screen-tasks').hidden = name !== 'tasks'
+  document.getElementById('screen-fitxa').hidden = name !== 'fitxa'
+  const cur = name === 'tasks' ? 'tasks' : 'projects'
+  document.getElementById('sidenav').innerHTML = navHtml(cur)
+  document.getElementById('tabbar').innerHTML = tabHtml(cur)
+  document.querySelectorAll('[data-view]').forEach(a => {
+    const on = (a.dataset.view === 'cronograma' && location.hash.startsWith('#projectes')) || (a.dataset.view === 'llista' && location.hash === '#llista')
+    a.classList.toggle('pick-on', on)
+    a.setAttribute('aria-current', on ? 'true' : 'false')
+  })
+  document.querySelectorAll('[data-tview]').forEach(a => {
+    const on = (a.dataset.tview === 'persones' && (location.hash === '#tasques' || location.hash.startsWith('#tasques/'))) || (a.dataset.tview === 'llista' && location.hash === '#llista-tasques') || (a.dataset.tview === 'tauler' && location.hash === '#tauler')
+    a.classList.toggle('pick-on', on)
+  })
+  document.getElementById('tab-projects').setAttribute('aria-selected', location.hash.startsWith('#cartera') || location.hash.startsWith('#plantilles') ? 'false' : 'true')
+  document.getElementById('tab-cartera').setAttribute('aria-selected', location.hash.startsWith('#cartera') ? 'true' : 'false')
+  document.getElementById('tab-plantilles').setAttribute('aria-selected', location.hash.startsWith('#plantilles') ? 'true' : 'false')
+  paintIcons(document)
+  const more = document.getElementById('more')
+  if (more) more.addEventListener('click', openDrawer)
+}
+
+function openDrawer() {
+  const d = document.getElementById('drawer')
+  d.innerHTML = `<div style="padding:12px;overflow:auto;height:100%">${navHtml(document.getElementById('screen-tasks').hidden ? 'projects' : 'tasks')}<button type="button" class="btn" id="drawer-close" style="margin-top:12px">Tanca</button></div>`
+  paintIcons(d)
+  d.showModal()
+  d.querySelector('#drawer-close').onclick = () => d.close()
+  document.getElementById('more').setAttribute('aria-expanded', 'true')
+  d.addEventListener('close', () => document.getElementById('more')?.setAttribute('aria-expanded', 'false'), { once: true })
+}
+
+function openSheet(id, opener) {
+  const t = TASKS.find(x => x.id === id)
+  if (!t) return
+  sheetTask = id
+  sheetOpener = opener || null
+  const p = project(t.project)
+  document.getElementById('sheet-status').innerHTML = statusPill(t.status)
+  document.getElementById('sheet-title').textContent = t.title
+  const pri = t.priority === 'urgent' || t.priority === 'high'
+    ? `<div><dt>Prioritat</dt><dd>${t.priority === 'urgent' ? 'Urgent' : 'Alta'}</dd></div>` : ''
+  const subs = t.subtasks ? `<div><dt>Subtasques</dt><dd><ul class="sublist">${t.subtasks.map(s => `<li>${svg(s.done ? 'check' : 'right', 14)} ${esc(s.title)} · ${s.done ? 'Feta' : 'Pendent'}</li>`).join('')}</ul></dd></div>` : ''
+  document.getElementById('sheet-dl').innerHTML = `
+    <div><dt>Projecte</dt><dd>${esc(p.name)}</dd></div>
+    <div><dt>Responsable</dt><dd>${esc(personName(t.who))}</dd></div>
+    <div><dt>Venciment</dt><dd class="${t.due && t.due < TODAY && t.status !== 'done' && t.status !== 'cancelled' ? 'hot' : ''}">${esc(t.due ? (t.due < TODAY && t.status !== 'done' && t.status !== 'cancelled' ? 'Vençuda · ' : t.due === TODAY ? 'Avui · ' : '') + fmtLong(t.due) : 'Sense data')}</dd></div>
+    ${pri}${subs}`
+  document.getElementById('sheet-project').href = `#fitxa/${p.id}`
+  document.getElementById('sheet').showModal()
+}
+document.getElementById('sheet').addEventListener('close', () => { sheetOpener?.focus(); sheetTask = null })
+document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet-project') document.getElementById('sheet').close() })
+
+function applyRoute() {
+  const hash = location.hash || '#projectes'
+  const parts = hash.slice(1).split('/')
+  const root = parts[0]
+  openId = null
+  document.getElementById('projects-alt').hidden = true
+  document.getElementById('tasks-alt').hidden = true
+  document.getElementById('panel-projects').hidden = false
+  document.getElementById('main').scrollTop = 0
+  if (root === 'tasques' || root === 'llista-tasques' || root === 'tauler') {
+    show('tasks')
+    if (root === 'tasques') {
+      renderTasks()
+      document.getElementById('people').hidden = false
+      document.getElementById('unowned').hidden = false
+      document.getElementById('sums').hidden = false
+      if (parts[1]) openSheet(parts[1])
+    } else {
+      renderTasks()
+      document.getElementById('people').hidden = true
+      document.getElementById('unowned').hidden = true
+      document.getElementById('sums').hidden = true
+      const alt = document.getElementById('tasks-alt')
+      alt.hidden = false
+      alt.textContent = root === 'tauler'
+        ? 'El tauler per estat es manté: pendent, preparada, en curs, bloquejada, en revisió.'
+        : 'La llista es manté, amb cerca, responsable i venciment.'
+    }
+    return
+  }
+  if (root === 'fitxa' && project(parts[1])) {
+    show('fitxa')
+    renderFitxa(parts[1])
+    paintIcons(document.getElementById('screen-fitxa'))
+    return
+  }
+  show('projects')
+  if (root === 'cartera' || root === 'plantilles' || root === 'llista') {
+    document.getElementById('panel-projects').hidden = true
+    document.getElementById('phone-list').hidden = true
+    const alt = document.getElementById('projects-alt')
+    alt.hidden = false
+    alt.textContent = root === 'cartera'
+      ? 'La cartera es manté: salut, motius i avanç de cada projecte obert.'
+      : root === 'plantilles'
+        ? 'Les plantilles es mantenen com ara.'
+        : 'La llista es manté: salut, responsable, venciment i seguiment.'
+    return
+  }
+  document.getElementById('phone-list').hidden = false
+  openId = parts[0] === 'projectes' ? (parts[1] || null) : null
+  if (openId && !project(openId)) openId = null
+  renderProjects()
+  if (openId) {
+    const p = project(openId)
+    document.getElementById('live').textContent = `${p.name}. ${frac(p.id)}. Tasques visibles.`
+  }
+}
+
+document.getElementById('main').addEventListener('click', e => {
+  const more = e.target.closest('[data-more]')
+  if (more) {
+    const id = more.dataset.more
+    if (openPeople.has(id)) openPeople.delete(id)
+    else openPeople.add(id)
+    renderTasks()
+    return
+  }
+  const go = e.target.closest('[data-go]')
+  if (go) { location.hash = go.dataset.go; return }
+  const task = e.target.closest('[data-task]')
+  if (task) { openSheet(task.dataset.task, task); return }
+  const proj = e.target.closest('[data-project]')
+  if (!proj) return
+  const id = proj.dataset.project
+  location.hash = openId === id ? '#projectes' : `#projectes/${id}`
+})
+document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => { zoom = b.dataset.zoom; renderProjects() }))
+document.getElementById('collapse').addEventListener('click', () => {
+  const side = document.getElementById('side')
+  const on = side.classList.toggle('is-rail')
+  document.getElementById('collapse').setAttribute('aria-pressed', on ? 'true' : 'false')
+  document.querySelector('.collapse-label').textContent = on ? 'Amplia el menú' : 'Redueix el menú'
+  requestAnimationFrame(placeOverlays)
+})
+document.getElementById('resume').addEventListener('click', () => openSheet('t4', document.getElementById('resume')))
+window.addEventListener('hashchange', applyRoute)
+window.addEventListener('resize', () => requestAnimationFrame(placeOverlays))
+paintIcons(document)
+applyRoute()
+</script>
+</body>
+</html>

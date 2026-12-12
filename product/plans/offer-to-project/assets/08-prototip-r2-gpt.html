@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ca">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De l’oferta al projecte · Whitespring</title>
+<style>
+@font-face{font-family:DM Sans;src:url("../../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");font-weight:100 1000}
+:root{--paper:#fbf8f2;--page:#f2ece0;--ink:#342f2b;--action:#4d5575;--on:#fbf8f2;--muted:#625952;--edge:#9e9487;--band:#e1e3ed;--alert:#a74028;--shadow:#342f2b;--mark-silhouette:#4d5575;--mark-retorn:#342f2b;--mark-revers:#8f98bd}
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 "DM Sans",system-ui,sans-serif}
+.dark{--paper:#24211e;--page:#1b1917;--ink:#ede6d9;--action:#aeb7db;--on:#1b1917;--muted:#b9afa3;--edge:#8f887d;--band:#35394b;--alert:#ff9a80;--shadow:#635c53;--mark-silhouette:#aeb7db;--mark-retorn:#ede6d9;color-scheme:dark}
+button,input,select{font:inherit;color:inherit}button,summary{cursor:pointer}button,input:not([type=checkbox]),select{min-height:40px;border:1.5px solid var(--edge);border-radius:8px;background:var(--paper);padding:7px 11px}button{font-weight:650}button:hover,summary:hover{text-decoration:underline;text-underline-offset:3px}button:disabled{opacity:.56;cursor:default}
+:focus-visible{outline:3px solid var(--action);outline-offset:3px}input[type=checkbox]{accent-color:var(--action);width:18px;height:18px;vertical-align:middle}
+.primary{background:var(--action);color:var(--on);border-color:var(--ink);box-shadow:2px 2px var(--shadow)}.plain{border-color:transparent;background:transparent}.icon-btn{display:inline-flex;align-items:center;gap:6px}.ic{vertical-align:-.18em;flex:none}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.65rem,4vw,2.5rem);letter-spacing:-.045em;line-height:1.1}h2{font-size:1.19rem;letter-spacing:-.02em}h3{font-size:1rem}.muted,small{color:var(--muted)}small{font-size:12px}strong{font-weight:750}
+.proto{padding:12px clamp(12px,3vw,36px);background:#e9e3d6;border-bottom:1.5px dashed var(--edge)}.proto summary{font-weight:750}.proto ul{margin:8px 0 12px;padding-left:20px}.chrome,.row,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.chrome{justify-content:space-between;margin-top:8px}.steps{display:flex;gap:4px;flex-wrap:wrap}.steps button{min-height:34px;padding:4px 8px}.steps [aria-current]{background:var(--ink);color:var(--paper);border-color:var(--ink)}.steps b{margin-right:5px}
+#app{background:var(--page);color:var(--ink);min-height:calc(100vh - 94px);display:grid;grid-template-columns:210px minmax(0,1fr)}aside{background:var(--paper);border-right:1.5px solid var(--edge);padding:18px 14px}.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;margin:0 0 24px}.brand svg{width:27px;height:27px}.menu{display:grid;gap:5px}.menu span{padding:7px 10px;display:flex;gap:9px;align-items:center;border:1.5px solid transparent}.menu [aria-current]{background:var(--page);border-color:var(--ink);border-radius:8px;box-shadow:0 2px var(--shadow);font-weight:750}
+main{min-width:0;width:min(100%,1200px);margin-inline:auto;padding:clamp(16px,3vw,38px);display:grid;align-content:start;gap:18px}.heading{display:grid;gap:7px}.heading .row{justify-content:space-between}.panel,.phase{background:var(--paper);border:1.5px solid var(--edge);border-radius:14px;min-width:0}.panel{padding:16px;display:grid;gap:12px}.panel summary{font-weight:750}.panel details[open]>summary{margin-bottom:12px}
+.setup{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}.setup label,.fields label{display:grid;gap:4px;font-weight:650}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}.fields>*{min-width:0}.fields :is(input,select){width:100%}.fields .wide{grid-column:1/-1}
+.phase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}.phase{overflow:hidden}.phase-head{padding:13px;background:var(--band);border-bottom:1.5px solid var(--edge);display:grid;align-content:start;gap:4px;min-height:78px}.marker{font-size:12px;font-weight:750;color:var(--action);display:flex;align-items:center;gap:6px}.nodes{padding:12px;display:grid;gap:0;list-style:none;margin:0}.nodes>li{min-width:0}.node{border:1.5px solid var(--edge);border-radius:8px;padding:9px;display:grid;gap:5px;overflow-wrap:anywhere}.node-title{display:flex;align-items:flex-start;gap:7px}.node-title input{flex:none;margin:2px 0 0}.node-title button:not(.date){margin-left:auto}.node button{min-height:32px}.node .actions{margin-top:3px}.node .date{width:fit-content;color:var(--action);text-align:left}.gap{display:flex;align-items:center;gap:8px;padding:4px 0;min-height:44px}.gap button{min-height:36px;padding:4px 7px;font-size:12px}.gap svg{flex:none}.gap-bar{width:var(--width);max-width:34%;height:9px;border:1.5px solid var(--action);border-radius:2px;background:var(--action);flex:none}.gap-bar.range{background:var(--band);border-left-width:5px}.gap-bar.open{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-2 2l4-4M0 6l6-6M4 8l4-4' stroke='%23727892'/%3E%3C/svg%3E");border-style:dashed}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.legend span{display:flex;align-items:center;gap:5px}.warn{color:var(--alert);font-size:13px;font-weight:650}.status{font-size:13px;font-weight:700;color:var(--action)}.inline{display:inline-flex;gap:5px;align-items:center}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.preview{border-color:var(--action)}.preview ul{margin:0;padding-left:20px}.record{display:grid;grid-template-columns:1fr auto;gap:10px;border-top:1px solid var(--edge);padding-top:12px}.record div{min-width:0}.notice{padding:10px 12px;border-radius:8px;background:var(--band);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.notice:empty{display:none}
+dialog{width:min(480px,calc(100% - 28px));max-height:90vh;overflow:auto;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:14px;padding:18px;box-shadow:4px 4px var(--shadow)}dialog::backdrop{background:#211d1866}dialog form{display:grid;gap:14px}dialog .actions{justify-content:flex-end}
+@media(max-width:850px){#app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1.5px solid var(--edge);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.brand{margin:0}.menu{display:flex;flex-wrap:wrap}.menu span:not([aria-current]){display:none}}
+@media(max-width:650px){.phase-grid,.split{grid-template-columns:1fr}.phase-head{min-height:0}.nodes{padding:10px 12px}.gap{padding-left:9px}.setup{align-items:start}.setup .primary{width:100%}.proto{font-size:13px}.steps{gap:2px}.steps button{padding-inline:5px}.steps b{margin-right:3px}}
+</style>
+<body>
+<header class="proto">
+<details><summary>Què he canviat i per què</summary>
+<ul>
+<li>La plantilla mostra les fases i la cadena abans dels camps d’edició.</li>
+<li>La nova oferta es prepara a la fitxa d’Acme, amb «Guanya l’oferta» com a acció directa.</li>
+<li>L’inici i «Crea el projecte» comparteixen una sola targeta.</li>
+<li>Els marges tenen una barra curta o llarga, una banda per al rang i una trama per a l’obert.</li>
+<li>Els dos 50 % es veuen al punt del flux que els activa.</li>
+<li>Les dates de les tasques següents es comparen en una vista prèvia abans d’aplicar-les.</li>
+<li>La llista del projecte passa a una columna al mòbil i conserva dates, dependències i accions.</li>
+</ul></details>
+<div class="chrome"><nav class="steps" id="steps" aria-label="Passos del prototip"></nav><label><input id="flag" type="checkbox" role="switch" checked> Marca de comptabilitat</label></div>
+</header>
+<div id="app"></div>
+<script>
+'use strict'
+const ICONS = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  dots: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  play: '<path d="M8 5v14l11-7L8 5Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  left: '<path d="m14 6-6 6 6 6"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
+  plan: '<path d="M20 11V7a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H12M3.5 10H20M8 3v4M16 3v4M18 15v6M15 18h6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z"/><path d="M15.5 3.5a7 7 0 0 1 5 5h-5v-5Z"/>',
+  wallet: '<path d="M17 7V4.5H6a2.5 2.5 0 0 0 0 5"/><path d="M3.5 7v10.5a2 2 0 0 0 2 2h14.5V9.5H6"/><path d="M16 14.5h.01"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
+}
+const ic = (n, s = 18) => `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic">${ICONS[n]}</svg>`
+const MARK = { silhouette: '16,39 32,39 44,69 56,39 72,39 84,69 96,39 112,39 92,89 76,89 64,59 52,89 36,89', retorn: '36,89 56,39 64,59 52,89', revers: '56,39 74,44 84,69 76,89' }
+const brandMark = () => `<svg viewBox="16 16 96 96" aria-hidden="true" focusable="false">${Object.entries(MARK).map(([k, p]) => `<polygon points="${p}" fill="var(--mark-${k})"/>`).join('')}</svg>`
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+// ---------- Dates (civil dates as YYYY-MM-DD; work days = Mon–Fri minus company holidays)
+const HOLIDAYS = { '2026-12-25': 'Nadal', '2026-12-26': 'Sant Esteve', '2027-01-01': "Cap d'Any", '2027-01-06': 'Reis', '2027-03-26': 'Divendres Sant', '2027-03-29': 'Dilluns de Pasqua' }
+const D = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)) }
+const iso = dt => dt.toISOString().slice(0, 10)
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const dow = s => D(s).getUTCDay()
+const isWork = s => dow(s) !== 0 && dow(s) !== 6 && !HOLIDAYS[s]
+const addWork = (s, n) => { if (n <= 0) return nextWork(s); let x = s, k = 0; while (k < n) { x = addDays(x, 1); if (isWork(x)) k++ } return x }
+const workBetween = (a, b) => { if (b <= a) return 0; let x = a, k = 0; while (x < b) { x = addDays(x, 1); if (isWork(x)) k++ } return k }
+const WD = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const WDL = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte']
+const MS = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const fmt = s => s ? `${WD[dow(s)]} ${D(s).getUTCDate()} ${MS[D(s).getUTCMonth()]}` : '—'
+const notWorkReason = s => HOLIDAYS[s] ? `festiu (${HOLIDAYS[s]})` : WDL[dow(s)]
+
+// ---------- Example data
+const PEOPLE = [{ id: 'laia', name: 'Laia Soler' }, { id: 'marta', name: 'Marta Puig' }, { id: 'jordi', name: 'Jordi Vidal' }, { id: 'nuria', name: 'Núria Camps' }]
+const who = id => PEOPLE.find(p => p.id === id)?.name ?? 'Sense persona'
+const PHASES = [{ id: 'prep', name: 'Preparació' }, { id: 'imp', name: 'Impartició' }, { id: 'tanc', name: 'Tancament' }]
+const phaseName = id => PHASES.find(p => p.id === id)?.name ?? ''
+const ROLES = ['Formador', 'Gestor']
+const TEMPLATE_TASKS = [
+  { id: 't1', title: "Validació de l'índex", phase: 'prep', role: 'Gestor', after: null, offset: 2, lag: null, waits: null },
+  { id: 't2', title: 'Elaboració del temari', phase: 'prep', role: 'Formador', after: 't1', lag: { type: 'range', min: 5, max: 8 }, waits: 'c1' },
+  { id: 't3', title: 'Impartició de la formació', phase: 'imp', role: 'Formador', after: 't2', lag: { type: 'open', min: null, max: null }, waits: null },
+  { id: 't4', title: 'Elaboració de certificats', phase: 'tanc', role: 'Gestor', after: 't3', lag: { type: 'fix', min: 2, max: 2 }, waits: null },
+  { id: 't5', title: 'Tancament del projecte', phase: 'tanc', role: 'Gestor', after: 't4', lag: { type: 'fix', min: 1, max: 1 }, waits: null },
+]
+const PAYMENTS = [{ id: 'c1', label: 'Cobrament 1', pct: 50, when: 'win' }, { id: 'c2', label: 'Cobrament 2', pct: 50, when: 'phase:imp' }]
+const whenLabel = w => w === 'win' ? 'en guanyar' : w === 'end' ? 'en acabar el projecte' : w === 'date' ? 'en una data' : `en acabar la fase ${phaseName(w.split(':')[1])}`
+const LINES = [
+  { c: 'Preparació i temari', q: '1', u: 'servei', p: '1.200,00', a: '1.200,00' },
+  { c: 'Impartició de la formació (16 h)', q: '16', u: 'h', p: '150,00', a: '2.400,00' },
+  { c: 'Certificats i tancament', q: '1', u: 'servei', p: '400,00', a: '400,00' },
+]
+const OFFER = { name: 'Formació Power BI per a Acme', client: 'Acme', expected: '2027-01-06', hours: 32 }
+const clone = o => JSON.parse(JSON.stringify(o))
+const lagText = lag => !lag ? '' : lag.type === 'open' ? 'marge obert' : lag.type === 'range' ? `${lag.min}–${lag.max} dies` : `${lag.min} ${lag.min === 1 ? 'dia' : 'dies'}`
+
+const app = document.querySelector('#app')
+const steps = document.querySelector('#steps')
+const assigned = { Formador: 'marta', Gestor: 'laia' }
+const formacio = { tasks: clone(TEMPLATE_TASKS), pay: clone(PAYMENTS) }
+const S = { step: '1', flag: true, template: formacio, pick: 'formacio', name: OFFER.name, start: '2027-01-07', prep: null, project: null, quote: false, accepted: false, saved: false, seq: 6, note: '', undo: null }
+const el = id => document.getElementById(id)
+const button = (label, action, options = '') => `<button type="button" data-action="${action}" ${options}>${label}</button>`
+const svg = (name, size = 16) => ic(name, size)
+const selectOptions = (items, value) => items.map(([id, label]) => `<option value="${esc(id)}" ${id === value ? 'selected' : ''}>${esc(label)}</option>`).join('')
+const dateLabel = date => date ? fmt(date) : 'Per programar'
+const taskName = (st, id) => st.tasks.find(t => t.id === id)?.title || ''
+const pending = (st, t) => t.waits && !t.lifted && !st.received?.[t.waits]
+const statusDate = date => date && !isWork(date) ? `<span class="warn">${svg('warn')} Dia no laborable · ${esc(notWorkReason(date))}</span>` : ''
+const paymentTotal = () => S.template.pay.reduce((sum, p) => sum + p.pct, 0)
+const fresh = () => ({ start: S.start, tasks: S.pick ? clone(S.template.tasks) : [], pay: S.pick ? clone(S.template.pay) : [], roles: { ...assigned } })
+function compute(st) {
+  const dates = {}
+  for (const t of st.tasks) {
+    const prev = dates[t.after]
+    dates[t.id] = t.manual || (t.after
+      ? prev && t.lag.type !== 'open' ? addWork(prev, t.lag.min) : null
+      : st.start ? addWork(st.start, t.offset || 0) : null)
+  }
+  return dates
+}
+function projectFrom(st) {
+  const dates = compute(st)
+  return { ...clone(st), tasks: st.tasks.map(t => ({ ...clone(t), due: dates[t.id], done: false })), received: {}, invoices: {}, activity: [], preview: null }
+}
+function fixture() {
+  return projectFrom({ start: '2027-01-07', tasks: clone(TEMPLATE_TASKS), pay: clone(PAYMENTS), roles: { ...assigned } })
+}
+function ready(st, payment) {
+  if (payment.when === 'win') return true
+  if (payment.when === 'end') return st.tasks.length > 0 && st.tasks.every(t => t.done)
+  if (payment.when === 'date') return payment.date <= '2027-01-19'
+  const tasks = st.tasks.filter(t => `phase:${t.phase}` === payment.when)
+  return tasks.length > 0 && tasks.every(t => t.done)
+}
+function marker(payment, label, mode, st) {
+  return `<span class="marker">${svg('wallet',14)} ${payment.pct} % · ${esc(label)}${mode === 'project' && ready(st, payment) && S.flag ? ' · A punt per facturar' : ''}</span>`
+}
+function dependency(st, t, mode) {
+  if (!t.after) return ''
+  const { type, min, max } = t.lag
+  const width = type === 'open' ? 44 : Math.min(76, 8 + (max ?? min) * 7)
+  const label = lagText(t.lag)
+  const text = `Després de «${taskName(st, t.after)}» · ${label}`
+  const edit = mode === 'project' ? `<small>${esc(text)}</small>` : button(esc(label), 'margin', `id="gap-${t.id}" data-id="${t.id}" aria-label="${esc(text)}. Edita el marge"`)
+  return `<div class="gap"><span aria-hidden="true" class="gap-bar ${type}" style="--width:${width}px"></span>${edit}</div>`
+}
+function timeline(st, mode) {
+  const dates = mode === 'prep' ? compute(st) : {}
+  return `<div class="phase-grid">${PHASES.map((p, index) => {
+    const tasks = st.tasks.filter(t => t.phase === p.id)
+    const payments = st.pay.filter(x => x.when === `phase:${p.id}` || (!index && x.when === 'win') || (index === 2 && x.when === 'end'))
+    return `<section class="phase" aria-labelledby="phase-${p.id}">
+      <header class="phase-head"><h3 id="phase-${p.id}">${p.name}</h3>
+      ${mode === 'project' ? `<small>${tasks.filter(t => t.done).length} de ${tasks.length} fetes</small>` : `<small>${tasks.length} ${tasks.length === 1 ? 'tasca' : 'tasques'}</small>`}
+      ${payments.map(x => marker(x, x.when === 'win' ? 'En guanyar' : x.when === 'end' ? 'En acabar el projecte' : `En acabar ${p.name}`, mode, st)).join('')}</header>
+      <ul class="nodes">${tasks.map(t => {
+        const date = mode === 'project' ? t.due : dates[t.id]
+        const previous = mode === 'project' ? st.tasks.find(x => x.id === t.after)?.due : dates[t.after]
+        const outside = date && previous && t.lag?.type === 'range' && (date < addWork(previous, t.lag.min) || date > addWork(previous, t.lag.max))
+        const payment = st.pay.find(x => x.id === t.waits)
+        return `<li>${dependency(st, t, mode)}<div class="node">
+          <div class="node-title">${mode === 'project' ? `<input id="done-${t.id}" type="checkbox" data-done="${t.id}" aria-label="${esc(t.title)} feta" ${t.done ? 'checked' : ''}>` : ''}<strong>${esc(t.title)}</strong>
+          ${mode !== 'project' ? button(svg('edit'), 'edit', `class="plain" id="edit-${t.id}" data-id="${t.id}" aria-label="Edita ${esc(t.title)}"`) : ''}</div>
+          <small>${mode === 'template' ? esc(t.role || 'Sense rol') : esc(who(st.roles[t.role]))}</small>
+          ${mode !== 'template' ? mode === 'project' && !t.done ? button(dateLabel(date), 'date', `class="date" id="date-${t.id}" data-id="${t.id}" aria-label="${esc(t.title)} · ${dateLabel(date)} · Canvia la data"`) : `<span class="status">${dateLabel(date)}</span>` : !t.after ? `<small>${t.offset ? `A ${t.offset} dies laborables de l’inici` : 'A l’inici'}</small>` : ''}
+          ${statusDate(date)}${outside ? '<span class="warn">Data fora del marge</span>' : ''}
+          ${payment && !t.lifted ? mode === 'template' ? `<small>${svg('wallet')} Espera el ${payment.label.toLowerCase()}</small>` : pending(st,t) ? `<span class="warn">${svg('warn')} ${payment.label} pendent · es pot començar</span>${mode === 'project' ? button('Treu l’espera', 'lift', `class="plain date" id="lift-${t.id}" data-id="${t.id}"`) : ''}` : `<span class="status">${svg('check')} ${payment.label} rebut</span>` : ''}
+        </div></li>`
+      }).join('') || '<li class="muted">Cap tasca en aquesta fase.</li>'}
+      ${mode !== 'project' ? `<li>${button(svg('plus') + ' Afegeix una tasca', 'add', `class="plain" id="add-${p.id}" data-id="${p.id}"`)}</li>` : ''}</ul></section>`
+  }).join('')}</div>`
+}
+const legend = `<div class="legend" aria-label="Llegenda de marges"><span><i class="gap-bar" style="--width:18px"></i> Fix</span><span><i class="gap-bar range" style="--width:22px"></i> Rang</span><span><i class="gap-bar open" style="--width:22px"></i> Obert · per programar</span><span class="muted">Dies laborables</span></div>`
+const heading = (context, title, detail = '') => `<header class="heading"><small>${context}</small><h1 id="page-title" tabindex="-1">${title}</h1>${detail}</header>`
+function templatePage() {
+  return heading('Projectes / Plantilles', 'Formació', '<p class="muted">Plantilla de servei</p>') +
+    `<div class="section-title"><h2>Fases i tasques</h2>${button('Fes una oferta ' + svg('right'), 'offer', 'class="primary"')}</div>
+    ${timeline(S.template, 'template')}${legend}
+    <div class="split"><section class="panel"><details><summary>Pla de cobrament · ${paymentTotal()} %</summary>
+    <form id="payments" class="fields">${S.template.pay.map(p => `<label>${p.label} (%)<input name="${p.id}" type="number" min="0" max="100" value="${p.pct}" required></label>
+      <label>Moment<select name="${p.id}-when">${selectOptions([['win','En guanyar'],...PHASES.map(ph => [`phase:${ph.id}`, `En acabar ${ph.name}`]), ['end','En acabar el projecte'], ['date','En una data']],p.when)}</select></label>
+      <label ${p.when === 'date' ? '' : 'hidden'}>Data<input name="${p.id}-date" type="date" value="${p.date || '2027-02-10'}"></label>`).join('')}
+      <div class="wide"><button>Desa el pla</button><p class="warn" id="pay-error" role="alert"></p></div></form></details></section>
+    <section class="panel"><details><summary>Rols · Formador i Gestor</summary><p class="muted">Assigna les persones quan preparis el projecte.</p></details></section>
+    ${S.flag ? `<section class="panel"><details><summary>Línies de pressupost · 3 conceptes</summary><ul>${LINES.map(l => `<li>${l.c} · ${l.a} €</li>`).join('')}</ul></details></section>` : ''}</div>`
+}
+function offerPage() {
+  if (S.project && S.won) return heading('Clients / Acme / Ofertes', esc(S.name), '<p class="status">Oferta guanyada</p>') +
+    `<section class="panel"><div class="actions">${button('Obre el projecte', 'project', 'class="primary"')}${button('Nova oferta', 'reset')}</div></section>`
+  return heading('Clients / Acme / Ofertes', S.saved ? esc(S.name) : 'Nova oferta') +
+    `<form id="offer" class="panel">
+      <div class="fields"><label class="wide">Nom de l’oferta<input name="name" value="${esc(S.name)}" required maxlength="100"></label>
+      <label>Plantilla<select name="pick">${selectOptions([['','Sense plantilla'], ['formacio','Formació']], S.pick)}</select></label>
+      <label>Inici previst<input name="start" type="date" value="${S.start || ''}"></label></div>
+      <div id="offer-summary">${offerSummary()}</div>
+      ${S.flag && S.quote ? `<p class="status">${svg('invoice')} Pressupost P-2026-014 · ${S.accepted ? 'Acceptat' : 'Esborrany'}</p>${!S.accepted ? button('Marca el pressupost acceptat', 'accept-quote') : ''}` : ''}
+      <div class="actions"><button class="primary" name="intent" value="win">Guanya l’oferta ${svg('right')}</button><button name="intent" value="save">Desa l’oferta</button>
+      ${S.flag && !S.quote ? '<button name="intent" value="quote">Crea el pressupost</button>' : ''}</div>
+    </form>`
+}
+function offerSummary() {
+  return S.pick ? `<div class="notice"><span>${svg('plan')} <strong>${PHASES.map(p => p.name).join(' → ')}</strong></span><span>${S.template.tasks.length} tasques · ${S.template.pay.map(p => p.pct + ' %').join(' + ')}</span></div>` : '<p class="muted">Projecte sense fases ni tasques de plantilla.</p>'
+}
+function preparePage() {
+  const st = S.prep
+  const dates = compute(st)
+  const unscheduled = Object.values(dates).filter(d => !d).length
+  return heading('Ofertes / Acme', 'Prepara el projecte', `<p class="muted">${esc(S.name)}${S.pick ? ' · Formació' : ''}</p>`) +
+    `<section class="panel setup"><div><label>Data d’inici<input type="date" id="start" value="${st.start || ''}"></label>${statusDate(st.start)}<small>${st.start ? 'El projecte es crearà actiu.' : 'El projecte es crearà en esborrany.'}</small></div>
+    ${S.flag && S.quote && !S.accepted ? '<label class="inline"><span><input type="checkbox" id="accept-with-project"> Marca el pressupost acceptat</span></label>' : ''}
+    ${button('Crea el projecte ' + svg('right'), 'create', 'class="primary" id="create"')}</section>
+    <div class="section-title"><h2>Calendari de feina</h2><span class="muted">${unscheduled ? `${unscheduled} per programar` : `${st.tasks.length} amb data`}</span></div>
+    ${st.tasks.length ? '' : '<p class="muted">Encara no hi ha tasques. En pots afegir a qualsevol fase.</p>'}
+    ${timeline(st,'prep')}${legend}
+    <section class="panel"><details id="people"><summary>Responsables · ${ROLES.map(r => esc(who(st.roles[r]))).join(' i ')}</summary><div class="fields">${ROLES.map(r => `<label>${r}<select data-role="${r}" id="role-${r}">${selectOptions([['','Sense persona'],...PEOPLE.map(p => [p.id,p.name])],st.roles[r] || '')}</select></label>`).join('')}</div></details></section>`
+}
+function previewPanel(p) {
+  const v = p.preview
+  if (!v) return ''
+  return `<section class="panel preview" aria-labelledby="preview-title"><h2 id="preview-title">${v.from ? 'Reprograma' : 'Programa'} les ${v.changes.length} següents</h2>
+  <ul>${v.changes.map(c => `<li><strong>${esc(taskName(p,c.id))}</strong> · ${dateLabel(c.from)} → ${dateLabel(c.to)}</li>`).join('')}</ul>
+  <div class="actions">${button('Aplica les dates', 'apply', 'class="primary" id="apply"')}${button('Conserva les dates', 'dismiss')}</div></section>`
+}
+function projectPage() {
+  const p = S.project
+  const missing = p.tasks.filter(t => !t.due && !t.done).length
+  const accountingNotice = S.flag && p.pay.some(x => x.when !== 'win' && ready(p,x) && !p.invoices[x.id])
+  return heading('Projectes / Acme', esc(S.name), `<p class="status">${p.start ? 'Actiu · Inici ' + fmt(p.start) : 'Esborrany'}</p>`) +
+    (accountingNotice ? `<div class="notice"><span>${svg('bell')} Comptabilitat avisada · Fita a punt per facturar</span>${button('Obre Comptabilitat', 'account', 'class="plain"')}</div>` : '') +
+    previewPanel(p) +
+    `<div class="section-title"><h2>Tasques</h2><span class="muted">${p.tasks.filter(t => t.done).length} de ${p.tasks.length} fetes${missing ? ` · ${missing} per programar` : ''}</span></div>
+    ${p.tasks.length ? timeline(p,'project') : '<p class="muted">El projecte encara no té tasques.</p>'}
+    <div class="split"><section class="panel"><h2>Origen</h2><div class="row">${button('Oferta d’Acme', 'source')}${S.pick ? '<span>Plantilla Formació</span>' : ''}${S.flag && S.quote ? button('Pressupost P-2026-014', 'account') : ''}</div></section>
+    <section class="panel"><h2>Cobraments</h2>${p.pay.map(x => `<div><strong>${x.pct} %</strong> ${esc(whenLabel(x.when))}${x.when === 'date' ? ` · ${fmt(x.date)}` : ''} · ${p.received[x.id] ? 'Rebut' : 'Pendent'}</div>`).join('') || '<p class="muted">Sense pla de cobrament.</p>'}
+    ${p.activity.length ? `<details><summary>Activitat</summary><ul>${p.activity.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>` : ''}</section></div>`
+}
+function accountingPage() {
+  if (!S.flag) return heading('Projectes / Acme', 'Comptabilitat') + '<section class="panel"><p>Cal la marca de comptabilitat per veure aquesta pantalla.</p>' + button('Torna al projecte','project') + '</section>'
+  const p = S.project
+  return heading('Comptabilitat / Vendes', 'Pla de facturació', `<p class="muted">${esc(S.name)}${S.quote ? ` · P-2026-014 · ${S.accepted ? 'Acceptat' : 'Esborrany'}` : ' · Sense pressupost vinculat'}</p>`) +
+    `<section class="panel"><h2>Fites de cobrament</h2>
+    ${p.pay.map(x => `<div class="record"><div><strong>${x.pct} % ${esc(whenLabel(x.when))}</strong>
+      <p class="status">${p.received[x.id] ? 'Cobrament rebut' : p.invoices[x.id] ? 'Factura en esborrany' : ready(p,x) ? 'A punt per facturar' : 'Pendent de la fase o data prevista'}</p>
+      ${S.quote ? `<small>${new Intl.NumberFormat('ca-ES',{style:'currency',currency:'EUR'}).format(x.pct * 40)}</small>` : ''}</div>
+      ${ready(p,x) && S.quote && !p.invoices[x.id] ? button('Crea l’esborrany', 'invoice', `class="primary" id="invoice-${x.id}" data-id="${x.id}"`) : ''}</div>`).join('') || '<p class="muted">Aquest projecte no té fites de cobrament.</p>'}
+    ${p.pay.some(x => ready(p,x)) && !S.quote ? '<p class="muted">Vincula un pressupost per preparar-ne la factura.</p>' : ''}
+    </section>${button('Obre el projecte', 'project', 'class="plain"')}`
+}
+const stepLabels = [['1','Plantilla'],['2','Nova oferta'],['3','Prepara el projecte'],['3d','Prepara · fosc'],['4','Projecte creat'],['5','Comptabilitat']]
+function render(focus) {
+  const peopleOpen = el('people')?.open
+  app.classList.toggle('dark', S.step === '3d')
+  steps.innerHTML = stepLabels.map(([id,label]) => `<button type="button" class="plain" data-step="${id}" ${S.step === id ? 'aria-current="step"' : ''}><b>${id[0]}</b>${label}</button>`).join('')
+  const current = S.step === '1' || S.step === '4' ? 'Projectes' : S.step === '5' && S.flag ? 'Vendes' : 'Clients'
+  const nav = [['today','Avui'],['tasks','Tasques'],['week','Planificació'],['clients','Clients'],['projects','Projectes'],...(S.flag ? [['invoice','Vendes']] : []),['settings','Configuració']]
+  const content = S.step === '1' ? templatePage() : S.step === '2' ? offerPage() : S.step === '4' ? projectPage() : S.step === '5' ? accountingPage() : preparePage()
+  app.innerHTML = `<aside aria-label="Menú de l’aplicació"><div class="brand">${brandMark()} Whitespring</div>
+    <div class="menu">${nav.map(([icon,label]) => `<span ${current === label ? 'aria-current="page"' : ''}>${svg(icon)} ${label}</span>`).join('')}</div></aside>
+    <main aria-labelledby="page-title">${content}<div id="feedback" class="notice"><span role="status">${esc(S.note)}</span>${S.undo ? button('Desfés', 'undo', 'id="undo"') : ''}</div></main><dialog id="editor"></dialog>`
+  if (!S.note) el('feedback').hidden = true
+  if (peopleOpen && el('people')) el('people').open = true
+  if (focus) el(focus)?.focus()
+}
+function go(step) {
+  S.step = step
+  S.note = ''
+  S.undo = null
+  if (step[0] === '3') S.prep ||= fresh()
+  if ((step === '4' || step === '5') && !S.project) {
+    S.project = fixture()
+    if (step === '5') {
+      S.project.tasks.find(t => t.phase === 'imp').done = true
+      S.quote = true
+      S.accepted = true
+    }
+  }
+  render('page-title')
+  window.scrollTo(0,0)
+}
+function report(note, undo = null, focus) {
+  S.note = note
+  S.undo = undo
+  render(focus)
+}
+const activeDraft = () => S.step === '1' ? S.template : S.prep
+function dialog(title, body, action, id, label = 'Desa', extra = '') {
+  const d = el('editor')
+  d.innerHTML = `<form data-form="${action}" data-id="${id || ''}"><h2 id="dialog-title">${title}</h2>${body}<div class="actions">${extra}${button('Cancel·la','cancel')}<button class="primary">${label}</button></div></form>`
+  d.setAttribute('aria-labelledby','dialog-title')
+  d.showModal()
+}
+function marginFields(t) {
+  const lag = t.lag || { type:'fix',min:1,max:1 }
+  return `<label>Tipus de marge<select name="kind">${selectOptions([['fix','Fix'],['range','Rang'],['open','Obert']],lag.type)}</select></label>
+    <label data-min ${lag.type === 'open' ? 'hidden' : ''}>Dies laborables mínims<input name="min" type="number" min="0" max="365" value="${lag.min ?? 1}" required></label>
+    <label data-max ${lag.type === 'range' ? '' : 'hidden'}>Dies laborables màxims<input name="max" type="number" min="0" max="365" value="${lag.max ?? 8}" required></label>`
+}
+function editTask(action,id) {
+  const st = activeDraft()
+  const t = action === 'add' ? null : st.tasks.find(x => x.id === id)
+  const phase = t?.phase || id
+  const anchor = [...st.tasks].reverse().find(x => PHASES.findIndex(p => p.id === x.phase) <= PHASES.findIndex(p => p.id === phase))
+  const defaults = t || { title:'',role:'',after:anchor?.id || '',offset:0 }
+  const before = t ? st.tasks.slice(0,st.tasks.indexOf(t)) : st.tasks
+  const content = action === 'margin' ? marginFields(t) :
+    `<label class="wide">Nom<input name="title" value="${esc(defaults.title)}" maxlength="96" required autofocus></label>
+    <label>Rol<select name="role">${selectOptions([['','Sense rol'],...ROLES.map(r => [r,r])], defaults.role)}</select></label>
+    <label>Després de<select name="after">${selectOptions([['','Inici del projecte'],...before.map(x => [x.id,x.title])],defaults.after || '')}</select></label>
+    <label data-offset ${defaults.after ? 'hidden' : ''}>Dies laborables des de l’inici<input name="offset" type="number" min="0" max="365" value="${defaults.offset || 0}" required></label>
+    <div class="fields wide" data-margin ${defaults.after ? '' : 'hidden'}>${marginFields(defaults)}</div>
+    ${S.step === '1' ? `<label class="wide">Espera un cobrament<select name="waits">${selectOptions([['','Cap'],...st.pay.map(p => [p.id,p.label])],t?.waits || '')}</select></label>` : `<label class="wide">Data manual<input name="manual" type="date" value="${t?.manual || ''}"><small>Deixa-la buida per calcular la data a partir del marge.</small></label>`}`
+  dialog(action === 'add' ? 'Afegeix una tasca' : action === 'margin' ? 'Edita el marge' : 'Edita la tasca',
+    `<div class="fields">${content}</div><p class="warn" data-error role="alert"></p>`, action,id,'Desa',
+    action === 'edit' ? button('Treu la tasca', 'remove', `class="plain" data-id="${id}"`) : '')
+}
+function removeTask(id) {
+  const st = activeDraft()
+  const snapshot = clone(st.tasks)
+  const t = st.tasks.find(x => x.id === id)
+  const followers = st.tasks.filter(x => x.after === id)
+  const predecessor = taskName(st,t.after)
+  followers.forEach(x => { x.after = t.after; if (!t.after) x.offset = t.offset || 0 })
+  st.tasks = st.tasks.filter(x => x.id !== id)
+  report(`S’ha tret «${t.title}».${followers.length ? ` ${followers.map(x => x.title).join(', ')} ara ${followers.length === 1 ? 'va' : 'van'} després de ${predecessor ? `«${predecessor}»` : 'l’inici'}.` : ''}`, () => { st.tasks = snapshot },'undo')
+}
+function moveDate(t, date) {
+  const p = S.project
+  const old = Object.fromEntries(p.tasks.map(x => [x.id,x.due]))
+  t.due = date
+  const proposed = { [t.id]: date }
+  const changes = []
+  for (const x of p.tasks) {
+    if (x.done || !Object.hasOwn(proposed,x.after) || x.lag.type === 'open') continue
+    const gap = x.lag.type === 'range' && old[x.id] && old[x.after]
+      ? Math.max(x.lag.min, Math.min(x.lag.max, workBetween(old[x.after],old[x.id]))) : x.lag.min
+    const next = addWork(proposed[x.after],gap)
+    proposed[x.id] = next
+    if (next !== x.due) changes.push({ id:x.id, from:x.due, to:next })
+  }
+  p.preview = changes.length ? { id:t.id, from:old[t.id], changes } : null
+  report('Data de la tasca desada.', null, changes.length ? 'apply' : `date-${t.id}`)
+}
+function storeOffer(f) {
+  const data = new FormData(f)
+  S.name = String(data.get('name')).trim() || OFFER.name
+  S.start = data.get('start') || null
+  S.pick = data.get('pick')
+  S.saved = true
+}
+steps.addEventListener('click', e => {
+  const step = e.target.closest('[data-step]')?.dataset.step
+  if (step) go(step)
+})
+el('flag').addEventListener('change', e => {
+  S.flag = e.target.checked
+  S.note = ''
+  render()
+})
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-action]')
+  if (!b) return
+  const { action, id } = b.dataset
+  const p = S.project
+  switch (action) {
+    case 'offer': case 'source': go('2'); break
+    case 'account': if (S.flag) go('5'); break
+    case 'project': go('4'); break
+    case 'reset': Object.assign(S,{project:null,prep:null,won:false,quote:false,accepted:false,saved:false,pick:'formacio',name:OFFER.name,start:'2027-01-07'}); go('2'); break
+    case 'cancel': el('editor').close(); break
+    case 'edit': case 'margin': case 'add': editTask(action,id); break
+    case 'remove': removeTask(id); break
+    case 'undo': S.undo?.(); report('Canvi desfet.',null,'page-title'); break
+    case 'accept-quote': if (S.flag) { storeOffer(el('offer')); S.accepted = true; report('Pressupost acceptat. Ja pots guanyar l’oferta.') } break
+    case 'create':
+      S.won = true
+      if (S.flag && el('accept-with-project')?.checked) S.accepted = true
+      S.project = projectFrom(S.prep)
+      go('4')
+      break
+    case 'date': {
+      const t = p.tasks.find(x => x.id === id)
+      dialog(esc(t.title),`<div class="fields"><label>Data de la tasca<input type="date" name="due" value="${t.due || ''}" required autofocus></label></div>`,'date',id,'Desa la data')
+      break
+    }
+    case 'apply': {
+      const {changes,id:origin} = p.preview
+      changes.forEach(c => { p.tasks.find(t => t.id === c.id).due = c.to })
+      p.preview = null
+      report('Dates aplicades.', () => changes.forEach(c => { p.tasks.find(t => t.id === c.id).due = c.from }), `date-${origin}`)
+      break
+    }
+    case 'dismiss': { const origin = p.preview.id; p.preview = null; report('Les tasques següents conserven les dates.',null,`date-${origin}`); break }
+    case 'lift': {
+      const t = p.tasks.find(x => x.id === id)
+      t.lifted = true
+      p.activity.push(`Laia Soler ha tret l’espera de «${t.title}».`)
+      report('Espera treta. El canvi consta a l’activitat.', () => {
+        t.lifted = false
+        p.activity.push(`Laia Soler ha restaurat l’espera de «${t.title}».`)
+      }, 'undo')
+      break
+    }
+    case 'invoice':
+      if (S.flag && S.quote) { p.invoices[id] = true; report('Factura en esborrany. Ja la pots revisar.',null,'page-title') }
+      break
+  }
+})
+app.addEventListener('change', e => {
+  const f = e.target.form
+  const name = e.target.name
+  if (f?.id === 'offer' && name === 'pick') {
+    S.pick = e.target.value
+    el('offer-summary').innerHTML = offerSummary()
+  }
+  if (f?.id === 'payments' && name.endsWith('-when')) {
+    f.elements[name.replace('-when','-date')].closest('label').hidden = e.target.value !== 'date'
+  }
+  if (f?.dataset.form && name === 'kind') {
+    f.querySelector('[data-min]').hidden = e.target.value === 'open'
+    f.querySelector('[data-max]').hidden = e.target.value !== 'range'
+  }
+  if (f?.dataset.form && name === 'after') {
+    f.querySelector('[data-offset]').hidden = !!e.target.value
+    f.querySelector('[data-margin]').hidden = !e.target.value
+  }
+  if (e.target.id === 'start') {
+    S.prep.start = e.target.value || null
+    render('start')
+  }
+  if (e.target.dataset.role) {
+    S.prep.roles[e.target.dataset.role] = e.target.value || null
+    render(e.target.id)
+  }
+  if (e.target.dataset.done) {
+    const p = S.project
+    const t = p.tasks.find(t => t.id === e.target.dataset.done)
+    const before = new Set(p.pay.filter(x => ready(p,x)).map(x => x.id))
+    t.done = e.target.checked
+    p.preview = null
+    const newReady = p.pay.some(x => ready(p,x) && !before.has(x.id))
+    report(newReady && S.flag ? 'Fita a punt per facturar. Comptabilitat avisada.' : t.done ? 'Tasca feta.' : 'Tasca reoberta.',null,e.target.id)
+  }
+})
+app.addEventListener('submit', e => {
+  e.preventDefault()
+  const f = e.target
+  const data = new FormData(f)
+  if (f.id === 'offer') {
+    storeOffer(f)
+    const intent = e.submitter?.value
+    if (intent === 'win') { S.prep = fresh(); go('3') }
+    else if (intent === 'quote' && S.flag) { S.quote = true; report('Pressupost creat en esborrany.',null,'page-title') }
+    else report('Oferta desada.',null,'page-title')
+    return
+  }
+  if (f.id === 'payments') {
+    const next = S.template.pay.map(p => ({ ...p, pct:Number(data.get(p.id)), when:data.get(p.id+'-when'), date:data.get(p.id+'-date') }))
+    if (next.reduce((sum,p) => sum+p.pct,0) !== 100 || next.some(p => p.when === 'date' && !p.date)) {
+      el('pay-error').textContent = 'Els percentatges han de sumar 100 % i cada fita amb data n’ha de tenir una.'
+      return
+    }
+    S.template.pay = next
+    report('Pla de cobrament desat.',null,'page-title')
+    return
+  }
+  const { form:action,id } = f.dataset
+  if (action === 'date') { moveDate(S.project.tasks.find(t => t.id === id),data.get('due')); return }
+  const st = activeDraft()
+  const before = S.step === '1' ? {} : compute(st)
+  const t = action === 'add' ? { id:`n${S.seq++}`, phase:id, waits:null, manual:null } : st.tasks.find(t => t.id === id)
+  const after = action === 'margin' ? t.after : data.get('after') || null
+  const kind = data.get('kind')
+  const min = Number(data.get('min'))
+  const max = kind === 'range' ? Number(data.get('max')) : min
+  if (after && kind === 'range' && max < min) { f.querySelector('[data-error]').textContent = 'El màxim ha de ser igual o superior al mínim.'; return }
+  if (action !== 'margin') {
+    const title = String(data.get('title')).trim()
+    if (!title) { f.querySelector('[data-error]').textContent = 'Escriu el nom de la tasca.'; return }
+    Object.assign(t,{ title, role:data.get('role'), after, offset:Number(data.get('offset')) })
+    if (S.step === '1') t.waits = data.get('waits') || null
+    else t.manual = data.get('manual') || null
+  } else if (kind === 'open') t.manual = null
+  if (after) t.lag = { type:kind,min:kind === 'open' ? null : min,max:kind === 'open' ? null : max }
+  if (action === 'add') {
+    const anchor = st.tasks.findLastIndex(x => PHASES.findIndex(p => p.id === x.phase) <= PHASES.findIndex(p => p.id === t.phase) || x.id === t.after)
+    st.tasks.splice(anchor+1,0,t)
+  }
+  const dates = S.step === '1' ? {} : compute(st)
+  const changed = st.tasks.filter(x => x.id !== t.id && before[x.id] !== dates[x.id])
+  report(changed.length ? `S’han recalculat ${changed.length} tasques del pla.` : 'Canvi desat.',null,`${action === 'margin' ? 'gap' : 'edit'}-${t.id}`)
+})
+render()
+</script>
+</body>
+</html>

@@ -2,6 +2,30 @@
 
 Proves executades i estat dels criteris d'acceptació (§21 del macro prompt). Només es marca «Complert» amb una prova executada.
 
+## v0.37.0 — de l'oferta al projecte (en construcció)
+
+| Canvi | Prova | Resultat |
+|---|---|---|
+| Càlcul de dates i cicles (B3, B4) | `tests/offer-schedule.test.ts` | en verd (7/7) |
+| Plantilles de servei: fases, cadena, pla, línies, exemple (B1, B4) | `tests/offer-templates.test.ts` | en verd (5/5) |
+| Crear des d'un servei amb edicions (B3, B6, B8) | `tests/offer-instantiate.test.ts` | en verd (3/3) |
+| Oferta amb servei, guanyar, preparar més tard, origen, pressupost des del servei (B1, B2, B9) | `tests/offer-win.test.ts` | en verd (5/5) |
+| Cadena, reprogramar, cobraments a punt, espera, paral·lel a Avui (B4–B7) | `tests/offer-chain.test.ts` | en verd (5/5) |
+| Contractes, propostes, assistent, MCP | `tests/contracts.test.ts`, `proposals.test.ts`, `assistant.test.ts`, `mcp.test.ts` | en verd |
+| Tota la suite (abans de la UI) | `bun run test` | 136 fitxers, 1386 correctes, 2 omeses, 0 fallades (una execució anterior va fallar a `time-batch.test.ts` passades les 23:40 per `crosses_midnight`, una prova que depèn del rellotge i no d'aquests canvis) |
+| Tota la suite (amb la UI) | `bun run test` | 1385 correctes, 2 omeses, 1 fallada: `calendar-pull.test.ts` (una feina `publish_block` de més), que també falla sola i ja fallava a `main` a la v0.36.4; aquesta branca no toca el calendari |
+| Tipus | `bun run typecheck` | net |
+| Recorregut a la UI (B10) | `e2e/offer-to-project.spec.ts` amb el build de producció (escriptori 1280 px i mòbil 390 px): oferta amb servei → «Guanyada» amb data → «Prepara el projecte» (axe sense violacions greus, res més ample que la pantalla, una data moguda i desfeta anunciada a la regió viva) → «Crea el projecte» → pestanya Cadena amb «Ara toca», «Cobraments» i «Per programar»; i «Guanya i prepara més tard» → avís al projecte → preparar-lo des d'allà | en verd (4/4 + 3 d'inici de sessió). Va trobar un error real: «Prepara el projecte» no feia res perquè el formulari era dins d'un `v-for` (corregit) |
+| Fusió amb `main` (v0.36.6) | migracions de la versió renumerades a 0056–0057 després de `0055_fast_search`; `drizzle-kit generate` no troba canvis | en verd |
+| `calendar-pull.test.ts` | el treballador de calendari agafa les feines en ordre de venciment (`update … returning` no en garantia cap): `initial_publish` ja no torna a encuar un `publish_block` acabat; 6 execucions seguides de les proves de calendari | en verd (26/26 × 6) |
+| Jutge, ronda 1 (Codex): avís de cobrament només a qui veu el projecte; cicles i cobraments amb dues escriptures alhora; subtasca dins la cadena; tancar l'última subtasca; preparar més tard amb el servei canviat; reprogramar amb `expectedChanges` (`409 stale`); acceptar el pressupost demana la data | 9 proves noves a `tests/offer-chain.test.ts` i `tests/offer-win.test.ts`, que fallen sense les correccions | en verd (18/18) |
+| Tota la suite (després de la ronda 1) | `bun run test` | 136 fitxers, 1399 correctes, 2 omeses, 0 fallades |
+| Jutge, ronda 2 (Codex): aprovació `finance` d'una oferta amb servei amb imports (promesa sense `await`); proposta de guanyar i acceptar amb `accounting` i `finance`; marge fix exacte en reprogramar; esquema `ProjectPrepared` per a la vista prèvia de preparar | `tests/pipeline-agents.test.ts`, `tests/offer-schedule.test.ts`, `tests/contracts.test.ts` (ara també comprova la resposta amb `preview`), que fallen sense les correccions | en verd |
+| Tota la suite (després de la ronda 2) | `bun run test` | 136 fitxers, 1401 correctes, 2 omeses, 0 fallades |
+| Jutge, ronda 3 (Codex): vista prèvia de «Prepara el projecte» a través de l'oferta (`POST /planned-projects/{id}/plan`); preus del servei en una altra moneda; festius abans de l'inici amb una data a mà; bloqueig de la cadena en crear | `tests/offer-win.test.ts`, `tests/offer-instantiate.test.ts`, `tests/contracts.test.ts` (les tres primeres fallen sense les correccions; el bloqueig en crear no té prova pròpia, és el mateix de la ronda 1) | en verd |
+| Tota la suite (després de la ronda 3) | `bun run test` | 136 fitxers, 1404 correctes, 2 omeses, 0 fallades |
+| e2e completa (2026-12-12, build de producció) | `bun run build && bun run test:e2e`, 1428 proves en 82 projectes, en tres trams perquè la màquina era compartida i el primer va arribar al límit d'una hora a la 1347 | 1a passada: 16 fallades, totes a `a11y.spec.ts`: 12 perquè l'spec buscava «Nou projecte plantejat» i «Guanyat: crea el projecte» (reanomenats a la v0.37.0 a «Nova oferta» i «Guanyada»; corregit, 12/12 en verd en tornar-les a passar) i 4 de `quick-edit-series` (els 4 temes). Les 81 que no s'havien arribat a fer, i `installable-mobile` sencer: 91 correctes, 2 omeses. Queda `quick-edit-series`, que no depèn d'aquesta branca: el seed crea «Mirar la bústia compartida» com una sèrie de dies feiners que comença avui, i el 2026-12-12 és dissabte, així que no surt a Avui (falla els caps de setmana) |
+
 ## v0.36.6 — cerca ràpida (⌘K)
 
 | Canvi | Prova | Resultat |

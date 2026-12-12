@@ -80,6 +80,8 @@ import { fakeModel } from './fake-model'
 import { archiveTemplate as archiveProjectTemplate, createTemplate as createProjectTemplate, getTemplate as getProjectTemplate, listTemplates as listProjectTemplates, setTemplateShared as setProjectTemplateShared, updateTemplate as updateProjectTemplate } from '../server/services/templates/templates'
 import { saveAsTemplate as saveProjectAsTemplate } from '../server/services/templates/snapshot'
 import { instantiateTemplate as instantiateProjectTemplate } from '../server/services/templates/instantiate'
+import { createExampleTemplate } from '../server/services/templates/example'
+import { getChain, getOrigin, prepareProject, previewOfferPlan, reschedule } from '../server/services/chain'
 import { applyChangeSet as applyAssistantChangeSet, getChangeSet as getAssistantChangeSet, submitTranscript as submitAssistantTranscript, updateChangeItem as updateAssistantChangeItem } from '../server/services/assistant/transcripts'
 import { codexStatus as getMyCodex, connectCodex as connectMyCodex } from '../server/services/assistant/codex'
 import { serviceExecutor, serviceRunner } from './route-runner'
@@ -138,6 +140,8 @@ import { makeUser, resetDb } from './helpers'
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
 const results = new Map<Op, unknown>()
+/** More answers of an operation already in `results` (another shape of the same route, e.g. a `preview`). */
+const moreResults: [Op, unknown][] = []
 let admin: Actor
 
 /** Strip-free check: parse, then compare with the original so extra fields fail too. */
@@ -790,6 +794,20 @@ beforeAll(async () => {
   r('unshareProjectTemplate', await setProjectTemplateShared(admin, tpl.id, false))
   r('getProjectTemplate', await getProjectTemplate(admin, tpl.id))
   r('listProjectTemplates', await listProjectTemplates(admin))
+  const example = r('createExampleTemplate', await createExampleTemplate(admin)) as { id: string }
+  // ---- offer → project (v0.37.0)
+  const offer = r('createPlannedProject', await createPlanned(admin, client.id, { name: 'Formació', templateId: example.id })) as { id: string, version: number }
+  r('planPlannedProject', await previewOfferPlan(admin, offer.id, { areaId: area.id, startDate: '2027-02-01', roles: {} }))
+  const wonOffer = r('winPlannedProject', await winPlanned(admin, offer.id, { version: offer.version, areaId: area.id, startDate: '2027-02-01' })) as { projectId: string }
+  r('getProjectOrigin', await getOrigin(admin, wonOffer.projectId))
+  moreResults.push(['prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {}, preview: true })])
+  r('prepareProject', await prepareProject(admin, wonOffer.projectId, { roles: {} }))
+  const chain = r('getProjectChain', await getChain(admin, wonOffer.projectId)) as { tasks: { id: string, dueDate: string | null }[] }
+  const first = chain.tasks.find(x => x.dueDate)!
+  r('rescheduleProject', await reschedule(admin, wonOffer.projectId, { taskId: first.id, dueDate: '2027-03-01', preview: true }))
+  r('rescheduleProject', await reschedule(admin, wonOffer.projectId, { taskId: first.id, dueDate: '2027-03-01' }))
+  r('getPipeline', await getBoard(admin, { templateId: example.id }))
+  r('getProjectTemplate', await updateProjectTemplate(admin, tpl.id, { name: 'Web 3', version: tpl2.version + 2, quoteLines: [{ description: 'Disseny', quantity: '10', unit: 'hour', unitPrice: '60.00' }], payments: [{ key: 'p', label: 'Inici', percent: '100', moment: 'on_win' }] }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01', preview: true }))
   r('instantiateProjectTemplate', await instantiateProjectTemplate(admin, tpl.id, { name: 'Des de plantilla', areaId: area.id, startDate: '2027-02-01' }))
   r('archiveProjectTemplate', await archiveProjectTemplate(admin, tpl.id, true))
@@ -878,7 +896,7 @@ describe('M4 response schemas match the services', () => {
   })
 
   it('each service result parses against its contract without undocumented fields', () => {
-    const failures = [...results].map(([op, v]) => conforms(op, v)).filter(Boolean)
+    const failures = [...results, ...moreResults].map(([op, v]) => conforms(op, v)).filter(Boolean)
     expect(failures).toEqual([])
   })
 })

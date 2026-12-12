@@ -13,9 +13,9 @@ export interface TodayTask {
   dueDate: string | null, due: 'overdue' | 'today' | 'later' | null, version: number
   blockId: string | null, blockStartsAt: string | null, blockPast: boolean
 }
-/** `project_health` (v0.30.0): a project I own off track (high) or at risk (mid); `id` is the project, `signal` the reason. */
+/** `prepare_project` (v0.37.0): a project I own won without preparing it; `id` is the project. `project_health` (v0.30.0): a project I own off track (high) or at risk (mid); `id` is the project, `signal` the reason. */
 export interface TodayAttention {
-  kind: 'project_health' | 'proposal' | 'request' | 'blocked', id: string, title: string, projectName: string | null, since: string | null
+  kind: 'project_health' | 'prepare_project' | 'proposal' | 'request' | 'blocked', id: string, title: string, projectName: string | null, since: string | null
   severity: 'high' | 'mid' | 'low', signal: string | null
 }
 export interface TodaySession { taskId: string | null, taskTitle: string | null, startsAt: string, endsAt: string | null }

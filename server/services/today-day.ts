@@ -6,7 +6,7 @@ import { getDb } from '../database'
 import { goals, plannedBlocks, projects, tasks, timeEntries } from '../database/schema'
 import type { HealthSignal } from '../database/schema/health'
 import type { Actor } from './access/actor'
-import { taskLabels, visibleProjectIds } from './access/scope'
+import { projectVisible, taskLabels, visibleProjectIds } from './access/scope'
 import { listBusy } from './calendar-sync/busy'
 import { capacityWeek } from './capacity/forecast'
 import { listRequests } from './client-requests'
@@ -19,7 +19,8 @@ export const DAY_TO = 19 * 60
 const SHOWN = 50
 
 type Inst = Date
-export interface DayBlock { id: string, taskId: string | null, startsAt: Inst, endsAt: Inst, taskStatus: string | null }
+/** `parallel` (v0.37.0): its task can be done at the same time as other parallel tasks. */
+export interface DayBlock { id: string, taskId: string | null, startsAt: Inst, endsAt: Inst, taskStatus: string | null, parallel?: boolean }
 export interface Busy { startsAt: Inst, endsAt: Inst }
 export interface Open { taskId: string | null, startedAt: Inst }
 const ms = (d: Inst) => d.getTime()
@@ -75,7 +76,8 @@ export function dayConflicts(now: Inst, blocks: DayBlock[], busy: Busy[]) {
   }
   act.forEach((a, i) => {
     for (const c of busy) { const x = cut(a, c); if (x) out.push({ kind: 'busy', ...x, blockIds: [a.id] }) }
-    for (const b of act.slice(i + 1)) { const x = cut(a, b); if (x) out.push({ kind: 'block', ...x, blockIds: [a.id, b.id] }) }
+    // Two blocks of parallel tasks may overlap (offer-to-project 05); one parallel and one not still conflict.
+    for (const b of act.slice(i + 1)) { if (a.parallel && b.parallel) continue; const x = cut(a, b); if (x) out.push({ kind: 'block', ...x, blockIds: [a.id, b.id] }) }
   })
   return out.sort((a, b) => ms(a.startsAt) - ms(b.startsAt))
 }
@@ -122,8 +124,8 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
   const lastMonday = addDays(monday, -7)
 
   const blockTaskIds = [...new Set(x.blocks.map(b => b.taskId).filter((v): v is string => !!v))]
-  const [statuses, sessionsRaw, busyRaw, week, dueTasks, blockTasks, proposalRows, requestRows, blockedSince, lastWeek] = await Promise.all([
-    blockTaskIds.length ? db.select({ id: tasks.id, status: tasks.status }).from(tasks).where(inArray(tasks.id, blockTaskIds)) : [],
+  const [statuses, sessionsRaw, busyRaw, week, dueTasks, blockTasks, proposalRows, requestRows, blockedSince, lastWeek, prepareRows] = await Promise.all([
+    blockTaskIds.length ? db.select({ id: tasks.id, status: tasks.status, parallel: tasks.parallel }).from(tasks).where(inArray(tasks.id, blockTaskIds)) : [],
     db.select({ ...taskLabels(actor, timeEntries.taskId), startedAt: timeEntries.startedAt, endedAt: timeEntries.endedAt }).from(timeEntries)
       .innerJoin(tasks, eq(tasks.id, timeEntries.taskId)).innerJoin(projects, eq(projects.id, tasks.projectId))
       .where(and(eq(timeEntries.userId, actor.userId), lt(timeEntries.startedAt, end), sql`coalesce(${timeEntries.endedAt}, now()) > ${start.toISOString()}::timestamptz`))
@@ -136,10 +138,12 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
     internal && x.newRequests ? listRequests(actor, { status: ['new'], limit: 20 }) : [],
     x.blocked.length ? db.select({ id: tasks.id, at: tasks.updatedAt }).from(tasks).where(inArray(tasks.id, x.blocked.map(b => b.id))) : [],
     internal ? lastWeekNumbers(actor, fromZoned(lastMonday, 0, tz), fromZoned(monday, 0, tz)) : null,
+    internal ? toPrepare(actor, today) : [],
   ])
 
   const status = new Map(statuses.map(s => [s.id, s.status]))
-  const blocks: DayBlock[] = x.blocks.map(b => ({ id: b.id, taskId: b.taskId, startsAt: b.startsAt, endsAt: b.endsAt, taskStatus: b.taskId ? status.get(b.taskId) ?? null : null }))
+  const parallel = new Set(statuses.filter(s => s.parallel).map(s => s.id))
+  const blocks: DayBlock[] = x.blocks.map(b => ({ id: b.id, taskId: b.taskId, startsAt: b.startsAt, endsAt: b.endsAt, taskStatus: b.taskId ? status.get(b.taskId) ?? null : null, parallel: !!b.taskId && parallel.has(b.taskId) }))
   const busy = busyRaw.map(b => ({ startsAt: b.startsAt, endsAt: b.endsAt, tentative: b.tentative }))
   const t = ms(now)
 
@@ -183,6 +187,8 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
     ...atRisk.items.map(p => ({ kind: 'project_health' as const, id: p.projectId, title: p.name, projectName: null, since: p.since, severity: (p.level === 'off_track' ? 'high' : 'mid') as Sev, signal: p.signal })),
     ...proposalRows.map(p => ({ kind: 'proposal' as const, id: p.id, title: p.title, projectName: p.projectName, since: p.createdAt, severity: 'mid' as Sev, signal: null })),
     ...requestRows.map(r => ({ kind: 'request' as const, id: r.id, title: r.title, projectName: r.projectName, since: r.createdAt, severity: 'mid' as Sev, signal: null })),
+    // v0.37.0: a project of mine won without preparing it, starting within 14 days (high once it has started).
+    ...prepareRows.map(p => ({ kind: 'prepare_project' as const, id: p.id, title: p.name, projectName: null, since: p.createdAt, severity: (p.startDate && p.startDate <= today ? 'high' : 'mid') as Sev, signal: null })),
     ...x.blocked.map(b => ({ kind: 'blocked' as const, id: b.id, title: b.title, projectName: b.projectName, since: since.get(b.id) ?? null, severity: 'low' as Sev, signal: null })),
   ].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (a.since ? ms(a.since) : Infinity) - (b.since ? ms(b.since) : Infinity))
 
@@ -197,7 +203,7 @@ export async function loadDay(actor: Actor, x: { timezone: string, now: Date, bl
       registeredMinutes: Math.round(registered / 60_000),
     },
     attention,
-    attentionTotal: x.proposalsToApprove + x.newRequests + x.blockedTotal + atRisk.total,
+    attentionTotal: x.proposalsToApprove + x.newRequests + x.blockedTotal + atRisk.total + prepareRows.length,
     timeline: {
       from: span.from, to: span.to,
       blocks: x.blocks.map((b, i) => ({
@@ -231,4 +237,13 @@ async function lastWeekNumbers(actor: Actor, from: Date, to: Date) {
     db.select({ n: sql<number>`count(*)::int` }).from(goals).where(and(eq(goals.ownerId, actor.userId), eq(goals.status, 'closed'), gte(goals.closedAt, from), lt(goals.closedAt, to))),
   ])
   return { tasksDone: done?.n ?? 0, registeredMinutes: Math.round((reg?.s ?? 0) / 60), goalsClosed: closed?.n ?? 0 }
+}
+
+/** Projects I own with «Prepara el projecte» pending whose start is within 14 days (or unknown), offer-to-project OR-4. */
+const PREPARE_AHEAD_DAYS = 14
+async function toPrepare(actor: Actor, today: string) {
+  return getDb().select({ id: projects.id, name: projects.name, startDate: projects.startDate, createdAt: projects.createdAt }).from(projects)
+    .where(and(eq(projects.ownerId, actor.userId), eq(projects.needsPreparation, true), sql`${projects.status} not in ('archived', 'completed')`,
+      sql`(${projects.startDate} is null or ${projects.startDate} <= ${addDays(today, PREPARE_AHEAD_DAYS)}::date)`, projectVisible(actor)))
+    .orderBy(projects.startDate).limit(20)
 }

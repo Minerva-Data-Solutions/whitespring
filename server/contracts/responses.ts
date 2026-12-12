@@ -12,6 +12,7 @@ import { AUTOMATION_RUN_STATUSES, AUTOMATION_STATUSES } from '../database/schema
 import { HealthThresholdsSchema as HealthThresholds } from '../services/health/thresholds'
 import { Action as AutomationActionSchema, Condition as AutomationConditionSchema, DueParams, LevelParams, ScheduleParams, ThresholdParams, Trigger as AutomationTriggerSchema } from '../services/automations/schemas'
 
+import { PAYMENT_MOMENTS, PHASE_TONES, UNSCHEDULED_REASONS } from '../../shared/utils/offer'
 const dt = z.iso.datetime()
 const date = z.iso.date()
 const money = z.string().regex(/^-?\d+\.\d{2}$/)
@@ -623,7 +624,7 @@ export const Quote = z.object({
   revision: z.number().int().meta({ description: '1, 2…: editing a sent quote starts the next revision' }),
   previousRevisions: z.number().int().meta({ description: 'Earlier revisions kept (GET /quotes/{id}/revisions)' }),
   legalEntity: Named, client: z.object({ id, name: z.string(), legalName: n(z.string()), taxId: n(z.string()), country: n(z.string()) }),
-  plannedProject: n(Named), project: n(Named),
+  plannedProject: n(Named.extend({ withService: z.boolean().meta({ description: 'The offer sells a service: accepting with `winPlanned` needs `startDate`' }) })), project: n(Named),
   currency: z.string(), issueDate: n(date), validUntil: n(date), discount: n(DocumentDiscount), notes: n(z.string()),
   secondLocale: n(z.enum(['es', 'en'])), bankAccountId: n(id), ...documentTotals,
   pdfSha256: n(z.string()).meta({ description: 'SHA-256 of the PDF stored when this revision was sent' }), ...sentFields,
@@ -690,12 +691,12 @@ const DescriptionHtml = n(z.string()).meta({ description: 'The description as sa
 export const Project = z.object({
   id, areaId: id, clientId: n(id), legalEntityId: n(id), name: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(PROJECT_STATUSES), ownerId: uid,
   startDate: n(date), dueDate: n(date), currency: z.string(), contractType: z.enum(CONTRACT_TYPES), hourBankEndMonth: n(z.string()).optional().meta({ description: 'Hour banks: last month covered (YYYY-MM, inclusive); null = no end' }), billingIncrementMinutes: z.number().int(), estimatedRemainingMinutes: n(z.number().int()),
-  portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
+  portalEnabled: z.boolean(), templateId: n(id).meta({ description: "The template it was created from (information only)" }), needsPreparation: z.boolean().meta({ description: 'Won from an offer without preparing it: phases and payments, no tasks yet (POST /projects/{id}/prepare)' }), clientObjective: n(z.string()), clientStatus: n(z.enum(CLIENT_STATUSES)),
   publishedObjective: n(z.string()), publishedStatus: n(z.enum(CLIENT_STATUSES)), publishedAt: n(dt), publishedBy: n(uid), version: z.number().int(), ...stamps,
 }).meta({ id: 'Project' })
 /** Budget seen by the actor: `agreedAmount` only with the finance permission. */
 const BudgetView = n(z.object({ revision: z.number().int(), budgetMinutes: n(z.number().int()), effectiveDate: date, agreedAmount: n(money).optional() }))
-export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
+export const Milestone = z.object({ id, projectId: id, title: z.string(), dueDate: n(date), status: z.enum(['open', 'done']), position: z.number().int(), tone: n(z.enum(PHASE_TONES)).meta({ description: 'Phase colour (`--tone-*`); null = by position' }), sharedWithClient: z.boolean(), ...stamps }).meta({ id: 'Milestone' })
 export const ProjectDetail = Project.extend({
   descriptionHtml: DescriptionHtml, openSuggestions: z.number().int(), openRequests: z.number().int(),
   area: z.object({ id, name: z.string(), kind: z.enum(['business', 'personal']) }),
@@ -774,7 +775,10 @@ export const HealthChange = z.object({
 
 export const Task = z.object({
   id, projectId: id, milestoneId: n(id), parentId: n(id), title: z.string(), description: n(z.string()), descriptionFormat: DescriptionFormat, status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES),
-  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }), version: z.number().int(), ...stamps,
+  assigneeId: n(uid), estimateMinutes: n(z.number().int()), dueDate: n(date), goalId: n(id).meta({ description: 'The goal it helps with' }), statusChangedAt: dt.meta({ description: 'When its status last changed' }),
+  afterTaskId: n(id).meta({ description: 'Due after this task of the project (finish → start)' }), lagMinDays: n(z.number().int()).meta({ description: 'Working days after it; null with afterTaskId = open lag («per programar»)' }),
+  lagMaxDays: n(z.number().int()).meta({ description: 'Upper limit of a range (only warns)' }), parallel: z.boolean().meta({ description: 'Runs in parallel: no conflict in Today with another parallel task' }),
+  paymentId: n(id).meta({ description: 'Waits for this payment of the project (warns, never blocks)' }), version: z.number().int(), ...stamps,
 }).meta({ id: 'Task' })
 export const TaskDetail = Task.extend({
   projectName: z.string(), descriptionHtml: DescriptionHtml,
@@ -947,7 +951,7 @@ const TodayNow = z.object({
   busyUntil: n(dt).meta({ description: 'End of the busy time going on now, if any' }),
 })
 const TodayAttentionItem = z.object({
-  kind: z.enum(['project_health', 'proposal', 'request', 'blocked']).meta({ description: 'project_health: a project I own that is off track (high) or at risk (mid); `id` is the project, `title` its name · proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
+  kind: z.enum(['project_health', 'proposal', 'request', 'blocked', 'prepare_project']).meta({ description: 'project_health: a project I own that is off track (high) or at risk (mid); `id` is the project, `title` its name · prepare_project: a project I own won without preparing it, starting within 14 days (high once started); `id` is the project (POST /projects/{id}/prepare) · proposal: waits for my decision · request: new client request · blocked: a blocked task I am assigned or own the project of' }),
   id, title: z.string(), projectName: n(z.string()), since: n(dt).meta({ description: 'project_health: since its level' }), severity: z.enum(['high', 'mid', 'low']),
   signal: n(HealthSignalE).meta({ description: 'project_health: its most serious counting signal (team reading, never economics); null for the other kinds' }),
 })
@@ -1397,6 +1401,7 @@ export const PlannedProject = z.object({
   estimatedAmount: n(money).optional().meta({ description: 'Finance permission only: absent otherwise' }), currency: z.string(),
   estimatedMinutes: n(z.number().int()), expectedOn: n(date), sentOn: n(date), lostReason: n(LostReason), lostNote: n(z.string()),
   projectId: n(id).meta({ description: 'The project it became when won' }), archivedAt: n(dt), version: z.number().int(), ...stamps,
+  templateId: n(id).meta({ description: 'The service this offer sells (v0.37.0)' }), templateName: n(z.string()).meta({ description: 'Its name, only if the caller can see the template' }),
 }).meta({ id: 'PlannedProject' })
 export const PipelineCard = z.object({
   id, name: z.string(), status: z.enum(['active', 'inactive']), stage: ClientStage, stageChangedAt: dt, daysInStage: z.number().int(),
@@ -1534,7 +1539,16 @@ export const CodexStatus = z.object({
   pending: n(z.object({ verificationUri: z.string(), userCode: z.string(), expiresAt: dt })).meta({ description: 'A device-code login waiting for me at OpenAI' }),
 }).meta({ id: 'CodexStatus' })
 
-// ---- project templates (v0.23.0)
+// ---- project templates (v0.23.0) and service templates (v0.37.0)
+const percent3 = z.string().regex(/^\d{1,3}\.\d{3}$/).meta({ description: 'Percentage with 3 decimals, e.g. "50.000"' })
+const PhaseTone = z.enum(PHASE_TONES).meta({ description: 'Phase colour (`--tone-*`)' })
+export const TemplatePaymentView = z.object({
+  key: z.string(), label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS),
+  milestoneKey: n(z.string()).meta({ description: 'phase_end: the phase' }), offsetDays: n(z.number().int()).meta({ description: 'date: days from the start' }),
+}).meta({ id: 'TemplatePayment' })
+const TemplateQuoteLineView = z.object({
+  catalogItemId: n(z.string()).optional(), description: z.string().optional(), quantity: z.string(), unit: z.string().optional(), unitPrice: z.string().optional(), discountPercent: n(z.string()).optional(),
+})
 const TemplateRuleView = z.object({ description: n(z.string()).optional(), trigger: AutomationTriggerSchema, conditions: z.array(AutomationConditionSchema), actions: z.array(AutomationActionSchema) })
 export const ProjectTemplate = z.object({
   id, name: z.string(), description: n(z.string()), createdBy: uid, createdByName: z.string(),
@@ -1545,8 +1559,13 @@ export const ProjectTemplate = z.object({
   hourlyAmount: n(money).optional().meta({ description: 'Finance permission only (absent otherwise)' }),
   hourBank: n(z.object({ includedMinutes: z.number().int(), monthlyFee: n(money).optional() })),
   roles: z.array(z.string()),
-  milestones: z.array(z.object({ key: z.string(), title: z.string(), offsetDays: n(z.number().int()) })),
-  tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), description: n(z.string()), priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()), role: n(z.string()) })),
+  milestones: z.array(z.object({ key: z.string(), title: z.string(), offsetDays: n(z.number().int()), tone: n(PhaseTone) })).meta({ description: 'Phases' }),
+  tasks: z.array(z.object({
+    key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), description: n(z.string()), priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()), role: n(z.string()),
+    afterKey: n(z.string()), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentKey: n(z.string()),
+  })),
+  payments: z.array(TemplatePaymentView).meta({ description: 'Payment plan in percent (empty = none)' }),
+  quoteLines: n(z.array(TemplateQuoteLineView)).optional().meta({ description: 'Accounting flag only (absent otherwise); null = none' }),
   automations: z.array(z.object({ id, name: z.string(), rule: TemplateRuleView })),
   version: z.number().int(), createdAt: dt, updatedAt: dt,
 }).meta({ id: 'ProjectTemplate' })
@@ -1555,24 +1574,77 @@ export const SavedProjectTemplate = ProjectTemplate.extend({
     .meta({ description: 'Rule actions (or whole rules) left out: aimed at someone without a role, or at a conversation of the project' }),
 }).meta({ id: 'SavedProjectTemplate' })
 export const TemplateWarning = z.object({
-  code: z.enum(['no_schedule', 'no_start_date', 'moved_to_workday', 'amounts_not_copied', 'hour_bank_without_fee', 'role_unassigned', 'automations_need_person', 'automation_omitted', 'automation_action_omitted']),
-  count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day' }),
+  code: z.enum(['no_schedule', 'no_start_date', 'moved_to_workday', 'amounts_not_copied', 'hour_bank_without_fee', 'role_unassigned', 'automations_need_person', 'automation_omitted', 'automation_action_omitted', 'payment_wait_omitted']),
+  count: z.number().int().optional().meta({ description: 'moved_to_workday: dates moved past a non-working day; payment_wait_omitted: tasks created without the payment wait (the project has no such payment)' }),
   reason: z.enum(['finance_permission', 'currency']).optional(), role: z.string().optional(), automation: z.string().optional(),
 }).meta({ id: 'TemplateWarning' })
+export const PlanPhase = z.object({ key: z.string(), title: z.string(), dueDate: n(date).meta({ description: 'Its own day, else its latest dated task' }), tone: PhaseTone, offsetDays: n(z.number().int()).meta({ description: 'Its own day from the start, if it has one' }) }).meta({ id: 'PlanPhase' })
+export const PlanTask = z.object({
+  key: z.string(), parentKey: n(z.string()), milestoneKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()),
+  priority: z.enum(TASK_PRIORITIES), estimateMinutes: n(z.number().int()), dueOffsetDays: n(z.number().int()).meta({ description: 'Days from the start (a task without a predecessor)' }),
+  afterKey: n(z.string()), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentKey: n(z.string()),
+  pinned: z.boolean().meta({ description: 'Its date was set by hand' }),
+  unscheduled: n(z.enum(UNSCHEDULED_REASONS)).meta({ description: '«Per programar»: open_lag (its lag is open) · after_unscheduled (the task it follows has no date)' }),
+  warnings: z.array(z.enum(['lag_too_short', 'lag_exceeded', 'non_working_day'])).meta({ description: 'About a date set by hand' }),
+}).meta({ id: 'PlanTask' })
+export const PlanPayment = z.object({ key: z.string(), label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), milestoneKey: n(z.string()), dueDate: n(date) }).meta({ id: 'PlanPayment' })
 export const ProjectFromTemplate = z.object({
   project: n(ProjectDetail).meta({ description: 'The project created (null with `preview`)' }),
   preview: n(z.object({
     currency: z.string(), contractType: z.enum(CONTRACT_TYPES), budgetMinutes: n(z.number().int()),
     amounts: z.object({ agreedAmount: n(money), hourlyAmount: n(money), hourBankFee: n(money) }).optional().meta({ description: 'Finance permission only' }),
-    milestones: z.array(z.object({ title: z.string(), dueDate: n(date) })),
-    tasks: z.array(z.object({ key: z.string(), parentKey: n(z.string()), title: z.string(), dueDate: n(date), role: n(z.string()), assigneeId: n(uid), assigneeName: n(z.string()) })),
+    milestones: z.array(PlanPhase),
+    tasks: z.array(PlanTask),
+    payments: z.array(PlanPayment).meta({ description: 'The payment plan, with the phase or the expected date' }),
     automations: z.array(z.object({ name: z.string() })).meta({ description: 'Created paused' }),
   })),
   warnings: z.array(TemplateWarning),
 }).meta({ id: 'ProjectFromTemplate' })
+export const ProjectPrepared = z.object({
+  project: n(ProjectDetail).meta({ description: 'The project, prepared (null with `preview`)' }),
+  preview: n(z.object({
+    milestones: z.array(PlanPhase),
+    tasks: z.array(PlanTask),
+    payments: z.array(PlanPayment).meta({ description: 'The payment plan, with the phase or the expected date' }),
+  })).meta({ description: 'What would be created (only with `preview`); the project keeps its contract and amounts' }),
+  warnings: z.array(TemplateWarning),
+}).meta({ id: 'ProjectPrepared' })
+export const ProjectPaymentView = z.object({
+  id, label: z.string(), percent: percent3, moment: z.enum(PAYMENT_MOMENTS), milestoneId: n(id).meta({ description: 'phase_end: the phase' }),
+  dueDate: n(date).meta({ description: 'date: the expected day' }), received: z.boolean().meta({ description: 'Its invoice is issued and paid in full' }),
+  status: z.enum(['pending', 'ready']).optional().meta({ description: 'Accounting flag only: ready = to invoice' }), readyAt: n(dt).optional(),
+  quoteMilestoneId: n(id).optional(), quoteId: n(id).optional(), amount: n(money).optional().meta({ description: 'Accounting flag only: the net of the quote milestone' }), currency: n(z.string()).optional(),
+  invoice: n(z.object({ id, number: n(z.string()), status: z.string(), paid: z.boolean() })).optional(),
+}).meta({ id: 'ProjectPayment' })
+export const ProjectChain = z.object({
+  projectId: id, startDate: n(date), needsPreparation: z.boolean(), calendarKnown: z.boolean().meta({ description: 'False without a company schedule: every day counts' }),
+  phases: z.array(z.object({ id, title: z.string(), tone: n(PhaseTone), dueDate: n(date), position: z.number().int(), openTasks: z.number().int(), doneTasks: z.number().int() })),
+  tasks: z.array(z.object({
+    id, title: z.string(), status: z.enum(TASK_STATUSES), priority: z.enum(TASK_PRIORITIES), dueDate: n(date), milestoneId: n(id), assigneeId: n(uid), assigneeName: n(z.string()),
+    afterTaskId: n(id), lagMinDays: n(z.number().int()), lagMaxDays: n(z.number().int()), parallel: z.boolean(), paymentId: n(id), version: z.number().int(),
+    unscheduled: n(z.enum(UNSCHEDULED_REASONS)).meta({ description: 'Why an open task has no date: open_lag or after_unscheduled' }),
+    warnings: z.array(z.enum(['lag_too_short', 'lag_exceeded', 'non_working_day'])),
+    ready: z.boolean().meta({ description: 'Open and its predecessor closed (or none): «Ara toca»' }),
+    followersToMove: z.number().int().meta({ description: 'Followers that POST /projects/{id}/reschedule from this task would move now' }),
+  })).meta({ description: 'Top-level tasks, each after its predecessor' }),
+  payments: z.array(ProjectPaymentView),
+}).meta({ id: 'ProjectChain' })
+export const RescheduleResult = z.object({
+  applied: z.boolean(), changes: z.array(z.object({ taskId: id, title: z.string(), from: n(date), to: date })),
+}).meta({ id: 'RescheduleResult' })
+export const ProjectOrigin = z.object({
+  projectId: id,
+  offer: n(z.object({ id, name: z.string(), status: z.enum(['idea', 'sent', 'won', 'lost']), sentOn: n(date), wonAt: dt.meta({ description: 'When the offer was last changed (won)' }) })).meta({ description: 'The offer it was won from' }),
+  client: n(z.object({ id, name: z.string() })),
+  service: n(z.object({ id, name: n(z.string()).meta({ description: 'Only if the caller can see the template' }) })),
+  needsPreparation: z.boolean().meta({ description: '«Prepara el projecte» is pending (POST /projects/{id}/prepare)' }),
+  quotes: z.array(z.object({ id, number: n(z.string()), revision: z.number().int(), status: z.string(), netTotal: money, total: n(money), currency: z.string() })).optional().meta({ description: 'Accounting flag only: the quotes of the offer or the project' }),
+}).meta({ id: 'ProjectOrigin' })
 export const ProjectTemplateListItem = z.object({
   id, name: z.string(), description: n(z.string()), createdByName: z.string(), mine: z.boolean(), canManage: z.boolean(), shared: z.boolean(), archived: z.boolean(),
   roles: z.array(z.string()), tasks: z.number().int(), milestones: z.number().int(), version: z.number().int(), updatedAt: dt,
+  phases: z.array(z.object({ key: z.string(), title: z.string(), tone: n(PhaseTone) })).meta({ description: 'Its phases in order (the service cards)' }),
+  payments: z.array(TemplatePaymentView).meta({ description: 'Its payment plan in percent' }),
 }).meta({ id: 'ProjectTemplateListItem' })
 
 // ---- themes (v0.34.0, spec `themes`)

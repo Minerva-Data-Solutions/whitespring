@@ -77,6 +77,12 @@ export const TaskBody = z.object({
   title: text(300), description: optText(), status: z.enum(['pending', 'ready', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled']).optional(),
   priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), assigneeId: z.string().nullish(), milestoneId: id.nullish(),
   parentId: id.nullish(), estimateMinutes: minutes.nullish(), dueDate: dateOnly.nullish(),
+  // v0.37.0 (offer-to-project): the chain. One predecessor, top-level tasks of the same project; a cycle is 400 dependency_cycle.
+  afterTaskId: id.nullish().meta({ description: 'The task this one comes after (same project, both top-level); null = none' }),
+  lagMinDays: z.number().int().min(0).max(366).nullish().meta({ description: 'Working days after the predecessor\'s due date (0 = the same day); null = open («per programar»)' }),
+  lagMaxDays: z.number().int().min(0).max(366).nullish().meta({ description: 'Upper end of a range; null = fixed (or open)' }),
+  parallel: z.boolean().optional().meta({ description: 'Can be done at the same time as other parallel tasks: their blocks do not conflict in Today' }),
+  paymentId: id.nullish().meta({ description: 'Waits for this payment of the project («Cobrament pendent»); it can start anyway. Null lifts the wait (audited)' }),
 })
 
 export const BlockBody = z.object({ taskId: id, startsAt: instant, endsAt: instant, note: optText(1000), userId: z.string().optional() })

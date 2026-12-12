@@ -6,7 +6,10 @@ import type { QuoteStatus } from '~/utils/documents'
 // only for people with the finance permission: the API neither returns nor accepts them otherwise. With the accounting
 // flag (accounting-invoicing OR-8), each one lists its quotes (from the accounting routes) and offers «Crea un pressupost».
 // Each one shows its «Document de la proposta» (OR-10); generating an upload link needs the accounting flag.
-interface Planned { id: string, name: string, descriptionHtml: string | null, description: string | null, status: 'idea' | 'sent' | 'won' | 'lost', estimatedAmount?: string | null, currency: string, estimatedMinutes: number | null, expectedOn: string | null, sentOn: string | null, lostReason: string | null, lostNote: string | null, projectId: string | null, version: number }
+// v0.37.0 (offer-to-project 06): an offer may sell a service; winning it then asks for the start date and either opens
+// «Prepara el projecte» or creates the project now with its phases and payments, to prepare later. Marking a sent quote
+// as accepted in the same step is a choice, never the default.
+interface Planned { id: string, name: string, descriptionHtml: string | null, description: string | null, status: 'idea' | 'sent' | 'won' | 'lost', estimatedAmount?: string | null, currency: string, estimatedMinutes: number | null, expectedOn: string | null, sentOn: string | null, lostReason: string | null, lostNote: string | null, projectId: string | null, version: number, templateId: string | null, templateName: string | null }
 const props = defineProps<{ client: { id: string, stage: string, version: number, salesOwnerId: string | null } }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, locale } = useI18n()
@@ -14,7 +17,7 @@ const toasts = useToasts()
 const me = useMe()
 const finance = computed(() => !!me.value?.canViewFinance)
 const accounting = computed(() => !!me.value?.canManageAccounting)
-interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, currency: string, total: string | null, complete: boolean, plannedProject: { id: string } | null }
+interface QuoteItem { id: string, status: QuoteStatus, expired: boolean, number: string | null, revision: number, version: number, currency: string, total: string | null, complete: boolean, plannedProject: { id: string } | null }
 // Only asked for with the flag: without it the route answers 403.
 const { data: quotes } = await useFetch<{ items: QuoteItem[] }>('/api/v1/quotes', { query: { clientId: props.client.id, limit: 200 }, default: () => ({ items: [] }), immediate: accounting.value })
 const quotesOf = (p: Planned) => quotes.value.items.filter(q => q.plannedProject?.id === p.id)
@@ -22,7 +25,7 @@ const creatingQuote = ref<string | null>(null)
 async function createQuote(p: Planned) {
   creatingQuote.value = p.id
   try {
-    const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.client.id, plannedProjectId: p.id, currency: p.currency } })
+    const q = await $fetch<{ id: string }>('/api/v1/quotes' as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: { clientId: props.client.id, plannedProjectId: p.id, currency: p.currency, ...(p.templateId ? { fromTemplate: true } : {}) } })
     await navigateTo(docLink(`/accounting/quotes/${q.id}`, `/clients/${props.client.id}`))
   }
   catch (e) { toasts.error(e) }
@@ -35,13 +38,15 @@ const { data: people } = await useFetch<{ id: string, name: string }[]>('/api/v1
 // A client's project lives in a business area, never in someone's personal one.
 const usableAreas = computed(() => areas.value.filter(a => !a.archivedAt && a.kind === 'business'))
 
-const blank = () => ({ name: '', description: '', hours: '', expectedOn: '', amount: '' })
+const blank = () => ({ name: '', description: '', hours: '', expectedOn: '', amount: '', templateId: '' })
 const form = reactive(blank())
 const showNew = ref(false)
 const editing = ref<string | null>(null)
 const edit = reactive(blank())
 const acting = ref<{ id: string, kind: 'win' | 'lose' } | null>(null)
-const win = reactive({ areaId: '', ownerId: '' })
+const win = reactive({ areaId: '', ownerId: '', startDate: '', acceptQuote: false })
+// The sent quote of an offer that winning may mark as accepted (accounting flag only).
+const sentQuoteOf = (p: Planned) => quotesOf(p).find(q => q.status === 'sent')
 // Winning with a template (project-templates OR-4): the planned project's budget wins over the template's.
 const winTemplate = ref<TemplateChoice>({ templateId: '', startDate: '', roles: {} })
 const lose = reactive({ reason: '', note: '' })
@@ -50,7 +55,7 @@ const offerMove = ref(false)
 const minutes = (h: string) => (h.trim() === '' ? null : Math.round(Number(h.replace(',', '.')) * 60))
 const hoursOf = (m: number | null) => (m == null ? '' : String(Math.round((m / 60) * 100) / 100))
 const amountOf = (a: string) => (a.trim() === '' ? null : a.trim().replace(',', '.'))
-const fields = (f: ReturnType<typeof blank>) => ({ name: f.name, description: f.description || null, estimatedMinutes: minutes(f.hours), expectedOn: f.expectedOn || null, ...(finance.value ? { estimatedAmount: amountOf(f.amount) } : {}) })
+const fields = (f: ReturnType<typeof blank>) => ({ name: f.name, description: f.description || null, estimatedMinutes: minutes(f.hours), expectedOn: f.expectedOn || null, templateId: f.templateId || null, ...(finance.value ? { estimatedAmount: amountOf(f.amount) } : {}) })
 
 async function run(fn: () => Promise<unknown>) {
   try { await fn(); toasts.success(t('common.saved')); await refresh(); emit('changed'); return true }
@@ -63,7 +68,7 @@ async function create() {
 }
 function startEdit(p: Planned) {
   editing.value = p.id
-  Object.assign(edit, { name: p.name, description: p.description ?? '', hours: hoursOf(p.estimatedMinutes), expectedOn: p.expectedOn ?? '', amount: p.estimatedAmount ?? '' })
+  Object.assign(edit, { name: p.name, description: p.description ?? '', hours: hoursOf(p.estimatedMinutes), expectedOn: p.expectedOn ?? '', amount: p.estimatedAmount ?? '', templateId: p.templateId ?? '' })
 }
 async function saveEdit(p: Planned) {
   if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}` as string, { method: 'PATCH', body: { version: p.version, ...fields(edit) } }))) editing.value = null
@@ -78,16 +83,28 @@ async function moveClient() {
 }
 function startAct(p: Planned, kind: 'win' | 'lose') {
   acting.value = acting.value?.id === p.id && acting.value.kind === kind ? null : { id: p.id, kind }
-  Object.assign(win, { areaId: usableAreas.value[0]?.id ?? '', ownerId: props.client.salesOwnerId ?? me.value?.id ?? '' })
+  Object.assign(win, { areaId: usableAreas.value[0]?.id ?? '', ownerId: props.client.salesOwnerId ?? me.value?.id ?? '', startDate: p.expectedOn ?? '', acceptQuote: false })
   winTemplate.value = { templateId: '', startDate: '', roles: {} }
   Object.assign(lose, { reason: '', note: '' })
+}
+const acceptBody = (p: Planned) => {
+  const q = win.acceptQuote ? sentQuoteOf(p) : undefined
+  return q ? { acceptQuote: { id: q.id, version: q.version } } : {}
 }
 async function saveWin(p: Planned) {
   if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/win` as string, { method: 'POST', headers: { 'Idempotency-Key': newKey() }, body: {
     version: p.version, areaId: win.areaId, ownerId: win.ownerId || null,
-    ...(winTemplate.value.templateId ? { template: { id: winTemplate.value.templateId, startDate: winTemplate.value.startDate || null, roles: winTemplate.value.roles } } : {}),
+    ...(p.templateId ? { startDate: win.startDate } : winTemplate.value.templateId ? { template: { id: winTemplate.value.templateId, startDate: winTemplate.value.startDate || null, roles: winTemplate.value.roles } } : {}),
+    ...acceptBody(p),
   } }))) acting.value = null
 }
+/** «Prepara el projecte» first: the screen gets what the dialog decided and creates the project from there. */
+function prepare(p: Planned) {
+  const q = win.acceptQuote ? sentQuoteOf(p) : undefined
+  return navigateTo({ path: `/planned-projects/${p.id}/prepare`, query: { client: props.client.id, area: win.areaId, owner: win.ownerId, start: win.startDate, ...(q ? { quote: q.id, quoteVersion: String(q.version) } : {}) } })
+}
+// The win form sits in a v-for (a template ref there would be an array): check the button's own form.
+function prepareIfValid(p: Planned, e: Event) { if ((e.currentTarget as HTMLButtonElement).form?.reportValidity()) prepare(p) }
 async function saveLose(p: Planned) {
   if (await run(() => $fetch<unknown>(`/api/v1/planned-projects/${p.id}/lose` as string, { method: 'POST', body: { version: p.version, lostReason: lose.reason, lostNote: lose.note || null } }))) acting.value = null
 }
@@ -108,7 +125,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
         <button type="button" class="btn btn-xs btn-ghost" @click="offerMove = false">{{ t('planned.notNow') }}</button>
       </p>
       <form v-if="showNew" id="new-planned" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="create">
-        <PlannedFields v-model="form" :finance="finance" />
+        <PlannedFields v-model="form" :finance="finance" id-prefix="new-offer" />
         <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="showNew = false">{{ t('common.cancel') }}</button></div>
       </form>
       <LoadError v-if="error" @retry="refresh()" />
@@ -125,6 +142,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
             <span v-if="p.expectedOn">{{ t('planned.expected') }}: <DueDate :date="p.expectedOn" closed /></span>
             <span v-if="p.sentOn">{{ t('planned.sentOn') }}: <DueDate :date="p.sentOn" closed /></span>
             <span v-if="p.status === 'lost' && p.lostReason">{{ t(`pipeline.reason.${p.lostReason}`) }}<template v-if="p.lostNote">: {{ p.lostNote }}</template></span>
+            <span v-if="p.templateId">{{ t('offer.service') }}: <span class="font-semibold">{{ p.templateName ?? t('offer.serviceHidden') }}</span></span>
             <NuxtLink v-if="p.projectId" :to="`/projects/${p.projectId}`" class="link">{{ t('planned.openProject') }}</NuxtLink>
           </p>
           <div v-if="p.descriptionHtml && editing !== p.id" class="prose prose-sm max-w-none" v-html="p.descriptionHtml" />
@@ -137,7 +155,7 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
           </ul>
           <PlannedDocument :planned-id="p.id" :name="p.name" :can-link="accounting" />
           <form v-if="editing === p.id" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveEdit(p)">
-            <PlannedFields v-model="edit" :finance="finance" />
+            <PlannedFields v-model="edit" :finance="finance" :id-prefix="`edit-${p.id}`" />
             <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('common.save') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="editing = null">{{ t('common.cancel') }}</button></div>
           </form>
           <div v-else class="flex flex-wrap gap-1">
@@ -151,15 +169,28 @@ const open = (p: Planned) => p.status === 'idea' || p.status === 'sent'
             <button v-if="p.status !== 'won'" type="button" class="btn btn-ghost btn-xs" @click="archive(p)" :aria-label="`${t('planned.archive')}: ${p.name}`">{{ t('planned.archive') }}</button>
           </div>
           <form v-if="acting?.id === p.id && acting.kind === 'win'" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveWin(p)">
-            <p class="sm:col-span-2 text-sm">{{ finance ? t('planned.winHelp') : t('planned.winHelpNoFinance') }}</p>
+            <p class="sm:col-span-2 text-sm">{{ p.templateId ? t('offer.winHelp', { service: p.templateName ?? t('offer.serviceHidden') }) : finance ? t('planned.winHelp') : t('planned.winHelpNoFinance') }}</p>
+            <label v-if="p.templateId" class="form-control sm:col-span-2"><span class="label">{{ t('offer.startDate') }}</span>
+              <input v-model="win.startDate" type="date" required class="input input-sm w-full sm:w-56" :aria-describedby="`start-help-${p.id}`">
+              <span :id="`start-help-${p.id}`" class="text-meta muted">{{ t('offer.startDateHelp') }}</span>
+            </label>
             <label class="form-control"><span class="label">{{ t('planned.area') }}</span>
               <select v-model="win.areaId" required class="select select-sm w-full"><option v-for="a in usableAreas" :key="a.id" :value="a.id">{{ a.name }}</option></select>
             </label>
             <label class="form-control"><span class="label">{{ t('planned.owner') }}</span>
               <select v-model="win.ownerId" required class="select select-sm w-full"><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }}</option></select>
             </label>
-            <TemplatePicker v-model="winTemplate" :id-prefix="`win-${p.id}`" planned :area-id="win.areaId" :name="p.name" :client-id="client.id" :currency="p.currency" />
-            <div class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('planned.createProject') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="acting = null">{{ t('common.cancel') }}</button></div>
+            <TemplatePicker v-if="!p.templateId" v-model="winTemplate" :id-prefix="`win-${p.id}`" planned :area-id="win.areaId" :name="p.name" :client-id="client.id" :currency="p.currency" />
+            <label v-if="accounting && sentQuoteOf(p)" class="sm:col-span-2 flex items-start gap-2 text-sm cursor-pointer">
+              <input v-model="win.acceptQuote" type="checkbox" class="checkbox checkbox-sm mt-0.5">
+              <span>{{ t('offer.acceptQuote', { number: sentQuoteOf(p)!.number ?? t('accounting.quotes.draftTitle') }) }}</span>
+            </label>
+            <div v-if="p.templateId" class="sm:col-span-2 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" @click="prepareIfValid(p, $event)">{{ t('offer.prepareNow') }}<AppIcon name="right" :size="14" /></button>
+              <button class="btn btn-sm">{{ t('offer.winLater') }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="acting = null">{{ t('common.cancel') }}</button>
+            </div>
+            <div v-else class="sm:col-span-2 flex gap-2"><button class="btn btn-primary btn-sm">{{ t('planned.createProject') }}</button><button type="button" class="btn btn-ghost btn-sm" @click="acting = null">{{ t('common.cancel') }}</button></div>
           </form>
           <form v-if="acting?.id === p.id && acting.kind === 'lose'" class="grid sm:grid-cols-2 gap-3 border border-[var(--line)] rounded-box p-3" v-submit="() => saveLose(p)">
             <label class="form-control"><span class="label">{{ t('pipeline.lostReason') }}</span>

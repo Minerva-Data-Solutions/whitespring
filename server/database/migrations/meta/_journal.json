@@ -393,6 +393,20 @@
       "when": 1796987770100,
       "tag": "0055_fast_search",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797027357828,
+      "tag": "0056_offer_to_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797027366010,
+      "tag": "0057_offer_to_project_constraints",
+      "breakpoints": true
     }
   ]
 }

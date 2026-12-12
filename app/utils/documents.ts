@@ -49,7 +49,7 @@ export interface QuoteMilestone {
 export interface QuoteDocument extends EditableDocument {
   status: QuoteStatus, expired: boolean, number: string | null, revision: number, previousRevisions: number,
   client: { id: string, name: string, legalName: string | null, taxId: string | null, country: string | null },
-  plannedProject: { id: string, name: string } | null, project: { id: string, name: string } | null, validUntil: string | null,
+  plannedProject: { id: string, name: string, withService: boolean } | null, project: { id: string, name: string } | null, validUntil: string | null,
   pdfSha256: string | null, sentAt: string | null, sentTo: string[] | null, sentVia: 'email' | 'manual' | null, decidedAt: string | null, rejectReason: string | null,
   billingPlan: { kind: 'percent' | 'amount' | null, matches: boolean, milestones: QuoteMilestone[] },
   invoices: { id: string, number: string | null, status: 'draft' | 'issued' | 'cancelled', issueDate: string | null, netTotal: string, total: string | null, milestoneId: string | null }[]

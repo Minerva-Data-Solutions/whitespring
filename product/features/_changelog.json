@@ -1,4 +1,11 @@
 {
+  "v0.37.0": {
+    "status": "planned",
+    "theme": "De l'oferta al projecte: plantilles de servei amb fases, marges i cobraments, «Prepara el projecte» i dependències reals",
+    "features": [
+      "offer-to-project"
+    ]
+  },
   "v0.36.6": {
     "status": "planned",
     "theme": "Cerca ràpida (⌘K): tolerància a errors, paraules en qualsevol ordre i el que és viu primer",

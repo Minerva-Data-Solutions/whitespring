@@ -1,0 +1,19 @@
+SCORES: UI 7 · UX 6 · Clarity 6 · Readability 7 · Overall 6
+
+La proposta té criteri visual i evita l’estètica d’IA. Però encara confon una pantalla ordenada amb una pantalla que permet entendre la feina de pressa. **Projectes explica millor quan passa la feina que quant en queda. Equip obliga a llegir massa per descobrir qui necessita ajuda.**
+
+1. **El progrés queda arraconat i perd llegibilitat precisament quan augmenta la feina.** Les barres temporals dominen; els petits segments de «Tasques fetes» queden a l’extrem dret. Amb nou tasques ja són estrets; amb quaranta, el sistema es trenca. **Canvi:** substitueix les cel·les per una barra contínua de proporció feta/total, d’amplada fixa, amb «4/9 fetes» sempre visible. A escriptori, posa-la al costat del nom, abans de la cronologia. Al mòbil, sota el client. Sense tasques: «Sense tasques», mai un indicador al 0%.
+
+2. **La vista Equip enterra els problemes sota les persones.** El bloqueig de Jordi apareix després de tres files enormes; al mòbil queda diverses pantalles avall. «Jo primer» serveix per mirar-me, però no per detectar què impedeix avançar a l’equip. **Canvi:** afegeix al costat del selector de vista un filtre compacte «Incidències · 3». En activar-lo, mostra només tasques bloquejades o vençudes i persones afectades. Mantén l’ordre habitual fora del filtre.
+
+3. **La taula d’Equip malgasta una quantitat inacceptable d’espai.** La columna buida d’«En curs» hereta l’alçada de quatre targetes de «Per fer». La pantalla acaba sent un mural llarg de buits i contorns. **Canvi:** converteix les targetes d’escriptori en files compactes: títol a dalt, projecte i venciment a sota, sense caixa individual. Conserva separadors de persona i reserva el fons d’incidència per a bloquejos. L’objectiu és veure més equip sense fer el text més petit.
+
+4. **Al mòbil, Projectes perd la referència temporal mentre fas scroll.** La fila de mesos desapareix; queden barres i ratlles verticals sense etiqueta. Les dates escrites rescaten la informació, però el gràfic deixa d’explicar-se sol. **Canvi:** fixa una capçalera compacta amb els mesos i «Avui», alineada exactament amb les miniatures. Mantén les dates textuals i fes que la marca d’avui tingui la mateixa coordenada a totes les targetes.
+
+5. **«En curs» conté coses que no estan en curs.** «Bloquejada» i «En revisió» poden tenir sentit dins del treball començat, però el nom actual obliga a justificar la classificació. **Canvi:** reanomena aquesta columna i el segment mòbil a «Començades»; mostra l’estat real a cada tasca, també «En curs». El recompte ha de correspondre a totes les tasques que conté.
+
+6. **El desplegable d’un projecte genera un salt de lectura massa gran.** Cinc tasques obertes converteixen una fila en un panell que separa els projectes següents. **Canvi:** mostra inicialment les tres tasques més urgents, amb «Mostra les 5 obertes». Mantén «Obre el projecte» a la capçalera del desplegable. Retira «Mostra les 2 fetes» d’aquesta vista: el resum ja informa de les completades.
+
+7. **Falta resoldre els casos que no caben al dibuix bonic.** Hi ha una fletxa per a inicis anteriors, però no es veu com distingir un final fora de pantalla d’un final real. **Canvi:** qualsevol extrem retallat ha d’acabar amb una fletxa; només els extrems reals són arrodonits. Ofereix el període complet en un text accessible i en focus.
+
+8. **El focus visible està bé; l’accessibilitat encara no queda demostrada.** Una fila amb expansió i un enllaç «Posa-n’hi» pot acabar sent una interacció ambigua. **Canvi:** fes del nom i el xebró un únic botó amb `aria-expanded`; deixa els altres enllaços fora del botó. Cada gràfic ha de tenir un equivalent com «4 de 9 tasques fetes; del 20 d’octubre al 23 de gener».

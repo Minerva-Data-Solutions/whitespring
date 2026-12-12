@@ -1,0 +1,1640 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Whitespring · seguiment i economia del projecte · Claude Opus 5.5 · ronda 3</title>
+<!--
+  Proposta de Claude Opus 5.5: hores, pressupost, economia i risc del projecte. Rondes 1, 2 i 3 (2026-12-11).
+  Decisions fixes: product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md.
+  Dades fictícies. Icones copiades d'app/utils/icons.ts; DM Sans de server/pdf/fonts (camí relatiu).
+  Paràmetres: ?case=a|b|c|d|e|f|g · theme=light|dark · fin=1|0 · screen=project|settings · edit=1 · ack=1 · sedit=1 · shot=1
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000; font-style: normal; font-display: swap;
+}
+
+/* ---------- tokens (app/assets/css/main.css, whitespring-light / whitespring-dark) ---------- */
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --edge-ink: var(--ink); --btn-edge: var(--base-300);
+  --bar: var(--ink); --bar-fill: color-mix(in oklab, var(--ink) 5%, var(--base-100)); --chrome: var(--base-100);
+  --shadow-ink: #342f2b; --nav-card-fill: var(--base-200); --nav-card-ink: #342f2b;
+  --sel-bg: var(--ink); --sel-fg: var(--base-100);
+  --zone-warn: color-mix(in oklab, var(--tone-sand) 75%, var(--base-100));
+  --zone-over: color-mix(in oklab, var(--tone-rose) 70%, var(--base-100));
+  --warn-ink: #8a5a00;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917;
+  --focus: #a9b1d3; --late: #f08695; --now: #a9b1d3;
+  --hatch: color-mix(in oklab, var(--ink) 22%, transparent);
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge-ink: var(--base-300); --btn-edge: var(--base-300);
+  --bar: var(--ink); --bar-fill: color-mix(in oklab, var(--ink) 7%, var(--base-100)); --chrome: var(--base-200);
+  --shadow-ink: rgba(0,0,0,.5); --nav-card-ink: color-mix(in oklab, var(--base-300) 55%, var(--base-200)); --nav-card-fill: var(--base-200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--base-100)); --sel-fg: var(--ink);
+  --line: color-mix(in oklab, var(--ink) 24%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 84%, transparent);
+  --edge: color-mix(in oklab, var(--base-300) 70%, var(--base-100));
+  --zone-warn: #8c7038;
+  --zone-over: color-mix(in oklab, var(--tone-rose) 80%, var(--base-100));
+  --warn-ink: #e0a94f;
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+a { color: inherit; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.meta { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s16 { width: 16px; height: 16px; } svg.i.s14 { width: 14px; height: 14px; } svg.i.s12 { width: 12px; height: 12px; }
+[hidden] { display: none !important; }
+.link { font-weight: 600; text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.link:hover { text-decoration-thickness: 2.5px; }
+
+/* ---------- proposal band (not part of the app; hidden with ?shot) ---------- */
+.proposal { background: #e7e0d3; color: #342f2b; border-bottom: 1.5px solid #342f2b; padding: 20px 24px; font-size: 14px; }
+[data-theme="dark"] .proposal { background: #2e2a26; color: #ede6d9; border-color: #8f887d; }
+.proposal .in { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; }
+.proposal h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+.proposal p + p { margin-top: 6px; }
+.proposal .ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.proposal .ctl div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.proposal .ctl b { width: 92px; font-size: 13px; }
+.proposal .ctl button { border: 1.5px solid currentColor; border-radius: 8px; padding: 2px 10px; font-weight: 600; font-size: 13px; }
+.proposal .ctl button[aria-pressed="true"] { background: #342f2b; color: #fbf8f2; }
+[data-theme="dark"] .proposal .ctl button[aria-pressed="true"] { background: #ede6d9; color: #1b1917; }
+.proposal details summary { font-weight: 700; cursor: pointer; }
+.proposal details + details { margin-top: 10px; }
+.proposal #log { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; list-style: decimal; padding-left: 20px; font-size: 13px; }
+body.shot .proposal { display: none; }
+@media (max-width: 900px) { .proposal .in { grid-template-columns: 1fr; } }
+
+/* ---------- app shell (app/layouts/default.vue) ---------- */
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--base-100); display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.nav-group > p { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nav-group ul { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6.5px 10.5px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.nav-item > svg { color: var(--muted); }
+.nav-item:not([aria-current]):hover span { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"] > svg { color: var(--ink); }
+.side-foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 10px; }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--edge-ink); font-weight: 700; font-size: 13px; color: var(--ink); }
+.avatar.sm { width: 26px; height: 26px; font-size: 11.5px; border-width: 1px; }
+
+.page { display: flex; flex-direction: column; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 40px; }
+.timer { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--tone-sage); padding: 4px 6px 4px 12px; box-shadow: 2px 2px 0 var(--shadow-ink); min-width: 0; }
+.timer .dot { width: 8px; height: 8px; border-radius: 50%; background: #c0392b; flex: none; }
+.timer b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.timer .what { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14px; white-space: nowrap; transition: transform .08s, box-shadow .08s; text-decoration: none; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn-sm { min-height: 32px; padding: 0 10px; font-size: 13.5px; }
+.btn-primary { background: var(--primary); color: var(--primary-content); border-color: var(--edge-ink); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn-sq { width: 36px; padding: 0; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.kbd { font-size: 12px; border: 1px solid var(--field-line); border-radius: 5px; padding: 0 5px; line-height: 18px; font-weight: 500; }
+.spacer { flex: 1; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 40px 48px; display: flex; flex-direction: column; gap: 16px; }
+.tabbar, .m-only { display: none; }
+
+/* ---------- page header ---------- */
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; text-decoration: none; width: fit-content; }
+.back:hover { text-decoration: underline; }
+.ph { display: flex; align-items: flex-start; gap: 12px; margin-top: -6px; }
+.ph h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.ph .acts { margin-left: auto; display: flex; gap: 8px; }
+.pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 14px; margin-top: -6px; }
+.pmeta .pills { display: inline-flex; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1.5px solid var(--edge-ink); border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--base-100); }
+.pill.ok { background: var(--tone-sage); }
+.pill.warn { background: var(--tone-sand); }
+.pill.risk { background: var(--tone-rose); font-weight: 800; }
+.pill.na, .pill.plain { background: var(--base-200); }
+.pill.quiet { border-color: var(--line); font-weight: 600; }
+a.pill { text-decoration: none; } a.pill:hover { text-decoration: underline; }
+.minim { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mini { position: relative; display: inline-block; width: 64px; height: 8px; border: 1.5px solid var(--edge-ink); border-radius: 4px; background: var(--bar-fill); overflow: hidden; }
+.mini i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); }
+.mini b { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--ink); left: 80%; opacity: .7; }
+
+/* health strip: why the project needs attention, in one line */
+.hstrip { display: flex; align-items: stretch; border: 1.5px solid var(--edge-ink); border-radius: 12px; background: var(--base-100); overflow: hidden; box-shadow: 2px 2px 0 var(--shadow-ink); }
+.hstrip .lv { display: flex; align-items: center; gap: 6px; padding: 0 14px; font-weight: 800; font-size: 14px; border-right: 1.5px solid var(--edge-ink); white-space: nowrap; }
+.hstrip.warn .lv { background: var(--tone-sand); }
+.hstrip.risk .lv { background: var(--tone-rose); }
+.hstrip.acked { box-shadow: none; border-color: var(--line); border-style: dashed; }
+.hstrip.acked .lv { background: transparent; border-right: 1.5px dashed var(--line); font-weight: 700; }
+.hstrip .causes { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.hstrip .why { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 10px 9px 14px; min-width: 0; }
+.hstrip .why.more { border-top: 1px solid var(--line); padding-top: 7px; padding-bottom: 7px; font-size: 14px; }
+.hstrip .why.more .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--edge-ink); vertical-align: 1px; }
+.hstrip .why.more .tag.warn { background: var(--tone-sand); }
+.hstrip .why.more .tag.risk { background: var(--tone-rose); }
+.hstrip .why p { flex: 1 1 22rem; }
+.hstrip .why .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.hstrip .why .acts .meta { margin-left: 4px; }
+.acklist { display: flex; flex-direction: column; gap: 6px; margin-top: -8px; }
+.ackrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border: 1.5px dashed var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; font-size: 13.5px; }
+.ackrow p { flex: 1 1 20rem; }
+.ackrow .lv { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.ack { border: 1.5px solid var(--edge-ink); border-radius: 12px; background: var(--base-100); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; margin-top: -6px; }
+.ack h2 { font-size: 15px; font-weight: 800; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 999px; font-size: 13.5px; font-weight: 600; background: var(--base-100); }
+.chip[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.chip small { font-weight: 500; opacity: .85; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 600; }
+.input, .textarea, .select { border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); padding: 6px 10px; min-height: 36px; font-weight: 500; font-size: 14.5px; }
+.textarea { resize: vertical; }
+.input:focus, .textarea:focus, .select:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* tabs */
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-top: 4px; }
+.tab { padding: 8px 0 10px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+.tab { text-decoration: none; white-space: nowrap; }
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { color: var(--ink); border-color: currentColor; font-weight: 700; }
+
+/* ---------- cards ---------- */
+.card { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 20px 24px; min-width: 0; }
+.card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.card-h h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.card h3 { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* tracker */
+.trk { display: flex; flex-direction: column; gap: 14px; }
+.trk-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 20px; }
+.big { display: flex; flex-direction: column; gap: 0; }
+.big .h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.big .h b { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.big .h span { font-size: 17px; font-weight: 600; }
+.big .money { font-size: 14px; margin-top: 4px; }
+.state { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.state .meta { font-weight: 500; }
+.state.row { flex-direction: row; align-items: center; gap: 8px; }
+.state .pill { height: 28px; font-size: 13.5px; padding: 0 11px; }
+
+.mwrap { position: relative; padding: 20px 0 22px; }
+.meter { position: relative; height: 30px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--bar-fill); overflow: hidden; }
+.meter .zw { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--zone-warn) 0 5px, color-mix(in oklab, var(--zone-warn) 55%, var(--bar-fill)) 5px 8px); }
+.meter .zo { position: absolute; top: 0; bottom: 0; right: 0; background: var(--zone-over); }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); }
+.meter .fw { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--warn-ink) 0 3px, var(--base-100) 3px 6px); border-left: 2px solid var(--base-100); }
+.meter .over { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--late) 0 3px, color-mix(in oklab, var(--late) 55%, var(--base-100)) 3px 7px); border-left: 2px solid var(--base-100); }
+.meter .run { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--bar) 0 2px, transparent 2px 6px); border-left: 1.5px solid var(--base-100); }
+.meter .carry { position: absolute; top: 0; bottom: 0; border-right: 2.5px dashed var(--base-100); }
+.tick { position: absolute; top: 15px; height: 40px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.tick.w { background: repeating-linear-gradient(to bottom, var(--ink) 0 4px, transparent 4px 7px); }
+.tlab { position: absolute; top: 57px; font-size: 12.5px; font-weight: 600; white-space: nowrap; transform: translateX(-100%); padding-right: 6px; }
+.tlab.l { transform: none; padding: 0; left: 0; }
+.tlab.up { top: 0; }
+.tlab small { font-weight: 500; color: var(--muted); }
+.mnote { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.mnote span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 18px; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 3px; }
+.sw.f { background: var(--bar); } .sw.r { background: repeating-linear-gradient(45deg, var(--bar) 0 2px, var(--bar-fill) 2px 5px); }
+.sw.w { background: var(--zone-warn); } .sw.o { background: repeating-linear-gradient(45deg, var(--late) 0 2px, var(--base-100) 2px 5px); }
+
+.nobudget { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border: 1.5px dashed var(--field-line); border-radius: 10px; padding: 12px 14px; }
+.nobudget p { flex: 1 1 20rem; }
+
+.trk-body { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+.chart { position: relative; margin-top: 6px; border-radius: 8px; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart svg text { font-family: inherit; font-size: 12px; fill: var(--muted); font-weight: 600; }
+.chart svg text.ink { fill: var(--ink); }
+.readout { font-size: 13.5px; margin-top: 6px; min-height: 20px; }
+.readout b { font-weight: 700; }
+.who ul { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.who li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 3px; }
+.who .nm { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.who .hb { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: var(--bar-fill); border: 1px solid var(--line); overflow: hidden; }
+.who .hb i { display: block; height: 100%; background: var(--bar); }
+.who .hrs { font-size: 14px; font-weight: 700; }
+.live { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 999px; border: 1px solid var(--edge-ink); background: var(--tone-sage); white-space: nowrap; }
+.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #c0392b; }
+.who .foot { margin-top: 12px; }
+
+/* budget */
+.bud { display: flex; flex-direction: column; gap: 14px; }
+.eq { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1.25fr) 28px minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.eq.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.eq.facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.eq.solo { grid-template-columns: minmax(0, 18rem); }
+.hint { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+.hint svg { margin-top: 1px; }
+.big .h .live { align-self: center; font-size: 13px; padding: 1px 8px; }
+.field-err { font-size: 13px; font-weight: 600; color: var(--late); }
+.field-err:empty { display: none; }
+.rowedit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rowedit .input { width: 92px; font-weight: 700; }
+.month-sel { min-height: 36px; }
+.op { display: grid; place-items: center; font-size: 24px; font-weight: 700; color: var(--muted); }
+.cell { border: 1.5px solid var(--edge-ink); border-radius: 10px; padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; background: var(--base-100); }
+.cell .lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.cell > b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.cell .src { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; }
+.cell .src .link { color: var(--ink); font-size: 13px; }
+.cell.derived { border-style: dashed; background: var(--bar-fill); }
+.cell.given { box-shadow: 2px 2px 0 var(--shadow-ink); }
+.bud .foot { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; }
+.hist summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); width: fit-content; }
+.hist summary:hover { color: var(--ink); }
+.hist ol { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.hist li { border-left: 2px solid var(--line); padding-left: 12px; font-size: 13.5px; }
+.hist li.cur { border-color: var(--ink); }
+.hist .r { font-weight: 700; }
+.hist li.gone { color: var(--muted); border-left-style: dashed; }
+.big .money .calc { font-weight: 500; color: var(--muted); white-space: nowrap; }
+
+/* budget editor */
+.edit { display: flex; flex-direction: column; gap: 14px; }
+.seg { display: inline-flex; border: 1.5px solid var(--btn-edge); border-radius: 8px; overflow: hidden; background: var(--base-100); width: fit-content; max-width: 100%; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.seg button + button { border-left: 1.5px solid var(--btn-edge); }
+.seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.inp { display: flex; align-items: center; gap: 6px; }
+.inp .input { width: 100%; min-width: 0; font-size: 20px; font-weight: 800; padding: 4px 10px; }
+.inp span { font-weight: 700; color: var(--muted); white-space: nowrap; }
+.echo { font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+.echo:empty { display: none; }
+.echo.err { color: var(--late); }
+.opt-own { flex-wrap: wrap; }
+.opt-own .echo { flex-basis: 100%; padding-left: 25px; }
+.opts { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.opt { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; border-radius: 8px; padding: 0 6px; margin: 0 -6px; cursor: pointer; }
+.opt:hover { background: var(--hover); }
+.opt input[type="radio"] { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); flex: none; }
+.opt b { font-weight: 800; }
+.opt .input { width: 84px; min-height: 30px; padding: 2px 8px; font-weight: 700; }
+.diff { font-size: 13px; font-weight: 700; }
+.ebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.callout { border-left: 3px solid var(--edge-ink); padding: 2px 0 2px 12px; font-size: 13.5px; }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+/* sessions */
+.sess summary { cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; list-style: none; }
+.sess summary::-webkit-details-marker { display: none; }
+.sess summary .chev { transition: transform .14s; }
+.sess[open] summary .chev { transform: rotate(90deg); }
+.rows { margin-top: 12px; display: flex; flex-direction: column; }
+.rows li { display: grid; grid-template-columns: 9.5rem 9rem minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: baseline; }
+.rows li:first-child { border-top: 0; }
+
+/* settings */
+.set-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 880px; }
+.rate-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 10px; }
+.rate-big b { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+table.tbl { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 6px 8px; border-bottom: 1.5px solid var(--edge); }
+.tbl td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl .own { font-weight: 800; }
+
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--base-100); padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; box-shadow: 3px 3px 0 var(--shadow-ink); }
+
+/* ---------- phone ---------- */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .topbar { padding: 0 16px; }
+  .topbar .d-only { display: none; }
+  .m-only { display: inline-flex; }
+  main { padding: 12px 16px 104px; gap: 12px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar a[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .tabbar svg.i { width: 22px; height: 22px; }
+}
+@media (max-width: 760px) {
+  .ph { margin-top: -4px; align-items: center; }
+  .ph h1 { font-size: 24px; }
+  .ph .acts .btn span { display: none; }
+  .ph .acts .btn { width: 36px; padding: 0; }
+  .pmeta { gap: 4px 12px; font-size: 13.5px; margin-top: -4px; }
+  .pmeta .dk { display: none; }
+  .hstrip { flex-direction: column; }
+  .hstrip .lv { border-right: 0; border-bottom: 1.5px solid var(--edge-ink); padding: 6px 12px; }
+  .hstrip.acked .lv { border-bottom: 1.5px dashed var(--line); }
+  .hstrip .why { padding: 10px 12px; }
+  .hstrip .why p { flex-basis: 100%; }
+  .ack { padding: 14px; }
+  .tabs { gap: 14px; overflow-x: auto; scrollbar-width: none; }
+  .tab { font-size: 13.5px; }
+  .card { padding: 16px; }
+  .big .h b { font-size: 34px; }
+  .big .h span { font-size: 15px; }
+  .state { margin-left: 0; font-size: 15px; width: 100%; align-items: flex-start; }
+  .trk-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .eq { grid-template-columns: 22px minmax(0, 1fr); gap: 6px 8px; }
+  .eq .op { grid-column: 1; font-size: 18px; place-items: start center; padding-top: 12px; }
+  .eq .cell { grid-column: 2; }
+  .eq .op-first { display: block; }
+  .eq.two, .eq.facts, .eq.solo { grid-template-columns: minmax(0, 1fr); }
+  .eq.two .cell, .eq.facts .cell, .eq.solo .cell { grid-column: auto; }
+  .ackrow p { flex-basis: 100%; }
+  .rows li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .rows li .d { grid-column: 1 / 3; font-size: 12.5px; color: var(--muted); }
+  .tbl .hide-m { display: none; }
+  .sess summary .meta { display: none; }
+  .trk > .card-h .meta { flex-basis: 100%; order: 3; }
+  .seg button { padding: 0 9px; font-size: 13.5px; }
+}
+@media (min-width: 761px) { .eq .op-first { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<section class="proposal" aria-label="Proposta">
+  <div class="in">
+    <div>
+      <h1>Seguiment del projecte · Claude Opus 5.5 · ronda 5</h1>
+      <p>Una sola pestanya, <b>Seguiment</b>: un <b>comptador d'hores</b> (barra amb la marca d'avís al 80 % i el límit al 100 %, acumulat setmanal i qui hi ha posat hores) i el <b>pressupost</b> (per hores: <i>hores × preu/hora = import</i>; preu tancat: import i límit intern; bossa: tres condicions). La salut es calcula a cada canvi i la paraula viu en un sol lloc: «Va bé» al costat de l'estat, o la franja «Avís» / «En risc» amb el motiu i «Ho sé…».</p>
+      <div class="ctl" role="group" aria-label="Controls de la maqueta">
+        <div><b>Cas</b><button type="button" data-set="case=a">a · per hores</button><button type="button" data-set="case=b">b · preu tancat al 85 %</button><button type="button" data-set="case=c">c · sense pressupost</button><button type="button" data-set="case=d">d · bossa d'hores</button></div>
+        <div><b>Risc</b><button type="button" data-set="case=e">e · hores passades</button><button type="button" data-set="case=f">f · entrega vençuda + bloqueig</button><button type="button" data-set="case=g">g · sol·licitud + sense activitat</button></div>
+        <div><b>Pantalla</b><button type="button" data-set="screen=project">Projecte</button><button type="button" data-set="screen=settings">Configuració · Preus</button></div>
+        <div><b>Economia</b><button type="button" data-set="fin=1">Amb permís</button><button type="button" data-set="fin=0">Sense permís</button></div>
+        <div><b>Tema</b><button type="button" data-set="theme=light">Clar</button><button type="button" data-set="theme=dark">Fosc</button></div>
+      </div>
+    </div>
+    <div>
+    <details open>
+      <summary>Ronda 5 · crítiques de Grok 4.7 (8,6) i GPT 6.2 (8,8) i notes del propietari: fet / rebutjat</summary>
+      <ol id="log5" style="margin-top:6px;display:flex;flex-direction:column;gap:5px;list-style:decimal;padding-left:20px;font-size:13px">
+        <li><b>Fet · la nota de «Ho sé…» segueix la regla del motiu</b> (propietari 1, Grok 3). Fora el filtre de «€»: cap filtre no pot ser segur, i el de Grok (números amb punt o coma) tampoc. <b>Rebutjat</b>, doncs, ampliar-lo. El text de la nota només el veu qui porta l'economia; la resta de l'equip hi veu qui ho ha reconegut, fins quan i «amb una nota (la veu qui porta l'economia)», sense el text. El formulari ho diu: «opcional; només la veu qui porta l'economia». Es desa qualsevol nota.</li>
+        <li><b>Fet · «Des de» va primer i carrega les condicions del mes triat</b> (propietari 2, GPT 2). Triar gener omple els tres camps amb les condicions de gener (les programades, si n'hi ha), no amb les de desembre, i el preu que es «manté» és el de gener. El que s'ha escrit per a un mes es guarda per a aquell mes mentre el formulari és obert; si es desa un altre mes, la línia de sota ho diu: «El que has escrit per a desembre no es desa amb aquest canvi: torna-hi a «Des de».»</li>
+        <li><b>Fet · el primer mes d'una bossa es pot corregir</b> (propietari 2, GPT 1). Sense mes anterior, la línia diu «Des de desembre (el mes en curs) canvia les hores al mes (12 h → 14 h). …» sense la frase dels mesos anteriors, i es desa.</li>
+        <li><b>Fet · cap versió idèntica a la vigent</b> (propietari 2, GPT 3). El pressupost compara tipus, hores i preu (o import tancat) amb el vigent: si tot coincideix, la casella de l'import diu «Cap canvi al pressupost» i desar ho atura amb el mateix missatge, encara que hi hagi motiu. En obrir el formulari ja surt així (abans, «igual que ara»). Si només coincideix l'import (p. ex. menys hores a més preu), «mateix import que ara». La bossa ja feia el mateix («No canvia res»), ara contra les condicions del mes triat.</li>
+        <li><b>Fet · cada causa porta el seu nivell</b> (propietari 3, Grok 2). L'etiqueta de cada fila de sota és el nivell d'aquella causa, «Avís» o «En risc», amb la paraula i la icona (no només color), i amb un espai abans de la frase: el lector diu «Avís Tasca «Fotografies de l'equip» bloquejada…». La insígnia de l'esquerra segueix sent el pitjor; el botó i el «Ho sé…» de cada fila es queden.</li>
+        <li><b>Fet · al gràfic de la bossa el número seu sobre les hores gastades</b> (propietari 4, Grok 1). «9 h» a l'agost i «26 h» al setembre toquen el negre, no el cap de la columna buida. Si el contorn de la columna tallaria el número (el mes gasta gairebé totes les hores), el número seu just a sobre del contorn, que és a tocar del negre. Halo del color de la columna. «+2 h» i «en curs» no es mouen.</li>
+        <li><b>Fet · el tram d'avís es distingeix sense color</b> (Grok 4). A la barra i a les columnes de la bossa, les hores entre el 80 % i el límit van ratllades en ocre i paper (el mateix ratllat que les hores de més, en vermell), no en ocre sòlid. Es queden la separació de 2 px, la ratlla discontínua i la línia sòlida del gràfic setmanal.</li>
+        <li><b>Fet · els 42 minuts són de Laia</b> (Grok 5). El temporitzador de dalt és el seu: a la llista, «en marxa» és Laia Puig i la primera sessió (en marxa, «Fitxa de producte») també. Marc Soler es queda a 13 h 30 min, sense la píndola.</li>
+        <li><b>Fet · sense permís, cap versió repetida</b> (Grok 6). Una versió substituïda que no canvia les hores no surt a qui no porta l'economia (seria idèntica a la que la substitueix); el comptador de l'historial compta les que es veuen. Qui porta l'economia les veu totes, amb import, preu i motiu.</li>
+        <li><b>Rebutjat · «2.400» com a 2.400 €</b> (decisió per defecte del propietari): segueix sent ambigu i no es desa; el camp diu què cal escriure.</li>
+        <li><b>Mantingut</b>: una sola pestanya Seguiment, la xifra gran, «+ 42 min en marxa» fora de la barra, 31 h + 42 min + 28 h 18 min = 60 h, la barra amb les dues marques que acaba a les hores fetes, el gràfic amb dues ratlles i color només al tros que les passa, hores × preu = import amb les hores que preua, el preu tancat en dues caselles, la bossa en tres fets, «Mantén 48 €/h» triat en obrir i «Un altre» que no es tria amb Tab, cada mes de la bossa amb el seu preu, una sola «Programada» per mes, «Ho sé» per causa sense perdre la nota, la píndola «Va bé» de la bossa, cap «€» ni motiu sense permís i cap pestanya del mòbil amb <code>aria-current</code>.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 4 · crítiques de Grok 4.7 (8,4) i GPT 6.2 (8,7) i notes del propietari: fet / rebutjat</summary>
+      <ol id="log4" style="margin-top:6px;display:flex;flex-direction:column;gap:5px;list-style:decimal;padding-left:20px;font-size:13px">
+        <li><b>Fet · sense permís d'economia no surt cap import, tampoc en text lliure</b> (propietari, GPT 1). El motiu d'un pressupost o d'unes condicions de la bossa només el veu qui porta l'economia: a l'historial, a «Veure el motiu» (que sense permís ni surt si només hi ha una versió) i a la franja del canvi programat. La resta de l'equip hi veu les hores, l'autor i la data. Sota el camp del motiu: «El motiu només el veu qui porta l'economia.» La nota de «Ho sé…» la veu tothom: el formulari ho diu («sense imports») i no desa una nota amb € o «euros».</li>
+        <li><b>Fet · coma o punt decimal</b> (propietari, GPT 2). «48,50» i «48.50» són 48,50 €/h; «31,5» i «31.5» són 31 h 30 min. Sota cada camp surt la lectura («= 48,50 €/h»). Un separador seguit de tres xifres («2.400», «48,505») és ambigu i no es desa: el camp diu per què i què cal escriure («2400» o com a molt dues xifres de cèntims). Amb tots dos separadors, l'últim és el decimal i l'altre ha d'agrupar de tres en tres («1.743,50»). Val per a hores, preus per hora, import tancat, quota, hores de més i Configuració. L'exemple de l'import tancat passa a «p. ex. 2400».</li>
+        <li><b>Fet · una sola «Programada» per mes</b> (propietari, GPT 3). Si es programa el gener dues vegades, la darrera és «Programada» i l'anterior «Substituïda» (atenuada, amb la seva data, autor i motiu). La franja del canvi programat ensenya la darrera.</li>
+        <li><b>Fet · «Canvia les condicions» comença pel mes en curs i diu què canvia i què es queda</b> (propietari, Grok 1). «Des de» s'obre a «desembre de 2026 (el mes en curs)». Sota el selector, una línia que surt del mes i dels camps: «Des de desembre (el mes en curs) canvia el preu de les hores de més (50 €/h → 65 €/h). Es queden igual les hores al mes (20 h) i la quota (900 €). Novembre i els mesos anteriors no es mouen.» Si es tria gener: «… Desembre es queda com ara: 20 h · 900 € · hores de més a 50 €/h.» Si no canvia res, ho diu i no desa. Fora la frase genèrica de sota el motiu.</li>
+        <li><b>Fet · l'import diu quines hores preua</b> (propietari, Grok 2). «1.743,50 € de 3.300 € · 31 h 42 min × 55 €/h» (31,7 × 55 = 1.743,50). Al cas e, «1.080 € de 960 € · 22 h 30 min × 48 €/h». A la bossa, «2 h de més · 100 € = 2 h × 50 €/h». La xifra gran, «+ 42 min en marxa» i «amb els 42 min en marxa» es queden.</li>
+        <li><b>Fet · passat el límit, el vermell arriba a la vora</b> (propietari, Grok 3). L'escala de la barra acaba a les hores fetes: cap pista buida després de les hores de més. La marca «20 h pressupost» queda dins la barra, on és el límit.</li>
+        <li><b>Fet · el 80 % de la bossa és només la ratlla</b> (Grok 4). Fora «19 h 12 min»: a 18 minuts de «19 h 30 min» es llegia com el mateix compte. «24 h aquest mes» es queda. Al projecte per hores, «48 h avís» es queda.</li>
+        <li><b>Fet · el lector de pantalla</b> (Grok 5). «Fes servir les fletxes per anar d'una setmana a l'altra.» La barra diu «tancades» només si hi ha minuts en marxa.</li>
+        <li><b>Mantingut</b>: una sola pestanya Seguiment, la xifra gran, la barra amb les dues marques, el gràfic amb dues ratlles i color només al tros que les passa, hores × preu = import, «Mantén 48 €/h» triat per defecte, «Un altre» que no es tria amb Tab, cada mes de la bossa amb el seu preu, «Ho sé» per causa sense perdre la nota, 31 h + 42 min + 28 h 18 min = 60 h, cap «€» sense permís, i cap pestanya del mòbil amb <code>aria-current</code>.</li>
+        <li><b>Rebutjat</b>: res aquesta ronda.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 3 · crítiques de Grok 4.7 (8,0) i GPT 6.2 (8,2) i notes del propietari: fet / rebutjat</summary>
+      <ol id="log3" style="margin-top:6px;display:flex;flex-direction:column;gap:5px;list-style:decimal;padding-left:20px;font-size:13px">
+        <li><b>Fet · la tarifa no canvia sola</b> (propietari, GPT 1). En obrir «Canvia el pressupost», la primera opció és «Mantén 48 €/h · el d'aquest projecte» i ja és triada: l'import segueix a 960 € («igual que ara»). La tarifa de l'empresa o del client surt només si és diferent, com a «Aplica 50 €/h · el de l'empresa». Arribar a «Un altre» amb Tab ja no el tria: només el tria escriure-hi un preu. La bossa fa el mateix amb el preu de les hores de més.</li>
+        <li><b>Fet · cada mes de la bossa té la seva tarifa</b> (propietari, GPT 2). Cada mes guarda el preu de les hores de més que tenia. Si desembre passa a 65 €/h, l'octubre segueix a «2 h de més · 100 € a 50 €/h». Les condicions són versions amb mes d'inici, data, autor i motiu (Inicial, Revisió 1…, Programada). Si es programa un canvi per al gener i després s'edita el desembre, el del gener es manté i tots dos queden a l'historial.</li>
+        <li><b>Fet · els números quadren</b> (propietari, Grok 3). El que queda i el percentatge compten la sessió en marxa: 31 h + 42 min en marxa + 28 h 18 min = 60 h, i el 53 % és el de 31 h 42 min. Sota «Queden 28 h 18 min» ho diu una línia: «amb els 42 min en marxa». La xifra gran segueix sent «31 h» amb «+ 42 min en marxa». La lectura del gràfic, l'import (1.743,50 €) i la salut fan servir el mateix número. La barra només mostra les hores tancades, com van demanar a la ronda 2. Fora la nota «Hores tancades…».</li>
+        <li><b>Fet · passar del pressupost diu quant</b> (propietari, Grok 2). La franja diu «2 h 30 min per sobre de les 20 h.», i «Ho sé» es titula «2 h 30 min de més». La línia de sota anomena la data triada: «El 31 de des. torna a sortir si encara passeu de les 20 h.», i canvia amb la data. Les altres causes funcionen igual: entrega, fita, bloqueig, sol·licitud i sense hores. Al 85 % es queda «Torna a avisar abans si arriben al 100 %.». «1.080 € de 960 €» va en vermell.</li>
+        <li><b>Fet · només es pinten les hores gastades que passen les ratlles</b> (propietari, Grok 1). Al gràfic de la bossa, el tram buit és del color de la pista. Cada barra porta una ratlla discontínua al 80 %; d'aquí fins al 100 % les hores gastades són ocre (juliol, al 90 %; octubre; desembre, al 81 %) i el que passa del 100 % és vermell (octubre). L'agost i el setembre ja no surten avisats. A la barra de dalt s'aplica la mateixa regla: fora la zona de sorra, i l'ocre només hi és si les hores passen la marca del 80 %. Al comptador de la bossa, «19 h 12 min» i «24 h aquest mes», sense «avís»; quan passa del 80 %, «Queden…» va en ocre i la píndola segueix sent «Va bé». «+2 h» i «en curs» baixen 6 px.</li>
+        <li><b>Fet · cada causa té la seva acció</b> (propietari, GPT 3, Grok 5). La causa principal es queda amb el seu botó i «Ho sé…». Cada una de les altres té la seva fila a la franja («També …»), amb el seu verb («Obre la tasca», «Obre l'última sessió») i el seu «Ho sé…» (aria-label amb el nom de la causa). <b>Rebutjat</b> el desplegable de GPT: amb una o dues causes, plegar-les amaga just el que s'ha d'obrir; una fila més és més curta que un botó «1 causa més». <b>En lloc</b> de l'enllaç a la cua que proposava Grok: la cua ja no existeix, cada causa té la seva frase sencera.</li>
+        <li><b>Fet · menys regles en pantalla</b> (Grok 4). Sota la barra de la bossa, «4 h de novembre, fins al 31 de des.» (amb un sol punt). Fora «les que sobren valen un mes més» de la targeta (es queda només al formulari) i «un mes tancat no es toca». Al preu tancat, fora «el que es factura» i «només per al seguiment de les hores», a la targeta i al formulari. La marca de la barra és «60 h pressupost», sense euros.</li>
+        <li><b>Fet · el motiu inicial es pot veure</b> (GPT 4). Si el pressupost inicial (o la bossa) té motiu, al peu surt «Veure el motiu». Quan n'hi ha més d'una versió, surt «Historial · N versions».</li>
+        <li><b>Fet</b> (Grok 6): a Configuració, «Manteniment web 2026 (hores de més)». <b>Fet</b> (Grok 7): dins d'un projecte, cap pestanya de la barra del mòbil porta <code>aria-current</code>.</li>
+        <li><b>Fet · etiqueta del límit a 390 px</b> (trobat a les captures). Al cas e, «20 h · pressupost» trepitjava el final de la línia. Ara busca també el marge esquerre del gràfic, on la línia encara és baixa.</li>
+        <li><b>INICIAL · «Sense activitat»</b> = 14 dies sense cap hora al projecte (<code>IDLE_DAYS</code>).</li>
+        <li><b>Mantingut</b>: una sola pestanya, la xifra gran, la barra amb les dues marques, el gràfic amb dues ratlles, hores × preu = import, el preu tancat en dues caselles, la bossa en tres fets, «Ho sé» d'un pas (no perd la nota), cap € sense permís, i el tipus de contracte i el preu de Configuració tal com es desen.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 2 · crítiques de Grok 4.7 (6,9) i GPT 6.2 (7,3): fet / rebutjat</summary>
+      <ol id="log">
+        <li><b>Fet · la salut es recalcula</b> (GPT 1). Surt dels senyals vigents a cada render: al cas b, passar el límit de 40 a 60 h deixa «Va bé». «Ho sé…» reconeix <b>una causa</b>, fins a una data i al nivell d'aquell moment: un avís reconegut al 85 % torna com a «En risc» en arribar al 100 % («ha empitjorat»).</li>
+        <li><b>Fet · el tipus de contracte mana</b> (GPT 2). El primer pressupost mostra els camps del tipus triat (per hores; preu tancat = import + límit intern; bossa = hores al mes, quota, preu de les de més i mes d'inici), el desa com a aquell tipus i Seguiment ho reflecteix.</li>
+        <li><b>Fet · el preu escrit és el previst i el desat</b> (GPT 3, Grok 6). Configuració: «Què passa en desar» i «Desa 63 €/h» surten del camp; el valor desat és aquest. «Canvia» / «Posa'n un» per client funcionen (amb «Treu-lo»). Els projectes oberts no canvien: al cas g, després de passar l'empresa a 63 €/h, una línia grisa diu que segueix a 50 €/h.</li>
+        <li><b>Fet · una paraula per fet</b> (Grok 3, GPT 4, propietari). L'estat és «Va bé» (píndola) o la franja «Avís» / «En risc»; mai tots dos. El comptador només diu el que queda («Queden 6 h») o «2 h 30 min de més». La bossa no fa servir «Avís». Fora de la capçalera el mini-comptador (repetia les hores per tercer cop al mòbil). La franja diu el motiu, sense la norma.</li>
+        <li><b>Fet · gràfic sense zones de color</b> (Grok 1). Dues ratlles (contínua al límit, discontínua a l'avís) amb etiqueta a la dreta; només el tros de línia que les passa canvia de color (ocre, vermell). En fosc la barra i la línia són tinta clara i la zona d'avís de la barra és #8c7038 (3,4:1 sobre el paper).</li>
+        <li><b>Fet · casos que faltaven</b> (Grok 1 i 4): e · hores passades (vermell només a les hores de més), f · entrega vençuda + tasca bloquejada, g · sol·licitud sense resposta + sense activitat. Mateixa franja: el pitjor senyal i el segon al final de la frase («…, i la tasca «Fotografies de l'equip» bloquejada.»), amb un sol verb («Obre la tasca», «Obre la sol·licitud»…).</li>
+        <li><b>Fet · preu tancat i bossa sense operadors</b> (Grok 2). Preu tancat: «Import tancat» i «Límit intern», sense ÷ ni «Equival a». Bossa: tres fets en fila. Fora «surt sol», «net», «neta» i l'opció «hores × preu de l'empresa» de l'import tancat.</li>
+        <li><b>Fet · sense pressupost</b> (Grok 5). Píndola + «Posa pressupost»; el formulari s'obre en clicar. Com que ja hi ha 12 h 30 min, el motiu és obligatori. <b>Rebutjat</b> el nom «revisió 1»: és el pressupost inicial (no revisa res), i així queda a l'historial. Fora el paràgraf «no compten per a l'estat». Les revisions es numeren Inicial, Revisió 1, 2…</li>
+        <li><b>Fet · controls que no feien res</b> (Grok 6). «Canvia les condicions» de la bossa obre un formulari real (des del mes en curs o des de gener); fora el «canvia» solt del preu (un sol botó «Canvia el pressupost»); «Va bé» ja no és un enllaç; el canvi de pressupost només ofereix per hores / preu tancat (passar a bossa és un contracte nou, des del primer pressupost).</li>
+        <li><b>Fet · hores en marxa</b> (Grok 7). «+ 42 min en marxa» al costat de la xifra gran; fora la ratlla de la barra i la llegenda. A la fila de la persona, «en marxa» sense minuts i una nota: les hores són les tancades.</li>
+        <li><b>Fet · tarifa heretada</b> (Grok 8). Fora el requadre permanent de Configuració; una línia sota el preu. Al projecte, una línia grisa només si la font s'ha mogut (cas e: 48 €/h amb l'empresa a 50 €/h).</li>
+        <li><b>Fet · menys informació</b> (Grok 9): fora les despeses directes i la línia del preu tancat sota la xifra; a per hores queda «1.705 € de 3.300 €».</li>
+        <li><b>Fet · barres de persona a l'escala del límit</b> (Grok 10): 13 h 30 min de 60 h és una barra curta. Bossa: les hores del mes. Sense pressupost: la part del total.</li>
+        <li><b>Fet · etiquetes del gràfic</b> (Grok 11): les del llindar a la dreta (si la línia hi passa, sota la ratlla o a l'esquerra d'avui); «Avui» i «Entrega» al marge de dalt, i si es toquen, «Entrega» perd la data i s'aparten.</li>
+        <li><b>Fet · fora la pestanya «Salut dels projectes»</b> (Grok 12): el 80 % i el 100 % no es configuren.</li>
+        <li><b>Fet · «Ho sé…» no perd la nota</b> (GPT 5): la data, l'opció i la nota viuen a l'esborrany mentre el formulari és obert.</li>
+        <li><b>Fet · seccions amb teclat</b> (GPT 6): Tasques, Fites… són enllaços (cada secció és una pàgina de l'app), tots amb Tab, i al mòbil la mateixa fila (fora el desplegable).</li>
+        <li><b>INICIAL · «Sense activitat»</b> salta als 14 dies sense cap hora. Ho pot ajustar el propietari.</li>
+        <li><b>Mantingut</b> el que van demanar conservar: la xifra gran, la barra amb les dues marques i etiquetes, les tres caselles hores × preu = import amb la diferència en editar, «Ho sé» en un pas amb la franja discontínua i «Retira», cap import sense permís, el gràfic mensual de la bossa, la carcassa i cap scroll horitzontal a 390 px.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Ronda 1 · què canvia respecte d'avui i per què</summary>
+      <ol class="log1" style="margin-top:6px;display:flex;flex-direction:column;gap:5px;list-style:decimal;padding-left:20px;font-size:13px">
+        <li><b>Tres subpestanyes i set targetes → una pàgina.</b> Avui Seguiment té Hores (consum, previsió, estimació restant, «més detall», sessions), Economia i Pressupost i contracte (revisions, preus per períodes, bossa, costos directes). Ara: comptador + pressupost + sessions plegades. Per què: la pregunta és una («com anem d'hores?») i la resposta ha de cabre en una pantalla.</li>
+        <li><b>Pressupost = hores × preu/hora</b>, escrit com una operació de tres caselles. L'import (vora discontínua) surt sol; mai s'escriu. En <b>preu tancat</b> l'operació gira: <i>import ÷ límit intern = preu efectiu</i>, perquè el que es fixa a mà és l'import i «40 h × 50 €/h = 2.400 €» seria una suma falsa.</li>
+        <li><b>Preu heretat a la vista</b>: «heretat de Forn Sant Pere · canvia». En editar, tres opcions amb el preu escrit (la del client, la de l'empresa, un altre) i l'import nou es recalcula mentre escrius amb la diferència («abans 3.300 € · +220 €»). Per què: zero marge d'error; mai s'ha d'endevinar d'on surt un preu.</li>
+        <li><b>Un sol comptador amb zones</b>: fins al 80 % net, del 80 al 100 % zona d'avís (ratllada), més enllà zona vermella; les marques diuen «48 h · avís» i «60 h · pressupost». Les hores en marxa surten ratllades a part (provisionals). Fora del cap: desviació, previsió, estimació restant, pressupost inicial, «sense valorar» i «sense preu».</li>
+        <li><b>Hores acumulades per setmana</b> amb les mateixes zones, la línia d'avui i l'entrega; sense línia «ideal» ni projecció (la decisió no compara amb l'avenç). Teclat: fletxes per setmana, amb la lectura escrita a sota.</li>
+        <li><b>Salut en tres paraules</b>: «Va bé», «Avís» (80 % d'hores, fita vençuda, bloquejos, sol·licituds, inactivitat) i «En risc» (100 % d'hores, entrega passada amb feina). Fora «hores per davant de l'avanç», «cost incomplet» i «bossa esgotada». Per què: avui «En risc» surt al 80 % i amb senyals que no ho són; és el que el propietari vol treure.</li>
+        <li><b>«Ho sé…» en un pas</b>: fins quan (tres dates proposades o una altra) i una nota opcional; torna a avisar sol si empitjora. Després la franja queda discontínua amb qui, fins quan i «Retira».</li>
+        <li><b>Sense pressupost</b> no és 0 %: «Sense pressupost», les hores no compten per a l'estat, i el formulari ja hi és obert amb el preu heretat proposat.</li>
+        <li><b>Bossa d'hores</b>: el comptador és el mes (incloses + les que sobren del mes anterior, amb la frontera marcada) i el gràfic són els mesos; la bossa avisa a la seva targeta i no toca l'estat del projecte.</li>
+        <li><b>Sense permís d'economia</b> no hi ha cap import ni preu, ni buits: el pressupost són només hores.</li>
+        <li><b>Configuració › Preus per hora</b> (nou): el de l'empresa i, opcional, un per client; en canviar-lo es diu què passa (els projectes nous l'hereten; els existents no canvien). Els costos interns per persona queden a la seva pestanya, amb un altre nom.</li>
+      </ol>
+    </details>
+    </div>
+  </div>
+</section>
+
+<div class="app">
+  <aside class="side" aria-label="Menú">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>Whitespring</div>
+    <nav class="nav" aria-label="Menú principal" id="nav"></nav>
+    <div class="side-foot">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg><span>Redueix el menú</span></a>
+      <div class="account">
+        <span class="avatar" style="background: var(--tone-sand)" aria-hidden="true">L</span>
+        <span style="min-width:0;flex:1;line-height:1.25"><b style="display:block;font-size:14px">Laia Puig</b><span class="meta">laia@exemple.cat</span></span>
+      </div>
+    </div>
+  </aside>
+  <div class="page">
+    <header class="topbar">
+      <div class="timer">
+        <span class="dot" aria-hidden="true"></span>
+        <span style="min-width:0;line-height:1.2"><b>0:42:10</b><span class="what">Fitxa de producte · Web i botiga en línia</span></span>
+        <button class="btn btn-sm" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pausa</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn d-only" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Cerca <span class="kbd">⌘K</span></button>
+      <button class="btn btn-sq m-only" type="button" aria-label="Cerca"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+      <button class="btn btn-sq" type="button" aria-label="Avisos"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+<nav class="tabbar" aria-label="Pestanyes" id="tabbar"></nav>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+// ---------------- icons (app/utils/icons.ts) ----------------
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+}
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+
+// ---------------- formatting (exact: minutes and cents are integers) ----------------
+const MON = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const MONTH_LONG = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre']
+const DOW = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const D = s => new Date(s + 'T00:00:00Z')
+const iso = d => d.toISOString().slice(0, 10)
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const de = m => (/^[aeiouàèéíòóú]/i.test(m) ? "d'" : 'de ') + m
+const dm = s => { const d = D(s); return `${d.getUTCDate()} ${de(MON[d.getUTCMonth()])}` }
+const dow = s => DOW[D(s).getUTCDay()]
+const monthOf = ym => MONTH_LONG[Number(ym.slice(5, 7)) - 1]
+const monShort = ym => MON[Number(ym.slice(5, 7)) - 1]
+const mondayOf = s => { const d = D(s); const k = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - k); return iso(d) }
+function fmtMin(total) { const h = Math.floor(total / 60), m = total % 60; return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min` }
+function money(cents) {
+  const neg = cents < 0, c = Math.abs(cents), e = Math.floor(c / 100), r = c % 100
+  const int = String(e).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${neg ? '−' : ''}${int}${r ? ',' + String(r).padStart(2, '0') : ''} €`
+}
+const endS = t => (t.endsWith('.') ? t : t + '.') // a sentence that already ends in an abbreviation keeps one period
+const perH = cents => `${money(cents)}/h`
+const pct = (a, b) => `${Math.round((a / b) * 100)} %`
+// cents for hours (minutes) × price (cents/h), rounded half up to the cent
+const amountOf = (min, cph) => Math.round((min * cph) / 60)
+// (r4) Decimal input: comma or point are both decimal marks («48,50» and «48.50» → 48,50).
+// A separator followed by exactly three digits could be a thousands mark or a decimal one («2.400», «48,505»): ambiguous, refused.
+// Both marks together are unambiguous: the last one is the decimal mark and the other must group by three («1.743,50», «1,743.50»).
+// Returns { v: [integer part, decimal digits] } or { err: 'empty' | 'ambiguous' | 'invalid' }.
+function readDecimal(s) {
+  const t = String(s).trim().replace(/\s+/g, '').replace(/(€\/h|€|h)$/i, '')
+  if (!t) return { err: 'empty' }
+  if (!/^[\d.,]+$/.test(t) || !/^\d/.test(t)) return { err: 'invalid' }
+  const dots = (t.match(/\./g) || []).length, commas = (t.match(/,/g) || []).length
+  const grouped = (int, mark) => new RegExp(`^\\d{1,3}(\\${mark}\\d{3})+$`).test(int)
+  if (dots && commas) {
+    const dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',', thou = dec === '.' ? ',' : '.'
+    const i = t.lastIndexOf(dec), int = t.slice(0, i), frac = t.slice(i + 1)
+    if (t.split(dec).length > 2 || !grouped(int, thou) || !/^\d{1,2}$/.test(frac)) return { err: 'invalid' }
+    return { v: [int.split(thou).join(''), frac] }
+  }
+  const mark = dots ? '.' : commas ? ',' : null
+  if (!mark) return { v: [t, ''] }
+  const n = dots || commas, parts = t.split(mark)
+  if (n > 1) return grouped(t, mark) ? { v: [parts.join(''), ''] } : { err: 'invalid' } // «1.200.000»: only thousands
+  const [int, frac] = parts
+  if (!int || !frac) return { err: 'invalid' }
+  if (frac.length === 3) return { err: 'ambiguous' }
+  return frac.length <= 2 ? { v: [int, frac] } : { err: 'invalid' }
+}
+function parseAmount(s) { const r = readDecimal(s); if (r.err) return null; const [e, f] = r.v; return Number(e) * 100 + Number(f.padEnd(2, '0')) }
+function parseHours(s) { const r = readDecimal(s); if (r.err) return null; const [e, f] = r.v; return Math.round(Number(`${e}.${f || 0}`) * 60) }
+// what the person wrote, in words: the reading before saving, or why it cannot be saved
+function inputProblem(s, unit) {
+  const r = readDecimal(s)
+  if (r.err === 'ambiguous') { const t = String(s).trim(), mark = t.includes('.') ? 'el punt' : 'la coma', [a, b] = t.split(/[.,]/)
+    return unit === 'h' ? `«${t}»: no queda clar si ${mark} separa milers o decimals. Escriu ${a}${b} si són hores senceres, o com a molt dues xifres de decimals (${a},5 = ${a} h 30 min).`
+      : `«${t}»: no queda clar si ${mark} separa milers o decimals. Escriu ${a}${b} si són milers, o com a molt dues xifres de cèntims.` }
+  if (r.err === 'invalid') return `«${String(s).trim()}» no és un número: fes servir xifres i, per als decimals, una coma o un punt.`
+  return null
+}
+const hoursInput = min => (min % 60 ? String(Math.round((min / 60) * 100) / 100).replace('.', ',') : String(min / 60))
+const amountInput = c => (c % 100 ? money(c).replace(' €', '') : String(c / 100))
+
+// ---------------- data (fictional) ----------------
+const TODAY = '2026-12-11'
+const daysBetween = (a, b) => Math.round((D(b) - D(a)) / 864e5)
+// company rate lives in Configuració; it changes there and never recalculates a project
+const RATE = { company: 5000, prev: 4800, since: '2026-11-03' }
+const PEOPLE = { lp: ['Laia Puig', 'sand'], ms: ['Marc Soler', 'sky'], nv: ['Núria Vidal', 'sage'], jc: ['Jordi Camps', 'lilac'], ar: ['Aina Roca', 'teal'] }
+const CLIENTS = [
+  { name: 'Clínica Dental Mar', rate: 6000 },
+  { name: 'Forn Sant Pere', rate: 5500 },
+  { name: 'Celler Can Mas', rate: null },
+  { name: 'Cooperativa La Vinya', rate: null },
+  { name: 'Ajuntament de Vallbona', rate: null },
+  { name: 'Llibreria Dolors', rate: null },
+]
+const clientRate = name => CLIENTS.find(k => k.name === name)?.rate ?? null
+const CASES = {
+  a: { name: 'Web i botiga en línia', client: 'Forn Sant Pere', start: '2026-10-19', due: '2027-01-22', open: 14, last: TODAY,
+    contract: 'hourly', budgetMin: 3600, price: 5500, priceFrom: 'client',
+    weeks: [120, 210, 240, 300, 180, 270, 300, 240],
+    people: [['ms', 810], ['lp', 720], ['nv', 330]], running: { who: 'lp', min: 42 },
+    revisions: [
+      { min: 3000, price: 5500, from: 'client', date: '2026-10-19', by: 'Laia Puig' },
+      { min: 3600, price: 5500, from: 'client', date: '2026-11-25', by: 'Laia Puig', reason: 'El client afegeix la secció de receptes a la botiga.' },
+    ],
+    tasks: ['Fitxa de producte', 'Revisió del pagament', 'Secció de receptes', 'Proves al mòbil', 'Textos legals'] },
+  b: { name: 'Identitat visual', client: 'Celler Can Mas', start: '2026-11-02', due: '2027-01-29', open: 6, last: '2026-12-10',
+    contract: 'fixed', budgetMin: 2400, fixed: 240000,
+    weeks: [180, 360, 420, 390, 420, 270],
+    people: [['jc', 1260], ['ar', 570], ['lp', 210]], running: null,
+    revisions: [{ min: 2400, fixed: 240000, date: '2026-11-02', by: 'Laia Puig' }],
+    tasks: ['Logotip: variacions', 'Etiquetes del vi negre', 'Manual de marca', 'Paleta i tipografies', 'Presentació al client'] },
+  c: { name: 'Pla de formació digital', client: 'Ajuntament de Vallbona', start: '2026-11-16', due: '2026-12-18', open: 5, last: '2026-12-09',
+    contract: 'hourly', budgetMin: null, price: null,
+    weeks: [150, 240, 210, 150], byMonth: { '2026-11': 420, '2026-12': 330 },
+    people: [['nv', 480], ['lp', 270]], running: null, revisions: [],
+    milestones: [{ name: 'Material del curs', due: '2026-12-08', pending: 2 }],
+    tasks: ['Material del curs', 'Guió de la sessió 2', 'Enquesta inicial', 'Reserva de la sala'] },
+  d: { name: 'Manteniment web 2026', client: 'Cooperativa La Vinya', start: '2026-01-01', due: '2026-12-31', open: 3, last: '2026-12-10',
+    contract: 'bank',
+    // the bank's conditions are revisions with the month they take effect; a closed month keeps the price it had (m.rate)
+    bankRevs: [{ since: '2026-01', hours: 1200, fee: 90000, over: 5000, overFrom: 'company', date: '2025-12-18', by: 'Laia Puig' }],
+    months: [
+      { m: '2026-07', inc: 1200, car: 0, used: 1080, rate: 5000 }, { m: '2026-08', inc: 1200, car: 120, used: 540, rate: 5000 },
+      { m: '2026-09', inc: 1200, car: 780, used: 1560, rate: 5000 }, { m: '2026-10', inc: 1200, car: 420, used: 1740, rate: 5000 },
+      { m: '2026-11', inc: 1200, car: 0, used: 960, rate: 5000 }, { m: '2026-12', inc: 1200, car: 240, used: 1170, rate: 5000 },
+    ],
+    people: [['ar', 690], ['ms', 480]], running: null, revisions: [],
+    tasks: ['Actualització de plugins', 'Canvi de preus a la tenda', 'Còpia de seguretat mensual', 'Correu del formulari'] },
+  e: { name: 'Campanya de Nadal', client: 'Llibreria Dolors', start: '2026-10-26', due: '2026-12-19', open: 4, last: '2026-12-10',
+    contract: 'hourly', budgetMin: 1200, price: 4800, priceFrom: 'company',
+    weeks: [120, 180, 240, 210, 240, 180, 180],
+    people: [['lp', 600], ['nv', 450], ['ms', 300]], running: null,
+    revisions: [{ min: 1200, price: 4800, from: 'company', date: '2026-10-26', by: 'Laia Puig' }],
+    tasks: ['Aparador de desembre', 'Cartells de la fira', 'Butlletí de Nadal', 'Xarxes: calendari'] },
+  f: { name: 'Fullets de la clínica', client: 'Clínica Dental Mar', start: '2026-10-12', due: '2026-12-04', open: 3, last: '2026-12-09',
+    contract: 'hourly', budgetMin: 1500, price: 6000, priceFrom: 'client',
+    weeks: [90, 150, 180, 120, 150, 120, 90, 120, 60],
+    people: [['jc', 600], ['ar', 480]], running: null,
+    revisions: [{ min: 1500, price: 6000, from: 'client', date: '2026-10-12', by: 'Laia Puig' }],
+    blocked: [{ task: "Fotografies de l'equip", since: '2026-12-03' }],
+    tasks: ['Fullet d\'ortodòncia', "Fotografies de l'equip", 'Impressió', 'Textos dels tractaments'] },
+  g: { name: 'Fitxes de vins', client: 'Celler Can Mas', start: '2026-10-05', due: '2027-02-26', open: 8, last: '2026-11-24',
+    contract: 'hourly', budgetMin: 2400, price: 5000, priceFrom: 'company',
+    weeks: [150, 120, 90, 120, 60, 90, 120, 90, 0, 0],
+    people: [['ar', 540], ['jc', 300]], running: null,
+    revisions: [{ min: 2400, price: 5000, from: 'company', date: '2026-10-05', by: 'Laia Puig' }],
+    requests: [{ title: "Canvi de l'ordre de les fitxes", date: '2026-12-02' }],
+    tasks: ['Fitxa del negre criança', 'Fitxa del rosat', 'Fotos d\'ampolla', 'Maquetació'] },
+}
+const revLabel = k => (k === 0 ? 'Inicial' : `Revisió ${k}`)
+// bank revisions are kept sorted by month (stable): the current one is the last that has started; later ones are scheduled
+const curMonth = c => c.months.at(-1).m
+const bankNow = c => c.bankRevs.filter(r => r.since <= curMonth(c)).at(-1)
+const bankNextOf = c => c.bankRevs.filter(r => r.since > curMonth(c)).at(-1)
+const monthYear = ym => `${monthOf(ym)} de ${ym.slice(0, 4)}`
+const cap = t => t[0].toUpperCase() + t.slice(1)
+for (const c of Object.values(CASES)) if (c.bankRevs) c.bank = bankNow(c)
+
+// ---------------- state ----------------
+const qs = new URLSearchParams(location.search)
+const S = {
+  case: qs.get('case') || 'a', theme: qs.get('theme') || 'light', fin: qs.get('fin') !== '0', screen: qs.get('screen') || 'project',
+  edit: qs.has('edit'), ackOpen: qs.has('ack'), ackKey: null, sedit: qs.has('sedit'), week: null,
+  acks: {}, ackPick: 0, ackDate: null, ackNote: '', // acknowledgements: per case, per signal
+  sval: '', cedit: null, cval: '', // settings drafts
+}
+if (qs.has('shot')) document.body.classList.add('shot')
+const C = () => CASES[S.case]
+const usedOf = c => c.weeks ? c.weeks.reduce((a, b) => a + b, 0) : 0
+// what counts against the budget: closed hours + the session running now (so spent + running + left = budget)
+const usedNowOf = c => usedOf(c) + (c.running ? c.running.min : 0)
+const IDLE_DAYS = 14
+
+// ---------------- health: recomputed from the project's data on every render ----------------
+// Each signal: key (what is acknowledged), level, full sentence, tail (when it is the second cause), action, what makes it warn again.
+const RANK = { ok: 0, warn: 1, risk: 2 }
+// Each signal: key, level, sentence, short name (ack form, acknowledged row), its own action, and what brings it back (given the chosen date).
+function signalsOf(c) {
+  const out = []
+  if (c.contract !== 'bank' && c.budgetMin) {
+    const u = usedNowOf(c), b = c.budgetMin, fixed = c.contract === 'fixed'
+    const act = { label: 'Canvia el pressupost', act: 'edit', fin: true }
+    if (u > b) out.push({ key: 'hours', level: 'risk', lead: `${fmtMin(u - b)} per sobre ${fixed ? `del límit intern de ${fmtMin(b)}` : `de les ${fmtMin(b)}`}`, short: `${fmtMin(u - b)} de més`, act,
+      again: d => `El ${dm(d)} torna a sortir si encara passeu ${fixed ? 'del límit intern' : `de les ${fmtMin(b)}`}.` })
+    else if (u === b) out.push({ key: 'hours', level: 'risk', lead: `Les hores han arribat ${fixed ? 'al límit intern' : 'al pressupost'}, ${fmtMin(b)}`, short: `Cap hora per gastar`, act,
+      again: d => `El ${dm(d)} torna a sortir si encara no queden hores.` })
+    else if (u >= b * 0.8) out.push({ key: 'hours', level: 'warn', lead: `Les hores passen del 80 % ${fixed ? 'del límit intern' : 'del pressupost'}`, short: `Hores per sobre del 80 %`, act,
+      again: () => 'Torna a avisar abans si arriben al 100 %.' })
+  }
+  if (c.due < TODAY && c.open > 0) out.push({ key: 'due', level: 'risk', lead: `Entrega del ${dm(c.due)} passada, amb ${c.open} tasques obertes`, short: `Entrega del ${dm(c.due)} passada`, act: { label: 'Obre les tasques' },
+    again: d => `El ${dm(d)} torna a sortir si l'entrega segueix passada i queden tasques.` })
+  for (const m of c.milestones || []) if (m.due < TODAY && m.pending) out.push({ key: `ms:${m.name}`, level: 'warn', lead: `Fita «${m.name}» vençuda el ${dm(m.due)}, amb ${m.pending} tasques pendents`, short: `Fita «${m.name}» vençuda`, act: { label: 'Obre la fita' },
+    again: d => `El ${dm(d)} torna a sortir si encara té tasques pendents.` })
+  for (const b of c.blocked || []) out.push({ key: `bl:${b.task}`, level: 'warn', lead: `Tasca «${b.task}» bloquejada des del ${dm(b.since)}`, short: `Tasca «${b.task}» bloquejada`, act: { label: 'Obre la tasca' },
+    again: d => `El ${dm(d)} torna a sortir si encara està bloquejada.` })
+  for (const r of c.requests || []) out.push({ key: `rq:${r.date}`, level: 'warn', lead: `Sol·licitud del ${dm(r.date)} sense resposta: «${r.title}»`, short: `Sol·licitud del ${dm(r.date)} sense resposta`, act: { label: 'Obre la sol·licitud' },
+    again: d => `El ${dm(d)} torna a sortir si encara no té resposta.` })
+  // INICIAL: «sense activitat» = 14 days without any hours on the project
+  if (c.last && daysBetween(c.last, TODAY) >= IDLE_DAYS) out.push({ key: 'idle', level: 'warn', lead: `Cap hora des del ${dm(c.last)}`, short: `Cap hora des del ${dm(c.last)}`, act: { label: "Obre l'última sessió" },
+    again: d => `El ${dm(d)} torna a sortir si encara no hi ha hores.` })
+  for (const x of out) x.full = endS(x.lead)
+  return out.sort((x, y) => RANK[y.level] - RANK[x.level]) // stable: within a level, the order above
+}
+// An acknowledgement silences one signal until its date, and only at the level it was acknowledged:
+// an «Avís» acknowledged at 85 % comes back as «En risc» at 100 %.
+function healthOf(c) {
+  const acks = S.acks[S.case] || {}
+  const all = signalsOf(c), active = [], acked = []
+  for (const s of all) { const a = acks[s.key]; (a && a.until >= TODAY && RANK[s.level] <= RANK[a.level] ? acked : active).push(a ? { ...s, ack: a } : s) }
+  const level = active.length ? active[0].level : 'ok'
+  return { level, active, acked }
+}
+
+// ---------------- shell ----------------
+function renderNav() {
+  const cur = S.screen === 'settings' ? 'settings' : 'projects'
+  const groups = [
+    ['Dia a dia', [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]],
+    ['Projectes i clients', [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal'], ['conv', 'Converses', 'chat']]],
+    ['Empresa', [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']]],
+  ]
+  document.getElementById('nav').innerHTML = groups.map(([g, items], gi) => `
+    <div class="nav-group" role="group" aria-labelledby="ng${gi}"><p id="ng${gi}">${g}</p><ul>
+      ${items.map(([k, l, i]) => (k === 'finance' && !S.fin) ? '' : `<li><a class="nav-item" href="#" data-go="${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a></li>`).join('')}
+    </ul></div>`).join('')
+  document.getElementById('tabbar').innerHTML = [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time'], ['more', 'Més', 'more']]
+    .map(([k, l, i]) => `<a href="#" data-go="${k}">${ic(i)}${l}</a>`).join('') // a project is not one of the five destinations: no tab is current
+}
+
+// ---------------- project header: the health word lives in one place ----------------
+// «Va bé» is a pill next to the status; «Avís» / «En risc» is the strip under the header, with the reason. Nowhere else.
+const LEVEL = { ok: ['Va bé', 'check', 'ok'], warn: ['Avís', 'warn', 'warn'], risk: ['En risc', 'warn', 'risk'] }
+function healthPill(h) {
+  if (h.level !== 'ok') return ''
+  return `<span class="pill ok" aria-label="Salut: Va bé">${ic('check', 's12')}Va bé</span>`
+}
+function actButton(a, quiet) {
+  if (!a || (a.fin && !S.fin)) return ''
+  const cls = quiet ? 'btn btn-sm btn-ghost' : 'btn btn-sm', lab = quiet ? `<span class="link">${a.label}</span>` : a.label
+  return a.act ? `<button class="${cls}" type="button" data-act="${a.act}">${lab}</button>` : `<a class="${cls}" href="#" data-act="away">${lab}</a>`
+}
+// One row per cause: the worst first, with its button; every other cause below it with its own verb and its own «Ho sé…».
+function healthStrip(c) {
+  const h = healthOf(c)
+  let out = ''
+  if (h.level !== 'ok') {
+    const [w, i, cls] = LEVEL[h.level]
+    const [s0, ...rest] = h.active
+    if (S.ackOpen && !S.ackKey) S.ackKey = s0.key // ?ack=1 opens the first cause
+    if (S.ackOpen && !h.active.some(s => s.key === S.ackKey)) S.ackOpen = false
+    const worse = s0.ack ? ` <span class="muted">Reconegut com a avís per ${s0.ack.by}; ha empitjorat.</span>` : ''
+    const ackBtn = (s, quiet) => `<button class="btn btn-sm${quiet ? ' btn-ghost' : ''}" type="button" data-act="ack-open" data-key="${esc(s.key)}" aria-label="Ho sé: ${esc(s.short)}" aria-expanded="${S.ackOpen && S.ackKey === s.key}" aria-controls="ack">${quiet ? '<span class="link">Ho sé…</span>' : 'Ho sé…'}</button>`
+    out += `<section id="health" class="hstrip ${cls}" aria-label="Salut del projecte: ${w}" tabindex="-1">
+      <div class="lv">${ic(i, 's16')}${w}</div>
+      <div class="causes">
+        <div class="why"><p>${s0.full}${worse}</p><div class="acts">${actButton(s0.act)}${ackBtn(s0)}</div></div>
+        ${rest.map(s => `<div class="why more" data-cause="${esc(s.key)}"><p><span class="tag ${LEVEL[s.level][2]}">${ic(LEVEL[s.level][1], 's12')}${LEVEL[s.level][0]}</span> ${s.full}</p><div class="acts">${actButton(s.act, true)}${ackBtn(s, true)}</div></div>`).join('')}
+      </div>
+    </section>
+    ${S.ackOpen ? ackForm(h.active.find(s => s.key === S.ackKey)) : ''}`
+  }
+  if (h.acked.length) {
+    out += `<div class="acklist" role="group" aria-label="Avisos reconeguts">${h.acked.map(s => `<div class="ackrow">
+        <span class="lv">${ic('check', 's14')}Reconegut</span>
+        <p>${s.short} · no compta fins al <b>${dm(s.ack.until)}</b> · ${s.ack.by}${ackNote(s.ack)}</p>
+        <button class="btn btn-sm btn-ghost" type="button" data-act="ack-withdraw" data-key="${esc(s.key)}"><span class="link">Retira</span></button></div>`).join('')}</div>`
+  }
+  return out
+}
+const ackUntil = () => (S.ackPick === 3 ? S.ackDate : ackChoices()[S.ackPick].d)
+function ackChoices() {
+  return [
+    { d: '2026-12-18', l: 'Divendres vinent' },
+    { d: '2026-12-31', l: 'Fi de mes' },
+    { d: '2027-01-08', l: 'Després de festes' },
+  ]
+}
+// the draft (choice, date, note) lives in S while the form is open, so changing one never clears another
+function ackForm(s) {
+  const ch = ackChoices()
+  if (!S.ackDate) S.ackDate = addDays(TODAY, 14)
+  return `<form id="ack" class="ack" data-form="ack" data-key="${esc(s.key)}" aria-labelledby="ack-h">
+    <h2 id="ack-h">Ho sé: «${s.short}» no compta fins al…</h2>
+    <div class="chips" role="group" aria-label="Fins quan">
+      ${ch.map((x, k) => `<button type="button" class="chip" data-ack-pick="${k}" aria-pressed="${S.ackPick === k}">${x.l} <small>${dow(x.d)} ${dm(x.d)}</small></button>`).join('')}
+      <button type="button" class="chip" data-ack-pick="3" aria-pressed="${S.ackPick === 3}">Una altra data</button>
+    </div>
+    ${S.ackPick === 3 ? `<label class="field" style="max-width:220px">Data<input class="input" type="date" id="ack-date" min="${addDays(TODAY, 1)}" max="${addDays(TODAY, 30)}" value="${S.ackDate}"><span class="meta">De demà a d'aquí a 30 dies.</span></label>` : ''}
+    <label class="field"><span>Nota <span class="meta" style="font-weight:500">(opcional; només la veu qui porta l'economia)</span></span><input class="input" id="ack-note" maxlength="200" value="${esc(S.ackNote)}" placeholder="Per exemple: les 6 h que queden són de revisió, pactat amb el client"></label>
+    <p class="meta" id="ack-again">${s.again(ackUntil())}</p>
+    <div class="ebar"><button class="btn btn-primary" type="submit">Desa</button><button class="btn btn-ghost" type="button" data-act="ack-cancel">Cancel·la</button></div>
+  </form>`
+}
+// (r5) no filter on the note (a filter can't be made safe): like a revision's reason, the text is shown only to people with the
+// finance permission; everyone else sees who acknowledged, until when, and that there is a note
+const ackNote = a => (!a.note ? '' : S.fin ? ` · «${esc(a.note)}»` : ' · amb una nota <span class="muted">(la veu qui porta l\'economia)</span>')
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])
+
+// ---------------- meter ----------------
+// Scale: the limit fills the bar; past it, the scale grows so only the hours over the limit show in red.
+// Colour only on hours spent past a line: ochre between the 80 % mark and the limit, red past the limit.
+// (r4) Past the limit the scale ends at the hours done: the red reaches the edge (no empty track after hours already spent).
+// warnLabel false: the 80 % mark is only the dashed line (the bank: a second number 18 min from the first read as the same count).
+function meter({ used, total, carry = 0, limitWord, warnWord = 'avís', warnLabel = true, running = 0 }) {
+  const scale = Math.max(total, used)
+  const p = v => (v / scale) * 100
+  const warn = total * 0.8
+  const inLimit = Math.min(used, total)
+  const lab100 = `${fmtMin(total)} <small>${limitWord}</small>`
+  return `<div class="mwrap">
+    <div class="meter" role="img" aria-label="${fmtMin(used)}${running ? ' tancades' : ''} de ${fmtMin(total)}${running ? `, i ${fmtMin(running)} en marxa` : ''}. ${warnLabel ? `Marca${warnWord ? ` d'${warnWord}` : ''} a ${fmtMin(Math.round(warn))} (80 %)` : 'Marca del 80 %'}, ${limitWord} a ${fmtMin(total)}.${used > total ? ` ${fmtMin(used - total)} de més.` : ''}">
+      <span class="fill" style="width:${p(Math.min(inLimit, warn))}%"></span>
+      ${inLimit > warn ? `<span class="fw" style="left:${p(warn)}%;width:${p(inLimit) - p(warn)}%"></span>` : ''}
+      ${carry ? `<span class="carry" style="left:0;width:${p(carry)}%"></span>` : ''}
+      ${used > total ? `<span class="over" style="left:${p(total)}%;right:0"></span>` : ''}
+    </div>
+    <span class="tick w" style="left:${p(warn)}%"></span><span class="tick" style="left:${p(total)}%"></span>
+    <span class="tlab l num">0</span>
+    ${warnLabel ? `<span class="tlab up num" style="left:${p(warn)}%">${fmtMin(Math.round(warn))}${warnWord ? ` <small>${warnWord}</small>` : ''}</span>` : ''}
+    <span class="tlab num" style="left:calc(${p(total)}% + ${scale > total ? '0px' : '1px'})">${lab100}</span>
+  </div>`
+}
+// what is left, in words (the running session counts, and says so); the health word is not repeated here
+function stateOf(used, total, { running = 0, bank = false } = {}) {
+  const runNote = running ? `<span class="meta num">amb els ${fmtMin(running)} en marxa</span>` : ''
+  if (used > total) return `<span class="num" style="color:var(--late);font-weight:800">${fmtMin(used - total)} de més</span>${runNote}`
+  if (used === total) return `<span class="num">Cap hora per gastar</span>${runNote}`
+  const tone = bank && used >= total * 0.8 ? ' style="color:var(--warn-ink)"' : ''
+  return `<span class="num"${tone}>Queden ${fmtMin(total - used)}</span>${runNote}`
+}
+
+// ---------------- tracker ----------------
+// Person bars share the project's scale: full = that person alone used the whole limit (or the month's hours).
+function whoList(c, limit, title) {
+  return `<div class="who"><h3>${title}</h3><ul>
+    ${c.people.map(([id, min]) => { const [n, tone] = PEOPLE[id]; const run = c.running && c.running.who === id
+      return `<li><span class="avatar sm" style="background:var(--tone-${tone})" aria-hidden="true">${n[0]}</span>
+        <span class="nm">${n}${run ? `<span class="live">en marxa</span>` : ''}</span>
+        <span class="hrs num">${fmtMin(min)}</span>
+        <span class="hb" aria-hidden="true"><i style="width:${Math.min(100, (min / limit) * 100)}%"></i></span></li>` }).join('')}
+  </ul></div>`
+}
+function bigHours(used, of, running) {
+  return `<div class="h"><b class="num">${fmtMin(used)}</b><span class="num">${of}</span>${running ? `<span class="live num">+ ${fmtMin(running)} en marxa</span>` : ''}</div>`
+}
+function tracker(c) {
+  if (c.contract === 'bank') return trackerBank(c)
+  const u = usedOf(c), run = c.running ? c.running.min : 0
+  const range = `Del ${dm(c.start)} a avui · entrega el ${dm(c.due)}${c.due < TODAY ? ' (passada)' : ''}`
+  const head = `<div class="card-h"><h2 id="trk-h">Hores</h2><span class="meta">${range}</span><span class="spacer"></span>
+    <a class="btn btn-sm btn-ghost" href="#sessions" data-act="to-sessions">${ic('time', 's16')}Sessions</a></div>`
+  if (c.budgetMin == null) {
+    return `<section class="card trk" aria-labelledby="trk-h">${head}
+      <div class="trk-top"><div class="big">${bigHours(u, 'fetes', run)}</div>
+        <div class="state row"><span class="pill plain">${ic('help', 's14')}Sense pressupost</span>
+          ${S.fin ? (S.newOpen ? '' : `<button class="btn btn-primary btn-sm" type="button" data-act="new-open">Posa pressupost</button>`) : `<span class="meta">El posa qui porta l'economia.</span>`}</div></div>
+      <div class="trk-body"><div><h3>Hores acumulades per setmana</h3>${chartSlot()}</div>${whoList(c, u, 'Qui hi ha posat hores')}</div>
+    </section>`
+  }
+  const fixed = c.contract === 'fixed'
+  const limitWord = fixed ? 'límit intern' : 'pressupost'
+  const now = u + run, over = now > c.budgetMin
+  // (r4) the amount says which hours it prices: exactly the figure above plus the running minutes (31 h 42 min × 55 €/h)
+  const moneyLine = S.fin && !fixed ? `<p class="money num${over ? '' : ' muted'}"${over ? ' style="color:var(--late);font-weight:700"' : ''}>${money(amountOf(now, c.price))} de ${money(amountOf(c.budgetMin, c.price))} <span class="calc">· ${fmtMin(now)} × ${perH(c.price)}</span></p>` : ''
+  return `<section class="card trk" aria-labelledby="trk-h">${head}
+    <div class="trk-top">
+      <div class="big">${bigHours(u, `de ${fmtMin(c.budgetMin)} · ${pct(now, c.budgetMin)}`, run)}${moneyLine}</div>
+      <div class="state">${stateOf(now, c.budgetMin, { running: run })}</div>
+    </div>
+    ${meter({ used: u, total: c.budgetMin, limitWord, running: run })}
+    <div class="trk-body"><div><h3>Hores acumulades per setmana</h3>${chartSlot()}</div>${whoList(c, c.budgetMin, 'Qui hi ha posat hores')}</div>
+  </section>`
+}
+function trackerBank(c) {
+  const m = c.months.at(-1), av = m.inc + m.car, prev = c.months.at(-2)
+  const end = new Date(Date.UTC(Number(m.m.slice(0, 4)), Number(m.m.slice(5, 7)), 0)).toISOString().slice(0, 10)
+  return `<section class="card trk" aria-labelledby="trk-h">
+    <div class="card-h"><h2 id="trk-h">Bossa d'hores · ${monthOf(m.m)}</h2><span class="meta">Fins al ${dm(end)}</span><span class="spacer"></span>
+      <a class="btn btn-sm btn-ghost" href="#sessions" data-act="to-sessions">${ic('time', 's16')}Sessions</a></div>
+    <div class="trk-top">
+      <div class="big">${bigHours(m.used, `de ${fmtMin(av)} · ${pct(m.used, av)}`, 0)}</div>
+      <div class="state">${stateOf(m.used, av, { bank: true })}</div>
+    </div>
+    ${meter({ used: m.used, total: av, carry: m.car, limitWord: 'aquest mes', warnWord: '', warnLabel: false })}
+    ${m.car ? `<p class="mnote"><span><i class="sw" style="border-style:dashed;border-color:var(--muted)"></i>${endS(`${fmtMin(m.car)} ${de(prev ? monthOf(prev.m) : 'el mes anterior')}, fins al ${dm(end)}`)}</span></p>` : ''}
+    <div class="trk-body"><div><h3>Mes a mes</h3>${chartSlot()}</div>${whoList(c, av, `Qui hi ha posat hores al ${monthOf(m.m)}`)}</div>
+  </section>`
+}
+const chartSlot = () => `<div class="chart" id="chart" tabindex="0" role="group" aria-roledescription="gràfic" aria-label="${C().contract === 'bank' ? 'Hores de la bossa mes a mes' : 'Hores acumulades per setmana'}. Fes servir les fletxes per anar ${C().contract === 'bank' ? "d'un mes a l'altre" : "d'una setmana a l'altra"}." aria-describedby="readout"></div><p class="readout" id="readout" aria-live="polite"></p>`
+
+// ---------------- charts (drawn after layout, at the real width) ----------------
+function weeksOf(c) { const out = []; let w = mondayOf(c.start); const end = mondayOf(c.due > TODAY ? c.due : TODAY); while (w <= end) { out.push(w); w = addDays(w, 7) } return out }
+// No coloured zones: two ruled lines (solid limit, dashed warning), labelled at the right edge.
+// Colour appears only on the part of the line that has crossed them.
+function drawChart() {
+  const el = document.getElementById('chart'); if (!el) return
+  const c = C()
+  if (c.contract === 'bank') return drawMonths(el, c)
+  const W = el.clientWidth, phone = W < 520, H = phone ? 190 : 230
+  const padL = 40, padR = 8, padT = 28, padB = 24
+  const weeks = weeksOf(c), n = weeks.length, xw = (W - padL - padR) / n
+  const x = i => padL + i * xw
+  const cum = []; let s = 0; for (const m of c.weeks) { s += m; cum.push(s) }
+  const budget = c.budgetMin
+  const top = Math.max(budget ? budget * 1.18 : 0, s * 1.2, 600)
+  const y = v => padT + (H - padT - padB) * (1 - v / top)
+  const last = c.weeks.length - 1
+  const posOf = d => { const i = weeks.indexOf(mondayOf(d)); return x(i) + xw * (((D(d) - D(weeks[i])) / 864e5 + 1) / 7) }
+  const todayFrac = ((D(TODAY) - D(weeks[last])) / 864e5 + 1) / 7
+  const endX = i => (i < last ? x(i + 1) : x(last) + xw * todayFrac)
+  if (S.week == null || S.week > last) S.week = last
+  const step = top > 4800 ? 1200 : top > 2400 ? 600 : 300
+  const halo = 'paint-order:stroke;stroke:var(--base-100);stroke-width:4px;stroke-linejoin:round'
+  let g = ''
+  for (let v = step; v < top; v += step) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60} h</text>`
+  g += `<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+  let rules = '', clips = ''
+  if (budget) {
+    const yl = y(budget), yw = y(budget * 0.8)
+    clips = `<clipPath id="cl-warn"><rect x="0" y="${yl}" width="${W}" height="${yw - yl}"/></clipPath><clipPath id="cl-over"><rect x="0" y="0" width="${W}" height="${yl}"/></clipPath>`
+    rules = `<line x1="${padL}" x2="${W - padR}" y1="${yl}" y2="${yl}" stroke="var(--ink)" stroke-width="2"/>
+      <line x1="${padL}" x2="${W - padR}" y1="${yw}" y2="${yw}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>`
+  }
+  // months on the axis
+  let months = '', prev = ''
+  weeks.forEach((w, i) => { const mo = w.slice(0, 7); const d = D(w).getUTCDate(); if (mo !== prev) { if (i === 0 || d <= 7) months += `<text x="${x(i) + 3}" y="${H - 6}">${MON[Number(w.slice(5, 7)) - 1]}</text><line x1="${x(i)}" x2="${x(i)}" y1="${y(0)}" y2="${y(0) + 5}" stroke="var(--edge-ink)"/>`; prev = mo } })
+  // area + line (cumulative at the end of each week; the current week ends today)
+  const pts = [[x(0), y(0)], ...cum.map((v, i) => [endX(i), y(v)])]
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')
+  const area = `${line}L${pts.at(-1)[0].toFixed(1)},${y(0)}Z`
+  const sel = S.week
+  const selBand = `<rect x="${x(sel)}" y="${padT}" width="${(sel < last ? xw : xw * todayFrac)}" height="${y(0) - padT}" fill="var(--hover)"/>`
+  const tone = v => (budget && v >= budget ? 'var(--late)' : budget && v >= budget * 0.8 ? 'var(--warn-ink)' : 'var(--bar)')
+  const dots = cum.map((v, i) => `<circle cx="${endX(i)}" cy="${y(v)}" r="${i === sel ? 5.5 : 3}" fill="${i === sel ? 'var(--base-100)' : tone(v)}" stroke="${tone(v)}" stroke-width="${i === sel ? 2.5 : 0}"/>`).join('')
+  // «Avui» and «Entrega» only in the top margin; if they would touch, «Entrega» drops its date and they lean apart
+  const tw = t => t.length * 6.7
+  const tx = endX(last), dueX = posOf(c.due)
+  const L = [{ px: tx, text: 'Avui', style: 'fill:var(--now);font-weight:800' }, { px: dueX, text: `Entrega${phone ? '' : ' ' + dm(c.due)}`, style: 'fill:var(--ink)' }]
+  const put = l => { l.w = tw(l.text); l.left = Math.min(Math.max(l.px - l.w / 2, padL), W - padR - l.w) }
+  L.forEach(put)
+  const [lo, hi] = L[0].px <= L[1].px ? L : [L[1], L[0]]
+  if (lo.left + lo.w + 8 > hi.left) {
+    L[1].text = 'Entrega'; L.forEach(put)
+    hi.left = Math.min(hi.px + 4, W - padR - hi.w)
+    lo.left = Math.min(lo.px - 4 - lo.w, hi.left - 10 - lo.w)
+  }
+  const markers = `<line x1="${tx}" x2="${tx}" y1="${padT - 6}" y2="${y(0)}" stroke="var(--now)" stroke-width="2"/>
+    <line x1="${dueX}" x2="${dueX}" y1="${padT - 6}" y2="${y(0)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2 3"/>
+    ${L.map(l => `<text x="${l.left}" y="${padT - 12}" style="${l.style}">${l.text}</text>`).join('')}`
+  // rule labels: right edge, above the rule; if the data line runs through one, below the rule; then left of today
+  const yAt = px => { if (px < pts[0][0] || px > pts.at(-1)[0]) return null; for (let k = 1; k < pts.length; k++) if (px <= pts[k][0]) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; return y0 + (y1 - y0) * ((px - x0) / Math.max(1, x1 - x0)) } return null }
+  const hits = b => { for (let px = b.x0 - 6; px <= b.x1 + 6; px += 3) { const v = yAt(px); if (v != null && v >= b.y0 - 5 && v <= b.y1 + 5) return true } return false }
+  const overlaps = (a, b) => a && !(a.x1 < b.x0 || b.x1 < a.x0 || a.y1 + 2 < b.y0 || b.y1 + 2 < a.y0)
+  const placeRule = (ry, text, other) => {
+    const w = tw(text), box = ([x0, y0]) => ({ x0, x1: x0 + w, y0, y1: y0 + 12 })
+    // right edge, then left of today, then the chart's left edge (where the line is still low): the first that touches neither the line nor the other label
+    const opts = [[W - padR - 2 - w, ry - 17], [W - padR - 2 - w, ry + 4], [tx - 10 - w, ry - 17], [tx - 10 - w, ry + 4], [padL + 8, ry - 17], [padL + 8, ry + 4]].map(box)
+    return opts.find(b => b.x0 >= padL + 8 && !hits(b) && !overlaps(other, b)) || opts[0]
+  }
+  let ruleLabels = ''
+  if (budget) {
+    const t1 = `${fmtMin(budget)} · ${c.contract === 'fixed' ? 'límit intern' : 'pressupost'}`, t2 = `${fmtMin(Math.round(budget * 0.8))} · avís`
+    const b1 = placeRule(y(budget), t1, null), b2 = placeRule(y(budget * 0.8), t2, b1)
+    ruleLabels = [[b1, t1], [b2, t2]].map(([b, t]) => `<text class="ink" x="${b.x0}" y="${b.y1 - 1}" style="${halo}">${t}</text>`).join('')
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>${clips}</defs>${g}${selBand}${rules}
+    <path d="${area}" fill="color-mix(in oklab, var(--bar) 14%, transparent)"/>
+    <path d="${line}" fill="none" stroke="var(--bar)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${budget ? `<path d="${line}" fill="none" stroke="var(--warn-ink)" stroke-width="4" stroke-linejoin="round" clip-path="url(#cl-warn)"/><path d="${line}" fill="none" stroke="var(--late)" stroke-width="4" stroke-linejoin="round" clip-path="url(#cl-over)"/>` : ''}
+    ${dots}${markers}${ruleLabels}${months}</svg>`
+  el.dataset.n = String(last + 1)
+  el.onclick = e => { const r = el.getBoundingClientRect(); const i = Math.floor((e.clientX - r.left - padL) / xw); if (i >= 0 && i <= last) { S.week = i; drawChart() } }
+  const wk = weeks[sel], cur = sel === last
+  // the week in course counts the running session, like the figure above (same %)
+  const run = cur && c.running ? c.running.min : 0
+  document.getElementById('readout').innerHTML = `Setmana del <b>${dm(wk)}</b>${cur ? ' (en curs)' : ''}: <b class="num">${fmtMin(c.weeks[sel])}</b>${run ? ` + ${fmtMin(run)} en marxa` : ''} · acumulat <b class="num">${fmtMin(cum[sel] + run)}</b>${budget ? ` de ${fmtMin(budget)} (${pct(cum[sel] + run, budget)})` : ''}`
+}
+
+function drawMonths(el, c) {
+  const W = el.clientWidth, phone = W < 520, H = phone ? 186 : 216
+  const padL = 36, padR = 6, padT = 22, padB = 44
+  const ms = c.months, n = ms.length, slot = (W - padL - padR) / n
+  const top = Math.max(...ms.map(m => Math.max(m.inc + m.car, m.used))) * 1.15
+  const y = v => padT + (H - padT - padB) * (1 - v / top)
+  const bw = Math.min(54, slot * 0.56)
+  if (S.week == null || S.week > n - 1) S.week = n - 1
+  let g = ''
+  for (let v = 600; v < top; v += 600) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60} h</text>`
+  g += `<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+  const halo = 'paint-order:stroke;stroke:var(--bar-fill);stroke-width:4px;stroke-linejoin:round'
+  let bars = ''
+  ms.forEach((m, i) => {
+    const av = m.inc + m.car, cx = padL + slot * i + slot / 2, x0 = cx - bw / 2, cur = i === n - 1, sel = i === S.week
+    const inn = Math.min(m.used, av), over = Math.max(0, m.used - av)
+    if (sel) bars += `<rect x="${padL + slot * i + 2}" y="${padT - 4}" width="${slot - 4}" height="${y(0) - padT + 4}" rx="6" fill="var(--hover)"/>`
+    // the empty part stays the track colour; ochre only on hours spent between the 80 % line and the month's hours, red only past them
+    const w80 = av * 0.8, ink = Math.min(inn, w80)
+    bars += `<rect x="${x0}" y="${y(av)}" width="${bw}" height="${y(0) - y(av)}" rx="4" fill="var(--bar-fill)" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+    bars += `<rect x="${x0}" y="${y(ink)}" width="${bw}" height="${y(0) - y(ink)}" rx="2" fill="var(--bar)"/>`
+    if (inn > w80) bars += `<rect x="${x0}" y="${y(inn)}" width="${bw}" height="${y(w80) - y(inn)}" fill="url(#hatch-warn)" stroke="var(--warn-ink)" stroke-width="1.5"/>`
+    bars += `<line x1="${x0 - 3}" x2="${x0 + bw + 3}" y1="${y(w80)}" y2="${y(w80)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2"/>`
+    if (over) bars += `<rect x="${x0}" y="${y(m.used)}" width="${bw}" height="${y(av) - y(m.used)}" fill="url(#hatch-over)" stroke="var(--late)" stroke-width="1.5"/>`
+    // (r5) the number sits on the ink (hours spent), not on the top of the empty outline
+    let ly = y(m.used) - 5
+    if (m.used < av && y(av) > ly - 12) ly = y(av) - 4 // the outline's top would cut the number: it sits just above it, still touching the ink
+    bars += `<text class="ink" x="${cx}" y="${ly}" text-anchor="middle" style="${halo}">${fmtMin(m.used).replace(' min', '')}</text>`
+    bars += `<text x="${cx}" y="${H - 26}" text-anchor="middle" class="${cur ? 'ink' : ''}" style="${cur ? 'font-weight:800' : ''}">${monShort(m.m)}</text>`
+    if (over) bars += `<text x="${cx}" y="${H - 5}" text-anchor="middle" style="fill:var(--late);font-weight:800">+${fmtMin(over)}</text>`
+    else if (cur) bars += `<text x="${cx}" y="${H - 5}" text-anchor="middle" style="fill:var(--now);font-weight:800">en curs</text>`
+  })
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><pattern id="hatch-over" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--base-100)"/><rect width="3" height="6" fill="var(--late)"/></pattern><pattern id="hatch-warn" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--base-100)"/><rect width="3" height="6" fill="var(--warn-ink)"/></pattern></defs>${g}${bars}</svg>`
+  el.dataset.n = String(n)
+  el.onclick = e => { const r = el.getBoundingClientRect(); const i = Math.floor((e.clientX - r.left - padL) / slot); if (i >= 0 && i < n) { S.week = i; drawChart() } }
+  const m = ms[S.week], av = m.inc + m.car, over = Math.max(0, m.used - av), cur = S.week === n - 1
+  const prevM = S.week > 0 ? monthOf(ms[S.week - 1].m) : 'el mes anterior'
+  const name = monthOf(m.m)[0].toUpperCase() + monthOf(m.m).slice(1)
+  const tail = over ? ` · <b>${fmtMin(over)} de més</b>${S.fin ? ` · ${fmtMin(over)} × ${perH(m.rate)} = ${money(amountOf(over, m.rate))}` : ''}`
+    : cur ? ` · queden ${fmtMin(av - m.used)}` : av > m.used ? ` · en van sobrar ${fmtMin(av - m.used)}` : ''
+  document.getElementById('readout').innerHTML = `<b>${name}</b>${cur ? ' (en curs)' : ''}: <b class="num">${fmtMin(m.used)}</b> de ${fmtMin(av)}${m.car ? ` (${fmtMin(m.inc)} + ${fmtMin(m.car)} de ${prevM})` : ''}${tail}`
+}
+
+// ---------------- budget ----------------
+const KINDS = { hourly: 'Per hores', fixed: 'Preu tancat', bank: "Bossa d'hores" }
+function srcPrice(from, c) { return from === 'client' ? `heretat de ${c.client}` : from === 'company' ? `heretat de l'empresa` : `propi d'aquest projecte` }
+function sourceRate(from, c) { return from === 'client' ? clientRate(c.client) : from === 'company' ? RATE.company : undefined }
+// quiet line, only when the price this project inherited has moved since
+function rateHint(from, have, c) {
+  const now = sourceRate(from, c)
+  if (now === undefined || now === have) return ''
+  const who = from === 'client' ? c.client : "l'empresa"
+  const text = now == null ? `${c.client} ja no en té de propi; aquest projecte segueix a ${perH(have)}.` : `El de ${who} ara és ${perH(now)}; aquest projecte segueix a ${perH(have)}.`
+  return `<span class="hint">${ic('help', 's14')}<span>${text}</span></span>`
+}
+function budgetCard(c) {
+  if (c.contract === 'bank') return S.bedit && S.fin ? bankEditCard(c) : bankCard(c)
+  if (c.budgetMin == null) return S.newOpen && S.fin ? newBudgetCard(c) : ''
+  if (S.edit && S.fin) return editCard(c)
+  const fixed = c.contract === 'fixed'
+  const k = c.revisions.length - 1, cur = c.revisions[k]
+  let eq
+  if (!S.fin) {
+    eq = `<div class="eq solo"><div class="cell"><span class="lbl">${fixed ? 'Límit intern' : 'Hores pressupostades'}</span><b class="num">${fmtMin(c.budgetMin)}</b></div></div>`
+  } else if (fixed) {
+    eq = `<div class="eq two">
+      <div class="cell given"><span class="lbl">Import tancat</span><b class="num">${money(c.fixed)}</b></div>
+      <div class="cell given"><span class="lbl">Límit intern</span><b class="num">${fmtMin(c.budgetMin)}</b></div>
+    </div>`
+  } else {
+    eq = `<div class="eq">
+      <span class="op op-first" aria-hidden="true"></span>
+      <div class="cell given"><span class="lbl">Hores</span><b class="num">${fmtMin(c.budgetMin)}</b><span class="src">pressupostades</span></div>
+      <span class="op" aria-label="per">×</span>
+      <div class="cell given"><span class="lbl">Preu per hora</span><b class="num">${perH(c.price)}</b><span class="src">${srcPrice(c.priceFrom, c)}</span>${rateHint(c.priceFrom, c.price, c)}</div>
+      <span class="op" aria-label="igual a">=</span>
+      <div class="cell derived"><span class="lbl">Import</span><b class="num">${money(amountOf(c.budgetMin, c.price))}</b></div>
+    </div>`
+  }
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <div class="card-h"><h2 id="bud-h">Pressupost</h2><span class="pill quiet">${KINDS[c.contract]}</span><span class="spacer"></span>
+      ${S.fin ? `<button class="btn btn-sm" type="button" data-act="edit">${ic('edit', 's16')}Canvia el pressupost</button>` : ''}</div>
+    ${eq}
+    <div class="foot"><span class="muted">${revLabel(k)}, des del ${dm(cur.date)} · ${cur.by}</span></div>
+    ${history(c)}
+  </section>`
+}
+function revText(r) { return r.fixed ? `${money(r.fixed)} tancat · ${fmtMin(r.min)} de límit intern` : `${fmtMin(r.min)} × ${perH(r.price)} = ${money(amountOf(r.min, r.price))}` }
+// (r4) a reason is free text and can carry amounts («Pactat a 65 €/h»): only people with the finance permission see it
+const reasonOf = r => (S.fin && r.reason ? `<br><span class="muted">«${esc(r.reason)}»</span>` : '')
+function history(c) {
+  if (c.revisions.length < 2 && !(S.fin && c.revisions[0]?.reason)) return ''
+  return `<details class="hist"${S.histOpen ? ' open' : ''}><summary>${c.revisions.length < 2 ? 'Veure el motiu' : `Historial · ${c.revisions.length} versions`}</summary><ol>
+    ${c.revisions.map((r, k) => [r, k]).reverse().map(([r, k], j) => `<li class="${j === 0 ? 'cur' : ''}"><span class="r">${revLabel(k)}</span> · ${dm(r.date)} · ${r.by}${j === 0 ? ' · <b>vigent</b>' : ''}<br>
+      <span class="num">${S.fin ? revText(r) : fmtMin(r.min)}</span>${reasonOf(r)}</li>`).join('')}
+  </ol></details>`
+}
+
+// ---- editor state (one draft for the open form) ----
+// price choices: 'keep' (what this project already has: the default when changing a budget), 'client', 'company', 'own'
+const E = { kind: null, hours: '', price: 'company', priceOwn: '', fixed: '', reason: '', bankHours: '', fee: '', over: 'company', overOwn: '', since: '', err: '', keep: {}, drafts: {} }
+function defaultFrom(c) { return clientRate(c.client) ? 'client' : 'company' }
+function openEdit() {
+  const c = C()
+  // the project keeps its own price until the person picks another: opening the editor never proposes a new rate
+  const keep = c.price ? { price: { cents: c.price, from: c.priceFrom } } : {}
+  Object.assign(E, { kind: c.contract, hours: hoursInput(c.budgetMin), price: c.price ? 'keep' : defaultFrom(c), priceOwn: '',
+    fixed: c.fixed ? amountInput(c.fixed) : '', reason: '', err: '', keep })
+  S.edit = true
+}
+function openNew() {
+  const c = C()
+  Object.assign(E, { kind: 'hourly', hours: '', price: defaultFrom(c), priceOwn: '', fixed: '', reason: '', bankHours: '', fee: '', over: defaultFrom(c), overOwn: '', since: c.start.slice(0, 7), err: '', keep: {} })
+  S.newOpen = true
+}
+// the conditions a month has (or will have): the last version that has started by then, scheduled ones included
+const bankAt = (c, ym) => c.bankRevs.filter(r => r.since <= ym).at(-1)
+const BANK_FIELDS = ['bankHours', 'fee', 'over', 'overOwn']
+// (r5) picking a month loads that month's conditions (January shows January's, not December's);
+// what was typed for another month is kept for it until the form closes
+function loadBankMonth(c, ym) {
+  const b = bankAt(c, ym), d = E.drafts[ym]
+  E.since = ym; E.keep = { over: { cents: b.over, from: b.overFrom } }
+  Object.assign(E, d || { bankHours: hoursInput(b.hours), fee: amountInput(b.fee), over: 'keep', overOwn: '' })
+}
+function openBankEdit() {
+  const c = C()
+  Object.assign(E, { kind: 'bank', reason: '', err: '', drafts: {} })
+  loadBankMonth(c, curMonth(c))
+  S.bedit = true
+}
+function priceCents(c, name = 'price') { return E[name] === 'keep' ? E.keep[name].cents : E[name] === 'client' ? clientRate(c.client) : E[name] === 'company' ? RATE.company : parseAmount(E[name + 'Own']) }
+const priceFrom = name => (E[name] === 'keep' ? E.keep[name].from : E[name])
+// With a price already set, the first choice keeps it; the inherited ones appear only if they differ, as an explicit «Aplica».
+function priceOptions(c, name, label) {
+  const cr = clientRate(c.client), keep = E.keep[name]
+  const radio = v => `<input type="radio" name="${name}" value="${v}" ${E[name] === v ? 'checked' : ''}>`
+  const showClient = cr && (!keep || cr !== keep.cents), showCompany = !keep || RATE.company !== keep.cents
+  return `<div class="opts">
+    ${keep ? `<label class="opt">${radio('keep')}<span>Mantén <b class="num">${perH(keep.cents)}</b> · el d'aquest projecte</span></label>` : ''}
+    ${showClient ? `<label class="opt">${radio('client')}<span>${keep ? 'Aplica ' : ''}<b class="num">${perH(cr)}</b> · el de ${c.client}</span></label>` : ''}
+    ${showCompany ? `<label class="opt">${radio('company')}<span>${keep ? 'Aplica ' : ''}<b class="num">${perH(RATE.company)}</b> · el de l'empresa${cr || keep ? '' : ` <span class="muted">(${c.client} no en té)</span>`}</span></label>` : ''}
+    <label class="opt opt-own">${radio('own')}<span>Un altre:</span><input class="input num" data-e="${name}Own" data-radio="${name}" inputmode="decimal" aria-label="${label}, en euros" aria-describedby="echo-${name}Own" value="${esc(E[name + 'Own'])}"><span class="muted">€/h</span>${echo(name + 'Own')}</label>
+  </div>`
+}
+// (r4) under each number, how it was read («48.50» → «= 48,50 €/h») or why it cannot be saved
+const echo = name => `<span class="echo" id="echo-${name}" aria-live="polite"></span>`
+const ECHO = { hours: 'h', bankHours: 'h', fixed: '€', fee: '€', priceOwn: '€/h', overOwn: '€/h' }
+function echoText(name) {
+  const raw = String(E[name] || '').trim(), unit = ECHO[name]
+  if (!raw) return ['', false]
+  const bad = inputProblem(raw, unit === 'h' ? 'h' : '€'); if (bad) return [bad, true]
+  if (!/[.,]/.test(raw)) return ['', false]
+  return [`= ${unit === 'h' ? fmtMin(parseHours(raw)) : unit === '€/h' ? perH(parseAmount(raw)) : money(parseAmount(raw))}`, false]
+}
+function paintEchoes() { for (const name of Object.keys(ECHO)) { const el = document.getElementById(`echo-${name}`); if (!el) continue; const [t, bad] = echoText(name); el.textContent = t; el.classList.toggle('err', bad) } }
+// the first number that cannot be read, as [message, selector] (checked before any other message on save)
+// the field itself says why (its echo line); the form line only names which one
+const FIELD = { hours: 'les hores', bankHours: 'les hores al mes', fixed: "l'import tancat", fee: 'la quota', priceOwn: 'el preu per hora', overOwn: 'el preu de les hores de més' }
+function unreadable(names) { for (const [name, sel] of names) { const raw = String(E[name] || '').trim(); const bad = raw && inputProblem(raw, ECHO[name] === 'h' ? 'h' : '€'); if (bad) return [`No es desa: revisa ${FIELD[name]} (${raw}).`, sel] } return null }
+const hoursCell = (label, id) => `<label class="cell"><span class="lbl">${label}</span><span class="inp"><input class="input num" id="${id}" data-e="hours" inputmode="decimal" placeholder="p. ex. 30" aria-describedby="echo-hours" value="${esc(E.hours)}"><span>h</span></span>${echo('hours')}</label>`
+const fixedCells = () => `<div class="eq two">
+    <label class="cell"><span class="lbl">Import tancat</span><span class="inp"><input class="input num" id="e-fixed" data-e="fixed" inputmode="decimal" placeholder="p. ex. 2400" aria-describedby="echo-fixed" value="${esc(E.fixed)}"><span>€</span></span>${echo('fixed')}</label>
+    <label class="cell"><span class="lbl">Límit intern</span><span class="inp"><input class="input num" id="e-hours" data-e="hours" inputmode="decimal" placeholder="p. ex. 40" aria-describedby="echo-hours" value="${esc(E.hours)}"><span>h</span></span>${echo('hours')}</label>
+  </div>
+  <p class="diff num" id="e-diff" aria-live="polite"></p>`
+const hourlyCells = c => `<div class="eq">
+    <span class="op op-first" aria-hidden="true"></span>
+    ${hoursCell('Hores', 'e-hours')}
+    <span class="op" aria-hidden="true">×</span>
+    <fieldset class="cell"><legend class="lbl">Preu per hora</legend>${priceOptions(c, 'price', 'Preu per hora propi')}</fieldset>
+    <span class="op" aria-hidden="true">=</span>
+    <div class="cell derived" aria-live="polite"><span class="lbl">Import</span><b class="num" id="e-amt">—</b><span class="src diff" id="e-diff"></span></div>
+  </div>`
+// (r5) «Des de» comes first: the three fields below show the conditions of the month picked
+function bankCells(c, months) {
+  return `<label class="field" style="max-width:340px">Des de<select class="select month-sel" id="e-since" data-e="since">${months.map(([m, l]) => `<option value="${m}" ${E.since === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  <div class="eq facts">
+    <label class="cell"><span class="lbl">Hores al mes</span><span class="inp"><input class="input num" id="e-bhours" data-e="bankHours" inputmode="decimal" placeholder="p. ex. 12" aria-describedby="echo-bankHours" value="${esc(E.bankHours)}"><span>h</span></span>${echo('bankHours')}<span class="src">les que sobren valen un mes més</span></label>
+    <label class="cell"><span class="lbl">Quota mensual</span><span class="inp"><input class="input num" id="e-fee" data-e="fee" inputmode="decimal" placeholder="p. ex. 900" aria-describedby="echo-fee" value="${esc(E.fee)}"><span>€</span></span>${echo('fee')}</label>
+    <fieldset class="cell"><legend class="lbl">Hores de més</legend>${priceOptions(c, 'over', 'Preu de les hores de més')}</fieldset>
+  </div>`
+}
+const reasonField = (label, hint, required) => `<label class="field">${label}<textarea class="textarea" id="e-reason" data-e="reason" rows="2" maxlength="500" ${required ? 'required' : ''} placeholder="Per exemple: el client afegeix una secció nova">${esc(E.reason)}</textarea>
+    <span class="meta" style="font-weight:500">${hint ? hint + ' ' : ''}El motiu només el veu qui porta l'economia.</span></label>`
+const errLine = () => `<p class="field-err" id="e-err" role="alert">${E.err ? esc(E.err) : ''}</p>`
+
+// (r4) under «Des de»: what changes and what stays, from the month picked and the fields, against the conditions that month would have
+function bankDiffOf(c) {
+  const bh = parseHours(E.bankHours), fee = parseAmount(E.fee), over = priceCents(c, 'over')
+  if (!bh || fee == null || !over) return null
+  const cm = curMonth(c), base = bankAt(c, E.since)
+  const facts = [['les hores al mes', base.hours, bh, fmtMin, true], ['la quota', base.fee, fee, money], ['el preu de les hores de més', base.over, over, perH]]
+  const verb = (xs, one, many) => (xs.length > 1 || xs[0][4] ? many : one)
+  const moved = facts.filter(f => f[1] !== f[2]), kept = facts.filter(f => f[1] === f[2])
+  const list = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} i ${xs.at(-1)}`
+  const when = E.since === cm ? `Des de ${monthOf(cm)} (el mes en curs)` : `A partir de ${monthOf(E.since)}`
+  if (!moved.length) return { same: true, text: `No canvia res: ${E.since === cm ? 'són les condicions d\'ara' : `són les condicions que ${monthOf(E.since)} ja tindria`}.` }
+  const parts = [`<b>${when}</b> ${verb(moved, 'canvia', 'canvien')} ${list(moved.map(([n, a, b, f]) => `${n} (<b class="num">${f(a)} → ${f(b)}</b>)`))}.`]
+  if (kept.length) parts.push(`${verb(kept, 'Es queda', 'Es queden')} igual ${list(kept.map(([n, a, , f]) => `${n} (<span class="num">${f(a)}</span>)`))}.`)
+  // (r5) the first month of a bank has no earlier month: nothing to keep still, and it can be corrected
+  const prevM = c.months.at(-2)
+  if (E.since === cm) { if (prevM) parts.push(`${cap(monthOf(prevM.m))} i els mesos anteriors no es mouen.`) }
+  else parts.push(`${cap(monthOf(cm))} es queda com ara: <span class="num">${fmtMin(c.bank.hours)} · ${money(c.bank.fee)} · hores de més a ${perH(c.bank.over)}</span>.`)
+  const later = c.bankRevs.filter(r => r.since > E.since).at(-1)
+  if (later) parts.push(`El canvi programat de ${monthOf(later.since)} es manté.`)
+  const left = Object.keys(E.drafts).filter(m => m !== E.since && draftChanged(c, m))
+  if (left.length) parts.push(`El que has escrit per a ${list(left.map(monthOf))} no es desa amb aquest canvi: torna-hi a «Des de».`)
+  return { same: false, text: parts.join(' ') }
+}
+function draftChanged(c, ym) {
+  const d = E.drafts[ym], b = bankAt(c, ym); if (!d) return false
+  const over = d.over === 'keep' ? b.over : d.over === 'client' ? clientRate(c.client) : d.over === 'company' ? RATE.company : parseAmount(d.overOwn)
+  return parseHours(d.bankHours) !== b.hours || parseAmount(d.fee) !== b.fee || over !== b.over
+}
+function paintBankDiff() { const el = document.getElementById('e-bdiff'); if (!el) return; const d = bankDiffOf(C()); el.innerHTML = d ? d.text : 'Escriu les tres condicions.' }
+// change an existing budget: free until the first session, then each change is a revision with a reason
+function editCard(c) {
+  if (E.kind == null) openEdit()
+  const free = usedOf(c) === 0, k = c.revisions.length
+  const body = E.kind === 'fixed' ? fixedCells() : hourlyCells(c)
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <form class="edit" data-form="budget" novalidate>
+      <div class="card-h"><h2 id="bud-h">Canvia el pressupost</h2><span class="spacer"></span><span class="meta num">Ara: ${revText(c.revisions.at(-1))}</span></div>
+      <div class="seg" role="group" aria-label="Tipus de contracte">${['hourly', 'fixed'].map(t => `<button type="button" data-kind="${t}" aria-pressed="${E.kind === t}">${KINDS[t]}</button>`).join('')}</div>
+      ${body}
+      ${free ? '' : reasonField('Per què canvia?', `Es desa com a ${revLabel(k).toLowerCase()}; les anteriors queden a l'historial. Les hores ja fetes no canvien.`, true)}
+      ${errLine()}
+      <div class="ebar"><button class="btn btn-primary" type="submit">${free ? 'Desa' : `Desa la ${revLabel(k).toLowerCase()}`}</button><button class="btn btn-ghost" type="button" data-act="edit-cancel">Cancel·la</button><span class="meta">Esc també cancel·la</span></div>
+    </form>
+  </section>`
+}
+// (r5) a version identical to the current one is not a change (a reason alone is not a change): same type, hours, and price or amount
+function sameBudget(c) {
+  const min = parseHours(E.hours), cur = c.revisions.at(-1)
+  if (!cur || !min || min !== c.budgetMin || E.kind !== c.contract) return false
+  return E.kind === 'fixed' ? parseAmount(E.fixed) === c.fixed : priceCents(c) === c.price
+}
+function updatePreview() {
+  paintEchoes(); paintBankDiff()
+  const c = C(), amt = document.getElementById('e-amt'), diff = document.getElementById('e-diff')
+  const min = parseHours(E.hours), isNew = c.budgetMin == null
+  if (E.kind === 'fixed' && diff) {
+    const total = parseAmount(E.fixed)
+    if (isNew) { diff.textContent = min ? `Les ${fmtMin(usedOf(c))} ja fetes són el ${pct(usedOf(c), min)} del límit.` : ''; return }
+    if (sameBudget(c)) { diff.textContent = 'Cap canvi al pressupost'; return }
+    const parts = []
+    if (total != null && c.fixed != null && total !== c.fixed) parts.push(`import: abans ${money(c.fixed)} · ${total > c.fixed ? '+' : '−'}${money(Math.abs(total - c.fixed))}`)
+    if (total != null && c.fixed == null) parts.push(`abans ${money(amountOf(c.budgetMin, c.price))} per hores`)
+    if (min && min !== c.budgetMin) parts.push(`límit: abans ${fmtMin(c.budgetMin)}`)
+    diff.textContent = parts.join(' · ')
+    return
+  }
+  if (E.kind === 'hourly' && amt) {
+    const p = priceCents(c)
+    if (min == null || !min || p == null) { amt.textContent = '—'; diff.textContent = E.hours.trim() && min == null ? 'Revisa les hores' : !min ? 'Escriu les hores' : E.price === 'own' && E.priceOwn.trim() ? 'Revisa el preu' : 'Escriu el preu'; return }
+    const now = amountOf(min, p)
+    amt.textContent = money(now)
+    if (isNew) { diff.textContent = `${pct(usedOf(c), min)} ja gastat`; return }
+    const was = c.fixed != null ? c.fixed : amountOf(c.budgetMin, c.price)
+    diff.textContent = sameBudget(c) ? 'Cap canvi al pressupost' : now === was ? 'mateix import que ara' : `abans ${money(was)} · ${now > was ? '+' : '−'}${money(Math.abs(now - was))}`
+  }
+}
+// first budget: the contract type chooses the fields and is what gets saved
+function newBudgetCard(c) {
+  if (E.kind == null) openNew()
+  const used = usedOf(c)
+  const months = Object.keys(c.byMonth || {}).map(m => [m, `${monthOf(m)} de ${m.slice(0, 4)}`])
+  const body = E.kind === 'fixed' ? fixedCells() : E.kind === 'bank' ? bankCells(c, months) : hourlyCells(c)
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <form class="edit" data-form="budget-new" novalidate>
+      <div class="card-h"><h2 id="bud-h">Posa pressupost</h2></div>
+      <div class="seg" role="group" aria-label="Tipus de contracte">${Object.entries(KINDS).map(([t, l]) => `<button type="button" data-kind="${t}" aria-pressed="${E.kind === t}">${l}</button>`).join('')}</div>
+      ${body}
+      ${used ? reasonField('Per què arriba ara?', `Ja hi ha ${fmtMin(used)} fetes; queda a l'historial com a pressupost inicial.`, true) : ''}
+      ${errLine()}
+      <div class="ebar"><button class="btn btn-primary" type="submit">Desa el pressupost inicial</button><button class="btn btn-ghost" type="button" data-act="new-cancel">Cancel·la</button></div>
+    </form>
+  </section>`
+}
+// bank: carried hours are spent first; a month's own unused hours carry over once
+function buildMonths(c, b) {
+  const out = []
+  for (const m of Object.keys(c.byMonth).filter(m => m >= b.since).sort()) {
+    const p = out.at(-1), car = p ? Math.max(0, p.inc - Math.max(0, p.used - p.car)) : 0
+    out.push({ m, inc: b.hours, car, used: c.byMonth[m], rate: b.over })
+  }
+  return out
+}
+function bankCard(c) {
+  const b = c.bank, n = bankNextOf(c)
+  const overMonths = c.months.filter(m => m.used > m.inc + m.car)
+  const started = c.bankRevs.filter(r => r.since <= curMonth(c)), k = started.length - 1
+  const cells = S.fin ? `<div class="eq facts">
+      <div class="cell given"><span class="lbl">Hores al mes</span><b class="num">${fmtMin(b.hours)}</b></div>
+      <div class="cell given"><span class="lbl">Quota mensual</span><b class="num">${money(b.fee)}</b></div>
+      <div class="cell given"><span class="lbl">Hores de més</span><b class="num">${perH(b.over)}</b><span class="src">${srcPrice(b.overFrom, c)}</span>${rateHint(b.overFrom, b.over, c)}</div>
+    </div>`
+    : `<div class="eq solo"><div class="cell"><span class="lbl">Hores al mes</span><b class="num">${fmtMin(b.hours)}</b></div></div>`
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <div class="card-h"><h2 id="bud-h">Condicions de la bossa</h2><span class="pill quiet">Bossa d'hores</span><span class="spacer"></span>
+      ${S.fin ? `<button class="btn btn-sm" type="button" data-act="bedit">${ic('edit', 's16')}Canvia les condicions</button>` : ''}</div>
+    ${cells}
+    <div class="foot"><span class="muted">${revLabel(k)}, des de ${monthYear(b.since)} · ${b.by}</span>
+      ${S.fin ? overMonths.map(m => { const x = m.used - m.inc - m.car; return `<span>${cap(monthOf(m.m))}: <b class="num">${fmtMin(x)} de més · ${money(amountOf(x, m.rate))}</b> <span class="muted num">= ${fmtMin(x)} × ${perH(m.rate)}</span></span>` }).join('') : ''}</div>
+    ${n ? `<p class="callout num">A partir de ${monthYear(n.since)}: ${fmtMin(n.hours)} al mes${S.fin ? ` · ${money(n.fee)} · hores de més a ${perH(n.over)}` : ''} · ${n.by}${S.fin && n.reason ? ` · «${esc(n.reason)}»` : ''}</p>` : ''}
+    ${bankHistory(c)}
+  </section>`
+}
+function bankRevText(r) { return `${fmtMin(r.hours)} al mes${S.fin ? ` · ${money(r.fee)} · hores de més a ${perH(r.over)}` : ''}` }
+function bankHistory(c) {
+  const revs = c.bankRevs, cm = curMonth(c)
+  const cur = c.bank
+  let k = 0
+  // (r4) only the latest version for a future month is «Programada»; an earlier one for the same month is «Substituïda» (kept, with author and reason)
+  // (r5) without the finance permission, a replaced version whose hours did not change is not shown: it would read the same as the one that replaced it
+  const items = revs.map((r, i) => { const by = revs.slice(i + 1).find(x => x.since === r.since && r.since > cm); return { r, by, label: r.since > cm ? (by ? 'Substituïda' : 'Programada') : revLabel(k++) } })
+    .filter(x => S.fin || !(x.by && x.by.hours === x.r.hours))
+  if (items.length < 2 && !(S.fin && revs[0]?.reason)) return ''
+  return `<details class="hist"${S.histOpen ? ' open' : ''}><summary>${items.length < 2 ? 'Veure el motiu' : `Historial · ${items.length} versions`}</summary><ol>
+    ${items.reverse().map(({ r, label }) => `<li class="${r === cur ? 'cur' : label === 'Substituïda' ? 'gone' : ''}"><span class="r">${label}</span> · des de ${monthYear(r.since)} · ${dm(r.date)}${r.date.slice(0, 4) !== TODAY.slice(0, 4) ? ` de ${r.date.slice(0, 4)}` : ''} · ${r.by}${r === cur ? ' · <b>vigent</b>' : ''}<br>
+      <span class="num">${bankRevText(r)}</span>${reasonOf(r)}</li>`).join('')}
+  </ol></details>`
+}
+function bankEditCard(c) {
+  const cur = c.months.at(-1).m
+  const months = [[cur, `${monthOf(cur)} de ${cur.slice(0, 4)} (el mes en curs)`], ['2027-01', 'gener de 2027']]
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <form class="edit" data-form="bank-edit" novalidate>
+      <div class="card-h"><h2 id="bud-h">Canvia les condicions de la bossa</h2></div>
+      ${bankCells(c, months)}
+      <p class="callout bdiff" id="e-bdiff" aria-live="polite"></p>
+      ${reasonField('Per què canvia?', '', true)}
+      ${errLine()}
+      <div class="ebar"><button class="btn btn-primary" type="submit">Desa les condicions</button><button class="btn btn-ghost" type="button" data-act="bedit-cancel">Cancel·la</button></div>
+    </form>
+  </section>`
+}
+
+// ---------------- sessions ----------------
+function sessions(c) {
+  const ppl = c.people.map(p => p[0])
+  const rows = []
+  const l = c.last || TODAY, dates = [TODAY, l, l, addDays(l, -1), addDays(l, -3)]
+  const durs = [null, 135, 90, 180, 60]
+  dates.forEach((d, k) => {
+    const who = k === 0 && c.running ? c.running.who : ppl[k % ppl.length]
+    if (k === 0 && !c.running) return
+    rows.push(`<li><span class="d num">${dow(d)} ${dm(d)}</span><span>${PEOPLE[who][0]}</span><a class="link" href="#" data-act="away" style="font-weight:500">${c.tasks[k % c.tasks.length]}</a><b class="num">${durs[k] == null ? `<span class="live">en marxa ${fmtMin(c.running.min)}</span>` : fmtMin(durs[k])}</b></li>`)
+  })
+  return `<details class="card sess" id="sessions"${S.sessOpen ? " open" : ""}><summary>${ic('right', 'chev')}Sessions <span class="meta" style="font-weight:500">· les últimes, de més nova a més antiga</span></summary>
+    <ul class="rows">${rows.join('')}</ul>
+    <div class="ebar" style="margin-top:10px"><a class="btn btn-sm" href="#" data-act="away">Obre-les a Temps</a><a class="btn btn-sm btn-ghost" href="#" data-act="away">${ic('download', 's16')}CSV</a></div>
+  </details>`
+}
+
+// ---------------- project page ----------------
+// Sections are links (each is its own page in the app), so Tab reaches every one and the phone shows the same row.
+function sectionLinks(items, cur, label) {
+  return `<nav class="tabs" aria-label="${label}">${items.map(t => `<a class="tab" href="#" data-act="away" ${t === cur ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`
+}
+function renderProject() {
+  const c = C(), h = healthOf(c)
+  return `<a class="back" href="#" data-act="away">${ic('back', 's16')}Projectes</a>
+  <div class="ph"><h1>${c.name}</h1><div class="acts"><button class="btn" type="button" aria-label="Parla amb un agent" data-act="away">${ic('chat', 's16')}<span>Parla amb un agent</span></button></div></div>
+  <div class="pmeta">
+    <span class="pills"><span class="pill plain">Actiu</span>${healthPill(h)}</span>
+    <a class="link" href="#" data-act="away" style="font-weight:600">${c.client}</a>
+    <span class="num">Entrega: ${dm(c.due)}</span>
+    <span class="dk num muted">${c.open} tasques obertes</span>
+  </div>
+  ${healthStrip(c)}
+  ${sectionLinks(['Tasques', 'Fites', 'Client', 'Seguiment', 'Configuració'], 'Seguiment', 'Seccions del projecte')}
+  <div class="grid2">
+    ${tracker(c)}
+    ${budgetCard(c)}
+    ${sessions(c)}
+  </div>`
+}
+
+// ---------------- settings ----------------
+const openOf = name => Object.values(CASES).filter(c => c.client === name).length
+const companyUsers = () => Object.values(CASES).filter(c => c.priceFrom === 'company' || (c.bank && c.bank.overFrom === 'company'))
+function renderSettings() {
+  const tabs = ['General', 'Equip', 'Preus per hora', 'Costos interns']
+  if (!S.fin) return `<div class="ph"><h1>Configuració</h1></div>
+    ${sectionLinks(tabs.filter(t => t !== 'Preus per hora' && t !== 'Costos interns'), 'General', 'Seccions de Configuració')}
+    <div class="card"><p>Els preus per hora i els costos només els veu i els canvia qui porta l'economia.</p></div>`
+  const users = companyUsers()
+  const companyCard = S.sedit
+    ? `<form class="card edit" data-form="rate" aria-labelledby="rate-h" novalidate>
+        <div class="card-h"><h2 id="rate-h">Preu per hora de l'empresa</h2><span class="meta num">Ara: ${perH(RATE.company)}</span></div>
+        <label class="field" style="max-width:260px">Preu nou<span class="inp"><input class="input num" id="rate-new" data-s="sval" value="${esc(S.sval)}" inputmode="decimal"><span>€/h</span></span></label>
+        <div class="callout" id="rate-preview" aria-live="polite">${ratePreview()}</div>
+        <div class="ebar"><button class="btn btn-primary" type="submit" id="rate-save">${rateSaveLabel()}</button><button class="btn btn-ghost" type="button" data-act="sedit-cancel">Cancel·la</button></div>
+      </form>`
+    : `<section class="card" aria-labelledby="rate-h">
+        <div class="card-h"><h2 id="rate-h">Preu per hora de l'empresa</h2><span class="spacer"></span><button class="btn btn-sm" type="button" data-act="sedit">${ic('edit', 's16')}Canvia</button></div>
+        <div class="rate-big"><b class="num">${perH(RATE.company)}</b><span class="muted num">des del ${dm(RATE.since)} de ${RATE.since.slice(0, 4)} · abans ${perH(RATE.prev)}</span></div>
+        <p class="meta" style="margin-top:4px">Per als projectes nous de clients sense preu propi. Els projectes oberts no canvien.</p>
+      </section>`
+  return `<div class="ph"><h1>Configuració</h1></div>
+  ${sectionLinks(tabs, 'Preus per hora', 'Seccions de Configuració')}
+  <div class="set-grid">
+    ${companyCard}
+    <section class="card" aria-labelledby="crate-h">
+      <div class="card-h"><h2 id="crate-h">Preu per client</h2><span class="meta">Opcional: només els clients que paguen diferent.</span></div>
+      <table class="tbl"><thead><tr><th>Client</th><th>Preu per hora</th><th class="r hide-m">Projectes oberts</th><th><span class="sr">Accions</span></th></tr></thead><tbody>
+        ${CLIENTS.map((k, i) => S.cedit === i ? clientEditRow(k, i) : `<tr><td><a class="link" href="#" data-act="away" style="font-weight:600">${k.name}</a></td>
+          <td class="num">${k.rate ? `<span class="own">${perH(k.rate)}</span>` : `<span class="muted">El de l'empresa · ${perH(RATE.company)}</span>`}</td>
+          <td class="r num hide-m">${openOf(k.name)}</td>
+          <td class="r"><button class="btn btn-sm btn-ghost" type="button" data-act="cedit" data-i="${i}" aria-label="${k.rate ? 'Canvia' : 'Posa'} el preu de ${k.name}"><span class="link">${k.rate ? 'Canvia' : "Posa'n un"}</span></button></td></tr>`).join('')}
+      </tbody></table>
+    </section>
+    <p class="meta">El que costa cada persona (per al marge) no és un preu: és a <a class="link" href="#" data-act="away">Costos interns</a>.</p>
+  </div>`
+}
+function ratePreview() {
+  const v = parseAmount(S.sval), users = companyUsers(), bad = S.sval.trim() && inputProblem(S.sval, '€')
+  if (bad) return `<p class="field-err">${esc(bad)}</p>`
+  if (v == null || v === 0) return `<p class="field-err">Escriu un preu, per exemple ${amountInput(RATE.company)}.</p>`
+  if (v === RATE.company) return `<p>És el preu d'ara; no canvia res.</p>`
+  return `<p><b>Què passa en desar:</b> els projectes nous de clients sense preu propi faran servir <b class="num">${perH(v)}</b>.</p>
+    <p>Els <b>${users.length} projectes oberts</b> que l'hereten (${users.map(c => c.contract === 'bank' ? `${c.name} (hores de més)` : c.name).join(', ')}) no canvien.</p>`
+}
+function rateSaveLabel() { const v = parseAmount(S.sval); return v && v !== RATE.company ? `Desa ${perH(v)}` : 'Desa' }
+function crateNote(k) {
+  const v = parseAmount(S.cval), n = openOf(k.name), bad = S.cval.trim() && inputProblem(S.cval, '€')
+  if (bad) return bad
+  return `${v ? `Els projectes nous de ${k.name} faran servir ${perH(v)}.` : 'Escriu un preu.'} ${n ? `${n === 1 ? 'El projecte obert' : `Els ${n} projectes oberts`} no ${n === 1 ? 'canvia' : 'canvien'}.` : ''}`
+}
+function clientEditRow(k, i) {
+  const v = parseAmount(S.cval), n = openOf(k.name), ok = v != null && v > 0
+  return `<tr><td colspan="4"><form class="edit" data-form="crate" data-i="${i}" novalidate style="gap:8px">
+      <b>${k.name}</b>
+      <div class="rowedit"><input class="input num" id="crate-new" data-s="cval" inputmode="decimal" aria-label="Preu per hora de ${k.name}, en euros" value="${esc(S.cval)}"><span class="muted">€/h</span>
+        <button class="btn btn-primary btn-sm" type="submit" id="crate-save">${ok ? `Desa ${perH(v)}` : 'Desa'}</button>
+        ${k.rate ? `<button class="btn btn-sm" type="button" data-act="crate-clear" data-i="${i}">Treu-lo: fa servir el de l'empresa</button>` : ''}
+        <button class="btn btn-ghost btn-sm" type="button" data-act="cedit-cancel">Cancel·la</button></div>
+      <p class="meta" id="crate-note">${crateNote(k)}</p>
+    </form></td></tr>`
+}
+
+// ---------------- render ----------------
+function render() {
+  document.documentElement.dataset.theme = S.theme
+  document.querySelectorAll('[data-set]').forEach(b => {
+    const [k, v] = b.dataset.set.split('=')
+    const cur = k === 'fin' ? (S.fin ? '1' : '0') : String(S[k])
+    b.setAttribute('aria-pressed', String(cur === v))
+  })
+  renderNav()
+  document.getElementById('main').innerHTML = S.screen === 'settings' ? renderSettings() : renderProject()
+  drawChart()
+  updatePreview()
+}
+
+// ---------------- events ----------------
+const $ = sel => document.querySelector(sel)
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(() => (t.hidden = true), 2600) }
+function closeForms() { S.edit = false; S.newOpen = false; S.bedit = false; S.ackOpen = false; E.kind = null; E.err = '' }
+function fail(msg, sel) { E.err = msg; const p = document.getElementById('e-err'); if (p) p.textContent = msg; $(sel)?.focus() }
+document.addEventListener('click', e => {
+  const set = e.target.closest('[data-set]')
+  if (set) { const [k, v] = set.dataset.set.split('='); if (k === 'fin') S.fin = v === '1'; else S[k] = v; if (k === 'case' || k === 'fin') { S.week = null; closeForms() } if (k === 'case') S.screen = 'project'; render(); return }
+  if (e.target.closest('a[href="#"], [data-go]')) e.preventDefault()
+  const go = e.target.closest('[data-go]')
+  if (go) { const k = go.dataset.go; if (k === 'settings' || k === 'projects') { S.screen = k === 'settings' ? 'settings' : 'project'; render() } else toast('A la maqueta només hi ha Seguiment i Configuració › Preus per hora.'); return }
+  const kind = e.target.closest('[data-kind]')
+  if (kind) {
+    const c = C(), to = kind.dataset.kind
+    if (to === 'fixed' && !E.fixed && c.budgetMin && c.price) E.fixed = amountInput(amountOf(parseHours(E.hours) || c.budgetMin, c.price))
+    E.kind = to; E.err = ''; render(); $(`[data-kind="${to}"]`)?.focus(); return
+  }
+  const pick = e.target.closest('[data-ack-pick]')
+  if (pick) { S.ackPick = Number(pick.dataset.ackPick); render(); $(`[data-ack-pick="${S.ackPick}"]`)?.focus(); return }
+  const a = e.target.closest('[data-act]'); if (!a) return
+  const act = a.dataset.act
+  if (act === 'away') { e.preventDefault(); toast('A la maqueta només hi ha Seguiment i Configuració › Preus per hora.') }
+  if (act === 'edit') { closeForms(); openEdit(); render(); $('#e-hours')?.focus(); $('#budget')?.scrollIntoView({ block: 'nearest' }) }
+  if (act === 'edit-cancel') { closeForms(); render(); $('[data-act="edit"]')?.focus() }
+  if (act === 'new-open') { closeForms(); openNew(); render(); $('#budget')?.scrollIntoView({ block: 'nearest' }); $('[data-kind="hourly"]')?.focus() }
+  if (act === 'new-cancel') { closeForms(); render(); $('[data-act="new-open"]')?.focus() }
+  if (act === 'bedit') { closeForms(); openBankEdit(); render(); $('#e-bhours')?.focus() }
+  if (act === 'bedit-cancel') { closeForms(); render(); $('[data-act="bedit"]')?.focus() }
+  if (act === 'ack-open') { const key = a.dataset.key, open = !(S.ackOpen && S.ackKey === key); S.ackOpen = open; S.ackKey = key; S.ackPick = 0; S.ackNote = ''; S.ackDate = null; render(); if (open) $('[data-ack-pick="0"]')?.focus(); else $(`[data-act="ack-open"][data-key="${CSS.escape(key)}"]`)?.focus() }
+  if (act === 'ack-cancel') { S.ackOpen = false; render(); $(`[data-act="ack-open"][data-key="${CSS.escape(S.ackKey)}"]`)?.focus() }
+  if (act === 'ack-withdraw') { delete (S.acks[S.case] || {})[a.dataset.key]; render(); ($('#health') || $('#main h1'))?.focus?.(); toast('Reconeixement retirat: torna a comptar.') }
+  if (act === 'to-sessions') { e.preventDefault(); const d = $('#sessions'); d.open = true; S.sessOpen = true; d.querySelector('summary').focus(); d.scrollIntoView({ block: 'start' }) }
+  if (act === 'sedit') { S.sedit = true; S.sval = amountInput(RATE.company); render(); $('#rate-new')?.select() }
+  if (act === 'sedit-cancel') { S.sedit = false; render(); $('[data-act="sedit"]')?.focus() }
+  if (act === 'cedit') { const i = Number(a.dataset.i); S.cedit = i; S.cval = CLIENTS[i].rate ? amountInput(CLIENTS[i].rate) : ''; render(); $('#crate-new')?.focus() }
+  if (act === 'cedit-cancel') { const i = S.cedit; S.cedit = null; render(); $(`[data-act="cedit"][data-i="${i}"]`)?.focus() }
+  if (act === 'crate-clear') { const i = Number(a.dataset.i), k = CLIENTS[i]; k.rate = null; S.cedit = null; render(); $(`[data-act="cedit"][data-i="${i}"]`)?.focus(); toast(`${k.name} fa servir el de l'empresa als projectes nous. Els oberts no canvien.`) }
+})
+document.addEventListener('toggle', e => { if (e.target.classList?.contains('hist')) S.histOpen = e.target.open; if (e.target.id === 'sessions') S.sessOpen = e.target.open }, true)
+document.addEventListener('input', e => {
+  const t = e.target, k = t.dataset?.e, sk = t.dataset?.s
+  if (k === 'since' && S.bedit) {
+    // (r5) keep what was typed for the month we leave; show the conditions of the month picked
+    const c = C(); E.drafts[E.since] = Object.fromEntries(BANK_FIELDS.map(f => [f, E[f]])); E.err = ''
+    loadBankMonth(c, t.value); render(); $('#e-since')?.focus(); return
+  }
+  if (k) {
+    E[k] = t.value
+    if (t.dataset.radio) { E[t.dataset.radio] = 'own'; const r = $(`input[name="${t.dataset.radio}"][value="own"]`); if (r) r.checked = true }
+    updatePreview()
+  }
+  if (sk === 'sval') { S.sval = t.value; $('#rate-preview').innerHTML = ratePreview(); $('#rate-save').textContent = rateSaveLabel() }
+  if (sk === 'cval') {
+    S.cval = t.value; const k2 = CLIENTS[S.cedit], v = parseAmount(S.cval), ok = v != null && v > 0, n = openOf(k2.name)
+    $('#crate-save').textContent = ok ? `Desa ${perH(v)}` : 'Desa'
+    const note = $('#crate-note'); note.textContent = crateNote(k2); note.classList.toggle('field-err', !!inputProblem(S.cval, '€') && !!S.cval.trim())
+  }
+  if (t.id === 'ack-note') S.ackNote = t.value
+  if (t.id === 'ack-date') { S.ackDate = t.value; const s0 = signalsOf(C()).find(x => x.key === S.ackKey); if (s0 && t.value) $('#ack-again').textContent = s0.again(t.value) }
+})
+document.addEventListener('change', e => {
+  const n = e.target.name
+  if (n === 'price' || n === 'over') { E[n] = e.target.value; updatePreview(); if (E[n] === 'own') $(`[data-e="${n}Own"]`)?.focus() }
+})
+// (r3) no focusin handler: reaching «Un altre» with Tab does not pick it; typing a price does
+document.addEventListener('submit', e => {
+  e.preventDefault()
+  const form = e.target, f = form.dataset.form, c = C(), by = 'Laia Puig'
+  if (f === 'ack') {
+    const key = form.dataset.key, ch = ackChoices(), until = S.ackPick === 3 ? S.ackDate : ch[S.ackPick].d
+    if (!until || until <= TODAY || until > addDays(TODAY, 30)) { $('#ack-date')?.focus(); return }
+    const sig = signalsOf(c).find(s => s.key === key)
+    S.acks[S.case] = { ...(S.acks[S.case] || {}), [key]: { until, note: S.ackNote.trim(), by, level: sig.level } }
+    S.ackOpen = false; render(); ($('#health') || $('.ackrow button'))?.focus(); toast(`Reconegut fins al ${dm(until)}.`)
+  }
+  // (r4) a number that cannot be read stops the save before anything else, with what to write instead
+  const priceField = (n, sel) => (E[n] === 'own' ? [[n + 'Own', sel]] : [])
+  const check = {
+    budget: () => unreadable([['hours', '#e-hours'], ...(E.kind === 'fixed' ? [['fixed', '#e-fixed']] : priceField('price', '[data-e="priceOwn"]'))]),
+    'budget-new': () => unreadable(E.kind === 'bank' ? [['bankHours', '#e-bhours'], ['fee', '#e-fee'], ...priceField('over', '[data-e="overOwn"]')] : [['hours', '#e-hours'], ...(E.kind === 'fixed' ? [['fixed', '#e-fixed']] : priceField('price', '[data-e="priceOwn"]'))]),
+    'bank-edit': () => unreadable([['bankHours', '#e-bhours'], ['fee', '#e-fee'], ...priceField('over', '[data-e="overOwn"]')]),
+  }
+  const bad = check[f]?.(); if (bad) return fail(...bad)
+  if (f === 'budget') {
+    const min = parseHours(E.hours), free = usedOf(c) === 0, reason = E.reason.trim(), k = c.revisions.length
+    if (!min) return fail(E.kind === 'fixed' ? 'Escriu el límit intern, en hores.' : 'Escriu les hores.', '#e-hours')
+    let rev
+    if (E.kind === 'fixed') {
+      const total = parseAmount(E.fixed); if (!total) return fail("Escriu l'import tancat.", '#e-fixed')
+      rev = { min, fixed: total }
+    } else {
+      const p = priceCents(c); if (p == null || !p) return fail('Escriu el preu per hora.', '[data-e="priceOwn"]')
+      rev = { min, price: p, from: priceFrom('price') }
+    }
+    if (sameBudget(c)) return fail('Cap canvi al pressupost: canvia les hores, el preu o l\'import, o cancel·la.', '#e-hours')
+    if (!free && !reason) return fail('Digues per què canvia: queda a l\'historial.', '#e-reason')
+    Object.assign(rev, { date: TODAY, by, reason: reason || undefined })
+    c.contract = E.kind; c.budgetMin = min
+    if (E.kind === 'fixed') c.fixed = rev.fixed; else { c.fixed = null; c.price = rev.price; c.priceFrom = rev.from }
+    if (free) c.revisions[k - 1] = rev; else c.revisions.push(rev)
+    closeForms(); render(); $('[data-act="edit"]')?.focus(); toast(free ? 'Desat.' : `Desat com a ${revLabel(k).toLowerCase()}.`)
+  }
+  if (f === 'budget-new') {
+    const used = usedOf(c), reason = E.reason.trim()
+    const needReason = () => used && !reason
+    if (E.kind === 'bank') {
+      const bh = parseHours(E.bankHours); if (!bh) return fail('Escriu les hores al mes.', '#e-bhours')
+      const fee = parseAmount(E.fee); if (fee == null) return fail('Escriu la quota mensual.', '#e-fee')
+      const over = priceCents(c, 'over'); if (!over) return fail('Escriu el preu de les hores de més.', '[data-e="overOwn"]')
+      if (needReason()) return fail("Digues per què arriba ara: queda a l'historial.", '#e-reason')
+      c.contract = 'bank'; c.bank = { hours: bh, fee, over, overFrom: priceFrom('over'), since: E.since, reason: reason || undefined, by, date: TODAY }; c.bankRevs = [c.bank]
+      c.months = buildMonths(c, c.bank); c.budgetMin = null
+    } else {
+      const min = parseHours(E.hours); if (!min) return fail(E.kind === 'fixed' ? 'Escriu el límit intern, en hores.' : 'Escriu les hores.', '#e-hours')
+      let rev
+      if (E.kind === 'fixed') { const total = parseAmount(E.fixed); if (!total) return fail("Escriu l'import tancat.", '#e-fixed'); rev = { min, fixed: total } }
+      else { const p = priceCents(c); if (!p) return fail('Escriu el preu per hora.', '[data-e="priceOwn"]'); rev = { min, price: p, from: priceFrom('price') } }
+      if (needReason()) return fail("Digues per què arriba ara: queda a l'historial.", '#e-reason')
+      c.contract = E.kind; c.budgetMin = min
+      if (E.kind === 'fixed') c.fixed = rev.fixed; else { c.price = rev.price; c.priceFrom = rev.from }
+      c.revisions = [{ ...rev, date: TODAY, by, reason: reason || undefined }]
+    }
+    S.week = null; closeForms(); render(); $('[data-act="edit"], [data-act="bedit"]')?.focus(); toast(`Pressupost desat: ${KINDS[c.contract].toLowerCase()}.`)
+  }
+  if (f === 'bank-edit') {
+    const bh = parseHours(E.bankHours); if (!bh) return fail('Escriu les hores al mes.', '#e-bhours')
+    const fee = parseAmount(E.fee); if (fee == null) return fail('Escriu la quota mensual.', '#e-fee')
+    const over = priceCents(c, 'over'); if (!over) return fail('Escriu el preu de les hores de més.', '[data-e="overOwn"]')
+    if (bankDiffOf(c)?.same) return fail('No canvia res: canvia alguna condició o cancel·la.', '#e-bhours')
+    const reason = E.reason.trim(); if (!reason) return fail("Digues per què canvia: queda a l'historial.", '#e-reason')
+    const nb = { hours: bh, fee, over, overFrom: priceFrom('over'), since: E.since, reason, by, date: TODAY }
+    const cur = c.months.at(-1)
+    // every version is kept (with its month, author and reason); a scheduled change survives an edit of the month in course
+    c.bankRevs.push(nb); c.bankRevs.sort((x, y) => (x.since < y.since ? -1 : x.since > y.since ? 1 : 0))
+    c.bank = bankNow(c)
+    if (E.since === cur.m) { cur.inc = bh; cur.rate = over } // only the month in course moves; closed months keep their hours and price
+    closeForms(); render(); $('[data-act="bedit"]')?.focus(); toast(E.since === cur.m ? `Desat: ${monthOf(cur.m)} ja fa servir les condicions noves.` : `Desat: canvien a partir de ${monthOf(nb.since)}.`)
+  }
+  if (f === 'rate') {
+    const v = parseAmount(S.sval); if (!v) { $('#rate-new')?.focus(); return }
+    if (v !== RATE.company) { RATE.prev = RATE.company; RATE.company = v; RATE.since = TODAY }
+    S.sedit = false; render(); $('[data-act="sedit"]')?.focus(); toast(`Desat: ${perH(v)}. Els projectes oberts no canvien.`)
+  }
+  if (f === 'crate') {
+    const i = Number(form.dataset.i), v = parseAmount(S.cval); if (!v) { $('#crate-new')?.focus(); return }
+    CLIENTS[i].rate = v; S.cedit = null; render(); $(`[data-act="cedit"][data-i="${i}"]`)?.focus(); toast(`Desat: ${CLIENTS[i].name} a ${perH(v)}. Els projectes oberts no canvien.`)
+  }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (S.edit) { closeForms(); render(); $('[data-act="edit"]')?.focus() }
+    else if (S.newOpen) { closeForms(); render(); $('[data-act="new-open"]')?.focus() }
+    else if (S.bedit) { closeForms(); render(); $('[data-act="bedit"]')?.focus() }
+    else if (S.ackOpen) { S.ackOpen = false; render(); $(`[data-act="ack-open"][data-key="${CSS.escape(S.ackKey)}"]`)?.focus() }
+    else if (S.sedit) { S.sedit = false; render(); $('[data-act="sedit"]')?.focus() }
+    else if (S.cedit != null) { const i = S.cedit; S.cedit = null; render(); $(`[data-act="cedit"][data-i="${i}"]`)?.focus() }
+  }
+  if (e.target.id === 'chart' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault(); const n = Number(e.target.dataset.n)
+    S.week = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : Math.max(0, Math.min(n - 1, S.week + (e.key === 'ArrowLeft' ? -1 : 1)))
+    drawChart()
+  }
+})
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawChart, 80) })
+if (S.edit) { const c = C(); if (c.contract === 'bank') { S.edit = false; openBankEdit() } else if (c.budgetMin == null) { S.edit = false; openNew() } else openEdit() }
+if (S.sedit) S.sval = amountInput(RATE.company)
+render()
+document.fonts?.ready.then(drawChart)
+
+</script>
+</body>
+</html>

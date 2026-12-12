@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="ca" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Whitespring · seguiment i economia del projecte · Claude Opus 5.5 · ronda 1</title>
+<!--
+  Proposta de Claude Opus 5.5: hores, pressupost, economia i risc del projecte. Ronda 1 (2026-12-11).
+  Decisions fixes: product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md.
+  Dades fictícies. Icones copiades d'app/utils/icons.ts; DM Sans de server/pdf/fonts (camí relatiu).
+  Paràmetres: ?case=a|b|c|d · theme=light|dark · fin=1|0 · screen=project|settings · edit=1 · ack=1 · sedit=1 · shot=1
+-->
+<style>
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../server/pdf/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");
+  font-weight: 100 1000; font-style: normal; font-display: swap;
+}
+
+/* ---------- tokens (app/assets/css/main.css, whitespring-light / whitespring-dark) ---------- */
+:root {
+  --base-100: #fbf8f2; --base-200: #f2ece0; --base-300: #342f2b; --ink: #342f2b;
+  --primary: #4d5575; --primary-content: #f8f5ef;
+  --line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --field-line: color-mix(in oklab, var(--ink) 62%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 76%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --focus: #4d5575; --late: #aa2e4a; --now: #4d5575;
+  --hatch: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tone-sky: #c9d4e6; --tone-sage: #c6d9ba; --tone-sand: #ecd8af; --tone-rose: #f9c0c4; --tone-lilac: #e1c4e5; --tone-teal: #a7d7d3;
+  --edge: var(--base-300); --edge-ink: var(--ink); --btn-edge: var(--base-300);
+  --bar: var(--ink); --bar-fill: color-mix(in oklab, var(--ink) 5%, var(--base-100)); --chrome: var(--base-100);
+  --shadow-ink: #342f2b; --nav-card-fill: var(--base-200); --nav-card-ink: #342f2b;
+  --sel-bg: var(--ink); --sel-fg: var(--base-100);
+  --zone-warn: color-mix(in oklab, var(--tone-sand) 75%, var(--base-100));
+  --zone-over: color-mix(in oklab, var(--tone-rose) 70%, var(--base-100));
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --base-100: #24211e; --base-200: #1b1917; --base-300: #8f887d; --ink: #ede6d9;
+  --primary: #8f98bd; --primary-content: #1b1917;
+  --focus: #a9b1d3; --late: #f08695; --now: #e0a94f;
+  --hatch: color-mix(in oklab, var(--ink) 22%, transparent);
+  --tone-sky: #324a63; --tone-sage: #3c4e31; --tone-sand: #5d4d2d; --tone-rose: #673c40; --tone-lilac: #553e58; --tone-teal: #205050;
+  --edge-ink: var(--base-300); --btn-edge: var(--base-300);
+  --bar: var(--primary); --bar-fill: color-mix(in oklab, var(--ink) 7%, var(--base-100)); --chrome: var(--base-200);
+  --shadow-ink: rgba(0,0,0,.5); --nav-card-ink: color-mix(in oklab, var(--base-300) 55%, var(--base-200)); --nav-card-fill: var(--base-200);
+  --sel-bg: color-mix(in oklab, var(--primary) 20%, var(--base-100)); --sel-fg: var(--ink);
+  --line: color-mix(in oklab, var(--ink) 24%, transparent);
+  --muted: color-mix(in oklab, var(--ink) 84%, transparent);
+  --edge: color-mix(in oklab, var(--base-300) 70%, var(--base-100));
+  --zone-warn: color-mix(in oklab, var(--tone-sand) 80%, var(--base-100));
+  --zone-over: color-mix(in oklab, var(--tone-rose) 80%, var(--base-100));
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--base-200); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+a { color: inherit; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.meta { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s16 { width: 16px; height: 16px; } svg.i.s14 { width: 14px; height: 14px; } svg.i.s12 { width: 12px; height: 12px; }
+[hidden] { display: none !important; }
+.link { font-weight: 600; text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.link:hover { text-decoration-thickness: 2.5px; }
+
+/* ---------- proposal band (not part of the app; hidden with ?shot) ---------- */
+.proposal { background: #e7e0d3; color: #342f2b; border-bottom: 1.5px solid #342f2b; padding: 20px 24px; font-size: 14px; }
+[data-theme="dark"] .proposal { background: #2e2a26; color: #ede6d9; border-color: #8f887d; }
+.proposal .in { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; }
+.proposal h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
+.proposal p + p { margin-top: 6px; }
+.proposal .ctl { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.proposal .ctl div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.proposal .ctl b { width: 92px; font-size: 13px; }
+.proposal .ctl button { border: 1.5px solid currentColor; border-radius: 8px; padding: 2px 10px; font-weight: 600; font-size: 13px; }
+.proposal .ctl button[aria-pressed="true"] { background: #342f2b; color: #fbf8f2; }
+[data-theme="dark"] .proposal .ctl button[aria-pressed="true"] { background: #ede6d9; color: #1b1917; }
+.proposal details summary { font-weight: 700; cursor: pointer; }
+.proposal #log { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; list-style: decimal; padding-left: 20px; font-size: 13px; }
+body.shot .proposal { display: none; }
+@media (max-width: 900px) { .proposal .in { grid-template-columns: 1fr; } }
+
+/* ---------- app shell (app/layouts/default.vue) ---------- */
+.app { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; background: var(--chrome); border-right: 1.5px solid var(--edge); display: flex; flex-direction: column; }
+.brand { height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--ink); color: var(--base-100); display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+.nav { padding: 8px 12px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.nav-group > p { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.nav-group ul { display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6.5px 10.5px; border: 1.5px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
+.nav-item > svg { color: var(--muted); }
+.nav-item:not([aria-current]):hover span { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.nav-item[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); font-weight: 600; }
+.nav-item[aria-current="page"] > svg { color: var(--ink); }
+.side-foot { margin-top: auto; padding: 24px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.account { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--base-200); padding: 10px; }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--edge-ink); font-weight: 700; font-size: 13px; color: var(--ink); }
+.avatar.sm { width: 26px; height: 26px; font-size: 11.5px; border-width: 1px; }
+
+.page { display: flex; flex-direction: column; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--chrome); border-bottom: 1.5px solid var(--edge); display: flex; align-items: center; gap: 8px; padding: 0 40px; }
+.timer { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--tone-sage); padding: 4px 6px 4px 12px; box-shadow: 2px 2px 0 var(--shadow-ink); min-width: 0; }
+.timer .dot { width: 8px; height: 8px; border-radius: 50%; background: #c0392b; flex: none; }
+.timer b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.timer .what { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 8px; background: var(--base-100); font-weight: 600; font-size: 14px; white-space: nowrap; transition: transform .08s, box-shadow .08s; text-decoration: none; }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.btn-sm { min-height: 32px; padding: 0 10px; font-size: 13.5px; }
+.btn-primary { background: var(--primary); color: var(--primary-content); border-color: var(--edge-ink); box-shadow: 2px 2px 0 var(--shadow-ink); }
+.btn-ghost { border-color: transparent; background: transparent; }
+.btn-ghost:hover { background: var(--hover); box-shadow: none; transform: none; }
+.btn-sq { width: 36px; padding: 0; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.kbd { font-size: 12px; border: 1px solid var(--field-line); border-radius: 5px; padding: 0 5px; line-height: 18px; font-weight: 500; }
+.spacer { flex: 1; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 40px 48px; display: flex; flex-direction: column; gap: 16px; }
+.tabbar, .m-only { display: none; }
+
+/* ---------- page header ---------- */
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; text-decoration: none; width: fit-content; }
+.back:hover { text-decoration: underline; }
+.ph { display: flex; align-items: flex-start; gap: 12px; margin-top: -6px; }
+.ph h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.ph .acts { margin-left: auto; display: flex; gap: 8px; }
+.pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 14px; margin-top: -6px; }
+.pmeta .pills { display: inline-flex; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1.5px solid var(--edge-ink); border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--base-100); }
+.pill.ok { background: var(--tone-sage); }
+.pill.warn { background: var(--tone-sand); }
+.pill.risk { background: var(--tone-rose); font-weight: 800; }
+.pill.na, .pill.plain { background: var(--base-200); }
+.pill.quiet { border-color: var(--line); font-weight: 600; }
+a.pill { text-decoration: none; } a.pill:hover { text-decoration: underline; }
+.minim { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mini { position: relative; display: inline-block; width: 64px; height: 8px; border: 1.5px solid var(--edge-ink); border-radius: 4px; background: var(--bar-fill); overflow: hidden; }
+.mini i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); }
+.mini b { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--ink); left: 80%; opacity: .7; }
+
+/* health strip: why the project needs attention, in one line */
+.hstrip { display: flex; align-items: stretch; border: 1.5px solid var(--edge-ink); border-radius: 12px; background: var(--base-100); overflow: hidden; box-shadow: 2px 2px 0 var(--shadow-ink); }
+.hstrip .lv { display: flex; align-items: center; gap: 6px; padding: 0 14px; font-weight: 800; font-size: 14px; border-right: 1.5px solid var(--edge-ink); white-space: nowrap; }
+.hstrip.warn .lv { background: var(--tone-sand); }
+.hstrip.risk .lv { background: var(--tone-rose); }
+.hstrip.acked { box-shadow: none; border-color: var(--line); border-style: dashed; }
+.hstrip.acked .lv { background: transparent; border-right: 1.5px dashed var(--line); font-weight: 700; }
+.hstrip .why { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 10px 9px 14px; min-width: 0; }
+.hstrip .why p { flex: 1 1 22rem; }
+.hstrip .why .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.ack { border: 1.5px solid var(--edge-ink); border-radius: 12px; background: var(--base-100); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; margin-top: -6px; }
+.ack h2 { font-size: 15px; font-weight: 800; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1.5px solid var(--btn-edge); border-radius: 999px; font-size: 13.5px; font-weight: 600; background: var(--base-100); }
+.chip[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.chip small { font-weight: 500; opacity: .85; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 600; }
+.input, .textarea, .select { border: 1.5px solid var(--field-line); border-radius: 8px; background: var(--base-100); padding: 6px 10px; min-height: 36px; font-weight: 500; font-size: 14.5px; }
+.textarea { resize: vertical; }
+.input:focus, .textarea:focus, .select:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* tabs */
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-top: 4px; }
+.tab { padding: 8px 0 10px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--ink); border-color: currentColor; font-weight: 700; }
+.msect { display: none; }
+
+/* ---------- cards ---------- */
+.card { background: var(--base-100); border: 1.5px solid var(--edge); border-radius: 14px; padding: 20px 24px; min-width: 0; }
+.card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.card-h h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.card h3 { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* tracker */
+.trk { display: flex; flex-direction: column; gap: 14px; }
+.trk-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 20px; }
+.big { display: flex; flex-direction: column; gap: 0; }
+.big .h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.big .h b { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.big .h span { font-size: 17px; font-weight: 600; }
+.big .money { font-size: 14px; margin-top: 4px; }
+.state { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
+.state .pill { height: 28px; font-size: 13.5px; padding: 0 11px; }
+
+.mwrap { position: relative; padding: 20px 0 22px; }
+.meter { position: relative; height: 30px; border: 1.5px solid var(--edge-ink); border-radius: 8px; background: var(--bar-fill); overflow: hidden; }
+.meter .zw { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--zone-warn) 0 5px, color-mix(in oklab, var(--zone-warn) 55%, var(--bar-fill)) 5px 8px); }
+.meter .zo { position: absolute; top: 0; bottom: 0; right: 0; background: var(--zone-over); }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bar); }
+.meter .over { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--late) 0 3px, color-mix(in oklab, var(--late) 55%, var(--base-100)) 3px 7px); border-left: 2px solid var(--base-100); }
+.meter .run { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--bar) 0 2px, transparent 2px 6px); border-left: 1.5px solid var(--base-100); }
+.meter .carry { position: absolute; top: 0; bottom: 0; border-right: 2.5px dashed var(--base-100); }
+.tick { position: absolute; top: 15px; height: 40px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; }
+.tick.w { background: repeating-linear-gradient(to bottom, var(--ink) 0 4px, transparent 4px 7px); }
+.tlab { position: absolute; top: 57px; font-size: 12.5px; font-weight: 600; white-space: nowrap; transform: translateX(-100%); padding-right: 6px; }
+.tlab.l { transform: none; padding: 0; left: 0; }
+.tlab.up { top: 0; }
+.tlab small { font-weight: 500; color: var(--muted); }
+.mnote { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.mnote span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 18px; height: 10px; border: 1.5px solid var(--edge-ink); border-radius: 3px; }
+.sw.f { background: var(--bar); } .sw.r { background: repeating-linear-gradient(45deg, var(--bar) 0 2px, var(--bar-fill) 2px 5px); }
+.sw.w { background: var(--zone-warn); } .sw.o { background: repeating-linear-gradient(45deg, var(--late) 0 2px, var(--base-100) 2px 5px); }
+
+.nobudget { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border: 1.5px dashed var(--field-line); border-radius: 10px; padding: 12px 14px; }
+.nobudget p { flex: 1 1 20rem; }
+
+.trk-body { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+.chart { position: relative; margin-top: 6px; border-radius: 8px; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart svg text { font-family: inherit; font-size: 12px; fill: var(--muted); font-weight: 600; }
+.chart svg text.ink { fill: var(--ink); }
+.readout { font-size: 13.5px; margin-top: 6px; min-height: 20px; }
+.readout b { font-weight: 700; }
+.who ul { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.who li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 3px; }
+.who .nm { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.who .hb { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: var(--bar-fill); border: 1px solid var(--line); overflow: hidden; }
+.who .hb i { display: block; height: 100%; background: var(--bar); }
+.who .hrs { font-size: 14px; font-weight: 700; }
+.live { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 999px; border: 1px solid var(--edge-ink); background: var(--tone-sage); white-space: nowrap; }
+.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #c0392b; }
+.who .foot { margin-top: 12px; }
+
+/* budget */
+.bud { display: flex; flex-direction: column; gap: 14px; }
+.eq { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1.25fr) 28px minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.eq.three-dot .op { font-size: 18px; }
+.op { display: grid; place-items: center; font-size: 24px; font-weight: 700; color: var(--muted); }
+.cell { border: 1.5px solid var(--edge-ink); border-radius: 10px; padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; background: var(--base-100); }
+.cell .lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.cell > b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.cell .src { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; }
+.cell .src .link { color: var(--ink); font-size: 13px; }
+.cell.derived { border-style: dashed; background: var(--bar-fill); }
+.cell.given { box-shadow: 2px 2px 0 var(--shadow-ink); }
+.bud .foot { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; }
+.hist summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); width: fit-content; }
+.hist summary:hover { color: var(--ink); }
+.hist ol { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.hist li { border-left: 2px solid var(--line); padding-left: 12px; font-size: 13.5px; }
+.hist li.cur { border-color: var(--ink); }
+.hist .r { font-weight: 700; }
+
+/* budget editor */
+.edit { display: flex; flex-direction: column; gap: 14px; }
+.seg { display: inline-flex; border: 1.5px solid var(--btn-edge); border-radius: 8px; overflow: hidden; background: var(--base-100); width: fit-content; max-width: 100%; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+.seg button + button { border-left: 1.5px solid var(--btn-edge); }
+.seg button[aria-pressed="true"] { background: var(--sel-bg); color: var(--sel-fg); }
+.inp { display: flex; align-items: center; gap: 6px; }
+.inp .input { width: 100%; min-width: 0; font-size: 20px; font-weight: 800; padding: 4px 10px; }
+.inp span { font-weight: 700; color: var(--muted); white-space: nowrap; }
+.opts { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.opt { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; border-radius: 8px; padding: 0 6px; margin: 0 -6px; cursor: pointer; }
+.opt:hover { background: var(--hover); }
+.opt input[type="radio"] { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); flex: none; }
+.opt b { font-weight: 800; }
+.opt .input { width: 84px; min-height: 30px; padding: 2px 8px; font-weight: 700; }
+.diff { font-size: 13px; font-weight: 700; }
+.ebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.callout { border-left: 3px solid var(--edge-ink); padding: 2px 0 2px 12px; font-size: 13.5px; }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+/* sessions */
+.sess summary { cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; list-style: none; }
+.sess summary::-webkit-details-marker { display: none; }
+.sess summary .chev { transition: transform .14s; }
+.sess[open] summary .chev { transform: rotate(90deg); }
+.rows { margin-top: 12px; display: flex; flex-direction: column; }
+.rows li { display: grid; grid-template-columns: 9.5rem 9rem minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: baseline; }
+.rows li:first-child { border-top: 0; }
+
+/* settings */
+.set-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 880px; }
+.rate-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 10px; }
+.rate-big b { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+table.tbl { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 6px 8px; border-bottom: 1.5px solid var(--edge); }
+.tbl td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.tbl .own { font-weight: 800; }
+
+.toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--base-100); padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; box-shadow: 3px 3px 0 var(--shadow-ink); }
+
+/* ---------- phone ---------- */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .topbar { padding: 0 16px; }
+  .topbar .d-only { display: none; }
+  .m-only { display: inline-flex; }
+  main { padding: 12px 16px 104px; gap: 12px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 64px; background: var(--chrome); border-top: 1.5px solid var(--edge); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; text-decoration: none; margin: 6px 4px; border: 1.5px solid transparent; border-radius: 8px; }
+  .tabbar a[aria-current="page"] { background: var(--nav-card-fill); border-color: var(--edge-ink); box-shadow: 0 2px 0 var(--nav-card-ink); }
+  .tabbar svg.i { width: 22px; height: 22px; }
+}
+@media (max-width: 760px) {
+  .ph { margin-top: -4px; align-items: center; }
+  .ph h1 { font-size: 24px; }
+  .ph .acts .btn span { display: none; }
+  .ph .acts .btn { width: 36px; padding: 0; }
+  .pmeta { gap: 4px 12px; font-size: 13.5px; margin-top: -4px; }
+  .pmeta .dk { display: none; }
+  .hstrip { flex-direction: column; }
+  .hstrip .lv { border-right: 0; border-bottom: 1.5px solid var(--edge-ink); padding: 6px 12px; }
+  .hstrip.acked .lv { border-bottom: 1.5px dashed var(--line); }
+  .hstrip .why { padding: 10px 12px; }
+  .hstrip .why p { flex-basis: 100%; }
+  .ack { padding: 14px; }
+  .tabs { display: none; }
+  .msect { display: block; }
+  .msect .select { width: 100%; font-weight: 700; min-height: 40px; }
+  .card { padding: 16px; }
+  .big .h b { font-size: 34px; }
+  .big .h span { font-size: 15px; }
+  .state { margin-left: 0; font-size: 15px; width: 100%; }
+  .trk-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .eq { grid-template-columns: 22px minmax(0, 1fr); gap: 6px 8px; }
+  .eq .op { grid-column: 1; font-size: 18px; place-items: start center; padding-top: 12px; }
+  .eq .cell { grid-column: 2; }
+  .eq .op-first { display: block; }
+  .rows li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .rows li .d { grid-column: 1 / 3; font-size: 12.5px; color: var(--muted); }
+  .tbl .hide-m { display: none; }
+  .sess summary .meta { display: none; }
+  .trk > .card-h .meta { flex-basis: 100%; order: 3; }
+  .seg button { padding: 0 9px; font-size: 13.5px; }
+}
+@media (min-width: 761px) { .eq .op-first { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<section class="proposal" aria-label="Proposta">
+  <div class="in">
+    <div>
+      <h1>Seguiment del projecte · Claude Opus 5.5 · ronda 1</h1>
+      <p>Una sola pestanya, <b>Seguiment</b>, amb dues peces: un <b>comptador d'hores</b> (barra amb l'avís al 80 % i el límit al 100 %, hores acumulades per setmana i qui les ha posat) i el <b>pressupost com una operació</b>: <i>hores × preu/hora = import</i>, amb d'on ve el preu i «canvia» al mateix lloc. La salut del projecte diu el motiu en una línia, amb «Ho sé…».</p>
+      <div class="ctl" role="group" aria-label="Controls de la maqueta">
+        <div><b>Cas</b><button type="button" data-set="case=a">a · per hores</button><button type="button" data-set="case=b">b · preu tancat</button><button type="button" data-set="case=c">c · sense pressupost</button><button type="button" data-set="case=d">d · bossa d'hores</button></div>
+        <div><b>Pantalla</b><button type="button" data-set="screen=project">Projecte</button><button type="button" data-set="screen=settings">Configuració · Preus</button></div>
+        <div><b>Economia</b><button type="button" data-set="fin=1">Amb permís</button><button type="button" data-set="fin=0">Sense permís</button></div>
+        <div><b>Tema</b><button type="button" data-set="theme=light">Clar</button><button type="button" data-set="theme=dark">Fosc</button></div>
+      </div>
+    </div>
+    <details open>
+      <summary>Ronda 1 · què canvia respecte d'avui i per què</summary>
+      <ol id="log">
+        <li><b>Tres subpestanyes i set targetes → una pàgina.</b> Avui Seguiment té Hores (consum, previsió, estimació restant, «més detall», sessions), Economia i Pressupost i contracte (revisions, preus per períodes, bossa, costos directes). Ara: comptador + pressupost + sessions plegades. Per què: la pregunta és una («com anem d'hores?») i la resposta ha de cabre en una pantalla.</li>
+        <li><b>Pressupost = hores × preu/hora</b>, escrit com una operació de tres caselles. L'import (vora discontínua) surt sol; mai s'escriu. En <b>preu tancat</b> l'operació gira: <i>import ÷ límit intern = preu efectiu</i>, perquè el que es fixa a mà és l'import i «40 h × 50 €/h = 2.400 €» seria una suma falsa.</li>
+        <li><b>Preu heretat a la vista</b>: «heretat de Forn Sant Pere · canvia». En editar, tres opcions amb el preu escrit (la del client, la de l'empresa, un altre) i l'import nou es recalcula mentre escrius amb la diferència («abans 3.300 € · +220 €»). Per què: zero marge d'error; mai s'ha d'endevinar d'on surt un preu.</li>
+        <li><b>Un sol comptador amb zones</b>: fins al 80 % net, del 80 al 100 % zona d'avís (ratllada), més enllà zona vermella; les marques diuen «48 h · avís» i «60 h · pressupost». Les hores en marxa surten ratllades a part (provisionals). Fora del cap: desviació, previsió, estimació restant, pressupost inicial, «sense valorar» i «sense preu».</li>
+        <li><b>Hores acumulades per setmana</b> amb les mateixes zones, la línia d'avui i l'entrega; sense línia «ideal» ni projecció (la decisió no compara amb l'avenç). Teclat: fletxes per setmana, amb la lectura escrita a sota.</li>
+        <li><b>Salut en tres paraules</b>: «Va bé», «Avís» (80 % d'hores, fita vençuda, bloquejos, sol·licituds, inactivitat) i «En risc» (100 % d'hores, entrega passada amb feina). Fora «hores per davant de l'avanç», «cost incomplet» i «bossa esgotada». Per què: avui «En risc» surt al 80 % i amb senyals que no ho són; és el que el propietari vol treure.</li>
+        <li><b>«Ho sé…» en un pas</b>: fins quan (tres dates proposades o una altra) i una nota opcional; torna a avisar sol si empitjora. Després la franja queda discontínua amb qui, fins quan i «Retira».</li>
+        <li><b>Sense pressupost</b> no és 0 %: «Sense pressupost», les hores no compten per a l'estat, i el formulari ja hi és obert amb el preu heretat proposat.</li>
+        <li><b>Bossa d'hores</b>: el comptador és el mes (incloses + les que sobren del mes anterior, amb la frontera marcada) i el gràfic són els mesos; la bossa avisa a la seva targeta i no toca l'estat del projecte.</li>
+        <li><b>Sense permís d'economia</b> no hi ha cap import ni preu, ni buits: el pressupost són només hores.</li>
+        <li><b>Configuració › Preus per hora</b> (nou): el de l'empresa i, opcional, un per client; en canviar-lo es diu què passa (els projectes nous l'hereten; els existents no canvien). Els costos interns per persona queden a la seva pestanya, amb un altre nom.</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<div class="app">
+  <aside class="side" aria-label="Menú">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">W</span>Whitespring</div>
+    <nav class="nav" aria-label="Menú principal" id="nav"></nav>
+    <div class="side-foot">
+      <a class="nav-item" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg><span>Redueix el menú</span></a>
+      <div class="account">
+        <span class="avatar" style="background: var(--tone-sand)" aria-hidden="true">L</span>
+        <span style="min-width:0;flex:1;line-height:1.25"><b style="display:block;font-size:14px">Laia Puig</b><span class="meta">laia@exemple.cat</span></span>
+      </div>
+    </div>
+  </aside>
+  <div class="page">
+    <header class="topbar">
+      <div class="timer">
+        <span class="dot" aria-hidden="true"></span>
+        <span style="min-width:0;line-height:1.2"><b>0:42:10</b><span class="what">Fitxa de producte · Web i botiga en línia</span></span>
+        <button class="btn btn-sm" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>Pausa</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn d-only" type="button"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Cerca <span class="kbd">⌘K</span></button>
+      <button class="btn btn-sq m-only" type="button" aria-label="Cerca"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+      <button class="btn btn-sq" type="button" aria-label="Avisos"><svg class="i s16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+<nav class="tabbar" aria-label="Pestanyes" id="tabbar"></nav>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+// ---------------- icons (app/utils/icons.ts) ----------------
+const I = {
+  today: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  time: '<path d="M9 3h6M12 3v3"/><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/>',
+  clients: '<circle cx="9" cy="9" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0M16 5.5a3.5 3.5 0 0 1 0 7M18 19a6 6 0 0 0-2-4.5"/>',
+  projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4v-6Z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  proposal: '<path d="M6 3h9l4 4v14H6V3Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  money: '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  right: '<path d="m10 6 6 6-6 6"/>',
+  warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/>',
+  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+}
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+
+// ---------------- formatting (exact: minutes and cents are integers) ----------------
+const MON = ['gen.', 'febr.', 'març', 'abr.', 'maig', 'juny', 'jul.', 'ag.', 'set.', 'oct.', 'nov.', 'des.']
+const MONTH_LONG = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre']
+const DOW = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.']
+const D = s => new Date(s + 'T00:00:00Z')
+const iso = d => d.toISOString().slice(0, 10)
+const addDays = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return iso(d) }
+const de = m => (/^[aeiouàèéíòóú]/i.test(m) ? "d'" : 'de ') + m
+const dm = s => { const d = D(s); return `${d.getUTCDate()} ${de(MON[d.getUTCMonth()])}` }
+const dow = s => DOW[D(s).getUTCDay()]
+const monthOf = ym => MONTH_LONG[Number(ym.slice(5, 7)) - 1]
+const monShort = ym => MON[Number(ym.slice(5, 7)) - 1]
+const mondayOf = s => { const d = D(s); const k = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - k); return iso(d) }
+function fmtMin(total) { const h = Math.floor(total / 60), m = total % 60; return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min` }
+function money(cents) {
+  const neg = cents < 0, c = Math.abs(cents), e = Math.floor(c / 100), r = c % 100
+  const int = String(e).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${neg ? '−' : ''}${int}${r ? ',' + String(r).padStart(2, '0') : ''} €`
+}
+const perH = cents => `${money(cents)}/h`
+const pct = (a, b) => `${Math.round((a / b) * 100)} %`
+// cents for hours (minutes) × price (cents/h), rounded half up to the cent
+const amountOf = (min, cph) => Math.round((min * cph) / 60)
+function parseAmount(s) { const t = String(s).trim().replace(/\./g, '').replace(',', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) return null; const [e, f = ''] = t.split('.'); return Number(e) * 100 + Number(f.padEnd(2, '0')) }
+function parseHours(s) { const t = String(s).trim().replace(',', '.'); if (!/^\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(Number(t) * 60) }
+const hoursInput = min => (min % 60 ? String(Math.round((min / 60) * 100) / 100).replace('.', ',') : String(min / 60))
+const amountInput = c => (c % 100 ? money(c).replace(' €', '') : String(c / 100))
+
+// ---------------- data (fictional) ----------------
+const TODAY = '2026-12-11'
+const COMPANY_RATE = 5000
+const PEOPLE = { lp: ['Laia Puig', 'sand'], ms: ['Marc Soler', 'sky'], nv: ['Núria Vidal', 'sage'], jc: ['Jordi Camps', 'lilac'], ar: ['Aina Roca', 'teal'] }
+const CLIENTS = [
+  { name: 'Clínica Dental Mar', rate: 6000, open: 1 },
+  { name: 'Forn Sant Pere', rate: 5500, open: 2 },
+  { name: 'Celler Can Mas', rate: null, open: 1 },
+  { name: 'Cooperativa La Vinya', rate: null, open: 1 },
+  { name: 'Ajuntament de Vallbona', rate: null, open: 1 },
+]
+const CASES = {
+  a: { name: 'Web i botiga en línia', client: 'Forn Sant Pere', clientRate: 5500, start: '2026-10-19', due: '2027-01-22', open: 14,
+    contract: 'hourly', budgetMin: 3600, price: 5500, priceFrom: 'client',
+    weeks: [120, 210, 240, 300, 180, 270, 300, 240],
+    people: [['ms', 810], ['lp', 720], ['nv', 330]], running: { who: 'ms', min: 42 },
+    revisions: [
+      { n: 1, min: 3000, price: 5500, from: 'client', date: '2026-10-19', by: 'Laia Puig' },
+      { n: 2, min: 3600, price: 5500, from: 'client', date: '2026-11-25', by: 'Laia Puig', reason: 'El client afegeix la secció de receptes a la botiga.' },
+    ],
+    costs: { cents: 8900, what: 'llicència del tema' },
+    health: { level: 'ok' },
+    tasks: ['Fitxa de producte', 'Revisió del pagament', 'Secció de receptes', 'Proves al mòbil', 'Textos legals'] },
+  b: { name: 'Identitat visual', client: 'Celler Can Mas', clientRate: null, start: '2026-11-02', due: '2027-01-29', open: 6,
+    contract: 'fixed', budgetMin: 2400, price: 5000, priceFrom: 'company', fixed: 240000,
+    weeks: [180, 360, 420, 390, 420, 270],
+    people: [['jc', 1260], ['ar', 570], ['lp', 210]], running: null,
+    revisions: [{ n: 1, min: 2400, fixed: 240000, date: '2026-11-02', by: 'Laia Puig' }],
+    costs: { cents: 0 },
+    health: { level: 'warn', signal: 'hours' },
+    tasks: ['Logotip: variacions', 'Etiquetes del vi negre', 'Manual de marca', 'Paleta i tipografies', 'Presentació al client'] },
+  c: { name: 'Pla de formació digital', client: 'Ajuntament de Vallbona', clientRate: null, start: '2026-11-16', due: '2026-12-18', open: 5,
+    contract: 'hourly', budgetMin: null, price: null,
+    weeks: [150, 240, 210, 150],
+    people: [['nv', 480], ['lp', 270]], running: null,
+    revisions: [], costs: { cents: 0 },
+    health: { level: 'warn', signal: 'milestone', milestone: 'Material del curs', mdue: '2026-12-08', pending: 2 },
+    tasks: ['Material del curs', 'Guió de la sessió 2', 'Enquesta inicial', 'Reserva de la sala'] },
+  d: { name: 'Manteniment web 2026', client: 'Cooperativa La Vinya', clientRate: null, start: '2026-01-01', due: '2026-12-31', open: 3,
+    contract: 'bank', bank: { hours: 1200, fee: 90000, over: 5000, overFrom: 'company', since: '2026-01' },
+    months: [
+      { m: '2026-07', inc: 1200, car: 0, used: 1080 }, { m: '2026-08', inc: 1200, car: 120, used: 540 },
+      { m: '2026-09', inc: 1200, car: 780, used: 1560 }, { m: '2026-10', inc: 1200, car: 420, used: 1740 },
+      { m: '2026-11', inc: 1200, car: 0, used: 960 }, { m: '2026-12', inc: 1200, car: 240, used: 1170 },
+    ],
+    people: [['ar', 690], ['ms', 480]], running: null,
+    health: { level: 'ok' },
+    tasks: ['Actualització de plugins', 'Canvi de preus a la tenda', 'Còpia de seguretat mensual', 'Correu del formulari'] },
+}
+const LEVEL = { ok: ['Va bé', 'check', 'ok'], warn: ['Avís', 'warn', 'warn'], risk: ['En risc', 'warn', 'risk'], na: ['No avaluable', 'help', 'na'] }
+
+// ---------------- state ----------------
+const qs = new URLSearchParams(location.search)
+const S = {
+  case: qs.get('case') || 'a', theme: qs.get('theme') || 'light', fin: qs.get('fin') !== '0', screen: qs.get('screen') || 'project',
+  edit: qs.has('edit'), ackOpen: qs.has('ack'), sedit: qs.has('sedit'), acks: {}, week: null, ackPick: 0,
+}
+if (qs.has('shot')) document.body.classList.add('shot')
+const C = () => CASES[S.case]
+const usedOf = c => c.weeks ? c.weeks.reduce((a, b) => a + b, 0) : 0
+
+// health: the level the reader sees; an acknowledged signal stops counting
+function healthOf(c) {
+  const ack = S.acks[S.case]
+  if (c.health.level !== 'ok' && ack) return { level: 'ok', acked: ack }
+  return c.health
+}
+
+// ---------------- shell ----------------
+function renderNav() {
+  const cur = S.screen === 'settings' ? 'settings' : 'projects'
+  const groups = [
+    ['Dia a dia', [['today', 'Avui', 'today'], ['goals', 'Objectius', 'check'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time']]],
+    ['Projectes i clients', [['clients', 'Clients', 'clients'], ['projects', 'Projectes', 'projects'], ['requests', 'Sol·licituds', 'inbox'], ['proposals', 'Propostes', 'proposal'], ['conv', 'Converses', 'chat']]],
+    ['Empresa', [['finance', 'Resum econòmic', 'money'], ['settings', 'Configuració', 'settings']]],
+  ]
+  document.getElementById('nav').innerHTML = groups.map(([g, items], gi) => `
+    <div class="nav-group" role="group" aria-labelledby="ng${gi}"><p id="ng${gi}">${g}</p><ul>
+      ${items.map(([k, l, i]) => (k === 'finance' && !S.fin) ? '' : `<li><a class="nav-item" href="#" data-go="${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a></li>`).join('')}
+    </ul></div>`).join('')
+  document.getElementById('tabbar').innerHTML = [['today', 'Avui', 'today'], ['tasks', 'Tasques', 'tasks'], ['planning', 'Planificació', 'week'], ['time', 'Temps', 'time'], ['more', 'Més', 'more']]
+    .map(([k, l, i]) => `<a href="#" data-go="${k}" ${k === 'more' ? 'aria-current="page"' : ''}>${ic(i)}${l}</a>`).join('')
+}
+
+// ---------------- project header ----------------
+function healthPill(h) {
+  const [w, i, cls] = LEVEL[h.level]
+  return `<a class="pill ${cls}" href="#health" data-act="to-health" aria-label="Salut: ${w}${h.acked ? ', amb un avís reconegut' : ''}">${ic(i, 's12')}${w}</a>`
+}
+function hoursGlance(c) {
+  if (c.contract === 'bank') {
+    const m = c.months.at(-1), av = m.inc + m.car
+    return `<span class="minim num">${miniMeter(m.used, av)}Bossa de ${monShort(m.m)} ${fmtMin(m.used)} de ${fmtMin(av)}</span>`
+  }
+  const u = usedOf(c)
+  if (c.budgetMin == null) return `<span class="minim num">${fmtMin(u)} · sense pressupost</span>`
+  return `<span class="minim num">${miniMeter(u, c.budgetMin)}${fmtMin(u)} de ${fmtMin(c.budgetMin)}</span>`
+}
+function miniMeter(u, t) { return `<span class="mini" aria-hidden="true"><i style="width:${Math.min(100, (u / t) * 100)}%"></i><b></b></span>` }
+
+function signalText(c) {
+  const h = c.health
+  if (h.signal === 'hours') { const u = usedOf(c); return `<b>Hores:</b> ${fmtMin(u)} de ${fmtMin(c.budgetMin)} (${pct(u, c.budgetMin)}). L'avís salta al 80 %; al 100 % passa a «En risc».` }
+  if (h.signal === 'milestone') return `<b>Fita «${h.milestone}»</b> vençuda el ${dm(h.mdue)}, amb ${h.pending} tasques pendents.`
+  return ''
+}
+function signalShort(c) { const h = c.health; return h.signal === 'hours' ? `Hores al ${pct(usedOf(c), c.budgetMin)}` : `Fita «${h.milestone}» vençuda` }
+function untilWorse(c) { return c.health.signal === 'hours' ? 'Torna a avisar abans si arriba al 100 %.' : 'Torna a avisar abans si s\'hi afegeix una tasca pendent o una altra fita vençuda.' }
+
+function healthStrip(c) {
+  const h = healthOf(c)
+  if (h.acked) {
+    const a = h.acked
+    return `<section id="health" class="hstrip acked" aria-label="Salut del projecte" tabindex="-1">
+      <div class="lv">${ic('check', 's16')}Reconegut</div>
+      <div class="why"><p>${signalShort(c)} · no compta fins al <b>${dm(a.until)}</b> · ${a.by}${a.note ? ` · «${esc(a.note)}»` : ''}</p>
+        <div class="acts"><button class="btn btn-sm btn-ghost" type="button" data-act="ack-withdraw"><span class="link">Retira</span></button></div></div>
+    </section>`
+  }
+  if (h.level === 'ok') return ''
+  const [w, i, cls] = LEVEL[h.level]
+  return `<section id="health" class="hstrip ${cls}" aria-label="Salut del projecte: ${w}" tabindex="-1">
+      <div class="lv">${ic(i, 's16')}${w}</div>
+      <div class="why"><p>${signalText(c)}</p>
+        <div class="acts">
+          ${c.health.signal === 'milestone' ? `<a class="btn btn-sm" href="#">Obre la fita</a>` : ''}
+          <button class="btn btn-sm" type="button" data-act="ack-open" aria-expanded="${S.ackOpen}" aria-controls="ack">Ho sé…</button>
+        </div>
+      </div>
+    </section>
+    ${S.ackOpen ? ackForm(c) : ''}`
+}
+function ackChoices() {
+  return [
+    { d: '2026-12-18', l: 'Divendres vinent' },
+    { d: '2026-12-31', l: 'Fi de mes' },
+    { d: '2027-01-08', l: 'Després de festes' },
+  ]
+}
+function ackForm(c) {
+  const ch = ackChoices()
+  return `<form id="ack" class="ack" data-form="ack" aria-labelledby="ack-h">
+    <h2 id="ack-h">Ho sé: no ho comptis fins al…</h2>
+    <div class="chips" role="group" aria-label="Fins quan">
+      ${ch.map((x, k) => `<button type="button" class="chip" data-ack-pick="${k}" aria-pressed="${S.ackPick === k}">${x.l} <small>${dow(x.d)} ${dm(x.d)}</small></button>`).join('')}
+      <button type="button" class="chip" data-ack-pick="3" aria-pressed="${S.ackPick === 3}">Una altra data</button>
+    </div>
+    ${S.ackPick === 3 ? `<label class="field" style="max-width:220px">Data<input class="input" type="date" id="ack-date" min="${addDays(TODAY, 1)}" max="${addDays(TODAY, 30)}" value="${addDays(TODAY, 14)}"><span class="meta">De demà a d'aquí a 30 dies.</span></label>` : ''}
+    <label class="field"><span>Nota <span class="meta" style="font-weight:500">(opcional; la veu qui veu el projecte)</span></span><input class="input" id="ack-note" maxlength="200" placeholder="Per exemple: les 6 h que queden són de revisió, pactat amb el client"></label>
+    <p class="meta">${untilWorse(c)}</p>
+    <div class="ebar"><button class="btn btn-primary" type="submit">Desa</button><button class="btn btn-ghost" type="button" data-act="ack-cancel">Cancel·la</button></div>
+  </form>`
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])
+
+// ---------------- meter ----------------
+// Scale: the budget fills the bar; over budget, the scale grows so the overflow shows past the 100 % mark.
+function meter({ used, total, running = 0, carry = 0, fin, limitWord, cph }) {
+  const scale = Math.max(total, used + running) * (used + running > total ? 1.06 : 1)
+  const p = v => (v / scale) * 100
+  const warn = total * 0.8
+  const inBudget = Math.min(used, total)
+  const lab100 = `${fmtMin(total)}${fin && cph ? ` · ${money(amountOf(total, cph))}` : ''} <small>${limitWord}</small>`
+  return `<div class="mwrap">
+    <div class="meter" role="img" aria-label="${fmtMin(used)} de ${fmtMin(total)} (${pct(used, total)}). Avís al 80 % (${fmtMin(Math.round(warn))}), ${limitWord} a ${fmtMin(total)}.${running ? ` A més, ${fmtMin(running)} en marxa.` : ''}">
+      <span class="zw" style="left:${p(warn)}%;width:${p(total) - p(warn)}%"></span>
+      ${scale > total ? `<span class="zo" style="left:${p(total)}%"></span>` : ''}
+      <span class="fill" style="width:${p(inBudget)}%"></span>
+      ${carry ? `<span class="carry" style="left:0;width:${p(carry)}%"></span>` : ''}
+      ${used > total ? `<span class="over" style="left:${p(total)}%;width:${p(used) - p(total)}%"></span>` : ''}
+      ${running ? `<span class="run" style="left:${p(used)}%;width:${Math.max(p(running), 0.8)}%"></span>` : ''}
+    </div>
+    <span class="tick w" style="left:${p(warn)}%"></span><span class="tick" style="left:${p(total)}%"></span>
+    <span class="tlab l num">0</span>
+    <span class="tlab up num" style="left:${p(warn)}%">${fmtMin(Math.round(warn))} <small>avís</small></span>
+    <span class="tlab num" style="left:calc(${p(total)}% + ${scale > total ? '0px' : '1px'})">${lab100}</span>
+  </div>`
+}
+function stateOf(used, total) {
+  if (used > total) return `<span class="pill risk">${ic('warn', 's14')}En risc</span><span class="num">${fmtMin(used - total)} de més</span>`
+  if (used >= total * 0.8) return `<span class="pill warn">${ic('warn', 's14')}Avís</span><span class="num">queden ${fmtMin(total - used)}</span>`
+  return `<span class="num">Queden ${fmtMin(total - used)}</span>`
+}
+
+// ---------------- tracker ----------------
+function whoList(c, total, title) {
+  const max = Math.max(...c.people.map(p => p[1]))
+  return `<div class="who"><h3>${title}</h3><ul>
+    ${c.people.map(([id, min]) => { const [n, tone] = PEOPLE[id]; const run = c.running && c.running.who === id
+      return `<li><span class="avatar sm" style="background:var(--tone-${tone})" aria-hidden="true">${n[0]}</span>
+        <span class="nm">${n}${run ? `<span class="live">en marxa ${fmtMin(c.running.min)}</span>` : ''}</span>
+        <span class="hrs num">${fmtMin(min)}</span>
+        <span class="hb" aria-hidden="true"><i style="width:${(min / max) * 100}%"></i></span></li>` }).join('')}
+  </ul></div>`
+}
+function tracker(c) {
+  if (c.contract === 'bank') return trackerBank(c)
+  const u = usedOf(c)
+  const range = `Del ${dm(c.start)} a avui · entrega el ${dm(c.due)}`
+  const head = `<div class="card-h"><h2 id="trk-h">Hores</h2><span class="meta">${range}</span><span class="spacer"></span>
+    <a class="btn btn-sm btn-ghost" href="#sessions" data-act="to-sessions">${ic('time', 's16')}Sessions</a></div>`
+  if (c.budgetMin == null) {
+    return `<section class="card trk" aria-labelledby="trk-h">${head}
+      <div class="trk-top"><div class="big"><div class="h"><b class="num">${fmtMin(u)}</b><span>fetes</span></div></div>
+        <div class="state"><span class="pill plain">${ic('help', 's14')}Sense pressupost</span></div></div>
+      <div class="nobudget"><p>No hi ha cap límit per comparar-les, i per això <b>les hores no compten per a l'estat del projecte</b>.</p>
+        ${S.fin ? `<a class="btn btn-primary" href="#bud-new-hours" data-act="to-budget">Posa pressupost</a>` : `<span class="meta">El pressupost el posa qui porta l'economia.</span>`}</div>
+      <div class="trk-body"><div><h3>Hores acumulades per setmana</h3>${chartSlot()}</div>${whoList(c, u, 'Qui hi ha posat hores')}</div>
+    </section>`
+  }
+  const fixed = c.contract === 'fixed'
+  const limitWord = fixed ? 'límit intern' : 'pressupost'
+  const run = c.running ? c.running.min : 0
+  let moneyLine = ''
+  if (S.fin) moneyLine = fixed
+    ? `<p class="money muted num">Preu tancat ${money(c.fixed)} · ${fmtMin(c.budgetMin)} de límit intern</p>`
+    : `<p class="money muted num">${money(amountOf(u, c.price))} de ${money(amountOf(c.budgetMin, c.price))} · a ${perH(c.price)}</p>`
+  return `<section class="card trk" aria-labelledby="trk-h">${head}
+    <div class="trk-top">
+      <div class="big"><div class="h"><b class="num">${fmtMin(u)}</b><span class="num">de ${fmtMin(c.budgetMin)} · ${pct(u, c.budgetMin)}</span></div>${moneyLine}</div>
+      <div class="state">${stateOf(u, c.budgetMin)}</div>
+    </div>
+    ${meter({ used: u, total: c.budgetMin, running: run, fin: S.fin && !fixed, limitWord, cph: c.price })}
+    <div class="mnote"><span><i class="sw f"></i>Tancades</span>${run ? `<span><i class="sw r"></i>En marxa (encara no compten)</span>` : ''}<span><i class="sw w"></i>Zona d'avís, del 80 al 100 %</span></div>
+    <div class="trk-body"><div><h3>Hores acumulades per setmana</h3>${chartSlot()}</div>${whoList(c, u, 'Qui hi ha posat hores')}</div>
+  </section>`
+}
+function trackerBank(c) {
+  const m = c.months.at(-1), av = m.inc + m.car, last = addDays(TODAY, 20)
+  return `<section class="card trk" aria-labelledby="trk-h">
+    <div class="card-h"><h2 id="trk-h">Bossa d'hores · ${monthOf(m.m)}</h2><span class="meta">${fmtMin(c.bank.hours)} al mes · les que sobren valen un mes més</span><span class="spacer"></span>
+      <a class="btn btn-sm btn-ghost" href="#sessions" data-act="to-sessions">${ic('time', 's16')}Sessions</a></div>
+    <div class="trk-top">
+      <div class="big"><div class="h"><b class="num">${fmtMin(m.used)}</b><span class="num">de ${fmtMin(av)} · ${pct(m.used, av)}</span></div>
+        ${S.fin ? `<p class="money muted num">Quota de ${monthOf(m.m)} ${money(c.bank.fee)} · hores de més: cap</p>` : ''}</div>
+      <div class="state">${stateOf(m.used, av)}</div>
+    </div>
+    ${meter({ used: m.used, total: av, carry: m.car, limitWord: 'aquest mes' })}
+    <div class="mnote"><span><i class="sw f"></i>Gastades</span><span><i class="sw" style="border-style:dashed;border-color:var(--muted)"></i>${fmtMin(m.car)} que sobren de ${monthOf(c.months.at(-2).m)} (es gasten primer; caduquen el 31 de des.)</span><span><i class="sw w"></i>Zona d'avís</span></div>
+    <p class="meta">La bossa avisa aquí al 80 % i al 100 %; no canvia l'estat del projecte.</p>
+    <div class="trk-body"><div><h3>Mes a mes</h3>${chartSlot()}</div>${whoList(c, m.used, `Qui hi ha posat hores al ${monthOf(m.m)}`)}</div>
+  </section>`
+}
+const chartSlot = () => `<div class="chart" id="chart" tabindex="0" role="group" aria-roledescription="gràfic" aria-label="${C().contract === 'bank' ? 'Hores de la bossa mes a mes' : 'Hores acumulades per setmana'}. Fes servir les fletxes per anar d'un ${C().contract === 'bank' ? 'mes' : 'a setmana'} a l'altre." aria-describedby="readout"></div><p class="readout" id="readout" aria-live="polite"></p>`
+
+// ---------------- charts (drawn after layout, at the real width) ----------------
+function weeksOf(c) { const out = []; let w = mondayOf(c.start); const end = mondayOf(c.due); while (w <= end) { out.push(w); w = addDays(w, 7) } return out }
+function drawChart() {
+  const el = document.getElementById('chart'); if (!el) return
+  const c = C()
+  if (c.contract === 'bank') return drawMonths(el, c)
+  const W = el.clientWidth, phone = W < 520, H = phone ? 180 : 220
+  const padL = 40, padR = 8, padT = 22, padB = 24
+  const weeks = weeksOf(c), n = weeks.length, xw = (W - padL - padR) / n
+  const x = i => padL + i * xw
+  const cum = []; let s = 0; for (const m of c.weeks) { s += m; cum.push(s) }
+  const budget = c.budgetMin
+  const top = Math.max(budget ? budget * 1.18 : 0, s * 1.25, 600)
+  const y = v => padT + (H - padT - padB) * (1 - v / top)
+  const last = c.weeks.length - 1
+  const todayFrac = ((D(TODAY) - D(weeks[last])) / 864e5 + 1) / 7
+  const endX = i => (i < last ? x(i + 1) : x(last) + xw * todayFrac)
+  if (S.week == null || S.week > last) S.week = last
+  const step = top > 4800 ? 1200 : top > 2400 ? 600 : 300
+  let g = ''
+  for (let v = step; v < top; v += step) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60} h</text>`
+  g += `<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+  let zones = ''
+  if (budget) {
+    zones = `<rect x="${padL}" y="${y(budget)}" width="${W - padL - padR}" height="${y(budget * 0.8) - y(budget)}" fill="var(--zone-warn)" opacity=".75"/>
+      <rect x="${padL}" y="${padT}" width="${W - padL - padR}" height="${y(budget) - padT}" fill="var(--zone-over)" opacity=".45"/>
+      <line x1="${padL}" x2="${W - padR}" y1="${y(budget)}" y2="${y(budget)}" stroke="var(--ink)" stroke-width="2"/>
+      <line x1="${padL}" x2="${W - padR}" y1="${y(budget * 0.8)}" y2="${y(budget * 0.8)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text class="ink" x="${padL + 6}" y="${y(budget) - 5}">${fmtMin(budget)} · ${c.contract === 'fixed' ? 'límit intern' : 'pressupost'}</text>
+      <text class="ink" x="${padL + 6}" y="${y(budget * 0.8) - 5}">${fmtMin(Math.round(budget * 0.8))} · avís</text>`
+  }
+  // months on the axis
+  let months = '', prev = ''
+  weeks.forEach((w, i) => { const mo = w.slice(0, 7); const d = D(w).getUTCDate(); if (mo !== prev) { if (i === 0 || d <= 7) months += `<text x="${x(i) + 3}" y="${H - 6}">${MON[Number(w.slice(5, 7)) - 1]}</text><line x1="${x(i)}" x2="${x(i)}" y1="${y(0)}" y2="${y(0) + 5}" stroke="var(--edge-ink)"/>`; prev = mo } })
+  // area + line (cumulative at the end of each week; the current week ends today)
+  const pts = [[x(0), y(0)], ...cum.map((v, i) => [endX(i), y(v)])]
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')
+  const area = `${line}L${pts.at(-1)[0].toFixed(1)},${y(0)}Z`
+  const tx = endX(last), dueX = x(n - 1) + xw * (((D(c.due) - D(weeks[n - 1])) / 864e5 + 1) / 7)
+  const sel = S.week
+  const selBand = `<rect x="${x(sel)}" y="${padT}" width="${(sel < last ? xw : xw * todayFrac)}" height="${y(0) - padT}" fill="var(--hover)"/>`
+  const dots = cum.map((v, i) => `<circle cx="${endX(i)}" cy="${y(v)}" r="${i === sel ? 5.5 : 3}" fill="${i === sel ? 'var(--base-100)' : 'var(--bar)'}" stroke="var(--bar)" stroke-width="${i === sel ? 2.5 : 0}"/>`).join('')
+  const markers = `<line x1="${tx}" x2="${tx}" y1="${padT - 6}" y2="${y(0)}" stroke="var(--now)" stroke-width="2"/>
+    <text x="${tx}" y="${padT - 10}" text-anchor="middle" style="fill:var(--now);font-weight:800">Avui</text>
+    <line x1="${dueX}" x2="${dueX}" y1="${padT - 6}" y2="${y(0)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="2 3"/>
+    <text class="ink" x="${dueX - 4}" y="${dueX - tx < 130 ? padT + 12 : padT - 10}" text-anchor="end">Entrega ${phone ? '' : dm(c.due)}</text>`
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${zones}${g}${selBand}
+    <path d="${area}" fill="color-mix(in oklab, var(--bar) 18%, transparent)"/><path d="${line}" fill="none" stroke="var(--bar)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${dots}${markers}${months}</svg>`
+  el.dataset.n = String(last + 1)
+  el.onclick = e => { const r = el.getBoundingClientRect(); const i = Math.floor((e.clientX - r.left - padL) / xw); if (i >= 0 && i <= last) { S.week = i; drawChart() } }
+  const wk = weeks[sel], cur = sel === last
+  document.getElementById('readout').innerHTML = `Setmana del <b>${dm(wk)}</b>${cur ? ' (en curs)' : ''}: <b class="num">${fmtMin(c.weeks[sel])}</b> · acumulat <b class="num">${fmtMin(cum[sel])}</b>${budget ? ` de ${fmtMin(budget)} (${pct(cum[sel], budget)})` : ''}`
+}
+function drawMonths(el, c) {
+  const W = el.clientWidth, phone = W < 520, H = phone ? 180 : 210
+  const padL = 36, padR = 6, padT = 22, padB = 38
+  const ms = c.months, n = ms.length, slot = (W - padL - padR) / n
+  const top = Math.max(...ms.map(m => Math.max(m.inc + m.car, m.used))) * 1.15
+  const y = v => padT + (H - padT - padB) * (1 - v / top)
+  const bw = Math.min(54, slot * 0.56)
+  if (S.week == null || S.week > n - 1) S.week = n - 1
+  let g = ''
+  for (let v = 600; v < top; v += 600) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60} h</text>`
+  g += `<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+  let bars = ''
+  ms.forEach((m, i) => {
+    const av = m.inc + m.car, cx = padL + slot * i + slot / 2, x0 = cx - bw / 2, cur = i === n - 1, sel = i === S.week
+    const inn = Math.min(m.used, av), over = Math.max(0, m.used - av)
+    if (sel) bars += `<rect x="${padL + slot * i + 2}" y="${padT - 4}" width="${slot - 4}" height="${y(0) - padT + 4}" rx="6" fill="var(--hover)"/>`
+    bars += `<rect x="${x0}" y="${y(av)}" width="${bw}" height="${y(0) - y(av)}" rx="4" fill="var(--bar-fill)" stroke="var(--edge-ink)" stroke-width="1.5"/>`
+    bars += `<rect x="${x0 + 1}" y="${y(av)}" width="${bw - 2}" height="${y(av * 0.8) - y(av)}" fill="var(--zone-warn)" opacity=".9"/>`
+    bars += `<rect x="${x0}" y="${y(inn)}" width="${bw}" height="${y(0) - y(inn)}" rx="${inn >= av ? 4 : 2}" fill="var(--bar)"/>`
+    if (over) bars += `<rect x="${x0}" y="${y(m.used)}" width="${bw}" height="${y(av) - y(m.used)}" fill="url(#hatch-over)" stroke="var(--late)" stroke-width="1.5"/>`
+    bars += `<text class="ink" x="${cx}" y="${y(Math.max(av, m.used)) - 6}" text-anchor="middle">${fmtMin(m.used).replace(' min', '')}</text>`
+    bars += `<text x="${cx}" y="${H - 20}" text-anchor="middle" class="${cur ? 'ink' : ''}" style="${cur ? 'font-weight:800' : ''}">${monShort(m.m)}</text>`
+    if (over) bars += `<text x="${cx}" y="${H - 5}" text-anchor="middle" style="fill:var(--late);font-weight:800">+${fmtMin(over)}</text>`
+    else if (cur) bars += `<text x="${cx}" y="${H - 5}" text-anchor="middle" style="fill:var(--now);font-weight:800">en curs</text>`
+  })
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><pattern id="hatch-over" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--base-100)"/><rect width="3" height="6" fill="var(--late)"/></pattern></defs>${g}${bars}</svg>`
+  el.dataset.n = String(n)
+  el.onclick = e => { const r = el.getBoundingClientRect(); const i = Math.floor((e.clientX - r.left - padL) / slot); if (i >= 0 && i < n) { S.week = i; drawChart() } }
+  const m = ms[S.week], av = m.inc + m.car, over = Math.max(0, m.used - av), cur = S.week === n - 1
+  const prevM = S.week > 0 ? monthOf(ms[S.week - 1].m) : 'el mes anterior'
+  const name = monthOf(m.m)[0].toUpperCase() + monthOf(m.m).slice(1)
+  const tail = over ? ` · <b>${fmtMin(over)} de més</b>${S.fin ? `, ${money(amountOf(over, c.bank.over))} a ${perH(c.bank.over)}` : ''}`
+    : cur ? ` · queden ${fmtMin(av - m.used)}` : av > m.used ? ` · en van sobrar ${fmtMin(av - m.used)}` : ''
+  document.getElementById('readout').innerHTML = `<b>${name}</b>${cur ? ' (en curs)' : ''}: <b class="num">${fmtMin(m.used)}</b> de ${fmtMin(av)}${m.car ? ` (${fmtMin(m.inc)} + ${fmtMin(m.car)} de ${prevM})` : ''}${tail}`
+}
+
+// ---------------- budget ----------------
+function srcPrice(from, c) { return from === 'client' ? `heretat de ${c.client}` : from === 'company' ? `heretat de l'empresa` : `propi d'aquest projecte` }
+function budgetCard(c) {
+  if (c.contract === 'bank') return bankCard(c)
+  if (c.budgetMin == null) return newBudgetCard(c)
+  if (S.edit && S.fin) return editCard(c)
+  const fixed = c.contract === 'fixed'
+  const cur = c.revisions.at(-1)
+  const kind = fixed ? 'Preu tancat' : 'Per hores'
+  let eq
+  if (!S.fin) {
+    eq = `<div class="eq" style="grid-template-columns:minmax(0,18rem)"><div class="cell"><span class="lbl">${fixed ? 'Límit intern' : 'Hores pressupostades'}</span><b class="num">${fmtMin(c.budgetMin)}</b></div></div>`
+  } else if (fixed) {
+    eq = `<div class="eq">
+      <span class="op op-first" aria-hidden="true"></span>
+      <div class="cell given"><span class="lbl">Import tancat</span><b class="num">${money(c.fixed)}</b><span class="src">${ic('lock', 's12')}fixat a mà · <button class="link" type="button" data-act="edit">canvia</button></span></div>
+      <span class="op" aria-label="dividit per">÷</span>
+      <div class="cell given"><span class="lbl">Límit intern</span><b class="num">${fmtMin(c.budgetMin)}</b><span class="src">les hores que hi caben</span></div>
+      <span class="op" aria-label="igual a">=</span>
+      <div class="cell derived"><span class="lbl">Equival a</span><b class="num">${perH(Math.round(c.fixed / (c.budgetMin / 60)))}</b><span class="src">l'empresa cobra ${perH(COMPANY_RATE)}</span></div>
+    </div>`
+  } else {
+    eq = `<div class="eq">
+      <span class="op op-first" aria-hidden="true"></span>
+      <div class="cell given"><span class="lbl">Hores</span><b class="num">${fmtMin(c.budgetMin)}</b><span class="src">pressupostades</span></div>
+      <span class="op" aria-label="per">×</span>
+      <div class="cell given"><span class="lbl">Preu per hora</span><b class="num">${perH(c.price)}</b><span class="src">${srcPrice(c.priceFrom, c)} · <button class="link" type="button" data-act="edit" aria-label="Canvia el preu per hora">canvia</button></span></div>
+      <span class="op" aria-label="igual a">=</span>
+      <div class="cell derived"><span class="lbl">Import</span><b class="num">${money(amountOf(c.budgetMin, c.price))}</b><span class="src">surt sol</span></div>
+    </div>`
+  }
+  const revWord = cur.n === 1 ? 'Inicial' : `Revisió ${cur.n}`
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <div class="card-h"><h2 id="bud-h">Pressupost</h2><span class="pill quiet">${kind}</span><span class="spacer"></span>
+      ${S.fin ? `<button class="btn btn-sm" type="button" data-act="edit">${ic('edit', 's16')}Canvia el pressupost</button>` : ''}</div>
+    ${eq}
+    <div class="foot"><span class="muted">${revWord}, des del ${dm(cur.date)} · ${cur.by}</span>
+      ${S.fin && c.costs.cents ? `<span>Despeses directes del projecte: <b class="num">${money(c.costs.cents)}</b> <span class="muted">(${c.costs.what}, a part del pressupost)</span></span>` : ''}</div>
+    ${history(c)}
+  </section>`
+}
+function history(c) {
+  if (c.revisions.length < 2) return ''
+  return `<details class="hist"><summary>Historial · ${c.revisions.length} versions</summary><ol>
+    ${[...c.revisions].reverse().map((r, k) => `<li class="${k === 0 ? 'cur' : ''}"><span class="r">${r.n === 1 ? 'Inicial' : `Revisió ${r.n}`}</span> · ${dm(r.date)} · ${r.by}${k === 0 ? ' · <b>vigent</b>' : ''}<br>
+      <span class="num">${fmtMin(r.min)}${S.fin ? (r.fixed ? ` · ${money(r.fixed)} tancat` : ` × ${perH(r.price)} = ${money(amountOf(r.min, r.price))}`) : ''}</span>${r.reason ? `<br><span class="muted">«${r.reason}»</span>` : ''}</li>`).join('')}
+  </ol></details>`
+}
+// editor state
+const E = { kind: null, hours: '', price: 'client', own: '', amountMode: 'fixed', fixed: '', reason: '' }
+function openEdit() {
+  const c = C()
+  Object.assign(E, { kind: c.contract, hours: hoursInput(c.budgetMin), price: c.priceFrom || 'company', own: c.priceFrom === 'own' ? amountInput(c.price) : '', amountMode: 'fixed', fixed: c.fixed ? amountInput(c.fixed) : '', reason: '' })
+  S.edit = true
+}
+function priceCents(c) { return E.price === 'client' ? c.clientRate : E.price === 'company' ? COMPANY_RATE : parseAmount(E.own) }
+function priceOptions(c, name) {
+  return `<div class="opts">
+    ${c.clientRate ? `<label class="opt"><input type="radio" name="${name}" value="client" ${E.price === 'client' ? 'checked' : ''}><span><b class="num">${perH(c.clientRate)}</b> · la de ${c.client}</span></label>` : ''}
+    <label class="opt"><input type="radio" name="${name}" value="company" ${E.price === 'company' ? 'checked' : ''}><span><b class="num">${perH(COMPANY_RATE)}</b> · la de l'empresa${c.clientRate ? '' : ` <span class="muted">(${c.client} no en té)</span>`}</span></label>
+    <label class="opt"><input type="radio" name="${name}" value="own" ${E.price === 'own' ? 'checked' : ''}><span>Un altre:</span><input class="input num" data-e="own" inputmode="decimal" aria-label="Preu per hora propi, en euros" value="${esc(E.own)}" ${E.price === 'own' ? '' : 'tabindex="-1"'}><span class="muted">€/h</span></label>
+  </div>`
+}
+function editCard(c) {
+  if (E.kind == null) openEdit()
+  const cur = c.revisions.at(-1), nextN = cur.n + 1
+  const kinds = [['hourly', 'Per hores'], ['fixed', 'Preu tancat'], ['bank', "Bossa d'hores"]]
+  let body
+  if (E.kind === 'fixed') {
+    body = `<div class="eq">
+      <span class="op op-first" aria-hidden="true"></span>
+      <fieldset class="cell"><legend class="lbl">Import tancat</legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="amode" value="fixed" ${E.amountMode === 'fixed' ? 'checked' : ''}><span>Fixat a mà:</span><input class="input num" data-e="fixed" inputmode="decimal" aria-label="Import tancat, en euros" value="${esc(E.fixed)}" style="width:96px"><span class="muted">€</span></label>
+          <label class="opt"><input type="radio" name="amode" value="calc" ${E.amountMode === 'calc' ? 'checked' : ''}><span>Hores × <b class="num">${perH(COMPANY_RATE)}</b> de l'empresa</span></label>
+        </div></fieldset>
+      <span class="op" aria-hidden="true">÷</span>
+      <label class="cell"><span class="lbl">Límit intern</span><span class="inp"><input class="input num" data-e="hours" inputmode="decimal" value="${esc(E.hours)}" aria-describedby="e-diff"><span>h</span></span></label>
+      <span class="op" aria-hidden="true">=</span>
+      <div class="cell derived" aria-live="polite"><span class="lbl">Equival a</span><b class="num" id="e-amt"></b><span class="src diff" id="e-diff"></span></div>
+    </div>`
+  } else if (E.kind === 'hourly') {
+    body = `<div class="eq">
+      <span class="op op-first" aria-hidden="true"></span>
+      <label class="cell"><span class="lbl">Hores</span><span class="inp"><input class="input num" id="e-hours" data-e="hours" inputmode="decimal" value="${esc(E.hours)}"><span>h</span></span></label>
+      <span class="op" aria-hidden="true">×</span>
+      <fieldset class="cell"><legend class="lbl">Preu per hora</legend>${priceOptions(c, 'price')}</fieldset>
+      <span class="op" aria-hidden="true">=</span>
+      <div class="cell derived" aria-live="polite"><span class="lbl">Import</span><b class="num" id="e-amt"></b><span class="src diff" id="e-diff"></span></div>
+    </div>`
+  } else {
+    body = `<p class="callout">Passar a bossa d'hores tanca aquest pressupost i obre unes condicions mensuals (hores al mes, quota i preu de les hores de més) des del mes que triïs. Les hores ja fetes no canvien.</p>`
+  }
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <form class="edit" data-form="budget">
+      <div class="card-h"><h2 id="bud-h">Canvia el pressupost</h2><span class="spacer"></span><span class="meta">Ara: ${fmtMin(c.budgetMin)}${c.fixed ? ` · ${money(c.fixed)} tancat` : ` × ${perH(c.price)} = ${money(amountOf(c.budgetMin, c.price))}`}</span></div>
+      <div class="seg" role="group" aria-label="Tipus de contracte">${kinds.map(([k, l]) => `<button type="button" data-kind="${k}" aria-pressed="${E.kind === k}">${l}</button>`).join('')}</div>
+      ${body}
+      <label class="field">Per què canvia?<textarea class="textarea" data-e="reason" rows="2" maxlength="500" required placeholder="Per exemple: el client afegeix una secció nova">${esc(E.reason)}</textarea>
+        <span class="meta" style="font-weight:500">Es desa com a revisió ${nextN}; les anteriors queden a l'historial. Les hores ja fetes no canvien.</span></label>
+      <div class="ebar"><button class="btn btn-primary" type="submit">Desa la revisió ${nextN}</button><button class="btn btn-ghost" type="button" data-act="edit-cancel">Cancel·la</button><span class="meta">Esc també cancel·la</span></div>
+    </form>
+  </section>`
+}
+function updateEditPreview() {
+  const c = C(), amt = document.getElementById('e-amt'), diff = document.getElementById('e-diff'); if (!amt) return
+  const min = parseHours(E.hours)
+  if (E.kind === 'fixed') {
+    const total = E.amountMode === 'fixed' ? parseAmount(E.fixed) : (min != null ? amountOf(min, COMPANY_RATE) : null)
+    if (min == null || !min || total == null) { amt.textContent = '—'; diff.textContent = 'Falten hores o import'; return }
+    amt.textContent = perH(Math.round(total / (min / 60)))
+    diff.textContent = E.amountMode === 'calc' ? `import: ${money(total)}` : (total !== c.fixed ? `abans ${money(c.fixed)} · ${total > c.fixed ? '+' : '−'}${money(Math.abs(total - c.fixed))}` : `l'empresa cobra ${perH(COMPANY_RATE)}`)
+    return
+  }
+  const p = priceCents(c)
+  if (min == null || p == null) { amt.textContent = '—'; diff.textContent = min == null ? 'Escriu les hores' : 'Escriu el preu'; return }
+  const now = amountOf(min, p), was = amountOf(c.budgetMin, c.price)
+  amt.textContent = money(now)
+  diff.textContent = now === was ? 'igual que ara' : `abans ${money(was)} · ${now > was ? '+' : '−'}${money(Math.abs(now - was))}`
+}
+function newBudgetCard(c) {
+  if (!S.fin) return `<section class="card bud" id="budget" aria-labelledby="bud-h"><div class="card-h"><h2 id="bud-h">Pressupost</h2></div><p>Encara no en té. El posa qui porta l'economia.</p></section>`
+  if (E.kind == null) Object.assign(E, { kind: 'hourly', hours: '', price: c.clientRate ? 'client' : 'company', own: '' })
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <form class="edit" data-form="budget-new">
+      <div class="card-h"><h2 id="bud-h">Pressupost</h2><span class="pill quiet">Encara no en té</span></div>
+      <div class="seg" role="group" aria-label="Tipus de contracte">${[['hourly', 'Per hores'], ['fixed', 'Preu tancat'], ['bank', "Bossa d'hores"]].map(([k, l]) => `<button type="button" data-kind="${k}" aria-pressed="${E.kind === k}">${l}</button>`).join('')}</div>
+      <div class="eq">
+        <span class="op op-first" aria-hidden="true"></span>
+        <label class="cell"><span class="lbl">Hores</span><span class="inp"><input class="input num" id="bud-new-hours" data-e="hours" inputmode="decimal" placeholder="p. ex. 30" value="${esc(E.hours)}"><span>h</span></span></label>
+        <span class="op" aria-hidden="true">×</span>
+        <fieldset class="cell"><legend class="lbl">Preu per hora</legend>${priceOptions(c, 'price')}</fieldset>
+        <span class="op" aria-hidden="true">=</span>
+        <div class="cell derived" aria-live="polite"><span class="lbl">Import</span><b class="num" id="e-amt">—</b><span class="src" id="e-diff">surt sol</span></div>
+      </div>
+      <div class="ebar"><button class="btn btn-primary" type="submit">Desa el pressupost</button><span class="meta">Les ${fmtMin(usedOf(c))} ja fetes hi compten des d'ara.</span></div>
+    </form>
+  </section>`
+}
+function updateNewPreview() {
+  const c = C(), amt = document.getElementById('e-amt'), diff = document.getElementById('e-diff'); if (!amt) return
+  const min = parseHours(E.hours), p = priceCents(c)
+  if (min == null || p == null) { amt.textContent = '—'; diff.textContent = 'surt sol'; return }
+  amt.textContent = money(amountOf(min, p)); diff.textContent = `${pct(usedOf(c), min)} ja gastat`
+}
+function bankCard(c) {
+  const b = c.bank
+  const cells = S.fin ? `<div class="eq three-dot">
+      <span class="op op-first" aria-hidden="true"></span>
+      <div class="cell given"><span class="lbl">Hores al mes</span><b class="num">${fmtMin(b.hours)}</b><span class="src">les que sobren valen un mes més</span></div>
+      <span class="op" aria-hidden="true">·</span>
+      <div class="cell given"><span class="lbl">Quota mensual</span><b class="num">${money(b.fee)}</b><span class="src">neta</span></div>
+      <span class="op" aria-hidden="true">·</span>
+      <div class="cell given"><span class="lbl">Hores de més</span><b class="num">${perH(b.over)}</b><span class="src">${srcPrice(b.overFrom, c)} · <button class="link" type="button" data-act="noop" aria-label="Canvia el preu de les hores de més">canvia</button></span></div>
+    </div>`
+    : `<div class="eq" style="grid-template-columns:minmax(0,18rem)"><div class="cell"><span class="lbl">Hores al mes</span><b class="num">${fmtMin(b.hours)}</b><span class="src">les que sobren valen un mes més</span></div></div>`
+  return `<section class="card bud" id="budget" aria-labelledby="bud-h">
+    <div class="card-h"><h2 id="bud-h">Condicions de la bossa</h2><span class="pill quiet">Bossa d'hores</span><span class="spacer"></span>
+      ${S.fin ? `<button class="btn btn-sm" type="button" data-act="noop">${ic('edit', 's16')}Canvia des d'un mes</button>` : ''}</div>
+    ${cells}
+    <div class="foot"><span class="muted">Des de ${monthOf(b.since)} de 2026 · un mes tancat no es toca</span>
+      ${S.fin ? `<span>Octubre: <b class="num">2 h de més · ${money(amountOf(120, b.over))}</b></span>` : ''}</div>
+  </section>`
+}
+
+// ---------------- sessions ----------------
+function sessions(c) {
+  const ppl = c.people.map(p => p[0])
+  const rows = []
+  const dates = ['2026-12-11', '2026-12-10', '2026-12-10', '2026-12-09', '2026-12-07']
+  const durs = [null, 135, 90, 180, 60]
+  dates.forEach((d, k) => {
+    const who = k === 0 && c.running ? c.running.who : ppl[k % ppl.length]
+    if (k === 0 && !c.running) return
+    rows.push(`<li><span class="d num">${dow(d)} ${dm(d)}</span><span>${PEOPLE[who][0]}</span><a class="link" href="#" style="font-weight:500">${c.tasks[k % c.tasks.length]}</a><b class="num">${durs[k] == null ? `<span class="live">en marxa ${fmtMin(c.running.min)}</span>` : fmtMin(durs[k])}</b></li>`)
+  })
+  return `<details class="card sess" id="sessions"><summary>${ic('right', 'chev')}Sessions <span class="meta" style="font-weight:500">· les últimes, de més nova a més antiga</span></summary>
+    <ul class="rows">${rows.join('')}</ul>
+    <div class="ebar" style="margin-top:10px"><a class="btn btn-sm" href="#">Obre-les a Temps</a><a class="btn btn-sm btn-ghost" href="#">${ic('download', 's16')}CSV</a></div>
+  </details>`
+}
+
+// ---------------- project page ----------------
+function renderProject() {
+  const c = C(), h = healthOf(c)
+  const tabs = ['Tasques', 'Fites', 'Client', 'Seguiment', 'Configuració']
+  return `<a class="back" href="#">${ic('back', 's16')}Projectes</a>
+  <div class="ph"><h1>${c.name}</h1><div class="acts"><button class="btn" type="button" aria-label="Parla amb un agent">${ic('chat', 's16')}<span>Parla amb un agent</span></button></div></div>
+  <div class="pmeta">
+    <span class="pills"><span class="pill plain">Actiu</span>${healthPill(h)}</span>
+    <a class="link" href="#" style="font-weight:600">${c.client}</a>
+    <span class="num">Entrega: ${dm(c.due)}</span>
+    ${hoursGlance(c)}
+    <span class="dk num muted">${c.open} tasques obertes</span>
+  </div>
+  ${healthStrip(c)}
+  <div class="tabs" role="tablist" aria-label="Seccions del projecte">${tabs.map(t => `<button type="button" role="tab" class="tab" aria-selected="${t === 'Seguiment'}" tabindex="${t === 'Seguiment' ? 0 : -1}">${t}</button>`).join('')}</div>
+  <label class="msect"><span class="sr">Secció</span><select class="select">${tabs.map(t => `<option ${t === 'Seguiment' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+  <div role="tabpanel" aria-label="Seguiment" class="grid2">
+    ${tracker(c)}
+    ${budgetCard(c)}
+    ${sessions(c)}
+  </div>`
+}
+
+// ---------------- settings ----------------
+function renderSettings() {
+  const tabs = ['General', 'Equip', 'Preus per hora', 'Costos interns', 'Salut dels projectes']
+  if (!S.fin) return `<div class="ph"><h1>Configuració</h1></div>
+    <div class="tabs" role="tablist" aria-label="Seccions">${tabs.filter(t => t !== 'Preus per hora' && t !== 'Costos interns').map((t, k) => `<button type="button" role="tab" class="tab" aria-selected="${k === 0}">${t}</button>`).join('')}</div>
+    <div class="card"><p>Els preus per hora i els costos només els veu i els canvia qui porta l'economia.</p></div>`
+  const companyCard = S.sedit
+    ? `<form class="card edit" data-form="rate" aria-labelledby="rate-h">
+        <div class="card-h"><h2 id="rate-h">Preu per hora de l'empresa</h2></div>
+        <label class="field" style="max-width:260px">Preu nou<span class="inp"><input class="input num" id="rate-new" value="52" inputmode="decimal"><span>€/h, net</span></span></label>
+        <div class="callout"><p><b>Què passa en desar:</b> els projectes nous de clients sense preu propi faran servir ${perH(5200)}.</p>
+          <p>Els <b>3 projectes oberts</b> que ara en fan servir ${perH(COMPANY_RATE)} no canvien. Si algun ha de pujar, es canvia des del seu Seguiment.</p></div>
+        <div class="ebar"><button class="btn btn-primary" type="submit">Desa ${perH(5200)}</button><button class="btn btn-ghost" type="button" data-act="sedit-cancel">Cancel·la</button></div>
+      </form>`
+    : `<section class="card" aria-labelledby="rate-h">
+        <div class="card-h"><h2 id="rate-h">Preu per hora de l'empresa</h2><span class="spacer"></span><button class="btn btn-sm" type="button" data-act="sedit">${ic('edit', 's16')}Canvia</button></div>
+        <div class="rate-big"><b class="num">${perH(COMPANY_RATE)}</b><span class="muted">net · des del 3 de nov. de 2026 · abans ${perH(4800)}</span></div>
+        <p class="meta" style="margin-top:4px">El fan servir els projectes nous dels clients que no en tenen un de propi.</p>
+      </section>`
+  return `<div class="ph"><h1>Configuració</h1></div>
+  <div class="tabs" role="tablist" aria-label="Seccions">${tabs.map(t => `<button type="button" role="tab" class="tab" aria-selected="${t === 'Preus per hora'}" tabindex="${t === 'Preus per hora' ? 0 : -1}">${t}</button>`).join('')}</div>
+  <label class="msect"><span class="sr">Secció</span><select class="select">${tabs.map(t => `<option ${t === 'Preus per hora' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+  <div class="set-grid">
+    <p class="callout">${ic('lock', 's14')} <b>Cada projecte guarda el seu preu.</b> El pren d'aquí en crear-se (primer el del client, si en té; si no, el de l'empresa) i canviar un preu aquí no recalcula cap projecte que ja existeix.</p>
+    ${companyCard}
+    <section class="card" aria-labelledby="crate-h">
+      <div class="card-h"><h2 id="crate-h">Preu per client</h2><span class="meta">Opcional: només els clients que paguen diferent.</span></div>
+      <table class="tbl"><thead><tr><th>Client</th><th>Preu per hora</th><th class="r hide-m">Projectes oberts</th><th><span class="sr">Accions</span></th></tr></thead><tbody>
+        ${CLIENTS.map(k => `<tr><td><a class="link" href="#" style="font-weight:600">${k.name}</a></td>
+          <td class="num">${k.rate ? `<span class="own">${perH(k.rate)}</span>` : `<span class="muted">La de l'empresa · ${perH(COMPANY_RATE)}</span>`}</td>
+          <td class="r num hide-m">${k.open}</td>
+          <td class="r"><button class="btn btn-sm btn-ghost" type="button" aria-label="${k.rate ? 'Canvia' : 'Posa'} el preu de ${k.name}"><span class="link">${k.rate ? 'Canvia' : "Posa'n un"}</span></button></td></tr>`).join('')}
+      </tbody></table>
+    </section>
+    <p class="meta">El que costa cada persona (per al marge) no és un preu: és a <a class="link" href="#">Costos interns</a>.</p>
+  </div>`
+}
+
+// ---------------- render ----------------
+function render() {
+  document.documentElement.dataset.theme = S.theme
+  document.querySelectorAll('[data-set]').forEach(b => {
+    const [k, v] = b.dataset.set.split('=')
+    const cur = k === 'fin' ? (S.fin ? '1' : '0') : String(S[k])
+    b.setAttribute('aria-pressed', String(cur === v))
+  })
+  renderNav()
+  document.getElementById('main').innerHTML = S.screen === 'settings' ? renderSettings() : renderProject()
+  drawChart()
+  if (document.getElementById('e-amt')) (C().budgetMin == null ? updateNewPreview : updateEditPreview)()
+}
+
+// ---------------- events ----------------
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(() => (t.hidden = true), 2600) }
+document.addEventListener('click', e => {
+  const set = e.target.closest('[data-set]')
+  if (set) { const [k, v] = set.dataset.set.split('='); if (k === 'fin') S.fin = v === '1'; else S[k] = v; if (k === 'case') { S.week = null; S.edit = false; S.ackOpen = false; E.kind = null }; render(); return }
+  if (e.target.closest('[data-go], a[href="#"]')) e.preventDefault()
+  const kind = e.target.closest('[data-kind]')
+  if (kind) { E.kind = kind.dataset.kind; render(); document.querySelector(`[data-kind="${E.kind}"]`)?.focus(); return }
+  const pick = e.target.closest('[data-ack-pick]')
+  if (pick) { S.ackPick = Number(pick.dataset.ackPick); render(); document.querySelector(`[data-ack-pick="${S.ackPick}"]`)?.focus(); return }
+  const a = e.target.closest('[data-act]'); if (!a) return
+  const act = a.dataset.act
+  if (act === 'edit') { e.preventDefault(); openEdit(); render(); document.getElementById('e-hours')?.focus(); document.getElementById('budget')?.scrollIntoView({ block: 'nearest' }) }
+  if (act === 'edit-cancel') { S.edit = false; E.kind = null; render(); document.querySelector('[data-act="edit"]')?.focus() }
+  if (act === 'ack-open') { S.ackOpen = !S.ackOpen; S.ackPick = 0; render(); if (S.ackOpen) document.querySelector('[data-ack-pick="0"]')?.focus() }
+  if (act === 'ack-cancel') { S.ackOpen = false; render(); document.querySelector('[data-act="ack-open"]')?.focus() }
+  if (act === 'ack-withdraw') { delete S.acks[S.case]; render(); document.getElementById('health')?.focus(); toast('Reconeixement retirat: torna a comptar.') }
+  if (act === 'to-health') { e.preventDefault(); document.getElementById('health')?.focus() }
+  if (act === 'to-sessions') { e.preventDefault(); const d = document.getElementById('sessions'); d.open = true; d.querySelector('summary').focus(); d.scrollIntoView({ block: 'start' }) }
+  if (act === 'to-budget') { e.preventDefault(); const i = document.getElementById('bud-new-hours'); i.scrollIntoView({ block: 'center' }); i.focus() }
+  if (act === 'sedit') { S.sedit = true; render(); document.getElementById('rate-new')?.focus() }
+  if (act === 'sedit-cancel') { S.sedit = false; render(); document.querySelector('[data-act="sedit"]')?.focus() }
+})
+document.addEventListener('input', e => {
+  const k = e.target.dataset?.e
+  if (k) { E[k] = e.target.value; (C().budgetMin == null ? updateNewPreview : updateEditPreview)() }
+})
+document.addEventListener('change', e => {
+  if (e.target.name === 'price') { E.price = e.target.value; render(); if (E.price === 'own') document.querySelector('[data-e="own"]')?.focus(); else document.querySelector(`input[name="price"][value="${E.price}"]`)?.focus() }
+  if (e.target.name === 'amode') { E.amountMode = e.target.value; render(); document.querySelector(`input[name="amode"][value="${E.amountMode}"]`)?.focus() }
+})
+document.addEventListener('focusin', e => {
+  if (e.target.dataset?.e === 'own' && E.price !== 'own') { E.price = 'own'; const r = document.querySelector('input[name="price"][value="own"]'); if (r) r.checked = true; updateEditPreview() }
+})
+document.addEventListener('submit', e => {
+  e.preventDefault()
+  const f = e.target.dataset.form, c = C()
+  if (f === 'ack') {
+    const ch = ackChoices(), until = S.ackPick === 3 ? document.getElementById('ack-date').value : ch[S.ackPick].d
+    S.acks[S.case] = { until, note: document.getElementById('ack-note').value.trim(), by: 'Laia Puig' }
+    S.ackOpen = false; render(); document.getElementById('health')?.focus(); toast(`Reconegut fins al ${dm(until)}.`)
+  }
+  if (f === 'budget') {
+    if (E.kind === 'bank') { toast("A la maqueta, la bossa s'edita des del cas d."); return }
+    const min = parseHours(E.hours); if (min == null || !min) { document.querySelector('[data-e="hours"]').focus(); return }
+    if (!E.reason.trim()) { document.querySelector('[data-e="reason"]').focus(); return }
+    const n = c.revisions.at(-1).n + 1
+    if (E.kind === 'fixed') { const total = E.amountMode === 'fixed' ? parseAmount(E.fixed) : amountOf(min, COMPANY_RATE); if (total == null) return; c.contract = 'fixed'; c.fixed = total; c.budgetMin = min; c.revisions.push({ n, min, fixed: total, date: TODAY, by: 'Laia Puig', reason: E.reason.trim() }) }
+    else { const p = priceCents(c); if (p == null) { document.querySelector('[data-e="own"]').focus(); return } c.contract = 'hourly'; c.fixed = null; c.budgetMin = min; c.price = p; c.priceFrom = E.price; c.revisions.push({ n, min, price: p, from: E.price, date: TODAY, by: 'Laia Puig', reason: E.reason.trim() }) }
+    S.edit = false; E.kind = null; render(); document.querySelector('[data-act="edit"]')?.focus(); toast(`Desat com a revisió ${n}.`)
+  }
+  if (f === 'budget-new') {
+    const min = parseHours(E.hours), p = priceCents(c); if (min == null || !min) { document.getElementById('bud-new-hours').focus(); return } if (p == null) return
+    c.budgetMin = min; c.price = p; c.priceFrom = E.price; c.revisions = [{ n: 1, min, price: p, from: E.price, date: TODAY, by: 'Laia Puig' }]; E.kind = null
+    render(); toast('Pressupost desat.')
+  }
+  if (f === 'rate') { S.sedit = false; render(); toast('Desat. Els projectes oberts no canvien.') }
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (S.edit) { S.edit = false; E.kind = null; render(); document.querySelector('[data-act="edit"]')?.focus() }
+    else if (S.ackOpen) { S.ackOpen = false; render(); document.querySelector('[data-act="ack-open"]')?.focus() }
+    else if (S.sedit) { S.sedit = false; render(); document.querySelector('[data-act="sedit"]')?.focus() }
+  }
+  if (e.target.id === 'chart' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault(); const n = Number(e.target.dataset.n)
+    S.week = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : Math.max(0, Math.min(n - 1, S.week + (e.key === 'ArrowLeft' ? -1 : 1)))
+    drawChart()
+  }
+})
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawChart, 80) })
+if (S.edit) openEdit()
+render()
+document.fonts?.ready.then(drawChart)
+</script>
+</body>
+</html>

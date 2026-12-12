@@ -198,8 +198,8 @@ const VIEWS: View[] = [
   { name: 'client-activity-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Registra' },
   { name: 'client-step-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Planifica' },
   { name: 'client-step-done', role: 'admin', path: `/clients/${state.clientId}`, open: '~Completa…: Trucar per la factura' },
-  { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nou projecte plantejat' },
-  { name: 'client-planned-win', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga' },
+  { name: 'client-planned-form', role: 'admin', path: `/clients/${state.clientId}`, open: 'Nova oferta' },
+  { name: 'client-planned-win', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyada: Botiga' },
   { name: 'client-planned-lose', role: 'admin', path: `/clients/${state.clientId}`, open: '~Perduda: Botiga' },
   // v0.11.0 llista ràpida i objectius: Today with the goals strip and the list (decide, carried, done, repetition), every
   // form and menu of an item, the Done history, the Goals page (week, month, new, a past period's summary) and goals.
@@ -277,7 +277,7 @@ const VIEWS: View[] = [
   { name: 'template-unshare', role: 'admin', path: `/projects/templates/${state.templateId}`, open: 'Deixa de compartir' },
   { name: 'project-save-template', role: 'admin', path: `${P}?tab=settings`, open: 'Desa com a plantilla' },
   { name: 'project-new-template', role: 'admin', path: `/projects?template=${state.templateId}`, act: templatePreview },
-  { name: 'client-planned-win-template', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyat: crea el projecte: Botiga', act: async (page) => {
+  { name: 'client-planned-win-template', role: 'admin', path: `/clients/${state.clientId}`, open: '~Guanyada: Botiga', act: async (page) => {
     await page.getByRole('combobox', { name: 'Plantilla (opcional)' }).selectOption({ label: 'Web corporativa' })
     await templatePreview(page)
   } },
