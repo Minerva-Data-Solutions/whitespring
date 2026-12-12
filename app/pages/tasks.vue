@@ -170,9 +170,10 @@ const { checks, toggleSelecting } = tl
 
 // «Nova tasca»: the board and the list are read again, and the toast offers to open it.
 const board = ref<{ refresh: () => unknown }>()
+const team = ref<{ refresh: () => unknown }>()
 async function created(task: { id: string, title: string }) {
   toasts.success(t('tasks.created', { title: task.title }), { action: { label: t('tasks.openCreated'), run: () => router.push(sheetLink(task.id)) } })
-  await Promise.all([refresh(), board.value?.refresh()])
+  await Promise.all([refresh(), board.value?.refresh(), team.value?.refresh()])
 }
 </script>
 
@@ -241,7 +242,7 @@ async function created(task: { id: string, title: string }) {
       <li v-if="windowLabel"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: windowLabel })" @click="dropQuery('dueFrom', 'dueBefore')">{{ windowLabel }}<AppIcon name="close" :size="14" /></button></li>
       <li v-if="involved"><button type="button" class="badge badge-lg badge-outline gap-1.5 min-h-9 px-3" :aria-label="t('tasks.removeFilter', { what: t('tasks.involvedMe') })" @click="dropQuery('involved', 'status')">{{ t('tasks.involvedMe') }}<AppIcon name="close" :size="14" /></button></li>
     </ul>
-    <TaskTeam v-if="view === 'team'" />
+    <TaskTeam v-if="view === 'team'" ref="team" />
     <TaskBoard
       v-else-if="view === 'board'" ref="board" :project-id="projectId || undefined" :assignee-id="personId || undefined" :mine="mine" :involved="involved"
       :q="q" :due-from="dueFrom" :due-before="dueBefore" :priority="priority || undefined" show-project @changed="refresh()"

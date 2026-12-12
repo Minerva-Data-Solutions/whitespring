@@ -3,7 +3,8 @@
 // (overdue, today), one group per day with its heading sticky inside the group (never alone: a heading and its first
 // row are one unit). At the bottom an opaque footer of fixed height says what is further down («↓ 10 tasques més avall ·
 // dl. 14 – dc. 23 des.») and a row only partly above it is not drawn at all, so no sliver of a row can be clicked.
-// The zone takes the room left up to the column's height (600 px) and never less than a heading and one row.
+// The zone takes the room left up to the column's height (600 px) and never less than a heading and one row. A row in
+// use (focused, with an open form, or taller than the zone) is never hidden.
 const props = defineProps<{ days: { date: string, items: T[] }[], today: string, noun: 'tasks' | 'steps', allTo: string | { path: string, query?: Record<string, string> } }>()
 defineSlots<{ item(props: { item: T }): unknown }>()
 const { t, locale } = useI18n()
@@ -40,7 +41,13 @@ function measure() {
   let n = 0
   let from: string | null = null
   let to: string | null = null
+  // A row being worked on is never hidden: one holding the focus, an open form («Completa», «Edita») or one taller than
+  // the zone itself (it could never fit whole, so it scrolls through like any content).
+  const active = document.activeElement
+  const inUse = (el: HTMLElement) => el.contains(active) || !!el.querySelector('form') || el.offsetHeight > bottom - top
   for (const el of z.querySelectorAll<HTMLElement>('[data-unit]')) {
+    ro?.observe(el)
+    if (inUse(el)) continue
     const r = el.getBoundingClientRect()
     if (r.bottom > bottom + 0.5) {
       hidden.add(el.dataset.unit!)
@@ -71,7 +78,7 @@ watch(() => props.days, () => nextTick(measure), { deep: true })
 
 <template>
   <div v-if="total" class="today-ahead">
-    <div ref="zone" class="today-ahead-zone" tabindex="0" :aria-label="t(`today.ahead.zone_${noun}`)" @scroll.passive="measure">
+    <div ref="zone" class="today-ahead-zone" tabindex="0" :aria-label="t(`today.ahead.zone_${noun}`)" @scroll.passive="measure" @focusin="measure" @focusout="nextTick(measure)">
       <section v-for="d in days" :key="d.date" class="today-ahead-day" :aria-label="dayName(d.date)">
         <!-- The heading sticks inside its own group and is drawn only with its first row (never alone). -->
         <h3 class="today-ahead-head" :class="{ 'today-cut': cut.has(d.items[0]!.id) }">{{ dayName(d.date) }} <span class="muted font-normal">· {{ d.items.length }}</span></h3>

@@ -30,7 +30,9 @@ const from = computed(() => monthStart(today.value, -2 + offset.value))
 const to = computed(() => iso(idx(monthStart(today.value, -2 + offset.value + MONTHS)) - 1))
 const total = computed(() => idx(to.value) - idx(from.value) + 1)
 const months = computed(() => Array.from({ length: MONTHS }, (_, i) => monthStart(today.value, -2 + offset.value + i)))
-const pct = (d: string) => Math.min(100, Math.max(0, ((idx(d) - idx(from.value)) / total.value) * 100))
+/** Position of a day in the window, in %, unclipped (before the window < 0, after it > 100). */
+const raw = (d: string) => ((idx(d) - idx(from.value)) / total.value) * 100
+const pct = (d: string) => Math.min(100, Math.max(0, raw(d)))
 const inWindow = (d: string) => d >= from.value && d <= to.value
 // The year only on January: the range above the chart already says which years the window covers, and «octubre del
 // 2026» does not fit a month's width at 1280 px.
@@ -53,7 +55,11 @@ function bar(p: Item) {
     if (e < from.value || s > to.value) return { kind: 'outside' as const, before: e < from.value }
     const left = pct(s)
     const right = pct(e) + (inWindow(e) ? 100 / total.value : 0)
-    const done = p.tasks.total ? p.tasks.done / p.tasks.total : 0
+    // The done share is laid over the whole span first and then clipped, so moving the window never moves the progress
+    // in time: a project half done from January to December fills up to June, whatever months are shown.
+    const fullLeft = raw(s)
+    const doneEnd = fullLeft + (p.tasks.total ? p.tasks.done / p.tasks.total : 0) * (raw(e) + 100 / total.value - fullLeft)
+    const done = right > left ? Math.min(1, Math.max(0, (doneEnd - left) / (right - left))) : 0
     return { kind: 'range' as const, left, width: Math.max(0.8, right - left), done, cutStart: s < from.value, cutEnd: e > to.value, late: p.overdueDays != null && inWindow(e) ? { left: right, width: Math.max(0, pct(today.value) - right) } : null }
   }
   if (e) return inWindow(e) ? { kind: 'due' as const, left: pct(e) } : { kind: 'outside' as const, before: e < from.value }

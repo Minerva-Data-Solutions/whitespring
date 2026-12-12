@@ -2,8 +2,8 @@
 // Configuració › Preus per hora (visual-redesign OR-1): the company's hourly price and each client's own, which new
 // hourly projects and hour banks inherit. Existing projects never change. Finance permission (the server checks it).
 interface PriceAt { hourlyAmount: string, validFrom: string }
-interface ClientPrice { clientId: string, clientName: string, hourlyAmount: string | null, validFrom: string | null, openProjects: number }
-interface Prices { currency: string, company: PriceAt | null, previous: PriceAt | null, clients: ClientPrice[] }
+interface ClientPrice { clientId: string, clientName: string, hourlyAmount: string | null, validFrom: string | null, openProjects: number, version: number }
+interface Prices { currency: string, company: PriceAt | null, previous: PriceAt | null, version: number, clients: ClientPrice[] }
 
 const { t } = useI18n()
 const { day, money } = useFormat()
@@ -38,12 +38,18 @@ async function save(amount: string | null) {
   saving.value = true
   try {
     const url = key === 'company' ? '/api/v1/hourly-prices/company' : `/api/v1/clients/${key}/hourly-price`
-    await $fetch(url as string, { method: 'PUT', headers: { 'Idempotency-Key': newKey() }, body: { hourlyAmount: amount } })
+    // The version as read: if someone changed the price since, the server answers 409 stale instead of overwriting it.
+    const version = key === 'company' ? data.value?.version ?? 0 : data.value?.clients.find(c => c.clientId === key)?.version ?? 0
+    await $fetch(url as string, { method: 'PUT', headers: { 'Idempotency-Key': newKey() }, body: { hourlyAmount: amount, version } })
     toasts.success(t('common.saved'))
     await refresh()
     close()
   }
-  catch (e) { toasts.error(e) }
+  catch (e) {
+    toasts.error(e)
+    // Stale: show what is saved now and keep the edit open with what was typed.
+    if (errorCode(e) === 'stale') await refresh()
+  }
   finally { saving.value = false }
 }
 </script>

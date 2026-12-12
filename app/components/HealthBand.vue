@@ -12,7 +12,7 @@ const toasts = useToasts()
 const { confirm } = useConfirm()
 const { sheetLink } = useTaskSheet()
 const { signalName, detail, solveLink, dated } = useHealth()
-const { data, refresh } = useFetch<ProjectHealthView>(() => `/api/v1/projects/${props.projectId}/health`)
+const { data, refresh, error } = useFetch<ProjectHealthView>(() => `/api/v1/projects/${props.projectId}/health`)
 
 const counting = computed(() => data.value?.signals.filter(s => s.state === 'active') ?? [])
 const acknowledged = computed(() => data.value?.signals.filter(s => s.state === 'acknowledged') ?? [])
@@ -74,6 +74,8 @@ defineExpose({ refresh })
 
 <template>
   <div>
+    <!-- A failed read says so (never silence, which would read as «no risk»). -->
+    <div v-if="error && !data" class="rounded-box border-2 border-(--edge) bg-base-100 px-3 py-2 sm:px-4"><LoadError compact :text="t('health.card.loadFailed')" @retry="refresh()" /></div>
     <!-- Only when something counts (or was acknowledged): «Va bé» lives next to the status in the header instead. -->
     <section
       v-if="data?.level && (counting.length || acknowledged.length)" class="rounded-box border-2 border-l-8 bg-base-100 px-3 py-2 sm:px-4 flex flex-col gap-1"

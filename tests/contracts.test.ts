@@ -137,7 +137,7 @@ import { suggestQuoteLines } from '../server/services/accounting/suggest'
 import { storeFile } from '../server/services/files'
 import { files as filesTable } from '../server/database/schema'
 import { archiveTheme, createTheme, exportTheme, getTheme, importTheme, listThemes, restoreTheme, updateTheme } from '../server/services/themes/themes'
-import { makeUser, resetDb } from './helpers'
+import { makeUser, priceVersion, resetDb } from './helpers'
 
 type Op = keyof Routes
 const PDF = Buffer.from('%PDF-1.7\n%%EOF\n')
@@ -478,8 +478,8 @@ beforeAll(async () => {
   r('updateRate', await updateRate(admin, rate.id, { version: rate.version, hourlyAmount: '45.00', reason: 'Fix' }))
   r('listRates', await listRates(admin))
   // Hourly prices (visual-redesign OR-1).
-  r('setCompanyPrice', await setCompanyPrice(admin, { hourlyAmount: '50.00' }))
-  r('setClientPrice', await setClientPrice(admin, client.id, { hourlyAmount: '55.00' }))
+  r('setCompanyPrice', await setCompanyPrice(admin, { hourlyAmount: '50.00', version: await priceVersion() }))
+  r('setClientPrice', await setClientPrice(admin, client.id, { hourlyAmount: '55.00', version: await priceVersion(client.id) }))
   r('getHourlyPrices', await getHourlyPrices(admin))
   await getDb().delete(hourlyPrices) // the projects below set their own prices
   r('addDirectCost', await addDirectCost(admin, project.id, { description: 'Fonts', amount: '40.00', currency: 'EUR', incurredOn: '2026-11-03' }))

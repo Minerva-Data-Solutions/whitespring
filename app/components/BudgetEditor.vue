@@ -34,8 +34,12 @@ const price = computed<string | null | undefined>(() => {
   if (form.mode !== 'hourly') return undefined
   if (form.price === 'keep') return m.value.hourlyAmount
   if (form.price === 'apply') return m.value.available?.hourlyAmount ?? null
-  return form.otherPrice.trim() ? parseAmount(form.otherPrice) ?? undefined : null
+  // A price is never removed here: «Un altre» left empty is only valid while the project has none.
+  if (!form.otherPrice.trim()) return m.value.hourlyAmount ? undefined : null
+  return parseAmount(form.otherPrice) ?? undefined
 })
+/** The same amount in exact cents («48» = «48.00»), as the server compares. */
+const sameAmount = (a: string | null | undefined, b: string | null | undefined) => (a == null || b == null ? a == b : toCents(a) === toCents(b))
 const amount = computed<string | null | undefined>(() => {
   if (form.mode === 'hourly') return price.value && minutes.value != null ? fromCents(costCents(toCents(price.value), minutes.value * 60)) : null
   return form.amount.trim() ? parseAmount(form.amount) ?? undefined : null
@@ -44,8 +48,8 @@ const invalid = computed(() => minutes.value === undefined || (form.mode === 'ho
 const unchanged = computed(() => {
   const sameMode = form.mode === (tr.value.contractType === 'fixed_price' ? 'fixed_price' : 'hourly') || isBank.value
   const sameHours = (tr.value.budget?.budgetMinutes ?? null) === minutes.value
-  if (form.mode === 'hourly' && !isBank.value) return sameMode && sameHours && (m.value.hourlyAmount ?? null) === price.value
-  return sameMode && sameHours && (m.value.agreedAmount ?? null) === amount.value
+  if (form.mode === 'hourly' && !isBank.value) return sameMode && sameHours && sameAmount(m.value.hourlyAmount ?? null, price.value)
+  return sameMode && sameHours && sameAmount(m.value.agreedAmount ?? null, amount.value)
 })
 const needsReason = computed(() => tr.value.hasSessions)
 const nextRevision = computed(() => (tr.value.budget?.revision ?? 0) + 1)
@@ -62,7 +66,7 @@ async function save() {
       body: {
         version: tr.value.version, budgetMinutes: minutes.value,
         ...(isBank.value ? { agreedAmount: amount.value } : { mode: form.mode }),
-        ...(form.mode === 'hourly' && !isBank.value ? { hourlyAmount: price.value } : { agreedAmount: amount.value }),
+        ...(form.mode === 'hourly' && !isBank.value ? (price.value ? { hourlyAmount: price.value } : {}) : { agreedAmount: amount.value }),
         reason: form.reason.trim() || null,
       },
     })

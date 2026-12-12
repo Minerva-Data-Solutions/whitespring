@@ -2356,7 +2356,8 @@
       "withdrawTitle": "Vols retirar el reconeixement?",
       "withdrawText": "«{signal}» tornarà a comptar ara mateix per a la salut del projecte.",
       "withdrawn": "Reconeixement retirat.",
-      "noHealth": "Els projectes acabats i arxivats no tenen salut."
+      "noHealth": "Els projectes acabats i arxivats no tenen salut.",
+      "loadFailed": "No s'ha pogut llegir el risc del projecte."
     },
     "band": {
       "more": "i {n} més",

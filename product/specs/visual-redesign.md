@@ -63,7 +63,8 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
   «Mostra'n N més»; «N fetes aquesta setmana» per persona; filtre «Només incidències» (vençudes o bloquejades).
 - **Avui:** `GET /today` afegeix (additiu) `upcoming` (les meves tasques obertes que vencen els propers 14 dies, sense
   les d'avui) i `stepDays` (els meus propers passos oberts fins a 14 dies). Les columnes tenen alçada màxima 600 px i
-  desplaçament normal; **regla simple (INICIAL):** «Vençudes» i «Avui» queden a dalt (mai desplaçades), els dies que
+  desplaçament normal (el límit retalla els dies que vénen: vençudes i avui es veuen sempre senceres, encara que la
+  columna passi de 600 px, INICIAL; una fila en ús —focus, formulari obert o més alta que la zona— mai s'amaga); **regla simple (INICIAL):** «Vençudes» i «Avui» queden a dalt (mai desplaçades), els dies que
   vénen fan scroll dins la seva zona; cada títol de dia és enganxós dins el seu propi grup (mai sol sense la seva fila);
   la zona té alçada mínima d'un títol + una fila; a baix, un peu opac d'alçada fixa amb «↓ N … més avall · dies» tapa i
   desactiva el tros de fila tallat. Cada nom enllaça el seu detall. «L'equip avui» enllaça «Capacitat de l'equip · Avui».
@@ -102,8 +103,8 @@ Valors per defecte dels tiquets (INICIAL, als tiquets 01–04) i decisions de sp
 | Mètode i ruta | Auth | Què |
 |---|---|---|
 | `GET /api/v1/hourly-prices` | economia | Preu de l'empresa (vigent + anterior) i, per client actiu, el seu preu i els projectes oberts. |
-| `PUT /api/v1/hourly-prices/company` | economia · `approval: finance` | `{ hourlyAmount }` des d'avui; idèntic = `unchanged`. |
-| `PUT /api/v1/clients/{id}/hourly-price` | economia · `approval: finance` | `{ hourlyAmount }` o `null` (torna al de l'empresa). |
+| `PUT /api/v1/hourly-prices/company` | economia · `approval: finance` | `{ hourlyAmount, version }` des d'avui; idèntic = `unchanged`; `version` vella = `409 stale`. |
+| `PUT /api/v1/clients/{id}/hourly-price` | economia · `approval: finance` | `{ hourlyAmount, version }`, `hourlyAmount` `null` torna al de l'empresa; `version` vella = `409 stale`. |
 | `GET /api/v1/projects/{id}/tracking` | interna | Seguiment del projecte (imports i motius només amb economia). |
 | `PUT /api/v1/projects/{id}/budget` | economia · `approval: finance` | `{ version, mode?, budgetMinutes, hourlyAmount?, agreedAmount?, reason? }` → `{ unchanged, revision, version }`. |
 | `GET /api/v1/projects/timeline` | interna | Projectes per a la línia de temps. |

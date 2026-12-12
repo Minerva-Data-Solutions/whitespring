@@ -4,6 +4,7 @@ CREATE TABLE "hourly_prices" (
 	"hourly_amount" numeric(12, 2),
 	"currency" char(3) NOT NULL,
 	"valid_from" date NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
 	"created_by" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -13,6 +14,7 @@ CREATE TABLE "hourly_prices" (
 );
 --> statement-breakpoint
 ALTER TABLE "project_health_acks" ALTER COLUMN "reason" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "budget_revisions" ADD COLUMN "hourly_amount" numeric(12, 2);--> statement-breakpoint
 ALTER TABLE "tasks" ADD COLUMN "reviewer_id" text;--> statement-breakpoint
 ALTER TABLE "project_hourly_rates" ADD COLUMN "inherited_from" text;--> statement-breakpoint
 ALTER TABLE "hourly_prices" ADD CONSTRAINT "hourly_prices_client_id_client_accounts_id_fk" FOREIGN KEY ("client_id") REFERENCES "public"."client_accounts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

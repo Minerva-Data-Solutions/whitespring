@@ -1028,18 +1028,20 @@ export const CostRateListItem = z.object({ id, userId: n(uid), userName: n(z.str
 export const HourlyRate = z.object({ id, hourlyAmount: money, validFrom: date, validTo: n(date), version: z.number().int() }).meta({ id: 'HourlyRate', description: 'Hourly price of an hourly project, net, in the project currency' })
 const PriceAt = z.object({ hourlyAmount: money, validFrom: date })
 export const HourlyPrices = z.object({
-  currency: z.string().meta({ description: 'The installation currency: prices are inherited only by projects in it' }),
+  currency: z.string().meta({ description: 'The installation currency: prices are inherited only by projects in it; a price set in another one (before the currency changed) counts as none' }),
   company: n(PriceAt).meta({ description: 'The company price in force; null = none' }),
   previous: n(PriceAt).meta({ description: 'The company price before it' }),
+  version: z.number().int().meta({ description: 'The company price version, for PUT /hourly-prices/company' }),
   clients: z.array(z.object({
     clientId: id, clientName: z.string(),
     hourlyAmount: n(money).meta({ description: 'Own price; null = the company one' }), validFrom: n(date),
     openProjects: z.number().int().meta({ description: 'Draft, active or on-hold projects of this client you can see' }),
+    version: z.number().int().meta({ description: 'This client\'s price version, for PUT /clients/{id}/hourly-price' }),
   })),
 }).meta({ id: 'HourlyPrices', description: 'Hourly prices new projects inherit (client → company); existing projects never change' })
 export const HourlyPriceSet = z.object({
   unchanged: z.boolean().meta({ description: 'true = same as the price in force: nothing written' }),
-  hourlyAmount: n(money), validFrom: n(date),
+  hourlyAmount: n(money), validFrom: n(date), version: z.number().int(),
 }).meta({ id: 'HourlyPriceSet' })
 const HealthLevelSlim = z.enum(['ok', 'at_risk', 'off_track'])
 const TeamTask = z.object({

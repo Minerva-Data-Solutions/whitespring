@@ -1,5 +1,5 @@
 {
-  "id": "1a8bff5e-6d54-4197-9dda-2ff900b73907",
+  "id": "614275da-ff6c-4dde-8628-00c9baacffad",
   "prevId": "99e68048-425e-4f3b-9b7b-3c8e903ac259",
   "version": "7",
   "dialect": "postgresql",
@@ -2393,6 +2393,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "hourly_amount": {
+          "name": "hourly_amount",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "effective_date": {
           "name": "effective_date",
           "type": "date",
@@ -4536,6 +4542,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "created_by": {
           "name": "created_by",

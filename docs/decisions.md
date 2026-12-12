@@ -680,7 +680,7 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Mode del pressupost = tipus de contracte | INICIAL | «Per hores» (`hourly`, hores × preu del projecte), «Preu tancat» (`fixed_price`, import + límit intern d'hores), «Bossa d'hores» (`hour_bank`); passar d'hores a preu tancat canvia el tipus de contracte amb les regles de sempre |
 | Preus per hora amb historial | INICIAL | `hourly_prices`: un de l'empresa i un opcional per client, cadascun amb `valid_from`; un canvi val des d'avui, el mateix dia substitueix; moneda de la instal·lació |
 | Herència d'un sol cop | INICIAL | un projecte per hores o una bossa nous sense preu propi hereten client → empresa (`inherited_from`) des del seu inici; mai es recalcula; el Seguiment avisa del preu nou i ofereix «Aplica»; en una altra moneda no hereta res |
-| Pressupost lliure fins a la primera sessió | INICIAL | sense sessions, «Canvia el pressupost» corregeix la revisió vigent (`budget.update`); amb sessions, revisió nova amb motiu obligatori (`budget.revise`, `400 reason_required`) |
+| Pressupost lliure fins a la primera sessió | INICIAL | sense sessions, «Canvia el pressupost» corregeix la revisió vigent (`budget.update`); amb sessions, revisió nova amb motiu obligatori (`budget.revise`, `400 reason_required`); la fila del projecte es bloqueja i la versió es torna a comprovar en desar, de manera que una edició o revisió concurrent dona `409 stale` |
 | Idèntic = sense canvis | INICIAL | el mateix pressupost (o el mateix preu) respon `unchanged: true` i no desa res |
 | Quatre senyals | INICIAL | hores (`hours_budget`, Avís ≥ 80 %, En risc ≥ 100 %, només amb pressupost d'hores, sessions obertes incloses), terminis (`project_due` només passat amb feina oberta, `milestone_overdue`), bloquejos i client (`tasks_blocked`, `requests_unanswered`), inactivitat; `budget_ahead`, `cost_incomplete` i `hour_bank_exhausted` deixen de sortir (codis a l'enum per l'historial) |
 | Noms dels nivells a la UI | INICIAL | `at_risk` «Avís», `off_track` «En risc», `on_track` «Va bé»; els codis de l'API no canvien |
@@ -698,6 +698,10 @@ criticades per Grok 4.7 i GPT 6.2 fins al 9/10 ([mapa](../product/plans/visual-r
 | Regla simple d'Avui | INICIAL | vençudes i avui fixes; els dies que vénen fan scroll a la seva zona; títol de dia enganxós dins el seu grup i mai sol; peu opac d'alçada fixa; cap fila tallada clicable (ni sota el peu ni sota el títol) |
 | ✓ i lliscar als avisos | INICIAL | només a la campana de l'equip (44 px, lliscar > 80 px al tàctil); el portal no canvia |
 | «Sense activitat» = sense hores | INICIAL | `inactive` compta 14 dies des de l'última sessió del projecte (una en marxa és avui; sense cap, des de la creació); editar tasques, comentar o publicar ja no el reinicia ([03](../product/plans/visual-redesign/decisions/03-economia-i-risc-del-projecte.md)) |
+| Preu nou des d'avui | INICIAL | «Canvia el pressupost» canvia el preu des d'avui, sessions d'avui incloses (els preus són per dia civil); els dies anteriors conserven el seu; mai toca un mes tancat (`409 period_locked`); cada revisió desa el preu amb què es va fer (`budget_revisions.hourly_amount`); aquí mai es treu un preu |
+| Imports iguals en cèntims | INICIAL | «48», «48.0» i «48.00» són el mateix preu o import: cap revisió nova ni `reason_required` |
+| Preus amb versió | INICIAL | `PUT /hourly-prices/company` i `PUT /clients/{id}/hourly-price` demanen la `version` de l'àmbit (`GET /hourly-prices`); una de vella → `409 stale` |
+| Preus i canvi de moneda | INICIAL | un preu d'empresa o de client desat en una altra moneda (abans de canviar la de la instal·lació) compta com a cap preu: no s'hereta, no es mostra i tornar-lo a posar és un preu nou |
 | Conflicte a «Canvia el pressupost» | INICIAL | un `409 stale` rellegeix el Seguiment i manté el que s'havia escrit |
 
 ## ADR

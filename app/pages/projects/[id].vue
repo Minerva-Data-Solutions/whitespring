@@ -18,8 +18,11 @@ const { data: summary, refresh: reloadSummary, error: summaryError } = await use
 type Health = { level: NonNullable<typeof project.value>['healthLevel'] | null, signal: NonNullable<typeof project.value>['healthSignal'] | null }
 const health = shallowRef<Health>({ level: project.value?.healthLevel ?? null, signal: project.value?.healthSignal ?? null })
 let healthReads = 0
-async function refreshHealth() {
+/** The risk band reads its own detail: it follows every header refresh, except when the band itself asked for it. */
+const band = ref<{ refresh: () => Promise<unknown> } | null>(null)
+async function refreshHealth(withBand = true) {
   const n = ++healthReads
+  if (withBand) void band.value?.refresh()
   try {
     const p = await $fetch<Pick<NonNullable<typeof project.value>, 'healthLevel' | 'healthSignal'>>(`/api/v1/projects/${id}` as string, { query: { health: 'true' } })
     if (n === healthReads) health.value = { level: p.healthLevel ?? null, signal: p.healthSignal ?? null }
@@ -374,7 +377,7 @@ const financeLinks = computed(() => ({
       </div>
       <template #actions><TalkToAgent type="project" :id="project.id" :label="project.name" responsive /></template>
     </PageHeader>
-    <HealthBand :key="`health-${project.version}`" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth" />
+    <HealthBand :key="`health-${project.version}`" ref="band" :project-id="id" :can-manage="canAutomate" @changed="refreshHealth(false)" />
 
     <!-- At a glance, two short lines: «64 h de 120 h · 53 %» with its bar, then open work. The detail is one click away
          («Resum»), at the end of the second line (on phones an arrow, so the line stays one line). -->

@@ -118,6 +118,8 @@ export const budgetRevisions = pgTable('budget_revisions', {
   revision: integer('revision').notNull(),
   agreedAmount: numeric('agreed_amount', { precision: 14, scale: 2 }),
   budgetMinutes: integer('budget_minutes'),
+  /** Per hores (v0.38.0): the price per hour the revision was made with; null before v0.38.0 or for other contracts. */
+  hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }),
   effectiveDate: date('effective_date', { mode: 'string' }).notNull(),
   reason: text('reason'),
   createdBy: text('created_by').notNull().references(() => user.id),

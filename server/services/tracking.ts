@@ -14,7 +14,7 @@ import { fail, notFound } from './errors'
 import { HOURS_LIMIT_PERCENT, HOURS_WARN_PERCENT } from './health/signals'
 import { billableSessions, priceOn, summariseAccrual } from './hourly'
 import { onceByKey } from './idempotency'
-import { assertBillingOpen } from './month-lock'
+import { assertBillingOpen, assertPeriodOpen } from './month-lock'
 import { inheritedPrice } from './prices'
 import { civilDate } from './projects'
 import { getSettings } from './settings'
@@ -26,18 +26,24 @@ const minutes = (seconds: number) => Math.floor(seconds / 60)
 /** Price × hours, in cents, exact. */
 const amountFor = (hourlyAmount: string, budgetMinutes: number) => fromCents(costCents(toCents(hourlyAmount), budgetMinutes * 60))
 
-async function loadProject(actor: Actor, db: DbOrTx, projectId: string) {
-  const [p] = await db.select({
+async function loadProject(actor: Actor, db: DbOrTx, projectId: string, forUpdate = false) {
+  const q = db.select({
     id: projects.id, version: projects.version, contractType: projects.contractType, currency: projects.currency, clientId: projects.clientId,
     startDate: projects.startDate, dueDate: projects.dueDate, createdAt: projects.createdAt, incrementMinutes: projects.billingIncrementMinutes,
     areaKind: workAreas.kind,
   }).from(projects).innerJoin(workAreas, eq(workAreas.id, projects.areaId)).where(and(eq(projects.id, projectId), projectVisible(actor)))
+  // Writers lock the project row: project edits and budget revisions bump its version under the same lock, so the
+  // version read here cannot go stale before this transaction commits.
+  const [p] = await (forUpdate ? q.for('update', { of: projects }) : q)
   return p ?? notFound()
 }
 
+/** Same amount in exact cents («48», «48.0» and «48.00» are one price); null only equals null. */
+const sameAmount = (a: string | null, b: string | null) => (a == null || b == null ? a == b : toCents(a) === toCents(b))
+
 const revisionsOf = (db: DbOrTx, projectId: string) => db.select({
   id: budgetRevisions.id, revision: budgetRevisions.revision, agreedAmount: budgetRevisions.agreedAmount, budgetMinutes: budgetRevisions.budgetMinutes,
-  effectiveDate: budgetRevisions.effectiveDate, reason: budgetRevisions.reason, createdAt: budgetRevisions.createdAt, createdByName: user.name,
+  hourlyAmount: budgetRevisions.hourlyAmount, effectiveDate: budgetRevisions.effectiveDate, reason: budgetRevisions.reason, createdAt: budgetRevisions.createdAt, createdByName: user.name,
 }).from(budgetRevisions).innerJoin(user, eq(user.id, budgetRevisions.createdBy))
   .where(eq(budgetRevisions.projectId, projectId)).orderBy(asc(budgetRevisions.revision))
 
@@ -97,7 +103,7 @@ export async function getProjectTracking(actor: Actor, projectId: string) {
   const history = revisions.map(r => ({
     revision: r.revision, budgetMinutes: r.budgetMinutes, effectiveDate: r.effectiveDate, createdAt: r.createdAt.toISOString(),
     createdByName: r.createdByName, current: r === current,
-    ...(finance ? { agreedAmount: r.agreedAmount, hourlyAmount: priceOn(prices, r.effectiveDate)?.hourlyAmount ?? null, reason: r.reason === 'initial' ? null : r.reason } : {}),
+    ...(finance ? { agreedAmount: r.agreedAmount, hourlyAmount: r.hourlyAmount ?? (p.contractType === 'fixed_price' ? null : priceOn(prices, r.effectiveDate)?.hourlyAmount ?? null), reason: r.reason === 'initial' ? null : r.reason } : {}),
   }))
   // Without finance, consecutive versions with the same hours say nothing new: only the newest of each run stays.
   const visibleHistory = finance ? history : history.filter((h, i) => i === history.length - 1 || history[i + 1]!.budgetMinutes !== h.budgetMinutes)
@@ -118,7 +124,7 @@ export async function getProjectTracking(actor: Actor, projectId: string) {
       accrued: accrued?.accrued ?? null,
       unpricedMinutes: accrued ? minutes(accrued.unpriced.seconds) : 0,
       /** What the project would inherit today (client, else company), to offer «Aplica 50 €/h». */
-      available: inherited && inherited.hourlyAmount !== priceToday?.hourlyAmount ? inherited : null,
+      available: inherited && !sameAmount(inherited.hourlyAmount, priceToday?.hourlyAmount ?? null) ? inherited : null,
     }
   }
 
@@ -143,8 +149,8 @@ export interface BudgetChange {
   /** Switch between «Per hores» and «Preu tancat» (changes the contract type). Not for hour banks. */
   mode?: 'hourly' | 'fixed_price'
   budgetMinutes: number | null
-  /** Per hores: the price from today (`null` = no price). Omitted = keep the one in force. */
-  hourlyAmount?: string | null
+  /** Per hores: the price from today (today's sessions included). Omitted = keep the one in force. */
+  hourlyAmount?: string
   /** Preu tancat (and hour banks): the agreed amount. Per hores: computed, never sent. */
   agreedAmount?: string | null
   /** Required once the project has sessions (a new revision); before that the revision in force is corrected. */
@@ -158,7 +164,7 @@ export async function changeBudget(actor: Actor, projectId: string, input: Budge
   const today = civilDate(timezone)
   return onceByKey(actor.userId, key, `budget.change:${projectId}`, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`whitespring.hourly:${projectId}`}))`)
-    const p = await loadProject(actor, tx, projectId)
+    const p = await loadProject(actor, tx, projectId, true)
     if (p.version !== input.version) fail(409, 'stale')
     const mode = input.mode ?? p.contractType
     if (input.mode && p.contractType === 'hour_bank') fail(409, 'not_hourly')
@@ -173,8 +179,9 @@ export async function changeBudget(actor: Actor, projectId: string, input: Budge
       : input.agreedAmount === undefined ? current?.agreedAmount ?? null : input.agreedAmount
 
     // Per hores the amount follows from hours × price (older revisions may not carry it): hours and price decide.
+    const priceChanged = mode === 'hourly' && !sameAmount(priceNow?.hourlyAmount ?? null, price)
     const same = mode === p.contractType && (current?.budgetMinutes ?? null) === budgetMinutes
-      && (mode === 'hourly' ? (priceNow?.hourlyAmount ?? null) === price : (current?.agreedAmount ?? null) === agreedAmount)
+      && (mode === 'hourly' ? !priceChanged : sameAmount(current?.agreedAmount ?? null, agreedAmount))
     if (same) return { unchanged: true, revision: current?.revision ?? null, version: p.version }
 
     const reason = input.reason?.trim() || null
@@ -184,14 +191,17 @@ export async function changeBudget(actor: Actor, projectId: string, input: Budge
       if (worked) await assertBillingOpen(tx, projectId)
       await tx.update(projects).set({ contractType: mode }).where(eq(projects.id, projectId))
     }
-    // The price: from today, never revaluing a past session. Before any session, the open period is corrected.
-    if (mode === 'hourly' && price !== (priceNow?.hourlyAmount ?? null)) {
-      if (price == null) fail(400, 'validation_error')
+    // The price: from today (today's sessions included), never revaluing an earlier day. Before any session, the open
+    // period is corrected. A closed month is never touched (409 `period_locked`).
+    if (priceChanged && price != null) {
       const bump = { version: sql`${projectHourlyRates.version} + 1`, updatedAt: new Date() }
       if (priceNow && (priceNow.validFrom === today || (!worked && priceNow.validTo == null))) {
+        // Without any session nothing in a closed month is valued at this price: only a worked project is checked.
+        if (worked) await assertPeriodOpen(tx, projectId, [priceNow])
         await tx.update(projectHourlyRates).set({ hourlyAmount: price, inheritedFrom: null, ...bump }).where(eq(projectHourlyRates.id, priceNow.id))
       }
       else {
+        await assertPeriodOpen(tx, projectId, [{ validFrom: today, validTo: priceNow?.validTo ?? null }])
         if (priceNow) await tx.update(projectHourlyRates).set({ validTo: addDays(today, -1), ...bump }).where(eq(projectHourlyRates.id, priceNow.id))
         // Up to where the period in force ended, or the day before a later one planned by hand.
         const next = prices.find(x => x.validFrom > today)
@@ -200,23 +210,26 @@ export async function changeBudget(actor: Actor, projectId: string, input: Budge
       }
     }
 
+    // The revision keeps the price it was made with, so a later change the same day does not rewrite its history.
+    const hourlyAmount = mode === 'hourly' ? price : null
     let revision: number
     if (!worked && current) {
-      await tx.update(budgetRevisions).set({ budgetMinutes, agreedAmount, updatedAt: new Date() }).where(eq(budgetRevisions.id, current.id))
+      await tx.update(budgetRevisions).set({ budgetMinutes, agreedAmount, hourlyAmount, updatedAt: new Date() }).where(eq(budgetRevisions.id, current.id))
       revision = current.revision
     }
     else {
       revision = (current?.revision ?? 0) + 1
       await tx.insert(budgetRevisions).values({
-        projectId, revision, budgetMinutes, agreedAmount, effectiveDate: revision === 1 ? p.startDate ?? today : today,
+        projectId, revision, budgetMinutes, agreedAmount, hourlyAmount, effectiveDate: revision === 1 ? p.startDate ?? today : today,
         reason: revision === 1 ? 'initial' : reason, createdBy: actor.userId,
       })
     }
     const [bumped] = await tx.update(projects).set({ version: sql`${projects.version} + 1`, updatedAt: new Date() })
-      .where(eq(projects.id, projectId)).returning({ version: projects.version })
+      .where(and(eq(projects.id, projectId), eq(projects.version, input.version))).returning({ version: projects.version })
+    if (!bumped) fail(409, 'stale')
     await audit(tx, actor, worked || !current ? 'budget.revise' : 'budget.update', 'project', projectId, {
       revision, mode: [p.contractType, mode], budgetMinutes: [current?.budgetMinutes ?? null, budgetMinutes],
-      agreedAmountChanged: (current?.agreedAmount ?? null) !== agreedAmount, priceChanged: price !== (priceNow?.hourlyAmount ?? null),
+      agreedAmountChanged: !sameAmount(current?.agreedAmount ?? null, agreedAmount), priceChanged,
     })
     return { unchanged: false, revision, version: bumped!.version }
   })

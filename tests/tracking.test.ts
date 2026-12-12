@@ -3,9 +3,10 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb } from '../server/database'
-import { auditEvents, budgetRevisions, internalMemberships, projectHourlyRates, projects, timeEntries } from '../server/database/schema'
+import { auditEvents, budgetRevisions, internalMemberships, monthCloses, projectHourlyRates, projects, timeEntries } from '../server/database/schema'
 import { loadActor } from '../server/services/access/actor'
 import { createArea, setAreaMember } from '../server/services/areas'
+import { reviseBudget } from '../server/services/budgets'
 import { saveClient } from '../server/services/clients'
 import { setCompanyPrice } from '../server/services/prices'
 import { createProject } from '../server/services/projects'
@@ -13,7 +14,7 @@ import { getSettings } from '../server/services/settings'
 import { createTask } from '../server/services/tasks'
 import { changeBudget, getProjectTracking } from '../server/services/tracking'
 import { addDays, toZoned } from '../shared/utils/tz'
-import { expectFail, makeUser, resetDb } from './helpers'
+import { expectFail, makeUser, priceVersion, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -43,7 +44,7 @@ const version = async (projectId: string) => (await getDb().select({ v: projects
 describe('project tracking (visual-redesign OR-3)', () => {
   it('counts closed and running hours against the budget, by person and week; amounts only with finance (B8)', async () => {
     const { admin, ana, fin, area } = await setup()
-    await setCompanyPrice(admin, { hourlyAmount: '55.00' })
+    await setCompanyPrice(admin, { hourlyAmount: '55.00', version: await priceVersion() })
     const client = await saveClient(admin, { name: 'Forn' })
     const p = await createProject(fin, { areaId: area.id, name: 'Web', clientId: client.id, contractType: 'hourly', budgetMinutes: 60 * 60, startDate: addDays(await today(), -20) })
     const t = await createTask(ana, p.id, { title: 'Disseny' })
@@ -69,7 +70,7 @@ describe('project tracking (visual-redesign OR-3)', () => {
     expect(JSON.stringify(forAna)).not.toContain('55.00')
 
     // A company price changed later is offered, never applied.
-    await setCompanyPrice(admin, { hourlyAmount: '60.00' })
+    await setCompanyPrice(admin, { hourlyAmount: '60.00', version: await priceVersion() })
     expect((await getProjectTracking(fin, p.id)).money).toMatchObject({ hourlyAmount: '55.00', available: { hourlyAmount: '60.00', source: 'company' } })
   })
 
@@ -136,6 +137,58 @@ describe('changing the budget (visual-redesign OR-3, B7)', () => {
     const [row] = await getDb().select({ contractType: projects.contractType }).from(projects).where(eq(projects.id, p.id))
     expect(row!.contractType).toBe('fixed_price')
     expect((await revisions(p.id)).at(-1)).toMatchObject({ budgetMinutes: 2400, agreedAmount: '2000.00' })
+  })
+
+  it('the same amount written differently («48», «48.0», «48.00») is no change', async () => {
+    const { ana, fin, area } = await setup()
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', contractType: 'hourly', hourlyAmount: '48.00', budgetMinutes: 50 * 60 })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await minutesOn(ana.userId, t.id, 60)
+    const v = await version(p.id)
+    for (const hourlyAmount of ['48', '48.0', '48.00']) expect(await changeBudget(fin, p.id, { version: v, budgetMinutes: 50 * 60, hourlyAmount })).toMatchObject({ unchanged: true })
+    const fixed = await createProject(fin, { areaId: area.id, name: 'Tancat', budgetMinutes: 600, agreedAmount: '2000.00' })
+    expect(await changeBudget(fin, fixed.id, { version: await version(fixed.id), budgetMinutes: 600, agreedAmount: '2000' })).toMatchObject({ unchanged: true })
+  })
+
+  it('each revision keeps the price it was made with, even with two changes the same day', async () => {
+    const { ana, fin, area } = await setup()
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', contractType: 'hourly', hourlyAmount: '48.00', budgetMinutes: 50 * 60, startDate: addDays(await today(), -30) })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await minutesOn(ana.userId, t.id, 60)
+    await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '50.00', reason: 'Preu nou' })
+    await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '55.00', reason: 'Correcció' })
+    expect((await getProjectTracking(fin, p.id)).history.map(h => [h.revision, h.hourlyAmount])).toEqual([[1, '48.00'], [2, '50.00'], [3, '55.00']])
+  })
+
+  it('a project edit racing the budget change: exactly one wins, the other gets 409 stale', async () => {
+    const { fin, area } = await setup()
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', contractType: 'hourly', hourlyAmount: '48.00', budgetMinutes: 50 * 60 })
+    const v = await version(p.id)
+    const results = await Promise.allSettled([
+      changeBudget(fin, p.id, { version: v, budgetMinutes: 60 * 60 }),
+      reviseBudget(fin, p.id, { version: v, budgetMinutes: 70 * 60, reason: 'Altra pestanya' }),
+    ])
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+    const [failed] = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    expect(failed!.reason).toMatchObject({ statusCode: 409, data: { code: 'stale' } })
+    expect(await version(p.id)).toBe(v + 1)
+  })
+
+  it('a price change never reaches into a closed month (409 period_locked)', async () => {
+    const { ana, fin, area } = await setup()
+    const d = await today()
+    const client = await saveClient(fin, { name: 'Forn' })
+    const p = await createProject(fin, { areaId: area.id, name: 'Web', clientId: client.id, contractType: 'hourly', hourlyAmount: '48.00', budgetMinutes: 50 * 60, startDate: addDays(d, -40) })
+    const t = await createTask(ana, p.id, { title: 'A' })
+    await minutesOn(ana.userId, t.id, 60)
+    await getDb().insert(monthCloses).values({
+      month: d.slice(0, 7), clientId: client.id, currency: 'EUR', startsAt: new Date(Date.now() - 40 * DAY), endsAt: new Date(Date.now() + 40 * DAY),
+      timezone: 'Europe/Andorra', total: '0', closedBy: fin.userId,
+    })
+    await expectFail(changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 50 * 60, hourlyAmount: '55.00', reason: 'Preu nou' }), 409, 'period_locked')
+    expect((await getDb().select().from(projectHourlyRates).where(eq(projectHourlyRates.projectId, p.id))).map(r => r.hourlyAmount)).toEqual(['48.00'])
+    // Only the hours: no price is touched, so it goes through.
+    expect(await changeBudget(fin, p.id, { version: await version(p.id), budgetMinutes: 60 * 60, reason: 'Més hores' })).toMatchObject({ unchanged: false, revision: 2 })
   })
 
   it('finance only: anyone else gets 403; an hour bank cannot switch mode', async () => {

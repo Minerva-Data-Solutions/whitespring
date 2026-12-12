@@ -85,6 +85,8 @@ export const hourlyPrices = pgTable('hourly_prices', {
   hourlyAmount: numeric('hourly_amount', { precision: 12, scale: 2 }),
   currency: char('currency', { length: 3 }).notNull(),
   validFrom: date('valid_from', { mode: 'string' }).notNull(),
+  /** Bumped when the same day's price is replaced; a scope's version is the sum over its rows (optimistic edits). */
+  version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => user.id),
   ...stamps(),
 }, t => [
